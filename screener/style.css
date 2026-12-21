@@ -150,3 +150,7 @@ details.hidden-box summary { cursor: pointer; color: var(--muted); font-weight: 
 .journal .st { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .journal .pend { color: var(--dim); font-style: italic; }
 @media (max-width: 520px) { .tabs button { padding: 8px 7px; font-size: 14px; } .tabs { flex-wrap: wrap; } }
+
+/* SCR-004: запись полных срезов */
+.slices { margin-top: 22px; padding-top: 12px; border-top: 1px solid var(--line); }
+.slices h2 { font-size: 17px; margin: 0 0 6px; }

@@ -484,6 +484,59 @@
   SYMS.pop();
   }
 
+  // ---------- 7. SCR-004: запись полного среза ----------
+  group = 'SCR-004: запись полного среза';
+  {
+    clock = T0 + 2000;
+    const L6 = new window.SCRLive.LiveSource({ fetch: mock, now: () => clock, minRefreshMs: 0 });
+    const sn = await L6.refresh();
+    const rec = S.sliceRecord(sn);
+    const syms = rec.rows.map((x) => x[0]).concat(rec.pre.map((x) => x[0]), rec.noTicker);
+    ok(rec.v === 'SLICE/0.1' && rec.kind === 'ok' && rec.key === sn.evalAt && rec.T === sn.T && rec.rules === '0.1', 'запись среза: формат, ключ = время расчёта, блок T, версия правил');
+    ok(syms.length === sn.checked && new Set(syms).size === syms.length, 'в записи все пары справочника ровно по одному разу', syms.length + ' из ' + sn.checked);
+    ok(rec.rows.length === sn.detailed && rec.pre.length === 1 && rec.pre[0][0] === 'CCCUSDT' && rec.pre[0][1] === '5000000', 'детально проверенные — строками с метриками, отсеянные по суткам — [символ, оборот 24 ч]', JSON.stringify(rec.pre));
+    const ci = (n) => rec.cols.indexOf(n);
+    const row = (s) => rec.rows.find((x) => x[0] === s);
+    ok(rec.rows.every((x) => x.length === rec.cols.length), 'длина каждой строки равна числу столбцов');
+    ok(row('AAAUSDT')[ci('status')] === 'active' && row('AAAUSDT')[ci('q5')] === '400000' && row('AAAUSDT')[ci('median')] === '150000' && row('AAAUSDT')[ci('ratio')] === '2.6666666667',
+      'AAA: статус и метрики точными строками (400 000 / 150 000 = 2,6666666667)', JSON.stringify(row('AAAUSDT').slice(0, 5)));
+    ok(row('BBBUSDT')[ci('status')] === 'normal_volume' && row('FFFUSDT')[ci('status')] === 'gap' && row('FFFUSDT')[ci('missingMin')] === 1,
+      'отсеянные после проверки — с кодом первой причины; у gap записано число пропущенных минут');
+    ok(JSON.stringify(rec.active) === JSON.stringify(sn.active.map((x) => x.symbol)) && rec.thresholds.min24 === '10000000', 'список активных и пороги правил записаны');
+    ok(JSON.parse(JSON.stringify(rec)).rows.length === rec.rows.length, 'запись переводится в JSON без потерь');
+    const er = S.sliceErrorRecord(T0 + 7 * MIN + 1234, 'Нет связи с источником', T0);
+    ok(er.kind === 'error' && er.T === T0 + 5 * MIN && er.shownT === T0 && er.key === T0 + 7 * MIN + 1234, 'ошибка обновления: отдельная запись с границей и показанным блоком');
+    // хранилище IndexedDB
+    const DB = 'scr004-selftest';
+    const SS = window.SCRLive.SliceStore;
+    const st1 = new SS({ dbName: DB });
+    await st1.destroy();
+    const r2 = Object.assign({}, rec, { key: rec.key + 10 * MIN, evalAt: rec.key + 10 * MIN, T: rec.T + 10 * MIN });
+    await st1.put(rec); await st1.put(er); await st1.put(r2);
+    await st1.put(rec);
+    const all1 = await st1.getAll();
+    ok(all1.length === 3 && all1[0].key < all1[1].key && all1[1].key < all1[2].key, 'IndexedDB: повтор того же ключа не создаёт дубль, записи по возрастанию времени', all1.length);
+    let s1 = await st1.stats();
+    ok(s1.total === 3 && s1.unexported === 3 && s1.firstUnexported === rec.key && s1.last === r2.key, 'сводка хранилища без чтения содержимого', JSON.stringify(s1));
+    st1.markExported(all1[1].key);
+    s1 = await st1.stats();
+    const fresh = await st1.getAll(st1.exportedUpTo());
+    ok(s1.unexported === 1 && fresh.length === 1 && fresh[0].key === r2.key, '«Скачать новые» берёт только невыгруженные записи');
+    const nd = SS.ndjson(all1);
+    const lines = nd.trim().split('\n').map((l) => JSON.parse(l));
+    ok(lines.length === 3 && lines[1].kind === 'error' && lines[0].rows.length === rec.rows.length, 'NDJSON: по строке на запись, читается обратно');
+    const gz = await SS.gzip(nd);
+    let back = null;
+    if (gz && typeof DecompressionStream === 'function') back = await new Response(gz.stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    ok(gz && back === nd && gz.size < nd.length, 'gzip средствами браузера: распаковка даёт тот же текст, файл меньше', gz && (gz.size + ' / ' + nd.length));
+    st1.db.close(); st1.db = null;
+    const st2 = new SS({ dbName: DB }); // «перезагрузка страницы»
+    ok((await st2.count()) === 3 && st2.exportedUpTo() === all1[1].key, 'перезагрузка: записи и отметка выгрузки сохраняются');
+    await st2.destroy();
+    const size = JSON.stringify(rec).length;
+    ok(size < 20000, 'объём записи на имитации ' + size + ' байт (на рынке ~113 строк — см. отчёт)');
+  }
+
   // ---------- вывод ----------
   const pass = out.filter((x) => x.pass).length;
   window.__TEST = { pass, fail: out.length - pass, total: out.length, items: out };

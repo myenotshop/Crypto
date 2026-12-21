@@ -273,5 +273,114 @@
     }
   }
 
-  root.SCRLive = { LiveSource, JournalStore };
+  /**
+   * SCR-004 · хранилище полных срезов в IndexedDB браузера (встроено в браузер, установки не нужны).
+   * Одна запись на расчёт или ошибку, ключ — время сервера (мс). Объём порядка 30–40 КБ на границу,
+   * ~10 МБ в сутки при непрерывной работе: localStorage для этого мал, IndexedDB — нет.
+   * Выгрузка — NDJSON (по строке на запись), сжатый gzip средствами браузера, если они есть.
+   * Отметка «выгружено до ключа» хранится в localStorage: «Скачать новые» не повторяет уже выгруженное.
+   */
+  class SliceStore {
+    constructor(opts) {
+      opts = opts || {};
+      this.dbName = opts.dbName || 'scr004';
+      this.idb = opts.indexedDB || root.indexedDB;
+      this.meta = opts.meta || root.localStorage;
+      this.metaKey = this.dbName + '.exportedUpTo';
+      this.db = null;
+      this.error = null;
+      this.lastWrite = null;
+    }
+    open() {
+      if (this.db) return Promise.resolve(this.db);
+      if (!this.idb) return Promise.reject(new Error('IndexedDB недоступна в этом браузере'));
+      return new Promise((res, rej) => {
+        const rq = this.idb.open(this.dbName, 1);
+        rq.onupgradeneeded = () => { const db = rq.result; if (!db.objectStoreNames.contains('slices')) db.createObjectStore('slices', { keyPath: 'key' }); };
+        rq.onsuccess = () => { this.db = rq.result; res(this.db); };
+        rq.onerror = () => rej(rq.error || new Error('IndexedDB не открылась'));
+        rq.onblocked = () => rej(new Error('IndexedDB занята другой вкладкой'));
+      });
+    }
+    tx(mode, fn) {
+      return this.open().then((db) => new Promise((res, rej) => {
+        const t = db.transaction('slices', mode);
+        const st = t.objectStore('slices');
+        let out;
+        Promise.resolve(fn(st, (v) => { out = v; })).catch(rej);
+        t.oncomplete = () => res(out);
+        t.onerror = () => rej(t.error || new Error('ошибка IndexedDB'));
+        t.onabort = () => rej(t.error || new Error('запись отменена (возможно, нет места)'));
+      }));
+    }
+    /** Записать (put: повтор того же ключа не создаёт дубль). */
+    async put(rec) {
+      try {
+        await this.tx('readwrite', (st) => { st.put(rec); });
+        this.error = null; this.lastWrite = { key: rec.key, kind: rec.kind, T: rec.T };
+        return true;
+      } catch (e) { this.error = 'срез не записан: ' + (e && e.message || e); return false; }
+    }
+    /** Все записи с ключом > after (по возрастанию). */
+    getAll(after) {
+      return this.tx('readonly', (st, done) => new Promise((res, rej) => {
+        const range = Number.isFinite(after) ? IDBKeyRange.lowerBound(after, true) : undefined;
+        const rq = st.getAll(range);
+        rq.onsuccess = () => { done(rq.result || []); res(); };
+        rq.onerror = () => rej(rq.error);
+      }));
+    }
+    count() {
+      return this.tx('readonly', (st, done) => new Promise((res, rej) => {
+        const rq = st.count();
+        rq.onsuccess = () => { done(rq.result); res(); };
+        rq.onerror = () => rej(rq.error);
+      }));
+    }
+    /** Сводка без чтения содержимого: всего, не выгружено, первый невыгруженный и последний ключ. */
+    stats() {
+      const after = this.exportedUpTo();
+      return this.tx('readonly', (st, done) => new Promise((res, rej) => {
+        const out = { total: 0, unexported: 0, firstUnexported: null, last: null, exportedUpTo: after };
+        const r1 = st.count();
+        r1.onerror = () => rej(r1.error);
+        r1.onsuccess = () => {
+          out.total = r1.result;
+          const range = after ? IDBKeyRange.lowerBound(after, true) : undefined;
+          const r2 = st.count(range);
+          r2.onerror = () => rej(r2.error);
+          r2.onsuccess = () => {
+            out.unexported = r2.result;
+            const r3 = st.openKeyCursor ? st.openKeyCursor(range) : st.openCursor(range);
+            r3.onerror = () => rej(r3.error);
+            r3.onsuccess = () => {
+              if (r3.result) out.firstUnexported = r3.result.key;
+              const r4 = st.openKeyCursor ? st.openKeyCursor(null, 'prev') : st.openCursor(null, 'prev');
+              r4.onerror = () => rej(r4.error);
+              r4.onsuccess = () => { if (r4.result) out.last = r4.result.key; done(out); res(); };
+            };
+          };
+        };
+      }));
+    }
+    exportedUpTo() { const v = Number(this.meta && this.meta.getItem(this.metaKey)); return Number.isFinite(v) && v > 0 ? v : null; }
+    markExported(key) { try { this.meta.setItem(this.metaKey, String(key)); } catch (e) { /* не критично */ } }
+    /** Текст NDJSON по записям. */
+    static ndjson(recs) { return recs.map((r) => JSON.stringify(r)).join('\n') + (recs.length ? '\n' : ''); }
+    /** Сжатие gzip средствами браузера; null — если CompressionStream нет. */
+    static async gzip(text) {
+      if (typeof root.CompressionStream !== 'function') return null;
+      const cs = new root.CompressionStream('gzip');
+      const blob = new Blob([text]).stream().pipeThrough(cs);
+      return new Response(blob).blob();
+    }
+    async clear() { await this.tx('readwrite', (st) => { st.clear(); }); try { this.meta.removeItem(this.metaKey); } catch (e) { /* */ } }
+    async destroy() {
+      if (this.db) { this.db.close(); this.db = null; }
+      await new Promise((res) => { const rq = this.idb.deleteDatabase(this.dbName); rq.onsuccess = rq.onerror = rq.onblocked = () => res(); });
+      try { this.meta.removeItem(this.metaKey); } catch (e) { /* */ }
+    }
+  }
+
+  root.SCRLive = { LiveSource, JournalStore, SliceStore };
 })(typeof window !== 'undefined' ? window : globalThis);

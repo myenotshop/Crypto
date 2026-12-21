@@ -131,6 +131,57 @@
         el('div', { class: 'st pend', text: 'Сетап, точка реакции, отмена, срок: ждёт F1/R1' }));
     }));
   }
+  // ---------- SCR-004: запись полных срезов ----------
+  const slices = new window.SCRLive.SliceStore({ dbName: 'scr004' });
+  let sliceStats = null;
+  function refreshSliceStats() {
+    return slices.stats().then((s) => { sliceStats = s; renderSlices(); }).catch((e) => { slices.error = e.message || String(e); renderSlices(); });
+  }
+  function renderSlices() {
+    const meta = $('slices-meta');
+    if (!meta) return;
+    const s = sliceStats;
+    const parts = [];
+    if (!s) parts.push('подсчёт…');
+    else {
+      parts.push('записей: ' + s.total, 'не выгружено: ' + s.unexported);
+      if (s.firstUnexported) parts.push('невыгруженные с ' + kyivFull(s.firstUnexported));
+      if (s.last) parts.push('последняя запись ' + kyivFull(s.last));
+      if (s.exportedUpTo) parts.push('выгружено до ' + kyivFull(s.exportedUpTo));
+    }
+    if (slices.lastWrite) parts.push('последняя: ' + (slices.lastWrite.kind === 'ok' ? 'срез ' : 'ошибка, граница ') + blockLabel(slices.lastWrite.T));
+    if (st.mode !== 'live') parts.push('запись идёт только в режиме «Открытые данные»');
+    meta.textContent = parts.join(' · ');
+    const al = $('slices-alert');
+    const old = s && s.firstUnexported && Date.now() - s.firstUnexported > 24 * 3600e3;
+    al.hidden = !slices.error && !old;
+    al.textContent = slices.error ? 'Запись срезов: ' + slices.error : old ? 'Есть невыгруженные срезы старше суток. Нажмите «Скачать новые срезы».' : '';
+    $('slices-dl-new').disabled = !s || !s.unexported;
+  }
+  function kyivStamp(ms) {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Kyiv', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
+      .formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+    return p.year + p.month + p.day + '-' + p.hour + p.minute;
+  }
+  async function slicesDownload(onlyNew) {
+    try {
+      const after = onlyNew ? slices.exportedUpTo() : null;
+      const recs = await slices.getAll(after);
+      if (!recs.length) { slices.error = null; await refreshSliceStats(); return; }
+      const text = window.SCRLive.SliceStore.ndjson(recs);
+      const gz = await window.SCRLive.SliceStore.gzip(text);
+      const name = 'scr-slices-' + kyivStamp(recs[0].key) + '_' + kyivStamp(recs[recs.length - 1].key) + '-kyiv.ndjson' + (gz ? '.gz' : '');
+      const blob = gz || new Blob([text], { type: 'application/x-ndjson' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      if (onlyNew) slices.markExported(recs[recs.length - 1].key);
+      slices.error = null;
+    } catch (e) { slices.error = 'выгрузка не удалась: ' + (e.message || e); }
+    await refreshSliceStats();
+  }
+
   function journalDownload() {
     const blob = new Blob([JSON.stringify(journal.exportObject(), null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
@@ -282,6 +333,7 @@
     renderCard(snap, stale);
     renderWatch();
     renderJournal();
+    renderSlices();
   }
 
   function rowFor(r) {
@@ -586,10 +638,17 @@
       d2Log('ok');
       // SCR-002: годный срез применяется к журналу; устаревание проверяется по времени сервера сейчас
       journal.apply(L.snapshot, { serverNow: L.serverNow() });
+      // SCR-004: полный срез — на каждый успешный расчёт (в том числе повтор внутри блока)
+      await slices.put(S.sliceRecord(L.snapshot));
+      refreshSliceStats();
     } catch (e) {
       // отказ «слишком часто» не трогает L.error: прежняя ошибка и признак устаревания остаются
       if (/Слишком часто|уже идёт/.test(e.message)) { if (manual) st.notice = e.message; }
-      else { d2Log('error', e.message || String(e)); journal.apply(null, { error: e.message || String(e) }); }
+      else {
+        d2Log('error', e.message || String(e)); journal.apply(null, { error: e.message || String(e) });
+        await slices.put(S.sliceErrorRecord(L.serverNow(), e.message || String(e), L.snapshot ? L.snapshot.T : null));
+        refreshSliceStats();
+      }
     }
     st.progress = '';
     render();
@@ -629,8 +688,10 @@
     $('hidden-btn').onclick = () => { st.showHidden = !st.showHidden; render(); };
     $('tab-act').onclick = () => { st.view = 'act'; render(); };
     $('tab-watch').onclick = () => { st.view = 'watch'; render(); };
-    $('tab-journal').onclick = () => { st.view = 'journal'; render(); };
+    $('tab-journal').onclick = () => { st.view = 'journal'; render(); refreshSliceStats(); };
     $('journal-dl').onclick = journalDownload;
+    $('slices-dl-new').onclick = () => slicesDownload(true);
+    $('slices-dl-all').onclick = () => slicesDownload(false);
     $('journal-closed').onchange = render;
     $('journal-clear').onclick = () => { if (confirm('Удалить все записи журнала первого обнаружения в этом браузере? Сначала можно скачать JSON.')) { journal.clear(); render(); } };
     window.addEventListener('online', render);
@@ -648,7 +709,8 @@
       return;
     }
     render();
+    refreshSliceStats();
   }
-  window.SCRApp = { st, render, select, setMode, doRefresh, isStale, journal };
+  window.SCRApp = { st, render, select, setMode, doRefresh, isStale, journal, slices, refreshSliceStats };
   start();
 })();

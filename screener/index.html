@@ -103,9 +103,22 @@
       <button id="journal-dl" class="btn ghost">Скачать JSON</button>
       <button id="journal-clear" class="btn ghost">Очистить журнал</button>
       <label class="chk"><input type="checkbox" id="journal-closed" checked> показывать закрытые</label>
+      <a href="#slices" class="chk">Запись срезов для D3/V3 ↓</a>
     </p>
     <div id="journal-alert" class="banner bad" hidden role="status"></div>
+
     <ul id="journal-list" class="journal"></ul>
+
+    <section id="slices" class="slices" aria-label="Запись полных срезов">
+      <h2>Запись полных срезов (SCR-004, для D3 и V3)</h2>
+      <p class="sub">На каждом расчёте сохраняются все пары: детально проверенные — с метриками и первой причиной, отсеянные по суткам — с оборотом 24 ч. Ошибки обновления пишутся отдельно. Граница без записи — «не наблюдали». Хранится в этом браузере (IndexedDB). Запись идёт, только пока страница открыта в режиме «Открытые данные».</p>
+      <p id="slices-meta" class="meta"></p>
+      <p class="jctl">
+        <button id="slices-dl-new" class="btn">Скачать новые срезы</button>
+        <button id="slices-dl-all" class="btn ghost">Скачать все срезы</button>
+      </p>
+      <div id="slices-alert" class="banner bad" hidden role="status"></div>
+    </section>
   </section>
 
   <footer class="foot">

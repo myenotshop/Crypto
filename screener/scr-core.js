@@ -491,7 +491,65 @@
     return { journal: j, error: null };
   }
 
+  // ---------- SCR-004 · запись полного среза (для D3 и V3) ----------
+  /*
+   * Одна запись — один расчёт (успешный) или одна ошибка обновления. Строка NDJSON, формат SLICE/0.1.
+   * Успешный расчёт хранит ВСЕ пары справочника:
+   *   rows — детально проверенные (оборот 24 ч ≥ порога): метрики и первая причина (status);
+   *   pre  — отсеянные по обороту 24 ч до загрузки свечей: [символ, оборот 24 ч];
+   *   noTicker — без суточного оборота.
+   * Числа — десятичные строки (точные суммы как есть, отношения — до 10 знаков). Время — мс UTC сервера.
+   * Покрытие наблюдением: граница без записи 'ok' значит «не наблюдали» (страница закрыта, сбой) —
+   * это не то же самое, что «пара не прошла отбор».
+   */
+  const SLICE_VERSION = 'SLICE/0.1';
+  const SLICE_COLS = ['symbol', 'status', 'q5', 'median', 'ratio', 'range', 'spread', 'change', 'turnover24',
+    'open', 'high', 'low', 'close', 'bid', 'ask', 'quoteAgeS', 'btcCorr', 'missingMin', 'problems'];
+  function sliceNum(a) {
+    if (a == null) return null;
+    const s = fixed(a, 10);
+    return s.indexOf('.') >= 0 ? s.replace(/0+$/, '').replace(/\.$/, '') : s;
+  }
+  function sliceRecord(snap) {
+    const cfg = snap.cfg || DEFAULT_CFG;
+    const all = snap.active.concat(snap.hidden);
+    const rows = [], pre = [], noTicker = [];
+    for (const r of all) {
+      if (r.prefilter) { pre.push([r.symbol, sliceNum(r.m && r.m.turnover24)]); continue; }
+      if (r.status === 'no_ticker') { noTicker.push(r.symbol); continue; }
+      const m = r.m || {};
+      rows.push([r.symbol, r.status, sliceNum(m.q5), sliceNum(m.median), sliceNum(m.ratio), sliceNum(m.range), sliceNum(m.spread),
+        sliceNum(m.change), sliceNum(m.turnover24), sliceNum(m.open), sliceNum(m.high), sliceNum(m.low), sliceNum(m.close),
+        sliceNum(m.bid), sliceNum(m.ask), sliceNum(m.quoteAgeS),
+        typeof r.corr === 'number' && Number.isFinite(r.corr) ? Number(r.corr.toFixed(6)) : null,
+        r.src && r.src.missing ? r.src.missing : 0,
+        r.problems && r.problems.length ? r.problems.join('; ') : null]);
+    }
+    const bySym = (a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+    rows.sort(bySym); pre.sort(bySym); noTicker.sort();
+    const at = Number.isFinite(snap.evalAt) ? snap.evalAt : snap.asOf;
+    const q = snap.quality || {};
+    return {
+      v: SLICE_VERSION, kind: 'ok', key: at, T: snap.T, evalAt: at, asOf: snap.asOf,
+      rules: cfg.version || null,
+      thresholds: { min24: cfg.min24, min5: cfg.min5, minRatio: cfg.minRatio, minRange: cfg.minRange, maxSpread: cfg.maxSpread, maxQuoteAgeS: cfg.maxQuoteAgeS },
+      source: snap.source || null, newness: q.newness || null,
+      checked: snap.checked, detailed: snap.detailed, btcOk: !!snap.btcOk,
+      requests: snap.requests == null ? null : snap.requests, weight: snap.weight == null ? null : snap.weight,
+      sourceErrors: q.sourceErrors || [],
+      active: snap.active.map((r) => r.symbol),
+      cols: SLICE_COLS, rows, pre, noTicker,
+    };
+  }
+  /** Запись об ошибке обновления: граница, на которой срез не получен, и показанный блок. */
+  function sliceErrorRecord(serverNow, message, shownT, cfg) {
+    cfg = cfg || DEFAULT_CFG;
+    const at = Math.round(serverNow);
+    return { v: SLICE_VERSION, kind: 'error', key: at, at, T: boundary(at, cfg.blockMin), shownT: Number.isFinite(shownT) ? shownT : null, message: String(message || '') };
+  }
+
   const api = {
+    SLICE_VERSION, SLICE_COLS, sliceRecord, sliceErrorRecord,
     R, dec, add, sub, mul, div, cmp, toNum, fixed, median,
     JOURNAL_VERSION, PENDING_F1R1, emptyJournal, ideaMetrics, journalApply, journalRestore,
     DEFAULT_CFG, REASONS, reasonText, fromFixture, evaluate, defaultCompare, sortActive, screen,
