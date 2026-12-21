@@ -537,6 +537,86 @@
     ok(size < 20000, 'объём записи на имитации ' + size + ' байт (на рынке ~113 строк — см. отчёт)');
   }
 
+  // ---------- SCR-004: автосохранение на диск (имитация сервера вместо fetch) ----------
+  group = 'SCR-004 · автосохранение на диск';
+  {
+    const SS = window.SCRLive.SliceStore, DS = window.SCRLive.DiskSink;
+    const DB = 'scr004-disktest';
+    const store = new SS({ dbName: DB });
+    await store.destroy();
+    const mem = () => { const m = {}; return { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: (k) => { delete m[k]; } }; };
+    // имитация POST /api/slices: mode — 'ok' | 'down' (нет связи) | 'old' (старый сервер, 405 текстом) | 'bad' (400 на ключ badKey)
+    const srv = { mode: 'ok', got: [], calls: [], failOnKey: null, badKey: null };
+    const fakeFetch = async (url, init) => {
+      srv.calls.push({ url, init });
+      const rec = JSON.parse(init.body);
+      if (srv.mode === 'down' || rec.key === srv.failOnKey) throw new TypeError('Failed to fetch');
+      if (srv.mode === 'old') return { ok: false, status: 405, json: async () => { throw new SyntaxError('not json'); } };
+      if (rec.key === srv.badKey) return { ok: false, status: 400, json: async () => ({ ok: false, error: 'неизвестный формат' }) };
+      const dup = srv.got.some((x) => x.key === rec.key);
+      if (!dup) srv.got.push(rec);
+      return { ok: true, status: 200, json: async () => ({ ok: true, dup, file: 'scr-slices-2026-12-21-kyiv.ndjson' }) };
+    };
+    const mk = (i) => ({ v: 'SLICE/0.1', kind: i % 4 === 3 ? 'error' : 'ok', key: 1766340000000 + i * 1000, T: 1766340000000 });
+    const sink = new DS({ fetch: fakeFetch, meta: mem(), batch: 2 });
+    ok(sink.state === 'unknown' && sink.sentUpTo() === null, 'до первой отправки: состояние «ждёт первой записи», отметки нет');
+    for (const i of [0, 1, 2]) await store.put(mk(i));
+    let n = await sink.sync(store);
+    const c0 = srv.calls[0];
+    ok(n === 3 && srv.got.map((x) => x.key).join() === [0, 1, 2].map((i) => mk(i).key).join(), 'досылка: 3 записи по порядку ключей (пачками по 2)', srv.got.map((x) => x.key).join());
+    ok(c0.url === '/api/slices' && c0.init.method === 'POST' && c0.init.headers['Content-Type'] === 'application/json' && JSON.parse(c0.init.body).v === 'SLICE/0.1',
+      'запрос: POST /api/slices, application/json, тело — та же запись');
+    ok(sink.state === 'ok' && sink.sentUpTo() === mk(2).key && sink.lastSaved === mk(2).key && sink.lastFile === 'scr-slices-2026-12-21-kyiv.ndjson', 'отметка «отправлено до ключа» = последняя принятая, состояние «сохранено»');
+    srv.calls.length = 0;
+    n = await sink.sync(store);
+    ok(n === 0 && srv.calls.length === 0, 'повторная досылка без новых записей не делает запросов');
+    // нет связи: данные остаются, отметка не двигается
+    srv.mode = 'down';
+    await store.put(mk(3)); await store.put(mk(4));
+    n = await sink.sync(store);
+    ok(n === 0 && sink.state === 'offline' && sink.sentUpTo() === mk(2).key && (await store.count(sink.sentUpTo())) === 2, 'сервер недоступен: «нет связи», отметка на месте, 2 записи ждут в IndexedDB');
+    srv.calls.length = 0;
+    // связь вернулась: досылаются обе, по одной попытке на запись
+    srv.mode = 'ok';
+    n = await sink.sync(store);
+    ok(n === 2 && srv.got.length === 5 && srv.calls.length === 2 && sink.state === 'ok', 'связь вернулась: дослано 2, без повторов', srv.calls.length + ' запросов');
+    // сбой посреди пачки: отметка встаёт на последнюю принятую, дальше — с первой непринятой
+    for (const i of [5, 6, 7]) await store.put(mk(i));
+    srv.failOnKey = mk(6).key;
+    n = await sink.sync(store);
+    ok(n === 1 && sink.sentUpTo() === mk(5).key && sink.state === 'offline', 'сбой на середине: принята 1, отметка на ней');
+    srv.failOnKey = null; srv.calls.length = 0;
+    n = await sink.sync(store);
+    ok(n === 2 && JSON.parse(srv.calls[0].init.body).key === mk(6).key && srv.got.length === 8, 'следующая досылка начинается с первой непринятой');
+    // старый сервер (Скринер.cmd до этого изменения) отвечает 405 не-JSON
+    srv.mode = 'old';
+    await store.put(mk(8));
+    n = await sink.sync(store);
+    ok(n === 0 && sink.state === 'offline' && /405/.test(sink.error) && sink.sentUpTo() === mk(7).key, 'старый сервер (405): «нет связи с сервером», запись остаётся в IndexedDB', sink.error);
+    // сервер отверг саму запись (400) — она пропускается, чтобы досылка не застряла
+    srv.mode = 'ok'; srv.badKey = mk(8).key;
+    await store.put(mk(9));
+    n = await sink.sync(store);
+    ok(n === 1 && sink.rejected === 1 && sink.sentUpTo() === mk(9).key && /неизвестный формат/.test(sink.rejectError) && srv.got.length === 9,
+      'запись с ответом 400 пропущена и посчитана как отклонённая, следующая сохранена', sink.rejectError);
+    srv.badKey = null;
+    // два вызова подряд (запись среза во время досылки после загрузки) — без двойной отправки
+    for (const i of [10, 11, 12]) await store.put(mk(i));
+    srv.calls.length = 0;
+    const [a1, a2] = await Promise.all([sink.sync(store), sink.sync(store)]);
+    ok(srv.calls.length === 3 && srv.got.length === 12 && a1 === a2, 'одновременные досылки не отправляют запись дважды', srv.calls.length + ' запросов');
+    // повтор на сервере (dup) — тоже «сохранено»
+    const r = await sink.send(mk(0));
+    ok(r === 'ok' && srv.got.length === 12, 'повтор того же ключа: сервер отвечает «уже есть», дубля нет');
+    // без fetch (страница открыта как файл в очень старом браузере)
+    const s2 = new DS({ fetch: null, meta: mem() }); s2.fetch = null;
+    ok((await s2.send(mk(0))) === 'offline' && s2.state === 'offline', 'без fetch: «нет связи», без исключения');
+    // перезагрузка страницы: отметка в хранилище метаданных переживает новый объект
+    const meta = mem(); const s3 = new DS({ fetch: fakeFetch, meta }); s3.markSent(mk(12).key);
+    ok(new DS({ fetch: fakeFetch, meta }).sentUpTo() === mk(12).key && (s3.markSent(mk(3).key), s3.sentUpTo() === mk(12).key), 'отметка сохраняется между загрузками и не откатывается назад');
+    await store.destroy();
+  }
+
   // ---------- вывод ----------
   const pass = out.filter((x) => x.pass).length;
   window.__TEST = { pass, fail: out.length - pass, total: out.length, items: out };

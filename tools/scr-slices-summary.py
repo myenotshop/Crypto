@@ -8,7 +8,8 @@
     python tools\\scr-slices-summary.py данные\\срезы --journal данные\\срезы\\scr-002-journal.json
     python tools\\scr-slices-summary.py --selftest
 
-Вход: файлы scr-slices-*.ndjson.gz (или .ndjson), выгруженные кнопкой «Скачать новые срезы».
+Вход: файлы scr-slices-*.ndjson.gz (или .ndjson), выгруженные кнопкой «Скачать новые срезы»,
+и файлы дня из подпапки live/, которые сервер Скринер.cmd пишет сам (scr-slices-ГГГГ-ММ-ДД-kyiv.ndjson).
 Повторы записей (одинаковый key) из разных файлов учитываются один раз.
 
 Выход (по умолчанию в <папка>\\сводка\\):
@@ -73,13 +74,19 @@ def block_label(T):
 # ---------- чтение ----------
 def read_records(paths):
     recs, files, bad = {}, [], 0
+    dirs = []
     for p in paths:
         if os.path.isdir(p):
-            for name in sorted(os.listdir(p)):
-                if name.startswith('scr-slices-') and (name.endswith('.ndjson') or name.endswith('.ndjson.gz')):
-                    files.append(os.path.join(p, name))
+            dirs.append(p)
+            live = os.path.join(p, 'live')  # автосохранение сервером Скринер.cmd (файл на день по Киеву)
+            if os.path.isdir(live):
+                dirs.append(live)
         else:
             files.append(p)
+    for d in dirs:
+        for name in sorted(os.listdir(d)):
+            if name.startswith('scr-slices-') and (name.endswith('.ndjson') or name.endswith('.ndjson.gz')):
+                files.append(os.path.join(d, name))
     for f in files:
         opener = gzip.open if f.endswith('.gz') else open
         with opener(f, 'rt', encoding='utf-8') as fh:
@@ -367,6 +374,13 @@ def selftest():
     with open(p2, 'w', encoding='utf-8') as fh:
         for r in recs[3:]:  # перекрытие с первым файлом — повторы не удваиваются
             fh.write(json.dumps(r, ensure_ascii=False) + '\n')
+    # третий источник — папка live/ (запись сервером): повторы с выгрузками не удваиваются,
+    # недописанная последняя строка (сервер пишет в эту минуту) считается испорченной и пропускается
+    os.makedirs(os.path.join(d, 'live'))
+    with open(os.path.join(d, 'live', 'scr-slices-2026-12-21-kyiv.ndjson'), 'w', encoding='utf-8') as fh:
+        for r in recs[5:]:
+            fh.write(json.dumps(r, ensure_ascii=False) + '\n')
+        fh.write('{"v":"SLICE/0.1","kind":"ok","key":')
     jp = os.path.join(d, 'journal.json')
     with open(jp, 'w', encoding='utf-8') as fh:
         json.dump({'journal': {'ideas': [{'symbol': 'AAA', 'detectedAt': T0 + 3000}, {'symbol': 'BBB', 'detectedAt': T0 + 40000},
@@ -375,7 +389,8 @@ def selftest():
     res = summarize(rr, files, bad, os.path.join(d, 'сводка'), jp)
     ideas = [(x['symbol'], x['detectedAt'] - T0, x['seen'], x['reason'], x['unobserved']) for x in res['ideas']]
     checks = [
-        (res['recs'] == 7 and res['ok'] == 6 and res['err'] == 1, 'повторы из двух файлов не удваиваются: 7 записей, 6 расчётов, 1 ошибка'),
+        (len(files) == 3 and bad == 1 and any(os.sep + 'live' + os.sep in f for f in files), 'папка live/ читается вместе с выгрузками; недописанная строка пропущена'),
+        (res['recs'] == 7 and res['ok'] == 6 and res['err'] == 1, 'повторы из трёх файлов не удваиваются: 7 записей, 6 расчётов, 1 ошибка'),
         (res['boundaries'] == 7 and res['observed'] == 5, '7 границ периода, наблюдали 5'),
         (res['holes'] == [[T0 + 3 * B, T0 + 4 * B]], 'промежуток без наблюдения: 2 границы (одна с ошибкой)'),
         (ideas[0] == ('AAA', 3000, 3, 'normal_volume', 0), 'AAA: одна идея на три расчёта, закрыта normal_volume'),

@@ -321,18 +321,19 @@
         return true;
       } catch (e) { this.error = 'срез не записан: ' + (e && e.message || e); return false; }
     }
-    /** Все записи с ключом > after (по возрастанию). */
-    getAll(after) {
+    /** Все записи с ключом > after (по возрастанию); limit — не больше стольких. */
+    getAll(after, limit) {
       return this.tx('readonly', (st, done) => new Promise((res, rej) => {
         const range = Number.isFinite(after) ? IDBKeyRange.lowerBound(after, true) : undefined;
-        const rq = st.getAll(range);
+        const rq = limit > 0 ? st.getAll(range, limit) : st.getAll(range);
         rq.onsuccess = () => { done(rq.result || []); res(); };
         rq.onerror = () => rej(rq.error);
       }));
     }
-    count() {
+    /** Число записей; after — только с ключом > after. */
+    count(after) {
       return this.tx('readonly', (st, done) => new Promise((res, rej) => {
-        const rq = st.count();
+        const rq = Number.isFinite(after) ? st.count(IDBKeyRange.lowerBound(after, true)) : st.count();
         rq.onsuccess = () => { done(rq.result); res(); };
         rq.onerror = () => rej(rq.error);
       }));
@@ -382,5 +383,82 @@
     }
   }
 
-  root.SCRLive = { LiveSource, JournalStore, SliceStore };
+  /**
+   * SCR-004 · автосохранение срезов на диск через локальный сервер (POST /api/slices, Скринер.cmd).
+   * Источник правды — IndexedDB; сервер дописывает запись в данные/срезы/live/ и сам убирает повторы ключа.
+   * Отметка «отправлено до ключа» (localStorage) двигается только подряд: при сбое досылка начнётся с первой
+   * неотправленной записи. Нет сервера (страница открыта не через Скринер.cmd, старый сервер) — данные
+   * молча остаются в IndexedDB, на экране «нет связи с сервером».
+   */
+  class DiskSink {
+    constructor(opts) {
+      opts = opts || {};
+      this.url = opts.url || '/api/slices';
+      this.fetch = opts.fetch || (root.fetch ? root.fetch.bind(root) : null);
+      this.meta = opts.meta || root.localStorage;
+      this.metaKey = (opts.dbName || 'scr004') + '.diskUpTo';
+      this.batch = opts.batch || 50;
+      this.state = 'unknown';   // unknown | ok | offline
+      this.lastSaved = null;    // ключ последней записи, принятой сервером
+      this.lastFile = null;
+      this.error = null;        // последняя ошибка сервера (запись отклонена или нет связи)
+      this.rejected = 0;        // записей, отклонённых сервером как неверные (пропущены, остаются в IndexedDB)
+      this.rejectError = null;  // текст последнего отказа сервера по самой записи
+      this.sent = 0;            // принято сервером за сеанс страницы (включая повторы)
+      this.running = null;
+      this.again = false;
+    }
+    sentUpTo() { const v = Number(this.meta && this.meta.getItem(this.metaKey)); return Number.isFinite(v) && v > 0 ? v : null; }
+    markSent(key) { if (!(key <= this.sentUpTo())) { try { this.meta.setItem(this.metaKey, String(key)); } catch (e) { /* не критично */ } } }
+    /** Отправить одну запись. 'ok' — принята (или уже была), 'rejected' — сервер отверг саму запись, 'offline' — нет связи. */
+    async send(rec) {
+      if (!this.fetch) { this.state = 'offline'; this.error = 'нет fetch'; return 'offline'; }
+      let resp, body = null;
+      try {
+        resp = await this.fetch(this.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(rec), cache: 'no-store' });
+        try { body = await resp.json(); } catch (e) { body = null; }
+      } catch (e) { this.state = 'offline'; this.error = 'нет связи с сервером'; return 'offline'; }
+      if (resp.ok && body && body.ok === true) {
+        this.state = 'ok'; this.error = null; this.sent++;
+        this.lastSaved = rec.key; this.lastFile = body.file || null;
+        return 'ok';
+      }
+      // 400/413 с ответом сервера — отвергнута сама запись: пропустить, чтобы не застрять навсегда
+      if (body && body.ok === false && (resp.status === 400 || resp.status === 413)) {
+        this.state = 'ok'; this.rejected++; this.rejectError = 'сервер отклонил запись ' + rec.key + ': ' + body.error;
+        return 'rejected';
+      }
+      // 403/404/405/415/5xx или чужой ответ — сервер не тот (старый Скринер.cmd) или запрет
+      this.state = 'offline';
+      this.error = body && body.error ? body.error : 'сервер не принимает срезы (ответ ' + resp.status + ')';
+      return 'offline';
+    }
+    /** Дослать из хранилища всё после отметки, по порядку; при сбое связи — остановиться. Возвращает число отправленных. */
+    sync(store) {
+      if (this.running) { this.again = true; return this.running; }
+      this.running = (async () => {
+        let n = 0;
+        try {
+          do {
+            this.again = false;
+            for (;;) {
+              const recs = await store.getAll(this.sentUpTo(), this.batch);
+              if (!recs.length) break;
+              for (const r of recs) {
+                const res = await this.send(r);
+                if (res === 'offline') return n;
+                this.markSent(r.key);
+                if (res === 'ok') n++;
+              }
+              if (recs.length < this.batch) break;
+            }
+          } while (this.again);
+        } finally { this.running = null; }
+        return n;
+      })();
+      return this.running;
+    }
+  }
+
+  root.SCRLive = { LiveSource, JournalStore, SliceStore, DiskSink };
 })(typeof window !== 'undefined' ? window : globalThis);

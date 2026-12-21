@@ -133,11 +133,34 @@
   }
   // ---------- SCR-004: запись полных срезов ----------
   const slices = new window.SCRLive.SliceStore({ dbName: 'scr004' });
-  let sliceStats = null;
+  // автосохранение на диск через Скринер.cmd (POST /api/slices); без сервера данные остаются в IndexedDB
+  const disk = new window.SCRLive.DiskSink({ dbName: 'scr004' });
+  let sliceStats = null, diskUnsent = null;
   function refreshSliceStats() {
-    return slices.stats().then((s) => { sliceStats = s; renderSlices(); }).catch((e) => { slices.error = e.message || String(e); renderSlices(); });
+    return Promise.all([slices.stats(), slices.count(disk.sentUpTo()).catch(() => null)])
+      .then(([s, u]) => { sliceStats = s; diskUnsent = u; renderSlices(); })
+      .catch((e) => { slices.error = e.message || String(e); renderSlices(); });
+  }
+  /** Дослать на диск всё, что есть в IndexedDB после отметки «отправлено до ключа». */
+  function diskSync() {
+    return disk.sync(slices).catch((e) => { disk.state = 'offline'; disk.error = e.message || String(e); }).then(refreshSliceStats);
+  }
+  /** Записать срез: сначала IndexedDB, затем на диск. Если IndexedDB отказала — хотя бы на диск. */
+  async function sliceSave(rec) {
+    if (await slices.put(rec)) await diskSync();
+    else { await disk.send(rec).catch(() => null); refreshSliceStats(); }
   }
   function renderSlices() {
+    const dm = $('slices-disk');
+    if (dm) {
+      const dp = ['на диск: ' + (disk.state === 'ok' ? 'сохранено' : disk.state === 'offline' ? 'нет связи с сервером' : 'ждёт первой записи')];
+      if (disk.state === 'ok' && disk.lastSaved) dp.push('последняя запись ' + kyivFull(disk.lastSaved) + (disk.lastFile ? ' → данные/срезы/live/' + disk.lastFile : ''));
+      if (diskUnsent) dp.push('ждут отправки: ' + diskUnsent);
+      if (disk.state === 'offline') dp.push('данные копятся в браузере и дошлются сами, когда страница будет открыта через Скринер.cmd');
+      if (disk.rejected) dp.push('отклонено сервером: ' + disk.rejected + (disk.rejectError ? ' (' + disk.rejectError + ')' : ''));
+      dm.textContent = dp.join(' · ');
+      dm.className = 'meta' + (disk.state === 'offline' ? ' warn' : '');
+    }
     const meta = $('slices-meta');
     if (!meta) return;
     const s = sliceStats;
@@ -153,7 +176,7 @@
     if (st.mode !== 'live') parts.push('запись идёт только в режиме «Открытые данные»');
     meta.textContent = parts.join(' · ');
     const al = $('slices-alert');
-    const old = s && s.firstUnexported && Date.now() - s.firstUnexported > 24 * 3600e3;
+    const old = disk.state !== 'ok' && s && s.firstUnexported && Date.now() - s.firstUnexported > 24 * 3600e3;
     al.hidden = !slices.error && !old;
     al.textContent = slices.error ? 'Запись срезов: ' + slices.error : old ? 'Есть невыгруженные срезы старше суток. Нажмите «Скачать новые срезы».' : '';
     $('slices-dl-new').disabled = !s || !s.unexported;
@@ -639,15 +662,13 @@
       // SCR-002: годный срез применяется к журналу; устаревание проверяется по времени сервера сейчас
       journal.apply(L.snapshot, { serverNow: L.serverNow() });
       // SCR-004: полный срез — на каждый успешный расчёт (в том числе повтор внутри блока)
-      await slices.put(S.sliceRecord(L.snapshot));
-      refreshSliceStats();
+      await sliceSave(S.sliceRecord(L.snapshot));
     } catch (e) {
       // отказ «слишком часто» не трогает L.error: прежняя ошибка и признак устаревания остаются
       if (/Слишком часто|уже идёт/.test(e.message)) { if (manual) st.notice = e.message; }
       else {
         d2Log('error', e.message || String(e)); journal.apply(null, { error: e.message || String(e) });
-        await slices.put(S.sliceErrorRecord(L.serverNow(), e.message || String(e), L.snapshot ? L.snapshot.T : null));
-        refreshSliceStats();
+        await sliceSave(S.sliceErrorRecord(L.serverNow(), e.message || String(e), L.snapshot ? L.snapshot.T : null));
       }
     }
     st.progress = '';
@@ -710,7 +731,8 @@
     }
     render();
     refreshSliceStats();
+    diskSync(); // досылка накопленного в браузере, пока сервер не сохранял срезы
   }
-  window.SCRApp = { st, render, select, setMode, doRefresh, isStale, journal, slices, refreshSliceStats };
+  window.SCRApp = { st, render, select, setMode, doRefresh, isStale, journal, slices, disk, diskSync, refreshSliceStats };
   start();
 })();
