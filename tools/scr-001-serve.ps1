@@ -128,7 +128,21 @@ function Save-Slice($ctx) {
     $set = Get-DayKeys $day $file
     if ($set.Contains($key)) { Send-Json $ctx 200 @{ ok = $true; dup = $true; file = $name }; return }
     if (-not (Test-Path -LiteralPath $liveDir -PathType Container)) { New-Item -ItemType Directory -Force -Path $liveDir | Out-Null }
-    [System.IO.File]::AppendAllText($file, $text + "`n", $utf8)
+    # Защита от отключения света: строка сразу сбрасывается на физический диск (Flush(true)),
+    # а если прошлая запись оборвалась на середине (нет перевода строки в конце файла),
+    # новая начинается с новой строки и не склеивается с обрывком (сводка пропустит только обрывок).
+    $fs = New-Object System.IO.FileStream($file, [System.IO.FileMode]::OpenOrCreate, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::Read)
+    try {
+        $prefix = ''
+        if ($fs.Length -gt 0) {
+            [void]$fs.Seek(-1, [System.IO.SeekOrigin]::End)
+            if ($fs.ReadByte() -ne 10) { $prefix = "`n" }
+        }
+        [void]$fs.Seek(0, [System.IO.SeekOrigin]::End)
+        $bytes = $utf8.GetBytes($prefix + $text + "`n")
+        $fs.Write($bytes, 0, $bytes.Length)
+        $fs.Flush($true)
+    } finally { $fs.Close() }
     [void]$set.Add($key)
     Send-Json $ctx 200 @{ ok = $true; dup = $false; file = $name }
 }
