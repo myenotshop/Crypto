@@ -403,7 +403,19 @@ $tomlCases = @(
     @{ n = 'раздел [model_providers.azure]'; t = "[model_providers.azure]`r`nname = ${sq}x${sq}"; ok = $false },
     @{ n = "env_key в кавычках-ключе"; t = "${sq}env_key${sq} = ${sq}X${sq}"; ok = $false },
     @{ n = 'закомментированная строка не мешает'; t = "# model_provider = ${sq}azure${sq}`r`nmodel = ${sq}gpt${sq}"; ok = $true },
-    @{ n = 'model_providers не путается с model_provider'; t = "model = ${sq}gpt${sq}`r`n[desktop]`r`nmodel_providerx = 1"; ok = $true }
+    @{ n = 'model_providers не путается с model_provider'; t = "model = ${sq}gpt${sq}`r`n[desktop]`r`nmodel_providerx = 1"; ok = $true },
+    @{ n = "точечный ключ profiles.x.model_provider = 'azure'"; t = "profiles.x.model_provider = ${sq}azure${sq}"; ok = $false },
+    @{ n = 'пара: тот же провайдер через [profiles.x]'; t = "[profiles.x]`r`nmodel_provider = ${sq}azure${sq}"; ok = $false },
+    @{ n = 'точечный ключ с openai проходит'; t = 'profiles.x.model_provider = "openai"'; ok = $true },
+    @{ n = 'точечный ключ в кавычках profiles."x"."model_provider"'; t = "profiles.`"x`".`"model_provider`" = ${sq}azure${sq}"; ok = $false },
+    @{ n = 'точечный ключ с пробелами вокруг точек'; t = "profiles . x . model_provider = ${sq}azure${sq}"; ok = $false },
+    @{ n = "profiles.p.forced_login_method = 'api'"; t = "profiles.p.forced_login_method = ${sq}api${sq}"; ok = $false },
+    @{ n = 'profiles.p.preferred_auth_method = "apikey"'; t = 'profiles.p.preferred_auth_method = "apikey"'; ok = $false },
+    @{ n = 'profiles.p.forced_login_method = "chatgpt" проходит'; t = 'profiles.p.forced_login_method = "chatgpt"'; ok = $true },
+    @{ n = 'точечный model_providers.azure.name'; t = "model_providers.azure.name = ${sq}x${sq}"; ok = $false },
+    @{ n = 'заголовок [profiles.x.model_providers.y]'; t = "[profiles.x.model_providers.y]`r`nname = ${sq}x${sq}"; ok = $false },
+    @{ n = 'точечный profiles.x.env_key'; t = "profiles.x.env_key = ${sq}K${sq}"; ok = $false },
+    @{ n = 'неподдерживаемая форма: model_provider в массиве'; t = "x = [${sq}model_provider${sq}]"; ok = $false }
 )
 foreach ($tc in $tomlCases) { Run-Pre "toml: $($tc.n)" 'ok' 'ok' '{}' $tc.t $tc.ok 'Codex: в' }
 $c = Run-D 'pre' 'agree' 'agree' @{ Mode = 'live'; ClaudeExe = $root; CodexExe = $fx; ClaudeSettingsPath = $cs; CodexConfigPath = $cc; TimeoutSec = '5' } @('PreflightOnly', 'OwnerConfirmedNoOverage')

@@ -356,7 +356,7 @@ function Get-ProviderVars {
 # Значение ключа TOML: строка в "…" или '…' — иначе неоднозначно (вернёт $null)
 function Get-TomlValues([string]$text, [string]$key) {
     $body = ($text -split "`r?`n" | Where-Object { $_ -notmatch '^\s*#' }) -join "`n"     # целые строки-комментарии не считаем
-    $rx = '(?<![\w.-])["'']?' + [regex]::Escape($key) + '["'']?\s*=\s*(?<v>"(?:[^"\\\n]|\\.)*"|''[^''\n]*''|[^\s,}#]*)'
+    $rx = '(?<![\w-])["'']?' + [regex]::Escape($key) + '["'']?\s*=\s*(?<v>"(?:[^"\\\n]|\\.)*"|''[^''\n]*''|[^\s,}#]*)'
     foreach ($m in [regex]::Matches($body, $rx)) {
         $v = $m.Groups['v'].Value
         if ($v.StartsWith('"""') -or $v.StartsWith("'''")) { ,$null; continue }
@@ -365,6 +365,9 @@ function Get-TomlValues([string]$text, [string]$key) {
             if ($v[0] -eq '"' -and $inner.Contains('\')) { ,$null } else { ,$inner }       # экранирование — считаем неоднозначным
         } else { ,$null }                                                                       # без кавычек — неоднозначно
     }
+    # неподдерживаемая форма: ключ встречается там, где значение не разобрано, — считаем неоднозначным
+    $raw = [regex]::Matches($body, '(?<![\w-])' + [regex]::Escape($key) + '(?![\w-])').Count
+    if ($raw -gt [regex]::Matches($body, $rx).Count) { ,$null }
 }
 
 function Test-CodexConfig([string]$text) {
@@ -377,10 +380,10 @@ function Test-CodexConfig([string]$text) {
             if ($null -eq $v) { $errs += "$k задан неоднозначно" } elseif ($v -cne 'chatgpt') { $errs += "$k = $v (нужен chatgpt)" }
         }
     }
-    if ($text -match '(?m)^\s*\[\s*["'']?model_providers') { $errs += 'есть раздел [model_providers]' }
-    if ($text -match 'model_providers\s*=') { $errs += 'есть model_providers' }
+    if ($text -match '(?m)^\s*\[[^\]\n]*model_providers') { $errs += 'есть раздел [...model_providers...]' }
+    if ($text -match '(?<![\w-])["'']?model_providers["'']?\s*[.=]') { $errs += 'есть model_providers' }
     if ($text -match 'OPENAI_API_KEY') { $errs += 'упомянут OPENAI_API_KEY' }
-    if ($text -match '(?<![\w.-])["'']?env_key["'']?\s*=') { $errs += 'есть env_key' }
+    if ($text -match '(?<![\w-])["'']?env_key["'']?\s*=') { $errs += 'есть env_key' }
     return $errs
 }
 
