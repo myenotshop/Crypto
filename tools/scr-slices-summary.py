@@ -103,6 +103,9 @@ def read_records(paths):
 def rebuild_ideas(oks, observed_T):
     """oks — успешные записи по возрастанию key. observed_T — множество границ, где есть хотя бы одна запись ok."""
     ideas, open_by = [], {}
+    first_at_T = {}
+    for r in oks:
+        first_at_T.setdefault(r['T'], r['evalAt'])
     last_at = None
     for r in oks:
         at, T = r['evalAt'], r['T']
@@ -127,7 +130,9 @@ def rebuild_ideas(oks, observed_T):
                 continue
             row = rowby.get(s, [])
             m = {c: (row[k] if k < len(row) else None) for k, c in enumerate(cols)}
-            x = {'symbol': s, 'detectedAt': at, 'T': T, 'insideS': round((at - T) / 1000), 'seen': 1,
+            # начало неизвестно: обнаружена на первом расчёте границы, а предыдущую границу не наблюдали
+            unknown = (T - BLOCK_MS) not in observed_T and at == first_at_T.get(T)
+            x = {'symbol': s, 'detectedAt': at, 'T': T, 'insideS': round((at - T) / 1000), 'seen': 1, 'unknownStart': unknown,
                  'lastSeenAt': at, 'lastSeenT': T, 'blocks': {T}, 'closedAt': None, 'closedT': None, 'reason': None,
                  'rules': r.get('rules'), 'q5': m.get('q5'), 'ratio': m.get('ratio'), 'range': m.get('range'),
                  'spread': m.get('spread'), 'change': m.get('change'), 'turnover24': m.get('turnover24'), 'btcCorr': m.get('btcCorr')}
@@ -207,10 +212,10 @@ def summarize(recs, files, bad, out_dir, journal_path=None):
     with open(os.path.join(out_dir, 'идеи.csv'), 'w', encoding='utf-8-sig', newline='') as fh:
         w = csv.writer(fh, delimiter=';')
         w.writerow(['пара', 'обнаружена_киев', 'detectedAt_ms', 'блок_киев', 'через_с', 'появлений', 'блоков', 'закрыта_киев', 'причина',
-                    'ненаблюдённых_границ', 'q5', 'рост', 'размах_%', 'спред_%', 'изменение_%', 'оборот_24ч', 'корр_btc', 'правила'])
+                    'ненаблюдённых_границ', 'начало_неизвестно', 'q5', 'рост', 'размах_%', 'спред_%', 'изменение_%', 'оборот_24ч', 'корр_btc', 'правила'])
         for x in ideas:
             w.writerow([x['symbol'], kyiv(x['detectedAt']), x['detectedAt'], block_label(x['T']), x['insideS'], x['seen'], len(x['blocks']),
-                        kyiv(x['closedAt']), x['reason'] or 'открыта', x['unobserved'], x['q5'], x['ratio'], x['range'], x['spread'],
+                        kyiv(x['closedAt']), x['reason'] or 'открыта', x['unobserved'], 'да' if x['unknownStart'] else '', x['q5'], x['ratio'], x['range'], x['spread'],
                         x['change'], x['turnover24'], x['btcCorr'], x['rules']])
 
     # сверка с журналом браузера
@@ -222,8 +227,11 @@ def summarize(recs, files, bad, out_dir, journal_path=None):
         jset = {(i['symbol'], i['detectedAt']) for i in jj.get('ideas', [])}
         rmin = oks[0]['evalAt'] if oks else 0
         jset_in = {k for k in jset if k[1] >= rmin}
-        rset = {(x['symbol'], x['detectedAt']) for x in ideas}
-        jline = (len(jset_in), len(rset), len(jset_in & rset), sorted(jset_in - rset), sorted(rset - jset_in))
+        rset = {(x['symbol'], x['detectedAt']) for x in ideas if not x['unknownStart']}
+        uset = {(x['symbol'], x['detectedAt']) for x in ideas if x['unknownStart']}
+        n_unknown = len(uset)
+        jset_in -= uset  # у таких идей начало раньше среза — сравнивать не с чем
+        jline = (len(jset_in), len(rset), len(jset_in & rset), sorted(jset_in - rset), sorted(rset - jset_in), n_unknown)
 
     # сводка.md
     days = defaultdict(lambda: {'obs': 0, 'err': 0, 'all': 0})
@@ -304,12 +312,13 @@ def summarize(recs, files, bad, out_dir, journal_path=None):
     L.append('')
     L.append('- Восстановлено из срезов: %d, закрыто %d, открыто на конец периода %d.' % (len(ideas), len(closed), len(ideas) - len(closed)))
     L.append('- С ненаблюдёнными границами внутри: %d — их длительность и закрытие ненадёжны.' % sum(1 for x in ideas if x['unobserved']))
+    L.append('- С неизвестным началом: %d — обнаружены на первом расчёте после промежутка без наблюдения (или в начале записи), пара могла быть активна раньше.' % sum(1 for x in ideas if x['unknownStart']))
     if reason_cnt:
         L.append('- Причины закрытия: ' + ', '.join('%s — %d' % (k, v) for k, v in reason_cnt.most_common()) + '.')
     if sym_cnt:
         L.append('- Чаще всего: ' + ', '.join('%s — %d' % (k, v) for k, v in sym_cnt.most_common(10)) + '.')
     if jline:
-        L.append('- Сверка с журналом браузера (идеи с момента первого среза): в журнале %d, в срезах %d, совпали по паре и моменту %d.' % jline[:3])
+        L.append('- Сверка с журналом браузера (идеи с момента первого среза; из срезов — без идей с неизвестным началом, их %d): в журнале %d, в срезах %d, совпали по паре и моменту %d.' % ((jline[5],) + jline[:3]))
         if jline[3]:
             L.append('  - Только в журнале: ' + ', '.join('%s %s' % (s, kyiv(t)) for s, t in jline[3][:10]))
         if jline[4]:
@@ -373,7 +382,8 @@ def selftest():
         (ideas[1] == ('BBB', 40000, 4, 'low_5m', 2), 'BBB: обнаружена внутри блока (40 с), идёт через 2 ненаблюдённые границы, закрыта low_5m'),
         (ideas[2] == ('AAA', 5 * B + 3000, 1, 'missing', 0), 'AAA: новое попадание — новая идея; пропала из среза — missing'),
         (len(ideas) == 3, 'всего 3 идеи'),
-        (res['journal'][:3] == (3, 3, 3), 'сверка с журналом: 3 из 3 совпали'),
+        (res['journal'][:3] == (1, 1, 1) and res['journal'][5] == 2, 'сверка с журналом: идеи с известным началом совпали (1 из 1), 2 с неизвестным началом исключены с обеих сторон'),
+        ([x['unknownStart'] for x in res['ideas']] == [True, False, True], 'начало неизвестно: AAA в начале записи и AAA после пропуска; BBB внутри наблюдаемого блока — известно'),
         (kyiv(T0) == '21.12.2026 20:00:00' and kyiv(int(datetime(2026, 7, 1, 12, tzinfo=timezone.utc).timestamp() * 1000), '%H') == '15', 'Киев: зимой UTC+2, летом UTC+3'),
         (os.path.exists(os.path.join(d, 'сводка', 'сводка.md')) and os.path.exists(os.path.join(d, 'сводка', 'идеи.csv')), 'файлы сводки созданы'),
     ]

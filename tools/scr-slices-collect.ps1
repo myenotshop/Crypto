@@ -5,11 +5,12 @@
 #   powershell -NoProfile -ExecutionPolicy RemoteSigned -File tools\scr-slices-collect.ps1 [-Downloads <папка>] [-NoPause]
 param(
     [string]$Downloads = '',
+    [string]$Dest = '',
     [switch]$NoPause
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
-$dst = Join-Path $repo 'данные\срезы'
+$dst = if ($Dest) { $Dest } else { Join-Path $repo 'данные\срезы' }
 New-Item -ItemType Directory -Force -Path $dst | Out-Null
 
 if (-not $Downloads) {

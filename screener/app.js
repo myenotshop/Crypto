@@ -149,7 +149,7 @@
       if (s.last) parts.push('последняя запись ' + kyivFull(s.last));
       if (s.exportedUpTo) parts.push('выгружено до ' + kyivFull(s.exportedUpTo));
     }
-    if (slices.lastWrite) parts.push('последняя: ' + (slices.lastWrite.kind === 'ok' ? 'срез ' : 'ошибка, граница ') + blockLabel(slices.lastWrite.T));
+    if (slices.lastWrite) parts.push((slices.lastWrite.kind === 'ok' ? 'последний срез — блок ' : 'последняя ошибка — блок ') + blockLabel(slices.lastWrite.T));
     if (st.mode !== 'live') parts.push('запись идёт только в режиме «Открытые данные»');
     meta.textContent = parts.join(' · ');
     const al = $('slices-alert');
