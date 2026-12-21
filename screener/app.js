@@ -27,6 +27,51 @@
   function watchAdd(sym) { const a = watchGet(); if (a.indexOf(sym) < 0) { a.push(sym); watchSet(a); } }
   function watchDel(sym) { watchSet(watchGet().filter((x) => x !== sym)); }
 
+  // ---------- D2: журнал обновлений открытых данных (только в этом браузере) ----------
+  const D2_KEY = 'scr001.d2log';
+  function d2Get() { try { const a = JSON.parse(localStorage.getItem(D2_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function d2Log(kind, message) {
+    const L = st.live, s = L && L.snapshot;
+    const e = { at: Date.now(), kind, message: message || '' };
+    if (kind === 'ok' && s) {
+      Object.assign(e, { T: s.T, asOf: s.asOf, checked: s.checked, detailed: s.detailed, active: s.active.length,
+        activeSymbols: s.active.map((x) => x.symbol), requests: s.requests, weight: s.weight }, s.quality || {});
+    } else if (s) e.shownT = s.T;
+    const log = d2Get(); log.push(e);
+    while (log.length > 200) log.shift();
+    try { localStorage.setItem(D2_KEY, JSON.stringify(log)); } catch (err) { /* переполнение хранилища не мешает экрану */ }
+  }
+  function renderD2() {
+    const box = $('d2');
+    box.hidden = st.mode !== 'live';
+    if (box.hidden) return;
+    const log = d2Get();
+    $('d2-n').textContent = '(' + log.length + ')';
+    const hm = (t) => (t ? S.kyiv(t - 5 * MIN, false) + '–' + S.kyiv(t, false) : '—');
+    const n = (x) => (x == null ? '—' : String(x));
+    $('d2-rows').replaceChildren(...log.slice().reverse().slice(0, 30).map((e) => el('tr', { class: e.kind === 'ok' ? '' : 'bad' },
+      el('td', { text: S.kyiv(e.at) }),
+      el('td', { text: e.kind === 'ok' ? 'успех' : 'ошибка' }),
+      el('td', { text: e.kind === 'ok' ? hm(e.T) : 'показан ' + hm(e.shownT) }),
+      el('td', { text: e.kind === 'ok' ? e.newness + (e.boundaryOk ? '' : ' · граница!') : '' }),
+      el('td', { class: 'n', text: n(e.checked) }),
+      el('td', { class: 'n', text: n(e.prefiltered) }),
+      el('td', { class: 'n', text: n(e.detailed) }),
+      el('td', { class: 'n', text: e.kind === 'ok' ? (e.gap + e.invalid + e.noTicker) + ' (' + e.gap + '/' + e.invalid + '/' + e.noTicker + ')' : '' }),
+      el('td', { class: 'n', text: n(e.stale) }),
+      el('td', { class: 'n', text: n(e.active) }),
+      el('td', { class: 'n', text: e.kind === 'ok' ? e.rows + ' / ' + e.added : '' }),
+      el('td', { class: 'n', text: e.kind === 'ok' ? e.unclosed + ' / ' + e.dupInResponse + ' / ' + e.overlap : '' }),
+      el('td', { class: 'why', text: e.kind === 'ok' ? (e.sourceErrors && e.sourceErrors.length ? e.sourceErrors.join('; ') : 'нет') : e.message }))));
+  }
+  function d2Download() {
+    const blob = new Blob([JSON.stringify({ version: 'SCR-001/D2', exported: new Date().toISOString(), log: d2Get() }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'scr-001-d2-log.json';
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
   // ---------- вспомогательное ----------
   const el = (tag, attrs, ...kids) => {
     const e = document.createElement(tag);
@@ -166,6 +211,7 @@
     renderList(snap, stale);
     renderHidden(snap);
     renderSelfcheck();
+    renderD2();
     renderCard(snap, stale);
     renderWatch();
   }
@@ -306,16 +352,22 @@
     const min24 = S.dec(cfg.min24), min5 = S.dec(cfg.min5), mr = S.dec(cfg.minRatio), mrg = S.dec(cfg.minRange), msp = S.dec(cfg.maxSpread);
     card.append(el('h3', { text: active ? 'Почему монета в списке?' : 'Проверка пяти условий' }));
     const baseStart = snap.T - 65 * MIN, baseEnd = snap.T - 5 * MIN;
+    const chk = (v, f) => (v == null ? null : f(v));
+    const c24 = chk(m.turnover24, (v) => S.cmp(v, min24) >= 0), c5 = chk(m.q5, (v) => S.cmp(v, min5) >= 0);
+    const cr = chk(m.ratio, (v) => S.cmp(v, mr) >= 0), crg = chk(m.range, (v) => S.cmp(v, mrg) >= 0);
+    const csp = chk(m.spread, (v) => S.cmp(v, msp) <= 0);
+    const ge = (ok) => (ok === false ? '<' : '≥');
     card.append(el('ul', { class: 'conds' },
-      cond(pass(m.turnover24, m.turnover24 && S.cmp(m.turnover24, min24) >= 0), 'Оборот 24 ч', usdt(m.turnover24) + ' USDT ≥ ' + S.fmtInt(S.toNum(min24))),
-      cond(pass(m.q5, m.q5 && S.cmp(m.q5, min5) >= 0), 'Оборот 5 мин', 'Q = ' + usdt(m.q5) + ' USDT за блок ' + blockLabel(snap.T) + ' ≥ ' + S.fmtInt(S.toNum(min5))),
-      cond(pass(m.ratio, m.ratio && S.cmp(m.ratio, mr) >= 0), 'Рост оборота',
-        usdt(m.q5) + ' / медиана ' + usdt(m.median) + ' = ' + (m.ratio ? S.fmtR(m.ratio, 2) : '—') + ' ≥ ' + S.fmtNum(S.toNum(mr), 2) +
+      // знак показывает фактическое сравнение: ≥ / < для нижних порогов, ≤ / > для спреда
+      cond(c24, 'Оборот 24 ч', usdt(m.turnover24) + ' USDT ' + ge(c24) + ' ' + S.fmtInt(S.toNum(min24))),
+      cond(c5, 'Оборот 5 мин', 'Q = ' + usdt(m.q5) + ' USDT за блок ' + blockLabel(snap.T) + ' ' + ge(c5) + ' ' + S.fmtInt(S.toNum(min5))),
+      cond(cr, 'Рост оборота',
+        usdt(m.q5) + ' / медиана ' + usdt(m.median) + ' = ' + (m.ratio ? S.fmtR(m.ratio, 2) : '—') + ' ' + ge(cr) + ' ' + S.fmtNum(S.toNum(mr), 2) +
         '. База — 12 блоков ' + S.kyiv(baseStart, false) + '–' + S.kyiv(baseEnd, false) + ', текущий блок не входит'),
-      cond(pass(m.range, m.range && S.cmp(m.range, mrg) >= 0), 'Размах',
-        '100 × (' + num(m.high) + ' − ' + num(m.low) + ') / ' + num(m.open) + ' = ' + pct(m.range) + ' ≥ ' + S.fmtNum(S.toNum(mrg), 2) + '%'),
-      cond(pass(m.spread, m.spread && S.cmp(m.spread, msp) <= 0), 'Спред',
-        '200 × (' + num(m.ask) + ' − ' + num(m.bid) + ') / (ask + bid) = ' + pct(m.spread, 3) + ' ≤ ' + S.fmtNum(S.toNum(msp), 2) + '%' +
+      cond(crg, 'Размах',
+        '100 × (' + num(m.high) + ' − ' + num(m.low) + ') / ' + num(m.open) + ' = ' + pct(m.range) + ' ' + ge(crg) + ' ' + S.fmtNum(S.toNum(mrg), 2) + '%'),
+      cond(csp, 'Спред',
+        '200 × (' + num(m.ask) + ' − ' + num(m.bid) + ') / (ask + bid) = ' + pct(m.spread, 3) + ' ' + (csp === false ? '>' : '≤') + ' ' + S.fmtNum(S.toNum(msp), 2) + '%' +
         (m.quoteAgeS ? ', котировке ' + S.fmtR(m.quoteAgeS, 1) + ' с' : '')),
       cond(null, 'Связь с BTC', corrTxt(r.corr) + ' — контекст, на отбор не влияет' + (r.corr == null ? ' (нет ряда BTC или ряд постоянен)' : '')),
     ));
@@ -461,9 +513,11 @@
     st.notice = '';
     try {
       await L.refresh((p) => { st.progress = p; render(); });
+      d2Log('ok');
     } catch (e) {
       // отказ «слишком часто» не трогает L.error: прежняя ошибка и признак устаревания остаются
-      if (manual && /Слишком часто|уже идёт/.test(e.message)) st.notice = e.message;
+      if (/Слишком часто|уже идёт/.test(e.message)) { if (manual) st.notice = e.message; }
+      else d2Log('error', e.message || String(e));
     }
     st.progress = '';
     render();
@@ -497,6 +551,8 @@
     $('m-demo').onclick = () => setMode('demo');
     $('m-live').onclick = () => setMode('live');
     $('refresh').onclick = () => doRefresh(true);
+    $('d2-dl').onclick = d2Download;
+    $('d2-clear').onclick = () => { localStorage.removeItem(D2_KEY); render(); };
     $('sort').onchange = (e) => { st.sort = e.target.value; render(); };
     $('hidden-btn').onclick = () => { st.showHidden = !st.showHidden; render(); };
     $('tab-act').onclick = () => { st.view = 'act'; render(); };

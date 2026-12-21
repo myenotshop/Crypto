@@ -87,14 +87,30 @@
       return this.info;
     }
 
-    async ensureMinutes(sym, T) {
+    /** Догрузка минут окна. qs — счётчики качества ответа источника (D2). */
+    async ensureMinutes(sym, T, qs) {
       let c = this.minutes.get(sym);
       if (!c) { c = new Map(); this.minutes.set(sym, c); }
       const miss = SCR.missingMinutes(c, T, this.cfg.blockMin, this.cfg.baseBlocks);
-      if (!miss.length) return 0;
+      if (!miss.length) { if (qs) qs.cached++; return 0; }
       const { data } = await this.get('/fapi/v1/klines', { symbol: sym, interval: '1m', startTime: miss[0], endTime: T - 1, limit: 99 }, 1);
       if (!Array.isArray(data)) throw new Error('Неполный ответ klines ' + sym);
-      return SCR.mergeKlines(c, data, this.serverNow());
+      const now = this.serverNow();
+      if (qs) {
+        qs.requested++;
+        const seen = new Set();
+        for (const r of data) {
+          const o = Number(r && r[0]);
+          qs.rows++;
+          if (seen.has(o)) qs.dupInResponse++;
+          seen.add(o);
+          if (!(Number(r[6]) < now)) qs.unclosed++;
+          else if (c.has(o)) qs.overlap++;
+        }
+      }
+      const added = SCR.mergeKlines(c, data, now);
+      if (qs) qs.added += added;
+      return added;
     }
 
     trim(T) {
@@ -138,7 +154,8 @@
         const need = cand.indexOf(this.btc) >= 0 ? cand.slice() : cand.concat([this.btc]);
         let done = 0;
         progress('минутные свечи 0/' + need.length);
-        const errs = await this.pool(need, async (s) => { await this.ensureMinutes(s, T); done++; if (done % 10 === 0) progress('минутные свечи ' + done + '/' + need.length); });
+        const qs = { requested: 0, cached: 0, rows: 0, added: 0, unclosed: 0, dupInResponse: 0, overlap: 0 };
+        const errs = await this.pool(need, async (s) => { await this.ensureMinutes(s, T, qs); done++; if (done % 10 === 0) progress('минутные свечи ' + done + '/' + need.length); });
         // нет связи / ограничение — весь срез считается неполным
         const fatal = errs.find(([, e]) => /Нет связи|ограничени|бюджет/.test(e.message));
         if (fatal) throw fatal[1];
@@ -163,11 +180,21 @@
         const hidden = res.hidden.concat(pre);
         const noData = hidden.filter((r) => r.status === 'gap' || r.status === 'invalid' || r.status === 'no_ticker').length;
         this.trim(T);
+        // D2: новизна среза относительно прошлого успешного
+        const prevT = this.snapshot ? this.snapshot.T : null;
+        const newness = prevT == null ? 'первый' : T > prevT ? 'новый' : T === prevT ? 'тот же блок' : 'старее прошлого';
+        const count = (st) => hidden.filter((r) => r.status === st).length;
         this.snapshot = {
           mode: 'live', source: 'Binance USDⓈ-M · бессрочные USDT · TRADING', T, asOf: this.serverNow(),
           checked: syms.length, detailed: cand.length, noData,
           active: res.active, hidden, weight: this.weightLastMinute() - w0, requests: this.requests - r0,
           btcOk: !!btcCloses, cfg: this.cfg,
+          quality: Object.assign({}, qs, {
+            prevT, newness, boundaryOk: SCR.boundary(evalServerNow, this.cfg.blockMin) === T,
+            prefiltered: pre.filter((r) => r.prefilter).length, noTicker: count('no_ticker'),
+            gap: count('gap'), invalid: count('invalid'), stale: count('stale'),
+            sourceErrors: errs.map(([s, e]) => s + ': ' + (e.message || e)),
+          }),
         };
         this.lastSuccessAt = this.now();
         this.error = null;

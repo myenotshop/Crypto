@@ -132,3 +132,10 @@ tr.detail > td { padding: 0 0 12px; white-space: normal; }
   .card { padding: 12px; border-radius: 10px; }
   .chk { font-size: 12px; }
 }
+
+/* D2: журнал обновлений */
+details.hidden-box summary { cursor: pointer; color: var(--muted); font-weight: 600; }
+.d2-wrap { overflow-x: auto; }
+.d2-table td, .d2-table th { white-space: nowrap; }
+.d2-table tr.bad td { color: var(--bad); }
+.d2-table td.why { white-space: normal; min-width: 160px; }

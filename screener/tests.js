@@ -282,6 +282,7 @@
       const out = [];
       for (let t = start; t <= end && out.length < lim; t += iv) { const k = minuteRow(s, t); if (k) { k[6] = t + iv - 1; out.push(k); } }
       // биржа отдаёт и текущую незакрытую свечу, если endTime её захватывает
+      if (s.symbol === 'DUPUSDT' && out.length) out.push(out[out.length - 1].slice()); // источник повторил минуту
       return resp(200, out);
     }
     return resp(404, {});
@@ -308,6 +309,14 @@
   ok(!log.some((x) => /exchangeInfo/.test(x)), 'справочник кешируется (не запрашивается каждый раз)');
   const st2 = Object.fromEntries(s2.active.concat(s2.hidden).map((x) => [x.symbol, x]));
   ok(st2.AAAUSDT.status === 'normal_volume', 'на новом срезе всплеск ушёл в базу — AAA выпала с причиной', st2.AAAUSDT.status);
+  const q1 = s1.quality, q2 = s2.quality;
+  ok(q1.newness === 'первый' && q2.newness === 'новый' && q1.boundaryOk && q2.boundaryOk, 'D2: срез помечен как первый, затем новый; граница совпадает со временем расчёта');
+  ok(q1.added === q1.rows - q1.unclosed - q1.dupInResponse - q1.overlap && q2.added === q2.rows - q2.unclosed - q2.dupInResponse - q2.overlap, 'D2: счётчики строк свечей сходятся', JSON.stringify(q2));
+  ok(q2.overlap > 0 && q2.requested === 4, 'D2: при догрузке FFF строки, уже бывшие в кеше, учтены как перекрытие и не добавлены', 'overlap ' + q2.overlap + ', запросов ' + q2.requested);
+  log.length = 0;
+  clock = T0 + 5 * MIN + 30000;
+  const s2b = await L.refresh();
+  ok(s2b.quality.newness === 'тот же блок' && s2b.quality.requested === 1 && s2b.quality.cached === 3, 'D2: повтор в том же блоке помечен «тот же блок», свечи из кеша (кроме пары с дырой)', JSON.stringify({ n: s2b.quality.newness, r: s2b.quality.requested, c: s2b.quality.cached }));
   // ошибка сети
   failMode = 'net';
   clock = T0 + 10 * MIN + 4000;
@@ -347,6 +356,7 @@
     { symbol: 'EDGUSDT', contractType: 'PERPETUAL', quoteAsset: 'USDT', status: 'TRADING', vol: '50000000', kind: 'spike', bookAge: 5000 },
     { symbol: 'NOTUSDT', contractType: 'PERPETUAL', quoteAsset: 'USDT', status: 'TRADING', vol: '50000000', kind: 'spike', bookAge: 'none' },
     { symbol: 'FUTUSDT', contractType: 'PERPETUAL', quoteAsset: 'USDT', status: 'TRADING', vol: '50000000', kind: 'spike', bookAge: -60000 },
+    { symbol: 'DUPUSDT', contractType: 'PERPETUAL', quoteAsset: 'USDT', status: 'TRADING', vol: '50000000', kind: 'spike' },
   );
   clock = T0 + 2000;
   const L4 = new window.SCRLive.LiveSource({ fetch: mock, now: () => clock, minRefreshMs: 0 });
@@ -358,7 +368,8 @@
   ok(st4.NOTUSDT.status === 'stale', 'нет time в bookTicker → stale, не свежая', st4.NOTUSDT.status);
   ok(st4.FUTUSDT.status === 'stale', 'time котировки на минуту в будущем → stale', st4.FUTUSDT.status);
   ok(st4.AAAUSDT.status === 'active', 'свежая котировка (time = время сервера) → active');
-  SYMS.splice(-5, 5);
+  ok(s4.quality.dupInResponse >= 1 && st4.DUPUSDT.status === 'active' && S.cmp(st4.DUPUSDT.m.q5, D('400000')) === 0, 'D2: повтор минуты в ответе источника учтён и не удвоил оборот', s4.quality.dupInResponse);
+  SYMS.splice(-6, 6);
   // защита от частых обновлений
   const L3 = new window.SCRLive.LiveSource({ fetch: mock, now: () => clock, minRefreshMs: 20000 });
   await L3.refresh();

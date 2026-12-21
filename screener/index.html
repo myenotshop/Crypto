@@ -74,6 +74,15 @@
           <p id="hidden-more" class="meta"></p>
         </div>
         <div id="selfcheck" class="selfcheck" hidden></div>
+        <details id="d2" class="hidden-box" hidden>
+          <summary>Журнал обновлений (D2) <span id="d2-n"></span></summary>
+          <p class="meta">Хранится только в этом браузере. Без данных = gap / invalid / нет суточного оборота. Свечи: получено строк / добавлено новых минут. Незакрытые / повторы в ответе / уже были в кеше — такие строки не добавляются.</p>
+          <p><button id="d2-dl" class="btn ghost">Скачать JSON</button> <button id="d2-clear" class="btn ghost">Очистить</button></p>
+          <div class="d2-wrap"><table class="list small d2-table"><thead><tr>
+            <th>Время</th><th>Итог</th><th>Блок</th><th>Новизна</th><th class="n">Доступно</th><th class="n">Отсеяно 24 ч</th><th class="n">Детально</th>
+            <th class="n">Без данных</th><th class="n">stale</th><th class="n">Активных</th><th class="n">Свечи</th><th class="n">Незакр./повт./кеш</th><th>Ошибки источника</th>
+          </tr></thead><tbody id="d2-rows"></tbody></table></div>
+        </details>
       </div>
       <aside id="side" class="side" aria-live="polite"></aside>
     </div>
