@@ -379,6 +379,36 @@ foreach ($v in 'CLAUDE_CODE_USE_FOUNDRY', 'ANTHROPIC_BASE_URL', 'ANTHROPIC_API_K
 Set-Item 'Env:\CLAUDE_CODE_USE_FOUNDRY' '0'
 Run-Pre 'CLAUDE_CODE_USE_FOUNDRY=0 не мешает' 'ok' 'ok' '{}' $okCfg $true
 Remove-Item 'Env:\CLAUDE_CODE_USE_FOUNDRY'
+Write-Host 'R3. config.toml: обе формы кавычек, неоднозначность, общий отказ проверки'
+$sq = "'"
+$tomlCases = @(
+    @{ n = "model_provider = 'azure' (одинарные)"; t = "model_provider = ${sq}azure${sq}"; ok = $false },
+    @{ n = 'model_provider = "azure" (двойные)'; t = 'model_provider = "azure"'; ok = $false },
+    @{ n = "model_provider = 'openai' (одинарные)"; t = "model_provider = ${sq}openai${sq}"; ok = $true },
+    @{ n = 'model_provider = "openai" (двойные)'; t = 'model_provider = "openai"'; ok = $true },
+    @{ n = 'model_provider без кавычек'; t = 'model_provider = azure'; ok = $false },
+    @{ n = 'model_provider пустой'; t = 'model_provider ='; ok = $false },
+    @{ n = 'model_provider с экранированием'; t = 'model_provider = "open\u0061i"'; ok = $false },
+    @{ n = "ключ в кавычках: ${sq}model_provider${sq} = ${sq}azure${sq}"; t = "${sq}model_provider${sq} = ${sq}azure${sq}"; ok = $false },
+    @{ n = 'в профиле: [profiles.x] model_provider = ''azure'''; t = "[profiles.x]`r`nmodel_provider = ${sq}azure${sq}"; ok = $false },
+    @{ n = 'во вложенной таблице'; t = "profiles = { p = { model_provider = ${sq}azure${sq} } }"; ok = $false },
+    @{ n = 'MODEL_PROVIDER = Openai (регистр значения)'; t = "model_provider = ${sq}Openai${sq}"; ok = $false },
+    @{ n = "forced_login_method = 'api'"; t = "forced_login_method = ${sq}api${sq}"; ok = $false },
+    @{ n = 'forced_login_method = "api"'; t = 'forced_login_method = "api"'; ok = $false },
+    @{ n = "forced_login_method = 'chatgpt'"; t = "forced_login_method = ${sq}chatgpt${sq}"; ok = $true },
+    @{ n = 'forced_login_method = "chatgpt"'; t = 'forced_login_method = "chatgpt"'; ok = $true },
+    @{ n = "preferred_auth_method = 'apikey'"; t = "preferred_auth_method = ${sq}apikey${sq}"; ok = $false },
+    @{ n = 'preferred_auth_method = "chatgpt"'; t = 'preferred_auth_method = "chatgpt"'; ok = $true },
+    @{ n = 'preferred_auth_method без кавычек'; t = 'preferred_auth_method = chatgpt'; ok = $false },
+    @{ n = 'раздел [model_providers.azure]'; t = "[model_providers.azure]`r`nname = ${sq}x${sq}"; ok = $false },
+    @{ n = "env_key в кавычках-ключе"; t = "${sq}env_key${sq} = ${sq}X${sq}"; ok = $false },
+    @{ n = 'закомментированная строка не мешает'; t = "# model_provider = ${sq}azure${sq}`r`nmodel = ${sq}gpt${sq}"; ok = $true },
+    @{ n = 'model_providers не путается с model_provider'; t = "model = ${sq}gpt${sq}`r`n[desktop]`r`nmodel_providerx = 1"; ok = $true }
+)
+foreach ($tc in $tomlCases) { Run-Pre "toml: $($tc.n)" 'ok' 'ok' '{}' $tc.t $tc.ok 'Codex: в' }
+$c = Run-D 'pre' 'agree' 'agree' @{ Mode = 'live'; ClaudeExe = $root; CodexExe = $fx; ClaudeSettingsPath = $cs; CodexConfigPath = $cc; TimeoutSec = '5' } @('PreflightOnly', 'OwnerConfirmedNoOverage')
+Check 'сбой самой проверки (claude — папка): код 10 с понятной причиной' ($c -eq 10 -and $script:lastOut -match 'Не готово к live' -and -not (Test-Path (StPath 'pre'))) "код=$c $script:lastOut"
+
 foreach ($k in $saved.Keys) { Set-Item "Env:\$k" $saved[$k] }
 
 Write-Host ''

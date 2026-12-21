@@ -334,7 +334,8 @@ function Invoke-Process([string]$exe, [string]$argLine, [string]$stdin, [string]
 
 function Find-Codex {
     if ($CodexExe) { if (Test-Path -LiteralPath $CodexExe) { return $CodexExe } else { return $null } }
-    $pkg = Get-AppxPackage -Name 'OpenAI.Codex' -ErrorAction SilentlyContinue | Sort-Object Version -Descending | Select-Object -First 1
+    try { $pkg = Get-AppxPackage -Name 'OpenAI.Codex' -ErrorAction Stop | Sort-Object Version -Descending | Select-Object -First 1 }
+    catch { throw "не удалось найти приложение Codex (Get-AppxPackage: $($_.Exception.GetType().Name))" }
     if (-not $pkg) { return $null }
     $exe = Join-Path $pkg.InstallLocation 'app\resources\codex.exe'
     if (Test-Path $exe) { return $exe } else { return $null }
@@ -352,7 +353,43 @@ function Get-ProviderVars {
     return @($bad | Sort-Object)
 }
 
+# Значение ключа TOML: строка в "…" или '…' — иначе неоднозначно (вернёт $null)
+function Get-TomlValues([string]$text, [string]$key) {
+    $body = ($text -split "`r?`n" | Where-Object { $_ -notmatch '^\s*#' }) -join "`n"     # целые строки-комментарии не считаем
+    $rx = '(?<![\w.-])["'']?' + [regex]::Escape($key) + '["'']?\s*=\s*(?<v>"(?:[^"\\\n]|\\.)*"|''[^''\n]*''|[^\s,}#]*)'
+    foreach ($m in [regex]::Matches($body, $rx)) {
+        $v = $m.Groups['v'].Value
+        if ($v.StartsWith('"""') -or $v.StartsWith("'''")) { ,$null; continue }
+        if ($v.Length -ge 2 -and (($v[0] -eq '"' -and $v[-1] -eq '"') -or ($v[0] -eq "'" -and $v[-1] -eq "'"))) {
+            $inner = $v.Substring(1, $v.Length - 2)
+            if ($v[0] -eq '"' -and $inner.Contains('\')) { ,$null } else { ,$inner }       # экранирование — считаем неоднозначным
+        } else { ,$null }                                                                       # без кавычек — неоднозначно
+    }
+}
+
+function Test-CodexConfig([string]$text) {
+    $errs = @()
+    foreach ($v in @(Get-TomlValues $text 'model_provider')) {
+        if ($null -eq $v) { $errs += 'model_provider задан неоднозначно' } elseif ($v -cne 'openai') { $errs += "model_provider = $v (нужен openai)" }
+    }
+    foreach ($k in 'preferred_auth_method', 'forced_login_method') {
+        foreach ($v in @(Get-TomlValues $text $k)) {
+            if ($null -eq $v) { $errs += "$k задан неоднозначно" } elseif ($v -cne 'chatgpt') { $errs += "$k = $v (нужен chatgpt)" }
+        }
+    }
+    if ($text -match '(?m)^\s*\[\s*["'']?model_providers') { $errs += 'есть раздел [model_providers]' }
+    if ($text -match 'model_providers\s*=') { $errs += 'есть model_providers' }
+    if ($text -match 'OPENAI_API_KEY') { $errs += 'упомянут OPENAI_API_KEY' }
+    if ($text -match '(?<![\w.-])["'']?env_key["'']?\s*=') { $errs += 'есть env_key' }
+    return $errs
+}
+
 function Test-LivePreflight {
+    try { return @(Test-LivePreflightCore) }
+    catch { return @("проверка не выполнена: $($_.Exception.Message)") }     # любая ошибка проверки — отказ с кодом 10
+}
+
+function Test-LivePreflightCore {
     $errs = @()
     if (-not $OwnerConfirmedNoOverage) { $errs += 'нет подтверждения владельца, что доплаты выключены (-OwnerConfirmedNoOverage); сам ключ ничего не проверяет в платёжном кабинете' }
     foreach ($n in Get-ProviderVars) { $errs += "задана переменная $n (возможна подмена платным API или провайдером)" }
@@ -366,10 +403,7 @@ function Test-LivePreflight {
         }
     }
     if ($CodexConfigPath -and (Test-Path -LiteralPath $CodexConfigPath)) {
-        $t = [System.IO.File]::ReadAllText($CodexConfigPath, $Utf8)
-        if ($t -match '(?m)^\s*model_provider\s*=\s*"(?!openai")' -or $t -match '(?m)^\s*\[model_providers' -or $t -match '(?m)^\s*(preferred_auth_method|forced_login_method)\s*=\s*"(apikey|api)"' -or $t -match 'OPENAI_API_KEY|(?m)^\s*env_key\s*=') {
-            $errs += "Codex: в $CodexConfigPath есть другой провайдер или вход по ключу API"
-        }
+        foreach ($m in Test-CodexConfig ([System.IO.File]::ReadAllText($CodexConfigPath, $Utf8))) { $errs += "Codex: в ${CodexConfigPath}: $m" }
     }
     if ($errs.Count -and -not $PreflightOnly) { return $errs }     # без подтверждения клиентов не трогаем
     $t = [Math]::Min($TimeoutSec, 60)
