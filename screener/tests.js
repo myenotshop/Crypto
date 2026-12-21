@@ -214,6 +214,14 @@
   ok(mm([{ op: 'replace', path: '/quote_ms', value: 1797859810000 }]).status === 'stale', 'время котировки из будущего (> 1 с) → stale');
   ok(mm([{ op: 'replace', path: '/quote_ms', value: 1797859802500 }]).status === 'active', 'опережение до 1 с (сдвиг часов) → возраст 0');
 
+  group = 'Устаревание показанного среза (экран)';
+  const Ts = Date.parse('2026-12-21T13:30:00Z');
+  ok(S.sliceStale(Ts, Ts + 2000) === null && S.sliceStale(Ts, Ts + 299999) === null, 'до следующей границы срез текущий (T+2 с, T+299,999 с)');
+  ok(S.sliceStale(Ts, Ts + 300000) !== null, 'T+5 мин ровно → устарел');
+  ok(S.sliceStale(Ts, Ts + 390001) !== null, 'T+390 001 мс → устарел');
+  ok(S.sliceStale(Ts, Ts + 600000) !== null && S.sliceStale(Ts, Ts + 600000 + 89999) !== null, 'T+10 мин и следующие 90 с → устарел, без окна «свежести»');
+  ok(S.sliceStale(Ts, NaN) !== null, 'нет времени сервера → устарел');
+
   // ---------- 4. Корреляция ----------
   group = 'Связь с BTC';
   const cl = Array.from({ length: 61 }, (_, i) => 100 + Math.sin(i / 3) + i * 0.01);

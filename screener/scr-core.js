@@ -278,6 +278,17 @@
     return out;
   }
 
+  /**
+   * Срез T устарел, как только наступила следующая пятиминутная граница (serverNow ≥ T + 5 мин), и остаётся
+   * устаревшим до получения свежего снимка. Без окна ожидания. null — срез текущий.
+   */
+  function sliceStale(T, serverNow, blockMin) {
+    if (!Number.isFinite(T) || !Number.isFinite(serverNow)) return 'Нет времени среза или сервера.';
+    const Tnow = boundary(serverNow, blockMin);
+    if (Tnow > T) return 'Наступила следующая пятиминутная граница, свежего среза ещё нет.';
+    return null;
+  }
+
   /** Возраст котировки по времени снимка биржи относительно времени сервера. Нет/недостоверное время → не свежая. */
   const FUTURE_TOLERANCE_MS = 1000;
   function quoteAge(quoteTimeMs, serverNowMs) {
@@ -373,7 +384,7 @@
   const api = {
     R, dec, add, sub, mul, div, cmp, toNum, fixed, median,
     DEFAULT_CFG, REASONS, reasonText, fromFixture, evaluate, defaultCompare, sortActive, screen,
-    MIN, boundary, mergeKlines, missingMinutes, minuteProblems, closes61, aggregate, quoteAge, caseFromMinutes, returns, pearson, btcCorr,
+    MIN, boundary, mergeKlines, missingMinutes, minuteProblems, closes61, aggregate, quoteAge, caseFromMinutes, sliceStale, returns, pearson, btcCorr,
     fmtNum, fmtR, fmtInt, fmtShort, kyiv, kyivDay,
   };
   root.SCR = api;

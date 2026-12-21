@@ -81,9 +81,8 @@
     if (!navigator.onLine) return 'Нет сети.';
     if (L && L.error) return 'Ошибка обновления: ' + L.error + '.';
     if (snap) {
-      const now = L.serverNow();
-      const Tnow = S.boundary(now);
-      if (Tnow > snap.T && now - Tnow > 90 * 1000) return 'Последний блок ' + blockLabel(snap.T) + ' старее текущего ' + blockLabel(Tnow) + '.';
+      const why = S.sliceStale(snap.T, L.serverNow());
+      if (why) return why + ' Граница ' + S.kyiv(S.boundary(L.serverNow()), false) + ' (Киев), показан блок ' + blockLabel(snap.T) + '.';
     }
     return null;
   }
@@ -115,6 +114,7 @@
     else { badge.className = 'badge live'; badge.textContent = 'ОТКРЫТЫЕ ДАННЫЕ · ТОЛЬКО ЧТЕНИЕ'; }
     $('refresh').disabled = !!(st.live && st.live.busy);
     $('refresh').textContent = st.live && st.live.busy ? 'Обновление… ' + st.progress : 'Обновить';
+    $('notice').textContent = st.mode === 'live' && st.notice ? st.notice : '';
 
     // баннер
     const b = $('banner');
@@ -330,7 +330,8 @@
     return card;
   }
   function num(r) { return r ? S.fmtR(r, decimalsOf(r)) : '—'; }
-  function decimalsOf(r) { let q = r.q, k = 0; while (q % 10n === 0n && k < 10) { q /= 10n; k++; } return q === 1n ? Math.max(2, k) : 6; }
+  // наименьшее число знаков, при котором значение записывается точно (не меньше 2, не больше 10)
+  function decimalsOf(r) { let p = 1n; for (let k = 0; k <= 10; k++) { if (p % r.q === 0n) return Math.max(2, k); p *= 10n; } return 10; }
 
   // ---------- график ----------
   function chartNode(snap, r) {
@@ -457,10 +458,12 @@
     if (!st.live) st.live = new window.SCRLive.LiveSource();
     const L = st.live;
     if (L.busy) return;
+    st.notice = '';
     try {
       await L.refresh((p) => { st.progress = p; render(); });
     } catch (e) {
-      if (manual && /Слишком часто/.test(e.message)) { L.error = null; }
+      // отказ «слишком часто» не трогает L.error: прежняя ошибка и признак устаревания остаются
+      if (manual && /Слишком часто|уже идёт/.test(e.message)) st.notice = e.message;
     }
     st.progress = '';
     render();
@@ -514,6 +517,6 @@
     }
     render();
   }
-  window.SCRApp = { st, render, select, setMode, doRefresh };
+  window.SCRApp = { st, render, select, setMode, doRefresh, isStale };
   start();
 })();
