@@ -185,7 +185,7 @@
         const newness = prevT == null ? 'первый' : T > prevT ? 'новый' : T === prevT ? 'тот же блок' : 'старее прошлого';
         const count = (st) => hidden.filter((r) => r.status === st).length;
         this.snapshot = {
-          mode: 'live', source: 'Binance USDⓈ-M · бессрочные USDT · TRADING', T, asOf: this.serverNow(),
+          mode: 'live', source: 'Binance USDⓈ-M · бессрочные USDT · TRADING', T, asOf: this.serverNow(), evalAt: evalServerNow,
           checked: syms.length, detailed: cand.length, noData,
           active: res.active, hidden, weight: this.weightLastMinute() - w0, requests: this.requests - r0,
           btcOk: !!btcCloses, cfg: this.cfg,
@@ -222,5 +222,56 @@
     }
   }
 
-  root.SCRLive = { LiveSource };
+  /**
+   * SCR-002 · хранилище журнала первого обнаружения (только в этом браузере).
+   * Хранилище — localStorage или любой объект с getItem/setItem/removeItem (для проверок).
+   * Перед каждым применением журнал перечитывается: вторая вкладка не затирает записи первой,
+   * а снимок не новее уже учтённого отклоняется ядром.
+   */
+  class JournalStore {
+    constructor(storage, key) {
+      this.storage = storage || root.localStorage;
+      this.key = key || 'scr002.journal';
+      this.lastSkip = null;     // { at, why } — почему последний снимок не изменил журнал
+      this.lastChanges = null;
+      this.error = null;        // ошибка чтения или записи хранилища
+    }
+    load() {
+      let raw = null;
+      try { raw = this.storage.getItem(this.key); } catch (e) { this.error = 'хранилище недоступно: ' + e.message; return SCR.emptyJournal(); }
+      if (raw == null) return SCR.emptyJournal();
+      const r = SCR.journalRestore(raw);
+      if (r.error) this.error = r.error;
+      return r.journal;
+    }
+    save(j) {
+      try { this.storage.setItem(this.key, JSON.stringify(j)); this.error = null; return true; }
+      catch (e) { this.error = 'журнал не сохранён: ' + (e && e.message || e); return false; }
+    }
+    /** Применить снимок или ошибку загрузчика. Возвращает результат journalApply. */
+    apply(snap, opts) {
+      const j = this.load();
+      if (this.error && /не читается|неизвестная версия/.test(this.error)) {
+        // испорченную запись не перезаписываем молча: журнал не меняется, пока пользователь не решит
+        const res = { journal: j, changes: { opened: [], updated: [], closed: [] }, skipped: this.error };
+        this.lastSkip = { at: Date.now(), why: this.error };
+        return res;
+      }
+      const res = SCR.journalApply(j, snap, opts);
+      if (res.skipped) this.lastSkip = { at: Date.now(), why: res.skipped };
+      else { this.lastSkip = null; this.lastChanges = res.changes; this.save(res.journal); }
+      return res;
+    }
+    clear() { try { this.storage.removeItem(this.key); this.error = null; } catch (e) { this.error = e.message; } }
+    exportObject() {
+      return {
+        format: SCR.JOURNAL_VERSION, exported: new Date().toISOString(),
+        identityRule: 'гипотеза 0.1: см. scr-core.js (journalApply) и отчёт SCR-002',
+        timeNote: 'detectedAt, lastSeenAt, closedAt, T — время сервера Binance в мс (UTC); показ на экране — Киев',
+        journal: this.load(),
+      };
+    }
+  }
+
+  root.SCRLive = { LiveSource, JournalStore };
 })(typeof window !== 'undefined' ? window : globalThis);

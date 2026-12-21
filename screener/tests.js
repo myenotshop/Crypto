@@ -377,6 +377,113 @@
   try { await L3.refresh(); } catch (e) { threw = /часто/.test(e.message); }
   ok(threw, 'повторное обновление чаще 20 с отклоняется');
 
+  // ---------- 6. SCR-002: журнал первого обнаружения ----------
+  group = 'SCR-002: журнал первого обнаружения';
+  {
+  const JT = T0 + 60 * MIN;
+  const act = (sym, q5) => ({ symbol: sym, status: 'active', m: { q5: D(q5 || '400000'), ratio: D('2.5'), range: D('1.2'), spread: D('0.02') }, corr: 0.31 });
+  const hid = (sym, status) => ({ symbol: sym, status, m: {}, corr: null });
+  const snap = (T, at, active, hidden) => ({ T, asOf: at + 5, evalAt: at, active, hidden: hidden || [], source: 'имитация', cfg: S.DEFAULT_CFG });
+  const J = (j, s, o) => S.journalApply(j, s, o);
+  // повторы той же пары
+  let a1 = J(S.emptyJournal(), snap(JT, JT + 3000, [act('AAAUSDT'), act('BBBUSDT')]));
+  let a2 = J(a1.journal, snap(JT, JT + 40000, [act('AAAUSDT', '999999'), act('BBBUSDT')]));
+  let a3 = J(a2.journal, snap(JT + 5 * MIN, JT + 5 * MIN + 3000, [act('AAAUSDT'), act('BBBUSDT')]));
+  const aaa = a3.journal.ideas.filter((x) => x.symbol === 'AAAUSDT');
+  ok(a1.changes.opened.length === 2 && a3.journal.ideas.length === 2 && aaa.length === 1, 'три обновления одной пары (два в блоке, одно в следующем) — одна идея, без дублей', a3.journal.ideas.length);
+  ok(aaa[0].seenCount === 3 && aaa[0].lastSeenAt === JT + 5 * MIN + 3000 && aaa[0].lastSeenT === JT + 5 * MIN && aaa[0].blocksSeen.length === 2,
+    'повтор обновляет «последний раз видна», счётчик появлений и блоки', JSON.stringify({ n: aaa[0].seenCount, b: aaa[0].blocksSeen.length }));
+  ok(aaa[0].detectedAt === JT + 3000 && aaa[0].T === JT && aaa[0].metrics.q5 === '400000' && a2.changes.updated.length === 2,
+    'время и метрики момента обнаружения не переписываются повтором', aaa[0].metrics.q5);
+  const m0 = aaa[0].metrics;
+  ok(m0.ratio === '2.5' && m0.range === '1.2' && m0.spread === '0.02' && m0.btcCorr === 0.31 && aaa[0].rulesVersion === '0.1' && aaa[0].source === 'имитация',
+    'запись хранит метрики, корреляцию BTC, версию правил 0.1 и источник');
+  ok(aaa[0].f1r1 && aaa[0].f1r1.setup === null && aaa[0].f1r1.reactionPoint === null && aaa[0].f1r1.invalidation === null && aaa[0].f1r1.expiry === null && /F1\/R1/.test(aaa[0].f1r1.note),
+    'поля сетапа, точки реакции, отмены и срока пустые: ждут F1/R1');
+  const dup = J(a3.journal, snap(JT + 5 * MIN, JT + 5 * MIN + 3000, [act('AAAUSDT')]));
+  ok(dup.skipped && dup.journal === a3.journal, 'повтор того же снимка не меняет журнал', dup.skipped);
+  const older = J(a3.journal, snap(JT + 5 * MIN, JT + 5 * MIN + 1000, []));
+  ok(older.skipped && older.journal === a3.journal, 'снимок старее учтённого не закрывает идеи', older.skipped);
+  // закрытие с причиной
+  const c1 = J(a3.journal, snap(JT + 10 * MIN, JT + 10 * MIN + 3000, [act('BBBUSDT')], [hid('AAAUSDT', 'normal_volume')]));
+  const aC = c1.journal.ideas.find((x) => x.symbol === 'AAAUSDT');
+  ok(aC.state === 'closed' && aC.closeReason === 'normal_volume' && aC.closedAt === JT + 10 * MIN + 3000 && aC.closedT === JT + 10 * MIN && c1.changes.closed.length === 1,
+    'выпадение из списка закрывает идею с кодом первой причины', aC.closeReason);
+  const c2 = J(c1.journal, snap(JT + 15 * MIN, JT + 15 * MIN + 3000, [], []));
+  ok(c2.journal.ideas.find((x) => x.symbol === 'BBBUSDT').closeReason === 'missing', 'пары нет в срезе вовсе — причина missing');
+  // повторное открытие
+  const r1 = J(c1.journal, snap(JT + 15 * MIN, JT + 15 * MIN + 3000, [act('AAAUSDT'), act('BBBUSDT')]));
+  const aR = r1.journal.ideas.filter((x) => x.symbol === 'AAAUSDT');
+  ok(aR.length === 2 && aR[0].state === 'closed' && aR[1].state === 'open' && aR[0].id !== aR[1].id && aR[1].seenCount === 1 && aR[1].detectedAt === JT + 15 * MIN + 3000,
+    'новое попадание после закрытия — новая идея с новым id; закрытая не меняется', aR.map((x) => x.id).join(' | '));
+  // устаревший срез и ошибка загрузчика
+  const before = JSON.stringify(a3.journal);
+  const sStale = J(a3.journal, snap(JT + 10 * MIN, JT + 10 * MIN + 3000, [act('CCCUSDT')], [hid('AAAUSDT', 'stale')]), { serverNow: JT + 15 * MIN });
+  ok(sStale.skipped && /устарел/.test(sStale.skipped) && JSON.stringify(sStale.journal) === before && !sStale.changes.opened.length && !sStale.changes.closed.length,
+    'устаревший срез (наступила следующая граница) не создаёт и не закрывает идеи', sStale.skipped);
+  const sErr = J(a3.journal, snap(JT + 10 * MIN, JT + 10 * MIN + 3000, [act('CCCUSDT')], []), { error: 'Нет связи с источником' });
+  ok(sErr.skipped && /ошибка загрузчика/.test(sErr.skipped) && JSON.stringify(sErr.journal) === before, 'ошибка загрузчика не меняет журнал', sErr.skipped);
+  const sNull = J(a3.journal, null, { error: 'обрыв' });
+  ok(sNull.skipped && JSON.stringify(sNull.journal) === before, 'ошибка без снимка не меняет журнал');
+  const sOut = J(a3.journal, snap(JT + 10 * MIN, JT + 15 * MIN, [act('CCCUSDT')]), { serverNow: JT + 10 * MIN + 1 });
+  ok(sOut.skipped && JSON.stringify(sOut.journal) === before, 'время расчёта вне блока среза — снимок не учитывается', sOut.skipped);
+  // обнаружение внутри блока (находка 2 D2): stale на первом расчёте, active на повторе в том же блоке
+  const b1 = J(a3.journal, snap(JT + 10 * MIN, JT + 10 * MIN + 3000, [act('AAAUSDT')], [hid('EDNUSDT', 'stale'), hid('BBBUSDT', 'wide_spread')]));
+  const b2 = J(b1.journal, snap(JT + 10 * MIN, JT + 10 * MIN + 74000, [act('AAAUSDT'), act('EDNUSDT')], [hid('BBBUSDT', 'wide_spread')]));
+  const edn = b2.journal.ideas.find((x) => x.symbol === 'EDNUSDT');
+  ok(edn && edn.T === JT + 10 * MIN && edn.detectedAt === JT + 10 * MIN + 74000 && edn.insideBlockMs === 74000 && b2.changes.opened.length === 1,
+    'обнаружение внутри блока: момент — время расчёта (через 74 с после границы), блок тот же', edn && edn.insideBlockMs);
+  // хранилище: перезагрузка сохраняет
+  const mem = new Map();
+  const memStore = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  const js1 = new window.SCRLive.JournalStore(memStore, 'j');
+  js1.apply(snap(JT, JT + 3000, [act('AAAUSDT')]));
+  js1.apply(snap(JT, JT + 40000, [act('AAAUSDT')]));
+  const js2 = new window.SCRLive.JournalStore(memStore, 'j'); // «перезагрузка страницы»
+  const lj = js2.load();
+  ok(lj.ideas.length === 1 && lj.ideas[0].seenCount === 2 && lj.lastApplied.asOf === JT + 40000, 'перезагрузка: новый экземпляр читает те же идеи и счётчики', JSON.stringify(lj.lastApplied));
+  js2.apply(snap(JT, JT + 60000, [act('AAAUSDT')]));
+  ok(js2.load().ideas.length === 1 && js2.load().ideas[0].seenCount === 3, 'после перезагрузки повтор той же пары не создаёт новую запись');
+  js2.apply(null, { error: 'Нет связи' });
+  ok(js2.load().ideas[0].seenCount === 3 && /ошибка/.test(js2.lastSkip.why), 'ошибка загрузчика через хранилище: запись не меняется, причина видна');
+  const LS_TEST = 'scr002.journal.selftest';
+  try {
+    localStorage.removeItem(LS_TEST);
+    new window.SCRLive.JournalStore(localStorage, LS_TEST).apply(snap(JT, JT + 3000, [act('AAAUSDT')]));
+    const back = new window.SCRLive.JournalStore(localStorage, LS_TEST).load();
+    ok(back.ideas.length === 1 && back.ideas[0].symbol === 'AAAUSDT' && back.version === S.JOURNAL_VERSION, 'localStorage браузера: запись читается новым экземпляром');
+  } finally { localStorage.removeItem(LS_TEST); }
+  mem.set('bad', '{не json');
+  const jsBad = new window.SCRLive.JournalStore(memStore, 'bad');
+  jsBad.apply(snap(JT, JT + 3000, [act('AAAUSDT')]));
+  ok(mem.get('bad') === '{не json' && jsBad.error && /не читается/.test(jsBad.error), 'испорченная запись хранилища не перезаписывается молча, ошибка видна', jsBad.error);
+  const ex = js2.exportObject();
+  ok(ex.format === S.JOURNAL_VERSION && ex.journal.ideas.length === 1 && JSON.parse(JSON.stringify(ex)).journal.ideas[0].id === ex.journal.ideas[0].id, 'выгрузка JSON содержит журнал и формат');
+  // через LiveSource: пара stale на первом расчёте становится активной внутри того же блока
+  SYMS.push({ symbol: 'QQQUSDT', contractType: 'PERPETUAL', quoteAsset: 'USDT', status: 'TRADING', vol: '50000000', kind: 'spike', bookAge: 6000 });
+  clock = T0 + 2000;
+  const L5 = new window.SCRLive.LiveSource({ fetch: mock, now: () => clock, minRefreshMs: 0 });
+  const js5 = new window.SCRLive.JournalStore(memStore, 'live5');
+  const t5a = await L5.refresh();
+  js5.apply(t5a, { serverNow: L5.serverNow() });
+  SYMS[SYMS.length - 1].bookAge = 0;
+  clock = T0 + 41000;
+  const t5b = await L5.refresh();
+  js5.apply(t5b, { serverNow: L5.serverNow() });
+  const j5 = js5.load();
+  const q5i = j5.ideas.find((x) => x.symbol === 'QQQUSDT');
+  const a5i = j5.ideas.filter((x) => x.symbol === 'AAAUSDT');
+  ok(t5a.hidden.some((x) => x.symbol === 'QQQUSDT' && x.status === 'stale') && q5i && q5i.T === T0 && q5i.insideBlockMs === 41000 && t5b.quality.newness === 'тот же блок',
+    'LiveSource: QQQ stale в 13:30:02 UTC, активна в 13:30:41 — идея открыта внутри блока, T тот же', q5i && q5i.insideBlockMs);
+  ok(a5i.length === 1 && a5i[0].seenCount === 2 && q5i.metrics.q5 === '400000' && q5i.rulesVersion === '0.1' && /Binance/.test(q5i.source),
+    'LiveSource: AAA в обоих расчётах — одна идея; метрики и источник записаны', a5i.length);
+  // устаревший к моменту записи снимок LiveSource не учитывается
+  clock = T0 + 5 * MIN + 1000;
+  const t5c = js5.apply(t5b, { serverNow: L5.serverNow() });
+  ok(t5c.skipped && js5.load().ideas.length === j5.ideas.length, 'снимок, к записи которого наступила граница, журнал не меняет', t5c.skipped);
+  SYMS.pop();
+  }
+
   // ---------- вывод ----------
   const pass = out.filter((x) => x.pass).length;
   window.__TEST = { pass, fail: out.length - pass, total: out.length, items: out };

@@ -12,6 +12,7 @@
   <nav class="tabs" role="tablist">
     <button role="tab" id="tab-act" aria-selected="true" data-view="act">Активность</button>
     <button role="tab" id="tab-watch" aria-selected="false" data-view="watch">Наблюдение <span id="watch-count" class="cnt">0</span></button>
+    <button role="tab" id="tab-journal" aria-selected="false" data-view="journal">Журнал <span id="journal-count" class="cnt">0</span></button>
   </nav>
   <div id="mode-badge" class="badge demo">ТЕСТОВЫЕ ДАННЫЕ</div>
 </header>
@@ -92,6 +93,19 @@
     <h1>Наблюдение</h1>
     <p class="sub">Локальный список на этом компьютере (хранилище браузера). Добавление в список — не сигнал к сделке.</p>
     <ul id="watch-list" class="watch"></ul>
+  </section>
+
+  <section id="view-journal" hidden>
+    <h1>Журнал первого обнаружения</h1>
+    <p class="sub">SCR-002 · основа. Запись появляется, когда пара впервые проходит все пять условий в режиме открытых данных. Пока пара в списке — это та же идея; выпадение закрывает её с первой причиной. Хранится в этом браузере. Время — Киев. Это наблюдение, не команда на сделку.</p>
+    <p id="journal-meta" class="meta"></p>
+    <p class="jctl">
+      <button id="journal-dl" class="btn ghost">Скачать JSON</button>
+      <button id="journal-clear" class="btn ghost">Очистить журнал</button>
+      <label class="chk"><input type="checkbox" id="journal-closed" checked> показывать закрытые</label>
+    </p>
+    <div id="journal-alert" class="banner bad" hidden role="status"></div>
+    <ul id="journal-list" class="journal"></ul>
   </section>
 
   <footer class="foot">

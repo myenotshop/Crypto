@@ -139,3 +139,14 @@ details.hidden-box summary { cursor: pointer; color: var(--muted); font-weight: 
 .d2-table td, .d2-table th { white-space: nowrap; }
 .d2-table tr.bad td { color: var(--bad); }
 .d2-table td.why { white-space: normal; min-width: 160px; }
+
+/* SCR-002: журнал первого обнаружения */
+.jctl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.journal { list-style: none; padding: 0; }
+.journal li { padding: 10px 0; border-bottom: 1px solid var(--line); display: grid; gap: 4px; }
+.journal li.closed { opacity: .78; }
+.journal .jh { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.journal .jm { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.journal .st { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.journal .pend { color: var(--dim); font-style: italic; }
+@media (max-width: 520px) { .tabs button { padding: 8px 7px; font-size: 14px; } .tabs { flex-wrap: wrap; } }

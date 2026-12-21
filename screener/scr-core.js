@@ -381,8 +381,119 @@
   function kyiv(ms, withSec) { return (withSec === false ? kyivHM : kyivFmt).format(new Date(ms)); }
   function kyivDay(ms) { return kyivDate.format(new Date(ms)); }
 
+  // ---------- SCR-002 · журнал первого обнаружения (основа, без F1/R1) ----------
+  /*
+   * ПРАВИЛО ИДЕНТИЧНОСТИ ИДЕИ — гипотеза 0.1 для проверки Людочкой:
+   *  1. Идея открывается, когда пара впервые проходит все пять условий (status = 'active') на годном срезе
+   *     открытых данных. Момент — время сервера в мс в момент расчёта, а не граница блока: обнаружение
+   *     может прийти внутри блока T (котировка живая, stale и спред меняются; находка 2 отчёта D2).
+   *  2. Пока пара остаётся в списке активных на каждом следующем годном срезе (в том же блоке или в
+   *     новом), это та же идея: новая запись не создаётся, обновляются «последний раз видна», блок
+   *     последнего появления и счётчик появлений. Метрики момента обнаружения не меняются.
+   *  3. Первый годный срез, где пары нет среди активных, закрывает идею. Причина — код первой причины
+   *     исключения (gap, invalid, stale, low_24h, wide_spread, low_5m, normal_volume, narrow_range,
+   *     no_ticker) или 'missing', если пары нет в срезе вовсе.
+   *  4. Новое попадание после закрытия — новая идея с новым id, даже в том же блоке.
+   *  5. Негодный срез (устарел по sliceStale, ошибка загрузчика, нет времени) ничего не открывает и не
+   *     закрывает: ни одной записи не меняется.
+   *  6. Смена версии правил не переносит идеи: у идеи хранится версия, при которой она открыта.
+   * Поля сетапа, точки реакции, отмены и срока ждут F1/R1 и остаются null.
+   */
+  const JOURNAL_VERSION = 'SCR-002/0.1';
+  const PENDING_F1R1 = Object.freeze({ setup: null, reactionPoint: null, invalidation: null, expiry: null, note: 'ждёт F1/R1' });
+
+  function emptyJournal() { return { version: JOURNAL_VERSION, seq: 0, ideas: [], lastApplied: null }; }
+
+  /** Метрики момента обнаружения: точные значения как десятичные строки (12 знаков), корреляция — число. */
+  function ideaMetrics(r) {
+    const m = r.m || {};
+    const s = (a) => (a == null ? null : fixed(a, 12).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, ''));
+    return {
+      q5: s(m.q5), median: s(m.median), ratio: s(m.ratio), range: s(m.range), spread: s(m.spread),
+      change: s(m.change), turnover24: s(m.turnover24), quoteAgeS: s(m.quoteAgeS),
+      close: s(m.close), btcCorr: typeof r.corr === 'number' && Number.isFinite(r.corr) ? r.corr : null,
+    };
+  }
+
+  /**
+   * Применить снимок к журналу. Чистая функция: возвращает новый журнал и список изменений.
+   * snap: { T, asOf (сервер, мс), active[], hidden[], source, cfg }.
+   * opts: { serverNow — для проверки устаревания (по умолчанию snap.asOf), error — ошибка загрузчика }.
+   * → { journal, changes: { opened[], updated[], closed[] }, skipped: null | причина }
+   */
+  function journalApply(journal, snap, opts) {
+    opts = opts || {};
+    const j = journal && Array.isArray(journal.ideas) ? journal : emptyJournal();
+    const none = (why) => ({ journal: j, changes: { opened: [], updated: [], closed: [] }, skipped: why });
+    if (opts.error) return none('ошибка загрузчика: ' + opts.error);
+    if (!snap || !Number.isFinite(snap.T) || !Number.isFinite(snap.asOf)) return none('нет среза или времени');
+    if (!Array.isArray(snap.active) || !Array.isArray(snap.hidden)) return none('неполный срез');
+    const cfg = snap.cfg || DEFAULT_CFG;
+    const now = Number.isFinite(opts.serverNow) ? opts.serverNow : snap.asOf;
+    const stale = sliceStale(snap.T, now, cfg.blockMin);
+    if (stale) return none('срез устарел: ' + stale);
+    // момент обнаружения — время сервера в момент расчёта (evalAt); у старых снимков — asOf
+    const at = Number.isFinite(snap.evalAt) ? snap.evalAt : snap.asOf;
+    if (boundary(at, cfg.blockMin) !== snap.T) return none('время расчёта вне блока среза');
+    // повтор того же снимка или более старый — не меняет журнал
+    const la = j.lastApplied;
+    if (la && (at < la.asOf || (at === la.asOf && snap.T === la.T))) return none('снимок не новее уже учтённого');
+
+    const ideas = j.ideas.map((x) => Object.assign({}, x));
+    let seq = j.seq || 0;
+    const open = new Map();
+    for (const x of ideas) if (x.state === 'open') open.set(x.symbol, x);
+    const activeSet = new Set(snap.active.map((r) => r.symbol));
+    const hiddenBy = new Map(snap.hidden.map((r) => [r.symbol, r]));
+    const changes = { opened: [], updated: [], closed: [] };
+
+    for (const r of snap.active) {
+      const x = open.get(r.symbol);
+      if (x) {
+        x.lastSeenAt = at; x.lastSeenT = snap.T; x.seenCount = (x.seenCount || 1) + 1;
+        if (x.blocksSeen && x.blocksSeen.indexOf(snap.T) < 0) x.blocksSeen = x.blocksSeen.concat([snap.T]);
+        changes.updated.push(x.id);
+        continue;
+      }
+      seq++;
+      const id = r.symbol + '-' + at + '-' + seq;
+      const idea = {
+        id, symbol: r.symbol, state: 'open',
+        detectedAt: at, T: snap.T, insideBlockMs: at - snap.T,
+        metrics: ideaMetrics(r),
+        rulesVersion: cfg.version || null, source: snap.source || null,
+        lastSeenAt: at, lastSeenT: snap.T, seenCount: 1, blocksSeen: [snap.T],
+        closedAt: null, closedT: null, closeReason: null,
+        f1r1: Object.assign({}, PENDING_F1R1),
+      };
+      ideas.push(idea); open.set(r.symbol, idea);
+      changes.opened.push(id);
+    }
+    for (const [sym, x] of open) {
+      if (activeSet.has(sym)) continue;
+      const h = hiddenBy.get(sym);
+      x.state = 'closed'; x.closedAt = at; x.closedT = snap.T;
+      x.closeReason = h ? h.status : 'missing';
+      changes.closed.push(x.id);
+    }
+    return {
+      journal: { version: JOURNAL_VERSION, seq, ideas, lastApplied: { T: snap.T, asOf: at } },
+      changes, skipped: null,
+    };
+  }
+
+  /** Проверка формы журнала после чтения из хранилища; при порче — пустой журнал и признак. */
+  function journalRestore(raw) {
+    let j = raw;
+    if (typeof raw === 'string') { try { j = JSON.parse(raw); } catch (e) { return { journal: emptyJournal(), error: 'журнал не читается: ' + e.message }; } }
+    if (!j || typeof j !== 'object') return { journal: emptyJournal(), error: null };
+    if (j.version !== JOURNAL_VERSION || !Array.isArray(j.ideas)) return { journal: emptyJournal(), error: 'неизвестная версия журнала: ' + j.version };
+    return { journal: j, error: null };
+  }
+
   const api = {
     R, dec, add, sub, mul, div, cmp, toNum, fixed, median,
+    JOURNAL_VERSION, PENDING_F1R1, emptyJournal, ideaMetrics, journalApply, journalRestore,
     DEFAULT_CFG, REASONS, reasonText, fromFixture, evaluate, defaultCompare, sortActive, screen,
     MIN, boundary, mergeKlines, missingMinutes, minuteProblems, closes61, aggregate, quoteAge, caseFromMinutes, sliceStale, returns, pearson, btcCorr,
     fmtNum, fmtR, fmtInt, fmtShort, kyiv, kyivDay,

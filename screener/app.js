@@ -72,6 +72,73 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
+  // ---------- SCR-002: журнал первого обнаружения ----------
+  const JOURNAL_KEY = 'scr002.journal';
+  const journal = new window.SCRLive.JournalStore(window.localStorage, JOURNAL_KEY);
+  const REASON_RU = {
+    gap: 'пропуск минут', invalid: 'ошибочные данные', stale: 'котировка устарела', low_24h: 'оборот 24 ч ниже порога',
+    wide_spread: 'спред шире порога', low_5m: 'оборот 5 мин ниже порога', normal_volume: 'рост оборота ниже порога',
+    narrow_range: 'размах ниже порога', no_ticker: 'нет суточного оборота', missing: 'пары нет в срезе',
+  };
+  const fromStr = (s) => (s == null ? null : S.dec(s));
+  function kyivFull(ms) { return S.kyivDay(ms) + ' ' + S.kyiv(ms); }
+
+  function renderJournal() {
+    const j = journal.load();
+    const ideas = j.ideas || [];
+    const openN = ideas.filter((x) => x.state === 'open').length;
+    $('journal-count').textContent = String(openN);
+    if (st.view !== 'journal') return;
+    const alert = $('journal-alert');
+    alert.hidden = !journal.error;
+    alert.textContent = journal.error ? 'Журнал: ' + journal.error : '';
+    const parts = ['идей: ' + ideas.length, 'открыты: ' + openN, 'закрыты: ' + (ideas.length - openN), 'формат ' + S.JOURNAL_VERSION];
+    if (j.lastApplied) parts.push('последний учтённый срез ' + blockLabel(j.lastApplied.T) + ', расчёт ' + kyivFull(j.lastApplied.asOf));
+    if (journal.lastSkip) parts.push('последний снимок не учтён: ' + journal.lastSkip.why);
+    if (st.mode !== 'live') parts.push('записи появляются только в режиме «Открытые данные»');
+    $('journal-meta').textContent = parts.join(' · ');
+    const showClosed = $('journal-closed').checked;
+    // открытые сверху; внутри — свежие обнаружения первыми
+    const list = ideas.filter((x) => showClosed || x.state === 'open')
+      .sort((a, b) => (a.state === b.state ? 0 : a.state === 'open' ? -1 : 1) || b.detectedAt - a.detectedAt);
+    if (!list.length) {
+      $('journal-list').replaceChildren(el('li', {}, el('span', { class: 'st', text: ideas.length ? 'Нет открытых идей.' : 'Журнал пуст. Включите «Открытые данные»: первая запись появится, когда пара впервые пройдёт все пять условий.' })));
+      return;
+    }
+    $('journal-list').replaceChildren(...list.map((x) => {
+      const m = x.metrics || {};
+      const open = x.state === 'open';
+      const ch = fromStr(m.change);
+      return el('li', { class: open ? 'open' : 'closed', 'data-id': x.id },
+        el('div', { class: 'jh' },
+          el('b', { text: base(x.symbol) + '/USDT' }),
+          el('span', { class: 'pill' + (open ? '' : ' out'), text: open ? 'открыта' : 'закрыта' }),
+          el('span', { class: 'st', text: 'обнаружена ' + kyivFull(x.detectedAt) + ' · блок ' + blockLabel(x.T) + ' · через ' + Math.round(x.insideBlockMs / 1000) + ' с после границы' })),
+        el('div', { class: 'jm' },
+          el('span', { text: 'Q5 ' + short(fromStr(m.q5)) }),
+          el('span', { text: 'медиана ' + short(fromStr(m.median)) }),
+          el('span', { text: 'рост ' + ratioTxt(fromStr(m.ratio)) }),
+          el('span', { text: 'размах ' + pct(fromStr(m.range)) }),
+          el('span', { text: 'спред ' + pct(fromStr(m.spread), 3) }),
+          el('span', { class: ch && ch.p < 0n ? 'down' : 'up', text: 'Δ ' + signPct(ch) }),
+          el('span', { text: '24 ч ' + short(fromStr(m.turnover24)) }),
+          el('span', { text: 'BTC ' + corrTxt(m.btcCorr) })),
+        el('div', { class: 'st', text:
+          'Видна последний раз ' + kyivFull(x.lastSeenAt) + ' (блок ' + blockLabel(x.lastSeenT) + ') · появлений: ' + x.seenCount +
+          ', блоков: ' + (x.blocksSeen ? x.blocksSeen.length : 1) +
+          (open ? '' : ' · закрыта ' + kyivFull(x.closedAt) + ', причина: ' + x.closeReason + ' — ' + (REASON_RU[x.closeReason] || x.closeReason)) }),
+        el('div', { class: 'st', text: 'Правила ' + (x.rulesVersion || '—') + ' · ' + (x.source || '—') + ' · id ' + x.id }),
+        el('div', { class: 'st pend', text: 'Сетап, точка реакции, отмена, срок: ждёт F1/R1' }));
+    }));
+  }
+  function journalDownload() {
+    const blob = new Blob([JSON.stringify(journal.exportObject(), null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'scr-002-journal.json';
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
   // ---------- вспомогательное ----------
   const el = (tag, attrs, ...kids) => {
     const e = document.createElement(tag);
@@ -214,6 +281,7 @@
     renderD2();
     renderCard(snap, stale);
     renderWatch();
+    renderJournal();
   }
 
   function rowFor(r) {
@@ -478,6 +546,8 @@
     $('tab-watch').setAttribute('aria-selected', String(st.view === 'watch'));
     $('view-act').hidden = st.view !== 'act';
     $('view-watch').hidden = st.view !== 'watch';
+    $('tab-journal').setAttribute('aria-selected', String(st.view === 'journal'));
+    $('view-journal').hidden = st.view !== 'journal';
     if (st.view !== 'watch') return;
     const snap = current();
     const ul = $('watch-list');
@@ -514,10 +584,12 @@
     try {
       await L.refresh((p) => { st.progress = p; render(); });
       d2Log('ok');
+      // SCR-002: годный срез применяется к журналу; устаревание проверяется по времени сервера сейчас
+      journal.apply(L.snapshot, { serverNow: L.serverNow() });
     } catch (e) {
       // отказ «слишком часто» не трогает L.error: прежняя ошибка и признак устаревания остаются
       if (/Слишком часто|уже идёт/.test(e.message)) { if (manual) st.notice = e.message; }
-      else d2Log('error', e.message || String(e));
+      else { d2Log('error', e.message || String(e)); journal.apply(null, { error: e.message || String(e) }); }
     }
     st.progress = '';
     render();
@@ -557,9 +629,13 @@
     $('hidden-btn').onclick = () => { st.showHidden = !st.showHidden; render(); };
     $('tab-act').onclick = () => { st.view = 'act'; render(); };
     $('tab-watch').onclick = () => { st.view = 'watch'; render(); };
+    $('tab-journal').onclick = () => { st.view = 'journal'; render(); };
+    $('journal-dl').onclick = journalDownload;
+    $('journal-closed').onchange = render;
+    $('journal-clear').onclick = () => { if (confirm('Удалить все записи журнала первого обнаружения в этом браузере? Сначала можно скачать JSON.')) { journal.clear(); render(); } };
     window.addEventListener('online', render);
     window.addEventListener('offline', render);
-    window.addEventListener('storage', (e) => { if (e.key === WATCH_KEY) render(); });
+    window.addEventListener('storage', (e) => { if (e.key === WATCH_KEY || e.key === JOURNAL_KEY) render(); });
     setInterval(tick, 1000);
   }
 
@@ -573,6 +649,6 @@
     }
     render();
   }
-  window.SCRApp = { st, render, select, setMode, doRefresh, isStale };
+  window.SCRApp = { st, render, select, setMode, doRefresh, isStale, journal };
   start();
 })();
