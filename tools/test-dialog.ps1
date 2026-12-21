@@ -113,12 +113,12 @@ Check 'неудачная попытка видна в протоколе' ((Get
 $c = Run-D 'g2' 'disagree,disagree' 'disagree,disagree' @{ StopAfterCalls = '2' }
 $p = StPath 'g2'
 $j = [IO.File]::ReadAllText($p, $utf8) | ConvertFrom-Json
-$j.pending = [pscustomobject]@{ who = 'L'; round = 1; attempt = 'x-R1-L-A1' }; $j.calls = 3
+$j.pending = [pscustomobject]@{ who = 'L'; round = 1; attempt = "$($j.id)-R1-L-A1" }; $j.calls = 3
 [IO.File]::WriteAllText($p, (ConvertTo-Json $j -Depth 8), $utf8)
 $c = Run-D 'g2' 'agree,agree' 'agree,agree'
 $st = Get-St 'g2'
 Check 'падение посреди вызова: blocked uncertain, повтора нет' ($c -eq 5 -and $st.blockKind -eq 'uncertain' -and (Count-Log 'g2' 'L') -eq 1)
-Check 'попытка падения записана' (@($st.attempts | Where-Object { $_.id -eq 'x-R1-L-A1' -and $_.outcome -eq 'uncertain' }).Count -eq 1)
+Check 'попытка падения записана' (@($st.attempts | Where-Object { $_.id -like '*-R1-L-A1' -and $_.outcome -eq 'uncertain' }).Count -eq 1)
 $c = Run-D 'g3' 'crash' 'agree'
 Check 'падение клиента без сигнала оплаты: uncertain' ($c -eq 5 -and (Get-St 'g3').blockKind -eq 'uncertain' -and (Get-St 'g3').blockReason -match 'код выхода 3')
 
@@ -263,6 +263,123 @@ Check 'пакет больше 12 000 знаков (код 2)' ($c -eq 2)
 $c = Run-D 'q5' 'agree' 'agree' @{ Question = ('в' * 1001) }
 Check 'вопрос длиннее 1000 знаков (код 2)' ($c -eq 2)
 Check 'запрос раунда 0 без пакета короче 3000 знаков' ((Read-Log 'a' 'L-1.txt').Length -lt 3000)
+
+Write-Host 'R2-1. Целостность журнала: код 9, ноль вызовов, файлы не тронуты'
+$c = Run-D 'j' 'disagree,disagree' 'disagree,disagree' @{ StopAfterCalls = '2' }
+$jp = StPath 'j'; $orig = [IO.File]::ReadAllText($jp, $utf8)
+function Try-Corrupt([string]$name, [scriptblock]$mut) {
+    $j = $orig | ConvertFrom-Json
+    & $mut $j
+    [IO.File]::WriteAllText($jp, (ConvertTo-Json $j -Depth 8), $utf8)
+    $h = Hash $jp; $hm = Hash (MdPath 'j'); $nl = Count-Log 'j' 'L'; $ns = Count-Log 'j' 'S'
+    $c = Run-D 'j' 'agree,agree' 'agree,agree' @{} @('Unblock', 'RetryUncertain')
+    Check $name ($c -eq 9 -and (Hash $jp) -eq $h -and (Hash (MdPath 'j')) -eq $hm -and (Count-Log 'j' 'L') -eq $nl -and (Count-Log 'j' 'S') -eq $ns) "код=$c $script:lastOut"
+}
+Try-Corrupt 'потерян ответ R0-S при calls=2' { param($j) $j.replies = @($j.replies | Where-Object { $_.who -eq 'L' }) }
+Try-Corrupt 'потерян ответ R0-S при calls=1' { param($j) $j.replies = @($j.replies | Where-Object { $_.who -eq 'L' }); $j.calls = 1 }
+Try-Corrupt 'счётчик меньше числа попыток' { param($j) $j.calls = 1 }
+Try-Corrupt 'счётчик больше числа попыток' { param($j) $j.calls = 3 }
+Try-Corrupt 'повтор ID попытки' { param($j) $a = @($j.attempts); $a[1].id = $a[0].id; $j.attempts = $a }
+Try-Corrupt 'попытка чужой темы' { param($j) $a = @($j.attempts); $a[0].id = $a[0].id -replace '-j-', '-other-'; $j.attempts = $a }
+Try-Corrupt 'ответ без успешной попытки' { param($j) $a = @($j.attempts); $a[1].outcome = 'definite'; $j.attempts = $a }
+Try-Corrupt 'неизвестный исход попытки' { param($j) $a = @($j.attempts); $a[1].outcome = 'maybe'; $j.attempts = $a }
+Try-Corrupt 'ответ записан дважды' { param($j) $r = @($j.replies); $j.replies = @($r[0], $r[0], $r[1]); $j.calls = 3; $j.attempts = @($j.attempts) + [pscustomobject]@{ id = "$($j.id)-R0-L-A2"; outcome = 'ok'; reason = ''; time = 'x' } }
+Try-Corrupt 'ответ раунда 1 без завершённого раунда 0' { param($j) $r = @($j.replies); $r[1].id = $r[1].id -replace 'R0-S', 'R1-S'; $r[1].round = 1; $j.replies = $r; $a = @($j.attempts); $a[1].id = $a[1].id -replace 'R0-S', 'R1-S'; $j.attempts = $a }
+Try-Corrupt 'неизвестный blockKind' { param($j) $j.status = 'blocked'; $j.blockKind = 'whatever' }
+Try-Corrupt 'blocked без blockKind' { param($j) $j.status = 'blocked'; $j.blockKind = $null }
+Try-Corrupt 'диалог другой темы в файле состояния' { param($j) $j.slug = 'other' }
+Try-Corrupt 'ожидание с чужим ID' { param($j) $j.pending = [pscustomobject]@{ who = 'L'; round = 1; attempt = 'DLG-1-x-R1-L-A1' }; $j.calls = 3 }
+Try-Corrupt 'ожидание для уже полученного ответа' { param($j) $j.pending = [pscustomobject]@{ who = 'L'; round = 0; attempt = "$($j.id)-R0-L-A2" }; $j.calls = 3 }
+[IO.File]::WriteAllText($jp, $orig, $utf8)
+$c = Run-D 'j' 'disagree,disagree,disagree' 'disagree,disagree,disagree'
+Check 'исправный журнал после этого продолжается' ($c -eq 0 -and (Get-St 'j').status -eq 'disagreed' -and (Get-St 'j').calls -eq 6) "код=$c $script:lastOut"
+
+Write-Host 'R2-2. Отбор файлов по нормализованному пути'
+$up = '..'
+New-Item -ItemType Directory -Force -Path (Join-Path $root 'входящие'), (Join-Path $root 'docs'), (Join-Path $root '.hidden') | Out-Null
+[IO.File]::WriteAllText((Join-Path $root 'курс-тексты\demo.md'), 'курс', $utf8)
+[IO.File]::WriteAllText((Join-Path $root 'входящие\demo.txt'), 'входящие', $utf8)
+[IO.File]::WriteAllText((Join-Path $root 'docs\ok.md'), 'Разрешённая заметка 77.', $utf8)
+[IO.File]::WriteAllText((Join-Path $root '.hidden\a.md'), 'скрытое', $utf8)
+New-Item -ItemType Junction -Path (Join-Path $root 'link') -Target (Join-Path $root 'курс-тексты') | Out-Null
+New-Item -ItemType Junction -Path (Join-Path $root 'link2') -Target (Join-Path $root 'docs') | Out-Null
+$i = 0
+$badList = @('.\курс-тексты\demo.md', '.\входящие\demo.txt', "docs\$up\курс-тексты\demo.md", 'КУРС-ТЕКСТЫ\demo.md', './курс-тексты/demo.md',
+    'link\demo.md', 'link2\ok.md', '.hidden\a.md', (Join-Path $root 'курс-тексты\demo.md'), "docs\$up\$up\x.md")
+foreach ($bad in $badList) {
+    $i++
+    $c = Run-D "pk$i" 'agree' 'agree' @{ ContextFiles = $bad }
+    Check "не берётся: $bad" ($c -eq 2 -and -not (Test-Path (StPath "pk$i"))) "код=$c $script:lastOut"
+}
+foreach ($good in @('note.md', '.\note.md', 'docs\ok.md', "docs\$up\note.md", (Join-Path $root 'docs\ok.md'))) {
+    $i++
+    $c = Run-D "pk$i" 'disagree,agree' 'disagree,agree' @{ ContextFiles = $good }
+    Check "берётся: $good" ($c -eq 0 -and ((Read-Log "pk$i" 'L-1.txt') -match 'проверочная строка 42|Разрешённая заметка 77')) "код=$c $script:lastOut"
+}
+
+Write-Host 'R2-3. Проверка входа перед live (имитации клиентов, модели не вызываются)'
+$fc = Join-Path $root 'fake-claude.cmd'; $fx = Join-Path $root 'fake-codex.cmd'
+$q = '"'
+$claudeCmd = @(
+    '@echo off',
+    "if $q%FAKE_CLAUDE%$q==${q}hang$q ping -n 30 127.0.0.1 >nul",
+    "if $q%FAKE_CLAUDE%$q==${q}api$q goto api",
+    "if $q%FAKE_CLAUDE%$q==${q}bedrock$q goto bedrock",
+    'echo {"loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "subscriptionType": "pro"}',
+    "if $q%FAKE_CLAUDE%$q==${q}exit1$q exit /b 1",
+    'exit /b 0',
+    ':api',
+    'echo {"loggedIn": true, "authMethod": "api_key", "apiProvider": "firstParty"}',
+    'exit /b 0',
+    ':bedrock',
+    'echo {"loggedIn": true, "authMethod": "claude.ai", "apiProvider": "bedrock", "subscriptionType": "pro"}',
+    'exit /b 0') -join "`r`n"
+$codexCmd = @(
+    '@echo off',
+    "if $q%FAKE_CODEX%$q==${q}hang$q ping -n 30 127.0.0.1 >nul",
+    "if $q%FAKE_CODEX%$q==${q}api$q goto api",
+    'echo Logged in using ChatGPT',
+    "if $q%FAKE_CODEX%$q==${q}exit1$q exit /b 1",
+    'exit /b 0',
+    ':api',
+    'echo Logged in using an API key - sk-test',
+    'exit /b 0') -join "`r`n"
+[IO.File]::WriteAllText($fc, $claudeCmd + "`r`n", [Text.Encoding]::ASCII)
+[IO.File]::WriteAllText($fx, $codexCmd + "`r`n", [Text.Encoding]::ASCII)
+$cs = Join-Path $root 'claude-settings.json'; $cc = Join-Path $root 'codex-config.toml'
+$saved = @{}
+foreach ($e in [Environment]::GetEnvironmentVariables().GetEnumerator()) { if ([string]$e.Key -match '^(ANTHROPIC_|CLAUDE_CODE_USE_|OPENAI_|CODEX_API|AZURE_OPENAI|AWS_BEARER)') { $saved[[string]$e.Key] = [string]$e.Value } }
+foreach ($k in $saved.Keys) { Remove-Item "Env:\$k" }
+function Run-Pre([string]$name, [string]$claude, [string]$codex, [string]$settings, [string]$config, [bool]$expectOk, [string]$match = '', [string[]]$sw = @('PreflightOnly', 'OwnerConfirmedNoOverage')) {
+    $env:FAKE_CLAUDE = $claude; $env:FAKE_CODEX = $codex
+    [IO.File]::WriteAllText($cs, $settings, $utf8); [IO.File]::WriteAllText($cc, $config, $utf8)
+    $c = Run-D 'pre' 'agree' 'agree' @{ Mode = 'live'; ClaudeExe = $fc; CodexExe = $fx; ClaudeSettingsPath = $cs; CodexConfigPath = $cc; TimeoutSec = '5' } $sw
+    $ok = if ($expectOk) { $c -eq 0 } else { $c -eq 10 -and ($match -eq '' -or $script:lastOut -match $match) }
+    Check $name ($ok -and -not (Test-Path (StPath 'pre'))) "код=$c $script:lastOut"
+}
+$okCfg = "model = `"gpt`"`r`n[desktop]`r`nx = 1"
+Run-Pre 'оба клиента в порядке: готово (0), состояние не создано' 'ok' 'ok' '{}' $okCfg $true
+Run-Pre 'без подтверждения владельца: 10' 'ok' 'ok' '{}' $okCfg $false 'OwnerConfirmedNoOverage' @('PreflightOnly')
+Run-Pre 'Claude: код 1 при положительном тексте — 10' 'exit1' 'ok' '{}' $okCfg $false 'Claude: auth status завершился с кодом 1'
+Run-Pre 'Codex: код 1 при положительном тексте — 10' 'ok' 'exit1' '{}' $okCfg $false 'Codex: login status завершился с кодом 1'
+Run-Pre 'Claude: вход по ключу API — 10' 'api' 'ok' '{}' $okCfg $false 'Claude: вход не подтверждён'
+Run-Pre 'Claude: провайдер bedrock — 10' 'bedrock' 'ok' '{}' $okCfg $false 'Claude: вход не подтверждён'
+Run-Pre 'Codex: вход по ключу API — 10' 'ok' 'api' '{}' $okCfg $false 'Codex: вход не подтверждён'
+Run-Pre 'Claude: тайм-аут — 10' 'hang' 'ok' '{}' $okCfg $false 'тайм-аут'
+Run-Pre 'Codex: тайм-аут — 10' 'ok' 'hang' '{}' $okCfg $false 'тайм-аут'
+Run-Pre 'Claude: apiKeyHelper в настройках — 10' 'ok' 'ok' '{ "apiKeyHelper": "x.cmd" }' $okCfg $false 'ключа API'
+Run-Pre 'Claude: ANTHROPIC_BASE_URL в настройках — 10' 'ok' 'ok' '{ "env": { "ANTHROPIC_BASE_URL": "http://x" } }' $okCfg $false 'другого провайдера'
+Run-Pre 'Codex: другой model_provider — 10' 'ok' 'ok' '{}' "model_provider = `"azure`"" $false 'Codex: в'
+Run-Pre 'Codex: вход по ключу в config — 10' 'ok' 'ok' '{}' "preferred_auth_method = `"apikey`"" $false 'Codex: в'
+foreach ($v in 'CLAUDE_CODE_USE_FOUNDRY', 'ANTHROPIC_BASE_URL', 'ANTHROPIC_API_KEY', 'AWS_BEARER_TOKEN_BEDROCK', 'OPENAI_BASE_URL', 'AZURE_OPENAI_API_KEY') {
+    Set-Item "Env:\$v" '1'
+    Run-Pre "переменная $v — 10" 'ok' 'ok' '{}' $okCfg $false $v
+    Remove-Item "Env:\$v"
+}
+Set-Item 'Env:\CLAUDE_CODE_USE_FOUNDRY' '0'
+Run-Pre 'CLAUDE_CODE_USE_FOUNDRY=0 не мешает' 'ok' 'ok' '{}' $okCfg $true
+Remove-Item 'Env:\CLAUDE_CODE_USE_FOUNDRY'
+foreach ($k in $saved.Keys) { Set-Item "Env:\$k" $saved[$k] }
 
 Write-Host ''
 Write-Host "Итого: $script:passes ok, $script:fails FAIL"

@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Координатор диалога Людочка (Codex) <-> Светочка (Claude Code). Резервный режим COM-001, правки R1.
+  Координатор диалога Людочка (Codex) <-> Светочка (Claude Code). Резервный режим COM-001, правки R1–R2.
 
 .DESCRIPTION
   Раунды 0–2, не больше 6 вызовов (MaxCalls 1–6, неудачные считаются).
@@ -8,9 +8,14 @@
   прошлых раундов и отвечают «ИТОГ: СОГЛАСНА · ВАРИАНТ: Rk-X» или «ИТОГ: НЕ СОГЛАСНА».
   Согласие — только если обе выбрали один и тот же вариант.
 
-  Модели не видят репозиторий: работают в пустой папке и получают только вопрос, контекст
-  и пакет сведений из -ContextFiles (до 12 000 знаков, без материалов курса и разборов).
-  Claude — без инструментов; Codex — sandbox read-only.
+  Модели запускаются в пустой папке и получают только вопрос, контекст и пакет сведений
+  из -ContextFiles (до 12 000 знаков, без материалов курса и разборов, без ссылок и junction).
+  Claude — без инструментов (--tools ""), репозиторий ему недоступен.
+  Codex — sandbox read-only. ВНИМАНИЕ: пустая рабочая папка сама по себе НЕ ограничивает чтение
+  файлов Codex: в read-only он может читать любые файлы, доступные пользователю, и запускать
+  команды. Сдерживают только запрет в промпте и признак рекурсии.
+
+  -PreflightOnly — только проверить готовность к live (вход, переменные, настройки), без вызова моделей.
 
   Любой отказ (лимит, оплата, вход, неясный ответ) — стоп без повтора. Продолжить:
     -Unblock         — после определённого отказа (лимит, неясный ответ);
@@ -41,7 +46,12 @@ param(
     [switch]$OwnerConfirmedNoOverage,
     [switch]$Commit,
     [string]$PublishBranch = 'main',
-    [string]$GitExe = 'git'
+    [string]$GitExe = 'git',
+    [switch]$PreflightOnly,
+    [string]$ClaudeExe = (Join-Path $env:USERPROFILE '.local\bin\claude.exe'),
+    [string]$CodexExe,                 # по умолчанию — из приложения Codex
+    [string]$ClaudeSettingsPath = (Join-Path $env:USERPROFILE '.claude\settings.json'),
+    [string]$CodexConfigPath = (Join-Path $env:USERPROFILE '.codex\config.toml')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -88,6 +98,56 @@ function Test-StateValid($s) {
     if (-not ($s.maxCalls -is [int] -or $s.maxCalls -is [long]) -or $s.maxCalls -lt 1 -or $s.maxCalls -gt 6) { return "maxCalls вне 1–6: $($s.maxCalls)" }
     if (-not ($s.calls -is [int] -or $s.calls -is [long]) -or $s.calls -lt 0 -or $s.calls -gt $s.maxCalls) { return "calls вне 0–maxCalls: $($s.calls)" }
     if (@($s.replies | Where-Object { $_ }).Count -gt $s.calls) { return 'ответов больше, чем вызовов' }
+
+    # принадлежность теме
+    if ($s.slug -ne $slug -or $s.id -notmatch ('^DLG-\d{8}-' + [regex]::Escape($slug) + '$')) { return "диалог $($s.id) не относится к теме $slug" }
+    # статус остановки
+    if ($null -ne $s.blockKind -and $s.blockKind -notin @('definite', 'uncertain')) { return "неизвестный blockKind: $($s.blockKind)" }
+    if ($s.status -eq 'blocked' -and -not $s.blockKind) { return 'blocked без blockKind' }
+    if ($s.status -ne 'blocked' -and $s.blockKind) { return "blockKind при статусе $($s.status)" }
+
+    # журнал ответов
+    $replies = @($s.replies | Where-Object { $_ })
+    $rp = '^' + [regex]::Escape($s.id) + '-R([0-2])-([LS])$'
+    $seen = @{}
+    foreach ($x in $replies) {
+        if ($x.id -notmatch $rp -or [int]$Matches[1] -ne [int]$x.round -or $Matches[2] -ne $x.who) { return "неверный ID ответа: $($x.id)" }
+        if ($seen.ContainsKey($x.id)) { return "ответ $($x.id) записан дважды" }
+        $seen[$x.id] = 1
+        if (-not ([string]$x.text).Trim()) { return "пустой ответ $($x.id)" }
+    }
+    foreach ($x in $replies) {
+        if ($x.round -gt 0 -and -not (Test-RoundDone $s ([int]$x.round - 1))) { return "ответ $($x.id) без завершённого раунда $($x.round - 1)" }
+    }
+
+    # журнал попыток: уникальность, принадлежность, соответствие ответам
+    $ap = '^' + [regex]::Escape($s.id) + '-R([0-2])-([LS])-A(\d+)$'
+    $aseen = @{}; $okIds = @{}
+    foreach ($a in @($s.attempts | Where-Object { $_ })) {
+        if ($a.id -notmatch $ap) { return "чужой или неверный ID попытки: $($a.id)" }
+        if ($aseen.ContainsKey($a.id)) { return "попытка $($a.id) записана дважды" }
+        $aseen[$a.id] = 1
+        if ($a.outcome -notin @('ok', 'definite', 'uncertain')) { return "неизвестный исход попытки $($a.id): $($a.outcome)" }
+        if ($a.outcome -eq 'ok') {
+            $rid = $a.id -replace '-A\d+$', ''
+            if ($okIds.ContainsKey($rid)) { return "две успешные попытки для $rid" }
+            $okIds[$rid] = 1
+        }
+    }
+    foreach ($x in $replies) { if (-not $okIds.ContainsKey($x.id)) { return "ответ $($x.id) без успешной попытки" } }
+    foreach ($rid in $okIds.Keys) { if (-not $seen.ContainsKey($rid)) { return "успешная попытка $rid без сохранённого ответа" } }
+
+    # ожидание после обрыва
+    $pend = 0
+    if ($s.pending) {
+        $pend = 1
+        if ([string]$s.pending.attempt -notmatch $ap) { return "чужой или неверный ID ожидания: $($s.pending.attempt)" }
+        if ([int]$Matches[1] -ne [int]$s.pending.round -or $Matches[2] -ne $s.pending.who) { return 'ожидание не совпадает со своим ID' }
+        if ($aseen.ContainsKey($s.pending.attempt)) { return 'ожидание уже записано как попытка' }
+        if ($seen.ContainsKey(($s.pending.attempt -replace '-A\d+$', ''))) { return 'ожидание для уже полученного ответа' }
+    }
+    $nAtt = @($s.attempts | Where-Object { $_ }).Count
+    if ($nAtt + $pend -ne $s.calls) { return "счётчик вызовов $($s.calls) не равен попыткам ($nAtt) + ожиданию ($pend)" }
     return $null
 }
 
@@ -157,12 +217,29 @@ function Write-Md($s, [switch]$CreateNew) {
 # ---------- пакет сведений ----------
 function Get-Packet([string]$repo, [string[]]$files) {
     $sb = New-Object System.Text.StringBuilder
+    $root = [System.IO.Path]::GetFullPath($repo).TrimEnd('\')
     foreach ($f in @($files | Where-Object { $_ })) {
-        $rel = $f -replace '\\', '/'
-        if ($rel -match '(^|/)\.\.(/|$)' -or [System.IO.Path]::IsPathRooted($f)) { throw "PACKET: путь вне репозитория: $f" }
-        if ($rel -match '^(курс-|разборы-|чаты|учебная-база|входящие)' -or $rel -notmatch '\.(md|txt)$') { throw "PACKET: файл не разрешён для пакета: $f" }
-        $full = Join-Path $repo $f
-        if (-not (Test-Path -LiteralPath $full)) { throw "PACKET: нет файла $f" }
+        # 1) нормализуем путь и проверяем принадлежность корню
+        try {
+            $full = if ([System.IO.Path]::IsPathRooted($f)) { [System.IO.Path]::GetFullPath($f) } else { [System.IO.Path]::GetFullPath((Join-Path $root $f)) }
+        } catch { throw "PACKET: неверный путь: $f" }
+        if (-not $full.StartsWith($root + '\', [System.StringComparison]::OrdinalIgnoreCase)) { throw "PACKET: путь вне репозитория: $f" }
+        # 2) ограничения — к нормализованному пути относительно корня
+        $rel = $full.Substring($root.Length + 1)
+        $segs = @($rel -split '\\' | Where-Object { $_ })
+        if ($segs[0] -match '^(курс-|разборы-|чаты|учебная-база|входящие)') { throw "PACKET: файл не разрешён для пакета: $f" }
+        foreach ($seg in $segs) { if ($seg.StartsWith('.')) { throw "PACKET: скрытые папки и файлы не берутся: $f" } }
+        if ($rel -notmatch '\.(md|txt)$') { throw "PACKET: только .md и .txt: $f" }
+        # 3) без ссылок и junction на всём пути от корня
+        $p = $root
+        foreach ($seg in $segs) {
+            $p = Join-Path $p $seg
+            if (Test-Path -LiteralPath $p) {
+                if ((Get-Item -LiteralPath $p -Force).Attributes -band [System.IO.FileAttributes]::ReparsePoint) { throw "PACKET: ссылка или junction на пути: $f" }
+            }
+        }
+        if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { throw "PACKET: нет файла $f" }
+        $rel = $rel -replace '\\', '/'
         [void]$sb.AppendLine("=== $rel ===")
         [void]$sb.AppendLine([System.IO.File]::ReadAllText($full, $Utf8).Trim())
     }
@@ -256,29 +333,65 @@ function Invoke-Process([string]$exe, [string]$argLine, [string]$stdin, [string]
 }
 
 function Find-Codex {
+    if ($CodexExe) { if (Test-Path -LiteralPath $CodexExe) { return $CodexExe } else { return $null } }
     $pkg = Get-AppxPackage -Name 'OpenAI.Codex' -ErrorAction SilentlyContinue | Sort-Object Version -Descending | Select-Object -First 1
     if (-not $pkg) { return $null }
     $exe = Join-Path $pkg.InstallLocation 'app\resources\codex.exe'
     if (Test-Path $exe) { return $exe } else { return $null }
 }
-$ClaudeExe = Join-Path $env:USERPROFILE '.local\bin\claude.exe'
+
+# Переменные окружения, которые переключают клиентов на платный API или другого провайдера
+function Get-ProviderVars {
+    $bad = @()
+    foreach ($e in [Environment]::GetEnvironmentVariables().GetEnumerator()) {
+        $n = [string]$e.Key; $v = [string]$e.Value
+        if (-not $v) { continue }
+        if ($n -match '^ANTHROPIC_' -or $n -match '^AZURE_OPENAI' -or $n -in @('OPENAI_API_KEY', 'OPENAI_BASE_URL', 'OPENAI_API_BASE', 'CODEX_API_KEY', 'AWS_BEARER_TOKEN_BEDROCK')) { $bad += $n }
+        elseif ($n -match '^CLAUDE_CODE_USE_' -and $v -notin @('0', 'false')) { $bad += $n }
+    }
+    return @($bad | Sort-Object)
+}
 
 function Test-LivePreflight {
     $errs = @()
-    if (-not $OwnerConfirmedNoOverage) { $errs += 'нет подтверждения владельца, что доплаты выключены (-OwnerConfirmedNoOverage)' }
-    foreach ($v in 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'OPENAI_API_KEY', 'OPENAI_BASE_URL', 'CODEX_API_KEY') {
-        if ([Environment]::GetEnvironmentVariable($v)) { $errs += "задана переменная $v (возможна подмена платным API)" }
+    if (-not $OwnerConfirmedNoOverage) { $errs += 'нет подтверждения владельца, что доплаты выключены (-OwnerConfirmedNoOverage); сам ключ ничего не проверяет в платёжном кабинете' }
+    foreach ($n in Get-ProviderVars) { $errs += "задана переменная $n (возможна подмена платным API или провайдером)" }
+    # конфликтующие настройки клиентов
+    $claudeFiles = @($ClaudeSettingsPath, ($ClaudeSettingsPath -replace 'settings\.json$', 'settings.local.json'),
+        (Join-Path $env:ProgramData 'ClaudeCode\managed-settings.json'), (Join-Path $env:ProgramFiles 'ClaudeCode\managed-settings.json'))
+    foreach ($f in $claudeFiles | Select-Object -Unique) {
+        if ($f -and (Test-Path -LiteralPath $f)) {
+            $t = [System.IO.File]::ReadAllText($f, $Utf8)
+            if ($t -match '"apiKeyHelper"|ANTHROPIC_|CLAUDE_CODE_USE_|"awsAuthRefresh"|"awsCredentialExport"') { $errs += "Claude: в $f есть настройка ключа API или другого провайдера" }
+        }
     }
-    if ($errs.Count) { return $errs }     # без подтверждения клиентов не трогаем
-    if (-not (Test-Path $ClaudeExe)) { $errs += 'нет claude.exe' } else {
-        $a = Invoke-Process $ClaudeExe 'auth status' '' $env:TEMP 60
-        try { $j = $a.Out | ConvertFrom-Json } catch { $j = $null }
-        if (-not $j -or -not $j.loggedIn -or $j.authMethod -ne 'claude.ai' -or $j.apiProvider -ne 'firstParty') { $errs += 'Claude: нет входа по подписке claude.ai (firstParty)' }
+    if ($CodexConfigPath -and (Test-Path -LiteralPath $CodexConfigPath)) {
+        $t = [System.IO.File]::ReadAllText($CodexConfigPath, $Utf8)
+        if ($t -match '(?m)^\s*model_provider\s*=\s*"(?!openai")' -or $t -match '(?m)^\s*\[model_providers' -or $t -match '(?m)^\s*(preferred_auth_method|forced_login_method)\s*=\s*"(apikey|api)"' -or $t -match 'OPENAI_API_KEY|(?m)^\s*env_key\s*=') {
+            $errs += "Codex: в $CodexConfigPath есть другой провайдер или вход по ключу API"
+        }
     }
+    if ($errs.Count -and -not $PreflightOnly) { return $errs }     # без подтверждения клиентов не трогаем
+    $t = [Math]::Min($TimeoutSec, 60)
+    # Claude: успешное завершение + однозначный вход по подписке
+    if (-not (Test-Path -LiteralPath $ClaudeExe)) { $errs += "нет $ClaudeExe" } else {
+        $a = Invoke-Process $ClaudeExe 'auth status' '' $env:TEMP $t
+        $j = $null
+        if (-not $a.TimedOut) { try { $j = $a.Out | ConvertFrom-Json } catch { $j = $null } }
+        if ($a.TimedOut) { $errs += 'Claude: auth status не ответил (тайм-аут)' }
+        elseif ($a.ExitCode -ne 0) { $errs += "Claude: auth status завершился с кодом $($a.ExitCode)" }
+        elseif (-not $j -or $j.loggedIn -ne $true -or $j.authMethod -ne 'claude.ai' -or $j.apiProvider -ne 'firstParty' -or -not $j.subscriptionType) {
+            $errs += 'Claude: вход не подтверждён как подписка claude.ai (firstParty)'
+        }
+    }
+    # Codex: успешное завершение + однозначный вход через ChatGPT
     $cx = Find-Codex
-    if (-not $cx) { $errs += 'нет codex.exe из приложения Codex' } else {
-        $c = Invoke-Process $cx 'login status' '' $env:TEMP 60
-        if ("$($c.Out)$($c.Err)" -notmatch 'Logged in using ChatGPT') { $errs += 'Codex: нет входа по подписке ChatGPT' }
+    if (-not $cx) { $errs += 'нет codex.exe' } else {
+        $c = Invoke-Process $cx 'login status' '' $env:TEMP $t
+        $txt = "$($c.Out)`n$($c.Err)"
+        if ($c.TimedOut) { $errs += 'Codex: login status не ответил (тайм-аут)' }
+        elseif ($c.ExitCode -ne 0) { $errs += "Codex: login status завершился с кодом $($c.ExitCode)" }
+        elseif ($txt -notmatch '(?m)^\s*Logged in using ChatGPT\s*$' -or $txt -match '(?i)api key') { $errs += 'Codex: вход не подтверждён как подписка ChatGPT' }
     }
     return $errs
 }
@@ -348,8 +461,8 @@ function Publish($s) {
 
 function Finish($s, [string]$status, [string]$reason, [string]$kind) {
     $s.status = $status
-    $s.blockReason = $reason
-    $s.blockKind = $kind
+    $s.blockReason = if ($reason) { $reason } else { $null }
+    $s.blockKind = if ($kind) { $kind } else { $null }     # [string]-параметр превращает $null в '' — не сохраняем пустую строку
     Write-Md $s
     Save-State $s
     if ($Commit) { Publish $s }
@@ -365,6 +478,11 @@ $env:CRYPTO_DIALOG_ACTIVE = '1'
 $code = 0
 try {
     $S = $null
+    if ($PreflightOnly) {
+        $pf = @(Test-LivePreflight)
+        if ($pf.Count) { Stop-Dialog 10 ("Не готово к live: " + ($pf -join '; ')) }
+        Stop-Dialog 0 'Проверка перед live пройдена. Модели не вызывались, состояние не создавалось.'
+    }
     if (Test-Path $statePath) {
         try { $S = [System.IO.File]::ReadAllText($statePath, $Utf8) | ConvertFrom-Json } catch { Stop-Dialog 9 "Состояние $statePath не читается. Ничего не меняю." }
         $bad = Test-StateValid $S
