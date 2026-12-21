@@ -1,0 +1,199 @@
+/* SCR-001 · режим открытых рыночных данных (только чтение).
+ * Источник прототипа: Binance USDⓈ-M Futures, публичные REST-методы без ключей.
+ * Это не выбор торговой площадки. Никаких ордеров, ключей и подписанных запросов здесь нет.
+ *
+ * Шаги одного обновления:
+ *   time (1) → exchangeInfo (1, кеш 1 ч) → ticker/24hr (40) → отсев по обороту 24 ч
+ *   → klines 1m только для прошедших отсев и BTCUSDT (1 на пару, догрузка с первой недостающей минуты)
+ *   → ticker/bookTicker (5) непосредственно перед расчётом → отбор по правилам 0.1.
+ * Закрытые минутные свечи кешируются в памяти страницы. Действия пользователя (выбор, сортировка) сеть не трогают.
+ */
+(function (root) {
+  'use strict';
+  const SCR = root.SCR;
+  const MIN = 60000;
+
+  function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+  class LiveSource {
+    constructor(opts) {
+      opts = opts || {};
+      this.base = opts.base || 'https://fapi.binance.com';
+      this.fetch = opts.fetch || ((u, o) => root.fetch(u, o));
+      this.now = opts.now || (() => Date.now());
+      this.cfg = opts.cfg || SCR.DEFAULT_CFG;
+      this.budgetPerMin = opts.budgetPerMin || 900;   // свой потолок веса, у биржи лимит выше
+      this.concurrency = opts.concurrency || 4;
+      this.minRefreshMs = opts.minRefreshMs != null ? opts.minRefreshMs : 20000;
+      this.btc = 'BTCUSDT';
+      this.minutes = new Map();   // symbol → Map(openTime → свеча)
+      this.charts = new Map();    // symbol|T → 5m klines
+      this.weightLog = [];        // [{t, w}]
+      this.info = null; this.infoAt = 0;
+      this.offset = 0;
+      this.busy = false;
+      this.backoffUntil = 0;
+      this.lastSuccessAt = null;  // локальное время последнего успешного обновления
+      this.lastAttemptAt = null;
+      this.lastStartAt = 0;
+      this.error = null;
+      this.snapshot = null;
+      this.requests = 0;
+    }
+
+    serverNow() { return this.now() + this.offset; }
+    weightLastMinute() { const c = this.now() - MIN; this.weightLog = this.weightLog.filter((x) => x.t > c); return this.weightLog.reduce((s, x) => s + x.w, 0); }
+
+    async get(path, params, weight) {
+      if (this.now() < this.backoffUntil) throw new Error('Биржа ограничила запросы, пауза до ' + SCR.kyiv(this.backoffUntil));
+      // свой бюджет веса: ждём, пока окно минуты освободится
+      for (let guard = 0; this.weightLastMinute() + weight > this.budgetPerMin; guard++) {
+        if (guard > 70) throw new Error('Превышен собственный бюджет запросов');
+        await sleep(1000);
+      }
+      this.weightLog.push({ t: this.now(), w: weight });
+      const qs = Object.keys(params || {}).map((k) => encodeURIComponent(k) + '=' + encodeURIComponent(params[k])).join('&');
+      const url = this.base + path + (qs ? '?' + qs : '');
+      this.requests++;
+      let res;
+      try { res = await this.fetch(url, { cache: 'no-store', credentials: 'omit' }); }
+      catch (e) { throw new Error('Нет связи с источником (' + path + ')'); }
+      if (res.status === 429 || res.status === 418) {
+        const ra = Number(res.headers && res.headers.get && res.headers.get('Retry-After')) || 60;
+        this.backoffUntil = this.now() + ra * 1000;
+        throw new Error('Биржа вернула ' + res.status + ' (ограничение запросов), пауза ' + ra + ' с');
+      }
+      if (!res.ok) throw new Error('Ответ ' + res.status + ' на ' + path);
+      const data = await res.json();
+      return { data, at: this.now() };
+    }
+
+    async syncTime() {
+      const t0 = this.now();
+      const { data, at } = await this.get('/fapi/v1/time', {}, 1);
+      if (!data || !Number.isFinite(data.serverTime)) throw new Error('Нет времени сервера');
+      this.offset = data.serverTime - Math.round((t0 + at) / 2);
+    }
+
+    async symbols() {
+      if (!this.info || this.now() - this.infoAt > 3600e3) {
+        const { data } = await this.get('/fapi/v1/exchangeInfo', {}, 1);
+        if (!data || !Array.isArray(data.symbols)) throw new Error('Неполный справочник exchangeInfo');
+        this.info = data.symbols
+          .filter((s) => s.contractType === 'PERPETUAL' && s.quoteAsset === 'USDT' && s.status === 'TRADING')
+          .map((s) => s.symbol).sort();
+        this.infoAt = this.now();
+      }
+      return this.info;
+    }
+
+    async ensureMinutes(sym, T) {
+      let c = this.minutes.get(sym);
+      if (!c) { c = new Map(); this.minutes.set(sym, c); }
+      const miss = SCR.missingMinutes(c, T, this.cfg.blockMin, this.cfg.baseBlocks);
+      if (!miss.length) return 0;
+      const { data } = await this.get('/fapi/v1/klines', { symbol: sym, interval: '1m', startTime: miss[0], endTime: T - 1, limit: 99 }, 1);
+      if (!Array.isArray(data)) throw new Error('Неполный ответ klines ' + sym);
+      return SCR.mergeKlines(c, data, this.serverNow());
+    }
+
+    trim(T) {
+      const keepFrom = T - 120 * MIN;
+      for (const c of this.minutes.values()) for (const t of c.keys()) if (t < keepFrom) c.delete(t);
+      for (const k of this.charts.keys()) if (Number(k.split('|')[1]) < T - 60 * MIN) this.charts.delete(k);
+    }
+
+    async pool(items, fn) {
+      let i = 0; const errors = [];
+      const worker = async () => { while (i < items.length) { const it = items[i++]; try { await fn(it); } catch (e) { errors.push([it, e]); } } };
+      await Promise.all(Array.from({ length: Math.min(this.concurrency, items.length) }, worker));
+      return errors;
+    }
+
+    /** Одно обновление. При ошибке бросает исключение, прежний снимок остаётся, новый не выдаётся. */
+    async refresh(onProgress) {
+      if (this.busy) throw new Error('Обновление уже идёт');
+      if (this.now() - this.lastStartAt < this.minRefreshMs) throw new Error('Слишком часто: подождите несколько секунд');
+      this.busy = true; this.lastStartAt = this.now(); this.lastAttemptAt = this.now();
+      const progress = (s) => { if (onProgress) onProgress(s); };
+      const w0 = this.weightLastMinute(), r0 = this.requests;
+      try {
+        progress('время сервера');
+        await this.syncTime();
+        progress('справочник контрактов');
+        const syms = await this.symbols();
+        progress('суточный оборот');
+        const { data: t24 } = await this.get('/fapi/v1/ticker/24hr', {}, 40);
+        if (!Array.isArray(t24)) throw new Error('Неполный ответ ticker/24hr');
+        const vol = new Map(t24.map((x) => [x.symbol, x.quoteVolume]));
+        const T = SCR.boundary(this.serverNow(), this.cfg.blockMin);
+        const min24 = SCR.dec(this.cfg.min24);
+        const pre = [], cand = [];
+        for (const s of syms) {
+          const v = SCR.dec(vol.get(s));
+          if (!v) pre.push({ symbol: s, status: 'no_ticker', m: {}, problems: ['нет суточного оборота'], corr: null });
+          else if (SCR.cmp(v, min24) < 0) pre.push({ symbol: s, status: 'low_24h', m: { turnover24: v }, problems: [], corr: null, prefilter: true });
+          else cand.push(s);
+        }
+        const need = cand.indexOf(this.btc) >= 0 ? cand.slice() : cand.concat([this.btc]);
+        let done = 0;
+        progress('минутные свечи 0/' + need.length);
+        const errs = await this.pool(need, async (s) => { await this.ensureMinutes(s, T); done++; if (done % 10 === 0) progress('минутные свечи ' + done + '/' + need.length); });
+        // нет связи / ограничение — весь срез считается неполным
+        const fatal = errs.find(([, e]) => /Нет связи|ограничени|бюджет/.test(e.message));
+        if (fatal) throw fatal[1];
+        progress('котировки');
+        const { data: book } = await this.get('/fapi/v1/ticker/bookTicker', {}, 5);
+        if (!Array.isArray(book)) throw new Error('Неполный ответ bookTicker');
+        const q = new Map(book.map((x) => [x.symbol, x]));
+        // возраст котировки — по полю time снимка биржи относительно времени сервера в момент расчёта
+        const evalServerNow = this.serverNow();
+        // наступила следующая пятиминутка (в том числе ровно на границе) — срез устарел, кандидатов не выдаём
+        if (SCR.boundary(evalServerNow, this.cfg.blockMin) !== T) throw new Error('Срез устарел до окончания загрузки');
+        const btcCache = this.minutes.get(this.btc) || new Map();
+        const btcCloses = SCR.closes61(btcCache, T);
+        const cases = cand.map((s) => {
+          const b = q.get(s) || {};
+          return SCR.caseFromMinutes({
+            symbol: s, cache: this.minutes.get(s) || new Map(), T, turnover24: vol.get(s),
+            bid: b.bidPrice, ask: b.askPrice, quoteTime: b.time, serverNow: evalServerNow, btcCache,
+          }, this.cfg);
+        });
+        const res = SCR.screen(cases, this.cfg);
+        const hidden = res.hidden.concat(pre);
+        const noData = hidden.filter((r) => r.status === 'gap' || r.status === 'invalid' || r.status === 'no_ticker').length;
+        this.trim(T);
+        this.snapshot = {
+          mode: 'live', source: 'Binance USDⓈ-M · бессрочные USDT · TRADING', T, asOf: this.serverNow(),
+          checked: syms.length, detailed: cand.length, noData,
+          active: res.active, hidden, weight: this.weightLastMinute() - w0, requests: this.requests - r0,
+          btcOk: !!btcCloses, cfg: this.cfg,
+        };
+        this.lastSuccessAt = this.now();
+        this.error = null;
+        return this.snapshot;
+      } catch (e) {
+        this.error = e.message || String(e);
+        throw e;
+      } finally {
+        this.busy = false;
+      }
+    }
+
+    /** 5-минутные свечи для графика выбранной пары: 36 закрытых блоков до T. Вес 1, кеш по (пара, T). */
+    async chart(sym, T) {
+      const key = sym + '|' + T;
+      if (this.charts.has(key)) return this.charts.get(key);
+      const { data } = await this.get('/fapi/v1/klines', { symbol: sym, interval: '5m', endTime: T - 1, limit: 36 }, 1);
+      if (!Array.isArray(data)) throw new Error('Неполный ответ klines 5m');
+      const now = this.serverNow();
+      const rows = data.filter((r) => Number(r[6]) < now && Number(r[0]) < T).map((r) => ({
+        t: Number(r[0]), o: Number(r[1]), h: Number(r[2]), l: Number(r[3]), c: Number(r[4]), q: Number(r[7]),
+      }));
+      this.charts.set(key, rows);
+      return rows;
+    }
+  }
+
+  root.SCRLive = { LiveSource };
+})(typeof window !== 'undefined' ? window : globalThis);

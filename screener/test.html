@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SCR-001 · проверки</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  main { max-width: 900px; }
+  #sum { font-size: 20px; font-weight: 700; margin: 8px 0 16px; }
+  .ok { color: var(--acc); } .fail { color: var(--bad); }
+  #out div { padding: 3px 0; font-size: 13.5px; }
+  #out h2 { margin-top: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>SCR-001 · проверки ядра и режима открытых данных</h1>
+  <p class="sub">Без сети: фикстура проект/SCR-001.json и имитация ответов Binance. <a href="./">← к экрану</a></p>
+  <div id="sum">Выполняется…</div>
+  <div id="out"></div>
+</main>
+<script src="scr-core.js"></script>
+<script src="scr-live.js"></script>
+<script src="tests.js"></script>
+</body>
+</html>

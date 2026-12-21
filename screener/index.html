@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Скринер · Активные монеты (SCR-001)</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>Скринер</div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" id="tab-act" aria-selected="true" data-view="act">Активность</button>
+    <button role="tab" id="tab-watch" aria-selected="false" data-view="watch">Наблюдение <span id="watch-count" class="cnt">0</span></button>
+  </nav>
+  <div id="mode-badge" class="badge demo">ТЕСТОВЫЕ ДАННЫЕ</div>
+</header>
+
+<main>
+  <section class="controls" aria-label="Источник данных">
+    <div class="seg" role="radiogroup" aria-label="Режим">
+      <button role="radio" id="m-demo" aria-checked="true">Тестовый снимок</button>
+      <button role="radio" id="m-live" aria-checked="false">Открытые данные</button>
+    </div>
+    <div id="live-ctl" class="live-ctl" hidden>
+      <button id="refresh" class="btn">Обновить</button>
+      <label class="chk"><input type="checkbox" id="auto" checked> обновлять на каждой 5-минутной границе, пока страница открыта</label>
+    </div>
+  </section>
+
+  <div id="banner" class="banner" hidden role="status"></div>
+
+  <section id="view-act">
+    <div class="head">
+      <div>
+        <h1>Активные монеты</h1>
+        <p id="subtitle" class="sub">—</p>
+      </div>
+      <div class="passed"><b id="passed-n">—</b><span id="passed-l">прошли фильтры</span></div>
+    </div>
+    <p id="meta" class="meta">—</p>
+    <ul id="chips" class="chips" aria-label="Пороги правил 0.1"></ul>
+
+    <div class="toolbar">
+      <label class="sortl">Порядок
+        <select id="sort">
+          <option value="default">По росту оборота ↓ (правило 0.1)</option>
+          <option value="range:desc">По размаху ↓</option>
+          <option value="q5:desc">По обороту 5 мин ↓</option>
+          <option value="change:desc">По изменению цены ↓</option>
+          <option value="change:asc">По изменению цены ↑</option>
+          <option value="spread:asc">По спреду ↑</option>
+          <option value="symbol:asc">По символу А→Я</option>
+        </select>
+      </label>
+      <button id="hidden-btn" class="btn ghost" aria-expanded="false" aria-controls="hidden-box">Скрыто <b id="hidden-n">0</b> ›</button>
+    </div>
+
+    <div class="grid">
+      <div class="listwrap">
+        <table id="list" class="list">
+          <thead><tr>
+            <th scope="col">Пара</th><th scope="col" class="n">Оборот 5 м</th><th scope="col" class="n">Рост</th>
+            <th scope="col" class="n">Δ цены</th><th scope="col" class="n">Размах</th><th scope="col" class="n c-sp">Спред</th>
+            <th scope="col" class="n c-btc">Связь с BTC</th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p id="empty" class="empty" hidden></p>
+        <div id="hidden-box" class="hidden-box" hidden>
+          <h2>Скрытые пары и первая причина исключения</h2>
+          <table class="list small"><thead><tr><th scope="col">Пара</th><th scope="col">Причина</th><th scope="col" class="n c-q">Оборот 24 ч</th></tr></thead><tbody id="hidden-rows"></tbody></table>
+          <p id="hidden-more" class="meta"></p>
+        </div>
+        <div id="selfcheck" class="selfcheck" hidden></div>
+      </div>
+      <aside id="side" class="side" aria-live="polite"></aside>
+    </div>
+  </section>
+
+  <section id="view-watch" hidden>
+    <h1>Наблюдение</h1>
+    <p class="sub">Локальный список на этом компьютере (хранилище браузера). Добавление в список — не сигнал к сделке.</p>
+    <ul id="watch-list" class="watch"></ul>
+  </section>
+
+  <footer class="foot">
+    SCR-001 · правила отбора 0.1 — изменяемые гипотезы, не утверждённые торговые правила. «Наблюдение» не даёт команды на сделку.
+    Время — Киев. Расчёт локально в браузере, без ключей и платных сервисов.
+  </footer>
+</main>
+
+<template id="card-tpl"><div class="card"></div></template>
+<script src="scr-core.js"></script>
+<script src="scr-live.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
