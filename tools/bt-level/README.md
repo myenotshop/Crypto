@@ -1,6 +1,6 @@
 # BT-LEVEL-01 · как повторить пилот
 
-Правила — [PROTOCOL.md](PROTOCOL.md), итог — [отчёт](../../отчёты/2026-12-22-bt-level-01-пилот.md). Python 3.9+, только стандартная библиотека. Ключей, аккаунтов и ордеров нет, сеть нужна только для скачивания.
+Правила — [PROTOCOL.md](PROTOCOL.md), итог — [отчёт](../../отчёты/2026-12-22-bt-level-01-пилот.md). Python 3.10+, только стандартная библиотека. Ключей, аккаунтов и ордеров нет, сеть нужна только для скачивания.
 
 | Файл | Что делает |
 |---|---|
@@ -8,19 +8,23 @@
 | `run.py` | Читает zip Binance, считает пилот, пишет таблицы |
 | `test_level.py` | 28 тестов на искусственных свечах и `sample/` |
 | `verify.py` | Повторный расчёт сделок и контроля отдельным кодом, без `level.py` |
-| `sample/` | Исходный zip Binance: M5 BTCUSDT, январь 2025, с его контрольной суммой |
+| `sample/` | Публичные архивы Binance M5 BTCUSDT и ETHUSDT за январь 2025 и контрольные суммы |
 | `results/` | Результат пилота |
+
+[Независимая приёмка и исправленная медиана](review/ACCEPTANCE.md). В этой версии results/ воспроизведены из sample/ на M5. [Исходный манифест со сверкой M1](https://github.com/myenotshop/Crypto/blob/5fb55a31d2c0abb3f2b253b241daf05b23e4ad4c/tools/bt-level/results/manifest.json).
 
 ## Команды, из этой папки
 
-Без сети, только BTC. Без M1 спорные свечи считались бы стопом с флагом `m1_нет`, но в пилоте таких нет, поэтому строки BTC совпадают с `results/`.
+Без сети, обе пары. Без M1 спорные свечи считались бы стопом с флагом `m1_нет`, но в пилоте таких нет, поэтому строки обеих пар совпадают с `results/`.
 
 ```text
 python -B -X utf8 test_level.py
-python -B -X utf8 run.py sample out-btc
+python -B -X utf8 run.py sample out-both
+python -B review/oracle.py
+python -B review/accept.py
 ```
 
-Полный пилот. Скачать в папку `data` четыре файла и сверить SHA-256 с `results/manifest.json`:
+Полный пилот. Скачать в папку `data` четыре файла и сверить SHA-256 с исходным манифестом по ссылке выше:
 
 ```text
 https://data.binance.vision/data/futures/um/monthly/klines/BTCUSDT/5m/BTCUSDT-5m-2025-01.zip

@@ -5,6 +5,7 @@
 import csv, hashlib, io, json, platform, sys, zipfile
 from datetime import datetime, timezone
 from math import sqrt
+from statistics import median
 from pathlib import Path
 
 import level as L
@@ -143,9 +144,9 @@ def summarise(results):
                     h = mean_day([(r['day'], f(r) - f(at[r['id'], 'signal', 'B', x])) for r in rows])
                     line.update({f'{unit}_a_minus_b': num(h[0]), f'{unit}_a_minus_b_se': num(h[1])})
             cost = [float(r['cost_r']) for r in traded]
-            risk = sorted(float(r['risk_pct']) for r in traded)
+            risk = [float(r['risk_pct']) for r in traded]
             line.update(days=len({r['day'] for r in rows}), cost_r_mean=num(sum(cost) / len(cost) if cost else None),
-                        risk_pct_median=num(risk[len(risk) // 2] if risk else None),
+                        risk_pct_median=num(median(risk) if risk else None),
                         m1_used=sum(r['flag'] == 'm1' for r in traded),
                         m1_unclear=sum(r['flag'] in ('m1_нет', 'm1_неясно') for r in traded),
                         **{f'exit_{k}': sum(r['reason'] == v for r in traded)
