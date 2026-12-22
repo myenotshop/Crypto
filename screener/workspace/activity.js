@@ -74,7 +74,9 @@ function setupActivity(ui){
       :pending?status:failure?'Обновление не удалось. '+status+' Журнал не обновлён.':
        last?(old?'Устарело · ':'')+stamp(last.evalAt)+' UTC · всего пар '+last.checked+' · проверено по минутам '+last.detailed+' · без данных '+last.noData+' · совпадений '+last.active.length:
        'Нажми «Сканировать» для проверки 5м. Записи ниже показывают прошлые наблюдения. Автоматическое обновление отключено.';
-    $('scanStatus').textContent=text;
+    $('scanStatus').textContent=mode==='archive'&&ui.replayUntil()
+      ?'События до '+stamp(ui.replayUntil())+' UTC · 5м. Для полного списка нажми «К концу».'
+      :text;
     $('scanStatus').classList.toggle('fail',mode==='market'&&(failure||!!old||!navigator.onLine));
     $('notice').hidden=!(error||note)||mode==='archive';
     $('notice').textContent=error||note;
@@ -98,11 +100,12 @@ function setupActivity(ui){
     $('scan').disabled=pending||ui.busy()||!!error;
     $('backup').disabled=pending||!activeJournal?.ideas?.length||!!error;
     $('restore').disabled=pending||!!error;
-    const records=live?(activeJournal?.ideas||[]):archive;
+    const until=ui.replayUntil();
+    const records=live?(activeJournal?.ideas||[]):until?archive.filter(x=>x.detectedAt<=until):archive;
     $('events').textContent=records.length||'';
     if(!visible)return;
     showStatus();
-    const list=live?records.filter(x=>!openOnly||x.state==='open').sort((a,b)=>b.detectedAt-a.detectedAt):archive;
+    const list=live?records.filter(x=>!openOnly||x.state==='open').sort((a,b)=>b.detectedAt-a.detectedAt):records;
     const frag=document.createDocumentFragment();
     if(!list.length){
       const msg=element('div',error?'Нет доступа к журналу':openOnly?'Нет открытых наблюдений':'Пока нет записей');
@@ -110,7 +113,7 @@ function setupActivity(ui){
     }
     for(const x of list){
       const b=document.createElement('button'),m=x.metrics;
-      b.className='event'+(selected===x.id&&ui.getSelection()===x.symbol?' selected':'');
+      b.className='event'+((live||until)&&selected===x.id&&ui.getSelection()===x.symbol?' selected':'');
       b.dataset.pair=x.symbol;
       const line=document.createElement('span');
       line.append(element('b',x.symbol.slice(0,-4)),element('time',stamp(x.detectedAt).slice(live?5:11)),

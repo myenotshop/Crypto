@@ -24,9 +24,6 @@ def main(data, target):
             raise ValueError('Unexpected parent template: '+old[:70])
         page=page.replace(old,new)
     change((ROOT/'chart.js').read_text('utf8'),vendor+'\n</script>\n<script>\n'+(HERE/'tv-chart.js').read_text('utf8'))
-    change('  let cutoff = 0;', '  let cutoff = 0, eventEnd = 0;')
-    change('cutoff=end;', 'cutoff=end;eventEnd=end;')
-    change('chart.setData(rows,tf,digits);','chart.setData(rows,tf,digits,cutoff?eventEnd:0);')
     change('svg{width:17px;', 'body>svg,button svg,header svg,label svg{width:17px;')
     change('<title>Smart Money · Скринер</title>', '<title>Smart Money · Lightweight Charts</title>')
     change('</style>',"""

@@ -26,15 +26,17 @@
   let ticket = 0, request, timer, pending = false;
   const chart = window.createChart($('chart'),hover);
 
-  let cutoff = 0;
+  let cutoff = 0, replayOrigin = null;
   const activity = setupActivity({
     choose(s, end){
       if(mode==='market'&&!pairs.some(p=>p.symbol===s))return false;
       symbol=s; tf='5m'; cutoff=end;
+      replayOrigin=end?{symbol:s,end}:null;
       tab(false); load();
       return true;
     },
     getSelection:()=>symbol,
+    replayUntil:()=>cutoff,
     busy:()=>pending,
     onResult(snapshot, tickers){
       if(mode!=='market')return;
@@ -188,7 +190,7 @@
       if(id!==ticket)return;
       rows=next;
       const digits=Math.min(8,Math.max(0,...rows.flatMap(b=>[b.o,b.h,b.l,b.c].map(x=>(x.toFixed(8).replace(/0+$/,'').split('.')[1]||'').length))));
-      chart.setData(rows,tf,digits);hover(null);
+      chart.setData(rows,tf,digits,cutoff&&replayOrigin?.symbol===symbol?replayOrigin.end:0);hover(null);
       $('message').hidden=true;
       if(cutoff)state('Архив · разбор 31 мая 2025');
       $('asof').textContent='Закрытие последней свечи · '+stamp(rows.at(-1).t+duration[tf])+' UTC';
@@ -213,11 +215,11 @@
   $('rows').onclick=e=>{
     const b=e.target.closest('button');if(!b)return;
     if(b.dataset.star)pin(b.dataset.star);
-    else if(b.dataset.symbol){cutoff=0;symbol=b.dataset.symbol;tab(false);load()}
+    else if(b.dataset.symbol){symbol=b.dataset.symbol;tab(false);load()}
   };
   $('period').onclick=e=>{if(e.target.dataset.tf){tf=e.target.dataset.tf;load()}};
   $('nextBar').onclick=()=>{if(cutoff){tf='5m';cutoff=Math.min(cutoff+300000,1748736000000);load()}};
-  $('exitReplay').onclick=()=>{cutoff=0;load()};
+  $('exitReplay').onclick=()=>{cutoff=0;replayOrigin=null;load()};
   $('sort').onclick=e=>{
     const k=e.target.dataset.key;if(!k)return;
     dir=sort===k?-dir:k==='symbol'?1:-1;sort=k;drawList();save();
@@ -228,7 +230,7 @@
   $('less').onclick=()=>chart.zoom(.8);$('more').onclick=()=>chart.zoom(1.25);$('fit').onclick=()=>chart.reset();
   for(const m of ['archive','market'])$(m).onclick=()=>{
     if(m===mode)return;
-    cutoff=0;mode=m;pinned=false;$('find').value='';load(true);
+    cutoff=0;replayOrigin=null;mode=m;pinned=false;$('find').value='';load(true);
   };
   $('refreshBtn').onclick=()=>load(true);
   addEventListener('offline',stale);

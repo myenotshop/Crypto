@@ -45,6 +45,50 @@ def main(page_path, data):
         assert after is not None and 6 <= pos - after <= 9, (pos, after)
         page.click('[data-tf="1h"]')
         assert marker() is None
+        page.click('[data-tf="5m"]')
+        page.click('#coins')
+        page.click('[data-symbol="BTCUSDT"]')
+        assert '13:10' in page.inner_text('#asof') and marker() is None
+        page.click('[data-symbol="DOGEUSDT"]')
+        assert marker() is not None
+        page.click('#exitReplay')
+        assert marker() is None
+        page.click('#journal')
+        # Visit every example, including equal timestamps, and compare every pair
+        # on the same clock. Cache the initial list only as the expected result.
+        checks = page.evaluate("""async () => {
+            const el = s => document.querySelector(s);
+            const times = () => [...document.querySelectorAll('.event time')].map(x=>x.textContent);
+            const all=times(), pairs=Object.keys(historyData);
+            const click=async s=>{el(s).click();await Promise.resolve();};
+            let checks=0;
+            for(let i=0;i<all.length;i++){
+                const at=all[i], [h,m]=at.split(':').map(Number);
+                document.querySelectorAll('.event')[i].click();
+                await Promise.resolve();
+                const expected=all.filter(t=>t<=at);
+                if(JSON.stringify(times())!==JSON.stringify(expected)||
+                    +el('#events').textContent!==expected.length)throw Error('future events '+at);
+                await click('#coins');
+                for(const pair of pairs){
+                    await click('[data-symbol="'+pair+'"]');
+                    for(const [tf,minutes] of [['5m',5],['15m',15],['1h',60],['4h',240]]){
+                        await click('[data-tf="'+tf+'"]');
+                        const end=Date.UTC(2025,4,31)+Math.floor((60*h+m)/minutes)*minutes*60000;
+                        const label=new Date(end).toISOString().slice(0,16).replace('T',' ');
+                        if(!el('#asof').textContent.includes(label)||el('#replay').hidden||
+                           !el('#pair').textContent.startsWith(pair.slice(0,-4)))throw Error(pair+' '+tf+' '+at);
+                        checks++;
+                    }
+                }
+                await click('#exitReplay');
+                await click('#journal');
+                if(times().length!==all.length)throw Error('restore list');
+            }
+            return checks;
+        }""")
+        assert checks == 20*6*4
+        print('Replay timestamps OK:', checks, flush=True)
         page.click('#tvNotice button')
         assert 'Apache License' in page.inner_text('#tvInfo')
         page.click('#tvInfo button')
