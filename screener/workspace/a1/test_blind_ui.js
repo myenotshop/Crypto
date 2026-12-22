@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const html=fs.readFileSync(process.argv[2],'utf8');
 const script=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)[1];
-const key='hq.blind.v1:/test';
+const key='hq.blind.v2:/test';
 function page(memory=new Map()){
   const nodes={};
   class El {
@@ -61,5 +61,28 @@ function page(memory=new Map()){
   await c.restore(v1);assert.match(c.ui('Notice').textContent,/откатывает/);
   assert.deepEqual(await c.backup(),v2);
   ui('Exit').onclick();assert(!ui('Lab').open);ui('Open').onclick();assert(ui('Know').checked&&ui('Know').disabled);
+  const old=page(),payload={...v2.payload,format:'hq.blind.1'};
+  const hash=require('node:crypto').createHash('sha256').update(JSON.stringify(payload,null,2)).digest('hex');
+  await old.restore({payload,hash});assert.equal(old.bars(),c.bars());
+  assert.deepEqual(await old.backup(),v2);
+  const m=page(),el=m.ui;
+  for(let i=0;i<100&&el('Plan').hidden;i++){
+    if(!el('Form').hidden){el('Watch').onclick();el('Reason').value='Тест';m.submit()}
+    el('Next').onclick();
+  }
+  assert(!el('Plan').hidden&&!el('Form').hidden);
+  el('Plan').onclick();el('Reason').value='Ретест';
+  for(const [field,n] of Object.entries({Entry:'103,147618',Stop:'99,493818',Half:'103,5',Target:'106'}))el(field).value=n;
+  m.submit();assert.match(el('Error').textContent,/расходы/);assert(el('Run').hidden);
+  el('Fee').value='0,04';m.submit();assert(!el('Run').hidden);
+  assert(!el('Past').children.some(n=>n.textContent.includes('Модель M1')));
+  for(let i=0;i<12&&!el('Past').children.some(n=>n.textContent.includes('Модель M1'));i++)el('Next').onclick();
+  assert.match(el('Past').children.at(-1).textContent,/145 мин/);
+  assert(!el('Past').children.at(-1).textContent.includes('Итог с расходами'));
+  const copy=page();await copy.restore(await m.backup());
+  assert.equal(copy.ui('Past').children.at(-1).textContent,el('Past').children.at(-1).textContent);
+  el('Next').onclick();el('Log').onclick();
+  assert(el('List').children.some(n=>n.textContent.includes('Спорных')));
+  console.log('OK · v1 import, fee validation, plan, first touch, delayed close, summary and v2 restore');
   console.log('OK · locked step, TF, storage failure, reload, stale tab, backup, restore, rollback, exit');
 })().catch(e=>{console.error(e.stack.slice(-500));process.exitCode=1});

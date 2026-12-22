@@ -66,3 +66,7 @@ body:not(.bRegular)>:not(#bLab){visibility:hidden}
  .bTop button{padding:0 5px;font-size:11px}.bTop{gap:3px}.bKey .grow{display:none}
 }
 @media(max-width:355px){.bBrand b{font-size:0}.bBrand span{display:block}#bId{font-size:12px}}
+
+.bPair{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#bLab .bPair label{padding:8px 6px;font-size:11px}
+.bTerms{font-size:12px;color:#b3bfd6;line-height:1.45}

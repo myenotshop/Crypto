@@ -3,11 +3,11 @@
 const Blind=(()=>{
   const M=900000,H=4*M,origin=Date.UTC(2000,0,3,12);
   const start=Date.UTC(2025,2,1),limit=Date.UTC(2025,5,1)-16*H;
-  const fmt='hq.blind.1',round=n=>+n.toFixed(6);
+  const fmt='hq.blind.2',round=n=>+n.toFixed(6);
   const assert=(v,msg='Не удалось проверить журнал')=>{if(!v)throw Error(msg)};
   const exact=(o,fields)=>assert(o&&typeof o==='object'&&!Array.isArray(o)&&JSON.stringify(Object.keys(o).sort())===JSON.stringify(fields.split(' ').sort()));
   const endLabels={reaction:'Ретест подтвердился',weak:'Закрытие не подтвердило реакцию',jump15:'Цена перескочила зону M15',broken1:'Час закрылся за экстремумом свипа',broken4:'Цена пробила зону H4',timeout1:'За 12 часов слома не было',timeout15:'За 4 часа ретеста не было',used:'Зону уже прошли до подтверждения',nozone:'Новая зона M15 не возникла'};
-  function make(raw,detector=A1,flow=Flow){
+  function make(raw,detector=A1,flow=Flow,minutes={},sim=typeof MinutePlan==='undefined'?require('./execution'):MinutePlan){
     const data={},maps={},deck=[];
     for(const coin of ['BTC','ETH','SOL','XRP','DOGE','LINK']){
       if(!raw[coin])continue;
@@ -50,7 +50,13 @@ const Blind=(()=>{
         assert([15,60,240].includes(op.tf)&&['watch','skip','plan'].includes(op.choice));
         if(op.choice==='plan'){
           assert(ev.stage==='confirm'&&op.plan);
-          exact(op.plan,'entry stop target');
+          const modern=Object.prototype.hasOwnProperty.call(op.plan,'fee');
+          exact(op.plan,modern?'entry stop target half fee':'entry stop target');
+          if(modern){
+            const x=deck[ev.id-1],index=maps[x.coin];
+            const close=100*index.get(ev.t-M)[4]/index.get(x.sweep-M)[4];
+            sim.validate(op.plan,x.side,+close.toFixed(3));
+          }
           const {entry,stop,target}=op.plan,dir=deck[ev.id-1].side;
           assert([entry,stop,target].every(n=>Number.isFinite(n)&&n>0&&n<1e6)&&dir*(entry-stop)>0&&dir*(target-entry)>0,'Проверьте цены входа, стопа и цели с учётом направления');
         }else assert(op.plan===null);
@@ -75,10 +81,28 @@ const Blind=(()=>{
       const stats=flow.snapshot(maps[x.coin],maps.BTC,T);
       const {change,delta,turnover,vwap}=stats.coin;
       const rel=n=>n==null?null:round(n);
-      const history=s.closed.map(id=>({id,result:endLabels[deck[id-1].code],answers:s.answers.filter(a=>a.id===id)}));
       const finished=final&&s.i===events.length-1;
+      // Do not show another plan's new outcomes while choices at T are pending.
+      const horizon=finished?Infinity:final?T:T-M;
+      function execution(id,answers){
+        const plan=answers.find(a=>a.choice==='plan')?.plan;
+        if(!plan||plan.fee===undefined)return null;
+        const e=deck[id-1],base=maps[e.coin].get(e.sweep-M)[4];
+        const calculate=p=>sim.run(p,e.side,base,minutes[e.coin+':'+e.confirm],(e.at-e.confirm)/60000,
+          Math.min(240,(horizon-e.confirm)/60000));
+        const r=calculate(plan);
+        if(plan.half!==null&&r.state==='done'){
+          const full=calculate({...plan,half:null});
+          if(full.state==='done')r.fullR=full.netR;
+        }
+        return r;
+      }
+      const history=s.closed.map(id=>{
+        const answers=s.answers.filter(a=>a.id===id);
+        return {id,result:endLabels[deck[id-1].code],answers,execution:execution(id,answers)};
+      });
       return {id:ev.id,stage:ev.stage,needs,other,final,finished,exposed:s.exposed,answers:ans,history,
-        result:final?endLabels[x.code]:null,side:x.side,elapsed:(T-x.sweep)/60000,lag:(T-cut)/60000,
+        execution:final?execution(ev.id,ans):null,result:final?endLabels[x.code]:null,side:x.side,elapsed:(T-x.sweep)/60000,lag:(T-cut)/60000,
         zone:band(x.zone),level:price(x.level.hi),extreme:price(x.low),local:confirmed&&x.fvg?band(x.fvg):null,
         bars,close:price(maps[x.coin].get(T-M)[4]),change:rel(change),btc:rel(stats.btc.change),
         delta:turnover&&delta!==null?round(delta/turnover*100):null,vwap:vwap===null?null:price(vwap),

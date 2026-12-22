@@ -194,5 +194,5 @@
   $('aNext').onclick=()=>choose(choices.selectedIndex+1);
   $('aStart').onclick=()=>go(0);$('aStep').onclick=()=>go(index+1);
   choices.onchange=()=>choose(choices.selectedIndex);coinFilter.onchange=filter.onchange=refresh;
-  if(document.body)mountBlind(raw);
+  if(document.body)mountBlind(raw,/*M1_DATA*/{});
 })();
