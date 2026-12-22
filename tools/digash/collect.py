@@ -186,7 +186,6 @@ def main():
     if not 1<=args.pages<=600:parser.error('1–600 страниц')
     print('Пункты 3.2 и 8.3.2 https://digash.live/app/user-agreement')
     print('Для запуска нужно письменное разрешение Digash на автоматизацию и копирование данных.')
-    if input('Если оно у вас есть, введите YES. Иначе Enter для выхода: ').strip()!='YES':return
     from playwright.sync_api import sync_playwright,Error
     profile=Path(os.environ.get('LOCALAPPDATA',str(Path.home())))/'DigashLocal'/'browser'
     with sync_playwright() as pw:
