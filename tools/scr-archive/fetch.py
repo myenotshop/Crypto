@@ -54,7 +54,7 @@ def main():
     if not lst.exists(): lst.write_text('\n'.join(symbols()), 'utf8')
     syms = [s for s in lst.read_text('utf8').split('\n') if cls.get(s) != 'TRADIFI_PERPETUAL']
     months = sorted({d[:7] for d in sel.DAYS})
-    with cf.ThreadPoolExecutor(12) as ex:
+    with cf.ThreadPoolExecutor(40) as ex:
         list(ex.map(lambda a: load(out, limit, f'{BASE}monthly/klines/{a[0]}/1d/{a[0]}-1d-{a[1]}.zip'), [(s, m) for s in syms for m in months]))
         print(f'дневные: {time.time() - t:.0f} с', stats, flush=True)
         plan, listed = [], []

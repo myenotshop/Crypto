@@ -12,8 +12,9 @@ class T(unittest.TestCase):
         self.assertEqual(self.st(self.bars(h=100.999)), 'narrow_range')
         self.assertEqual(self.st(self.bars(), t=9999999.99), 'low_24h')
         self.assertEqual(self.st(self.bars(), t=1e7), 'candle_pass')
-    def test_decimal_boundary(self):          # 0.0000303−0.0000300 — ровно 1 %, в двоичных числах меньше
-        self.assertEqual(self.st(self.bars(o=.00003, h=.0000303, l=.00003, c=.0000301)), 'candle_pass')
+    def test_decimal_boundary(self):          # ровно 1 % в десятичных числах, меньше в двоичных
+        self.assertLess((0.00505 - 0.005) / 0.005 * 100, 1)
+        self.assertEqual(self.st(self.bars(o=0.005, h=0.00505, l=0.005, c=0.005)), 'candle_pass')
     def test_low5_before_ratio(self):
         b = flat(600, q=1e3); b[299] = (100.0, 102.0, 100.0, 101.0, 99999.0); self.assertEqual(self.st(b), 'low_5m')
     def test_gap_invalid(self):
