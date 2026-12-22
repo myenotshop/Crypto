@@ -1,0 +1,10 @@
+__pycache__/
+cache/
+minutes/
+*.log
+*.npy
+*.csv
+*.json
+*.png
+*.html
+!view.html
