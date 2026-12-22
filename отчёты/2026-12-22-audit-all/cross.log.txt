@@ -1,0 +1,11 @@
+BTCUSDT {'all': 203, 'q': 203, 'q_ratio': 147, 'q_ratio_range': 12, 'at_boundary': 203, 'stop_in_first_minute': 2, 'cost_at_least_1R': 29}
+DOGEUSDT {'all': 224, 'q': 224, 'q_ratio': 149, 'q_ratio_range': 43, 'at_boundary': 224, 'stop_in_first_minute': 0, 'cost_at_least_1R': 0}
+ETHUSDT {'all': 233, 'q': 233, 'q_ratio': 175, 'q_ratio_range': 40, 'at_boundary': 233, 'stop_in_first_minute': 0, 'cost_at_least_1R': 1}
+LINKUSDT {'all': 225, 'q': 225, 'q_ratio': 121, 'q_ratio_range': 30, 'at_boundary': 225, 'stop_in_first_minute': 2, 'cost_at_least_1R': 0}
+SOLUSDT {'all': 215, 'q': 215, 'q_ratio': 146, 'q_ratio_range': 31, 'at_boundary': 215, 'stop_in_first_minute': 1, 'cost_at_least_1R': 0}
+XRPUSDT {'all': 218, 'q': 218, 'q_ratio': 145, 'q_ratio_range': 25, 'at_boundary': 218, 'stop_in_first_minute': 0, 'cost_at_least_1R': 0}
+TOTAL {'all': 1318, 'q': 1318, 'q_ratio': 883, 'q_ratio_range': 181, 'at_boundary': 1318, 'stop_in_first_minute': 5, 'cost_at_least_1R': 30}
+A 3pct n 1318 net per event, % -0.136240
+A 2R n 1318 net per event, % -0.099109
+B 3pct n 1318 net per event, % -0.046392
+B 2R n 1318 net per event, % -0.073439
