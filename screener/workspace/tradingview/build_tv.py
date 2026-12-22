@@ -43,6 +43,12 @@ def main(data, target):
     licenses='\n\n'.join(p.read_text('utf8') for p in [HERE/'NOTICE',lib/'LICENSE',HERE/'FANCY-LICENSE'])
     change('<span>Binance USDⓈ-M</span></footer>', '''<div id="tvNotice"><a href="https://www.tradingview.com/" target="_blank" rel="noreferrer"><span class="tvLong">Lightweight Charts™ · </span>TradingView</a><button aria-label="Лицензии графика" title="Лицензии графика" onclick="document.getElementById('tvInfo').showModal()">ⓘ</button></div><span>Binance USDⓈ-M</span></footer>
 <dialog id="tvInfo"><form method="dialog"><button>Закрыть</button></form><a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">TradingView Lightweight Charts™</a><pre>'''+html.escape(licenses)+'</pre></dialog>')
+    from a1.data import data as read_a1
+    panel=ROOT/'a1'
+    change('<button id="zone"', '<button id="aShow" aria-label="Разбор A1">Разбор A1</button><button id="zone"')
+    change('</style>',(panel/'panel.css').read_text('utf8')+'</style>')
+    ui=(panel/'panel.js').read_text('utf8').replace('/*A1_BARS*/{}',read_a1(data))
+    change('</body></html>', (panel/'panel.html').read_text('utf8')+'<script>\n'+(panel/'detect.js').read_text('utf8')+ui+'</script></body></html>')
     target.write_text(page,encoding='utf8')
 if __name__=='__main__':
     main(Path(sys.argv[1]),Path(sys.argv[2]))

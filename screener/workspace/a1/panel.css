@@ -1,0 +1,48 @@
+#aShow{color:#c5bdff}
+#aShow:hover,#aBack:hover{background:#302651}
+#aLab,#aGuide{color:#e9eafa;background:var(--bg);padding:0;border:0}
+#aLab{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0}
+#aLab[open],.aPane,#aRight{display:flex;flex-direction:column;min-height:0;min-width:0}
+.aTop,.aRow,.aFoot,#aLegend,#aTicker{display:flex;align-items:center;gap:10px}
+.aTop{min-height:53px;background:#141827;border-bottom:1px solid var(--stroke);padding:0 18px}
+.aTop b{font-size:16px;color:#c0afff}.aTop span,#aClock,.aFoot,#aTicker{color:#a4aec6;font-size:12px}
+#aBack,#aInfo,.aChoose button,#aStart,#aGuide button{background:#20263a;color:#c7cfe4}
+#aBack{margin-right:10px}#aInfo{border-radius:50%;width:29px;height:29px}
+#aGrid{flex:1;display:grid;grid-template-columns:minmax(0,1fr) clamp(338px,30vw,440px);min-height:0}
+.aRow{padding:12px 16px}.aRow b{font-size:16px}
+#aLab em{font-style:normal;border-radius:4px;font-weight:600;font-size:12px;padding:4px 6px}
+#aBias.up{background:#123c37}#aBias.down{background:#421f31}
+#aPlot{flex:1;min-height:120px;position:relative}
+#aLegend,#aTicker,#aClock{padding:6px 17px;flex-wrap:wrap}
+#aTicker{min-height:28px;padding-top:0;font-variant-numeric:tabular-nums}
+#aLegend{font-size:12px;gap:7px 16px}
+#aClock{padding-bottom:12px}
+#aRight{background:var(--panel);border-left:1px solid var(--stroke);overflow:auto;padding:6px 4px}
+#aLab select{color:#e0e4f6;border:1px solid #31364e;font:inherit;font-size:13px;border-radius:6px;background:#1b2030;padding:7px;min-width:0}
+.aChoose{padding-top:0;gap:5px}.aChoose button{font-size:21px;width:31px}
+#aCases{flex:1}
+#aSteps{display:grid;gap:5px;padding:5px 15px}
+#aSteps button{padding:10px;min-height:52px;gap:12px;height:auto;justify-content:start;color:#c6cde1;text-align:left;border:1px solid transparent}
+#aSteps button:hover{background:#1d2233}
+#aSteps button[aria-current=true]{background:#292544;border-color:#685aaa;color:#faf9ff}
+#aSteps b{background:#20283d;border-radius:50%;display:grid;place-items:center;font-size:12px;width:25px;height:25px}
+#aSteps button[aria-current=true] b{background:#806af0}#aSteps small{color:#a9b4ca;margin:4px 0 0;display:block;font-size:12px}
+.aBox{line-height:1.55;padding:14px 15px;margin:9px 16px;background:#191f30;border-radius:8px;border-left:3px solid var(--accent)}
+.aBox p{color:#bec7dc;font-size:13px;margin:5px 0 0}.aBox b{color:#cdc6ff}
+#aStep{background:#745ee2;color:white;padding:0 15px}
+.aFoot{border-top:1px solid var(--stroke);padding:9px 17px;justify-content:space-between}
+.aFoot a{color:#b9c3d9;text-decoration:none}
+#aGuide{width:500px;padding:18px 23px;border-radius:12px;background:#171c2b;line-height:1.55;border:1px solid #363d55}
+#aGuide form{float:right}#aGuide p{color:#c1cce0}#aGuide::backdrop{background:#0009}
+@media(max-width:760px){
+ #aGrid{display:flex;flex-direction:column;overflow:auto}
+ .aPane{min-height:310px;height:52dvh;flex:none}#aRight{overflow:visible;flex:none;padding-bottom:12px}
+ .aTop{min-height:42px;padding:0 9px;gap:7px}.aRow{padding:6px 10px;gap:5px}
+ .aHint{display:none}#aBack{margin-right:1px}#aSteps{grid-template-columns:1fr 1fr;padding:4px 7px}
+ #aSteps button{font-size:12px;gap:5px;padding:6px;min-height:44px}#aSteps b{width:19px;height:19px}
+ #aSteps small{font-size:10px}#aTicker,#aClock,#aLegend,.aFoot{font-size:11px;padding:4px 9px;gap:4px 7px}
+ #aTicker{min-height:25px}#aPair{font-size:14px}.aBox{margin:6px;padding:10px}.aFoot{font-size:10px}
+ #aTf button{padding:0 8px}.aBox p{font-size:12px}.aBox{font-size:13px}
+}
+@media(max-width:550px){header strong{font-size:0;gap:0}header .logo{display:block;width:23px}#aShow{padding:0 5px}}
+@media(max-width:359px){header strong{display:none}.group button{font-size:12px}}

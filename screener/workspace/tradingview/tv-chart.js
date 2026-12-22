@@ -72,7 +72,16 @@ window.createChart = function createChart(container, onHover) {
   });
   observer.observe(container);
   container.addEventListener('dblclick',reset);
-  return {setData,zoom,reset,destroy(){
+  let lines=[];
+  function study(levels,points){
+    for(const line of lines)bars.removePriceLine(line);
+    lines=levels.map(({price,color})=>bars.createPriceLine({price,color,lineWidth:1,
+      lineStyle:L.LineStyle.Dashed,axisLabelVisible:false}));
+    marks.setMarkers(points);
+    const n=lookup.size,count=Math.min(n,Math.max(31,Math.round(container.clientWidth/13)));
+    if(n)scale.setVisibleLogicalRange({from:n-count,to:n+3});
+  }
+  return {setData,study,zoom,reset,destroy(){
     observer.disconnect();container.removeEventListener('dblclick',reset);
     chart.unsubscribeCrosshairMove(cross);marks.detach();chart.remove();
   }};
