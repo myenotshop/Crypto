@@ -66,9 +66,12 @@ const Workspace = (() => {
         +m.quoteAgeS>+cfg.maxQuoteAgeS))bad();
       if(x.state==='open'){
         if(opened.has(x.symbol)||x.closedAt!=null||x.closedT!=null||x.closeReason!=null)bad();
+        if((x.noData?.lastAt??x.lastSeenAt)!==j.lastApplied.asOf)bad();
         opened.add(x.symbol);
       }else if(!ts(x.closedAt)||x.closedAt<x.lastSeenAt||x.closedAt>j.lastApplied.asOf||
         x.closedT!==SCR.boundary(x.closedAt,5)||typeof x.closeReason!=='string'||!x.closeReason)bad();
+      if(x.missedBlocks!=null&&(!Number.isSafeInteger(x.missedBlocks)||x.missedBlocks<0||
+        x.missedBlocks>Math.max(0,((x.closedT??j.lastApplied.T)-x.lastSeenT)/block-1)))bad();
       if(x.closeReason==='interrupted'&&x.closedT-x.lastSeenT<=block)bad();
       const nd=x.noData;
       if(nd!=null&&(!object(nd)||!ts(nd.since)||!ts(nd.lastAt)||nd.since<x.lastSeenAt||nd.since>nd.lastAt||
@@ -93,9 +96,18 @@ const Workspace = (() => {
   // End the observation on missing boundaries. No outcome is inferred for the gap.
   function apply(j,snapshot,now,cache){
     const T=snapshot.T;
+    const hits=new Set(snapshot.active.map(r=>r.symbol));
+    const hidden=new Map(snapshot.hidden.map(r=>[r.symbol,r]));
     const previous={...j,ideas:j.ideas.map(x=>{
       if(x.state!=='open')return x;
-      const reason=T-x.lastSeenT>block?'interrupted':x.rulesVersion!==snapshot.cfg.version?'rules_changed':null;
+      // Only gaps in the whole scan stream count as missed M5 boundaries.
+      // A recorded scan lacking this particular pair is still a scan.
+      const missed=(x.missedBlocks||0)+Math.max(0,(T-j.lastApplied.T)/block-1);
+      if(missed)x={...x,missedBlocks:missed};
+      // No reliable observation yet: let SCR record noData and hold the idea.
+      // Only a later usable sample can separate episodes across a gap.
+      if(!hits.has(x.symbol)&&SCR.dataFailure(hidden.get(x.symbol),x.symbol,snapshot))return x;
+      const reason=missed?'interrupted':x.rulesVersion!==snapshot.cfg.version?'rules_changed':null;
       return reason?{...x,state:'closed',closedAt:snapshot.evalAt,closedT:T,closeReason:reason}:x;
     })};
     const result=SCR.journalApply(previous,snapshot,{serverNow:now});

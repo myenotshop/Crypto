@@ -167,7 +167,7 @@ with sync_playwright() as pw,TemporaryDirectory() as tmp:
     no_space.wait_for_selector('#scanStatus.fail')
     assert stored(no_space) is None and 'Не удалось записать' in no_space.inner_text('#scanStatus')
     assert json.loads(file.read_text())['settings']['stars']==['BTCUSDT']
-    for code in ('negative','future','bars','timeframe','threshold','change','overlap'):
+    for code in ('negative','future','bars','timeframe','threshold','change','overlap','missing_last'):
         bad=json.loads(file.read_text())
         x=bad['journal']['ideas'][0]
         if code=='negative': x['metrics']['q5']=-100
@@ -175,6 +175,8 @@ with sync_playwright() as pw,TemporaryDirectory() as tmp:
         if code=='bars': x['frame']['asset'][-1][3]=105
         if code=='threshold': x['metrics']['spread']='0.5'
         if code=='change': x['metrics']['change']='1.75'
+        if code=='missing_last':
+            x.update(state='open',closedAt=None,closedT=None,closeReason=None)
         if code=='overlap':
             duplicate=dict(x,id=x['id']+'2')
             bad['journal']['ideas'].append(duplicate)
@@ -198,7 +200,22 @@ with sync_playwright() as pw,TemporaryDirectory() as tmp:
     assert pg.inner_text('#zone')=='UTC' and pg.get_attribute('#pin','aria-pressed')=='true'
     pg.context.close()
     scan('ok',300000)
-    scan('ok',86400000)
+    original=stored(p)['ideas'][-1]
+    for n in (1,2):
+        scan('missing',300000)
+        waiting=stored(p)['ideas'][-1]
+        assert waiting['id']==original['id'] and waiting['state']=='open'
+        assert waiting['noData']['count']==n and not waiting.get('missedBlocks')
+    scan('ok',300000)
+    resumed=stored(p)['ideas'][-1]
+    assert resumed['id']==original['id'] and resumed['seenCount']==2 and 'noData' not in resumed
+    assert 'Разрыв' not in p.inner_text('#episodes')
+    scan('missing',86400000)
+    held=stored(p)['ideas'][-1]
+    assert held['state']=='open' and held['noData']['count']==1 and held['seenCount']==2 and held['missedBlocks']==287
+    scan('missing',30000)
+    assert stored(p)['ideas'][-1]['noData']['count']==2
+    scan('ok',30000)
     after=stored(p)
     assert len(after['ideas'])==3 and after['ideas'][1]['closeReason']=='interrupted'
     assert after['ideas'][2]['seenCount']==1 and '287' in p.inner_text('#episodes')

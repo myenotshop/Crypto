@@ -98,13 +98,13 @@ function setupActivity(ui){
       b.append(line,element('small','Размах '+fmt(m.range)+'% · '+fmt(m.q5)+' USDT'));
       if(live){
         const gap=x.blocksSeen.some((t,i,a)=>i&&t-a[i-1]>300000);
-        const status=x.closeReason==='interrupted'?'Разрыв · пропущено '+((x.closedT-x.lastSeenT)/300000-1)+' интервалов 5м · исход неизвестен':
+        const status=x.closeReason==='interrupted'?'Разрыв · пропуски скана 5м — '+(x.missedBlocks??((x.closedT-x.lastSeenT)/300000-1))+' · исход неизвестен':
           x.closeReason==='rules_changed'?'Смена правил · исход неизвестен':
           x.state==='closed'?'Завершено '+stamp(x.closedAt).slice(5)+' · '+SCR.reasonText(x.closeReason):
           x.noData?'Нет данных с '+stamp(x.noData.since).slice(5):
           'Открыто на '+stamp(x.lastSeenAt).slice(5)+' · '+x.seenCount+' набл.';
         b.append(element('small',status+' · спред '+fmt(m.spread)+'%'));
-        if(gap)b.append(element('small','В истории есть перерыв наблюдения'));
+        if(gap)b.append(element('small','В части интервалов не было подтверждения по монете'));
         b.title=x.frame?'Показать сохранённые 65 минут':'Старая запись без снимка · открыть текущий график';
         b.append(element('small',x.frame?'Снимок · 65 минут'+(x.frame.btc?' · BTC':''):'Без снимка · текущий график'));
       } else b.title='Показать свечи до этого события';
