@@ -1,0 +1,12 @@
+tf;kind;total;rated;yes;no;pending;unexplained
+M1;trend;859;857;711;146;1;1
+M1;bounce;34;34;22;12;0;0
+M1;break;355;354;182;172;1;0
+M1;structure;543;543;180;363;0;0
+M1;retest;135;133;41;92;0;2
+M1;structure_break;586;585;143;442;1;0
+H4;trend;76;72;60;12;4;0
+H4;bounce;136;131;45;86;5;0
+H4;retest;56;54;14;40;2;0
+H4;structure;14;12;3;9;2;0
+H4;break;2;2;0;2;0;0
