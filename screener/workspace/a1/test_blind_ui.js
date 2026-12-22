@@ -32,6 +32,7 @@ function page(memory=new Map()){
   const submit=()=>ui('Form').onsubmit({preventDefault(){}});
   const backup=async()=>{await ui('Save').onclick();return saved};
   const restore=async v=>{ui('File').files=[{size:42,text:async()=>JSON.stringify(v)}];await ui('File').onchange()};
+  if(nodes.fLab)ui('Open').onclick(); // Flow build starts in the archive viewer.
   assert.equal(ui('Error').textContent,'');assert(ui('Lab').open);
   return {ui,submit,backup,restore,storage,bars:()=>JSON.stringify(bars)};
 }

@@ -1,0 +1,51 @@
+<dialog id="fLab" aria-label="Лента и открытый интерес">
+  <div class="fTop"><b class="fBrand"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 22 12 7h7l-9 15zm11 4 9-15h7l-9 15z" fill="currentColor" stroke="none"/></svg>Лента и OI</b>
+    <div class="group"><button id="fArchive" class="on">Архив</button><button id="fLive">Подключить рынок</button></div>
+    <span class="grow"></span><button id="fSave" title="Скачать текущий срез в JSON">↓ Снимок</button>
+    <button id="fHelp" aria-label="Как читать данные">?</button><button id="fExit">Скринер →</button>
+  </div>
+  <div id="fLayout">
+    <div id="fLeft">
+      <div class="fBar"><select id="fPair" aria-label="Монета"><option>ETHUSDT</option><option>BTCUSDT</option></select>
+        <span id="fPrice"></span><span class="grow"></span>
+        <span id="fDate">18 мая 2025</span><b id="fTime"></b><span class="fMuted">UTC</span>
+      </div>
+      <div class="fStats">
+        <div><span id="fDeltaLabel"></span><b id="fDelta"></b><small id="fCount"></small></div>
+        <div><span id="fOiLabel"></span><b id="fOI"></b><small id="fStamp"></small></div>
+        <div><span id="fChangeLabel"></span><b id="fChange"></b><small id="fAge"></small></div>
+      </div>
+      <div id="fVisual">
+        <div id="fChart"></div>
+        <div id="fLegend"><span id="fOhlc"></span><span id="fBarDelta"></span><span id="fBarOI"></span></div>
+        <div id="fWait" hidden>Ждём поток сделок…</div>
+      </div>
+      <div id="fScrub">
+        <button id="fBack" aria-label="Назад на минуту">−1м</button>
+        <input id="fAt" type="range" min="1" max="1440" step="1" value="1050" aria-label="Время среза UTC">
+        <button id="fNext" aria-label="Вперёд на минуту">+1м</button>
+        <button id="fReset">17:30</button>
+        <div class="group" aria-label="Окно сравнения"><button id="f5">5м</button><button id="f15">15м</button><button id="f60">1ч</button></div>
+      </div>
+      <div id="fAudit"><span id="fDiff"></span><span class="grow"></span><span id="fQuality"></span></div>
+    </div>
+    <div id="fRight">
+      <div class="fRow"><h2>Лента сделок</h2><span class="grow"></span><div class="group"><button id="fLast" class="on">Последние</button><button id="fBig">Крупные</button></div></div>
+      <div class="fMeter"><div><span class="fBuy" id="fBuy"></span><span id="fSell" class="fSell"></span></div><div class="fTrack"><div id="fMix"></div></div><div><span>Покупки</span><span id="fBasis"></span><span>Продажи</span></div></div>
+      <div id="fCaption"></div>
+      <div class="fTrade fHead"><span>UTC</span><span>Цена</span><span id="fUnit"></span><span>USDT</span></div>
+      <div id="fPrints"></div>
+      <div id="fFoot"></div>
+    </div>
+  </div>
+  <div id="fNotice" role="status"></div>
+  <dialog id="fSheet" aria-label="Как читать данные">
+    <div class="fRow"><h2>Как читать данные</h2><span class="grow"></span><button id="fClose">Закрыть</button></div>
+    <p><b>Архив · 18 мая 2025, UTC.</b> Цена ETH и BTC по минутным свечам Binance USDⓈ-M. Ползунок меняет правую границу среза. В 17:30 последняя закрытая минута начинается в 17:29. Окно 5м, 15м или 1ч меняет расчёт показателей. Свечи остаются минутными.</p>
+    <p><b>Дельта в USDT</b> равна обороту активных покупателей за вычетом активных продавцов. Ниже графика показан расчёт по свечам и разница «лента минус свечи». Оборот и дельта рассчитаны по всему окну, даже если в списке показана лишь часть записей.</p>
+    <p><b>Лента.</b> Строка — агрегат Binance. В архиве «Последние» показывает до 24 последних записей за последнюю закрытую минуту. «Крупные» выбирает по одной максимальной записи каждой стороны за минуту и сортирует по обороту в окне. В агрегатах BTC за эти сутки на 0,582 BTC меньше, чем в отдельных сделках. Данные источников сохранены раздельно.</p>
+    <p><b>Открытый интерес</b> дан в единицах базовой монеты. В архиве берётся последняя пятиминутная метка строго раньше среза. Изменение считается от метки за выбранное окно до неё. Возраст метки не равен задержке получения. Момент публикации неизвестен. Архив служит для исследования и не влияет на решения A1.</p>
+    <p><b>Рынок.</b> Подключение по кнопке, публичная лента aggTrade и запрос OI каждые 15 секунд. График по секундам сделок с начала сеанса, до 600 активных секунд. На нижней панели время получения OI. Метка биржи указана отдельно. Сравнение OI с первой сохранённой точкой, до 60 замеров. Крупные записи выбираются за сеанс. При обрыве потока резервный режим запрашивает до 1 000 последних агрегатов каждые 10 секунд. Суммы в нём могут быть неполными. Часы устройства влияют на расчёт возраста.</p>
+    <p>Остановка, смена монеты или выход закрывают соединение. Снимок содержит текущие данные экрана и отметки времени, без ключей. При просмотре архива ты можешь узнать эпизод из слепого режима. Отметь его как знакомый.</p>
+  </dialog>
+</dialog>

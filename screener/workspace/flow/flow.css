@@ -1,0 +1,81 @@
+#fLab,#fSheet{background:#0d1019;color:#edf0fa;border:0;padding:0;font:14px "Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+#fLab{position:fixed;top:0;left:0;bottom:0;right:0;margin:0;width:100%;height:100vh;height:100dvh;max-width:none;max-height:none}
+#fLab[open]{display:flex;flex-direction:column;visibility:visible}
+#fLab::backdrop{background:#0d1019}
+.fTop,.fBar,.fRow,#fAudit,#fScrub,.fBrand{display:flex;align-items:center;gap:10px}
+.fTop{background:#131724;border-bottom:1px solid #282e3e;min-height:60px;padding:9px 19px}
+.fBrand{font-size:18px;margin-right:18px;letter-spacing:-.4px}
+.fTop>button,#fScrub>button,#fClose{background:#202637;color:#d0d7ec;padding:0 13px}
+#fHelp{border-radius:50%;width:32px}
+#fLab button{white-space:nowrap}
+#fLab button:hover{background:#34394c;color:white}
+#fLab .group .on{background:#343153;color:#dedaff}
+#fLive.on{background:#482734!important;color:#ff96a6!important}
+#fOpen{background:#23304e;color:#bccaee}
+#fLayout{display:grid;grid-template-columns:minmax(0,1fr) clamp(354px,29%,485px);min-height:0;flex:1}
+#fLeft,#fRight{display:flex;flex-direction:column;min-height:0;min-width:0}
+#fRight{background:#111521;border-left:1px solid #292e40}
+.fBar,.fRow{padding:13px 20px}
+.fBar{border-bottom:1px solid #252b3b}
+#fPair{font:bold 16px "Segoe UI",Arial,sans-serif;background:#1c2032;border:1px solid #323951;border-radius:7px;padding:7px 9px;color:#eeeefa}
+#fPrice{font-size:18px;font-weight:600;letter-spacing:-.3px}
+#fDate,.fMuted,#fAge,#fStamp,#fCount,#fBasis,#fCaption,#fFoot,#fAudit,#fNotice,.fTrade.fHead,.fMeter>div:last-child{color:#9faac3;font-size:12px}
+#fTime{font-size:15px}
+.fStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:15px 0 10px}
+.fStats>div{padding:0 20px;display:flex;flex-direction:column;gap:5px}
+.fStats>div+div{border-left:1px solid #282e40}
+.fStats span{font-size:12px;color:#b6bfd8}
+.fStats b{font-size:clamp(17px,1.5vw,23px);font-weight:600;letter-spacing:-.4px}
+#fOI,#fBarOI{color:#b5a4ff}
+.fBuy{color:#37d4a7}.fSell{color:#fe7085}.fWarn{color:#f4bd6f!important}
+#fVisual{flex:1;min-height:250px;position:relative;border-top:1px solid #242c3d}
+#fChart,#fLegend,#fWait{position:absolute;top:0;left:0;bottom:0;right:0}
+#fLegend{pointer-events:none;z-index:2;display:grid;grid-template-rows:51% 23% 26%;bottom:25px;padding-left:11px;align-items:start}
+#fLegend span{font-size:12px;color:#bec8df;background:#0d1019eb;padding:4px 6px;width:fit-content;border-radius:4px;margin-top:3px}
+#fLegend #fBarOI{color:#c0b0ff}
+#fWait{display:grid;place-items:center;color:#adc0da;background:#0d1019bd;z-index:3;pointer-events:none}
+#fAudit,#fScrub{border-top:1px solid #252b3b;flex-wrap:wrap;padding:10px 18px}
+#fAt{min-width:60px;flex:1;accent-color:#9580ff;cursor:pointer}
+#fScrub button,#fRight button{font-size:13px;padding:0 11px}
+#fAudit{line-height:1.5;gap:5px}
+#fLab h2{font-size:16px;margin:0}
+.fMeter{padding:3px 19px 10px}
+.fMeter>div{display:flex;justify-content:space-between}
+.fTrack{margin:9px 0 6px;height:6px;background:#ed5874;border-radius:4px;overflow:hidden}
+.fTrack>div{background:#27c89b;border-right:2px solid #111521}
+#fCaption{padding:6px 18px 10px}
+.fTrade{display:grid;grid-template-columns:1.25fr 1.1fr 1fr 1.15fr;gap:4px;padding:8px 17px;text-align:right;font-size:13px;align-items:center}
+.fTrade span:first-child{text-align:left;color:#a3adc2;font-size:12px}
+.fTrade span:last-child{font-weight:600}
+.fTrade.fHead{border-block:1px solid #252b3b;background:#171c2a}
+.fTrade:not(.fHead):nth-child(even){background:#ffffff03}
+.fTrade:not(.fHead):hover{background:#232841}
+#fPrints{min-height:0;flex:1;overflow:auto;scrollbar-width:thin}
+#fFoot,#fNotice{padding:10px 18px;border-top:1px solid #252b3b;line-height:1.45}
+#fNotice{background:#141824}
+#fSheet{width:min(540px,93vw);max-height:85vh;background:#171d2d;padding:5px 20px 14px;border:1px solid #3a4362;border-radius:15px}
+#fSheet .fRow{padding:12px 0;position:sticky;top:0;background:#171d2d}
+#fSheet p{font-size:14px;line-height:1.55;color:#c4cce1}
+#fSheet::backdrop{background:#050710c4}
+@media(max-height:640px){#fLayout{overflow:auto}#fLeft,#fRight{min-height:550px}}
+@media(max-width:900px){
+ #fLayout{display:block;overflow:auto}#fLeft{height:max(610px,75vh)}#fRight{height:610px}
+ .fTop,.fRow,.fBar{padding:9px 12px;gap:6px}.fBrand{margin-right:6px}
+ header .desk{display:none}header #fOpen{padding:0 6px;font-size:12px}
+}
+@media(max-width:650px){
+ .fTop{flex-wrap:wrap;min-height:0}.fBrand{width:calc(100% - 180px);font-size:16px;gap:5px}
+ .fTop .group{order:5;width:100%}.fTop .group button{flex:1}
+ .fTop>button,#fScrub button{font-size:12px;padding:0 7px}#fHelp{width:25px}
+ .fBar{flex-wrap:wrap}#fPair{font-size:14px;padding:6px}#fPrice,#fTime{font-size:14px}
+ .fStats>div{padding:0 8px}.fStats b{font-size:15px}.fStats span,#fStamp,#fAge,#fCount{font-size:11px}
+ #fDate{display:none}#fLegend span{font-size:10px}
+ #fScrub,#fAudit{padding:7px 10px;gap:5px}#fScrub .group{margin-left:auto}#fAt{min-width:40%}
+ .fTrade{padding:8px 11px;font-size:12px}#fNotice{padding:6px 10px;font-size:11px}
+ header{gap:3px;padding:0 4px;flex-wrap:wrap;height:auto;min-height:48px}header strong{display:none}
+ #fLab .group button{padding:0 7px}#fBarOI{margin-top:8px}
+}
+
+#aLab #aTape{background:#23314e;color:#c4dafa;height:26px;font-size:12px}
+#fLab #fPrice{margin-left:6px}#fLab #fTime{margin:0 5px}
+#fLab #fLive.on{color:#ffacb7!important}
