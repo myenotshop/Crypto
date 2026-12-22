@@ -24,6 +24,25 @@ class T(unittest.TestCase):
             c = self.d / f'к{id(hit)}'; R.make(self.s, c); hit(c); self.assertTrue(R.problems(c))
             with self.assertRaises(SystemExit): R.restore(c, self.n)
             self.assertFalse(self.n.exists())
+    def test_reserved_input(self):
+        (self.s / R.LIST).write_text('original', encoding='utf8')
+        with self.assertRaises(SystemExit): R.make(self.s, self.c)
+        self.assertFalse(self.c.exists())
+    def test_missing_or_empty(self):
+        for src in (self.n, self.s / 'пусто.txt',self.s):
+            with self.assertRaises(SystemExit): R.make(src,self.c,['срезы','личное','журнал.json','пусто.txt'])
+            self.assertFalse(self.c.exists())
+    def test_wrong_version_and_type(self):
+        R.make(self.s, self.c)
+        m=json.loads((self.c / R.LIST).read_text('utf8'))
+        for bad in (dict(m,формат='RESTORE/9'),dict(m,файлы=[]),dict(m,файлы=None)):
+            (self.c / R.LIST).write_text(json.dumps(bad),'utf8')
+            with self.assertRaises(SystemExit): R.restore(self.c,self.n)
+            self.assertFalse(self.n.exists())
+    def test_nested_destination(self):
+        R.make(self.s, self.c)
+        with self.assertRaises(SystemExit): R.restore(self.c, self.c / 'inside')
+        self.assertEqual(R.problems(self.c),[])
     def test_same_key_conflict_visible(self):
         f = self.s / 'срезы/конфликт.ndjson'; f.write_text('{"key":1,"a":1}\n{"key":1,"a":2}\n{"key":2,"a":1}\n{"key":2,"a":1}\n'); d = R.ndjson(f); self.assertEqual((d['записей'], d['ключей'], d['конфликтов']), (4, 2, 1))
 

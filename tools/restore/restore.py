@@ -44,21 +44,34 @@ def fresh(p):
 
 def make(src, dst, skip=()):
     if dst.resolve().is_relative_to(src.resolve()): raise SystemExit('Копия внутри источника')
-    d = describe(src, skip); fresh(dst); copy(src, dst, d)
+    if not src.is_dir() or src.is_symlink(): raise SystemExit('Нет исходного каталога или задана ссылка')
+    if (src / LIST).exists() or (src / LIST).is_symlink():
+        raise SystemExit('В исходной папке есть служебное имя ' + LIST + '. Выберите родительскую папку.')
+    d = describe(src, skip)
+    if not d: raise SystemExit('Нет файлов для копирования')
+    fresh(dst); copy(src, dst, d)
     (dst / LIST).write_text(json.dumps({'формат': 'RESTORE/1', 'исключено': list(skip), 'файлы': d}, ensure_ascii=False, indent=1), 'utf8')
     return problems(dst)
 
-def problems(dst):
+def problems(dst, *, checked=None):
     """Пусто — копия цела. Источник мог измениться во время копирования: это тоже видно здесь."""
-    try: m = json.loads((dst / LIST).read_text('utf8')); want = m['файлы']; assert m['формат'] == 'RESTORE/1'
-    except (OSError, ValueError, KeyError, TypeError, AssertionError): return ['перечень отсутствует, испорчен или неизвестного формата']
-    have = describe(dst)
+    try:
+        m = json.loads((dst / LIST).read_text('utf8'))
+        want = m['файлы']
+        if m['формат'] != 'RESTORE/1' or not isinstance(want, dict) or not want:
+            raise ValueError('invalid or empty manifest')
+    except (OSError, ValueError, KeyError, TypeError):
+        return ['перечень отсутствует, испорчен или неизвестного формата']
+    have = describe(dst) if checked is None else checked
     return [f'нет файла: {f}' for f in want if f not in have] + [f'лишний файл: {f}' for f in have if f not in want] + [f'изменён: {f}' for f in want if f in have and have[f] != want[f]]
 
 def restore(src, dst):
-    bad = problems(src)
+    m = describe(src)
+    bad = problems(src, checked=m)
     if bad: raise SystemExit('Копия не принята:\n' + '\n'.join(bad))
-    fresh(dst); m = json.loads((src / LIST).read_text('utf8'))['файлы']; copy(src, dst, m)
+    if dst.resolve().is_relative_to(src.resolve()): raise SystemExit('Нельзя восстанавливать внутрь копии')
+    # Copy only verified files enumerated locally. Do not reload names from JSON after checking.
+    fresh(dst); copy(src, dst, m)
     return [] if describe(dst) == m else ['восстановленное отличается от перечня']
 
 def main():
