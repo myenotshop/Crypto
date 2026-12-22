@@ -112,3 +112,17 @@ input::placeholder{color:#8892aa}
 #episodes.old .event em{color:var(--muted)}
 
 .aged{color:#f5bf75;text-decoration:underline dotted;text-underline-offset:3px}
+#frameBar{display:flex;align-items:center;background:#1a2832;gap:6px;color:#83dfc2;padding:5px 14px;font-size:12px}
+#frameBar span{margin-right:auto}
+#frameBar button,#zone{color:#c8d3e8;background:#202639;font-size:12px;height:28px}
+#frameBar button:hover,#zone:hover{background:#35425a}
+#zone{min-width:44px}
+#period button:disabled{opacity:.32}
+@media(max-width:600px){
+  header{gap:5px;padding:0 7px}strong{font-size:14px}.group button{padding:0 6px}
+  #frameBar{flex-wrap:wrap;padding:4px 8px}#frameBar button{padding:0 6px}
+  .bar{padding:0 6px}#period button{min-width:29px;padding:0 4px}
+  #replay{font-size:11px;gap:3px}#replay button{padding:0 5px}
+}
+@media(max-width:440px){.zoom{display:none}#pair{max-width:36vw}#pin{display:flex}.logo{width:21px}}
+@media(max-width:370px){.logo{display:none}#zone{padding:0 3px;min-width:32px}.group button{padding:0 4px}strong{font-size:12px}#refreshBtn{padding:0 3px}}

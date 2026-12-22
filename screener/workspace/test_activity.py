@@ -43,6 +43,7 @@ with sync_playwright() as pw,TemporaryDirectory() as tmp:
         pg.goto(url)
         return pg
     p=page()
+    p.click('#zone')
     p.click('#journal')
     assert p.locator('.event').count()==20
     p.locator('.event').first.click()
@@ -78,7 +79,7 @@ with sync_playwright() as pw,TemporaryDirectory() as tmp:
         p.wait_for_selector('#scan:enabled')
         print(state,p.inner_text('#scanStatus'),p.inner_text('#notice'),p.inner_text('#episodes')[:140])
     def stored(pg):
-        return pg.evaluate("JSON.parse(localStorage.getItem('sm.workspace.journal.1'))")
+        return pg.evaluate("JSON.parse(localStorage.getItem(Workspace.journal))")
     assert 'уточняются' in p.inner_text('#asof')
     scan('ok',0)
     assert 'уточняет свечу' in p.inner_text('#scanStatus') and not minute_requests and not stored(p)
@@ -98,7 +99,7 @@ with sync_playwright() as pw,TemporaryDirectory() as tmp:
     another.wait_for_selector('#status.ok')
     another.click('#journal')
     assert stored(another)==stored(p)
-    another.evaluate("() => {navigator.locks.request('sm.workspace.journal.1',()=>new Promise(r=>window.unlock=r))}")
+    another.evaluate("() => {navigator.locks.request(Workspace.journal,()=>new Promise(r=>window.unlock=r))}")
     another.wait_for_function('!!window.unlock')
     clock+=30000
     p.evaluate('(t)=>sessionStorage.now=t',clock)
@@ -126,6 +127,7 @@ with sync_playwright() as pw,TemporaryDirectory() as tmp:
     snapshot=stored(p)
     p.reload();p.wait_for_selector('#status.ok');p.click('#journal')
     assert p.locator('.event').count()==1 and stored(p)==snapshot
+    p.click('#pin')
     with p.expect_download() as dl:p.click('#backup')
     file=Path(tmp)/'copy.json'
     dl.value.save_as(file)
@@ -148,22 +150,72 @@ with sync_playwright() as pw,TemporaryDirectory() as tmp:
     assert fresh.evaluate('document.body.scrollWidth<=innerWidth')
     fresh.locator('.event').first.click();fresh.wait_for_selector('#status.ok')
     assert 'ETH' in fresh.inner_text('#pair')
-    fresh.evaluate("localStorage.setItem('sm.workspace.journal.1','invalid')")
+    fresh.evaluate("localStorage.setItem(Workspace.journal,'invalid')")
     fresh.reload();fresh.wait_for_selector('#status.ok');fresh.click('#showList');fresh.click('#journal')
     assert fresh.is_disabled('#scan') and fresh.is_disabled('#restore')
-    assert fresh.evaluate("localStorage.getItem('sm.workspace.journal.1')")=='invalid'
+    assert fresh.evaluate("localStorage.getItem(Workspace.journal)")=='invalid'
     # No local storage write is permitted upon a damaged read or a simulated quota error.
     no_space=page();market(no_space)
     no_space.evaluate('''() => {
       const write = Storage.prototype.setItem;
       Storage.prototype.setItem = function(k,v){
-        if(k==='sm.workspace.journal.1')throw new DOMException('no quota','QuotaExceededError');
+        if(k===Workspace.journal)throw new DOMException('no quota','QuotaExceededError');
         return write.call(this,k,v)
       }
     }''')
     no_space.click('#scan')
     no_space.wait_for_selector('#scanStatus.fail')
     assert stored(no_space) is None and 'Не удалось записать' in no_space.inner_text('#scanStatus')
+    assert json.loads(file.read_text())['settings']['stars']==['BTCUSDT']
+    for code in ('negative','future','bars','timeframe'):
+        bad=json.loads(file.read_text())
+        x=bad['journal']['ideas'][0]
+        if code=='negative': x['metrics']['q5']=-100
+        if code=='future': x['blocksSeen']=[x['T']+86400000]
+        if code=='bars': x['frame']['asset'][-1][3]=105
+        if code=='timeframe': bad['settings']['tf']=['5m']
+        malformed.write_text(json.dumps(bad))
+        pg=page();market(pg)
+        pg.set_input_files('#file',malformed)
+        pg.wait_for_selector('#notice:visible')
+        assert 'Копия не загружена' in pg.inner_text('#notice') and stored(pg) is None
+        pg.context.close()
+    legacy=json.loads(file.read_text())
+    del legacy['journal']['ideas'][0]['frame'],legacy['settings']
+    malformed.write_text(json.dumps(legacy))
+    pg=page();market(pg)
+    pg.set_input_files('#file',malformed);pg.wait_for_selector('.event')
+    assert stored(pg)==legacy['journal'] and 'Без снимка' in pg.inner_text('#episodes')
+    pg.context.close()
+    pg=page();market(pg)
+    pg.set_input_files('#file',file);pg.wait_for_selector('.event')
+    assert pg.inner_text('#zone')=='UTC' and pg.get_attribute('#pin','aria-pressed')=='true'
+    pg.context.close()
+    scan('ok',300000)
+    scan('ok',86400000)
+    after=stored(p)
+    assert len(after['ideas'])==3 and after['ideas'][1]['closeReason']=='interrupted'
+    assert after['ideas'][2]['seenCount']==1 and '287' in p.inner_text('#episodes')
+    frame=after['ideas'][2]['frame']
+    assert len(frame['asset'])==len(frame['btc'])==65
+    p.context.set_offline(True);p.unroute('https://fapi.binance.com/**')
+    p.reload();p.wait_for_selector('#status.fail');p.click('#journal')
+    traffic=[]
+    p.on('request',lambda req:traffic.append(req.url))
+    p.locator('.event').first.click();p.wait_for_selector('#frameBar:visible')
+    assert 'ETH' in p.inner_text('#pair') and p.is_disabled('#scan')
+    assert p.is_disabled('[data-tf="1h"]')
+    p.click('#framePeer');p.click('[data-tf="5m"]');p.click('#zone')
+    assert 'BTC' in p.inner_text('#pair') and 'Киев' in p.inner_text('#frameTime')
+    assert p.evaluate("[Workspace.stamp(Date.UTC(2025,0,1)),Workspace.stamp(Date.UTC(2025,6,1))]")==['2025-01-01 02:00','2025-07-01 03:00']
+    assert not traffic and stored(p)==after
+    import shutil
+    other=Path(tmp)/'other.html'
+    shutil.copyfile(sys.argv[1],other)
+    pg=p.context.new_page();pg.goto(other.as_uri())
+    assert stored(pg) is None and pg.evaluate('Workspace.journal')!=p.evaluate('Workspace.journal')
+    assert stored(p)==after
+    print('24h gap, offline asset/BTC, invalid backups, legacy import, stars, Kyiv winter/summer, separate paths OK')
     assert not errors,errors
     print('Journal continuity, export, new profile recovery, conflicts, malformed storage and mobile OK')
     b.close()

@@ -21,6 +21,8 @@ def main(page_path, data):
         page.on('request', lambda r: external.append(r.url) if r.url.startswith('http') else None)
         page.goto(page_path.as_uri())
         assert page.evaluate('LightweightCharts.version()') == '5.4.0'
+        assert page.inner_text('#zone')=='Киев'
+        page.click('#zone')
         page.click('#journal')
         page.locator('.event').first.click()
         # Locate the purple circle in the rendered price canvas, independent of its layer number.
@@ -72,7 +74,7 @@ def main(page_path, data):
                 await click('#coins');
                 for(const pair of pairs){
                     await click('[data-symbol="'+pair+'"]');
-                    for(const [tf,minutes] of [['5m',5],['15m',15],['1h',60],['4h',240]]){
+                    for(const [tf,minutes] of [['1m',1],['5m',5],['15m',15],['1h',60],['4h',240]]){
                         await click('[data-tf="'+tf+'"]');
                         const end=Date.UTC(2025,4,31)+Math.floor((60*h+m)/minutes)*minutes*60000;
                         const label=new Date(end).toISOString().slice(0,16).replace('T',' ');
@@ -87,7 +89,7 @@ def main(page_path, data):
             }
             return checks;
         }""")
-        assert checks == 20*6*4
+        assert checks == 20*6*5
         print('Replay timestamps OK:', checks, flush=True)
         page.click('#tvNotice button')
         assert 'Apache License' in page.inner_text('#tvInfo')

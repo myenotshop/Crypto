@@ -3,10 +3,8 @@
 const SETTLE_MS=40000;
 function setupActivity(ui){
   const $=id=>document.getElementById(id);
-  const KEY='sm.workspace.journal.1';
-  const stamp=t=>new Date(t).toISOString().slice(0,16).replace('T',' ');
+  const {journal:KEY,stamp,zone,validate,validSymbol:safe}=Workspace;
   const fmt=n=>Number(n).toLocaleString('ru-RU',{maximumFractionDigits:2});
-  const safe=s=>typeof s==='string' && /^[A-Z0-9\p{Script=Han}]{1,28}USDT$/u.test(s);
   let visible=false, openOnly=false, mode, token=0, pending=false, selected='',error='',note='';
   let last=null, lastTime=0, abort, status='', failure=false, activeJournal;
   function archiveEvents(){
@@ -24,31 +22,6 @@ function setupActivity(ui){
     return events.sort((a,b)=>b.detectedAt-a.detectedAt||b.metrics.ratio-a.metrics.ratio);
   }
   const archive=archiveEvents();
-  const ts=t=>Number.isSafeInteger(t)&&t>=0&&t<8640000000000000;
-  const object=v=>v&&typeof v==='object'&&!Array.isArray(v);
-  function validate(j){
-    const bad=()=>{throw Error('Неверный формат журнала. Запись заблокирована.')};
-    if(!object(j)||j.version!==SCR.JOURNAL_VERSION||!Array.isArray(j.ideas)||
-       !Number.isSafeInteger(j.seq)||j.seq<j.ideas.length||
-       (j.lastApplied!==null&&(!object(j.lastApplied)||!ts(j.lastApplied.T)||!ts(j.lastApplied.asOf)||
-         j.lastApplied.T!==SCR.boundary(j.lastApplied.asOf,5)))||(j.ideas.length&&!j.lastApplied))bad();
-    const ids=new Set(),opened=new Set();
-    for(const x of j.ideas){
-      if(!object(x)||!safe(x.symbol)||typeof x.id!=='string'||ids.has(x.id)||
-         !ts(x.detectedAt)||!ts(x.lastSeenAt)||x.lastSeenAt<x.detectedAt||x.lastSeenAt>j.lastApplied.asOf||
-         !['open','closed'].includes(x.state)||!object(x.metrics)||x.T!==SCR.boundary(x.detectedAt,5)||
-         !Number.isInteger(x.seenCount)||x.seenCount<1||!Array.isArray(x.blocksSeen)||!x.blocksSeen.every(ts)||
-         (x.noData&&(!ts(x.noData.since)||!ts(x.noData.lastAt)||!Number.isInteger(x.noData.count)))||
-         (x.state==='closed'&&(!ts(x.closedAt)||x.closedAt<x.lastSeenAt||x.closedAt>j.lastApplied.asOf)))bad();
-      if(['ratio','q5','range','spread','median'].some(f=>x.metrics[f]==null||!Number.isFinite(Number(x.metrics[f]))))bad();
-      if(x.state==='open'){
-        if(opened.has(x.symbol)||x.closedAt!=null)bad();
-        opened.add(x.symbol);
-      }
-      ids.add(x.id);
-    }
-    return j;
-  }
   function read(){
     const raw=localStorage.getItem(KEY);
     return raw===null?SCR.emptyJournal():validate(JSON.parse(raw));
@@ -63,19 +36,23 @@ function setupActivity(ui){
   }
   function commit(j){
     validate(j);
-    try{localStorage.setItem(KEY,JSON.stringify(j))}
+    const raw=JSON.stringify(j);
+    try{
+      localStorage.setItem(KEY,raw);
+      if(localStorage.getItem(KEY)!==raw)throw Error();
+    }
     catch{throw Error('Не удалось записать журнал. Проверь свободное место и разрешения браузера.')}
     activeJournal=j;
   }
   function showStatus(){
     const old=last&&(!navigator.onLine||Date.now()-lastTime>=90000||SCR.boundary(source.serverNow(),5)!==last.T);
     const text=mode==='archive'
-      ?'31 мая 2025 · UTC · 5м. Оборот от 100 тыс. USDT и от 2× медианы за час, размах от 1%. Без спреда и фильтра за сутки. Выбери свечу для разбора.'
+      ?'31 мая 2025 · '+zone()+' · 5м. Оборот от 100 тыс. USDT и от 2× медианы за час, размах от 1%. Без спреда и фильтра за сутки. Выбери свечу для разбора.'
       :pending?status:failure?'Обновление не удалось. '+status+' Журнал не обновлён.':
-       last?(old?'Устарело · ':'')+stamp(last.evalAt)+' UTC · всего пар '+last.checked+' · проверено по минутам '+last.detailed+' · без данных '+last.noData+' · совпадений '+last.active.length:
-       'Нажми «Сканировать» для проверки 5м. Записи ниже показывают прошлые наблюдения. Автоматическое обновление отключено.';
+       last?(old?'Устарело · ':'')+stamp(last.evalAt,true)+' '+zone()+' · всего пар '+last.checked+' · проверено по минутам '+last.detailed+' · без данных '+last.noData+' · совпадений '+last.active.length:
+       'Проверка 5м вручную · '+zone()+'. Перед сменой файла сохрани JSON. Старую копию можно загрузить до первого скана.';
     $('scanStatus').textContent=mode==='archive'&&ui.replayUntil()
-      ?'События до '+stamp(ui.replayUntil())+' UTC · 5м. Для полного списка нажми «К концу».'
+      ?'События до '+stamp(ui.replayUntil())+' '+zone()+' · 5м. Для полного списка нажми «К концу».'
       :text;
     $('scanStatus').classList.toggle('fail',mode==='market'&&(failure||!!old||!navigator.onLine));
     $('notice').hidden=!(error||note)||mode==='archive';
@@ -97,8 +74,8 @@ function setupActivity(ui){
     $('activity').hidden=!visible;$('marketList').hidden=visible;$('fav').hidden=visible;
     for(const key of ['scan','onlyOpen','backup','restore'])$(key).hidden=!live;
     $('onlyOpen').classList.toggle('on',openOnly);
-    $('scan').disabled=pending||ui.busy()||!!error;
-    $('backup').disabled=pending||!activeJournal?.ideas?.length||!!error;
+    $('scan').disabled=pending||ui.busy()||!!error||ui.frozen();
+    $('backup').disabled=pending||!activeJournal||!!error;
     $('restore').disabled=pending||!!error;
     const until=ui.replayUntil();
     const records=live?(activeJournal?.ideas||[]):until?archive.filter(x=>x.detectedAt<=until):archive;
@@ -120,15 +97,20 @@ function setupActivity(ui){
         element('em',fmt(m.ratio)+'× объём'));
       b.append(line,element('small','Размах '+fmt(m.range)+'% · '+fmt(m.q5)+' USDT'));
       if(live){
-        const status=x.state==='closed'?'Завершено '+stamp(x.closedAt).slice(5)+' · '+SCR.reasonText(x.closeReason):
+        const gap=x.blocksSeen.some((t,i,a)=>i&&t-a[i-1]>300000);
+        const status=x.closeReason==='interrupted'?'Разрыв · пропущено '+((x.closedT-x.lastSeenT)/300000-1)+' интервалов 5м · исход неизвестен':
+          x.closeReason==='rules_changed'?'Смена правил · исход неизвестен':
+          x.state==='closed'?'Завершено '+stamp(x.closedAt).slice(5)+' · '+SCR.reasonText(x.closeReason):
           x.noData?'Нет данных с '+stamp(x.noData.since).slice(5):
           'Открыто на '+stamp(x.lastSeenAt).slice(5)+' · '+x.seenCount+' набл.';
         b.append(element('small',status+' · спред '+fmt(m.spread)+'%'));
-        b.title='Открыть текущий график '+x.symbol+' · 5м';
+        if(gap)b.append(element('small','В истории есть перерыв наблюдения'));
+        b.title=x.frame?'Показать сохранённые 65 минут':'Старая запись без снимка · открыть текущий график';
+        b.append(element('small',x.frame?'Снимок · 65 минут'+(x.frame.btc?' · BTC':''):'Без снимка · текущий график'));
       } else b.title='Показать свечи до этого события';
       b.onclick=()=>{
-        const prev=selected;selected=x.id;note=live?'На графике текущий снимок рынка. В карточке — данные на момент обнаружения.':'';
-        if(!ui.choose(x.symbol,live?0:x.detectedAt)){
+        const prev=selected;selected=x.id;note=live&&!x.frame?'На графике текущий снимок рынка. В карточке — данные на момент обнаружения.':'';
+        if(!ui.choose(x.symbol,live?0:x.detectedAt,live&&x.frame?x:null)){
           selected=prev;note='Пары нет в текущем списке. Обнови рынок.';showStatus();
         }
       };
@@ -180,7 +162,7 @@ function setupActivity(ui){
   }
   const source=new Source({fetch:(url,opts)=>fetch(url,{...opts,signal:abort.signal})});
   async function scan(){
-    if(pending||mode!=='market'||ui.busy())return;
+    if(pending||mode!=='market'||ui.busy()||ui.frozen())return;
     const id=++token;
     abort=new AbortController();
     const timeout=setTimeout(()=>abort.abort(),60000);
@@ -199,9 +181,7 @@ function setupActivity(ui){
         // Missing symbol alone is not adequate evidence of delisting.
         const present=new Set(snapshot.active.concat(snapshot.hidden).map(x=>x.symbol));
         for(const x of journal.ideas)if(x.state==='open'&&!present.has(x.symbol))snapshot.unlisted.push(x.symbol);
-        const result=SCR.journalApply(journal,snapshot,{serverNow:source.serverNow()});
-        if(result.skipped)throw Error(result.skipped);
-        commit(result.journal);
+        commit(Workspace.apply(journal,snapshot,source.serverNow(),source.minutes));
       });
       if(id!==token)return;
       last=snapshot;lastTime=Date.now();
@@ -223,8 +203,8 @@ function setupActivity(ui){
   $('backup').onclick=()=>{
     reload();
     if(!activeJournal){paint(mode);return}
-    const payload={format:SCR.JOURNAL_VERSION,exported:new Date().toISOString(),journal:activeJournal};
-    const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));
+    const payload={format:SCR.JOURNAL_VERSION,exported:new Date().toISOString(),journal:activeJournal,settings:ui.preferences()};
+    const url=URL.createObjectURL(new Blob([JSON.stringify(payload)],{type:'application/json'}));
     const a=document.createElement('a');a.href=url;a.download='SmartMoney_Journal_'+Date.now()+'.json';a.click();
     setTimeout(()=>URL.revokeObjectURL(url),5000);
   };
@@ -237,12 +217,15 @@ function setupActivity(ui){
       const copy=JSON.parse(await f.text());
       if(copy?.format!==SCR.JOURNAL_VERSION)throw Error('Неизвестная версия копии.');
       const j=validate(copy.journal);
-      if(!j.ideas.length||j.lastApplied.asOf>Date.now()+120000)throw Error('Пустая копия или неверное время.');
+      if(j.lastApplied?.asOf>Date.now()+120000||(!j.ideas.length&&!copy.settings))throw Error('Пустая копия или неверное время.');
+      const prefs=copy.settings;
+      if(prefs!==undefined&&!ui.validSettings(prefs))throw Error('Неверные настройки в копии.');
       await exclusive(()=>{
         if(mode!=='market'||id!==token)throw Error('Выбор изменился. Повтори загрузку.');
         const current=read();
         if(current.ideas.length||current.lastApplied||current.seq)throw Error('В журнале уже есть данные. Перезапись отменена.');
-        commit(j);last=null;note='Восстановлено записей — '+j.ideas.length;
+        commit(j);last=null;failure=false;note='Восстановлено записей — '+j.ideas.length;
+        if(prefs)ui.restoreSettings(prefs);
       });
     }catch(e){note='Копия не загружена. '+(e instanceof SyntaxError?'Проверь формат JSON.':e.message)}
     reload();paint(mode);
@@ -251,7 +234,7 @@ function setupActivity(ui){
   setInterval(()=>{if(visible&&mode==='market')showStatus()},4000);
   function describe(symbol){
     if(mode!=='market'||!last)return '';
-    const time='Сканирование '+stamp(last.evalAt).slice(11)+' UTC · 5м · ';
+    const time='Сканирование '+stamp(last.evalAt).slice(11)+' '+zone()+' · 5м · ';
     const row=last.active.concat(last.hidden).find(r=>r.symbol===symbol);
     if(!row)return time+'Нет данных о паре';
     const m=SCR.ideaMetrics(row);

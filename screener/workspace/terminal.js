@@ -1,11 +1,9 @@
 'use strict';
 (() => {
   const $ = id => document.getElementById(id);
-  const duration = {'5m':300000,'15m':900000,'1h':3600000,'4h':14400000};
-  const key = 'sm.workspace.1';
-  const valid = s => typeof s === 'string' && /^[A-Z0-9\p{Script=Han}]{1,28}USDT$/u.test(s);
+  const duration = {'1m':60000,'5m':300000,'15m':900000,'1h':3600000,'4h':14400000};
+  const {prefs:key,stamp,zone,validSymbol:valid}=Workspace;
   const short = s => s.slice(0,-4);
-  const stamp = ms => new Date(ms).toISOString().slice(0,16).replace('T',' ');
   const num = n => n.toLocaleString('en-US',{maximumFractionDigits:8}).replaceAll(',',' ');
   const volume = v => v>=1e9?(v/1e9).toFixed(2)+'B':v>=1e6?(v/1e6).toFixed(1)+'M':v>=1000?(v/1e3).toFixed(1)+'K':num(v);
   const pct = p => (p>0?'+':'')+p.toFixed(2)+'%';
@@ -14,7 +12,7 @@
   let pref = {};
   try {
     pref = JSON.parse(localStorage.getItem(key)) || {};
-    if(!pref.stars) pref.stars = JSON.parse(localStorage.getItem('scr001.watch'));
+    Workspace.showUTC(pref.zone==='UTC');
   } catch { pref = {}; }
   let stars = new Set(Array.isArray(pref.stars)?pref.stars.filter(valid):[]);
   let mode = pref.mode==='market'?'market':'archive';
@@ -26,11 +24,29 @@
   let ticket = 0, request, timer, pending = false;
   const chart = window.createChart($('chart'),hover);
 
-  let cutoff = 0, replayOrigin = null;
+  let cutoff = 0, replayOrigin = null, frozen=null;
+  const preferences=()=>({stars:[...stars],tf,symbol,mode,sort,dir,zone:zone()});
+  const validSettings=p=>p&&Array.isArray(p.stars)&&p.stars.every(valid)&&valid(p.symbol)&&
+    typeof p.tf==='string'&&Object.hasOwn(duration,p.tf)&&['symbol','price','vol','pct'].includes(p.sort)&&
+    [1,-1].includes(p.dir)&&['Киев','UTC'].includes(p.zone)&&['market','archive'].includes(p.mode);
+  function restoreSettings(p){
+    stars=new Set([...stars,...p.stars]);tf=p.tf;sort=p.sort;dir=p.dir;
+    if(pairs.some(x=>x.symbol===p.symbol))symbol=p.symbol;
+    Workspace.showUTC(p.zone==='UTC');save();load();
+  }
+  function leaveFrame(){frozen=null;cutoff=0;replayOrigin=null}
+  $('zone').onclick=()=>{Workspace.showUTC(zone()!=='UTC');save();load()};
+  $('frameExit').onclick=()=>{leaveFrame();load(true)};
+  $('framePeer').onclick=()=>{symbol=symbol===frozen.symbol?'BTCUSDT':frozen.symbol;load()};
   const activity = setupActivity({
-    choose(s, end){
+    preferences,validSettings,restoreSettings,frozen:()=>!!frozen,
+    choose(s,end,record){
+      if(record){
+        frozen=record;symbol=s;tf='1m';cutoff=0;replayOrigin=null;
+        tab(false);load();return true;
+      }
       if(mode==='market'&&!pairs.some(p=>p.symbol===s))return false;
-      symbol=s; tf='5m'; cutoff=end;
+      frozen=null;symbol=s; tf='5m'; cutoff=end;
       replayOrigin=end?{symbol:s,end}:null;
       tab(false); load();
       return true;
@@ -49,7 +65,7 @@
     }
   });
   function save(){
-    try{localStorage.setItem(key,JSON.stringify({stars:[...stars],tf,symbol,mode,sort,dir}))}
+    try{localStorage.setItem(key,JSON.stringify(preferences()))}
     catch{$('storage').textContent='Настройки не сохранены'}
   }
   function state(text,cls=''){
@@ -73,7 +89,7 @@
       .sort((a,b)=>dir*(sort==='symbol'?a.symbol.localeCompare(b.symbol):a[sort]-b[sort]));
     $('count').textContent=list.length;
     $('partial').hidden=!cutoff;
-    if(cutoff)$('partial').textContent='Цены и оборот до '+stamp(cutoff).slice(11)+' UTC за доступные '+Math.min(288,historyData.BTCUSDT['5m'].filter(r=>r[0]<cutoff).length)+' свечей 5м';
+    if(cutoff)$('partial').textContent='Цены и оборот до '+stamp(cutoff).slice(5)+' '+zone()+' за доступные '+Math.min(288,historyData.BTCUSDT['5m'].filter(r=>r[0]<cutoff).length)+' свечей 5м';
     press($('fav'),pinned,'starred');
     document.querySelectorAll('[data-key]').forEach(el=>{
       el.classList.toggle('sorted',el.dataset.key===sort);
@@ -88,14 +104,25 @@
   }
   function paint(){
     press($('archive'),mode==='archive');press($('market'),mode==='market');
-    $('refreshBtn').hidden=mode!=='market';
+    $('zone').textContent=zone();
+    $('frameBar').hidden=!frozen;
+    $('refreshBtn').hidden=mode!=='market'||!!frozen;
+    if(frozen){
+      $('frameTime').textContent='Снимок · '+stamp(frozen.detectedAt,true).slice(5)+' '+zone();
+      $('framePeer').hidden=!frozen.frame.btc;
+      $('framePeer').textContent=symbol===frozen.symbol?'BTC':short(frozen.symbol);
+    }
     $('refreshBtn').disabled=pending||activity.scanning();
     $('pair').innerHTML=short(symbol)+'<span> / USDT</span>';
     press($('pin'),stars.has(symbol),'starred');
-    document.querySelectorAll('[data-tf]').forEach(el=>press(el,tf===el.dataset.tf));
+    document.querySelectorAll('[data-tf]').forEach(el=>{
+      press(el,tf===el.dataset.tf);
+      el.disabled=!!frozen&&!['1m','5m'].includes(el.dataset.tf);
+    });
     $('replay').hidden=!cutoff;
     if(cutoff){
-      $('replayTime').textContent='Разбор до '+stamp(cutoff).slice(11)+' UTC';
+      $('replayTime').textContent='Разбор · '+stamp(cutoff).slice(5)+' '+zone();
+      $('nextBar').textContent=tf==='1m'?'+ 1м':'+ 5м';
       $('nextBar').disabled=cutoff>=1748736000000;
     }
     activity.paint(mode);
@@ -148,7 +175,11 @@
   }
   async function series(signal){
     const step=duration[tf], end=Math.floor((cutoff||time)/step)*step;
-    if(mode==='archive') return check(historyData[symbol][tf].filter(r=>r[0]<end).map(([t,o,h,l,c,v])=>({t,o,h,l,c,v})),step,end);
+    if(frozen){
+      const data=symbol===frozen.symbol?frozen.frame.asset:frozen.frame.btc;
+      return check(Workspace.bars(data,frozen.T,tf),step,frozen.T);
+    }
+    if(mode==='archive') return check(historyData[symbol][tf].filter(r=>r[0]<end).slice(-360).map(([t,o,h,l,c,v])=>({t,o,h,l,c,v})),step,end);
     const data=await get('klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf+'&limit=360&endTime='+(end-1),signal);
     return check(data.map(r=>{
       if(r[6]!==r[0]+step-1||r[6]>=end||[1,2,3,4,7].some(i=>r[i]==null||r[i]===''))throw Error('Некорректная свеча');
@@ -156,9 +187,9 @@
     }),step,end);
   }
   function stale(){
-    if(mode==='market'&&!pending&&rows.length&&(!navigator.onLine||Date.now()-captured>90000||
+    if(mode==='market'&&!frozen&&!pending&&rows.length&&(!navigator.onLine||Date.now()-captured>90000||
       Math.floor((time+Date.now()-captured)/duration[tf])!==Math.floor(time/duration[tf])))
-      state('Устарело · снимок '+stamp(time).slice(-5)+' UTC','fail');
+      state('Устарело · снимок '+stamp(time).slice(-5)+' '+zone(),'fail');
   }
   async function load(refresh=false){
     $('sort').querySelector('[data-key=pct]').firstChild.textContent=(cutoff?'Период':'24ч')+(sort==='pct'?(dir===1?'↑':'↓'):'');
@@ -172,16 +203,16 @@
     $('message').hidden=false;$('message').textContent='Загрузка свечей…';
     if(refresh){pairs=[];time=0}
     paint();
-    state(mode==='archive'?'Архив · 31 мая 2025 · UTC':'Запрос к Binance…');
+    state(mode==='archive'?'Архив · 31 мая 2025 · '+zone():'Запрос к Binance…');
     try {
       if(mode==='archive'){
         time=1748736000000;pairs=historical();
-      }else if(!time){
+      }else if(!time&&!frozen){
         const snap=await market(ctrl.signal);
         if(id!==ticket)return;
         pairs=snap.data;time=snap.T;captured=Date.now();
       }
-      if(!pairs.some(p=>p.symbol===symbol)){
+      if(!frozen&&!pairs.some(p=>p.symbol===symbol)){
         if(mode==='market') throw Error('Нет данных по '+short(symbol)+'. Выбери другую пару');
         symbol='BTCUSDT';
       }
@@ -190,15 +221,21 @@
       if(id!==ticket)return;
       rows=next;
       const digits=Math.min(8,Math.max(0,...rows.flatMap(b=>[b.o,b.h,b.l,b.c].map(x=>(x.toFixed(8).replace(/0+$/,'').split('.')[1]||'').length))));
-      chart.setData(rows,tf,digits,cutoff&&replayOrigin?.symbol===symbol?replayOrigin.end:0);hover(null);
+      const mark=frozen?(symbol===frozen.symbol?frozen.T:0):(cutoff&&replayOrigin?.symbol===symbol?replayOrigin.end:0);
+      chart.setData(rows,tf,digits,mark);hover(null);
       $('message').hidden=true;
       if(cutoff)state('Архив · разбор 31 мая 2025');
-      $('asof').textContent='Закрытие последней свечи · '+stamp(rows.at(-1).t+duration[tf])+' UTC';
+      $('asof').textContent='Закрытие последней свечи · '+stamp(rows.at(-1).t+duration[tf])+' '+zone();
+      if(frozen){
+        $('asof').style.color='';
+        state('Сохранено · 65 минут · '+zone(),'ok');
+        return;
+      }
       if(mode==='market' && time%duration[tf]<SETTLE_MS){
-        $('asof').textContent='Цена и объём ещё уточняются · обнови после '+new Date(time-time%duration[tf]+SETTLE_MS).toISOString().slice(11,19)+' UTC';
+        $('asof').textContent='Цена и объём ещё уточняются · обнови после '+stamp(time-time%duration[tf]+SETTLE_MS,true).slice(11)+' '+zone();
         $('asof').style.color='#edbd64';
       } else $('asof').style.color='';
-      if(mode==='market')state('Снимок рынка · '+new Date(time).toISOString().slice(11,19)+' UTC','ok');
+      if(mode==='market')state('Снимок рынка · '+stamp(time,true).slice(11)+' '+zone(),'ok');
       save();
     }catch(e){
       if(id!==ticket)return;
@@ -215,10 +252,10 @@
   $('rows').onclick=e=>{
     const b=e.target.closest('button');if(!b)return;
     if(b.dataset.star)pin(b.dataset.star);
-    else if(b.dataset.symbol){symbol=b.dataset.symbol;tab(false);load()}
+    else if(b.dataset.symbol){frozen=null;symbol=b.dataset.symbol;tab(false);load()}
   };
   $('period').onclick=e=>{if(e.target.dataset.tf){tf=e.target.dataset.tf;load()}};
-  $('nextBar').onclick=()=>{if(cutoff){tf='5m';cutoff=Math.min(cutoff+300000,1748736000000);load()}};
+  $('nextBar').onclick=()=>{if(cutoff){if(tf!=='1m')tf='5m';cutoff=Math.min(cutoff+duration[tf],1748736000000);load()}};
   $('exitReplay').onclick=()=>{cutoff=0;replayOrigin=null;load()};
   $('sort').onclick=e=>{
     const k=e.target.dataset.key;if(!k)return;
@@ -230,11 +267,11 @@
   $('less').onclick=()=>chart.zoom(.8);$('more').onclick=()=>chart.zoom(1.25);$('fit').onclick=()=>chart.reset();
   for(const m of ['archive','market'])$(m).onclick=()=>{
     if(m===mode)return;
-    cutoff=0;replayOrigin=null;mode=m;pinned=false;$('find').value='';load(true);
+    leaveFrame();mode=m;pinned=false;$('find').value='';load(true);
   };
   $('refreshBtn').onclick=()=>load(true);
   addEventListener('offline',stale);
-  addEventListener('online',()=>{if(mode==='market')load(true)});
+  addEventListener('online',()=>{if(mode==='market'&&!frozen)load(true)});
   setInterval(stale,5000);
   load(true);
 })();

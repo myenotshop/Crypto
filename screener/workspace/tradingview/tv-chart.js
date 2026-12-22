@@ -2,6 +2,10 @@
 window.createChart = function createChart(container, onHover) {
   const L=window.LightweightCharts;
   const up='#22c497', down='#f05b76', grid='#1b2130';
+  const tickMarkFormatter= (t,type)=>{
+      const s=Workspace.stamp(t*1000);
+      return type<3?s.slice(8,10)+'.'+s.slice(5,7):s.slice(11);
+    };
   const chart=L.createChart(container,{
     autoSize:true,
     layout:{background:{type:L.ColorType.Solid,color:'#0d1019'},textColor:'#a5aec2',
@@ -9,9 +13,9 @@ window.createChart = function createChart(container, onHover) {
     grid:{vertLines:{color:grid},horzLines:{color:grid}},
     crosshair:{mode:L.CrosshairMode.Normal,vertLine:{color:'#80899f',labelBackgroundColor:'#4c496c'},
       horzLine:{color:'#80899f',labelBackgroundColor:'#4c496c'}},
-    localization:{locale:'ru-RU',timeFormatter:t=>new Date(t*1000).toISOString().slice(0,16).replace('T',' ')+' UTC'},
+    localization:{locale:'ru-RU',timeFormatter:t=>Workspace.stamp(t*1000)+' '+Workspace.zone()},
     rightPriceScale:{borderColor:'#293043',scaleMargins:{top:0.08,bottom:0.26}},
-    timeScale:{timeVisible:true,secondsVisible:false,borderColor:'#293043',barSpacing:7.5,
+    timeScale:{tickMarkFormatter,timeVisible:true,secondsVisible:false,borderColor:'#293043',barSpacing:7.5,
       rightOffset:5,minBarSpacing:2,fixLeftEdge:true,fixRightEdge:false,allowShiftVisibleRangeOnWhitespaceReplacement:false},
     handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:false},
     handleScale:{pinch:true,mouseWheel:true,axisPressedMouseMove:true,axisDoubleClickReset:true}
@@ -39,6 +43,7 @@ window.createChart = function createChart(container, onHover) {
     scale.setVisibleLogicalRange({from:r.to-span,to:r.to});
   }
   function setData(rows,tf,decimals,eventEnd=0){
+    chart.timeScale().applyOptions({tickMarkFormatter});
     const byTime=new Map(),prices=[],volumes=[];
     for(const b of rows){
       const time=b.t/1000;
@@ -51,12 +56,13 @@ window.createChart = function createChart(container, onHover) {
     bars.applyOptions({priceFormat:{type:'price',precision:decimals,minMove:10**(-decimals)}});
     bars.setData(prices);
     trades.setData(volumes);
-    const tag=(eventEnd-300000)/1000;
-    if(tf==='5m'&&eventEnd&&byTime.has(tag)){
+    const tag=(eventEnd-(tf==='1m'?60000:300000))/1000;
+    if((tf==='1m'||tf==='5m')&&eventEnd&&byTime.has(tag)){
       marks.setMarkers([{time:tag,shape:'circle',color:'#b599ff',position:'aboveBar',size:1}]);
     }
     width=container.clientWidth;
     reset();
+    if(rows.length<=65)scale.fitContent();
   }
   // A hidden phone tab has zero dimensions until the chart is opened.
   const observer=new ResizeObserver(()=>{

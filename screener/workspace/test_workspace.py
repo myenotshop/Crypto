@@ -35,14 +35,14 @@ with sync_playwright() as pw:
         with zipfile.ZipFile(file) as z, z.open(file.stem+'.csv') as data:
             raw=list(csv.reader(io.TextIOWrapper(data)))[1:]
         click('[data-symbol="'+s+'"]')
-        for tf,n in [('5m',5),('15m',15),('1h',60),('4h',240)]:
+        for tf,n in [('1m',1),('5m',5),('15m',15),('1h',60),('4h',240)]:
             click('[data-tf="'+tf+'"]')
             assert p.is_hidden('#message') and s[:-4] in p.inner_text('#pair')
             for i,bar in enumerate(reversed(periods[tf])):
                 r=raw[len(raw)-(i+1)*n:len(raw)-i*n]
                 assert bar[:5]==[int(r[0][0]),float(r[0][1]),max(float(v[2]) for v in r),min(float(v[3]) for v in r),float(r[-1][4])],(s,tf,i)
                 assert abs(bar[5]-sum(float(v[7]) for v in r))<0.0051,(s,tf,i)
-    print('M1 vs M5/15/60/240',sum(len(v) for a in archive.values() for v in a.values()))
+    print('M1 vs M1/5/15/60/240',sum(len(v) for a in archive.values() for v in a.values()))
     p.fill('#find','abczz')
     assert p.locator('.choose').count()==0
     p.fill('#find','sol')
@@ -77,7 +77,7 @@ with sync_playwright() as pw:
         else:
             q=parse_qs(query.query)
             end=int(q['endTime'][0])+1
-            step={'5m':300000,'15m':900000,'1h':3600000,'4h':14400000}[q['interval'][0]]
+            step={'1m':60000,'5m':300000,'15m':900000,'1h':3600000,'4h':14400000}[q['interval'][0]]
             assert end%step==0 and end<=now
             data=[[end-i*step,'17','21','15','20','22',end-(i-1)*step-1,'811'] for i in range(25,0,-1)]
             if condition=='hole':data.pop(3)

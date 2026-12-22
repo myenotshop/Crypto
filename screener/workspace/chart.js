@@ -8,7 +8,7 @@ window.createChart = function createChart(container, onHover) {
   let width=0,height=0,bars=[],digits=2,tf,amount=0,offset=0,cursor=null,drag=null;
   const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
   const format=v=>v.toFixed(digits);
-  const date=t=>new Date(t).toISOString();
+  const date=t=>Workspace.stamp(t,true);
   const grid='#1d2331',muted='#98a2b8';
   function line(x,y,x2,y2,color){
     g.strokeStyle=color;g.beginPath();g.moveTo(x,y);g.lineTo(x2,y2);g.stroke();
@@ -48,7 +48,7 @@ window.createChart = function createChart(container, onHover) {
       line(0,yy,w,yy,grid);text(format(v),w+8,yy);
     }
     const stride=[1,2,3,4,6,8,12,16,24,32,48,72,96,144,192,288,360].find(i=>i*dx>74)||360;
-    const interval={'5m':300000,'15m':900000,'1h':3600000,'4h':14400000}[tf];
+    const interval={'1m':60000,'5m':300000,'15m':900000,'1h':3600000,'4h':14400000}[tf];
     view.forEach((b,i)=>{
       const xx=x(i),d=date(b.t);
       if((b.t/interval)%stride===0&&xx>=24&&xx<w-22){
