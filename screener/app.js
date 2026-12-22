@@ -208,7 +208,13 @@
   }
 
   function journalDownload() {
-    const blob = new Blob([JSON.stringify(journal.exportObject(), null, 2)], { type: 'application/json' });
+    const snapshot = journal.exportObject();
+    if (!snapshot) {
+      $('journal-alert').hidden = false;
+      $('journal-alert').textContent = 'Выгрузка отменена. ' + journal.error;
+      return;
+    }
+    const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = 'scr-002-journal.json';
     document.body.append(a); a.click(); a.remove();

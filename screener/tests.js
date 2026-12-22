@@ -457,6 +457,29 @@
   const jsBad = new window.SCRLive.JournalStore(memStore, 'bad');
   jsBad.apply(snap(JT, JT + 3000, [act('AAAUSDT')]));
   ok(mem.get('bad') === '{не json' && jsBad.error && /не читается/.test(jsBad.error), 'испорченная запись хранилища не перезаписывается молча, ошибка видна', jsBad.error);
+  // Недоступное чтение при работающей записи не должно затирать сохранённый журнал.
+  {
+    const before = mem.get('j');
+    let blocked = true, writes = 0;
+    const guarded = new window.SCRLive.JournalStore({
+      getItem(k) { if (blocked) throw Error('read denied'); return mem.get(k); },
+      setItem(k, v) { writes++; mem.set(k, v); }
+    }, 'j');
+    const next = snap(JT, JT + 91000, [act('AAAUSDT')]);
+    const skipped = guarded.apply(next);
+    ok(skipped.skipped && guarded.readError && !writes && mem.get('j') === before, 'исключение чтения блокирует запись');
+    ok(!guarded.save(S.emptyJournal()) && !writes, 'прямая запись также заблокирована');
+    ok(guarded.exportObject() === null, 'при сбое чтения не выгружается ложный пустой журнал');
+    blocked = false;
+    const resumed = guarded.apply(next);
+    ok(!resumed.skipped && !guarded.error && writes === 1 && resumed.journal.ideas[0].id === lj.ideas[0].id &&
+       resumed.journal.ideas[0].seenCount === 4, 'чтение восстановлено, прежний id и счётчик сохранились');
+    for (const value of ['null','0','false','"text"']) {
+      mem.set('invalid', value);
+      const broken = new window.SCRLive.JournalStore(memStore, 'invalid');
+      ok(broken.apply(next).skipped && mem.get('invalid') === value, 'защита от записи поверх JSON ' + value);
+    }
+  }
   const ex = js2.exportObject();
   ok(ex.format === S.JOURNAL_VERSION && ex.journal.ideas.length === 1 && JSON.parse(JSON.stringify(ex)).journal.ideas[0].id === ex.journal.ideas[0].id, 'выгрузка JSON содержит журнал и формат');
   // через LiveSource: пара stale на первом расчёте становится активной внутри того же блока

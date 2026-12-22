@@ -253,23 +253,28 @@
       this.lastSkip = null;     // { at, why } — почему последний снимок не изменил журнал
       this.lastChanges = null;
       this.error = null;        // ошибка чтения или записи хранилища
+      this.readError = null;
     }
     load() {
+      // При временной ошибке повторяем чтение. Ошибку записи снимает только успешная запись.
+      if (this.readError) this.error = null;
+      this.readError = null;
       let raw = null;
-      try { raw = this.storage.getItem(this.key); } catch (e) { this.error = 'хранилище недоступно: ' + e.message; return SCR.emptyJournal(); }
+      try { raw = this.storage.getItem(this.key); } catch (e) { this.error = this.readError = 'хранилище недоступно: ' + String(e && e.message || e); return SCR.emptyJournal(); }
       if (raw == null) return SCR.emptyJournal();
       const r = SCR.journalRestore(raw);
-      if (r.error) this.error = r.error;
+      if (r.error) this.error = this.readError = r.error;
       return r.journal;
     }
     save(j) {
+      if (this.readError) return false;
       try { this.storage.setItem(this.key, JSON.stringify(j)); this.error = null; return true; }
       catch (e) { this.error = 'журнал не сохранён: ' + (e && e.message || e); return false; }
     }
     /** Применить снимок или ошибку загрузчика. Возвращает результат journalApply. */
     apply(snap, opts) {
       const j = this.load();
-      if (this.error && /не читается|неизвестная версия/.test(this.error)) {
+      if (this.readError) {
         // испорченную запись не перезаписываем молча: журнал не меняется, пока пользователь не решит
         const res = { journal: j, changes: { opened: [], updated: [], closed: [], held: [] }, skipped: this.error };
         this.lastSkip = { at: Date.now(), why: this.error };
@@ -282,11 +287,13 @@
     }
     clear() { try { this.storage.removeItem(this.key); this.error = null; } catch (e) { this.error = e.message; } }
     exportObject() {
+      const journal = this.load();
+      if (this.readError) return null;
       return {
         format: SCR.JOURNAL_VERSION, exported: new Date().toISOString(),
         identityRule: 'гипотеза 0.1 с правкой 22.12.2026 (нет данных — не закрытие): см. scr-core.js (journalApply) и отчёт SCR-002',
         timeNote: 'detectedAt, lastSeenAt, closedAt, T — время сервера Binance в мс (UTC); показ на экране — Киев',
-        journal: this.load(),
+        journal,
       };
     }
   }

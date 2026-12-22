@@ -512,7 +512,7 @@
   function journalRestore(raw) {
     let j = raw;
     if (typeof raw === 'string') { try { j = JSON.parse(raw); } catch (e) { return { journal: emptyJournal(), error: 'журнал не читается: ' + e.message }; } }
-    if (!j || typeof j !== 'object') return { journal: emptyJournal(), error: null };
+    if (!j || typeof j !== 'object') return { journal: emptyJournal(), error: 'журнал не читается: ожидался объект' };
     if (j.version !== JOURNAL_VERSION || !Array.isArray(j.ideas)) return { journal: emptyJournal(), error: 'неизвестная версия журнала: ' + j.version };
     return { journal: j, error: null };
   }
