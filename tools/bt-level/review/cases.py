@@ -37,7 +37,9 @@ def fixture(case, direction=1):
         i = {'last':93,'late':94,'cancel':83}.get(case,82)
         bars[i]=(100.6,101,100.4,100.5,10)
         bars[i+1]=(100.5,100.9,100.5,100.6,10)
-        if case=='cancel': bars[82]=(100.6,100.7,99.45,99.5,10)
+        if case=='cancel':
+            bars[82]=(100.6,100.7,99.45,99.5,10)
+            bars[84]=(100.5,100.6,99.3,99.4,10)
         if case=='gap': bars[84]=(99,99.1,98.7,99,10)
         if case=='both': bars[84]=(100.6,105,98,100.6,10)
         if case in ('touch','last','late','early','unready'):
