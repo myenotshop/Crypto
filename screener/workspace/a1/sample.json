@@ -1,0 +1,175 @@
+[
+  {
+    "coin": "BTC",
+    "closed": 94,
+    "sweep": 18,
+    "choch": 5,
+    "retest": 3,
+    "counts": {
+      "sweep": 76,
+      "nozone": 2,
+      "reaction": 1,
+      "broken1": 12,
+      "weak": 2,
+      "timeout1": 1
+    },
+    "reactions": [
+      [
+        "2025-03-05T13:30:00.000Z",
+        "long"
+      ]
+    ],
+    "prior": 0,
+    "excludedAtEnd": 1
+  },
+  {
+    "coin": "ETH",
+    "closed": 94,
+    "sweep": 16,
+    "choch": 7,
+    "retest": 1,
+    "counts": {
+      "sweep": 78,
+      "nozone": 4,
+      "broken1": 7,
+      "used": 2,
+      "timeout1": 2,
+      "reaction": 1
+    },
+    "reactions": [
+      [
+        "2025-05-18T17:30:00.000Z",
+        "long"
+      ]
+    ],
+    "prior": 0,
+    "excludedAtEnd": 0
+  },
+  {
+    "coin": "SOL",
+    "closed": 103,
+    "sweep": 24,
+    "choch": 11,
+    "retest": 4,
+    "counts": {
+      "sweep": 79,
+      "broken1": 11,
+      "used": 2,
+      "timeout1": 2,
+      "weak": 2,
+      "nozone": 2,
+      "reaction": 2,
+      "timeout15": 3
+    },
+    "reactions": [
+      [
+        "2025-04-16T16:45:00.000Z",
+        "long"
+      ],
+      [
+        "2025-05-29T16:30:00.000Z",
+        "short"
+      ]
+    ],
+    "prior": 0,
+    "excludedAtEnd": 0
+  },
+  {
+    "coin": "XRP",
+    "closed": 81,
+    "sweep": 16,
+    "choch": 9,
+    "retest": 4,
+    "counts": {
+      "sweep": 65,
+      "timeout1": 2,
+      "used": 2,
+      "timeout15": 2,
+      "weak": 1,
+      "reaction": 3,
+      "broken1": 5,
+      "nozone": 1
+    },
+    "reactions": [
+      [
+        "2025-03-27T14:15:00.000Z",
+        "short"
+      ],
+      [
+        "2025-04-10T16:15:00.000Z",
+        "short"
+      ],
+      [
+        "2025-05-18T18:00:00.000Z",
+        "long"
+      ]
+    ],
+    "prior": 0,
+    "excludedAtEnd": 0
+  },
+  {
+    "coin": "DOGE",
+    "closed": 99,
+    "sweep": 21,
+    "choch": 11,
+    "retest": 3,
+    "counts": {
+      "broken1": 7,
+      "sweep": 78,
+      "timeout1": 3,
+      "nozone": 2,
+      "reaction": 1,
+      "weak": 2,
+      "used": 3,
+      "timeout15": 3
+    },
+    "reactions": [
+      [
+        "2025-03-17T20:45:00.000Z",
+        "long"
+      ]
+    ],
+    "prior": 0,
+    "excludedAtEnd": 0
+  },
+  {
+    "coin": "LINK",
+    "closed": 111,
+    "sweep": 25,
+    "choch": 10,
+    "retest": 6,
+    "counts": {
+      "sweep": 86,
+      "broken1": 15,
+      "reaction": 5,
+      "used": 2,
+      "weak": 1,
+      "timeout15": 1,
+      "nozone": 1
+    },
+    "reactions": [
+      [
+        "2025-03-06T11:15:00.000Z",
+        "long"
+      ],
+      [
+        "2025-03-17T13:15:00.000Z",
+        "long"
+      ],
+      [
+        "2025-04-10T16:15:00.000Z",
+        "short"
+      ],
+      [
+        "2025-04-20T15:30:00.000Z",
+        "long"
+      ],
+      [
+        "2025-05-27T16:15:00.000Z",
+        "long"
+      ]
+    ],
+    "prior": 0,
+    "excludedAtEnd": 0
+  }
+]

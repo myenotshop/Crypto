@@ -2,9 +2,10 @@
 (()=>{
   const raw=/*A1_BARS*/{}, $=id=>document.getElementById(id), view=$('aLab');
   const stamp=t=>Workspace.stamp(t).slice(5).replace(/^(\d\d)-(\d\d)/,'$2.$1');
-  const px=n=>Math.abs(n).toLocaleString('ru-RU',{maximumFractionDigits:2});
+  const px=n=>Math.abs(n).toLocaleString('ru-RU',{maximumFractionDigits:precision[x.coin]});
   const band=z=>[z.near,z.far].map(Math.abs).sort((a,b)=>a-b).map(px).join(' – ');
   const choices=$('aCases'),filter=$('aFilter'),all=[],matrix={};
+  const precision={BTC:1,ETH:2,SOL:3,XRP:4,DOGE:5,LINK:3},coinFilter=$('aCoin');
   let tf,index,steps,x,chart,shown=[],last;
   const names={sweep:'Нет свипа',jump:'Перескок H4',pivot:'Нет опоры',level:'Нет уровня CHoCH',broken4:'Слом зоны H4',broken1:'Слом свипа',
     timeout1:'Истекли 12 часов',timeout15:'Истекли 4 часа',used:'Зона уже пройдена',nozone:'Нет зоны M15',weak:'Нет реакции',
@@ -27,7 +28,7 @@
       nozone:'Между свипом и подтверждением не возникла новая FVG на M15. Ждать возврата некуда.',
       jump15:'Цена перескочила зону M15 целиком. Ретест не засчитан.',
       weak:'На первом возврате свеча M15 не закрылась за ближней границей в нужную сторону.',
-      reaction:e.fvg?'Первый возврат в зону '+band(e.fvg)+'. Свеча M15 закрылась '+(long?'выше ':'ниже ')+px(e.fvg.near)+' на '+px(matrix[e.coin][15].find(r=>r[0]+900000===e.at)[4])+'. Это реакция по правилам A1.':'',
+      reaction:e.fvg?'Первый возврат в зону '+band(e.fvg)+'. Свеча M15 закрылась '+(long?'выше ':'ниже ')+px(e.fvg.near)+' на '+px(matrix[e.coin][15].find(r=>r[0]+900000===e.at)[4])+'. Условия A1 выполнены. Торговое преимущество не проверено.':'',
       pending:'Данные месяца закончились. Исход этого наблюдения неизвестен.'
     };
     const title=e.code==='reaction'?'Ретест M15':e.code==='pending'?'Конец архива':'Отмена';
@@ -37,18 +38,28 @@
   function buildList(){
     for(const [coin,rows] of Object.entries(raw)){
       matrix[coin]=A1.series(rows);
-      for(const e of A1.detect(rows))all.push({...e,coin});
+      coinFilter.add(new Option(coin,coin));
+      for(const e of A1.detect(rows)){
+        if(e.at>=Date.UTC(2025,2,1)&&e.at<Date.UTC(2025,5,1)&&e.code!=='pending')all.push({...e,coin});
+      }
     }
-    all.sort((a,b)=>a.touch-b.touch||a.coin.localeCompare(b.coin));
-    for(const [id,label,fn] of [['sweep','Свипы',e=>e.sweep],['all','Все наблюдения',()=>true],['confirm','CHoCH',e=>e.confirm],['reaction','Реакции',e=>e.code==='reaction'],['reject','Отмены',e=>!['pending','reaction'].includes(e.code)]]){
-      const count=all.filter(fn).length;
-      if(count){filter.add(new Option(label+' · '+count,id));filter.lastChild.matchesCase=fn}
-    }
-    x=all.find(e=>e.code==='reaction')||all.find(e=>e.sweep)||all[0];
+    all.sort((a,b)=>a.at-b.at||a.coin.localeCompare(b.coin));
+    x=all.find(e=>e.code==='reaction'&&e.coin==='ETH')||all[0];
   }
   function refresh(){
-    shown=all.filter(filter.selectedOptions[0].matchesCase);
-    choices.replaceChildren(...shown.map((e,i)=>new Option(e.coin+' · '+stamp(e.touch)+' · '+names[e.code],i)));
+    const scope=all.filter(e=>!coinFilter.value||e.coin===coinFilter.value);
+    const saved=filter.value;
+    filter.replaceChildren();
+    for(const [id,label,fn] of [['reaction','Реакции',e=>e.code==='reaction'],['test','Ретесты',e=>e.test],['confirm','CHoCH',e=>e.confirm],['sweep','Свипы',e=>e.sweep],['reject','Отмены',e=>e.code!=='reaction'],['all','Все',()=>true]]){
+      const count=scope.filter(fn).length;
+      if(count){filter.add(new Option(label+' · '+count,id));filter.lastChild.matchesCase=fn}
+    }
+    if([...filter.options].some(o=>o.value===saved))filter.value=saved;
+    const hits=scope.filter(e=>e.code==='reaction');
+    const days=new Set(hits.map(e=>Math.floor(e.at/86400000))).size;
+    $('aCount').textContent='Март – май 2025 · '+scope.length+' завершено · '+hits.length+' реакц. за '+days+' дн. UTC';
+    shown=scope.filter(filter.selectedOptions[0].matchesCase);
+    choices.replaceChildren(...shown.map((e,i)=>new Option(e.coin+' · '+stamp(e.at)+' · '+names[e.code],i)));
     choose(Math.max(0,shown.indexOf(x)));
   }
   function choose(i){
@@ -101,7 +112,7 @@
     if(index)point(x.sweep||x.touch,x.sweep?'Свип':'Тест','#b09aff');
     point(x.confirm,'CHoCH','#e5b75d');
     if(s.final&&x.test)point(x.test,'Ретест','#46d6c5');
-    chart.setData(bars,tf+'m',x.coin==='BTC'?1:2);
+    chart.setData(bars,tf+'m',precision[x.coin]);
     chart.study(lines,points);quote(null);
   }
   $('aShow').onclick=()=>{
@@ -116,5 +127,5 @@
   $('aPrev').onclick=()=>choose(choices.selectedIndex-1);
   $('aNext').onclick=()=>choose(choices.selectedIndex+1);
   $('aStart').onclick=()=>go(0);$('aStep').onclick=()=>go(index+1);
-  choices.onchange=()=>choose(choices.selectedIndex);filter.onchange=refresh;
+  choices.onchange=()=>choose(choices.selectedIndex);coinFilter.onchange=filter.onchange=refresh;
 })();

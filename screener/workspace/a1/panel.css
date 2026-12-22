@@ -46,3 +46,7 @@
 }
 @media(max-width:550px){header strong{font-size:0;gap:0}header .logo{display:block;width:23px}#aShow{padding:0 5px}}
 @media(max-width:359px){header strong{display:none}.group button{font-size:12px}}
+
+#aCount{margin:0 16px 12px;font-size:12px;color:#b1bcd7;line-height:1.5}
+#aFilter{max-width:60%}
+@media(max-width:760px){#aCount{margin:2px 10px 7px;font-size:11px}}

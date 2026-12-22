@@ -10,7 +10,7 @@ import detector as peer
 M=900000
 def paths():
     for coin,rows in json.loads(Path(sys.argv[2]).read_text()).items():
-        yield coin,rows
+        yield coin,[r[:6] for r in rows]
     examples=json.loads((Path(sys.argv[1])/'examples.json').read_text('utf8'))
     for n,item in enumerate(examples):
         yield 'fixture'+str(n),[[t,*map(float,ohlc),0] for t,*ohlc in item['bars']]
@@ -53,7 +53,7 @@ for (coin,rows),got in zip(items,actual,strict=True):
     a=expected(coin,rows)
     b={tuple(row[:3]):row[3:] for row in got}
     if len(b)!=len(got): raise ValueError('duplicate')
-    totals['market' if coin in ('BTC','ETH') else 'fixtures' if coin.startswith('fixture') else 'random']+=len(a)
+    totals['market' if coin in ('BTC','ETH','SOL','XRP','DOGE','LINK') else 'fixtures' if coin.startswith('fixture') else 'random']+=len(a)
     for key in a.keys()|b.keys():
         if a.get(key)!=b.get(key):
             errors[(a[key][-1] if key in a else '-',b[key][-1] if key in b else '-')]+=1

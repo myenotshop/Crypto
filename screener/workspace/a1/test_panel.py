@@ -27,11 +27,11 @@ with sync_playwright() as pw:
     page.click('#aPrev');page.click('#aNext')
     assert page.inner_text('#aHeadline')=='Есть реакция'
     page.select_option('#aFilter','all')
-    assert page.locator('#aCases option').count()==50
+    assert page.locator('#aCases option').count()==582
     checks=page.evaluate(r"""() => {
         const $=id=>document.getElementById(id);
         let checks=0;
-        for(let i=0;i<50;i++){
+        for(let i=0;i<582;i++){
           $('aCases').selectedIndex=i;
           $('aCases').dispatchEvent(new Event('change'));
           for(let j=0;j<$('aSteps').children.length;j++){
@@ -52,6 +52,13 @@ with sync_playwright() as pw:
     }""")
     print('A1 history through each selected step OK',checks)
     page.select_option('#aFilter','reaction')
+    assert page.locator('#aCases option').count()==13
+    for coin,n in zip(['BTC','ETH','SOL','XRP','DOGE','LINK'],[1,1,2,3,1,5]):
+        page.select_option('#aCoin',coin)
+        assert page.locator('#aCases option').count()==n
+        assert page.inner_text('#aPair').startswith(coin)
+    page.select_option('#aCoin','')
+    page.screenshot(path='/tmp/six-feedback.png')
     for w in (1024,768,750,390,360,320):
         page.set_viewport_size({'width':w,'height':740})
         page.wait_for_timeout(70)
@@ -61,7 +68,7 @@ with sync_playwright() as pw:
     assert page.is_hidden('#aLab') and page.inner_text('#zone')=='UTC'
     assert page.evaluate('JSON.stringify(localStorage)')==before
     page.click('#aShow')
-    assert page.locator('#aFilter option').count()==5
+    assert page.locator('#aFilter option').count()==6
     page.keyboard.press('Escape')
     assert page.is_hidden('#aLab')
     assert not traffic and not errors,(traffic,errors[:3])
