@@ -47,8 +47,8 @@ def examples():
 def millis(s):
     return int(datetime.fromisoformat(s.replace('Z','+00:00')).timestamp()*1000)
 
-def audit(symbol,bars,minutes):
-    signals,results,counts,_=pilot.study(symbol,bars,minutes)
+def audit(symbol,bars,minutes,**period):
+    signals,results,counts,_=pilot.study(symbol,bars,minutes,**period)
     rows=[(b.t,b.o,b.h,b.l,b.c,b.v) for b in bars]
     fine={b.t:(b.t,b.o,b.h,b.l,b.c,b.v) for b in minutes}
     atr=atr_at(rows)

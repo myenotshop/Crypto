@@ -1,0 +1,430 @@
+{
+  "source": "https://data.binance.vision/data/futures/um/monthly/klines/{SYMBOL}/{INTERVAL}/{FILE}",
+  "start": "2025-02-17T00:00:00Z",
+  "exclusive_end": "2025-05-31T00:00:00Z",
+  "archives": [
+    {
+      "file": "BTCUSDT-5m-2025-02.zip",
+      "sha256": "fdd6fb92b75bae5c02dd583b5be44ca6673d1807ce4b0c08160d3c5cf7677a46",
+      "rows": 8064,
+      "first": "2025-02-01T00:00:00Z",
+      "last": "2025-02-28T23:55:00Z"
+    },
+    {
+      "file": "BTCUSDT-5m-2025-03.zip",
+      "sha256": "46f83773b9cec38a09be429727a5a300ccca6d11c8e8ca5fa9545fad6eda131f",
+      "rows": 8928,
+      "first": "2025-03-01T00:00:00Z",
+      "last": "2025-03-31T23:55:00Z"
+    },
+    {
+      "file": "BTCUSDT-5m-2025-04.zip",
+      "sha256": "9eda69fd858e9ced7e72cfbb75bffe34458763c37c8ee73910e572b4baba21ed",
+      "rows": 8640,
+      "first": "2025-04-01T00:00:00Z",
+      "last": "2025-04-30T23:55:00Z"
+    },
+    {
+      "file": "BTCUSDT-5m-2025-05.zip",
+      "sha256": "073da284f178e72777abbfbcf79faa99fcf77bd69c4a678938abbf6cd7d14f5b",
+      "rows": 8928,
+      "first": "2025-05-01T00:00:00Z",
+      "last": "2025-05-31T23:55:00Z"
+    },
+    {
+      "file": "BTCUSDT-1m-2025-02.zip",
+      "sha256": "d84ca981d06ee6491e16597f8d43955f62cab399a9f4b6efc2ee1b4d3a37f0fc",
+      "rows": 40320,
+      "first": "2025-02-01T00:00:00Z",
+      "last": "2025-02-28T23:59:00Z"
+    },
+    {
+      "file": "BTCUSDT-1m-2025-03.zip",
+      "sha256": "4837163333c9c9978255b8870a5a6de1bc48bd22a6c72fef54665a8d4e70b4df",
+      "rows": 44640,
+      "first": "2025-03-01T00:00:00Z",
+      "last": "2025-03-31T23:59:00Z"
+    },
+    {
+      "file": "BTCUSDT-1m-2025-04.zip",
+      "sha256": "87bca047ca7e8b1d27913091255018e121210276726c5aa445e85da6f56e2dcc",
+      "rows": 43200,
+      "first": "2025-04-01T00:00:00Z",
+      "last": "2025-04-30T23:59:00Z"
+    },
+    {
+      "file": "BTCUSDT-1m-2025-05.zip",
+      "sha256": "7acab7e40a74db53a2d6c35373ebe327eefa85b98f8c92fbe58755881e3841ee",
+      "rows": 44640,
+      "first": "2025-05-01T00:00:00Z",
+      "last": "2025-05-31T23:59:00Z"
+    },
+    {
+      "file": "ETHUSDT-5m-2025-02.zip",
+      "sha256": "fd6d5b1919b937798227d73f96ee87c33f0181dd279df4652f2c626344ced507",
+      "rows": 8064,
+      "first": "2025-02-01T00:00:00Z",
+      "last": "2025-02-28T23:55:00Z"
+    },
+    {
+      "file": "ETHUSDT-5m-2025-03.zip",
+      "sha256": "9f73747db3c7dd2e48574ddb8696dd2a7b685760ffc62a735d04b758afd09d8b",
+      "rows": 8928,
+      "first": "2025-03-01T00:00:00Z",
+      "last": "2025-03-31T23:55:00Z"
+    },
+    {
+      "file": "ETHUSDT-5m-2025-04.zip",
+      "sha256": "08402491b8db2e1e7dcb20cef48fb670706640f1ba5345b366de3522a57d3782",
+      "rows": 8640,
+      "first": "2025-04-01T00:00:00Z",
+      "last": "2025-04-30T23:55:00Z"
+    },
+    {
+      "file": "ETHUSDT-5m-2025-05.zip",
+      "sha256": "478f3a5333295e8a28864ed3561f5597acdc9d2017077d2e9850ea30e435d2a6",
+      "rows": 8928,
+      "first": "2025-05-01T00:00:00Z",
+      "last": "2025-05-31T23:55:00Z"
+    },
+    {
+      "file": "ETHUSDT-1m-2025-02.zip",
+      "sha256": "79c07ecaaa04a04d815f428d0617b84cc536afe95f5cb2fc62bd93c10c3adfa1",
+      "rows": 40320,
+      "first": "2025-02-01T00:00:00Z",
+      "last": "2025-02-28T23:59:00Z"
+    },
+    {
+      "file": "ETHUSDT-1m-2025-03.zip",
+      "sha256": "82351bb41febb62d3680c761cf7cf9e29182435d9b4843e674ded63de3b29a32",
+      "rows": 44640,
+      "first": "2025-03-01T00:00:00Z",
+      "last": "2025-03-31T23:59:00Z"
+    },
+    {
+      "file": "ETHUSDT-1m-2025-04.zip",
+      "sha256": "75ea6a45c8bed04294449ff7d56f047c235a36fac176736816c01d6892bd8687",
+      "rows": 43200,
+      "first": "2025-04-01T00:00:00Z",
+      "last": "2025-04-30T23:59:00Z"
+    },
+    {
+      "file": "ETHUSDT-1m-2025-05.zip",
+      "sha256": "a2560653e2f602444d2201e44e77cdba6e48233649d22fb7e8c703ce9fc6277a",
+      "rows": 44640,
+      "first": "2025-05-01T00:00:00Z",
+      "last": "2025-05-31T23:59:00Z"
+    },
+    {
+      "file": "SOLUSDT-5m-2025-02.zip",
+      "sha256": "949401dc2bb45a2129724f76980ac7bf1b727dbd99c11ba2a00dbe5dd1e2d5d7",
+      "rows": 8064,
+      "first": "2025-02-01T00:00:00Z",
+      "last": "2025-02-28T23:55:00Z"
+    },
+    {
+      "file": "SOLUSDT-5m-2025-03.zip",
+      "sha256": "8cd26ec13a57b7c00b8d7b1841897b3a7cebdf5e3b8a3597eceedf6d2d4acf36",
+      "rows": 8928,
+      "first": "2025-03-01T00:00:00Z",
+      "last": "2025-03-31T23:55:00Z"
+    },
+    {
+      "file": "SOLUSDT-5m-2025-04.zip",
+      "sha256": "195ff9c242b05b31f57fa26deb539ced27bf073b18f64f46f42c7fc6ff5ada0a",
+      "rows": 8640,
+      "first": "2025-04-01T00:00:00Z",
+      "last": "2025-04-30T23:55:00Z"
+    },
+    {
+      "file": "SOLUSDT-5m-2025-05.zip",
+      "sha256": "7529a74ab947967b3e197b19bae8f2f8a44b5631e356613317e6e074e7b57770",
+      "rows": 8928,
+      "first": "2025-05-01T00:00:00Z",
+      "last": "2025-05-31T23:55:00Z"
+    },
+    {
+      "file": "SOLUSDT-1m-2025-02.zip",
+      "sha256": "d513752226f0aef88958add63769a449ca835c5767a2f20c019eb1f8348da445",
+      "rows": 40320,
+      "first": "2025-02-01T00:00:00Z",
+      "last": "2025-02-28T23:59:00Z"
+    },
+    {
+      "file": "SOLUSDT-1m-2025-03.zip",
+      "sha256": "185a2ae8698968f90512a392eda65fdcc04163d7385eae0348387aedcb0763cb",
+      "rows": 44640,
+      "first": "2025-03-01T00:00:00Z",
+      "last": "2025-03-31T23:59:00Z"
+    },
+    {
+      "file": "SOLUSDT-1m-2025-04.zip",
+      "sha256": "e946bbf26b8faf4b0be15d2f7763515d358a04062ddd662ff4a3c286740612b3",
+      "rows": 43200,
+      "first": "2025-04-01T00:00:00Z",
+      "last": "2025-04-30T23:59:00Z"
+    },
+    {
+      "file": "SOLUSDT-1m-2025-05.zip",
+      "sha256": "9e2baa8d15fed5768c72f1b97ad19b3119f87c90c8d9847ff3c628c2afb4d37c",
+      "rows": 44640,
+      "first": "2025-05-01T00:00:00Z",
+      "last": "2025-05-31T23:59:00Z"
+    },
+    {
+      "file": "XRPUSDT-5m-2025-02.zip",
+      "sha256": "be6168df3f10489a7fa4f5a027852a2143116a66e581ff78c800c9c93d65f0ab",
+      "rows": 8064,
+      "first": "2025-02-01T00:00:00Z",
+      "last": "2025-02-28T23:55:00Z"
+    },
+    {
+      "file": "XRPUSDT-5m-2025-03.zip",
+      "sha256": "eb1664e591ef679f77866c86d507d9ae037f0b5c57e5c76065f06f3566c0cf85",
+      "rows": 8928,
+      "first": "2025-03-01T00:00:00Z",
+      "last": "2025-03-31T23:55:00Z"
+    },
+    {
+      "file": "XRPUSDT-5m-2025-04.zip",
+      "sha256": "5ac75e26b0eca00ceb65fcd6ee9259166cbf46d0800f88064e06b588dee82824",
+      "rows": 8640,
+      "first": "2025-04-01T00:00:00Z",
+      "last": "2025-04-30T23:55:00Z"
+    },
+    {
+      "file": "XRPUSDT-5m-2025-05.zip",
+      "sha256": "d7d9a608b3871a762c43df0a210bbf0fe529f8a9d7a5a482ba0cf41c9f1caace",
+      "rows": 8928,
+      "first": "2025-05-01T00:00:00Z",
+      "last": "2025-05-31T23:55:00Z"
+    },
+    {
+      "file": "XRPUSDT-1m-2025-02.zip",
+      "sha256": "6d75a5c0205f1cdee2dea2b616c04e3a7e88176126723237c1a5859843eb0fa0",
+      "rows": 40320,
+      "first": "2025-02-01T00:00:00Z",
+      "last": "2025-02-28T23:59:00Z"
+    },
+    {
+      "file": "XRPUSDT-1m-2025-03.zip",
+      "sha256": "5354c5b2168ba9ebce28fee3c45a65ad4d3722c3cede41c53aef164bd68d119b",
+      "rows": 44640,
+      "first": "2025-03-01T00:00:00Z",
+      "last": "2025-03-31T23:59:00Z"
+    },
+    {
+      "file": "XRPUSDT-1m-2025-04.zip",
+      "sha256": "5223fbd5576882ca2371fe4ffb0224674967cedf1427b82635cc9d01a6a232ab",
+      "rows": 43200,
+      "first": "2025-04-01T00:00:00Z",
+      "last": "2025-04-30T23:59:00Z"
+    },
+    {
+      "file": "XRPUSDT-1m-2025-05.zip",
+      "sha256": "bc4eb9aed40935c8a21485218037f5de9c1919bea5524f9f4eb6e82efbd7bcee",
+      "rows": 44640,
+      "first": "2025-05-01T00:00:00Z",
+      "last": "2025-05-31T23:59:00Z"
+    },
+    {
+      "file": "LINKUSDT-5m-2025-02.zip",
+      "sha256": "fd45d546d29dbe9d416a83f3b060b75b2de6f5baf41f0952fbe4d339afbd965f",
+      "rows": 8064,
+      "first": "2025-02-01T00:00:00Z",
+      "last": "2025-02-28T23:55:00Z"
+    },
+    {
+      "file": "LINKUSDT-5m-2025-03.zip",
+      "sha256": "50fb58e2d1d82d7b04d4fbc06b7e8ee791ee40027320b671862ae667ed4b79b9",
+      "rows": 8928,
+      "first": "2025-03-01T00:00:00Z",
+      "last": "2025-03-31T23:55:00Z"
+    },
+    {
+      "file": "LINKUSDT-5m-2025-04.zip",
+      "sha256": "6ec5234b3bc5b9c74b42757179315e8515a13fab10a27ff3e42a6408b9652699",
+      "rows": 8640,
+      "first": "2025-04-01T00:00:00Z",
+      "last": "2025-04-30T23:55:00Z"
+    },
+    {
+      "file": "LINKUSDT-5m-2025-05.zip",
+      "sha256": "df4b8b18811de77c95cc43447e04d8615afcd84218dae3f9d7f24e8270715197",
+      "rows": 8928,
+      "first": "2025-05-01T00:00:00Z",
+      "last": "2025-05-31T23:55:00Z"
+    },
+    {
+      "file": "LINKUSDT-1m-2025-02.zip",
+      "sha256": "1b2e338ed1df75847bde8c73a45c8b6ca3fc2df064a4f02e9fe0988e7d1b9835",
+      "rows": 40320,
+      "first": "2025-02-01T00:00:00Z",
+      "last": "2025-02-28T23:59:00Z"
+    },
+    {
+      "file": "LINKUSDT-1m-2025-03.zip",
+      "sha256": "19e81806ec7923a3c2a38c662972125c2ed042feadc9720737fbc291b5315e7c",
+      "rows": 44640,
+      "first": "2025-03-01T00:00:00Z",
+      "last": "2025-03-31T23:59:00Z"
+    },
+    {
+      "file": "LINKUSDT-1m-2025-04.zip",
+      "sha256": "beba724c35e809724bb9b9dab20f0a3ebcf36931b5c5107df15966bff13f0d22",
+      "rows": 43200,
+      "first": "2025-04-01T00:00:00Z",
+      "last": "2025-04-30T23:59:00Z"
+    },
+    {
+      "file": "LINKUSDT-1m-2025-05.zip",
+      "sha256": "0dd8666165ccf7f4ae3745738c62a9d7c065a108b7065f0e324df0682c668c88",
+      "rows": 44640,
+      "first": "2025-05-01T00:00:00Z",
+      "last": "2025-05-31T23:59:00Z"
+    },
+    {
+      "file": "DOGEUSDT-5m-2025-02.zip",
+      "sha256": "1a8e8451cd534b5a11ac7b56f88bf472424fe4337df2739d78eb64bc668192c0",
+      "rows": 8064,
+      "first": "2025-02-01T00:00:00Z",
+      "last": "2025-02-28T23:55:00Z"
+    },
+    {
+      "file": "DOGEUSDT-5m-2025-03.zip",
+      "sha256": "a02cd29a9261d47c43dfd784360bcb3c8fb31d545d4a6d07e1dcf5f1ea48c521",
+      "rows": 8928,
+      "first": "2025-03-01T00:00:00Z",
+      "last": "2025-03-31T23:55:00Z"
+    },
+    {
+      "file": "DOGEUSDT-5m-2025-04.zip",
+      "sha256": "b98b3f647035a6b3080e559860bc6bec52e53966d1cf4636e4641627deeab740",
+      "rows": 8640,
+      "first": "2025-04-01T00:00:00Z",
+      "last": "2025-04-30T23:55:00Z"
+    },
+    {
+      "file": "DOGEUSDT-5m-2025-05.zip",
+      "sha256": "f413a4e1ea8effef2b293bed352297c36b4c879549bd0d41792f18a63549c0e4",
+      "rows": 8928,
+      "first": "2025-05-01T00:00:00Z",
+      "last": "2025-05-31T23:55:00Z"
+    },
+    {
+      "file": "DOGEUSDT-1m-2025-02.zip",
+      "sha256": "15cdc4c2fd8340f5957f72164ef6af28e01f3396daebdd3d73fbb7faf4e28c4f",
+      "rows": 40320,
+      "first": "2025-02-01T00:00:00Z",
+      "last": "2025-02-28T23:59:00Z"
+    },
+    {
+      "file": "DOGEUSDT-1m-2025-03.zip",
+      "sha256": "1a6f146aba835867a47220663d4cb72de99d6e8d166f4cb2bf145ca5ec7140d9",
+      "rows": 44640,
+      "first": "2025-03-01T00:00:00Z",
+      "last": "2025-03-31T23:59:00Z"
+    },
+    {
+      "file": "DOGEUSDT-1m-2025-04.zip",
+      "sha256": "05389c77e27693c6cc89c4f38f0afe1e945414c1c145d93e050b478f95e4a947",
+      "rows": 43200,
+      "first": "2025-04-01T00:00:00Z",
+      "last": "2025-04-30T23:59:00Z"
+    },
+    {
+      "file": "DOGEUSDT-1m-2025-05.zip",
+      "sha256": "9e0b44b6ac09e3c09ad1385e39aa690f9624b6b703f2691b1b3e9e7fada508c7",
+      "rows": 44640,
+      "first": "2025-05-01T00:00:00Z",
+      "last": "2025-05-31T23:59:00Z"
+    }
+  ],
+  "pairs": [
+    {
+      "pair": "BTCUSDT",
+      "M5": 34560,
+      "M1": 172800,
+      "mismatch_ohlc": 0,
+      "breaks": 271,
+      "independent": 203,
+      "matched": 203,
+      "outcomes": 1624,
+      "flags": {
+        "m1": 1
+      },
+      "M1_changes": 0
+    },
+    {
+      "pair": "ETHUSDT",
+      "M5": 34560,
+      "M1": 172800,
+      "mismatch_ohlc": 0,
+      "breaks": 334,
+      "independent": 233,
+      "matched": 233,
+      "outcomes": 1864,
+      "flags": {},
+      "M1_changes": 0
+    },
+    {
+      "pair": "SOLUSDT",
+      "M5": 34560,
+      "M1": 172800,
+      "mismatch_ohlc": 0,
+      "breaks": 295,
+      "independent": 215,
+      "matched": 215,
+      "outcomes": 1720,
+      "flags": {
+        "m1": 1
+      },
+      "M1_changes": 0
+    },
+    {
+      "pair": "XRPUSDT",
+      "M5": 34560,
+      "M1": 172800,
+      "mismatch_ohlc": 0,
+      "breaks": 309,
+      "independent": 218,
+      "matched": 218,
+      "outcomes": 1744,
+      "flags": {},
+      "M1_changes": 0
+    },
+    {
+      "pair": "LINKUSDT",
+      "M5": 34560,
+      "M1": 172800,
+      "mismatch_ohlc": 0,
+      "breaks": 304,
+      "independent": 225,
+      "matched": 225,
+      "outcomes": 1800,
+      "flags": {},
+      "M1_changes": 0
+    },
+    {
+      "pair": "DOGEUSDT",
+      "M5": 34560,
+      "M1": 172800,
+      "mismatch_ohlc": 0,
+      "breaks": 306,
+      "independent": 224,
+      "matched": 224,
+      "outcomes": 1792,
+      "flags": {
+        "m1": 3
+      },
+      "M1_changes": 2
+    }
+  ],
+  "outputs": {
+    "controls.csv": "cd137081a2c633eac33ed1414d766ba2d5d48cd4282c7611e1c9faeec3b50bb0",
+    "daily.csv": "a25dca48840b7a21b9217a88c829664b33e9538c953499998896d892583cf1cf",
+    "mismatches.csv": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+    "outcomes.csv": "e97e7ce5012a0814b0458c7ea0fa545ae9f3d00087795df1755cf2ce660c2635",
+    "signals.csv": "c3fa139f67e657a3a7cde05cd9bd1502b496e8146a2c283aea0ffce1f3f9e591"
+  }
+}
