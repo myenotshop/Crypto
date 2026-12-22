@@ -9,6 +9,7 @@ condition='ok'
 clock=1748736003000
 symbols=['BTCUSDT','ETHUSDT','SOLUSDT','币USDT']
 errors=[]
+minute_requests=[]
 def mock(route):
     u=urlparse(route.request.url)
     q=parse_qs(u.query)
@@ -23,6 +24,7 @@ def mock(route):
     elif u.path.endswith('klines'):
         end=int(q['endTime'][0])+1
         step={'1m':60000,'5m':300000,'15m':900000,'1h':3600000,'4h':14400000}[q['interval'][0]]
+        if step==60000: minute_requests.append((int(q['startTime'][0]),end))
         start=int(q.get('startTime',[end-32*step])[0])
         data=[]
         for t in range(start,end,step):
@@ -77,7 +79,11 @@ with sync_playwright() as pw,TemporaryDirectory() as tmp:
         print(state,p.inner_text('#scanStatus'),p.inner_text('#notice'),p.inner_text('#episodes')[:140])
     def stored(pg):
         return pg.evaluate("JSON.parse(localStorage.getItem('sm.workspace.journal.1'))")
-    scan('ok')
+    assert 'уточняются' in p.inner_text('#asof')
+    scan('ok',0)
+    assert 'уточняет свечу' in p.inner_text('#scanStatus') and not minute_requests and not stored(p)
+    scan('ok',37000)
+    assert len(minute_requests)==3 and 'уточняются' not in p.inner_text('#asof')
     assert all(v in p.inner_text('#scanStatus') for v in ['всего пар 4','по минутам 3','без данных 0','совпадений 1'])
     p.click('#coins');p.click('[data-symbol="币USDT"]');p.wait_for_selector('#status.ok')
     assert 'Оборот 24 ч ниже' in p.inner_text('#detail') and '3 мин' in p.inner_text('#detail')
@@ -103,6 +109,7 @@ with sync_playwright() as pw,TemporaryDirectory() as tmp:
     p.wait_for_selector('#scan:enabled')
     assert stored(another)==stored(p)
     another.close()
+    assert len(minute_requests)==6 and all(y-x==65*60000 for x,y in minute_requests)
     second=stored(p)
     assert len(second['ideas'])==1 and second['ideas'][0]['seenCount']==2 and second['ideas'][0]['id']==first['id']
     scan('empty')

@@ -192,6 +192,10 @@
       $('message').hidden=true;
       if(cutoff)state('Архив · разбор 31 мая 2025');
       $('asof').textContent='Закрытие последней свечи · '+stamp(rows.at(-1).t+duration[tf])+' UTC';
+      if(mode==='market' && time%duration[tf]<SETTLE_MS){
+        $('asof').textContent='Цена и объём ещё уточняются · обнови после '+new Date(time-time%duration[tf]+SETTLE_MS).toISOString().slice(11,19)+' UTC';
+        $('asof').style.color='#edbd64';
+      } else $('asof').style.color='';
       if(mode==='market')state('Снимок рынка · '+new Date(time).toISOString().slice(11,19)+' UTC','ok');
       save();
     }catch(e){

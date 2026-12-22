@@ -1,4 +1,6 @@
 // Activity history is separate from both the legacy page and archive examples.
+// Local safety margin, not a guarantee that the exchange cannot revise a bar.
+const SETTLE_MS=40000;
 function setupActivity(ui){
   const $=id=>document.getElementById(id);
   const KEY='sm.workspace.journal.1';
@@ -133,6 +135,15 @@ function setupActivity(ui){
   }
   // SCR-001 calculations and their exact thresholds come from the audited code.
   class Source extends SCRLive.LiveSource {
+    async syncTime(){
+      await super.syncTime();
+      const age=this.serverNow()%300000;
+      if(age<SETTLE_MS){
+        throw Error('Биржа уточняет свечу. Повтори через '+Math.max(20,Math.ceil((SETTLE_MS-age)/1000))+' с.');
+      }
+      // Refresh the whole 65-minute window. Never reuse a preliminary minute.
+      this.minutes.clear();
+    }
     async get(path,params,weight){
       if(abort?.signal.aborted)throw Error('Запрос остановлен');
       const res=await super.get(path,params,weight);
@@ -174,6 +185,7 @@ function setupActivity(ui){
     try{
       const snapshot=await source.refresh(msg=>{if(id===token){status='Сканирование · '+msg;showStatus()}});
       if(id!==token)return;
+      if(snapshot.evalAt-snapshot.T<SETTLE_MS)throw Error('Во время запроса сменилась пятиминутка. Повтори после 40-й секунды.');
       if(snapshot.quality.sourceErrors.length)throw Error('Часть запросов не завершилась.');
       if(snapshot.noData>snapshot.checked/2)throw Error('Недоступно больше половины пар.');
       if(snapshot.quality.dupInResponse||snapshot.quality.unclosed)throw Error('Нарушена целостность ряда.');
