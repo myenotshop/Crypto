@@ -43,6 +43,8 @@ class T(unittest.TestCase):
         for n in ('X-1d-2026-07.zip', 'X-5m-2026-12-21.zip', 'X-5m-2027-01-01.zip'):
             with self.assertRaises(SystemExit): fetch.guard(n)
         fetch.guard('X-5m-2026-06-30.zip'); self.assertTrue(all(d < sel.RESERVE for d in sel.DAYS))
+    def test_han_ticker(self): self.assertEqual(fetch.address('k/龙虾USDT.zip'), '/k/%E9%BE%99%E8%99%BEUSDT.zip')
+    def test_exact_move(self): self.assertTrue(coverage.moved((3 - 4e-16, 0, 0))); self.assertFalse(coverage.moved((2.99999, 2.9, 5)))
     def test_ideas(self):
         p = {5, 6, 7, 9, 100}; self.assertEqual(coverage.ideas(p, 1, 200), [5, 9, 100]); self.assertEqual(coverage.independent([5, 9, 76, 77, 100]), [5, 77])
     def test_match_ignores_future(self):      # кандидат, попавший в список ПОЗЖЕ, остаётся допустимым; РАНЬШЕ — нет

@@ -1,6 +1,6 @@
 """Загрузка пилота из публичного архива Binance. python fetch.py ПАПКА [предел МБ, по умолчанию 200]
 Повторный запуск продолжает с места остановки. Даты с 01.07.2026 запрещены."""
-import concurrent.futures as cf, csv, hashlib, http.client, pathlib, re, sys, threading, time, urllib.request
+import concurrent.futures as cf, csv, hashlib, http.client, pathlib, re, sys, threading, time, urllib.parse, urllib.request
 import sel
 
 HOST, LIST = 'data.binance.vision', 'https://s3-ap-northeast-1.amazonaws.com/data.binance.vision?delimiter=/&prefix='
@@ -11,11 +11,13 @@ def guard(name):
     for y, m in re.findall(r'-(\d{4})-(\d{2})', name):
         if f'{y}-{m}-01' >= sel.RESERVE: raise SystemExit('Закрытый период: ' + name)
 
+def address(path): return '/' + urllib.parse.quote(path)      # тикеры бывают с иероглифами
+
 def get(path):
     for k in range(5):
         try:
             c = getattr(local, 'c', None) or http.client.HTTPSConnection(HOST, timeout=30); local.c = c
-            c.request('GET', '/' + path); r = c.getresponse(); b = r.read()
+            c.request('GET', address(path)); r = c.getresponse(); b = r.read()
             if r.status == 200: return b
             if r.status == 404: return None
             raise OSError(r.status)
@@ -43,7 +45,7 @@ def load(out, limit, path):
 def symbols():
     mk, out = '', []
     while True:
-        x = urllib.request.urlopen(LIST + BASE + 'monthly/klines/' + ('&marker=' + mk if mk else ''), timeout=30).read().decode()
+        x = urllib.request.urlopen(LIST + BASE + 'monthly/klines/' + ('&marker=' + urllib.parse.quote(mk) if mk else ''), timeout=30).read().decode()
         out += re.findall(r'klines/([^/<]+)/</Prefix>', x); mk = (re.findall(r'<NextMarker>([^<]+)', x) or [''])[0]
         if not mk: return sorted({s for s in out if s.endswith('USDT')})
 
