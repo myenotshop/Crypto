@@ -409,7 +409,7 @@
   const aC = c1.journal.ideas.find((x) => x.symbol === 'AAAUSDT');
   ok(aC.state === 'closed' && aC.closeReason === 'normal_volume' && aC.closedAt === JT + 10 * MIN + 3000 && aC.closedT === JT + 10 * MIN && c1.changes.closed.length === 1,
     'выпадение из списка закрывает идею с кодом первой причины', aC.closeReason);
-  const c2 = J(c1.journal, snap(JT + 15 * MIN, JT + 15 * MIN + 3000, [], []));
+  const c2 = J(c1.journal, snap(JT + 15 * MIN, JT + 15 * MIN + 3000, [], [hid('CCCUSDT', 'normal_volume')]));
   ok(c2.journal.ideas.find((x) => x.symbol === 'BBBUSDT').closeReason === 'missing', 'пары нет в срезе вовсе — причина missing');
   // повторное открытие
   const r1 = J(c1.journal, snap(JT + 15 * MIN, JT + 15 * MIN + 3000, [act('AAAUSDT'), act('BBBUSDT')]));
@@ -615,6 +615,139 @@
     const meta = mem(); const s3 = new DS({ fetch: fakeFetch, meta }); s3.markSent(mk(12).key);
     ok(new DS({ fetch: fakeFetch, meta }).sentUpTo() === mk(12).key && (s3.markSent(mk(3).key), s3.sentUpTo() === mk(12).key), 'отметка сохраняется между загрузками и не откатывается назад');
     await store.destroy();
+  }
+
+  // ---------- 9. Сбой биржи — не «ноль совпадений» ----------
+  group = 'SCR-004: пустой или некорректный ответ биржи';
+  {
+    const mem = new Map();
+    const store = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+    const INFO = '/fapi/v1/exchangeInfo', T24 = '/fapi/v1/ticker/24hr', BOOK = '/fapi/v1/ticker/bookTicker', KL = '/fapi/v1/klines';
+    const A = 'AAAUSDT';
+    let n = 0;
+    /** Идея AAA открыта на годном срезе; дальше ответы биржи подменяет broken(путь, тело, параметры) → новое тело. */
+    async function open() {
+      clock = T0 + 2000;
+      const e = { broken: null, key: 'fail' + (n++) };
+      e.L = new window.SCRLive.LiveSource({ now: () => clock, minRefreshMs: 0, fetch: async (url) => {
+        const res = await mock(url), u = new URL(url);
+        if (!e.broken || !res.ok) return res;
+        const body = e.broken(u.pathname, await res.json(), u.searchParams);
+        return Object.assign({}, res, { json: async () => body });
+      } });
+      e.js = new window.SCRLive.JournalStore(store, e.key);
+      // как в app.js: годный снимок или ошибка загрузчика
+      e.step = async (at, broken) => {
+        clock = at; e.broken = broken || null; e.err = null; e.applied = null;
+        try { const s = await e.L.refresh(); e.applied = e.js.apply(s, { serverNow: e.L.serverNow() }); }
+        catch (x) { e.err = x.message; e.js.apply(null, { error: x.message }); }
+        return e;
+      };
+      e.ideas = () => e.js.load().ideas.filter((x) => x.symbol === A);
+      await e.step(T0 + 2000);
+      return e;
+    }
+    const e0 = await open();
+    ok(!e0.err && e0.ideas().length === 1 && e0.ideas()[0].state === 'open', 'исходное состояние: идея AAA открыта на годном срезе');
+
+    // А. Негоден весь ответ: обновление — ошибка, журнал не меняется ни на байт, после восстановления та же идея
+    const on = (path, f) => (p, b, q) => (p === path ? f(b, q) : b);
+    const whole = [
+      ['пустой справочник контрактов', on(INFO, () => ({ symbols: [] })), 'info'],
+      ['в справочнике нет торгуемых бессрочных USDT', on(INFO, (b) => ({ symbols: b.symbols.filter((s) => s.quoteAsset !== 'USDT') })), 'info'],
+      ['в справочнике нет BTCUSDT (ответ оборван)', on(INFO, (b) => ({ symbols: b.symbols.filter((s) => s.symbol === 'BBBUSDT') })), 'info'],
+      ['справочник без списка symbols', on(INFO, () => ({ code: -1, msg: 'x' })), 'info'],
+      ['пустой суточный оборот', on(T24, () => []), ''],
+      ['суточный оборот из пустых объектов', on(T24, (b) => b.map(() => ({}))), ''],
+      ['суточный оборот из null', on(T24, (b) => b.map(() => null)), ''],
+      ['суточный оборот — объект с ошибкой', on(T24, () => ({ code: -1000 })), ''],
+      ['суточный оборот нечисловой', on(T24, (b) => b.map((x) => ({ symbol: x.symbol, quoteVolume: 'NaN' }))), ''],
+      ['пустые свечи у всех пар', on(KL, () => []), 'minutes'],
+      ['свечи — мусор у всех пар', on(KL, (b) => b.map(() => ['x'])), 'minutes'],
+      ['свечи с нулевыми ценами у всех пар', on(KL, (b) => b.map((k) => { const c = k.slice(); c[1] = c[2] = c[3] = c[4] = '0'; return c; })), 'minutes'],
+      ['пустые котировки', on(BOOK, () => []), ''],
+      ['котировки из пустых объектов', on(BOOK, (b) => b.map(() => ({}))), ''],
+      ['котировки без цен', on(BOOK, (b) => b.map((x) => ({ symbol: x.symbol, bidPrice: '', askPrice: '', time: x.time }))), ''],
+      ['котировки без времени у всех пар', on(BOOK, (b) => b.map((x) => ({ symbol: x.symbol, bidPrice: x.bidPrice, askPrice: x.askPrice }))), ''],
+    ];
+    for (const [name, broken, reset] of whole) {
+      const e = await open();
+      const raw = mem.get(e.key), id = e.ideas()[0].id, shown = e.L.snapshot;
+      if (reset === 'info') e.L.infoAt = -Infinity;      // подошло время перечитать справочник
+      if (reset === 'minutes') e.L.minutes.clear();
+      await e.step(T0 + 40000, broken);
+      const kept = mem.get(e.key) === raw, failed = !!e.err && !!e.L.error && e.L.snapshot === shown;
+      await e.step(T0 + 80000);
+      const a = e.ideas();
+      ok(failed && kept && !e.err && a.length === 1 && a[0].id === id && a[0].state === 'open' && a[0].seenCount === 2,
+        name + ' → ошибка обновления, журнал прежний, потом та же идея', JSON.stringify({ err: e.err, failed, kept, n: a.length, st: a.map((x) => x.state + '/' + x.closeReason) }));
+    }
+
+    // Б. Нет годных данных только по одной паре: её идея ждёт с отметкой, остальные пары судятся как обычно
+    const one = (f) => (b) => b.flatMap((x) => { if (x.symbol !== A) return [x]; const y = f(x); return y ? [y] : []; });
+    const pair = [
+      ['нет свечей', on(KL, (b, q) => (q.get('symbol') === A ? [] : b)), 'gap', 'minutes'],
+      ['свечи с нулевыми ценами', on(KL, (b, q) => (q.get('symbol') === A ? b.map((k) => { const c = k.slice(); c[1] = c[2] = c[3] = c[4] = '0'; return c; }) : b)), 'invalid', 'minutes'],
+      ['нет суточного оборота', on(T24, one(() => null)), 'no_ticker', ''],
+      ['суточный оборот не число', on(T24, one((x) => ({ symbol: x.symbol, quoteVolume: 'abc' }))), 'no_ticker', ''],
+      ['суточный оборот отрицательный', on(T24, one((x) => ({ symbol: x.symbol, quoteVolume: '-5' }))), 'no_ticker', ''],
+      ['нет котировки', on(BOOK, one(() => null)), 'invalid', ''],
+      ['котировка без времени', on(BOOK, one((x) => ({ symbol: x.symbol, bidPrice: x.bidPrice, askPrice: x.askPrice }))), 'stale', ''],
+      ['время котировки в будущем', on(BOOK, one((x) => Object.assign({}, x, { time: x.time + 60000 }))), 'stale', ''],
+      ['нет в справочнике, но свежая котировка есть', on(INFO, (b) => ({ symbols: b.symbols.filter((s) => s.symbol !== A) })), 'missing', 'info'],
+    ];
+    const recs = [];
+    for (const [name, broken, why, reset] of pair) {
+      const e = await open();
+      const id = e.ideas()[0].id;
+      if (reset === 'info') e.L.infoAt = -Infinity;
+      if (reset === 'minutes') e.L.minutes.clear();
+      await e.step(T0 + 40000, broken);
+      const h = e.ideas()[0];
+      const held = !e.err && (e.applied.changes.held || []).length === 1 && h.state === 'open' && h.seenCount === 1 && h.lastSeenAt === T0 + 2000 &&
+        h.noData && h.noData.reason === why && h.noData.since === T0 + 40000 && h.noData.count === 1;
+      recs.push([why, S.sliceRecord(e.L.snapshot)]);
+      await e.step(T0 + 50000, broken);
+      const h2 = e.ideas()[0];
+      const twice = h2.state === 'open' && h2.noData && h2.noData.since === T0 + 40000 && h2.noData.lastAt === T0 + 50000 && h2.noData.count === 2;
+      if (reset === 'info') e.L.infoAt = -Infinity;
+      await e.step(T0 + 80000);  // кеш минут не чистим: испорченные минуты обязаны запроситься заново
+      const a = e.ideas();
+      ok(held && twice && a.length === 1 && a[0].id === id && a[0].state === 'open' && a[0].seenCount === 2 && !a[0].noData,
+        'одна пара: ' + name + ' → идея ждёт (' + why + '), потом та же идея без отметки', JSON.stringify({ err: e.err, h, n: a.length }));
+    }
+    ok(recs.every(([why, r]) => (why === 'missing') === ((r.unlisted || []).indexOf(A) >= 0)), 'в записи среза видно пару со свежей котировкой вне справочника (unlisted)');
+
+    // В. Нормальный ноль и настоящие причины закрывают идею как раньше
+    const z = await open();
+    await z.step(T0 + 5 * MIN + 4000);
+    ok(!z.err && z.L.snapshot.active.length === 0 && z.ideas()[0].state === 'closed' && z.ideas()[0].closeReason === 'normal_volume' && !z.ideas()[0].noData,
+      'нормальный ноль: данные годные, совпадений нет — идея закрыта normal_volume, ошибки нет', z.err || z.ideas()[0].closeReason);
+    const old = await open();
+    await old.step(T0 + 40000, on(BOOK, one((x) => Object.assign({}, x, { time: x.time - 6000 }))));
+    ok(old.ideas()[0].state === 'closed' && old.ideas()[0].closeReason === 'stale', 'котировка с верным временем старше 5 с — настоящая причина stale, идея закрыта');
+    const low = await open();
+    await low.step(T0 + 40000, on(T24, one((x) => ({ symbol: x.symbol, quoteVolume: '9999999' }))));
+    ok(low.ideas()[0].state === 'closed' && low.ideas()[0].closeReason === 'low_24h', 'оборот 24 ч упал ниже порога — идея закрыта low_24h');
+    const del = await open();
+    del.L.infoAt = -Infinity;
+    await del.step(T0 + 40000, on(INFO, (b) => ({ symbols: b.symbols.map((s) => (s.symbol === A ? Object.assign({}, s, { status: 'SETTLING' }) : s)) })));
+    ok(del.ideas()[0].state === 'closed' && del.ideas()[0].closeReason === 'missing', 'контракт снят с торгов по справочнику — идея закрыта missing');
+    const gone = await open();
+    gone.L.infoAt = -Infinity;
+    await gone.step(T0 + 40000, (p, b) => (p === INFO ? { symbols: b.symbols.filter((s) => s.symbol !== A) } : p === BOOK ? b.filter((x) => x.symbol !== A) : b));
+    ok(gone.ideas()[0].state === 'closed' && gone.ideas()[0].closeReason === 'missing', 'пары нет ни в справочнике, ни в котировках — идея закрыта missing');
+    const late = await open();
+    await late.step(T0 + 40000, on(BOOK, one(() => null)));
+    await late.step(T0 + 5 * MIN + 4000);
+    const lt = late.ideas();
+    ok(lt.length === 1 && lt[0].state === 'closed' && lt[0].closeReason === 'normal_volume' && lt[0].noData && lt[0].noData.since === T0 + 40000,
+      'после ожидания пришли годные данные без совпадения — идея закрыта, отметка о пробеле сохранена', JSON.stringify(lt[0]));
+
+    // Г. Ядро журнала само не верит срезу без единой пары
+    const jr = late.js.load();
+    const emp = S.journalApply(jr, { T: T0 + 10 * MIN, asOf: T0 + 10 * MIN + 3000, evalAt: T0 + 10 * MIN + 3000, active: [], hidden: [], cfg: S.DEFAULT_CFG });
+    ok(emp.skipped && emp.journal === jr, 'срез без единой пары журнал не меняет', emp.skipped);
   }
 
   // ---------- вывод ----------

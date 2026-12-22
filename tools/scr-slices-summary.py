@@ -106,10 +106,31 @@ def read_records(paths):
     return [recs[k] for k in sorted(recs)], files, bad
 
 
-# ---------- правило идентичности 0.1 (повтор journalApply из scr-core.js) ----------
+# ---------- правило идентичности 0.1 с правкой 22.12.2026 (повтор journalApply из scr-core.js) ----------
+def usable(r):
+    """Срез без единой пары — сбой данных, а не «ноль совпадений»."""
+    return bool(r['rows'] or r.get('pre') or r.get('noTicker'))
+
+
+def data_failures(r):
+    """Пары, по которым в срезе нет годных данных: идею не закрываем (повтор dataFailure из scr-core.js)."""
+    cols = r['cols']
+    i_sym, i_st, i_age = cols.index('symbol'), cols.index('status'), cols.index('quoteAgeS')
+    out = set(r.get('noTicker', [])) | set(r.get('unlisted', []))
+    for row in r['rows']:
+        # stale без возраста котировки — время недостоверно; с возрастом — настоящая причина
+        if row[i_st] in ('gap', 'invalid') or (row[i_st] == 'stale' and row[i_age] is None):
+            out.add(row[i_sym])
+        else:
+            out.discard(row[i_sym])
+    return out
+
+
 def rebuild_ideas(oks, observed_T):
     """oks — успешные записи по возрастанию key. observed_T — множество границ, где есть хотя бы одна запись ok."""
     ideas, open_by = [], {}
+    oks = [r for r in oks if usable(r)]
+    observed_T = observed_T & {r['T'] for r in oks}
     first_at_T = {}
     for r in oks:
         first_at_T.setdefault(r['T'], r['evalAt'])
@@ -128,6 +149,7 @@ def rebuild_ideas(oks, observed_T):
             status[s] = 'no_ticker'
         active = set(r['active'])
         rowby = {row[i_sym]: row for row in r['rows']}
+        failed = data_failures(r)
         for s in r['active']:
             x = open_by.get(s)
             if x:
@@ -140,7 +162,7 @@ def rebuild_ideas(oks, observed_T):
             # начало неизвестно: обнаружена на первом расчёте границы, а предыдущую границу не наблюдали
             unknown = (T - BLOCK_MS) not in observed_T and at == first_at_T.get(T)
             x = {'symbol': s, 'detectedAt': at, 'T': T, 'insideS': round((at - T) / 1000), 'seen': 1, 'unknownStart': unknown,
-                 'lastSeenAt': at, 'lastSeenT': T, 'blocks': {T}, 'closedAt': None, 'closedT': None, 'reason': None,
+                 'lastSeenAt': at, 'lastSeenT': T, 'blocks': {T}, 'noDataT': set(), 'closedAt': None, 'closedT': None, 'reason': None,
                  'rules': r.get('rules'), 'q5': m.get('q5'), 'ratio': m.get('ratio'), 'range': m.get('range'),
                  'spread': m.get('spread'), 'change': m.get('change'), 'turnover24': m.get('turnover24'), 'btcCorr': m.get('btcCorr')}
             ideas.append(x)
@@ -148,12 +170,15 @@ def rebuild_ideas(oks, observed_T):
         for s in list(open_by):
             if s in active:
                 continue
+            if s in failed:
+                open_by[s]['noDataT'].add(T)
+                continue
             x = open_by.pop(s)
             x['closedAt'], x['closedT'] = at, T
             x['reason'] = status.get(s, 'missing')
     for x in ideas:
         end_T = x['closedT'] if x['closedT'] is not None else x['lastSeenT']
-        x['unobserved'] = sum(1 for t in range(x['T'], end_T + 1, BLOCK_MS) if t not in observed_T)
+        x['unobserved'] = sum(1 for t in range(x['T'], end_T + 1, BLOCK_MS) if t not in observed_T or (t in x['noDataT'] and t not in x['blocks'] and t != x['closedT']))
     return ideas
 
 
@@ -356,7 +381,7 @@ def selftest():
                 'checked': len(rows) + 1, 'detailed': len(rows), 'active': list(act), 'cols': cols, 'rows': rows, 'pre': [['LOWUSDT', '5']], 'noTicker': []}
     B = BLOCK_MS
     recs = [
-        ok(T0, T0 + 3000, ['AAA'], [('BBB', 'stale')]),
+        ok(T0, T0 + 3000, ['AAA'], [('BBB', 'normal_volume')]),
         ok(T0, T0 + 40000, ['AAA', 'BBB'], []),             # BBB — обнаружение внутри блока
         ok(T0 + B, T0 + B + 3000, ['AAA', 'BBB'], []),
         ok(T0 + 2 * B, T0 + 2 * B + 3000, ['BBB'], [('AAA', 'normal_volume')]),
@@ -405,6 +430,24 @@ def selftest():
     with open(os.path.join(d, 'сводка', 'границы.csv'), encoding='utf-8-sig') as fh:
         gl = list(csv.reader(fh, delimiter=';'))
     checks.append((len(gl) == 8 and gl[4][3] == 'нет' and gl[5][3] == 'ошибка' and gl[1][3] == 'да' and gl[1][4] == '2', 'границы.csv: да / нет / ошибка, два расчёта в первом блоке'))
+    # сбой данных не закрывает идею; настоящая причина и нормальный ноль закрывают
+    def after(*bad):
+        seq = [ok(T0, T0 + 3000, ['AAA'], [('BBB', 'normal_volume')])]
+        seq += [dict(b, T=T0 + (i + 1) * B, evalAt=T0 + (i + 1) * B + 3000) for i, b in enumerate(bad)]
+        return [(x['seen'], x['reason'], x['unobserved']) for x in rebuild_ideas(seq, {r['T'] for r in seq})]
+    good = ok(0, 0, ['AAA'], [('BBB', 'normal_volume')])
+    zero = ok(0, 0, [], [('AAA', 'normal_volume'), ('BBB', 'normal_volume')])
+    empty = dict(ok(0, 0, [], []), pre=[])
+    no_tick = dict(ok(0, 0, [], [('BBB', 'normal_volume')]), noTicker=['AAA'])
+    unlisted = dict(ok(0, 0, [], [('BBB', 'normal_volume')]), unlisted=['AAA'])
+    aged = ok(0, 0, [], [('AAA', 'stale')])
+    aged['rows'][0][cols.index('quoteAgeS')] = '6'
+    for name, r in (('gap', ok(0, 0, [], [('AAA', 'gap')])), ('invalid', ok(0, 0, [], [('AAA', 'invalid')])),
+                    ('stale без времени', ok(0, 0, [], [('AAA', 'stale')])), ('нет оборота', no_tick),
+                    ('вне справочника', unlisted), ('пустой срез', empty)):
+        checks.append((after(r, good) == [(2, None, 1)] and after(r, zero) == [(1, 'normal_volume', 1)],
+                       'сбой данных (' + name + '): идея ждёт, граница считается ненаблюдённой'))
+    checks.append((after(aged) == [(1, 'stale', 0)] and after(zero) == [(1, 'normal_volume', 0)], 'котировка старше порога и нормальный ноль закрывают идею'))
     passed = sum(1 for c, _ in checks if c)
     for c, name in checks:
         print(('OK   ' if c else 'FAIL ') + name)

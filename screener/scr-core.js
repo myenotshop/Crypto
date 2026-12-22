@@ -393,6 +393,9 @@
    *  3. Первый годный срез, где пары нет среди активных, закрывает идею. Причина — код первой причины
    *     исключения (gap, invalid, stale, low_24h, wide_spread, low_5m, normal_volume, narrow_range,
    *     no_ticker) или 'missing', если пары нет в срезе вовсе.
+   *     ПРАВКА 22.12.2026: «нет годных данных» — не «условие не выполнено». Если по паре данных нет
+   *     (dataFailure ниже), идея остаётся открытой с отметкой noData и ждёт первого годного ответа.
+   *     Счётчик появлений и «последний раз видна» при этом не растут.
    *  4. Новое попадание после закрытия — новая идея с новым id, даже в том же блоке.
    *  5. Негодный срез (устарел по sliceStale, ошибка загрузчика, нет времени) ничего не открывает и не
    *     закрывает: ни одной записи не меняется.
@@ -416,18 +419,33 @@
   }
 
   /**
+   * По паре нет годных данных — судить об идее нельзя. Возвращает код причины или null (данные годные).
+   * gap, invalid, no_ticker — свечей, котировки или оборота нет либо они ошибочны; stale — только когда у
+   * котировки нет достоверного времени (верное время старше порога — настоящая причина);
+   * 'missing' — пары нет в справочнике, но биржа отдаёт по ней свежую котировку (snap.unlisted).
+   */
+  function dataFailure(row, symbol, snap) {
+    if (!row) return Array.isArray(snap.unlisted) && snap.unlisted.indexOf(symbol) >= 0 ? 'missing' : null;
+    if (row.status === 'gap' || row.status === 'invalid' || row.status === 'no_ticker') return row.status;
+    if (row.status === 'stale' && row.src && row.src.quoteTimeBad) return 'stale';
+    return null;
+  }
+
+  /**
    * Применить снимок к журналу. Чистая функция: возвращает новый журнал и список изменений.
    * snap: { T, asOf (сервер, мс), active[], hidden[], source, cfg }.
    * opts: { serverNow — для проверки устаревания (по умолчанию snap.asOf), error — ошибка загрузчика }.
-   * → { journal, changes: { opened[], updated[], closed[] }, skipped: null | причина }
+   * → { journal, changes: { opened[], updated[], closed[], held[] }, skipped: null | причина }
+   * held — идеи, по которым в этом срезе нет годных данных: остались открытыми, x.noData = { since, lastAt, reason, count }.
    */
   function journalApply(journal, snap, opts) {
     opts = opts || {};
     const j = journal && Array.isArray(journal.ideas) ? journal : emptyJournal();
-    const none = (why) => ({ journal: j, changes: { opened: [], updated: [], closed: [] }, skipped: why });
+    const none = (why) => ({ journal: j, changes: { opened: [], updated: [], closed: [], held: [] }, skipped: why });
     if (opts.error) return none('ошибка загрузчика: ' + opts.error);
     if (!snap || !Number.isFinite(snap.T) || !Number.isFinite(snap.asOf)) return none('нет среза или времени');
     if (!Array.isArray(snap.active) || !Array.isArray(snap.hidden)) return none('неполный срез');
+    if (!snap.active.length && !snap.hidden.length) return none('в срезе нет ни одной пары — это сбой данных, а не ноль совпадений');
     const cfg = snap.cfg || DEFAULT_CFG;
     const now = Number.isFinite(opts.serverNow) ? opts.serverNow : snap.asOf;
     const stale = sliceStale(snap.T, now, cfg.blockMin);
@@ -445,12 +463,13 @@
     for (const x of ideas) if (x.state === 'open') open.set(x.symbol, x);
     const activeSet = new Set(snap.active.map((r) => r.symbol));
     const hiddenBy = new Map(snap.hidden.map((r) => [r.symbol, r]));
-    const changes = { opened: [], updated: [], closed: [] };
+    const changes = { opened: [], updated: [], closed: [], held: [] };
 
     for (const r of snap.active) {
       const x = open.get(r.symbol);
       if (x) {
         x.lastSeenAt = at; x.lastSeenT = snap.T; x.seenCount = (x.seenCount || 1) + 1;
+        delete x.noData; // данные снова годные
         if (x.blocksSeen && x.blocksSeen.indexOf(snap.T) < 0) x.blocksSeen = x.blocksSeen.concat([snap.T]);
         changes.updated.push(x.id);
         continue;
@@ -472,6 +491,13 @@
     for (const [sym, x] of open) {
       if (activeSet.has(sym)) continue;
       const h = hiddenBy.get(sym);
+      const fail = dataFailure(h, sym, snap);
+      if (fail) {
+        const nd = x.noData;
+        x.noData = { since: nd ? nd.since : at, lastAt: at, reason: fail, count: (nd ? nd.count : 0) + 1 };
+        changes.held.push(x.id);
+        continue;
+      }
       x.state = 'closed'; x.closedAt = at; x.closedT = snap.T;
       x.closeReason = h ? h.status : 'missing';
       changes.closed.push(x.id);
@@ -537,6 +563,7 @@
       checked: snap.checked, detailed: snap.detailed, btcOk: !!snap.btcOk,
       requests: snap.requests == null ? null : snap.requests, weight: snap.weight == null ? null : snap.weight,
       sourceErrors: q.sourceErrors || [],
+      unlisted: snap.unlisted || [],
       active: snap.active.map((r) => r.symbol),
       cols: SLICE_COLS, rows, pre, noTicker,
     };
@@ -551,7 +578,7 @@
   const api = {
     SLICE_VERSION, SLICE_COLS, sliceRecord, sliceErrorRecord,
     R, dec, add, sub, mul, div, cmp, toNum, fixed, median,
-    JOURNAL_VERSION, PENDING_F1R1, emptyJournal, ideaMetrics, journalApply, journalRestore,
+    JOURNAL_VERSION, PENDING_F1R1, emptyJournal, ideaMetrics, dataFailure, journalApply, journalRestore,
     DEFAULT_CFG, REASONS, reasonText, fromFixture, evaluate, defaultCompare, sortActive, screen,
     MIN, boundary, mergeKlines, missingMinutes, minuteProblems, closes61, aggregate, quoteAge, caseFromMinutes, sliceStale, returns, pearson, btcCorr,
     fmtNum, fmtR, fmtInt, fmtShort, kyiv, kyivDay,

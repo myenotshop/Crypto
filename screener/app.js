@@ -127,6 +127,8 @@
           'Видна последний раз ' + kyivFull(x.lastSeenAt) + ' (блок ' + blockLabel(x.lastSeenT) + ') · появлений: ' + x.seenCount +
           ', блоков: ' + (x.blocksSeen ? x.blocksSeen.length : 1) +
           (open ? '' : ' · закрыта ' + kyivFull(x.closedAt) + ', причина: ' + x.closeReason + ' — ' + (REASON_RU[x.closeReason] || x.closeReason)) }),
+        x.noData ? el('div', { class: 'st', text: (open ? 'Нет годных данных с ' : 'Перед закрытием не было годных данных с ') + kyivFull(x.noData.since) +
+          (open ? '' : ' по ' + kyivFull(x.noData.lastAt)) + ' (расчётов: ' + x.noData.count + '): ' + (REASON_RU[x.noData.reason] || x.noData.reason) + (open ? '. Идея ждёт.' : '.') }) : '',
         el('div', { class: 'st', text: 'Правила ' + (x.rulesVersion || '—') + ' · ' + (x.source || '—') + ' · id ' + x.id }),
         el('div', { class: 'st pend', text: 'Сетап, точка реакции, отмена, срок: ждёт F1/R1' }));
     }));

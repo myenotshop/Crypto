@@ -79,9 +79,13 @@
       if (!this.info || this.now() - this.infoAt > 3600e3) {
         const { data } = await this.get('/fapi/v1/exchangeInfo', {}, 1);
         if (!data || !Array.isArray(data.symbols)) throw new Error('Неполный справочник exchangeInfo');
-        this.info = data.symbols
+        const info = data.symbols
           .filter((s) => s.contractType === 'PERPETUAL' && s.quoteAsset === 'USDT' && s.status === 'TRADING')
           .map((s) => s.symbol).sort();
+        // пустой или оборванный справочник не запоминаем (кеш живёт час): BTCUSDT в нём есть всегда
+        if (info.indexOf(this.btc) < 0) throw new Error('Пустой или неполный справочник exchangeInfo: нет ' + this.btc);
+        this.info = info;
+        this.listed = new Set(data.symbols.map((s) => s.symbol)); // все контракты, в том числе снятые с торгов
         this.infoAt = this.now();
       }
       return this.info;
@@ -91,6 +95,8 @@
     async ensureMinutes(sym, T, qs) {
       let c = this.minutes.get(sym);
       if (!c) { c = new Map(); this.minutes.set(sym, c); }
+      // ошибочная минута не должна жить в кеше до конца окна: запрашиваем её заново
+      for (const [t, k] of c) if (SCR.minuteProblems(k).length) c.delete(t);
       const miss = SCR.missingMinutes(c, T, this.cfg.blockMin, this.cfg.baseBlocks);
       if (!miss.length) { if (qs) qs.cached++; return 0; }
       const { data } = await this.get('/fapi/v1/klines', { symbol: sym, interval: '1m', startTime: miss[0], endTime: T - 1, limit: 99 }, 1);
@@ -144,10 +150,11 @@
         const vol = new Map(t24.map((x) => [x.symbol, x.quoteVolume]));
         const T = SCR.boundary(this.serverNow(), this.cfg.blockMin);
         const min24 = SCR.dec(this.cfg.min24);
+        if (!syms.some((s) => SCR.dec(vol.get(s)))) throw new Error('Пустой или негодный ответ ticker/24hr: нет оборота ни по одной паре');
         const pre = [], cand = [];
         for (const s of syms) {
           const v = SCR.dec(vol.get(s));
-          if (!v) pre.push({ symbol: s, status: 'no_ticker', m: {}, problems: ['нет суточного оборота'], corr: null });
+          if (!v || v.p < 0n) pre.push({ symbol: s, status: 'no_ticker', m: {}, problems: ['нет суточного оборота'], corr: null });
           else if (SCR.cmp(v, min24) < 0) pre.push({ symbol: s, status: 'low_24h', m: { turnover24: v }, problems: [], corr: null, prefilter: true });
           else cand.push(s);
         }
@@ -177,6 +184,17 @@
           }, this.cfg);
         });
         const res = SCR.screen(cases, this.cfg);
+        // ни по одной паре нет годных данных — это сбой источника, а не «ноль совпадений»
+        if (res.all.length && res.all.every((r) => SCR.dataFailure(r, r.symbol, {}))) {
+          throw new Error('Нет годных свечей или котировок ни по одной паре из ' + res.all.length);
+        }
+        // пары нет в справочнике, но котировка по ней свежая — справочник неполный, а не снятие с торгов
+        const maxAge = SCR.dec(this.cfg.maxQuoteAgeS);
+        const unlisted = book.filter((b) => {
+          if (!b || !/USDT$/.test(b.symbol) || this.listed.has(b.symbol)) return false;
+          const a = SCR.quoteAge(b.time, evalServerNow).ageS;
+          return !!a && SCR.cmp(a, maxAge) <= 0;
+        }).map((b) => b.symbol).sort();
         const hidden = res.hidden.concat(pre);
         const noData = hidden.filter((r) => r.status === 'gap' || r.status === 'invalid' || r.status === 'no_ticker').length;
         this.trim(T);
@@ -187,7 +205,7 @@
         this.snapshot = {
           mode: 'live', source: 'Binance USDⓈ-M · бессрочные USDT · TRADING', T, asOf: this.serverNow(), evalAt: evalServerNow,
           checked: syms.length, detailed: cand.length, noData,
-          active: res.active, hidden, weight: this.weightLastMinute() - w0, requests: this.requests - r0,
+          active: res.active, hidden, unlisted, weight: this.weightLastMinute() - w0, requests: this.requests - r0,
           btcOk: !!btcCloses, cfg: this.cfg,
           quality: Object.assign({}, qs, {
             prevT, newness, boundaryOk: SCR.boundary(evalServerNow, this.cfg.blockMin) === T,
@@ -253,7 +271,7 @@
       const j = this.load();
       if (this.error && /не читается|неизвестная версия/.test(this.error)) {
         // испорченную запись не перезаписываем молча: журнал не меняется, пока пользователь не решит
-        const res = { journal: j, changes: { opened: [], updated: [], closed: [] }, skipped: this.error };
+        const res = { journal: j, changes: { opened: [], updated: [], closed: [], held: [] }, skipped: this.error };
         this.lastSkip = { at: Date.now(), why: this.error };
         return res;
       }
@@ -266,7 +284,7 @@
     exportObject() {
       return {
         format: SCR.JOURNAL_VERSION, exported: new Date().toISOString(),
-        identityRule: 'гипотеза 0.1: см. scr-core.js (journalApply) и отчёт SCR-002',
+        identityRule: 'гипотеза 0.1 с правкой 22.12.2026 (нет данных — не закрытие): см. scr-core.js (journalApply) и отчёт SCR-002',
         timeNote: 'detectedAt, lastSeenAt, closedAt, T — время сервера Binance в мс (UTC); показ на экране — Киев',
         journal: this.load(),
       };
