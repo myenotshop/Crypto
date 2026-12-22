@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 url=Path(sys.argv[1]).resolve().as_uri()
 condition='ok'
 clock=1748736003000
-symbols=['BTCUSDT','ETHUSDT','SOLUSDT']
+symbols=['BTCUSDT','ETHUSDT','SOLUSDT','币USDT']
 errors=[]
 def mock(route):
     u=urlparse(route.request.url)
@@ -16,7 +16,7 @@ def mock(route):
     elif u.path.endswith('exchangeInfo'):
         data=dict(symbols=[dict(symbol=s,contractType='PERPETUAL',quoteAsset='USDT',status='TRADING') for s in symbols])
     elif u.path.endswith('24hr'):
-        data=[dict(symbol=s,lastPrice='100',highPrice='103',lowPrice='98',quoteVolume='100000000',closeTime=clock-(211000 if condition=="old" and s=="BTCUSDT" else 0),priceChangePercent='2') for s in symbols if condition!="gone" or s!="BTCUSDT"]
+        data=[dict(symbol=s,lastPrice='100',highPrice='103',lowPrice='98',quoteVolume='500000' if s=='币USDT' else '100000000',closeTime=clock-(211000 if (condition=="old" and s=="BTCUSDT") or s=='币USDT' else 0),priceChangePercent='2') for s in symbols if condition!="gone" or s!="BTCUSDT"]
         if condition=='empty':data=[]
     elif u.path.endswith('bookTicker'):
         data=[dict(symbol=s,bidPrice='99.99',askPrice='100.01',time=clock) for s in symbols if not(s=='ETHUSDT' and condition=='missing')]
@@ -33,7 +33,7 @@ def mock(route):
 with sync_playwright() as pw,TemporaryDirectory() as tmp:
     b=pw.chromium.launch(executable_path=os.getenv('CHROMIUM') or None,headless=True,args=['--no-sandbox'])
     def page():
-        pg=b.new_page(viewport={'width':1440,'height':900})
+        pg=b.new_context(viewport={'width':1440,'height':900}).new_page()
         pg.on('pageerror',lambda e:errors.append(str(e)))
         pg.set_default_timeout(4000)
         pg.add_init_script(f"Date.now=()=>Number(sessionStorage.now)||{clock}")
@@ -62,7 +62,7 @@ with sync_playwright() as pw,TemporaryDirectory() as tmp:
     p.click('#coins')
     condition='old'
     p.click('#refreshBtn');p.wait_for_selector('#status.ok')
-    assert p.is_visible('.aged') and '3 мин' in p.inner_text('#detail')
+    assert p.locator('.aged').count()==2 and '3 мин' in p.inner_text('#detail')
     condition='gone'
     p.click('#refreshBtn');p.wait_for_selector('#status.fail')
     assert 'BTC' in p.inner_text('#pair') and 'Нет данных по BTC' in p.inner_text('#message')
@@ -78,9 +78,32 @@ with sync_playwright() as pw,TemporaryDirectory() as tmp:
     def stored(pg):
         return pg.evaluate("JSON.parse(localStorage.getItem('sm.workspace.journal.1'))")
     scan('ok')
+    assert all(v in p.inner_text('#scanStatus') for v in ['всего пар 4','по минутам 3','без данных 0','совпадений 1'])
+    p.click('#coins');p.click('[data-symbol="币USDT"]');p.wait_for_selector('#status.ok')
+    assert 'Оборот 24 ч ниже' in p.inner_text('#detail') and '3 мин' in p.inner_text('#detail')
+    p.click('[data-symbol="BTCUSDT"]');p.wait_for_selector('#status.ok');p.click('#journal')
     first=stored(p)['ideas'][0]
     assert first['symbol']=='ETHUSDT' and first['seenCount']==1
-    scan('ok');second=stored(p)
+    # Two simultaneous tabs share an origin. Force lock contention for a newer sample.
+    another=p.context.new_page()
+    another.route('https://fapi.binance.com/**',mock)
+    another.add_init_script(f"Date.now=()=>{clock}")
+    another.goto(url)
+    another.wait_for_selector('#status.ok')
+    another.click('#journal')
+    assert stored(another)==stored(p)
+    another.evaluate("() => {navigator.locks.request('sm.workspace.journal.1',()=>new Promise(r=>window.unlock=r))}")
+    another.wait_for_function('!!window.unlock')
+    clock+=30000
+    p.evaluate('(t)=>sessionStorage.now=t',clock)
+    p.click('#scan')
+    p.wait_for_function("() => navigator.locks.query().then(x=>x.pending.length>0)")
+    assert stored(p)['ideas'][0]['seenCount']==1
+    another.evaluate('window.unlock()')
+    p.wait_for_selector('#scan:enabled')
+    assert stored(another)==stored(p)
+    another.close()
+    second=stored(p)
     assert len(second['ideas'])==1 and second['ideas'][0]['seenCount']==2 and second['ideas'][0]['id']==first['id']
     scan('empty')
     assert stored(p)==second and p.is_visible('#scanStatus.fail')
@@ -103,6 +126,14 @@ with sync_playwright() as pw,TemporaryDirectory() as tmp:
     p.set_input_files('#file',file);p.wait_for_selector('#notice:visible')
     assert 'Перезапись отменена' in p.inner_text('#notice') and stored(p)==snapshot
     fresh=page();market(fresh)
+    bad=json.loads(file.read_text())
+    bad['journal']['ideas'][0]['symbol']='<bad>'
+    malformed=Path(tmp)/'invalid.json'
+    malformed.write_text(json.dumps(bad))
+    fresh.set_input_files('#file',malformed)
+    fresh.wait_for_selector('#notice:visible')
+    assert stored(fresh) is None
+
     fresh.set_input_files('#file',file);fresh.wait_for_selector('.event')
     assert stored(fresh)==snapshot
     fresh.set_viewport_size({'width':390,'height':844})
@@ -114,6 +145,18 @@ with sync_playwright() as pw,TemporaryDirectory() as tmp:
     fresh.reload();fresh.wait_for_selector('#status.ok');fresh.click('#showList');fresh.click('#journal')
     assert fresh.is_disabled('#scan') and fresh.is_disabled('#restore')
     assert fresh.evaluate("localStorage.getItem('sm.workspace.journal.1')")=='invalid'
+    # No local storage write is permitted upon a damaged read or a simulated quota error.
+    no_space=page();market(no_space)
+    no_space.evaluate('''() => {
+      const write = Storage.prototype.setItem;
+      Storage.prototype.setItem = function(k,v){
+        if(k==='sm.workspace.journal.1')throw new DOMException('no quota','QuotaExceededError');
+        return write.call(this,k,v)
+      }
+    }''')
+    no_space.click('#scan')
+    no_space.wait_for_selector('#scanStatus.fail')
+    assert stored(no_space) is None and 'Не удалось записать' in no_space.inner_text('#scanStatus')
     assert not errors,errors
     print('Journal continuity, export, new profile recovery, conflicts, malformed storage and mobile OK')
     b.close()

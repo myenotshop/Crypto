@@ -4,7 +4,7 @@ function setupActivity(ui){
   const KEY='sm.workspace.journal.1';
   const stamp=t=>new Date(t).toISOString().slice(0,16).replace('T',' ');
   const fmt=n=>Number(n).toLocaleString('ru-RU',{maximumFractionDigits:2});
-  const safe=s=>typeof s==='string' && /^[A-Z0-9]{1,28}USDT$/.test(s);
+  const safe=s=>typeof s==='string' && /^[A-Z0-9\p{Script=Han}]{1,28}USDT$/u.test(s);
   let visible=false, openOnly=false, mode, token=0, pending=false, selected='',error='',note='';
   let last=null, lastTime=0, abort, status='', failure=false, activeJournal;
   function archiveEvents(){
@@ -70,7 +70,7 @@ function setupActivity(ui){
     const text=mode==='archive'
       ?'31 мая 2025 · UTC · 5м. Оборот от 100 тыс. USDT и от 2× медианы за час, размах от 1%. Без спреда и фильтра за сутки. Выбери свечу для разбора.'
       :pending?status:failure?'Обновление не удалось. '+status+' Журнал не обновлён.':
-       last?(old?'Устарело · ':'')+stamp(last.evalAt)+' UTC · проверено '+last.checked+' · без данных '+last.noData+' · совпадений '+last.active.length:
+       last?(old?'Устарело · ':'')+stamp(last.evalAt)+' UTC · всего пар '+last.checked+' · проверено по минутам '+last.detailed+' · без данных '+last.noData+' · совпадений '+last.active.length:
        'Нажми «Сканировать» для проверки 5м. Записи ниже показывают прошлые наблюдения. Автоматическое обновление отключено.';
     $('scanStatus').textContent=text;
     $('scanStatus').classList.toggle('fail',mode==='market'&&(failure||!!old||!navigator.onLine));
@@ -147,10 +147,10 @@ function setupActivity(ui){
         if(!Array.isArray(res.data))throw Error('Нет суточных данных.');
         this.allTickers=res.data;
         this.tickers=res.data.filter(t=>safe(t?.symbol)&&Number.isFinite(t.closeTime)&&
-          Math.abs(this.serverNow()-t.closeTime)<120000&&+t.quoteVolume>0&&+t.lowPrice>0&&
+          t.closeTime>0&&t.closeTime<=this.serverNow()+120000&&+t.quoteVolume>0&&+t.lowPrice>0&&
           +t.highPrice>=+t.lastPrice&&+t.lastPrice>=+t.lowPrice&&Number.isFinite(+t.priceChangePercent));
         const names=new Set(this.tickers.map(t=>t.symbol));
-        if(!names.has('BTCUSDT')||names.size!==this.tickers.length)throw Error('Неполные или повторные суточные данные.');
+        if(!names.has('BTCUSDT')||names.size!==this.tickers.length||!this.tickers.some(t=>Math.abs(this.serverNow()-t.closeTime)<120000))throw Error('Неполные или повторные суточные данные.');
         res.data=this.tickers;
       }
       if(path.endsWith('/klines')&&Array.isArray(res.data)){

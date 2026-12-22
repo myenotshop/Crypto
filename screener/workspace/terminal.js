@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id);
   const duration = {'5m':300000,'15m':900000,'1h':3600000,'4h':14400000};
   const key = 'sm.workspace.1';
-  const valid = s => typeof s === 'string' && /^[A-Z0-9]{1,28}USDT$/.test(s);
+  const valid = s => typeof s === 'string' && /^[A-Z0-9\p{Script=Han}]{1,28}USDT$/u.test(s);
   const short = s => s.slice(0,-4);
   const stamp = ms => new Date(ms).toISOString().slice(0,16).replace('T',' ');
   const num = n => n.toLocaleString('en-US',{maximumFractionDigits:8}).replaceAll(',',' ');
@@ -147,7 +147,7 @@
   async function series(signal){
     const step=duration[tf], end=Math.floor((cutoff||time)/step)*step;
     if(mode==='archive') return check(historyData[symbol][tf].filter(r=>r[0]<end).map(([t,o,h,l,c,v])=>({t,o,h,l,c,v})),step,end);
-    const data=await get('klines?symbol='+symbol+'&interval='+tf+'&limit=360&endTime='+(end-1),signal);
+    const data=await get('klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf+'&limit=360&endTime='+(end-1),signal);
     return check(data.map(r=>{
       if(r[6]!==r[0]+step-1||r[6]>=end||[1,2,3,4,7].some(i=>r[i]==null||r[i]===''))throw Error('Некорректная свеча');
       return {t:r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4],v:+r[7]};
