@@ -38,7 +38,9 @@ const Workspace = (() => {
        !Number.isSafeInteger(j.seq)||j.seq<j.ideas.length||
        (j.lastApplied!==null&&(!object(j.lastApplied)||!ts(j.lastApplied.T)||!ts(j.lastApplied.asOf)||
          j.lastApplied.T!==SCR.boundary(j.lastApplied.asOf,5)))||(j.ideas.length&&!j.lastApplied))bad();
-    const ids=new Set(),opened=new Set();
+    const ids=new Set(),opened=new Set(),lastEnd=new Map();
+    let lastStart=0;
+    const cfg=SCR.DEFAULT_CFG;
     for(const x of j.ideas){
       if(!object(x)||!validSymbol(x.symbol)||typeof x.id!=='string'||!x.id||ids.has(x.id)||
         !ts(x.detectedAt)||!ts(x.lastSeenAt)||x.lastSeenAt<x.detectedAt||x.lastSeenAt>j.lastApplied.asOf||
@@ -47,29 +49,42 @@ const Workspace = (() => {
         !Number.isSafeInteger(x.seenCount)||x.seenCount<1||!Array.isArray(x.blocksSeen)||
         x.blocksSeen.length>x.seenCount||x.blocksSeen[0]!==x.T||x.blocksSeen.at(-1)!==x.lastSeenT||
         !x.blocksSeen.every((t,i,a)=>ts(t)&&t%block===0&&(!i||t>a[i-1])))bad();
+      if(x.detectedAt<lastStart||x.detectedAt<(lastEnd.get(x.symbol)??0)||
+         !x.id.startsWith(x.symbol+'-'+x.detectedAt+'-')||
+         (x.seenCount===1)!==(x.detectedAt===x.lastSeenAt)||
+         typeof x.rulesVersion!=='string'||!x.rulesVersion)bad();
+      lastStart=x.detectedAt;
+      lastEnd.set(x.symbol,x.closedAt??Infinity);
       const m=x.metrics;
       if(['ratio','q5','range','spread','median','turnover24','quoteAgeS','close'].some(
         f=>!decimal(m[f])||Number(m[f])<0)||+m.median<=0||+m.close<=0||
         Math.abs(m.q5/m.median-m.ratio)>1e-7*Math.max(1,+m.ratio)||
         !decimal(m.change)||+m.change<=-100||+m.spread>200||
         (m.btcCorr!=null&&(!Number.isFinite(m.btcCorr)||Math.abs(m.btcCorr)>1.0000001)))bad();
+      if(x.rulesVersion===cfg.version&&(+m.turnover24<+cfg.min24||+m.q5<+cfg.min5||
+        +m.range<+cfg.minRange||+m.ratio<+cfg.minRatio||+m.spread>+cfg.maxSpread||
+        +m.quoteAgeS>+cfg.maxQuoteAgeS))bad();
       if(x.state==='open'){
         if(opened.has(x.symbol)||x.closedAt!=null||x.closedT!=null||x.closeReason!=null)bad();
         opened.add(x.symbol);
       }else if(!ts(x.closedAt)||x.closedAt<x.lastSeenAt||x.closedAt>j.lastApplied.asOf||
         x.closedT!==SCR.boundary(x.closedAt,5)||typeof x.closeReason!=='string'||!x.closeReason)bad();
+      if(x.closeReason==='interrupted'&&x.closedT-x.lastSeenT<=block)bad();
       const nd=x.noData;
-      if(nd&&(!ts(nd.since)||!ts(nd.lastAt)||nd.since<x.lastSeenAt||nd.since>nd.lastAt||
+      if(nd!=null&&(!object(nd)||!ts(nd.since)||!ts(nd.lastAt)||nd.since<x.lastSeenAt||nd.since>nd.lastAt||
           nd.lastAt>(x.closedAt??j.lastApplied.asOf)||!Number.isSafeInteger(nd.count)||nd.count<1))bad();
       if(x.frame!==undefined){
         if(!object(x.frame)||x.frame.end!==x.T||x.frame.symbol!==x.symbol)bad();
         validateBars(x.frame.asset);
-        if(x.frame.btc!==null)validateBars(x.frame.btc);
+        if(x.frame.btc!==null){
+          if(x.symbol==='BTCUSDT')bad();
+          validateBars(x.frame.btc);
+        }
         const five=bars(x.frame.asset,x.T,'5m'),last=five.at(-1);
         const volumes=five.slice(0,-1).map(r=>r.v).sort((a,b)=>a-b);
         const same=(a,b)=>Math.abs(a-b)<=1e-8*Math.max(1,Math.abs(b));
         if(!same(last.c,m.close)||!same(last.v,m.q5)||!same(100*(last.h-last.l)/last.o,m.range)||
-           !same((volumes[5]+volumes[6])/2,m.median))bad();
+           !same(100*(last.c/last.o-1),m.change)||!same((volumes[5]+volumes[6])/2,m.median))bad();
       }
       ids.add(x.id);
     }

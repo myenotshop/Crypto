@@ -167,12 +167,18 @@ with sync_playwright() as pw,TemporaryDirectory() as tmp:
     no_space.wait_for_selector('#scanStatus.fail')
     assert stored(no_space) is None and 'Не удалось записать' in no_space.inner_text('#scanStatus')
     assert json.loads(file.read_text())['settings']['stars']==['BTCUSDT']
-    for code in ('negative','future','bars','timeframe'):
+    for code in ('negative','future','bars','timeframe','threshold','change','overlap'):
         bad=json.loads(file.read_text())
         x=bad['journal']['ideas'][0]
         if code=='negative': x['metrics']['q5']=-100
         if code=='future': x['blocksSeen']=[x['T']+86400000]
         if code=='bars': x['frame']['asset'][-1][3]=105
+        if code=='threshold': x['metrics']['spread']='0.5'
+        if code=='change': x['metrics']['change']='1.75'
+        if code=='overlap':
+            duplicate=dict(x,id=x['id']+'2')
+            bad['journal']['ideas'].append(duplicate)
+            bad['journal']['seq']+=1
         if code=='timeframe': bad['settings']['tf']=['5m']
         malformed.write_text(json.dumps(bad))
         pg=page();market(pg)
