@@ -147,6 +147,49 @@ def detail_test():
     assert match(flat,a,s,set(range(s))) is None
     print('Minute path, missing data and control tie checks passed')
 
+
+
+def enumerate_zones(rows,atr,d):
+    """Offline audit only. Enumerate pivot pairs then apply precedence at confirmations.
+    Unlike the live scanner this assigns a validity interval to every pivot by
+    looking for its first breach across the entire allowed historical window.
+    Future endpoints are used only for interval membership and comparison.
+    """
+    size=len(rows)
+    extremes=[max(d*r[2 if d==1 else 3] for r in rows[k:k+3]) for k in range(0,size-2,3)]
+    pivots=[3*j for j in range(2,len(extremes)-2)
+            if all(extremes[j]>extremes[j+i] for i in (-2,-1,1,2))]
+    borders={}
+    for p in pivots:
+        a=atr[p+8]
+        if not a: continue
+        center=extremes[p//3]
+        lo,hi=center-a/5,center+a/5
+        beyond=next((k for k in range(p,min(p+585,size)) if d*rows[k][4]>hi),size)
+        borders[p]=(lo,hi,beyond)
+    pairs={q: [p for p,(lo,hi,end) in borders.items()
+               if 12<=q-p<=288 and lo<=extremes[q//3]<=hi and end>q+8] for q in pivots}
+    used=set()
+    intervals=[]
+    signals=[]
+    for q in pivots:
+        t=q+8
+        alive=[(l,h) for l,h,end in intervals if t<end]
+        if any(l<=extremes[q//3]<=h for l,h in alive):
+            used.add(q)
+            continue
+        eligible=[p for p in pairs[q] if p not in used]
+        used.update(eligible)
+        for p in eligible:
+            l,h,end=borders[p]
+            if any(l<=y and h>=x for x,y in alive): continue
+            used.add(q)
+            intervals.append((l,h,min(t+288,end)))
+            if end<=t+288 and end<size: signals.append((end,p,q))
+            break
+    return sorted(signals)
+
+
 if __name__=='__main__':
     self_test()
     detail_test()
