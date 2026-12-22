@@ -1,0 +1,25 @@
+{
+ "schema": "hq.tape-oi.v1",
+ "day": "2025-05-18",
+ "market": "Binance USDS-M",
+ "publishedAt": null,
+ "sources": {
+  "ETHUSDT-aggTrades-2025-05-18.zip": "68f06aa26bddc43728a25809b824551e6625b1908fb0646917ef32b4af9cdbd0",
+  "ETHUSDT-metrics-2025-05-18.zip": "ca66dacb8db6f72ce4e05da3e1b84f32b50edf8b7ef22240fb362c46933aee1e",
+  "BTCUSDT-metrics-2025-05-18.zip": "d0bd13c1c27ce5c985e564140268bdd92896fb7a13614e8725fcd5c5975faa12"
+ },
+ "files": {
+  "eth-tape-1m.csv": {
+   "rows": 1440,
+   "sha256": "5162debda1f2067e90f720e56d63bf1b52c29044b1fbb9b51dc33c4fede1efd9"
+  },
+  "eth-oi-5m.csv": {
+   "rows": 288,
+   "sha256": "af30565c0e8cc11e2d1e38a07be74245bf4fb1cf18a2db12c5fbbf15fd1ac545"
+  },
+  "btc-oi-5m.csv": {
+   "rows": 288,
+   "sha256": "f995694e5498d5666a5c18f11e697d9ec71ecb3af3e0fa91ccd77fdeb4675416"
+  }
+ }
+}
