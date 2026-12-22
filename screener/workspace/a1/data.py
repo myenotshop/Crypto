@@ -25,14 +25,17 @@ def read(base,coin,month,minutes,manifest):
             o,h,l,c,v=[D(row[k]) for k in ('open','high','low','close','quote_volume')]
             if not all(x.is_finite() for x in (o,h,l,c,v)) or not (0<l<=min(o,c)<=max(o,c)<=h and v>=0):
                 raise ValueError(f'{path.name}: invalid OHLCV at {t}')
-            rows.append((t,o,h,l,c,v))
+            qty,buy=D(row['volume']),D(row['taker_buy_quote_volume'])
+            if not(0<=buy<=v and qty.is_finite() and qty>=0 and (qty==0)==(v==0)):
+                raise ValueError(f'{path.name}: bad flow at {t}')
+            rows.append((t,o,h,l,c,v,qty,buy))
     if len(rows)*step!=month_start(month+1)-start:
         raise ValueError(f'{path.name}: incomplete month')
     manifest.append([path.name,digest,len(rows)])
     return rows
 
 def pack(g):
-    return (g[0][0],g[0][1],max(r[2] for r in g),min(r[3] for r in g),g[-1][4],sum(r[5] for r in g))
+    return (g[0][0],g[0][1],max(r[2] for r in g),min(r[3] for r in g),g[-1][4],*(sum(r[j] for r in g) for j in (5,6,7)))
 
 def data(folder,report=None):
     out={}; manifest=[]
@@ -42,11 +45,11 @@ def data(folder,report=None):
             rows=read(folder,coin,month,1,manifest)
             for i,r in enumerate(read(folder,coin,month,5,manifest)):
                 m=pack(rows[i*5:i*5+5])
-                if m[:5]!=r[:5] or abs(m[5]-r[5])>D('0.005'):
+                if m[:5]!=r[:5] or m[5:]!=r[5:]:
                     raise ValueError(f'{coin}: M1 vs M5 at {r[0]}')
             for i in range(0,len(rows),15):
-                t,*prices,v=pack(rows[i:i+15])
-                series.append([t,*map(float,prices),float(round(v,2))])
+                t,*values=pack(rows[i:i+15])
+                series.append([t,*map(float,values)])
     if report:
         Path(report).write_text(json.dumps(manifest,indent=1)+'\n',encoding='utf8')
     return json.dumps(out,separators=(',',':'),allow_nan=False)

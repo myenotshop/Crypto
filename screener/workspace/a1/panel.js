@@ -4,7 +4,7 @@
   const stamp=t=>Workspace.stamp(t).slice(5).replace(/^(\d\d)-(\d\d)/,'$2.$1');
   const px=n=>Math.abs(n).toLocaleString('ru-RU',{maximumFractionDigits:precision[x.coin]});
   const band=z=>[z.near,z.far].map(Math.abs).sort((a,b)=>a-b).map(px).join(' – ');
-  const choices=$('aCases'),filter=$('aFilter'),all=[],matrix={};
+  const choices=$('aCases'),filter=$('aFilter'),all=[],matrix={},flow={};
   const precision={BTC:1,ETH:2,SOL:3,XRP:4,DOGE:5,LINK:3},coinFilter=$('aCoin');
   let tf,index,steps,x,chart,shown=[],last;
   const names={sweep:'Нет свипа',jump:'Перескок H4',pivot:'Нет опоры',level:'Нет уровня CHoCH',broken4:'Слом зоны H4',broken1:'Слом свипа',
@@ -36,7 +36,9 @@
     return s;
   }
   function buildList(){
-    for(const [coin,rows] of Object.entries(raw)){
+    for(const [coin,source] of Object.entries(raw)){
+      flow[coin]=Flow.index(source);
+      const rows=source.map(r=>r.slice(0,6));
       matrix[coin]=A1.series(rows);
       coinFilter.add(new Option(coin,coin));
       for(const e of A1.detect(rows)){
@@ -72,6 +74,43 @@
     const r=bar||last;
     $('aTicker').textContent=r?stamp(r.t)+'   O '+px(r.o)+'   H '+px(r.h)+'   L '+px(r.l)+'   C '+px(r.c):'';
   }
+  const pct=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2,minimumFractionDigits:2,signDisplay:'exceptZero'});
+  const money=new Intl.NumberFormat('ru-RU',{notation:'compact',maximumFractionDigits:2});
+  function metric(id,value,fmt,signed=false){
+    const node=$(id);
+    node.textContent=value===null?'—':fmt(value);
+    node.title=value===null?'Нет данных':value.toLocaleString('ru-RU',{maximumFractionDigits:8});
+    node.className=signed&&value!==null?(value>0?'up':value<0?'down':''):'';
+  }
+  function context(step){
+    const T=step.t,pair=x.coin,comp=Flow.snapshot(flow[pair],flow.BTC,T);
+    $('aCut').textContent='Этап · '+stamp(T)+' '+Workspace.zone();
+    $('aAsset').textContent=pair;
+    $('aBenchmark').hidden=$('aVs').hidden=pair==='BTC';
+    metric('aVs',comp.spread,v=>pair+' − BTC  '+pct.format(v)+' п.п.',true);
+    for(const [prefix,sym,row] of [['a',pair,comp.coin],['aB','BTC',comp.btc]]){
+      metric(prefix+'Move',row.change,v=>pct.format(v)+'%',true);
+      metric(prefix+'Turn',row.turnover,v=>money.format(v));
+      metric(prefix+'Delta',row.delta,v=>(v>0?'+':'')+money.format(v),true);
+      metric(prefix+'Vwap',row.vwap,v=>v.toLocaleString('ru-RU',{maximumFractionDigits:precision[sym]}));
+    }
+    const record={schema:'hq.context.v1',mode:'archive',source:'Binance USD-M 2025-02..05 M1 checked M5',
+      rules:'A1@62717aa40f446a9c707b3ba023813eece909b5b7',symbol:pair+'USDT',benchmark:'BTCUSDT',
+      caseId:['A1',pair,x.side,x.zone.t].join('-'),stage:step.label,stageIndex:index,side:x.side,
+      zoneAt:x.zone.t,zone:[x.zone.near,x.zone.far].map(Math.abs),asOf:T,receivedAt:null,
+      hourStart:T-3600000,dayStart:Math.floor((T-1)/86400000)*86400000,barMs:900000,
+      chartClose:last.t+tf*60000,chartMinutes:tf,units:{change:'%',turnover:'USDT',delta:'USDT',vwap:'USDT',spread:'pp'},
+      ...comp,missing:[]};
+    for(const k of ['coin','btc'])for(const [key,v] of Object.entries(comp[k]))if(v===null)record.missing.push(k+'.'+key);
+    if(comp.spread===null)record.missing.push('spread');
+    $('aExport').onclick=()=>{
+      const link=document.createElement('a');
+      link.href=URL.createObjectURL(new Blob([JSON.stringify(record,null,2)],{type:'application/json'}));
+      link.download=record.caseId+'-'+T+'-'+record.stageIndex+'.json';
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),5000);
+    };
+  }
   function render(){
     const s=steps[index],end=s.t;
     $('aZone').textContent=Workspace.zone();
@@ -91,7 +130,7 @@
     for(const el of $('aTf').children)el.classList.toggle('on',+el.dataset.min===tf);
     const interval=tf*60000;
     const bars=matrix[x.coin][tf].filter(b=>b[0]+interval<=end).slice(-160).map(([t,o,h,l,c,v])=>({t,o,h,l,c,v}));
-    last=bars.at(-1);
+    last=bars.at(-1);context(s);
     $('aClock').textContent='Последнее закрытие · '+stamp(last.t+interval)+' '+Workspace.zone()+' · '+tf+'м';
     const lines=[];
     $('aLegend').replaceChildren();

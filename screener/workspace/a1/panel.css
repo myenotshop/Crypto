@@ -50,3 +50,26 @@
 #aCount{margin:0 16px 12px;font-size:12px;color:#b1bcd7;line-height:1.5}
 #aFilter{max-width:60%}
 @media(max-width:760px){#aCount{margin:2px 10px 7px;font-size:11px}}
+#aContext{flex:none;border-top:1px solid var(--stroke);background:#111522;padding:9px 17px 10px;font-size:13px;font-variant-numeric:tabular-nums}
+.ctxHead{display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap}
+#aCut{color:#d8d2ff;font-size:12px}
+#aExport{margin-left:auto;color:#c8bfff;background:#262242;height:26px;font-size:12px}
+#aExport:hover{background:#38315a}
+#aContext table{width:100%;border-collapse:collapse;text-align:right}
+#aContext th,#aContext td{padding:4px 0;white-space:nowrap}
+#aContext th:first-child{text-align:left}
+#aContext thead th,#aUnits{font-size:11px;font-weight:400;color:#a8b3cf}
+#aContext tbody tr{border-top:1px solid #252d42}
+#aUnits{margin-top:3px}
+@media(max-width:970px){
+ #aContext{padding:6px 9px;font-size:11px}
+ #aContext thead th,#aUnits,#aCut,#aExport{font-size:10px}
+ .ctxHead{gap:3px 8px}#aExport{height:23px;padding:0 6px}
+}
+@media(max-width:760px){
+ .aPane{height:max(470px,67dvh)}
+ #aVs{order:3;flex-basis:100%}
+}
+@media(min-width:761px) and (max-height:540px){
+ .aPane{overflow:auto}#aPlot{min-height:200px}
+}
