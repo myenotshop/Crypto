@@ -79,3 +79,14 @@
 #aLab #aTape{background:#23314e;color:#c4dafa;height:26px;font-size:12px}
 #fLab #fPrice{margin-left:6px}#fLab #fTime{margin:0 5px}
 #fLab #fLive.on{color:#ffacb7!important}
+
+#fHealth{height:26px;margin-left:auto;padding:0 9px;background:#282641;color:#d0c3ff;font-size:12px}
+#fStatus{width:min(510px,94vw);max-height:88dvh;background:#171d2d;color:#edf0fa;border:1px solid #3a4362;border-radius:15px;padding:0 20px 10px;font-size:14px}
+#fStatus::backdrop{background:#050710c4}
+#fStatus .fRow{position:sticky;top:0;padding:14px 0;background:#171d2d}
+#fChannel{color:#bba8ff}
+#fStatus dl{display:grid;grid-template-columns:1fr auto;gap:11px 8px;margin:14px 0;padding:13px 0;border-block:1px solid #30394c}
+#fStatus dt,#fStatus p{color:#b5c1d6;line-height:1.45;font-size:13px}
+#fStatus dd{text-align:right;margin:0;align-self:center}
+#fStatus #fReason{color:#d9ccff}
+@media(max-width:500px){#fStatus dl{grid-template-columns:1fr;gap:2px}#fStatus dd{text-align:left;margin-bottom:7px}#fStatus{padding-inline:15px}}

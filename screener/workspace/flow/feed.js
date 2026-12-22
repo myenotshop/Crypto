@@ -4,6 +4,24 @@ function startFlow(symbol,io,model=Tape){
   const state=model.session(symbol);
   let alive=true,socket,timer,pending,timeout,tapeError='',oiError='';
   let polling=false,restTimer,restAbort,restTimeout,watch,lastID=-1;
+  let clockTimer,clockAbort,clockTimeout,attempts=0;
+  async function sync(){
+    if(!alive||clockAbort)return;
+    const start=Date.now();let blocked=false;
+    clockAbort=new AbortController();
+    clockTimeout=setTimeout(()=>clockAbort?.abort(),8000);
+    try{
+      const res=await io.fetch('https://fapi.binance.com/fapi/v1/time',
+        {cache:'no-store',credentials:'omit',signal:clockAbort.signal});
+      if(!res.ok){blocked=[403,418,429,451].includes(res.status);return}
+      const stamp=await res.json();
+      if(alive)state.calibrate(stamp.serverTime,start,Date.now());
+    }catch(_){/* Raw timestamps stay visible even if the clock is unavailable. */}
+    finally{
+      clearTimeout(clockTimeout);clockAbort=null;
+      if(alive&&!blocked)clockTimer=setTimeout(sync,++attempts<3?15000:60000);
+    }
+  }
   async function batch(){
     if(!alive||restAbort)return;
     restAbort=new AbortController();
@@ -31,6 +49,7 @@ function startFlow(symbol,io,model=Tape){
   }
   function close(){
     alive=false;
+    clearTimeout(clockTimer);clearTimeout(clockTimeout);clockAbort?.abort();
     clearInterval(restTimer);clearTimeout(restTimeout);clearTimeout(watch);restAbort?.abort();
     clearInterval(timer);clearTimeout(timeout);
     if(pending)pending.abort();
@@ -57,14 +76,15 @@ function startFlow(symbol,io,model=Tape){
       const now=Date.now();
       try{
         const message=JSON.parse(e.data);
-        if(state.trade(message,now))lastID=message.a;
+        if(!state.trade(message,now))return;
+        lastID=message.a;tapeError='';
         clearTimeout(watch);watch=setTimeout(fallback,25000);
-      }catch(_){tapeError='Пропуск данных в ленте'}
+      }catch(_){state.reject(now);tapeError='Пропуск данных в ленте'}
     };
     socket.onerror=fallback;
     socket.onclose=fallback;
   }catch(_){fallback()}
-  sample();timer=setInterval(sample,15000);
+  sync();sample();timer=setInterval(sample,15000);
   return {close,frame(now=Date.now()){
     const view=state.frame(now);
     return {...view,tapeError,oiError,polling,complete:view.complete&&!tapeError&&!polling,stale:view.stale||!!tapeError,staleOI:view.staleOI||!!oiError};

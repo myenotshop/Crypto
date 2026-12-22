@@ -14,7 +14,7 @@ function mountFlow(archive){
   function quote(){
     if(!lastView)return;
     const v=lastView,bar=hover?v.bars.find(b=>b.t===hover):v.bars.at(-1),digits=priceDigits[v.symbol];
-    const point=hover?v.oi.filter(o=>(o.received??o.t)<=hover+(v.mode==='live'?999:59999)).at(-1):v.last;
+    const point=hover?v.oi.filter(o=>(o.received==null?o.t:o.received+(v.exchangeNow-v.time))<=hover+(v.mode==='live'?999:59999)).at(-1):v.last;
     put('Ohlc',(bar?clock(bar.t,v.mode==='live'?8:5):'Цена')+(bar?'  O '+fmt(bar.o,digits)+'  H '+fmt(bar.h,digits)+'  L '+fmt(bar.l,digits)+'  C '+fmt(bar.c,digits):''));
     put('BarDelta','Дельта · '+(feed?'1с':'1м')+(bar?'   '+compact(bar.d)+' USDT':''));
     put('BarOI','Открытый интерес'+(point?' · '+clock(point.t)+'   '+fmt(point.v,3):''));
@@ -46,7 +46,7 @@ function mountFlow(archive){
     }
     price.setData(v.bars.map(b=>({time:b.t/1000,open:b.o,high:b.h,low:b.l,close:b.c})));
     volume.setData(v.bars.map(b=>({time:b.t/1000,value:b.d,color:b.d>=0?'#24bc95cc':'#f05270d9'})));
-    oi.setData(v.oi.map(o=>({time:Math.floor((o.received??o.t)/1000),value:o.v})));
+    oi.setData(v.oi.map(o=>({time:Math.floor((o.received==null?o.t:o.received+(v.exchangeNow-v.time))/1000),value:o.v})));
     if(reset&&v.bars.length){
       const n=v.bars.length,limit=Math.max(38,Math.round($('Chart').clientWidth/8));
       ts.setVisibleLogicalRange({from:feed?n-90:Math.max(-2,n-limit),to:n+3});reset=false;
@@ -73,17 +73,43 @@ function mountFlow(archive){
     }
     $('Prints').replaceChildren(...out);
   }
+  function diagnostics(v){
+    const d=v.timing, c=d.clock;
+    const ms=x=>Number.isFinite(x)?fmt(x,0)+' мс':'—';
+    const ws=!v.polling&&d.reliable&&d.samples>0;
+    const suspect=ws&&(d.median<0||d.p95<0);
+    const delay=ws&&!suspect?ms(d.median):'—';
+    put('Health',(v.polling?'Резерв':!d.reliable?'Проверка часов':suspect?'Проверь часы':'Лента ≈ '+delay)+'　·　Связь ›');
+    put('Channel',v.polling?'Снимки REST':'WebSocket · '+v.symbol);
+    put('Latency',ws&&!suspect?'≈ '+delay+' / '+ms(d.p95):'—');
+    put('Precision',d.reliable?'±'+ms(Math.ceil(d.uncertainty)):'Нет точной оценки');
+    put('Clock',c?signed(c.offset,0)+' мс / '+ms(c.rtt):'Нет замера');
+    put('Raw',v.polling?'—':ms(d.raw50)+' / '+ms(d.raw95));
+    put('Sample',v.polling?'—':fmt(d.samples,0));
+    put('Issues',[v.gaps,v.skipped,v.invalid].join(' / '));
+    put('RecentIssue',v.lastIssue?clock(v.lastIssue,12)+' UTC':'Нет');
+    const age=t=>t==null||!d.reliable?'—':fmt((v.exchangeNow-t)/1000,1)+' с';
+    put('TradeAge',age(v.latest?.t));
+    put('OIAges',v.last&&d.reliable?fmt((v.last.received+c.offset-v.last.t)/1000,1)+' с / '+age(v.last.t):'—');
+    put('Reason',v.polling?'Резервные снимки не дают время события E. Задержка потока неизвестна.':
+      !d.reliable?'Пока нет надёжной сверки с биржей. Возраст на основном экране рассчитан по местным часам.':
+      suspect?'Оценка отрицательная. Проверь время устройства.':
+      v.stale?'Нет свежего события. Статистика отражает недавние сообщения.':
+      'Оценка от события на бирже до получения. Экран обновляется раз в секунду.');
+  }
   function render(){
     const at=linked?(linked.time-archive.start)/60000:+$('At').value,v=feed?feed.frame():Tape.archive(archive,$('Pair').value,at,span);
     lastView=v;
     const coin=v.symbol.slice(0,-4),amount=v.buy+v.sell;
-    const age=v.last?Math.round((v.time-v.last.t)/1000):null;
+    const age=v.last?Math.round(((v.exchangeNow??v.time)-v.last.t)/1000):null;
+    $('Health').hidden=!feed;
+    if(feed)diagnostics(v);
     const windowText=feed?'60с':span===60?'1ч':span+'м';
     put('Unit',coin);put('Time',!feed&&at===1440?'24:00':clock(v.time,feed?8:5));
     put('Price',fmt(v.price,priceDigits[v.symbol]));put('Date',feed?'Текущий рынок':'18 мая 2025');
     put('DeltaLabel','Δ USDT · '+windowText);put('Delta',compact(v.delta));tint('Delta',v.delta);
     $('Delta').title=signed(v.delta,5)+' USDT';
-    put('Count',fmt(v.count,0)+' агрег. · '+(v.complete?'окно целиком':'неполное окно'));
+    put('Count',fmt(v.count,0)+' агрег. · '+(v.complete?(feed?'без сбоев за 60 с':'окно целиком'):'неполное окно'));
     put('OiLabel','OI · '+coin);put('OI',v.last?fmt(v.last.v,3):'—');
     put('Stamp',v.last?'Метка '+clock(v.last.t):'Нет метки');
     put('ChangeLabel',feed?'Изм. OI · серия':'Изм. OI · '+windowText);put('Change',v.change==null?'—':signed(v.change,3)+'%');tint('Change',v.change);
@@ -99,12 +125,12 @@ function mountFlow(archive){
     $('Archive').classList.toggle('on',!feed);$('Live').classList.toggle('on',!!feed);
     put('Live',feed?'Остановить':'Подключить рынок');
     if(feed){
-      const errors=[v.tapeError||(!v.latest?'Ожидание сделок':v.stale?'Лента устарела':''),v.oiError||(!v.last?'Ожидание OI':v.staleOI?'OI устарел':''),v.gaps||v.skipped?'Есть разрывы ленты':''].filter(Boolean);
+      const errors=[v.tapeError||(!v.latest?'Ожидание сделок':v.stale?'Лента устарела':''),v.oiError||(!v.last?'Ожидание OI':v.staleOI?'OI устарел':''),v.disrupted?'Сбой за 60 с':''].filter(Boolean);
       put('Diff',v.latest?'Сделка '+clock(v.latest.t,12)+' · получена '+clock(v.latest.received,12):'Нет записей ленты');
       put('Quality',v.last?'OI получен '+clock(v.last.received,12):'Ожидание OI');
       put('Foot',v.polling?'Снимки ленты раз в 10 с · до 1 000 последних агрегатов. Возможны пропуски. OI каждые 15 с.':'Агрегаты Binance · обновление экрана раз в секунду. OI запрашивается каждые 15 секунд.');
-      put('Notice',errors.length?errors.join(' · ')+' · при сбое переподключи рынок':v.polling?'Резервный режим · снимки ленты, возможны пропуски · без заявок':'Текущие данные · Binance USDⓈ-M · только чтение · без заявок');
-      $('Notice').className=errors.length||v.polling?'fWarn':'';
+      put('Notice',errors.length?errors.join(' · '):v.polling?'Резервный режим · снимки ленты, возможны пропуски · без заявок':!v.timing.reliable?'Время по устройству · точность часов не подтверждена':'Текущие данные · Binance USDⓈ-M · только чтение · без заявок');
+      $('Notice').className=errors.length||v.polling||!v.timing.reliable?'fWarn':'';
       $('Age').className=v.staleOI?'fWarn':'';$('Count').className=v.stale||!v.complete?'fWarn':'';
       $('Price').className=v.stale?'fWarn':'';
     }else{
@@ -118,6 +144,7 @@ function mountFlow(archive){
     plot(v);tape(v);
   }
   function stop(){
+    if($('Status').open)$('Status').close();
     clearInterval(refresh);
     if(feed)feed.close();
     feed=null;reset=true;hover=null;
@@ -147,6 +174,8 @@ function mountFlow(archive){
     if(!lab.open)lab.showModal();
     active=true;render();
   };
+  $('Health').onclick=()=>$('Status').showModal();
+  $('Dismiss').onclick=()=>$('Status').close();
   $('Open').onclick=open;$('Exit').onclick=leave;lab.oncancel=e=>{e.preventDefault();leave()};
   $('Help').onclick=()=>$('Sheet').showModal();$('Close').onclick=()=>$('Sheet').close();
   $('Live').onclick=()=>feed?historyView():connect();$('Archive').onclick=historyView;
