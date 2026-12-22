@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Енот · Разбор пробоев M5</title>
+<style>
+:root{color-scheme:dark;--bg:#0d1019;--panel:#131826;--line:#293148;--dim:#abb6cc;--text:#edf1fc;--up:#33d4aa;--down:#ff7b92;--accent:#bcabff}
+*{box-sizing:border-box}body{background:var(--bg);color:var(--text);font:15px/1.5 "Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums;margin:0}
+main{max-width:1120px;margin:auto;padding:28px 24px 48px}h1{font-size:clamp(25px,4vw,35px);margin:6px 0;line-height:1.22;letter-spacing:-.7px}h2{font-size:19px;line-height:1.25;margin:0}p{margin:8px 0;color:var(--dim)}
+small,.k{color:var(--dim);font-size:13px}.tag{font-size:12px;color:var(--accent);letter-spacing:1.6px;font-weight:bold}.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:18px 0 14px}
+select,button{background:#1c2335;color:var(--text);font:inherit;font-size:14px;border-radius:8px;border:1px solid #38435d;padding:8px 12px;cursor:pointer;max-width:100%}button:hover,select:hover{border-color:var(--accent)}button:disabled{opacity:.4;cursor:default}button.on{background:#463d75;border-color:#9f89ff}button:focus-visible,select:focus-visible{outline:2px solid var(--accent)}
+.panel{border:1px solid var(--line);background:var(--panel);border-radius:15px;padding:18px;margin-top:14px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:2px 0 15px}.val{font-size:25px;font-weight:600}.up{color:var(--up)}.down{color:var(--down)}.accent{color:var(--accent)}
+table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap}th,td{text-align:right;padding:8px 9px;border-bottom:1px solid var(--line)}th{font-size:12px;font-weight:500;color:var(--dim)}th:first-child,td:first-child{text-align:left}td:first-child button{border:0;padding:3px 0;background:none;text-align:left}tr.picked{background:#292747}tr.picked button{color:#d3c6ff}tbody tr{cursor:pointer}tbody tr:hover{background:#222d43}.wrap{overflow:auto}.track{display:inline-block;width:100px;background:#333e53;margin-right:8px;border-radius:4px;text-align:left}.track i{display:block;height:5px;background:#ad99ff;border-radius:4px}.rule{color:var(--text);font-size:14px;margin:14px 0 0}.chart{background:#0e1220;border-radius:9px;margin:12px 0;overflow:hidden}.chart svg{display:block;width:100%}#fact{display:flex;flex-wrap:wrap;gap:6px 20px}.compact{display:flex;flex-wrap:wrap;align-items:center;gap:7px}summary{color:var(--accent);cursor:pointer;font-weight:600}details p{font-size:14px}#a1{font-size:14px}a{color:var(--accent)}
+@media(max-width:730px){main{padding:18px 10px}.panel{padding:12px}.grid{grid-template-columns:repeat(2,1fr);gap:8px}.grid div:last-child{grid-column:1/-1}.val{font-size:21px}.track{display:none}th,td{padding:8px 5px}td:first-child button,table,select,button{font-size:13px}select,button{padding:8px}body{font-size:14px}.optional{display:none}th:first-child,td:first-child{white-space:normal;min-width:70px}h2{font-size:17px}}
+</style></head><body><main>
+<div class="bar"><span class="tag">ЕНОТ &nbsp; / &nbsp; SMART MONEY &nbsp; · &nbsp; SCR-004</span><small>Binance USDⓈ-M &nbsp; · &nbsp; Архив 2025 &nbsp; · &nbsp; UTC</small></div>
+<h1>Какие пробои удерживают уровень?</h1>
+<p>Пробой часового диапазона по закрытию M5. Считаем возврат за 15 минут и отдельно результат входа за 30 минут.</p>
+<div class="controls">
+<select id="mode" aria-label="Момент сигнала"><option value="m">На пробое</option><option value="r">После ретеста</option></select>
+<select id="period" aria-label="Период"><option value="">Май и июнь</option><option value="05">Май · первый тест</option><option value="06">Июнь · повтор</option></select>
+<select id="symbol" aria-label="Монета"><option value="">Все 6 монет</option><option>BTC</option><option>ETH</option><option>SOL</option><option>XRP</option><option>DOGE</option><option>LINK</option></select>
+<select id="direction" aria-label="Направление"><option value="">Обе стороны</option><option value="1">Лонг</option><option value="-1">Шорт</option></select>
+<select id="depth" aria-label="Глубина пробоя"><option value="">Любая глубина</option><option value="1">Выход ≥ 10% диапазона</option><option value="0">Выход &lt; 10% диапазона</option></select>
+<button id="reset">Сбросить</button></div>
+<section class="panel"><div class="bar"><h2 id="heading"></h2><small id="coverage"></small></div>
+<div class="grid" id="score"></div>
+<div class="wrap"><table><thead><tr><th>Выбери фильтр</th><th>Входов</th><th>Возврат</th><th class="optional">В плюсе</th><th class="optional">До затрат</th><th>Итог, б.п.</th></tr></thead><tbody id="lines"></tbody></table></div>
+<p class="rule" id="cost"></p>
+<small>Возврат — хотя бы одно закрытие M5 на уровне или с обратной стороны. Итог — среднее на вход с расходом по 4 б.п. за сторону. 1 б.п. = 0,01%.</small></section>
+<section class="panel"><div class="bar"><h2>Проверка на графике</h2><button id="csv">Скачать примеры CSV</button></div>
+<div class="controls"><select id="pool" aria-label="Примеры"><option value="pass">Все отобранные</option><option value="bad">Отобрал возврат</option><option value="lost">Отсеял устойчивый пробой</option><option value="saved">Отсеял возврат</option><option value="drop">Уровень удержался, вход в минусе</option></select>
+<button id="prev" aria-label="Предыдущий пример">←</button><span id="counter" class="k"></span><button id="next" aria-label="Следующий пример">→</button><button id="blind">Скрыть продолжение</button></div>
+<div class="bar"><h2 id="event"></h2><small id="level"></small></div>
+<div class="chart" id="plot"></div><div id="fact"></div><p id="outcome"></p>
+<small>Фиолетовая линия — граница предыдущих 12 свечей. Полоса выделяет сигнальную свечу. При ретесте это свеча касания. Справа от неё ещё шесть M5. Вход и выход рассчитаны по M1.</small>
+</section>
+<section class="panel"><h2>Что повторилось за два месяца</h2><p>На пробое доля возвратов при подтверждении всеми тремя признаками снизилась с 52,39% до 50,67%. В мае разница составила всего 0,23 п.п., в июне 3,28 п.п. При проверке только последнего закрытия через 15 минут разница почти исчезла.</p><p>После первого касания лента чаще помогала отсеять возврат, но итог через 30 минут остался отрицательным. Глубокие пробои реже возвращались к уровню. Им изначально нужно пройти большее расстояние. Ни один из этих признаков не стал обязательным для входа.</p></section>
+<section class="panel" id="a1"><h2>Отдельно по A1 · март — май</h2><p>После 30 подтверждений H1 со свежей зоной в 9 случаях касания не было. В 21 ретесте было 13 реакций и 8 слабых закрытий. Лента и CVD по отдельности оставили по 6 реакций и 5 слабых. Рост OI оставил 10 и 5. Все три условия вместе оставили 7 сценариев. В четырёх касания не было, в трёх была реакция. Слабых закрытий в этой группе не было. Пропущено 10 из 13 реакций. Слишком мало для вывода об эффективности.</p><small>Эта группа не зависит от переключателей выше. Реакция на ретесте не гарантирует прибыль.</small></section>
+<details class="panel"><summary>Как считали и что ограничивает выводы</summary>
+<p>BTC, ETH, SOL, XRP, DOGE и LINK к USDT. Первый тест — май, повтор с зафиксированными условиями — июнь 2025 года. Время сигнала T от 01:05 до 23:25 UTC с интервалом не менее 35 минут по одной паре. Проверяем закрытия через 5, 10, 15 минут. Для шорта направление перевёрнуто.</p>
+<p>Лента — знак дельты оборота USDT по aggTrades за минуту перед T. CVD — изменение за 15 минут по закрытым M1, активные покупки минус активные продажи. Знак обоих сравниваем с направлением пробоя. OI — рост открытого интереса в базовых единицах между T−20 и T−5. Рост OI сам по себе не указывает сторону. Реальное время публикации неизвестно.</p>
+<p>При ретесте ищем первое касание в трёх M5 после пробоя. Сам пробой должен произойти не позже 23:10 UTC. Включаем только закрытия, удержавшие уровень на этом первом касании. Заново считаем все три признака, время входа и возвраты от этого закрытия. Группы пробоев и ретестов разные. Сравнивай фильтры внутри выбранной группы. Глубина — расстояние от закрытия исходного пробоя до пробитой границы, делённое на ширину прошлого диапазона. Большая глубина сама увеличивает путь до возврата. Для всех одинаковый вход в T+1 минуту и выход в T+31 минуту. Без стопов, плеча, фандинга, проскальзывания и частичных выходов. Данные одного дня и разных монет связаны. Срезы предназначены для разбора, подбор условий по ним требует новой проверки.</p>
+<p>В CSV время UTC, направление 1 или −1. Условие выполнено при значении 1. back — возврат, back15 — положение через 15 минут, net — итог в базисных пунктах. Источник — архив Binance Data Vision. Страница работает локально и не отправляет заявки.</p></details>
+</main><script>
+const data=__RECORDS__;
+const $=id=>document.getElementById(id), fmt=(n,d=2)=>Number.isFinite(n)?n.toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d}):'—',pc=n=>fmt(100*n,2)+'%',price=n=>n.toLocaleString('ru-RU',{maximumFractionDigits:8}),avg=(a,k)=>a.reduce((n,r)=>n+r[k],0)/a.length, tone=n=>n>=0?'up':'down';
+const labels={base:'Все пробои',tape:'Лента',CVD:'Δ CVD',OI:'Рост OI',all3:'Все три',price:'Глубина ≥ 10%',price3:'Глубина + три'};
+const ok=(r,k)=>k==='base'||(k==='price3'?r.price&&r.all3:r[k]);
+let chosen='all3',base=[],kept=[],items=[],pos=0,hidden=false;
+function calc(){
+ base=data.filter(r=>r.mode===$('mode').value&&(!$('period').value||r.T.slice(5,7)===$('period').value)&&(!$('symbol').value||r.symbol===$('symbol').value)&&(!$('direction').value||r.side==+$('direction').value)&&(!$('depth').value||r.price==+$('depth').value));
+ kept=base.filter(r=>ok(r,chosen));
+ const miss=base.filter(r=>!ok(r,chosen)),saved=miss.filter(r=>r.back).length,net=avg(kept,'net');
+ $('heading').textContent=labels[chosen];$('coverage').textContent=fmt(kept.length,0)+' из '+fmt(base.length,0)+' входов · охват '+pc(kept.length/base.length);
+ $('score').innerHTML=[['Возвраты',pc(avg(kept,'back')),''],['В плюсе после затрат',pc(kept.filter(r=>r.net>0).length/kept.length),''],['Средний итог',fmt(net)+' б.п.',tone(net)]].map(([a,b,c])=>'<div><small>'+a+'</small><div class="val '+c+'">'+b+'</div></div>').join('');
+ $('lines').innerHTML=Object.keys(labels).filter(k=>!$('depth').value||!k.startsWith('price')).map(k=>{
+  const a=base.filter(r=>ok(r,k)),bad=avg(a,'back'),v=avg(a,'net');
+  return '<tr data-k="'+k+'" class="'+(chosen===k?'picked':'')+'"><td><button aria-pressed="'+(chosen===k)+'">'+labels[k]+'</button></td><td>'+fmt(a.length,0)+'</td><td><span class="track"><i style="width:'+100*bad+'%"></i></span>'+pc(bad)+'</td><td class="optional">'+pc(a.filter(r=>r.net>0).length/a.length)+'</td><td class="optional">'+fmt(avg(a,'gross'))+'</td><td class="'+tone(v)+'">'+fmt(v)+'</td></tr>'}).join('');
+ $('cost').textContent='Фильтр отсёк '+fmt(saved,0)+' возвратов и '+fmt(miss.length-saved,0)+' пробоев, которые удержали уровень.';
+ examples()
+}
+function examples(){
+ const pool=$('pool').value;
+ items=base.filter(r=>({pass:ok(r,chosen),bad:ok(r,chosen)&&r.back,lost:!ok(r,chosen)&&!r.back,saved:!ok(r,chosen)&&r.back,drop:ok(r,chosen)&&!r.back&&r.net<0})[pool]);pos=0;draw()
+}
+function draw(){
+ const r=items[pos];$('counter').textContent=r?(pos+1)+' / '+items.length:'0 / 0';
+ $('prev').disabled=$('next').disabled=items.length<2;
+ $('blind').textContent=hidden?'Показать продолжение':'Скрыть продолжение';
+ $('event').textContent=r?r.symbol+'USDT · '+(r.side>0?'Лонг':'Шорт')+' · '+r.T.slice(8,10)+"."+r.T.slice(5,7)+" "+r.T.slice(11)+' UTC':'Нет примеров для этих условий';
+ for(const k of ['level','fact','plot','outcome'])$(k).replaceChildren();
+ if(!r)return;
+ $('level').textContent='Уровень '+price(r.level)+'  /  Закрытие '+price(r.close)+(r.wait?' · ретест через '+r.wait+' мин':'');
+ const shown=r.bars.slice(0,hidden?13:19),hi=Math.max(...shown.map(x=>x[1])),lo=Math.min(...shown.map(x=>x[2])),w=Math.max(270,$('plot').clientWidth),h=w<580?219:266,step=(w-70)/19,y=p=>16+(hi-p)/(hi-lo)*(h-49);
+ let s='<svg role="img" aria-label="Свечи '+r.symbol+' M5" viewBox="0 0 '+w+' '+h+'"><rect x="'+12*step+'" width="'+step+'" height="'+(h-23)+'" fill="#443773" opacity=".65"/>';
+ for(let i=0;i<=4;i++){
+  const p=lo+(hi-lo)*i/4;
+  s+='<path stroke="#252c40" d="M0 '+y(p)+'H'+(w-67)+'"/><text x="'+(w-64)+'" y="'+(y(p)+4)+'" fill="#adb8ce" font-size="11">'+price(+p.toPrecision(6))+'</text>'
+ }
+ s+='<path d="M0 '+y(r.level)+'H'+(w-67)+'" stroke="#c1a8ff" stroke-dasharray="5 3"/>';
+ shown.forEach(([o,b,l,c],i)=>{
+  const x=step*(i+.5),color=c>=o?'#2ac8a3':'#f36281';
+  s+='<g><title>O '+o+' · H '+b+' · L '+l+' · C '+c+'</title><path stroke="'+color+'" d="M'+x+' '+y(b)+'V'+y(l)+'"/><rect x="'+(x-step*.29)+'" y="'+y(Math.max(o,c))+'" width="'+(step*.58)+'" height="'+Math.max(1,Math.abs(y(o)-y(c)))+'" fill="'+color+'"/></g>'
+ });
+ [0,6,12,15,18].forEach(i=>{if(i<shown.length)s+='<text x="'+(i?step*(i+.5):4)+'" y="'+(h-8)+'" text-anchor="'+(i?'middle':'start')+'" fill="#b1bbce" font-size="11">'+['−60м','','','','','','−30м','','','','','','T','','','+15','','','+30'][i]+'</text>'});
+ $('plot').innerHTML=s+'</svg>';
+ $('fact').innerHTML=[['Лента',r.delta,r.tape],['Δ CVD',r.cvd,r.CVD],['Δ OI',r.oiChange,r.OI]].map(([k,v,b])=>'<span>'+k+' <b class="'+(b?'up':'down')+'">'+(v>0?'+':'')+fmt(v,k==='Δ OI'?3:0)+'</b> '+(k==='Δ OI'?r.symbol:'USDT')+'</span>').join('');
+ $('outcome').textContent=hidden?'Продолжение скрыто. Выбор категории примеров может подсказывать исход.':(r.back?'Был возврат':'Уровень удержался')+' · вход '+price(r.entry)+' → выход '+price(r.exit)+' · итог '+fmt(r.net)+' б.п.';
+}
+$('lines').onclick=e=>{const row=e.target.closest('tr');if(row){chosen=row.dataset.k;calc()}};
+for(const k of ['mode','period','symbol','direction','depth'])$(k).onchange=()=>{if($('depth').value&&chosen.startsWith('price'))chosen='all3';calc()};
+$('pool').onchange=examples;$('next').onclick=()=>{pos=(pos+1)%items.length;draw()};$('prev').onclick=()=>{pos=(pos+items.length-1)%items.length;draw()};
+$('blind').onclick=()=>{hidden=!hidden;draw()};$('reset').onclick=()=>{for(const s of document.querySelectorAll('select'))s.selectedIndex=0;hidden=false;chosen='all3';calc()};
+$('csv').onclick=()=>{let keys=Object.keys(data[0]).filter(k=>k!=='bars');let rows=items.map(r=>keys.map(k=>r[k]).join(','));let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([[keys.join(','),...rows].join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download='M5_'+chosen+'_'+$('pool').value+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)};
+window.addEventListener('resize',draw);calc()
+</script></body></html>

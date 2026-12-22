@@ -225,6 +225,8 @@ def summarize(a):
     w = rng.multinomial(n, np.ones(n) / n, 5000)
     for name, ok in m.items():
         b = a[ok == 1]
+        if b.empty:
+            continue
         v = (
             b.groupby("day")
             .agg(num=("day", "size"), bad=("back", "sum"), gain=("net", "sum"))
