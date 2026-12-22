@@ -1,0 +1,57 @@
+<dialog id="bLab" aria-label="Слепой режим A1">
+<div class="bTop">
+  <div class="bBrand"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 22 12 7h7l-9 15zm11 4 9-15h7l-9 15z" fill="currentColor" stroke="none"/></svg><b>Слепой режим</b><span>A1</span></div>
+  <span class="grow"></span><button id="bLog">Журнал</button><button id="bHelp">Правила</button><button id="bExit">Скринер</button>
+</div>
+<div id="bGrid">
+  <div class="bMarket">
+    <div class="bLine"><b id="bId"></b><span id="bBias"></span><span class="grow"></span>
+    <div class="group" id="bScale"><button id="b15">15м</button><button id="b60">1ч</button><button id="b240">4ч</button></div></div>
+    <div id="bOHLC"></div><div id="bChart"></div>
+    <div class="bKey"><span>━ Зона H4</span><span>━ Уровень слома</span><span id="bLocal">━ Зона M15</span><span class="grow"></span><span id="bLag"></span></div>
+    <div id="bMetrics">
+      <div>Цена<b id="bPrice"></b></div><div>За час<b id="bMove"></b></div><div>BTC за час<b id="bBTC"></b></div>
+      <div title="Разница агрессивных покупок и продаж за час в процентах от оборота">Дельта / оборот<b id="bFlow"></b></div>
+      <div>VWAP дня<b id="bVW"></b></div>
+    </div>
+  </div>
+  <div class="bDesk" id="bDesk">
+    <div class="bLine"><span class="bTag" id="bTag"></span><span class="grow"></span><span id="bTime"></span></div>
+    <h2 id="bStage">Подготовка графика…</h2>
+    <p id="bExplain"></p>
+    <div id="bLevels"></div>
+    <div id="bPast"></div>
+    <form id="bForm" autocomplete="off" hidden>
+      <h3>Твоё решение</h3>
+      <div class="bOptions"><button type="button" id="bWatch">Наблюдать</button><button type="button" id="bSkip">Пропустить</button><button type="button" id="bPlan">План</button></div>
+      <div id="bPrices" hidden>
+        <label>Вход<input id="bEntry" inputmode="decimal"></label><label>Стоп<input id="bStop" inputmode="decimal"></label><label>Цель<input id="bTarget" inputmode="decimal"></label>
+      </div>
+      <label class="bWrite">Основание<textarea id="bReason" rows="2" maxlength="400" placeholder="Что видишь на графике?" required></textarea></label>
+      <label class="bCheck"><input id="bKnow" type="checkbox">Узнаю этот эпизод</label>
+      <button class="bPrimary" id="bLock" type="submit" disabled>Зафиксировать решение</button>
+    </form>
+    <div id="bRun" hidden>
+      <div id="bDone"></div>
+      <div class="bOptions"><button id="bStep">Шаг до 15м</button><button class="bPrimary" id="bNext">К событию →</button></div>
+    </div>
+    <div id="bError" role="alert"></div><div id="bHint" role="status"></div>
+    <div id="bFoot">База 100 — закрытие свипа. Шкала времени показывает минуты и часы от него. Объём на графике относительный.</div>
+  </div>
+</div>
+<div class="bFooter">Учебный архив · без заявок<span class="grow"></span><a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">TradingView</a></div>
+<dialog id="bSheet" aria-labelledby="bTitle">
+  <div class="bLine"><h2 id="bTitle"></h2><span class="grow"></span><button id="bClose">Закрыть</button></div>
+  <div id="bGuide" hidden>
+    <p>Каждый пример начинается после свипа. Цена вышла за экстремум и вернулась к закрытию часа. График остановлен. Монета, дата и настоящая цена скрыты.</p>
+    <p><b>Сначала реши.</b> Наблюдать за сценарием или пропустить его. Запиши причину. Если помнишь исход, отметь знакомый пример. После записи изменить ответ нельзя.</p>
+    <p><b>Затем открой продолжение.</b> Открывай по одной свече M15 или переходи к ближайшему событию. У всех монет общие часы. Если в один момент есть несколько решений, пройди их по очереди. Другие сценарии могут появляться между этапами твоего примера.</p>
+    <p>После часового слома со свежей зоной M15 можно зафиксировать учебный план в тех же единицах, где цена свипа равна 100. Для пропущенной идеи повторного вопроса нет. Итог A1 означает реакцию или отмену по правилам. Доходность здесь не рассчитывается.</p>
+    <p>«Журнал» сохраняет ход разбора в этом браузере. Выгрузи копию перед сменой файла. Переход в обычный скринер помечает следующие ответы как потенциально знакомые.</p>
+  </div>
+  <div id="bBook" hidden>
+    <div class="bOptions"><button id="bSave">↓ Скачать копию</button><button id="bImport">Восстановить</button><input type="file" accept=".json,application/json" id="bFile" hidden></div>
+    <p id="bNotice" role="status"></p><div id="bList"></div>
+  </div>
+</dialog>
+</dialog>

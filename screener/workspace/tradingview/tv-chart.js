@@ -1,8 +1,9 @@
 // SCR-004 chart adapter. Candle timestamps in the terminal are milliseconds UTC.
-window.createChart = function createChart(container, onHover) {
+window.createChart = function createChart(container, onHover, relativeTime) {
   const L=window.LightweightCharts;
   const up='#22c497', down='#f05b76', grid='#1b2130';
   const tickMarkFormatter= (t,type)=>{
+      if(relativeTime)return relativeTime(t*1000);
       const s=Workspace.stamp(t*1000);
       return type<3?s.slice(8,10)+'.'+s.slice(5,7):s.slice(11);
     };
@@ -13,7 +14,7 @@ window.createChart = function createChart(container, onHover) {
     grid:{vertLines:{color:grid},horzLines:{color:grid}},
     crosshair:{mode:L.CrosshairMode.Normal,vertLine:{color:'#80899f',labelBackgroundColor:'#4c496c'},
       horzLine:{color:'#80899f',labelBackgroundColor:'#4c496c'}},
-    localization:{locale:'ru-RU',timeFormatter:t=>Workspace.stamp(t*1000)+' '+Workspace.zone()},
+    localization:{locale:'ru-RU',timeFormatter:t=>relativeTime?relativeTime(t*1000):Workspace.stamp(t*1000)+' '+Workspace.zone()},
     rightPriceScale:{borderColor:'#293043',scaleMargins:{top:0.08,bottom:0.26}},
     timeScale:{tickMarkFormatter,timeVisible:true,secondsVisible:false,borderColor:'#293043',barSpacing:7.5,
       rightOffset:5,minBarSpacing:2,fixLeftEdge:true,fixRightEdge:false,allowShiftVisibleRangeOnWhitespaceReplacement:false},
