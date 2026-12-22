@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Smart Money · Скринер</title>
+<style>/*ui.css*/</style>
+<body>
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+<symbol id="star" viewBox="0 0 24 24"><path d="m12 2 3 6.5 7.3 1-5.2 5 1.2 7.1L12 18.2 5.7 21.6l1.2-7.1-5.2-5 7.3-1Z"/></symbol>
+<symbol id="reset" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><circle cx="12" cy="12" r="2"/></symbol>
+<symbol id="refresh" viewBox="0 0 24 24"><path d="M21 5v6h-6M20 10a8.5 8.5 0 1 0-.7 6"/></symbol>
+</svg>
+<header><strong><svg class="logo" viewBox="0 0 32 32"><path d="M3 22 12 7h7l-9 15zm11 4 9-15h7l-9 15z" fill="currentColor" stroke="none"/></svg>Smart Money</strong>
+<span class="desk">Скринер</span><span class="grow"></span>
+<div class="group"><button id="archive" class="on">Архив</button><button id="market">Рынок</button></div>
+<button id="refreshBtn" title="Обновить снимок рынка" aria-label="Обновить рынок" hidden><svg><use href="#refresh"/></svg></button>
+</header>
+<nav><button id="showChart" class="on">График</button><button id="showList">Монеты</button></nav>
+<main>
+<section>
+<div class="bar"><b id="pair"></b><button id="pin" aria-label="Избранное"><svg><use href="#star"/></svg></button><i></i>
+<div id="period"><button data-tf="5m">5м</button><button data-tf="15m">15м</button><button data-tf="1h">1ч</button><button data-tf="4h">4ч</button></div>
+<span class="grow"></span><div class="zoom"><button id="less" aria-label="Отдалить">−</button><button id="more" aria-label="Приблизить">+</button><button id="fit" title="Исходный масштаб" aria-label="Исходный масштаб"><svg><use href="#reset"/></svg></button></div></div>
+<div id="replay" hidden><span id="replayTime"></span><button id="nextBar">+ 5м</button><button id="exitReplay">К концу</button></div>
+<div id="ohlc"></div>
+<div class="area"><div id="chart"></div><div id="message" role="status" hidden></div></div>
+<div class="foot"><span id="asof"></span><span id="help">Колесо для масштаба · Перетащи для прокрутки</span></div>
+</section>
+<aside>
+<div class="top"><button id="coins" class="chosen">Монеты <small id="count"></small></button><button id="journal">Журнал <small id="events"></small></button><span class="grow"></span><button id="fav" title="Только избранные"><svg><use href="#star"/></svg>Избранное</button></div>
+<div id="activity" hidden>
+<div class="actions">
+<button id="scan" hidden>Сканировать</button>
+<button id="onlyOpen" hidden>Открытые</button>
+<button id="backup" hidden>Сохранить</button>
+<button id="restore" hidden>Загрузить</button>
+<input id="file" type="file" hidden accept=".json,application/json">
+</div>
+<div id="scanStatus" role="status"></div>
+<div id="notice" role="alert" hidden></div>
+<div id="episodes"></div>
+</div>
+<div id="marketList">
+<label><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" id="find" placeholder="Поиск монеты" aria-label="Поиск монеты" autocomplete="off" spellcheck="false"></label>
+<div id="partial" hidden></div>
+<div id="sort" class="row"><span></span><button data-key="symbol">Пара</button><button data-key="price">Цена</button><button data-key="vol">Объём</button><button data-key="pct">24ч</button></div>
+<div id="rows"></div>
+<div id="detail" hidden></div>
+<div id="summary"></div>
+</div>
+</aside>
+</main>
+<footer><span id="status" role="status"></span><span id="storage"></span><span>Binance USDⓈ-M</span></footer>
+<script>const historyData=/*ARCHIVE*/;</script>
+<script>/*../scr-core.js*/</script>
+<script>/*../scr-live.js*/</script>
+<script>/*activity.js*/</script>
+<script>/*chart.js*/</script>
+<script>/*terminal.js*/</script>
+</body></html>
