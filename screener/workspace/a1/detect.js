@@ -49,10 +49,11 @@ const A1=(()=>{
         const x={side,zone:z,touch:b.end,low:b.lo,pivot:bottom,level:top};
         events.push(x);
         if(b.hi<z.far){end(x,'jump',b.end);continue}
-        if(!bottom||!top){end(x,'pivot',b.end);continue}
+        if(!bottom){end(x,'pivot',b.end);continue}
         if(!(b.lo<bottom.lo&&b.c>bottom.lo)){end(x,'sweep',b.end);continue}
-        x.sweep=b.end;
         if(b.end%(4*H)===0&&b.c<z.far){end(x,'broken4',b.end);continue}
+        if(!top){end(x,'level',b.end);continue}
+        x.sweep=b.end;
         next(x,m);
       }
     }
@@ -63,8 +64,9 @@ const A1=(()=>{
     const first=(x.sweep-m[0].end)/M+1;
     for(let j=first;j<m.length;j++){
       const b=m[j],t=b.end;
-      if(t%(4*H)===0&&b.c<x.zone.far)return end(x,'broken4',t);
+      // Both cancel the idea. If simultaneous, report the nearer H1 check first.
       if(t%H===0&&b.c<x.low)return end(x,'broken1',t);
+      if(t%(4*H)===0&&b.c<x.zone.far)return end(x,'broken4',t);
       if(!x.confirm){
         if(t%H===0&&b.c>x.level.hi){
           x.confirm=t;

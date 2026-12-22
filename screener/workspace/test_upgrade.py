@@ -21,7 +21,8 @@ def main(old, new):
     old=Path(tmp)/'old.json';dl.value.save_as(old)
     orig=json.loads(old.read_text())['journal']
     assert len(orig['ideas'])==1
-    old_key='sm.workspace.journal.1'
+    has_frames='frame' in orig['ideas'][0]
+    old_key=p.evaluate('Workspace.journal') if has_frames else 'sm.workspace.journal.1'
     assert p.evaluate('k=>JSON.parse(localStorage.getItem(k))',old_key)==orig
     v=p.context.new_page()
     v.set_default_timeout(5000)
@@ -32,7 +33,15 @@ def main(old, new):
     assert v.evaluate('localStorage.getItem(Workspace.journal)') is None
     v.set_input_files('#file',old);v.wait_for_selector('.event')
     assert v.evaluate('JSON.parse(localStorage.getItem(Workspace.journal))')==orig
-    assert 'Без снимка' in v.inner_text('#episodes')
+    if has_frames:
+        assert 'Снимок · 65 минут' in v.inner_text('#episodes')
+        assert v.evaluate('Workspace.journal')!=old_key
+        assert len(orig['ideas'][0]['frame']['btc'])==65
+        v.click('#aShow');v.click('#aStart');v.click('#aStep');v.click('#aBack')
+        assert v.evaluate('JSON.parse(localStorage.getItem(Workspace.journal))')==orig
+    else:
+        assert 'Без снимка' in v.inner_text('#episodes')
+    v.wait_for_selector('#scan:enabled')
     clock+=86400000
     v.evaluate('(t)=>sessionStorage.now=t',clock)
     v.click('#scan');v.wait_for_selector('#scan:enabled')
