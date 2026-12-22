@@ -1,0 +1,4 @@
+['a.ndjson', 'b.ndjson'] [{'key': 11, 'v': 'SLICE/0.1', 'status': 'gap'}] bad 0
+['b.ndjson', 'a.ndjson'] [{'key': 11, 'v': 'SLICE/0.1', 'status': 'active'}] bad 0
+['schema.ndjson'] [{'key': 11, 'v': 'SLICE/9', 'status': 'active'}] bad 0
+AttributeError 'list' object has no attribute 'get'

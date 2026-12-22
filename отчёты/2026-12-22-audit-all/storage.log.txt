@@ -1,0 +1,6 @@
+Chromium 158.0.8127.0
+a.html before None
+b.html before a.html
+nested/c.html before b.html
+After ['nested/c.html', 'nested/c.html', 'nested/c.html']
+Clean context None
