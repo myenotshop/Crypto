@@ -1,0 +1,31 @@
+<!doctype html><html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';img-src 'self' file:;style-src 'self' file:;script-src 'self' file:">
+<title>Smart Money · Архив формаций</title>
+<link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="radar.css"></head>
+<body>
+<main>
+<section class="view">
+<header><b id="ticker">SM</b><nav id="intervals" aria-label="Таймфрейм"><button data-t="5m">5м</button><button data-t="15m">15м</button><button data-t="1h">1ч</button></nav><span class="line"></span>
+<select id="kind" aria-label="Тип формации"><option value="">Все формации</option></select>
+<div class="space"></div><button id="star" title="В избранное" aria-label="Избранные монеты">☆</button><button id="detail">Разбор</button></header>
+<div class="meta"><strong id="what"></strong><span id="when"></span><span id="label">АРХИВ · КИЕВ</span></div>
+<div class="graph"><a id="full" target="_blank" rel="noopener" title="Открыть в исходном размере"><img id="pic" alt="График формации"></a><div id="empty" hidden>По этим фильтрам карточек нет</div></div>
+<footer><button id="prev" title="Предыдущая по времени (←)">‹</button><span id="place"></span><button id="next" title="Следующая по времени (→)">›</button><div class="space"></div><button id="result">Показать исход</button></footer>
+</section>
+<aside>
+<div class="head"><strong>МОНЕТЫ <span id="count"></span></strong><small>Крипто · Binance Futures</small></div>
+<div class="search"><input type="search" id="search" aria-label="Поиск монеты" placeholder="Поиск монеты"><button id="only" title="Только избранное" aria-label="Только избранное">☆</button><button id="reset" title="Сброс фильтров" aria-label="Сброс фильтров">↺</button></div>
+<div class="cols" id="order"><button data-sort="s">Монета</button><button data-sort="v">Объём 24ч</button><button data-sort="d">Цена 24ч</button><button data-sort="t">Дата</button></div>
+<div id="rows" aria-label="Монеты и даты снимков"></div>
+<div class="bottom">У каждой монеты своя дата снимка · 22.11–22.12.26</div>
+</aside>
+</main>
+<dialog id="panel"><header><b id="ptitle"></b><div class="space"></div><button id="close" aria-label="Закрыть">×</button></header>
+<div class="inside"><div id="facts"></div><h3>По этой монете за 6 часов до сигнала</h3><div id="recent"></div>
+<h3>Заметка к карточке</h3><textarea id="note" aria-label="Заметка к карточке" placeholder="Сценарий, подтверждение, отмена идеи"></textarea>
+<div class="actions"><small id="saved">Только в этом браузере</small><button id="export">Скачать заметки</button></div>
+<p>Графики статичны. При смене интервала открывается ближайшая по времени карточка выбранной монеты среди подходящих. Если её нет, выбирается первая монета списка. Сверяй дату.</p>
+<p>Digash оценивает ход от 2 ATR, выбирает лучший выход за период и ограничивает неудачу 1 ATR. Комиссии не учтены. Итог нельзя считать доходностью сделки.</p></div>
+</dialog>
+<script src="archive.js"></script><script src="radar.js"></script></body></html>

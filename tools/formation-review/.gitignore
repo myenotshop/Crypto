@@ -1,0 +1,6 @@
+archive.js
+cards/
+*.sqlite
+*.csv
+*.zip
+*.json
