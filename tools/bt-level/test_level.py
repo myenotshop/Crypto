@@ -371,6 +371,20 @@ class Exits(unittest.TestCase):
             self.sim(n=72)
 
 
+class Summary(unittest.TestCase):
+    def test_median_of_even_and_odd(self):
+        """При чётном числе сделок медиана — среднее двух средних, порядок строк не важен."""
+        import run
+        def rows(risks):
+            return [dict(id=str(n), symbol='BTCUSDT', side='long', day='2025-01-17', role='signal', entry=e,
+                         exit=x, paired=0, traded=1, pct='1', r='1', cost_r='0.1', risk_pct=str(v), flag='',
+                         reason='срок') for n, v in enumerate(risks) for e, x in run.VARIANTS]
+        for risks, want in (([4, 1, 3, 2], 2.5), ([9, 1], 5.0), ([5, 1, 3], 3.0), ([7], 7.0)):
+            with self.subTest(risks):
+                line = run.summarise(rows(risks))[0]
+                self.assertEqual((line['trades'], float(line['risk_pct_median'])), (len(risks), want))
+
+
 class RealSample(unittest.TestCase):
     """Каждый сигнал BTC перепроверяется по исходным свечам прямыми условиями протокола."""
 

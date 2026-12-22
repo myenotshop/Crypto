@@ -6,7 +6,7 @@
  "source": "https://data.binance.vision/data/futures/um/monthly/klines/",
  "code": {
   "level.py": "b09dec05087382f5bcb21f6a528e36583a6bb9b0955321a72d40135c850d687c",
-  "run.py": "8e830838da5de17c4680c33070af4f22e2309d0c21e787e208c360678dd5b390"
+  "run.py": "ae20045ffe2fa56a2f7196673a502a28a1e8198efffe9a938717865449a72c4b"
  },
  "files": [
   {
