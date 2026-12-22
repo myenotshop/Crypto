@@ -1,0 +1,7 @@
+*.csv
+*.parquet
+*.gz
+*.zip
+*.db*
+*.log
+__pycache__/

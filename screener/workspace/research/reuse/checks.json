@@ -1,0 +1,40 @@
+[
+  {
+    "venue": "binance",
+    "batches": 12286,
+    "rows": 326928,
+    "snapshot_starts": 2,
+    "crossed": 0,
+    "expected_changes": 9479,
+    "reference": 9479,
+    "exact_matches": 9479,
+    "missing_times": 0,
+    "unmatched_changes": 0,
+    "first_us": 1746057600801892,
+    "last_us": 1746058850717396,
+    "sha256": {
+      "binance-incremental_book_L2.csv": "a21fced29dafc92c95fab742379d53a4233457f2a47ccf423d4a95136b23a1d0",
+      "binance-book_snapshot_5.csv": "c04acb7b8fc2a1736f282ed5c3e5bc9cb4ae4d6e261b367c38206b257a288d3e"
+    },
+    "roundtrip": 10000
+  },
+  {
+    "venue": "binance-futures",
+    "batches": 6685,
+    "rows": 325908,
+    "snapshot_starts": 1,
+    "crossed": 0,
+    "expected_changes": 5331,
+    "reference": 5331,
+    "exact_matches": 5331,
+    "missing_times": 0,
+    "unmatched_changes": 0,
+    "first_us": 1746057602022481,
+    "last_us": 1746057953916230,
+    "sha256": {
+      "binance-futures-incremental_book_L2.csv": "d959454b2523ddcfdc8968ead95ff593cdae0eb999dad03d1427d7f3ed7f0e62",
+      "binance-futures-book_snapshot_5.csv": "01ee8f43b7635a70c1f49f3b0a01cb38f3e37c819537f3a78739463f40477a81"
+    },
+    "roundtrip": 10000
+  }
+]
