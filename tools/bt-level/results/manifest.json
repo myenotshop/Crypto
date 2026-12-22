@@ -1,0 +1,96 @@
+{
+ "protocol": "BT-LEVEL-01 v1",
+ "python": "3.15.3",
+ "signals_from": "2025-01-17T00:00:00Z",
+ "signals_to_exclusive": "2025-01-31T00:00:00Z",
+ "source": "https://data.binance.vision/data/futures/um/monthly/klines/",
+ "code": {
+  "level.py": "b09dec05087382f5bcb21f6a528e36583a6bb9b0955321a72d40135c850d687c",
+  "run.py": "8e830838da5de17c4680c33070af4f22e2309d0c21e787e208c360678dd5b390"
+ },
+ "files": [
+  {
+   "file": "BTCUSDT-5m-2025-01.zip",
+   "sha256": "0c99422d64fa3cc58564cf77969fc5a96d6f44783c79ecfcf94b103753bf7570",
+   "rows": 8928,
+   "first": "2025-01-01T00:00:00Z",
+   "last": "2025-01-31T23:55:00Z"
+  },
+  {
+   "file": "BTCUSDT-1m-2025-01.zip",
+   "sha256": "b69ca5b2c2d1ae00d68d2790d09138cb2a44085ff19e0da5dc98b569ea7e489e",
+   "rows": 44640,
+   "first": "2025-01-01T00:00:00Z",
+   "last": "2025-01-31T23:59:00Z"
+  },
+  {
+   "file": "ETHUSDT-5m-2025-01.zip",
+   "sha256": "eca9862b43bf3acaf341334d1b2297f800e62ba083ebdd063fc3e01d1c3416cf",
+   "rows": 8928,
+   "first": "2025-01-01T00:00:00Z",
+   "last": "2025-01-31T23:55:00Z"
+  },
+  {
+   "file": "ETHUSDT-1m-2025-01.zip",
+   "sha256": "05e33ba3568c5381a36764097ea93917a7f1a93fadd1a0018e64bedb042526f6",
+   "rows": 44640,
+   "first": "2025-01-01T00:00:00Z",
+   "last": "2025-01-31T23:59:00Z"
+  }
+ ],
+ "pairs": {
+  "BTCUSDT": {
+   "long": {
+    "pivots": 404,
+    "zones": 58,
+    "overlap_rejected": 7,
+    "touches": 24,
+    "expired": 10,
+    "signals_all": 47,
+    "signals_pilot": 23,
+    "independent_pilot": 16
+   },
+   "short": {
+    "pivots": 414,
+    "zones": 57,
+    "overlap_rejected": 7,
+    "touches": 19,
+    "expired": 15,
+    "signals_all": 42,
+    "signals_pilot": 16,
+    "independent_pilot": 15
+   },
+   "m5_not_equal_m1": [
+    "2025-01-14T13:30:00Z",
+    "2025-01-14T15:00:00Z",
+    "2025-01-29T01:35:00Z"
+   ]
+  },
+  "ETHUSDT": {
+   "long": {
+    "pivots": 399,
+    "zones": 57,
+    "overlap_rejected": 8,
+    "touches": 24,
+    "expired": 12,
+    "signals_all": 45,
+    "signals_pilot": 21,
+    "independent_pilot": 15
+   },
+   "short": {
+    "pivots": 406,
+    "zones": 71,
+    "overlap_rejected": 11,
+    "touches": 14,
+    "expired": 14,
+    "signals_all": 56,
+    "signals_pilot": 22,
+    "independent_pilot": 16
+   },
+   "m5_not_equal_m1": [
+    "2025-01-14T13:30:00Z",
+    "2025-01-29T01:35:00Z"
+   ]
+  }
+ }
+}
