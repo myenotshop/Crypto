@@ -1,5 +1,5 @@
 <dialog id="aLab" aria-label="Архивный разбор A1">
-<div class="aTop"><button id="aBack">← Скринер</button><b>A1</b><span class="aHint">Март – май 2025</span><span class="grow"></span><span id="aZone"></span><button id="aInfo" title="Правила разбора" aria-label="Правила разбора">?</button></div>
+<div class="aTop"><button id="aBack">← Скринер</button><b>A1</b><span class="aHint">Март – май 2025</span><span class="grow"></span><span id="aZone"></span><button id="aCard">Карточка</button><button id="aInfo" title="Правила разбора" aria-label="Правила разбора">?</button></div>
 <div id="aGrid">
 <div class="aPane">
 <div class="aRow"><b id="aPair"></b><em id="aBias"></em><span class="grow"></span><div class="group" id="aTf"><button data-min="15">15м</button><button data-min="60">1ч</button><button data-min="240">4ч</button></div></div>
@@ -26,6 +26,41 @@
 <div class="aRow aWalk"><button id="aStart">К началу</button><span class="grow"></span><button id="aStep">Дальше →</button></div>
 </div></div>
 <div class="aFoot">Архив Binance · преимущество не проверено <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">TradingView</a></div>
+<dialog id="aDecision" aria-labelledby="aTitle">
+<div class="dcHead"><div><div class="dcKicker">A1 &nbsp; / &nbsp; АРХИВ</div><h2 id="aTitle">Карточка решения</h2></div><button id="aCloseCard" aria-label="Закрыть карточку">Закрыть</button></div>
+<div class="dcBody">
+<div class="dcLine"><b id="aState"></b><span id="aMoment"></span></div>
+<p id="aWhy"></p>
+<div class="dcFacts"><div>Закрытие M15<b id="aPrice"></b></div><div>Зона M15<b id="aRange"></b></div><div>К BTC за час<b id="aRelative"></b></div></div>
+<div class="dcLine"><small>Итог виден в списке. Прибыльность не проверена.</small><button id="aSaveCard">↓ Карточка</button></div>
+<div class="dcSeparator"></div>
+<div class="dcLine"><h2>Практика</h2><b id="aMyState"></b></div>
+<p class="dcMuted">Это учебный разбор. Ваши записи хранятся отдельно от архива и рыночного журнала.</p>
+<div id="aNotice" role="status"></div>
+<div id="aPlanView" hidden></div>
+<div id="aHistory"></div>
+<div class="dcActions">
+<button id="aWait">Жду</button><button id="aSkip">Пропускаю</button><button id="aCancel">Отменяю план</button><button id="aMake">+ План</button><button id="aNote">Заметка</button><button id="aFix">Уточнение</button>
+</div>
+<form id="aEdit" hidden autocomplete="off">
+<b id="aAction"></b>
+<div id="aPlanFields" class="dcFields" hidden>
+<label>Вход, USDT<input id="aEntry" inputmode="decimal"></label><label>Стоп, USDT<input id="aStop" inputmode="decimal"></label>
+<label>Цель 1<input id="aGoal" inputmode="decimal"></label><label>Доля 1, %<input id="aShare" inputmode="numeric" placeholder="1–100"></label>
+<label>Цель 2 для остатка<input id="aGoal2" inputmode="decimal" placeholder="если доля меньше 100%"></label><label>Риск, USDT<input id="aRisk" inputmode="decimal"></label>
+<label>Срок, минут<input id="aMinutes" inputmode="numeric"></label><label>Условие отмены<input id="aVoid" maxlength="500"></label>
+</div>
+<label id="aRefLabel" hidden>Номер исходной записи<input id="aRef" inputmode="numeric"></label>
+<label><span id="aLabel">Причина</span><textarea id="aText" rows="2" maxlength="500" required></textarea></label>
+<div id="aEditError" role="alert"></div>
+<div class="dcLine"><button type="button" id="aDiscard">Назад</button><button type="submit" id="aConfirm">Записать</button></div>
+</form>
+<div class="dcSeparator"></div>
+<div class="dcLine"><b>Учебный журнал</b><span id="aTotal"></span></div>
+<select id="aSaved" aria-label="Перейти к сохранённому этапу"></select>
+<div class="dcActions"><button id="aBackup">↓ Все записи</button><button id="aRestore">Открыть файл</button><input type="file" id="aFile" accept=".json,application/json" hidden></div>
+<div id="aLastCopy"></div><small>Сохранение в этом браузере. Перед переносом HTML выгрузите все записи. Импорт добавляет отсутствующие разборы и сохраняет существующие.</small>
+</div></dialog>
 <dialog id="aGuide"><form method="dialog"><button>Закрыть</button></form>
 <h3>Как читать A1</h3>
 <p>От первой встречи с зоной до реакции на возврате. Список содержит и отказы. Нажми на этап, чтобы увидеть закрытые свечи к этому моменту. Кнопки сверху меняют масштаб времени.</p>

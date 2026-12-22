@@ -48,7 +48,7 @@ def main(data, target):
     change('<button id="zone"', '<button id="aShow" aria-label="Разбор A1">Разбор A1</button><button id="zone"')
     change('</style>',(panel/'panel.css').read_text('utf8')+'</style>')
     ui=(panel/'panel.js').read_text('utf8').replace('/*A1_BARS*/{}',read_a1(data))
-    change('</body></html>', (panel/'panel.html').read_text('utf8')+'<script>\n'+(panel/'detect.js').read_text('utf8')+(panel/'context.js').read_text('utf8')+ui+'</script></body></html>')
+    change('</body></html>', (panel/'panel.html').read_text('utf8')+'<script>\n'+(panel/'detect.js').read_text('utf8')+(panel/'context.js').read_text('utf8')+(panel/'cards.js').read_text('utf8')+(panel/'card_ui.js').read_text('utf8')+ui+'</script></body></html>')
     target.write_text(page,encoding='utf8')
 if __name__=='__main__':
     main(Path(sys.argv[1]),Path(sys.argv[2]))

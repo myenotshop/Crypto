@@ -82,6 +82,40 @@
     node.title=value===null?'Нет данных':value.toLocaleString('ru-RU',{maximumFractionDigits:8});
     node.className=signed&&value!==null?(value>0?'up':value<0?'down':''):'';
   }
+  const identity=e=>['A1',e.coin,e.side,e.zone.t].join('-');
+  function resolve(ref){
+    const e=all.find(v=>identity(v)===ref.caseId);
+    if(!e||![15,60,240].includes(ref.chartMinutes)||!Number.isInteger(ref.stageIndex))return null;
+    const step=milestones(e)[ref.stageIndex];
+    if(!step||step.t!==ref.asOf)return null;
+    return describe(e,ref.stageIndex,ref.chartMinutes,step,Flow.snapshot(flow[e.coin],flow.BTC,step.t));
+  }
+  function jump(ref){
+    x=all.find(v=>identity(v)===ref.caseId);
+    coinFilter.value='';filter.value='all';refresh();
+    index=ref.stageIndex;tf=ref.chartMinutes;render();
+    return resolve(ref);
+  }
+  function describe(x,index,tf,step,comp){
+    const T=step.t,pair=x.coin;
+    const record={schema:'hq.context.v1',mode:'archive',source:'Binance USD-M 2025-02..05 M1 checked M5',
+      rules:'A1@62717aa40f446a9c707b3ba023813eece909b5b7',symbol:pair+'USDT',benchmark:'BTCUSDT',
+      caseId:['A1',pair,x.side,x.zone.t].join('-'),stage:step.label,stageIndex:index,side:x.side,
+      zoneAt:x.zone.t,zone:[x.zone.near,x.zone.far].map(Math.abs),asOf:T,receivedAt:null,
+      hourStart:T-3600000,dayStart:Math.floor((T-1)/86400000)*86400000,barMs:900000,
+      chartClose:Math.floor(T/(tf*60000))*tf*60000,chartMinutes:tf,units:{change:'%',turnover:'USDT',delta:'USDT',vwap:'USDT',spread:'pp'},
+      ...comp,missing:[]};
+    for(const k of ['coin','btc'])for(const [key,v] of Object.entries(comp[k]))if(v===null)record.missing.push(k+'.'+key);
+    if(comp.spread===null)record.missing.push('spread');
+    const done=step.final||T===x.at;
+    const kind=done?(x.code==='reaction'?'reaction':'cancel'):'wait';
+    const showZone=x.confirm&&x.confirm<=T&&x.fvg;
+    const close=flow[pair].get(T-900000)?.[4];
+    const signal={kind,code:done?x.code:null,
+      m15Zone:showZone?[x.fvg.near,x.fvg.far].map(Math.abs).sort((a,b)=>a-b).map(n=>n.toFixed(precision[pair])):null,
+      close:close==null?null:close.toFixed(precision[pair]),edge:'not_tested'};
+    return {context:record,signal};
+  }
   function context(step){
     const T=step.t,pair=x.coin,comp=Flow.snapshot(flow[pair],flow.BTC,T);
     $('aCut').textContent='Этап · '+stamp(T)+' '+Workspace.zone();
@@ -94,15 +128,8 @@
       metric(prefix+'Delta',row.delta,v=>(v>0?'+':'')+money.format(v),true);
       metric(prefix+'Vwap',row.vwap,v=>v.toLocaleString('ru-RU',{maximumFractionDigits:precision[sym]}));
     }
-    const record={schema:'hq.context.v1',mode:'archive',source:'Binance USD-M 2025-02..05 M1 checked M5',
-      rules:'A1@62717aa40f446a9c707b3ba023813eece909b5b7',symbol:pair+'USDT',benchmark:'BTCUSDT',
-      caseId:['A1',pair,x.side,x.zone.t].join('-'),stage:step.label,stageIndex:index,side:x.side,
-      zoneAt:x.zone.t,zone:[x.zone.near,x.zone.far].map(Math.abs),asOf:T,receivedAt:null,
-      hourStart:T-3600000,dayStart:Math.floor((T-1)/86400000)*86400000,barMs:900000,
-      chartClose:last.t+tf*60000,chartMinutes:tf,units:{change:'%',turnover:'USDT',delta:'USDT',vwap:'USDT',spread:'pp'},
-      ...comp,missing:[]};
-    for(const k of ['coin','btc'])for(const [key,v] of Object.entries(comp[k]))if(v===null)record.missing.push(k+'.'+key);
-    if(comp.spread===null)record.missing.push('spread');
+    const {context:record,signal}=describe(x,index,tf,step,comp);
+    $('aCard').onclick=()=>CardUI.open(record,signal,resolve,jump);
     $('aExport').onclick=()=>{
       const link=document.createElement('a');
       link.href=URL.createObjectURL(new Blob([JSON.stringify(record,null,2)],{type:'application/json'}));

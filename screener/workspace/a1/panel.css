@@ -1,7 +1,7 @@
 #aShow{color:#c5bdff}
 #aShow:hover,#aBack:hover{background:#302651}
 #aLab,#aGuide{color:#e9eafa;background:var(--bg);padding:0;border:0}
-#aLab{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0}
+#aLab{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0}
 #aLab[open],.aPane,#aRight{display:flex;flex-direction:column;min-height:0;min-width:0}
 .aTop,.aRow,.aFoot,#aLegend,#aTicker{display:flex;align-items:center;gap:10px}
 .aTop{min-height:53px;background:#141827;border-bottom:1px solid var(--stroke);padding:0 18px}
@@ -73,3 +73,39 @@
 @media(min-width:761px) and (max-height:540px){
  .aPane{overflow:auto}#aPlot{min-height:200px}
 }
+#aCard,#aDecision button{background:#292645;color:#d7d0ff;font-size:13px}
+#aCard:hover,#aDecision button:hover{background:#38305e}
+#aDecision{width:min(580px,96vw);max-width:96vw;max-height:93vh;max-height:93dvh;padding:0;border:1px solid #343b52;border-radius:14px;background:#121624;color:#edf0fa;font-size:13px;line-height:1.45}
+#aDecision::backdrop{background:#050713b8}
+#aDecision small,.dcMuted,#aMoment,#aTotal{font-size:12px;color:#a9b5cd;margin:0}
+.dcBody{padding:14px 20px 18px}
+.dcHead,.dcLine,.dcActions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:space-between}
+.dcHead{padding:14px 20px;background:#191e31;position:sticky;top:0;border-bottom:1px solid #353b54;z-index:1}
+.dcKicker{font-size:10px;letter-spacing:1.5px;color:#c6baff}
+#aTitle{font-size:19px}
+#aState,#aMyState{color:#c3b3ff}
+.dcFacts{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:6px;margin:12px 0}
+.dcFacts div{background:#1c2235;color:#a8b4ce;padding:10px;border-radius:7px;font-size:11px}
+.dcFacts b{display:block;color:#edf0fa;margin-top:4px;font-size:13px;font-variant-numeric:tabular-nums}
+.dcSeparator{height:1px;margin:15px 0;background:#30374c}
+.dcActions{justify-content:flex-start;margin:10px 0}
+#aDecision button:disabled{opacity:.45}
+#aDecision #aConfirm,#aDecision #aMake{background:#7159df;color:white}
+#aDecision select{width:100%;margin-top:9px}
+#aDecision label{display:block;margin:8px 0;padding:7px 10px;font-size:12px}
+#aDecision input,#aDecision textarea{display:block;width:100%;font:inherit;font-size:14px;color:#edf0fa;background:transparent;padding:4px 0;border:none;outline:none}
+#aDecision textarea{resize:vertical}
+.dcFields{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
+.dcFields label{min-width:0}
+#aEditError,#aNotice{color:#ffc184;margin:7px 0;overflow-wrap:anywhere}
+#aHistory{max-height:150px;overflow:auto}
+#aHistory div,#aPlanView{padding:8px 10px;white-space:pre-wrap;overflow-wrap:anywhere;background:#1a1f31;border-radius:6px;margin-bottom:5px}
+#aPlanView{border-left:3px solid #9280ff}
+@media(max-width:540px){.dcHead,.dcBody{padding:10px 12px}.dcFacts div{padding:6px}.dcFacts b{font-size:11px}#aCard{font-size:11px;padding:0 6px}#aZone{font-size:10px}}
+#aLab{position:fixed;top:0;left:0;width:100%}
+#aDecision{position:fixed;top:50%;left:50%;right:auto;bottom:auto;transform:translate(-50%,-50%);margin:0;overflow:auto}
+#aDecision #aEdit{padding-top:7px}
+#aDecision #aEdit:not([hidden]){border-top:1px solid #393856}
+#aDecision .dcFields label{margin-bottom:1px}
+#aDecision .dcActions button{margin:2px}
+@media(max-width:400px){.dcFacts{grid-template-columns:1fr 1fr}.dcFacts div:nth-child(2){order:3;grid-column:span 2}}
