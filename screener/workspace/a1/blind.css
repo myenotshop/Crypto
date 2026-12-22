@@ -1,3 +1,14 @@
+#bPolicy{display:block;background:#171d30;color:#e1ddff;border:1px solid #383e5c;border-radius:6px;padding:7px;width:100%;font-size:13px;margin-top:6px}
+#bControl .bOptions{margin:7px 0}
+#bControl .bTerms{margin-top:10px}
+#bCompare{background:#181e30;border-radius:12px;border:1px solid #3a4263;margin:14px 0;padding:13px}
+.bTriple{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;color:#aab3cc;font-size:12px}
+.bTriple b{display:block;font-size:15px;color:white;margin-top:6px;overflow-wrap:anywhere}
+#bCompliance{border-top:1px solid #353d59;margin-top:12px;padding-top:10px;font-size:13px;line-height:1.45;color:#c8ccf8}
+#bLab .bTriple b.up{color:#55d4ad}
+#bLab .bTriple b.down{color:#ff778d}
+#bLab #bExitNow[aria-pressed=true]{background:#422234;color:#ffd8e0;border-color:#e6708f}
+#bLab [hidden]{display:none!important}
 body:not(.bRegular)>:not(#bLab){visibility:hidden}
 #bOpen{background:#252141;color:#cabdff}
 #bLab,#bSheet{color:#ebeff9;background:#0d1019;padding:0;border:none;font:14px "Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}

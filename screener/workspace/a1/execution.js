@@ -12,7 +12,7 @@ const MinutePlan=(()=>{
   }
   // start is the first instant after the confirmation bar. Window is [T,T+4h).
   // Row 0 is deliberately unavailable for entry. Index i is the opening minute.
-  function run(p,d,base,rows,expiry,elapsed){
+  function run(p,d,base,rows,expiry,elapsed,actions=[]){
     const events=[],risk=Math.abs(p.entry-p.stop);
     const finish=state=>({state,events,netR:state==='done'?(gross-cost)/risk:null});
     let left=0,gross=0,cost=0;
@@ -42,6 +42,13 @@ const MinutePlan=(()=>{
         if(part()&&reached(o,p.half))exit(i,'half',p.half,0.5);
         if(reached(o,p.target)){exit(i,'target',p.target,left);return finish('done')}
       }
+      // Resting orders at the opening print have priority. Never use an
+      // extreme or close of this minute to choose the manual execution price.
+      const action=actions.find(a=>a.minute===i);
+      if(action&&action.choice==='exit'){
+        exit(i,'manual',o,left);return finish('done');
+      }
+      if(action&&action.choice==='reduce'&&left===1)exit(i,'reduce',o,0.5);
       const stop=d*(adverse-p.stop)<=0;
       if(reached(fav,part()?p.half:p.target)&&(justTouched||stop)){
         events.push({i,kind:'order'});return finish('unclear');
