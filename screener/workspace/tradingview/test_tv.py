@@ -1,0 +1,71 @@
+"""Run from the tradingview directory with the built HTML and the Binance archive directory."""
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def main(page_path, data):
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM') or None, headless=True,
+                                     args=['--no-sandbox'])
+        page = browser.new_page(viewport={'width': 1440, 'height': 900})
+        page.context.set_offline(True)
+        page.set_default_timeout(4000)
+        errors, external = [], []
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.on('request', lambda r: external.append(r.url) if r.url.startswith('http') else None)
+        page.goto(page_path.as_uri())
+        assert page.evaluate('LightweightCharts.version()') == '5.4.0'
+        page.click('#journal')
+        page.locator('.event').first.click()
+        # Locate the purple circle in the rendered price canvas, independent of its layer number.
+        def marker():
+            page.mouse.move(0, 0)
+            page.wait_for_timeout(150)
+            return page.evaluate("""() => {
+                for(const c of document.querySelectorAll('#chart canvas')){
+                    if(!c.width || !c.height)continue;
+                    const px=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+                    for(let i=0;i<px.length;i+=4){
+                        if(px[i]===181 && px[i+1]===153 && px[i+2]===255 && px[i+3]===255)
+                            return ((i/4)%c.width)/devicePixelRatio;
+                    }
+                }
+                return null;
+            }""")
+        pos = marker()
+        assert pos is not None
+        page.click('#nextBar')
+        after = marker()
+        assert after is not None and 6 <= pos - after <= 9, (pos, after)
+        page.click('[data-tf="1h"]')
+        assert marker() is None
+        page.click('#tvNotice button')
+        assert 'Apache License' in page.inner_text('#tvInfo')
+        page.click('#tvInfo button')
+        for width in [1440, 390]:
+            page.set_viewport_size(dict(width=width, height=850))
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        assert not external and not errors, (external, errors)
+        browser.close()
+    print('Offline renderer, event marker on replay, attribution and page width OK', flush=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        # Lightweight Charts uses layered canvases. Preserve the original test assertions.
+        test = (ROOT/'test_workspace.py').read_text('utf8')
+        for old, new in [("p.locator('canvas')", "p.locator('#chart')"),
+                         ('p.mouse.move(700,300)', 'p.mouse.move(700,300,steps=12)')]:
+            assert test.count(old) == 1
+            test = test.replace(old, new)
+        view = Path(tmp)/'test_view.py'
+        view.write_text(test, encoding='utf8')
+        subprocess.run([sys.executable, view, page_path, data], check=True, cwd=tmp)
+        subprocess.run([sys.executable, ROOT/'test_activity.py', page_path], check=True, cwd=tmp)
+
+
+if __name__ == '__main__':
+    main(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve())
