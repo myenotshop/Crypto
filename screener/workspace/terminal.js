@@ -85,11 +85,17 @@
   }
   function drawList(){
     const q=$('find').value.trim().toUpperCase().replace('/','');
-    const list=pairs.filter(p=>p.symbol.includes(q)&&(!pinned||stars.has(p.symbol)))
+    const saved=frozen?.frame;
+    const shown=saved?[[saved.symbol,saved.asset],['BTCUSDT',saved.btc]].filter(([,r])=>r).map(([symbol,r])=>{
+      const price=r.at(-1)[3];
+      return {symbol,price,pct:100*(price/r[0][0]-1),vol:r.reduce((a,b)=>a+b[4],0)};
+    }):pairs;
+    const list=shown.filter(p=>p.symbol.includes(q)&&(!pinned||stars.has(p.symbol)))
       .sort((a,b)=>dir*(sort==='symbol'?a.symbol.localeCompare(b.symbol):a[sort]-b[sort]));
     $('count').textContent=list.length;
-    $('partial').hidden=!cutoff;
-    if(cutoff)$('partial').textContent='Цены и оборот до '+stamp(cutoff).slice(5)+' '+zone()+' за доступные '+Math.min(288,historyData.BTCUSDT['5m'].filter(r=>r[0]<cutoff).length)+' свечей 5м';
+    $('partial').hidden=!cutoff&&!saved;
+    if(saved)$('partial').textContent='Снимок за 65 минут до '+stamp(saved.end).slice(5)+' '+zone();
+    if(cutoff)$('partial').textContent='Цены и оборот до '+stamp(cutoff).slice(5)+' '+zone()+' за доступные '+Math.min(1440,historyData.BTCUSDT['1m'].filter(r=>r[0]+60000<=cutoff).length)+' свечей 1м';
     press($('fav'),pinned,'starred');
     document.querySelectorAll('[data-key]').forEach(el=>{
       el.classList.toggle('sorted',el.dataset.key===sort);
@@ -127,9 +133,9 @@
     }
     activity.paint(mode);
     drawList();
-    const p=pairs.find(x=>x.symbol===symbol);
+    const p=!frozen&&pairs.find(x=>x.symbol===symbol);
     $('summary').hidden=!p||!!cutoff;
-    const why=[p?.age>=120000?'На момент снимка последняя сделка была '+Math.floor(p.age/60000)+' мин назад.':'',activity.describe(symbol)].filter(Boolean).join(' ');
+    const why=frozen?'':[p?.age>=120000?'На момент снимка последняя сделка была '+Math.floor(p.age/60000)+' мин назад.':'',activity.describe(symbol)].filter(Boolean).join(' ');
     $('detail').hidden=!why;
     $('detail').textContent=why;
     if(p){
@@ -140,7 +146,9 @@
   }
   function historical(){
     return Object.entries(historyData).map(([symbol,series])=>{
-      const day=series['5m'].filter(r=>!cutoff||r[0]<cutoff).slice(-288),price=day.at(-1)[4];
+      // A one-minute step must never expose the close or volume of the unfinished M5.
+      const day=cutoff?series['1m'].filter(r=>r[0]+60000<=cutoff).slice(-1440):series['5m'].slice(-288);
+      const price=day.at(-1)[4];
       return {symbol,price,pct:100*(price/day[0][1]-1),vol:day.reduce((a,b)=>a+b[5],0),
         high:Math.max(...day.map(r=>r[2])),low:Math.min(...day.map(r=>r[3]))};
     });
@@ -192,7 +200,7 @@
       state('Устарело · снимок '+stamp(time).slice(-5)+' '+zone(),'fail');
   }
   async function load(refresh=false){
-    $('sort').querySelector('[data-key=pct]').firstChild.textContent=(cutoff?'Период':'24ч')+(sort==='pct'?(dir===1?'↑':'↓'):'');
+    $('sort').querySelector('[data-key=pct]').firstChild.textContent=(frozen?'65м':cutoff?'Период':'24ч')+(sort==='pct'?(dir===1?'↑':'↓'):'');
     const id=++ticket;
     request?.abort();clearTimeout(timer);
     const ctrl=request=new AbortController();
@@ -252,7 +260,7 @@
   $('rows').onclick=e=>{
     const b=e.target.closest('button');if(!b)return;
     if(b.dataset.star)pin(b.dataset.star);
-    else if(b.dataset.symbol){frozen=null;symbol=b.dataset.symbol;tab(false);load()}
+    else if(b.dataset.symbol){symbol=b.dataset.symbol;tab(false);load()}
   };
   $('period').onclick=e=>{if(e.target.dataset.tf){tf=e.target.dataset.tf;load()}};
   $('nextBar').onclick=()=>{if(cutoff){if(tf!=='1m')tf='5m';cutoff=Math.min(cutoff+duration[tf],1748736000000);load()}};

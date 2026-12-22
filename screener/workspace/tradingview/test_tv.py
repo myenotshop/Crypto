@@ -56,6 +56,20 @@ def main(page_path, data):
         page.click('#exitReplay')
         assert marker() is None
         page.click('#journal')
+        # One minute beyond the signal, each quote must stop at that exact minute.
+        page.locator('.event').first.click()
+        page.click('[data-tf="1m"]')
+        page.click('#coins')
+        for minute in range(6,10):
+            page.click('#nextBar')
+            assert page.evaluate("""minute => Object.entries(historyData).every(([symbol,data])=>{
+                const end=Date.UTC(2025,4,31,13,minute);
+                const bars=data['1m'].filter(x=>x[0]<end).slice(-1440);
+                const shown=document.querySelector('[data-symbol="'+symbol+'"] span').textContent;
+                return +shown.replaceAll(' ','')===bars.at(-1)[4];
+            })""",minute)
+        page.click('#exitReplay')
+        page.click('#journal')
         # Visit every example, including equal timestamps, and compare every pair
         # on the same clock. Cache the initial list only as the expected result.
         checks = page.evaluate("""async () => {

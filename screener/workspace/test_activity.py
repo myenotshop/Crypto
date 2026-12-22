@@ -208,6 +208,11 @@ with sync_playwright() as pw,TemporaryDirectory() as tmp:
     p.click('#framePeer');p.click('[data-tf="5m"]');p.click('#zone')
     assert 'BTC' in p.inner_text('#pair') and 'Киев' in p.inner_text('#frameTime')
     assert p.evaluate("[Workspace.stamp(Date.UTC(2025,0,1)),Workspace.stamp(Date.UTC(2025,6,1))]")==['2025-01-01 02:00','2025-07-01 03:00']
+    p.click('#coins')
+    assert p.locator('#rows .choose').count()==2 and p.is_hidden('#summary') and p.is_hidden('#detail')
+    assert '65 минут' in p.inner_text('#partial')
+    p.click('[data-symbol="ETHUSDT"]')
+    assert 'ETH' in p.inner_text('#pair') and p.is_visible('#frameBar')
     assert not traffic and stored(p)==after
     import shutil
     other=Path(tmp)/'other.html'
