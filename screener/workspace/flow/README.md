@@ -1,6 +1,12 @@
 # SCR-004 · Лента сделок и открытый интерес
 
-22 декабря 2026 · SmartMoney_Flow_2.html. Встроенный архив открывается первым. Публичные рыночные данные подключаются по кнопке «Подключить рынок». Ключи, биржевой счёт, заявки, платные сервисы и фоновые задания не нужны. Сборка сохраняет [экран A1](../a1/CONTROL.md), исходный HTML остаётся отдельной версией. Для переноса локального журнала заранее скачай JSON из прежней версии.
+22 декабря 2026 · SmartMoney_Flow_3.html. Встроенный архив открывается первым. Публичные рыночные данные подключаются по кнопке «Подключить рынок». Ключи, биржевой счёт, заявки, платные сервисы и фоновые задания не нужны. Сборка сохраняет [экран A1](../a1/CONTROL.md), исходный HTML остаётся отдельной версией. Для переноса локального журнала заранее скачай JSON из прежней версии.
+
+## Третья сборка · разрыв потока
+
+Проверка каждого кадра требует открытого WebSocket. При переходе в CLOSING лента сразу считается неполной, даже до события onclose. Экран обновляется раз в секунду. Если соединение остаётся в OPEN и сообщения перестали приходить, состояние устаревания определяется по прежним порогам. Возраст последней сделки теперь виден под графиком.
+
+В резервном режиме до 1 000 записей каждые 10 секунд. Перед перезапуском сохрани нужный снимок. Кнопка «Вернуть поток» открывает новый сеанс той же пары. История и счётчики начинаются заново, пропущенные во время разрыва сделки не восстанавливаются. Старый снимок не считается началом нового окна. Автоповтора нет.
 
 ## Экран
 
@@ -61,17 +67,20 @@
 python flow/collect.py "$DAY" "$DATA" /tmp/dayfull.json
 python flow/compare_peer.py /tmp/dayfull.json "$PEER"
 python flow/audit_trades.py "$DAY" /tmp/dayfull.json
-python flow/build_flow.py SmartMoney_A1_Control.html /tmp/dayfull.json SmartMoney_Flow_2.html
-node flow/test_flow.js SmartMoney_Flow_2.html
+python flow/build_flow.py SmartMoney_A1_Control.html /tmp/dayfull.json SmartMoney_Flow_3.html
+node flow/test_flow.js SmartMoney_Flow_3.html
 node flow/test_timing.js
-node a1/test_blind_ui.js SmartMoney_Flow_2.html
-node a1/test_control.js SmartMoney_Flow_2.html
-node a1/test_execution.js SmartMoney_Flow_2.html
-node a1/test_blind.js SmartMoney_Flow_2.html
-node a1/check_release.js SmartMoney_Flow_2.html card
-node a1/check_release.js SmartMoney_Flow_2.html
+node flow/test_channel.js
+node a1/test_blind_ui.js SmartMoney_Flow_3.html
+node a1/test_control.js SmartMoney_Flow_3.html
+node a1/test_execution.js SmartMoney_Flow_3.html
+node a1/test_blind.js SmartMoney_Flow_3.html
+node a1/check_release.js SmartMoney_Flow_3.html card
+node a1/check_release.js SmartMoney_Flow_3.html
 ```
+
+Для пятиминутного теста из screener/workspace запусти `node flow/monitor.js 300`. Оба потока остановятся сами. Поля seen и full показывают количество проверок с 65 с и число полных окон. Паузы в миллисекундах. Код возврата 0 проверяет доступность потоков и отсутствие ошибок после прогрева. Долю полных окон и доступность точного времени проверяй отдельно.
 
 Дополнительно node flow/smoke_market.js выполняет короткую сетевую проверку публичных каналов через Node.js 22+. В тесте этой версии поступили ETH по WebSocket, BTC резервным запросом и по два замера OI на каждую пару. В Chromium 131 проверены архив, переход по времени из A1, снимок JSON, смена пары, узкий экран и переход в слепой режим. В тестовой среде прямое соединение браузера с Binance блокировалось проверкой сертификата сетевого прокси. Проверку сертификатов не отключали. Экран потока и резервного режима проверен при воспроизведении записанных агрегатов. Для второй сборки в Chromium воспроизведены 120 сообщений с перенесённым временем и имитацией REST. Проверены открытие панели, переход в резерв, сохранение показателей в JSON, смена пары, остановка, возврат в архив и слепой режим. На ширине 1 300, 390 и 320 пикселей нет горизонтального переполнения панели. Прямое подключение браузера владельца и доступность с его сети ещё не проверены.
 
-SHA-256 HTML · d20bc10164c8ee6a79071ca3eca1fd693c9659eb9782058d20a68c302f4c8494
+SHA-256 HTML · da1b6099024f338fb5dc722f96469478b01714f4f7dd521c954d80da8c7f1784

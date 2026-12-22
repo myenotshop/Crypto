@@ -76,11 +76,11 @@ function mountFlow(archive){
   function diagnostics(v){
     const d=v.timing, c=d.clock;
     const ms=x=>Number.isFinite(x)?fmt(x,0)+' мс':'—';
-    const ws=!v.polling&&d.reliable&&d.samples>0;
+    const ws=v.channel==='open'&&d.reliable&&d.samples>0;
     const suspect=ws&&(d.median<0||d.p95<0);
     const delay=ws&&!suspect?ms(d.median):'—';
-    put('Health',(v.polling?'Резерв':!d.reliable?'Проверка часов':suspect?'Проверь часы':'Лента ≈ '+delay)+'　·　Связь ›');
-    put('Channel',v.polling?'Снимки REST':'WebSocket · '+v.symbol);
+    put('Health',(v.polling?'Резерв':v.channel==='closing'?'Поток закрывается':!d.samples?'Ожидание':!d.reliable?'Проверка часов':suspect?'Проверь часы':'Лента ≈ '+delay)+'　·　Связь ›');
+    put('Channel',({open:'WebSocket',rest:'Снимки REST',closing:'Поток закрывается',connecting:'Подключение',stopped:'Остановлено'})[v.channel]+' · '+v.symbol);
     put('Latency',ws&&!suspect?'≈ '+delay+' / '+ms(d.p95):'—');
     put('Precision',d.reliable?'±'+ms(Math.ceil(d.uncertainty)):'Нет точной оценки');
     put('Clock',c?signed(c.offset,0)+' мс / '+ms(c.rtt):'Нет замера');
@@ -103,6 +103,7 @@ function mountFlow(archive){
     const coin=v.symbol.slice(0,-4),amount=v.buy+v.sell;
     const age=v.last?Math.round(((v.exchangeNow??v.time)-v.last.t)/1000):null;
     $('Health').hidden=!feed;
+    $('Retry').hidden=!feed||!v.polling;
     if(feed)diagnostics(v);
     const windowText=feed?'60с':span===60?'1ч':span+'м';
     put('Unit',coin);put('Time',!feed&&at===1440?'24:00':clock(v.time,feed?8:5));
@@ -125,11 +126,12 @@ function mountFlow(archive){
     $('Archive').classList.toggle('on',!feed);$('Live').classList.toggle('on',!!feed);
     put('Live',feed?'Остановить':'Подключить рынок');
     if(feed){
-      const errors=[v.tapeError||(!v.latest?'Ожидание сделок':v.stale?'Лента устарела':''),v.oiError||(!v.last?'Ожидание OI':v.staleOI?'OI устарел':''),v.disrupted?'Сбой за 60 с':''].filter(Boolean);
-      put('Diff',v.latest?'Сделка '+clock(v.latest.t,12)+' · получена '+clock(v.latest.received,12):'Нет записей ленты');
+      const errors=[v.channel==='closing'?'Соединение закрывается':v.tapeError||(!v.latest?'Ожидание сделок':v.stale?'Лента устарела':''),v.oiError||(!v.last?'Ожидание OI':v.staleOI?'OI устарел':''),v.disrupted?'Сбой за 60 с':''].filter(Boolean);
+      const ago=v.latest?(v.exchangeNow-v.latest.t)/1000:null;
+      put('Diff',v.latest?'Сделка '+clock(v.latest.t,12)+' · '+(ago<0?'проверь часы':fmt(ago,1)+' с назад'+(v.timing.reliable?'':' (≈)')):'Нет записей ленты');
       put('Quality',v.last?'OI получен '+clock(v.last.received,12):'Ожидание OI');
-      put('Foot',v.polling?'Снимки ленты раз в 10 с · до 1 000 последних агрегатов. Возможны пропуски. OI каждые 15 с.':'Агрегаты Binance · обновление экрана раз в секунду. OI запрашивается каждые 15 секунд.');
-      put('Notice',errors.length?errors.join(' · '):v.polling?'Резервный режим · снимки ленты, возможны пропуски · без заявок':!v.timing.reliable?'Время по устройству · точность часов не подтверждена':'Текущие данные · Binance USDⓈ-M · только чтение · без заявок');
+      put('Foot',v.polling?'До 1 000 агрегатов раз в 10 с. Возможны пропуски. «Вернуть поток» начнёт новый сеанс. Сохрани нужный снимок заранее.':'Агрегаты Binance · обновление экрана раз в секунду. OI запрашивается каждые 15 секунд.');
+      put('Notice',v.polling?['Резерв · неполное окно',...errors].join(' · '):errors.length?errors.join(' · '):!v.timing.reliable?'Время по устройству · точность часов не подтверждена':'Текущие данные · Binance USDⓈ-M · только чтение · без заявок');
       $('Notice').className=errors.length||v.polling||!v.timing.reliable?'fWarn':'';
       $('Age').className=v.staleOI?'fWarn':'';$('Count').className=v.stale||!v.complete?'fWarn':'';
       $('Price').className=v.stale?'fWarn':'';
@@ -174,6 +176,7 @@ function mountFlow(archive){
     if(!lab.open)lab.showModal();
     active=true;render();
   };
+  $('Retry').onclick=()=>{if(feed&&lastView.polling&&!linked)connect()};
   $('Health').onclick=()=>$('Status').showModal();
   $('Dismiss').onclick=()=>$('Status').close();
   $('Open').onclick=open;$('Exit').onclick=leave;lab.oncancel=e=>{e.preventDefault();leave()};

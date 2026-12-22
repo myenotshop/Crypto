@@ -87,7 +87,13 @@ function startFlow(symbol,io,model=Tape){
   sync();sample();timer=setInterval(sample,15000);
   return {close,frame(now=Date.now()){
     const view=state.frame(now);
-    return {...view,tapeError,oiError,polling,complete:view.complete&&!tapeError&&!polling,stale:view.stale||!!tapeError,staleOI:view.staleOI||!!oiError};
+    // CLOSING is observable before the browser dispatches onclose.
+    const wsOpen=alive&&!polling&&socket?.readyState===1;
+    const channel=!alive?'stopped':polling?'rest':wsOpen?'open':socket?.readyState===0?'connecting':'closing';
+    return {...view,tapeError,oiError,polling,channel,
+      complete:wsOpen&&view.complete&&!tapeError,
+      stale:view.stale||!!tapeError||(!polling&&!wsOpen)||!alive,
+      staleOI:view.staleOI||!!oiError||!alive};
   }};
 }
 if(typeof module!=='undefined'&&module.exports)module.exports=startFlow;

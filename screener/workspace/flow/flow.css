@@ -80,6 +80,7 @@
 #fLab #fPrice{margin-left:6px}#fLab #fTime{margin:0 5px}
 #fLab #fLive.on{color:#ffacb7!important}
 
+#fRetry{height:26px;background:#493324;color:#ffcb90;font-size:12px;padding:0 9px}
 #fHealth{height:26px;margin-left:auto;padding:0 9px;background:#282641;color:#d0c3ff;font-size:12px}
 #fStatus{width:min(510px,94vw);max-height:88dvh;background:#171d2d;color:#edf0fa;border:1px solid #3a4362;border-radius:15px;padding:0 20px 10px;font-size:14px}
 #fStatus::backdrop{background:#050710c4}
