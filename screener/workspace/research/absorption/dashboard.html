@@ -1,0 +1,51 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Енот · Проверка поглощения</title>
+<style>
+*{box-sizing:border-box}body{background:#0c0f18;color:#e9edf8;margin:0 auto;max-width:1170px;padding:26px 4%;font:15px/1.5 system-ui;font-variant-numeric:tabular-nums}h1,h2,p{margin:9px 0 14px}h1{font-size:clamp(24px,4vw,38px);letter-spacing:-1px}h2{font-size:21px;margin-top:27px}small,.note,th{color:#abb5d2}small{font-size:12px;letter-spacing:1px}.hero{padding:18px 21px;background:#191e32;border-radius:12px;border-left:4px solid #a692fa}.hero strong{font-size:18px}.controls{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0;align-items:center}select,input{padding:9px;background:#1b2036;color:inherit;border:1px solid #465273;border-radius:7px;font:inherit;max-width:100%}input{width:150px}table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:right;font-size:14px}td,th{padding:10px;border-bottom:1px solid #2a3146}th{position:sticky;top:0;background:#1a2031;text-align:right;font-weight:500}td:first-child,th:first-child{text-align:left;position:sticky;left:0;background:#151929}th:first-child{z-index:2}tr:hover td{background:#222942}.scroll{overflow:auto;max-height:465px;border:1px solid #2a3146;border-radius:10px}summary{cursor:pointer;color:#c8baff}details{margin:14px 0}.tag{color:#c7afff}.up{color:#5bdfbb}.down{color:#ff94a4}.note{font-size:14px}b{color:#fff}#n{margin-left:auto}footer{padding:24px 0 6px;color:#98a4c4;font-size:13px}a{color:#bcaefa}ul{padding-left:20px}
+</style>
+<header><small>ЕНОТ　/　SCR-004　/　23 ДЕКАБРЯ 2026</small>
+<h1>Продажи идут. Цена держится?</h1></header>
+<section class="hero"><strong>Два определения совпали только в двух эпизодах из 45</strong>
+<p>VVV в 22:05 и TRUMP в 23:15 UTC. В обоих случаях открытый интерес снизился. Для VVV не хватило данных спота, для TRUMP на споте перевес был у продавцов. По этим признакам нельзя установить, кто поглощал продажи.</p>
+<div class="note">Архивное исследование Binance. Рыночные данные в этой карточке не обновляются.</div></section>
+<h2>Что было дальше на истории</h2>
+<p>Май и июнь 2025 · 15 альткоинов · 59 дней UTC. Результат условного лонга от открытия через минуту, по 0,04% расходов на сторону. Проскальзывание и финансирование не учтены.</p>
+<div class="controls">
+<select id="pool" aria-label="Отбор"><option value="strict">866 уже стояли внизу</option><option value="all">Все 5 163 всплеска</option></select>
+<select id="h" aria-label="Горизонт"><option value="net30">30 минут</option><option value="net60">60 минут</option></select></div>
+<div class="scroll"><table><thead><tr><th>Условие</th><th>Да / нет</th><th>Да, %</th><th>Нет, %</th><th>Разница, п.п.</th><th>95% интервал, п.п.</th></tr></thead><tbody id="stats"></tbody></table></div>
+<p class="note" id="summary"></p>
+<p>Из 163 случаев по первому условию в 153 доступны спот, OI и стакан. Все три подтверждения совпали всего трижды, только в июне. Через 30 минут у ADA было +0,065%, у AVAX +0,048%, у XRP −0,439%. Один минус перекрыл оба плюса. Выборка слишком мала для вывода.</p>
+<details><summary>Какие группы сравниваются</summary>
+<p>Первая строка сравнивает случаи с признаком Людочки и без него среди пятиминуток с перевесом продаж. Для варианта Светочки берутся пятиминутки с дельтой не выше −10%. Её формулу проверили дополнительно. Остальные строки делят только случаи Людочки на две группы по каждому признаку отдельно.</p>
+<p>Прокол означает уход под минимум предыдущего часа с возвратом. Спот — положительная дельта. OI — рост с T−10 до T−5 минут. Стакан — заявок на покупку в пределах полосы больше, чем на продажу, и объём заявок на покупку вырос с начала всплеска. Совпадение трёх условий сравнивается со всеми остальными при наличии трёх измерений. Для мая и июня использована полоса 1%. Входящие в полосу цены меняются.</p>
+<p>Интервалы получены повторной выборкой 59 целых дней со всеми монетами 5 000 раз. Пересечение нуля означает, что направление отличия по этому расчёту не установлено. Для трёх совпадений доступны 4 785 из 5 000 повторов с обеими группами. Разбивки исследовательские, без поправки на множественные сравнения.</p></details>
+<h2>21 декабря 2026 · 37 тикеров</h2>
+<div class="controls"><input type="search" placeholder="Тикер" aria-label="Поиск монеты" id="q"><select id="filter" aria-label="Критерий"><option value="all">Все эпизоды</option><option value="proxy">Людочка</option><option value="sv">Светочка</option><option value="both">Обе</option><option value="missing">Нет спота</option></select>
+<select id="width" aria-label="Полоса стакана"><option value="n">Стакан ±0,2%</option><option value="w">Стакан ±1%</option></select><span id="n"></span></div>
+<div class="scroll"><table><thead><tr><th>Тикер</th><th>UTC</th><th>Отбор</th><th>Δ фьюч.</th><th>Δ спот</th><th>Δ OI</th><th>Доля bid</th><th>Рост bid</th><th>30 мин</th><th>60 мин</th></tr></thead><tbody id="events"></tbody></table></div>
+<p class="note">Все числа в процентах. Дельта — разница между оборотом активных покупок и продаж, делённая на весь оборот. Доля bid — доля покупателей в видимом объёме заявок с двух сторон. Рост bid — изменение объёма заявок на покупку за M5. Прочерк означает отсутствие данных или отбора. Исходы от закрытия до закрытия без расходов. Звёздочка отмечает дополненные архивом наблюдения.</p>
+<details open><summary>Почему списки разные</summary>
+<p><b>Людочка</b> · на фьючерсе активные продажи преобладают за M5 и хотя бы в трёх минутах из пяти. Тело M5 не больше 0,2%. Финальное закрытие не ниже минимума часа до всплеска.</p>
+<p><b>Светочка</b> · дельта фьючерса не выше −10%. От предыдущего закрытия цена упала максимум на четверть типичного размаха M5 или выросла. Типичный размах — медиана (максимум − минимум) / открытие за 12 предыдущих M5.</p>
+<p>У STRK в 20:40 тело свечи +0,247%. Вариант Светочки его допускает. Для TRX в 21:40 падение на 0,047% от предыдущего закрытия больше типичного размаха 0,041%, поэтому у Светочки он исключён.</p></details>
+<h2>Возвращались ли заявки на том же уровне?</h2>
+<p>На Bybit отдельно восстановили изменения стакана в пяти окнах. Зафиксировали случаи, когда видимый объём на лучшей цене покупки уменьшался хотя бы вдвое и восстанавливался за две секунды без ухода лучшей цены ниже.</p>
+<p><b>STRK</b> 38 из 135 · <b>POWER</b> 28 из 164 · <b>ENA</b> 15 из 72 · <b>SKY</b> 18 из 136 и 3 из 40.</p>
+<p class="note">Без синхронной ленты Bybit причину уменьшения объёма установить нельзя. Эти наблюдения не подтверждают исполнение на Binance. Расчёт не даёт разрешения на вход.</p>
+<footer>Источники · <a href="https://data.binance.vision/">Binance Public Data</a> · <a href="https://quote-saver.bycsi.com/orderbook/linear/">Bybit Linear</a> · <a href="https://github.com/myenotshop/Crypto/blob/main/отчёты/2026-12-23-hq-absorb.md">Отчёт в GitHub</a></footer>
+<script>
+const events=EVENTS_JSON, comparisons=COMPARISONS_JSON;
+const el=id=>document.getElementById(id),num=(v,d=2)=>v==null?'—':v.toFixed(d).replace('.',',').replace('-','−'),val=(v,d=2)=>'<span class="'+(v>0?'up':v<0?'down':'')+'">'+num(v,d)+'</span>',tr=arr=>'<tr>'+arr.map(t=>'<td>'+t+'</td>').join('')+'</tr>';
+const labels={proxy:'Людочка',sv:'Светочка',sweep:'Прокол и возврат',spot:'Спот покупает',oi:'OI растёт',wok:'Стакан 1%',joint_wok:'Все три · 1%',nok:'Стакан 0,2%',joint_nok:'Все три · 0,2%'};
+function paint(){
+ let a=comparisons.filter(r=>r.pool===el('pool').value&&r.horizon===el('h').value);
+ el('stats').innerHTML=a.map(r=>tr([labels[r.group],r.n+' / '+r.other,val(r.mean,3),val(r.baseline,3),val(r.diff,3),num(r.lo,3)+' … '+num(r.hi,3)])).join('');
+ let r=a[0];el('summary').textContent='По первому условию прошло '+r.n+' из '+(r.n+r.other)+' эпизодов с перевесом продаж. Средний результат с учётом расходов '+num(r.mean,3)+'%.';
+ let k=el('width').value,f=el('filter').value,q=el('q').value.trim().toUpperCase();
+ let z=events.filter(r=>r.symbol.includes(q)&&(f==='all'||(f==='both'&&r.proxy&&r.sv)||(f==='missing'&&r.sd===null)||r[f]));
+ el('n').textContent=z.length+' из 45';
+ el('events').innerHTML=z.map(r=>tr([r.symbol,r.hh,'<span class="tag">'+(r.sv&&r.proxy?'Обе':r.sv?'С':r.proxy?'Л':'—')+'</span>',val(r.fd),val(r.sd),val(r.oi,3),num(r[k+'share'],1),val(r[k+'growth'],1),...['30','60'].map(h=>val(r['gross'+h])+(r['old'+h]==null&&r['gross'+h]!=null?'*':''))])).join('')
+}
+document.querySelectorAll('select,input').forEach(node=>node.addEventListener('input',paint));paint()
+</script></html>
