@@ -423,9 +423,10 @@ class Loading(unittest.TestCase):
         return loader.Loader(self.dir / 'data', self.config(**kw), self.get)
 
     def test_nothing_without_approval(self):
-        self.assertIsNone(json.loads(loader.CONFIG.read_text(encoding='utf-8'))['approved'])
+        empty = self.dir / 'empty.json'
+        empty.write_text('{"approved": null}')
         with self.assertRaises(loader.Refused):
-            loader.Loader(self.dir, get=self.get)
+            loader.Loader(self.dir, empty, self.get)
         with self.assertRaises(loader.Refused):
             self.make(by='')
         self.assertEqual(self.asked, [])
