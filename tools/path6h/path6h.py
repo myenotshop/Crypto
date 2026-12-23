@@ -4,6 +4,7 @@
 Сети и файлов здесь нет. Все времена: мс UTC, момент открытия минуты.
 """
 from collections import Counter, defaultdict, deque
+from bisect import bisect_left
 from fractions import Fraction
 from math import lcm
 import random
@@ -280,6 +281,9 @@ def run(symbols, source, start, end, stop, fee, min_effect_pp):
     """source(монета) -> Bars; T и завершения движений в [start, end). stop, fee: Fraction, %."""
     counts, pool, events = Counter(), defaultdict(list), []
     moves = []
+    signal_times = {}
+    suppressed = Counter()
+    suppressed_by = Counter()
     for sym in sorted(symbols):
         bars = source(sym)
         statuses, ranges = {}, {}
@@ -289,8 +293,17 @@ def run(symbols, source, start, end, stop, fee, min_effect_pp):
                 pool[T].append((sym, ranges[T]))
         counts.update(statuses.values())
         signals = [(T, s) for T, s in statuses.items() if s in SIGNALS]
+        signal_times[sym] = [t for t,_ in signals]
+        selected = without_repeats(signals)
         events += [dict(T=T, symbol=sym, status=s, quote='unknown', range=ranges[T])
-                   for T, s in without_repeats(signals)]
+                   for T, s in selected]
+        last = None
+        for t, kind in signals:
+            if last is None or t-last[0]>=REPEAT:
+                last=t,kind
+            else:
+                suppressed[kind]+=1
+                suppressed_by[last[1]+'->'+kind]+=1
         for s, m, way in find_moves(bars, start, end):
             group, background = classify_move(bars, statuses, s, m, start)
             moves.append(dict(symbol=sym, start=s, done=m, way=way, group=group,
@@ -300,8 +313,14 @@ def run(symbols, source, start, end, stop, fee, min_effect_pp):
     need = defaultdict(set)
     for e in events:
         e['controls'] = pick_controls(e['status'], e['range'], pool[e['T']])
+        e['control_recent_signal'] = []
+        for c in e['controls']:
+            seq = signal_times[c]
+            i = bisect_left(seq,e['T'])
+            e['control_recent_signal'].append(bool(i and e['T']-seq[i-1]<REPEAT))
         for sym in [e['symbol'], *e['controls']]:
             need[sym].add(e['T'])
+    del pool,signal_times
     paths = {}
     for sym in sorted(need):
         bars = source(sym)
@@ -316,6 +335,7 @@ def run(symbols, source, start, end, stop, fee, min_effect_pp):
         e['diff'] = (e['path']['touched'] - Fraction(sum(p['touched'] for p in known), len(known))
                      if e['path'] and known else None)
     return dict(counts=dict(counts), events=events, moves=moves,
+                suppressed=dict(suppressed),suppressed_by=dict(suppressed_by),
                 groups={s: summary([e for e in events if e['status'] == s], min_effect_pp,
                                    main=s == 'narrow_range') for s in SIGNALS},
                 moves_summary=moves_summary(moves))

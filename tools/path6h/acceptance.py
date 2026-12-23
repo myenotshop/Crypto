@@ -11,7 +11,7 @@ import run
 from test_path6h import archive
 
 
-def check():
+def check(preview=None):
     with tempfile.TemporaryDirectory() as tmp:
         root=Path(tmp)
         cfg=root/'fixture.json'
@@ -51,6 +51,11 @@ def check():
             for step in ('download','calc'):
                 if run.main([step,str(root)])!=0:
                     raise AssertionError(step)
+        html=(root/"result.html").read_text(encoding="utf-8")
+        if "ИСКУССТВЕННЫЕ ДАННЫЕ" not in html or "248 / 31" not in html:
+            raise AssertionError("synthetic label or coverage")
+        if preview:
+            Path(preview).write_text(html,encoding="utf-8")
         result=json.loads((root/'result.json').read_text())
         item=result['groups']['narrow_range']
         expected={'events':248,'pairs':248,'days':31,'touched':120,'path_unknown':0,

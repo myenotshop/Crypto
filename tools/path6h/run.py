@@ -12,6 +12,8 @@ from pathlib import Path
 import sys
 
 import check2
+import diagnostics
+import report
 import loader
 import path6h
 
@@ -69,10 +71,14 @@ def main(argv):
         loader.save_json(ld.folder/'mismatch.json',dict(count=len(bad),example=str(bad[0])[:1000]))
         print('РАСХОЖДЕНИЕ двух расчётов, результату не верить:', *bad[:5], sep='\n')
         return 1
+    result["diagnostics"] = diagnostics.diagnostics(result)
     temp = ld.folder/'result.json.part'
     with temp.open('w', encoding='utf-8') as f:
         json.dump(result, f, default=plain, ensure_ascii=False, allow_nan=False)
     temp.replace(ld.folder/'result.json')
+    html = ld.folder / "result.html.part"
+    html.write_text(report.render(result),encoding="utf-8")
+    html.replace(ld.folder / "result.html")
     print(json.dumps(result['groups'], default=plain, ensure_ascii=False, indent=1))
     return 0
 

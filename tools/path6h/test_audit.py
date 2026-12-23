@@ -190,3 +190,44 @@ class Reverse(unittest.TestCase):
             b=check2.recompute(['A'],lambda s:raw,T,T+5*M,F(1),F('0.04'))
             self.assertEqual(a['moves'][0]['group'],exp)
             self.assertEqual(check2.compare(a,b),[])
+
+
+class Diagnostics(unittest.TestCase):
+    def test_drop_stress_and_carry_in(self):
+        import diagnostics
+        start=loader.day_ms(date(2025,10,10))
+        def event(t,hit):
+            return dict(status='narrow_range',T=t,symbol='X',path={'touched':hit},
+                        controls=['A','B','C'],control_hits=[True,False,None],
+                        control_recent_signal=[True,False,False], diff=int(hit)-F(1,2))
+        rows=[event(start-2*D,True),event(start-2*M,False),event(start,True),
+              event(start+D,False),event(start+2*D,True)]
+        r=dict(events=rows,groups={'narrow_range':dict(pairs=5,days=5,effect_pp=10)})
+        out=diagnostics.diagnostics(r)
+        self.assertEqual(out['exclude_stress_windows'],dict(n=2,pp=50))
+        self.assertEqual(out['no_recent_signal'],dict(n=5,pp=60))
+        self.assertEqual(out['complete_controls'],dict(n=0,pp=None))
+        self.assertEqual(out['days']['2025-10-10']['without_pp'],0)
+        self.assertEqual(out['unknown_slots'],5)
+        self.assertEqual(out['recent_slots'],5)
+        rows[-1]['diff']=0
+        with self.assertRaises(ValueError):
+            diagnostics.diagnostics(r)
+
+    def test_recent_control_and_shared_cooldown(self):
+        data={'A':fixture.setup(high='100.4',base='60000'),
+              'B':fixture.setup(high='100.4',base='60000')}
+        for name in data:
+            row=data[name]
+            for t in range(T-D,T+380*M,M):
+                row[t]=('100','100','100','100','20000')
+        for t in range(T-5*M,T,M):
+            data['B'][t]=('100','101','100','100','40000')
+        for t in range(T,T+5*M,M):
+            data['A'][t]=('100','100','100','100','40000')
+        for t in range(T+5*M,T+10*M,M):
+            data['B'][t]=('100','100','100','100','40000')
+        result=p.run(data,lambda s:fixture.bars(data[s]),T,T+15*M,F(1),F('0.04'),5)
+        self.assertEqual(result['events'][1]['control_recent_signal'],[True])
+        self.assertEqual(result['suppressed_by'],{'active->narrow_range':1})
+        self.assertEqual(len(result['events']),2)
