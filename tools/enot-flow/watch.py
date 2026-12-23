@@ -14,7 +14,8 @@ ssh=[str(Path(os.environ['SystemRoot'])/'System32/OpenSSH/ssh.exe'),'-T','-F','n
      '-o','ServerAliveCountMax=3','root@'+host]
 def remote(command,out=subprocess.PIPE,timeout=40):
     return subprocess.run(ssh+['cd /var/lib/enot-flow && '+command],cwd=base,stdout=out,
-                          stdin=subprocess.DEVNULL,stderr=subprocess.PIPE,timeout=timeout)
+                          stdin=subprocess.DEVNULL,stderr=subprocess.PIPE,timeout=timeout,
+                          creationflags=subprocess.CREATE_NO_WINDOW)
 def check():
     r=remote('systemctl is-active --quiet enot-flow && runuser -u enot-flow -- python3 /opt/enot-flow/check.py')
     if not r.stdout: raise RuntimeError('SSH or service unavailable')
