@@ -37,6 +37,7 @@ def compare(name,d,extra):
         lo,hi=np.quantile(s[:,0]/s[:,1],[.025,.975])
         print('%-12s %.6f gain %+.6f [%+.6f,%+.6f]'%(tag,z.mean(),(ref-z).mean(),lo,hi))
     base=score(X);ref=score(X+['volume'])
+    print('constant from May',round(train.y.mean(),5),'Brier',round(((test.y-train.y.mean())**2).mean(),6))
     print('price',round(base.mean(),6))
     report('volume',base,ref)
     for k in extra:report(k,ref,score(X+['volume',k]))

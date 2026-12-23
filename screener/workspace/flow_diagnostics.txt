@@ -1,0 +1,14 @@
+Diagnostics of excluded windows
+          M5_match       pair_match       next_match      
+               sum count        sum count        sum count
+why                                                       
+different     63.0   116       55.0   116       40.0   116
+excluded False n 396 outcomes {'false': 198, 'unresolved': 128, 'extended': 70} median turnover multiple 1.59 median width/m 1.64
+excluded True n 116 outcomes {'false': 59, 'extended': 33, 'unresolved': 24} median turnover multiple 2.31 median width/m 2.12
+excluded  False  True 
+coin                  
+DOGEUSDT    127     31
+ETHUSDT      67     42
+LINKUSDT     95      6
+SOLUSDT      64     25
+XRPUSDT      43     12

@@ -1,6 +1,7 @@
 All non-overlapping {'false': 257, 'unresolved': 152, 'extended': 103}
 Missing {'tape': 116, 'cvd': 0, 'spot': 0, 'oi': 0}
 primary May/June 238 158 June labels {'false': 72, 'unresolved': 58, 'extended': 28} days 24
+constant from May 0.52941 Brier 0.253471
 price 0.229824
 volume       0.228729 gain +0.001095 [-0.002669,+0.006388]
 tape         0.228599 gain +0.000130 [-0.005713,+0.007860]
@@ -15,6 +16,7 @@ June excluding LINKUSDT 0.00124
 June excluding SOLUSDT -0.001665
 June excluding XRPUSDT -0.002148
 resolved May/June 168 100 June labels {'false': 72, 'extended': 28} days 20
+constant from May 0.75 Brier 0.2025
 price 0.124727
 volume       0.125932 gain -0.001205 [-0.002792,+0.001063]
 tape         0.126328 gain -0.000396 [-0.003309,+0.004075]
@@ -29,6 +31,7 @@ June excluding LINKUSDT -0.001123
 June excluding SOLUSDT 0.00143
 June excluding XRPUSDT 0.001782
 sensitivity, no tape requirement May/June 314 198 June labels {'false': 91, 'unresolved': 70, 'extended': 37} days 25
+constant from May 0.52866 Brier 0.253138
 price 0.218895
 volume       0.218086 gain +0.000810 [-0.002346,+0.006026]
 cvd          0.220606 gain -0.002521 [-0.005961,+0.002119]
