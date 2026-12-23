@@ -12,3 +12,4 @@ ETHUSDT      67     42
 LINKUSDT     95      6
 SOLUSDT      64     25
 XRPUSDT      43     12
+Full minutes with >=1000 aggTrades 125 of 396

@@ -28,3 +28,9 @@ print(d.groupby('why')[['M5_match','pair_match','next_match']].agg(['sum','count
 for key,g in d.groupby('excluded'):
     print('excluded',key,'n',len(g),'outcomes',g.label.value_counts().to_dict(),'median turnover multiple',round(np.exp(g.volume).median(),2),'median width/m',round(g.width.median(),2))
 print(pd.crosstab(d.coin,d.excluded))
+sizes=[]
+for _,r in d.loc[~d.excluded].iterrows():
+    last=r.time-pd.Timedelta(minutes=1)
+    with np.load(minutes/(r.coin+'-aggTrades-'+str(last.date())+'.npz')) as z:
+        sizes.append(z['z'][last.hour*60+last.minute,3])
+print('Full minutes with >=1000 aggTrades',int((np.array(sizes)>=1000).sum()),'of',len(sizes))

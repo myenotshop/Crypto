@@ -3,6 +3,7 @@
 const FlowFeed=(()=>{
   const M=60000,host='https://fapi.binance.com',spot='https://api.binance.com';
   let pause=0;
+  const tapeRequests=[];
   function assert(x,msg='Неверный ответ'){if(!x)throw Error(msg)}
   async function snapshot(coin,T,reference,signal){
     assert(Workspace.validSymbol(coin)&&Number.isSafeInteger(T)&&T%300000===0&&T>0);
@@ -12,16 +13,30 @@ const FlowFeed=(()=>{
     assert(T+SETTLE_MS<=now,'Свечи ещё уточняются');
     const received=()=>now+Math.ceil(performance.now()-t0);
     const out={version:1,coin,T,requested:now,arrived:{},errors:{}};
-    async function get(url){
+    async function get(url,empty=false){
       if(pause>Date.now())throw Error('Пауза API');
       const r=await fetch(url,{cache:'no-store',credentials:'omit',signal});
       if([418,429].includes(r.status))pause=Date.now()+1000*Math.max(60,Number(r.headers.get('Retry-After'))||60);
       assert(r.ok,'HTTP '+r.status);
-      const a=await r.json();assert(Array.isArray(a)&&a.length,'Нет данных');return a;
+      const a=await r.json();assert(Array.isArray(a)&&(empty||a.length),'Нет данных');return a;
+    }
+    // Split saturated time intervals. At most seven requests per snapshot, no partial totals.
+    let pages=0;
+    async function segment(lo,hi){
+      while(tapeRequests.length&&Date.now()-tapeRequests[0]>=60000)tapeRequests.shift();
+      assert(++pages<=7&&tapeRequests.length<12,'Лимит запросов ленты');
+      tapeRequests.push(Date.now());
+      const a=await get(host+'/fapi/v1/aggTrades?symbol='+sym+'&startTime='+lo+'&endTime='+(hi-1)+'&limit=1000',true);
+      assert(a.every(r=>Number.isSafeInteger(r.T)&&r.T>=lo&&r.T<hi),'Ответ за пределами интервала');
+      if(a.length<1000)return a;
+      assert(hi-lo>1,'Слишком много сделок за миллисекунду');
+      const mid=Math.floor((lo+hi)/2);
+      const left=await segment(lo,mid);
+      return left.concat(await segment(mid,hi));
     }
     const jobs={
       cvd:()=>get(host+'/fapi/v1/klines?symbol='+sym+'&interval=1m&startTime='+(T-15*M)+'&endTime='+(T-1)+'&limit=15'),
-      tape:()=>get(host+'/fapi/v1/aggTrades?symbol='+sym+'&startTime='+(T-M)+'&endTime='+(T-1)+'&limit=1000'),
+      tape:()=>segment(T-M,T),
       spot:()=>get(spot+'/api/v3/klines?symbol='+sym+'&interval=5m&startTime='+(T-5*M)+'&endTime='+(T-1)+'&limit=1'),
       oi:()=>get(host+'/futures/data/openInterestHist?symbol='+sym+'&period=5m&startTime='+(T-20*M)+'&endTime='+(T-5*M)+'&limit=5')
     };
@@ -52,7 +67,7 @@ const FlowFeed=(()=>{
     calc('tape',()=>{
       assert(out.cvd,'Нет сверки с M1');
       const a=raw.tape;
-      assert(a.length<1000,'Достигнут лимит ленты');
+      out.tapeRequests=pages;
       const v=Flow.tape(a,T);
       const ids=new Set();let q=0,b=0,prev=null;
       for(const r of a){
