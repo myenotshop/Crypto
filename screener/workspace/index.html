@@ -2,7 +2,8 @@
 <html lang="ru"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Smart Money · Скринер</title>
-<style>/*ui.css*/</style>
+<style>/*ui.css*/
+/*plan.css*/</style>
 <body>
 <svg style="display:none" xmlns="http://www.w3.org/2000/svg">
 <symbol id="star" viewBox="0 0 24 24"><path d="m12 2 3 6.5 7.3 1-5.2 5 1.2 7.1L12 18.2 5.7 21.6l1.2-7.1-5.2-5 7.3-1Z"/></symbol>
@@ -11,6 +12,7 @@
 </svg>
 <header><strong><svg class="logo" viewBox="0 0 32 32"><path d="M3 22 12 7h7l-9 15zm11 4 9-15h7l-9 15z" fill="currentColor" stroke="none"/></svg>Smart Money</strong>
 <span class="desk">Скринер</span><span class="grow"></span>
+<button id="plOpen" title="Проверить план на архивных минутах">План</button>
 <button id="zone" aria-label="Переключить время между Киевом и UTC" title="Часовой пояс">Киев</button>
 <div class="group"><button id="archive" class="on">Архив</button><button id="market">Рынок</button></div>
 <button id="refreshBtn" title="Обновить снимок рынка" aria-label="Обновить рынок" hidden><svg><use href="#refresh"/></svg></button>
@@ -59,4 +61,7 @@
 <script>/*activity.js*/</script>
 <script>/*chart.js*/</script>
 <script>/*terminal.js*/</script>
+<!--PLAN-->
+<script>/*plan-engine.js*/</script>
+<script>/*plan-ui.js*/</script>
 </body></html>

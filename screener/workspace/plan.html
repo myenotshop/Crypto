@@ -1,0 +1,29 @@
+<dialog id="planDesk" aria-labelledby="plTitle">
+<div class="pl-head"><b id="plTitle">Проверка плана</b><span id="plBadge" class="pl-chip">Архив · без ордеров</span><button id="plClose" aria-label="Закрыть план">✕</button></div>
+<div class="pl-grid"><div class="pl-left">
+<div class="pl-tools"><select aria-label="Архивная пара" id="plCoin"></select><select id="plTime" aria-label="Начало плана"></select><span id="plZone"></span></div>
+<div id="plInfo" role="status"></div><div class="pl-status" role="status"><b id="plState"></b><span id="plReason"></span></div>
+<div id="plPrice"></div><div id="plGraph" role="img" aria-label="Закрытые минутные свечи, зона ретеста и уровни плана"></div>
+<div class="pl-controls"><button id="plCheck" hidden>Проверить минуты</button><button id="plOne">+ 1 мин</button><button id="plFive">+ 5 мин</button><button id="plFinish">До события</button><button id="plReset">Сначала</button></div>
+<div id="plHistory"></div></div>
+<div class="pl-side">
+<div class="pl-tools"><b>Условия</b><span id="plMode" class="pl-chip"></span></div>
+<form id="plForm" autocomplete="off">
+<div class="pl-fields">
+<label>Направление<select id="plSide"><option value="1">Лонг</option><option value="-1">Шорт</option></select></label>
+<label>Пробой M5<input id="plTrigger" inputmode="decimal"></label>
+<label>Низ зоны<input id="plLow" inputmode="decimal"></label>
+<label>Верх зоны<input id="plHigh" inputmode="decimal"></label>
+<label>Отмена<input id="plStop" inputmode="decimal"></label>
+<label>Срок, мин<input id="plTtl" inputmode="numeric"></label>
+<label>Цель 1<input id="plT1" inputmode="decimal"></label>
+<label>Цель 2<input id="plT2" inputmode="decimal"></label>
+<label>Расходы за круг, %<input id="plFee" inputmode="decimal"></label>
+<button id="plLock" type="submit">Зафиксировать</button></div></form>
+<div id="plErr" role="alert"></div>
+<div class="pl-math"><b>Результат к риску</b><div id="plRisk"></div><p>Модель для двух цен входа. Если выйти у границы отмены, риск с расходами равен 1R. Исполнение не моделируется.</p></div>
+<div class="pl-tools"><button id="plEdit">Свой план</button><button id="plExport">Скачать JSON</button><button id="plLoad">Открыть</button><input type="file" id="plFile" accept=".json" hidden></div>
+<details><summary>Как читать проверку</summary><p>Сначала полная M5 должна закрыться строго за уровнем пробоя. Ретест возможен только со следующей минуты. Отмена действует сразу при выходе за границу, касание не отменяет план. Если цель 1 уже достигнута, догонять движение не будем.</p>
+<p>События внутри минуты отмечены временем её начала, закрытие M5 — временем конца. В срок включены минуты до его границы, закрытие ровно на границе уже не подтверждает пробой. Срок ограничивает проверку, а не срок позиции. В примере STRK доступны десять минут после старта.</p>
+<p>В режиме рынка отсчёт начинается со следующей полной минуты после фиксации. Нажатие «Проверить минуты» загружает закрытые M1 с запасом 40 секунд. Без фоновых запросов. Скачанный JSON рынка служит отчётом, повторное открытие доступно только для архива.</p><p>При совпадении отмены и ретеста сделку не считаем. При неизвестном порядке цели и зоны выводим «Неясно». Результат проверки не означает фактического входа. Новый прогон не меняет сохранённый JSON. Закрытие окна сохраняет прогресс только до перезагрузки страницы.</p></details>
+</div></div></dialog>

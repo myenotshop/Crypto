@@ -34,6 +34,26 @@
     if(pairs.some(x=>x.symbol===p.symbol))symbol=p.symbol;
     Workspace.showUTC(p.zone==='UTC');save();load();
   }
+  // Read selection only. Plan requests never mutate the screener or the journal.
+  window.planContext=()=>({symbol,mode,cutoff,frozen:!!frozen,available:!pending&&rows.length>0,
+    async candles(pair,begin,end,signal){
+      if(!valid(pair)||begin%60000||end%60000||end<=begin||end-begin>420*60000)
+        throw Error('Проверь границы проверки');
+      const count=(end-begin)/60000;
+      const raw=await get('klines?symbol='+encodeURIComponent(pair)+'&interval=1m&limit='+count+'&startTime='+begin+'&endTime='+(end-1),signal);
+      if(!Array.isArray(raw)||raw.length!==count)throw Error('В ответе не хватает минут');
+      const a=raw.map(r=>{
+        if(r[6]!==r[0]+59999||[1,2,3,4,7].some(i=>r[i]==null||r[i]===''))throw Error('Некорректная свеча');
+        return {t:r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4],v:+r[7]};
+      });
+      return check(a,60000,end).map(({t,o,h,l,c,v})=>[t,o,h,l,c,v]);
+    },
+    async clock(signal){
+      const {serverTime}=await get('time',signal);
+      if(!Number.isSafeInteger(serverTime)||Math.abs(Date.now()-serverTime)>120000)throw Error('Проверь системное время');
+      return serverTime;
+    }
+  });
   function leaveFrame(){frozen=null;cutoff=0;replayOrigin=null}
   $('zone').onclick=()=>{Workspace.showUTC(zone()!=='UTC');save();load()};
   $('frameExit').onclick=()=>{leaveFrame();load(true)};
@@ -111,6 +131,8 @@
   function paint(){
     press($('archive'),mode==='archive');press($('market'),mode==='market');
     $('zone').textContent=zone();
+    $('plOpen').disabled=pending||!!frozen||!rows.length;
+    $('plOpen').title=frozen?'Снимок без будущих минут. Вернись к рынку.':'Проверить план по '+symbol;
     $('frameBar').hidden=!frozen;
     $('refreshBtn').hidden=mode!=='market'||!!frozen;
     if(frozen){

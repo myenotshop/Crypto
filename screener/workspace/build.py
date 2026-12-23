@@ -37,6 +37,16 @@ def fold(rows, count):
                        min(r[3] for r in group),group[-1][4],round(sum(r[5] for r in group),2)])
     return result[-360:]
 
+def plan_fixture(file):
+    if not file.exists():
+        return []
+    bars=[[r[0],*[float(r[i]) for i in (1,2,3,4,7)]]
+          for r in json.loads(file.read_text('utf8')) if 1798017000000<=r[0]<1798020600000]
+    compact=json.dumps(bars,separators=(',',':'),allow_nan=False)
+    if hashlib.sha256(compact.encode()).hexdigest()!='74be7ae52614df066d673827ea2ab0bb55c38a0af500fc60b89ea852b251ec7c':
+        raise ValueError('STRK replay does not match the recorded 60 bars')
+    return bars
+
 def build(base, target):
     archive = {}
     for coin in 'BTC ETH SOL XRP DOGE LINK'.split():
@@ -52,10 +62,12 @@ def build(base, target):
                 raise ValueError(f'{coin}: M1 disagrees with M5')
         print(coin, rows[-1][4], round(100*(rows[-1][4]/rows[-288][1]-1),2))
     page = (ROOT/'index.html').read_text('utf8')
-    for name in ['ui.css','../scr-core.js','../scr-live.js','records.js','activity.js','chart.js','terminal.js']:
+    page = page.replace('<!--PLAN-->',(ROOT/'plan.html').read_text('utf8'))
+    for name in ['plan.css','plan-engine.js','plan-ui.js','ui.css','../scr-core.js','../scr-live.js','records.js','activity.js','chart.js','terminal.js']:
         code = (ROOT/name).read_text('utf8')
         page = page.replace('/*'+name+'*/',code)
     page = page.replace('/*ARCHIVE*/',json.dumps(archive, separators=(',',':'),allow_nan=False))
+    page=page.replace('/*PLAN_SAMPLE*/[]',json.dumps(plan_fixture(base/'STRK.json'),separators=(',',':')))
     target.write_text(page,encoding='utf8')
 
 if __name__ == '__main__':
