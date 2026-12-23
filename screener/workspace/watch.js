@@ -13,7 +13,7 @@ const Watch=(()=>{
   const active=r=>['wait','return'].includes(result(r).state);
   const news=r=>result(r).events.filter(e=>e.state!=='close');
   const due=e=>e.time+(['confirmed','expired'].includes(e.state)?0:M)+SETTLE_MS;
-  const pending=r=>active(r)&&!r.alt&&!r.paused;
+  const pending=r=>active(r)&&!r.alt&&!r.paused&&!r.blocked;
   const signal=()=>window.dispatchEvent(new Event('watch-sync'));
   const check=ok=>{if(!ok)throw Error('Неверная или повреждённая копия наблюдений.')};
   function series(a,t){
@@ -31,6 +31,15 @@ const Watch=(()=>{
       check(typeof r.id==='string'&&/^[0-9a-f]{32}$/.test(r.id)&&Workspace.validSymbol(r.coin));
       const p=PlanEngine.validate(r.p);
       check(p.start>=1577836800000&&p.start<=4102444800000);
+      if(r.source){
+        Scenario.validate(r.source,p,r.coin);
+        if(r.before){
+          series(r.before,r.source.T);
+          check(r.before.length===(p.start-r.source.T)/M);
+          check(Boolean(r.blocked)===Scenario.guard(p,r.before));
+          if(r.blocked)check(!r.rows.length);
+        }else check(!r.blocked&&!r.rows.length);
+      }else check(!r.blocked&&!r.before);
       check(typeof r.paused==='boolean');
       check(r.pre.length===50&&[1,2].includes((p.start-r.pre.at(-1)[0])/M-1));
       series(r.pre,r.pre[0][0]);series(r.rows,p.start);
@@ -86,11 +95,12 @@ const Watch=(()=>{
       return run();
     });
   }
-  async function capture(coin,p,pre,abort){
+  async function capture(coin,p,pre,abort,source=null){
     return exclusive(()=>{
       if(abort.aborted||Date.now()>=p.start)throw Error('Минута сменилась. Повтори фиксацию.');
       const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
-      const r={id,coin,p,pre,rows:[],seen:[],read:0,alt:null,paused:false};
+      if(source&&list.some(r=>r.source?.id===source.id&&r.p.side===p.side))throw Error('Этот вариант уже в списке «Планы».');
+      const r={id,coin,p,pre,source,rows:[],seen:[],read:0,alt:null,paused:false};
       save([r,...list]);return id;
     });
   }
@@ -106,7 +116,7 @@ const Watch=(()=>{
   function status(r){
     if(!r)return 'Запись недоступна.';
     const cut=r.rows.length?'Проверено до '+stamp(end(r)):'Первая M1 ещё не проверена';
-    const info=r.paused?'На паузе. Продолжить можно в списке планов.':r.alt?'Данные изменились. Проверка остановлена.':errors.get(r.id)||'';
+    const info=r.blocked?'До старта задеты граница отмены или цель. План не активирован.':r.source&&!r.before&&!errors.has(r.id)&&!r.paused?'Ждём сверки до старта':r.paused?'На паузе. Продолжить можно в списке планов.':r.alt?'Данные изменились. Проверка остановлена.':errors.get(r.id)||'';
     const left=Math.min(r.p.ttl,Math.floor((Date.now()-SETTLE_MS-r.p.start)/M))-r.rows.length;
     const delay=active(r)&&left>0?'По часам устройства осталось проверить до '+left+' мин':'';
     return [cut,info,delay,memory?warn:'Сохранено в браузере'].filter(Boolean).join(' · ');
@@ -129,8 +139,18 @@ const Watch=(()=>{
             if(to<end(r)&&r.rows.length)throw Error('Время биржи отстаёт.');
             if(to<=end(r)&&!errors.has(r.id))continue
             if(to<=r.p.start)continue;
-            const rows=await ctx.candles(r.coin,r.p.start,to,ctrl.signal);
-            const next=extend(r,rows,now+Math.max(0,Math.floor(performance.now()-began)));
+            let rows=await ctx.candles(r.coin,r.source&&!r.before?r.source.T:r.p.start,to,ctrl.signal);
+            let base=r;
+            if(r.source&&!r.before){
+              const before=rows.filter(b=>b[0]<r.p.start);
+              const blocked=Scenario.guard(r.p,before);
+              base={...r,before,blocked};
+              if(blocked){
+                errors.delete(r.id);save(list.map(x=>x.id===r.id?base:x));continue;
+              }
+              rows=rows.slice(before.length);
+            }
+            const next=extend(base,rows,now+Math.max(0,Math.floor(performance.now()-began)));
             errors.delete(r.id);
             save(list.map(x=>x.id===r.id?next:x));
             if(next.alt)failed++;else added+=next.rows.length-r.rows.length;
@@ -161,9 +181,9 @@ const Watch=(()=>{
     for(const r of list){
       const events=news(r),box=node($('Cards'),'article',''),head=node(box,'div','','wRow');
       const n=events.length-r.read;
-      unread+=n;if(r.alt||errors.has(r.id))attention++;
+      unread+=n;if(r.blocked||r.alt||errors.has(r.id))attention++;
       node(head,'b',r.coin+' · '+(r.p.side===1?'Лонг':'Шорт'));
-      node(head,'span',tags[result(r).state],n?'wNews':'');
+      node(head,'span',r.blocked?'Сценарий снят до старта':tags[result(r).state],n?'wNews':'');
       node(box,'div',(r.imported?'Из копии · ':'')+stamp(r.p.start)+' '+Workspace.zone()+' · '+r.rows.length+' / '+r.p.ttl+' мин · M5 '+r.p.trigger+' · отмена '+r.p.stop,'wMeta');
       node(box,'div',status(r),r.alt||errors.has(r.id)?'wWarn':'wMeta');
       if(r.alt){
@@ -178,7 +198,8 @@ const Watch=(()=>{
       });
       const row=node(box,'div','','wRow');
       button(row,'На график',()=>{$('Desk').close();window.dispatchEvent(new CustomEvent('watch-open',{detail:r.id}))});
-      if(active(r)&&!r.alt)button(row,r.paused?'Продолжить':'Пауза',()=>exclusive(()=>{
+      if(r.source)button(row,'Событие '+stamp(r.source.T).slice(11),()=>window.dispatchEvent(new CustomEvent('scenario',{detail:{src:r.source,editable:false}})));
+      if(active(r)&&!r.alt&&!r.blocked)button(row,r.paused?'Продолжить':'Пауза',()=>exclusive(()=>{
         errors.delete(r.id);save(list.map(x=>x.id===r.id?{...x,paused:!r.paused}:x));
       }));
       if(n)button(row,'Прочитано · '+n,()=>exclusive(()=>save(list.map(x=>x.id===r.id?{...x,read:Math.max(x.read,events.length)}:x))));

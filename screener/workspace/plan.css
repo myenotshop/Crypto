@@ -60,3 +60,15 @@
 #wCards:empty:before{display:block;content:"Пока нет планов. Открой «Рынок», выбери пару и нажми «План». Введи условия и зафиксируй их.";padding:24px 0}
 @media(max-width:610px){header strong{font-size:0;gap:0}#wOpen{padding:0 7px}#wDesk{padding:12px}}
 @media(max-width:455px){header strong{display:none}#wOpen span{font-size:0}#wOpen span:after{content:"◷";font-size:16px}header #wOpen,header #plOpen,header #zone,header #refreshBtn,header .group button{padding:0 5px}header{gap:4px}}
+#scDesk{width:min(690px,96vw);max-height:94dvh;padding:20px;color:#e4ebfc;background:#101420;border:1px solid #333b55;border-radius:16px;font-size:14px;line-height:1.5}
+#scDesk::backdrop{background:#070911e8}
+#scDesk .wRow,#scOptions article div{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#scDesk h2{font-size:19px;margin:0}#scStats{color:#c9bcff}
+#scDesk p,#scDesk summary,#scOptions span{color:#aab8d4;margin:6px 0;font-size:13px}
+#scDesk summary{cursor:pointer}#scOptions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:12px;margin:15px 0}
+#scOptions article{padding:14px;background:#191f30;border-radius:10px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#scOptions h3{color:#66e4bc;margin:0 0 8px}#scOptions article+article h3{color:#ff91a8}
+#scOptions button,.scAction,#plOrigin{background:#312b55;color:#d8d1ff;width:100%;margin-top:10px;font-size:13px}
+#scOptions button:hover,.scAction:hover,#plOrigin:hover{background:#493f80}
+#scError{color:#fec16c}.scAction{margin:0;border-radius:0;height:auto;padding:6px 12px;min-height:32px}
+#plDraftNote{font-size:12px;color:#afc4e2;overflow-wrap:anywhere}

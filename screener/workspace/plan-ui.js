@@ -11,7 +11,7 @@
   const money=x=>x.toFixed(2).replace('.',',')+'R';
   const tag={wait:'Ждём закрытия M5',return:'Ждём ретеста',touch:'Касание зоны',miss:'Движение упущено',expired:'Срок истёк',gap:'Разрыв данных',cancel:'План отменён',unclear:'Порядок неизвестен',jump:'Зона пропущена',end:'Конец архива',confirmed:'Пробой подтверждён',close:'Закрытие M5',draft:'Новый план'};
   let locked=false,coin='',start=0,step=0,p=null,bars=[],result=null;
-  let watchId=null,live=false,liveBars=[],busy=false,control,scope='',requestId=0;
+  let origin=null,watchId=null,live=false,liveBars=[],busy=false,control,scope='',requestId=0;
   const sessions=new Map();
   const data=()=>live?liveBars:sources.get(coin);
   const pick=(v,t)=>new Option(t,v);
@@ -23,11 +23,12 @@
   }
   function dates(){
     const all=data();$('Time').replaceChildren();
-    const times=live?[start]:coin==='STRKUSDT'?[1798020000000]:all.slice(50,-5).filter(b=>b[0]%900000===0).map(b=>b[0]);
-    for(const t of times)$('Time').add(pick(t,Workspace.stamp(t).slice(0,16)));
+    const times=live||origin?[start]:coin==='STRKUSDT'?[1798020000000]:all.slice(50,-5).filter(b=>b[0]%900000===0).map(b=>b[0]);
+
     if(!live&&coin!=='STRKUSDT'&&start>=all[0][0]+M&&start<=all.at(-1)[0]&&!times.includes(start))times.push(start);
     times.sort((a,b)=>a-b);
     if(!times.includes(start))start=times[Math.max(0,times.length-5)];
+    for(const t of times)$('Time').add(pick(t,Workspace.stamp(t).slice(0,16)));
     $('Time').value=String(start);
     $('Zone').textContent=Workspace.zone();
   }
@@ -49,7 +50,7 @@
     return {side:1,low:price(1.001),high:price(1.002),trigger:price(1.002),stop:price(.996),t1:price(1.008),t2:price(1.014),fee:.10,ttl:30};
   }
   function select(s,t=0){
-    coin=s;start=t;step=0;coinList();dates();fill(prices());
+    origin=null;coin=s;start=t;step=0;coinList();dates();fill(prices());
     locked=s==='STRKUSDT';p=read();render();
   }
   function draw(){
@@ -97,6 +98,7 @@
     for(const k of keys)field(k).disabled=locked;
     $('Time').disabled=live||coin==='STRKUSDT'||(locked&&step>0);
     $('Coin').disabled=live||(locked&&step>0);
+    $('Origin').hidden=!origin;
     $('List').hidden=!live;
     $('Check').hidden=!live;
     $('Load').hidden=live;
@@ -132,6 +134,11 @@
       end:'Доступные свечи закончились. Исход не установлен.'
     };
     $('Reason').textContent=why[result.state];
+    if(Watch.get(watchId)?.blocked){
+      $('Reason').textContent='Цель или отмена задеты между событием и стартом. Входа нет.';
+      $('State').textContent='Сценарий снят до старта';$('Check').disabled=true;
+    }
+    if(origin){$('Edit').hidden=true;$('Time').disabled=true;$('Coin').disabled=true;$('Load').hidden=true}
     $('Price').innerHTML='<b>'+num(v[4])+'</b><span>М1 · до '+(live?Workspace.stamp(v[0]+M):stamp(v[0]+M))+'</span><span>Мин. '+num(v[3])+'　Макс. '+num(v[2])+'</span>';
     $('History').replaceChildren();
     const events=[{state:'start',time:start},...result.events];
@@ -163,7 +170,7 @@
   function updateWatch(){
     const r=Watch.get(watchId);
     if(!r||!live||!locked)return;
-    coin=r.coin;p=r.p;start=p.start;step=r.rows.length;liveBars=r.pre.concat(r.rows);
+    origin=r.source||null;coin=r.coin;p=r.p;start=p.start;step=r.rows.length;liveBars=r.pre.concat(r.rows);
     coinList();dates();fill(p);render();
   }
   window.addEventListener('watch-sync',()=>{if(desk.open&&!busy)updateWatch()});
@@ -172,12 +179,20 @@
     remember();scope='watch-'+e.detail;watchId=e.detail;locked=true;live=true;
     desk.showModal();updateWatch();
   });
+  $('Origin').onclick=()=>{if(origin)window.dispatchEvent(new CustomEvent('scenario',{detail:{src:origin,editable:false}}))};
+  window.addEventListener('archive-scenario',e=>{
+    remember();
+    const {src,side}=e.detail;
+    scope='scenario-'+src.id;watchId=null;origin=src;live=false;locked=true;
+    coin=src.coin;start=src.T;step=0;p=Scenario.choose(src,side,start);
+    desk.showModal();coinList();dates();fill(p);render();
+  });
   $('List').onclick=()=>{desk.close();Watch.open()};
   $('Open').onclick=()=>{
     desk.showModal();
     const ctx=window.planContext(),key=ctx.mode+'-'+ctx.symbol+'-'+ctx.cutoff;
     if(scope!==key){
-      remember();watchId=null;
+      remember();watchId=null;origin=null;
       scope=key;live=ctx.mode==='market';coin=ctx.symbol;
       if(sessions.has(key)){
         const saved=sessions.get(key);
@@ -269,7 +284,7 @@
   };
   $('Export').onclick=()=>{
     if(!locked)return;
-    const raw=JSON.stringify({format:live?'enot-report-1':'enot-plan-1',coin,plan:p,step,result},null,2);
+    const raw=JSON.stringify({format:live?'enot-report-1':'enot-plan-1',coin,plan:p,step,result,origin,blocked:!!Watch.get(watchId)?.blocked},null,2);
     const a=document.createElement('a');a.download='Enot_'+coin+'_'+start+'_'+step+'.json';
     a.href=URL.createObjectURL(new Blob([raw],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);
   };
@@ -289,6 +304,12 @@
       if(idx+obj.step>src.length||obj.step>next.ttl)throw Error();
       const run=PlanEngine.evaluate(next,src.slice(idx,idx+obj.step),next.start+obj.step*M);
       if(!['wait','return','expired'].includes(run.state)&&run.time+M!==next.start+obj.step*M)throw Error();
+      if(obj.origin){
+        const a=obj.origin;
+        const expected=Scenario.make({symbol:obj.coin,detectedAt:next.start,id:obj.coin+(next.start-300000)},false);
+        if(JSON.stringify(a)!==JSON.stringify(expected)||Object.entries(Scenario.choose(expected,next.side,next.start)).some(([k,v])=>next[k]!==v))throw Error();
+        scope='scenario-'+a.id;origin=expected;
+      }
       coin=obj.coin;start=next.start;step=obj.step;p=next;locked=true;$('Coin').value=coin;dates();fill(p);render();
     } catch {$('Err').textContent='Не удалось открыть план. Нужен JSON из этой версии архива.'}
   };

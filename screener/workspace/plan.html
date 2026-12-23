@@ -2,7 +2,7 @@
 <div class="pl-head"><b id="plTitle">Проверка плана</b><span id="plBadge" class="pl-chip">Архив · без ордеров</span><button id="plClose" aria-label="Закрыть план">✕</button></div>
 <div class="pl-grid"><div class="pl-left">
 <div class="pl-tools"><select aria-label="Архивная пара" id="plCoin"></select><select id="plTime" aria-label="Начало плана"></select><span id="plZone"></span></div>
-<div id="plInfo" role="status"></div><div class="pl-status" role="status"><b id="plState"></b><span id="plReason"></span></div>
+<button id="plOrigin" hidden>Открыть исходные сценарии</button><div id="plInfo" role="status"></div><div class="pl-status" role="status"><b id="plState"></b><span id="plReason"></span></div>
 <div id="plPrice"></div><div id="plGraph" role="img" aria-label="Закрытые минутные свечи, зона ретеста и уровни плана"></div>
 <div class="pl-controls"><button id="plList" hidden>Все планы</button><button id="plCheck" hidden>Проверить минуты</button><button id="plOne">+ 1 мин</button><button id="plFive">+ 5 мин</button><button id="plFinish">До события</button><button id="plReset">Сначала</button></div>
 <div id="plHistory"></div></div>
@@ -35,4 +35,12 @@
 <div id="wCards"></div>
 <div class="wRow"><button id="wBackup">Копия JSON</button><button id="wLoad">Открыть копию</button><input id="wFile" type="file" accept=".json" hidden></div>
 <p>Копия содержит условия и проверенные свечи. Максимум 150 планов в файле. Переноси её вместе с HTML при смене файла, браузера или устройства. Импорт добавляет только новые планы. Для восстановления более свежей копии используй HTML под новым именем. Загружай свои копии. Доступа к счёту нет.</p>
+</dialog>
+<dialog id="scDesk" aria-labelledby="scTitle">
+<div class="wRow"><h2 id="scTitle"></h2><button id="scClose" aria-label="Закрыть сценарии">✕</button></div>
+<div id="scStats"></div><p id="scOrigin"></p>
+<div id="scOptions"></div>
+<b>Учебная модель · без ордеров</b>
+<p id="scMessage"></p><div id="scError" role="status"></div>
+<details><summary>Откуда уровни</summary><p>Сравниваем две гипотезы. Объём сам по себе не задаёт направление. Пробой проверяем по границе последней M5. Возврат — четверть медианного размаха 12 предыдущих M5 с округлением вверх до шага. Отмена за экстремумом трёх M5 на один шаг. Цели — 2 и 3 расстояния до отмены от границы пробоя. Это расчётные ориентиры. Срок 60 минут, расходы за круг 0,1%. Если до отмены меньше типичного размаха или к первой цели после расходов меньше 1,5R, вариант отклоняем. Историческое моделирование не доказывает доходность.</p></details>
 </dialog>

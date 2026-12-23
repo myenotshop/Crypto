@@ -115,6 +115,17 @@ function setupActivity(ui){
         }
       };
       frag.append(b);
+      if(!live||x.frame){
+        const action=element('button','Сценарии');action.className='scAction';
+        try{
+          const src=Scenario.make(x,live),a=Scenario.inspect(src);
+          const editable=!live||(x.state==='open'&&!x.noData&&x.rulesVersion===SCR.DEFAULT_CFG.version);
+          const available=a.choices.filter(c=>c.p).length;
+          action.textContent=(editable&&available?'Разобрать':'Посмотреть')+' · '+(available?available+' из 2 сценариев':'причины отказа');
+          action.onclick=()=>window.dispatchEvent(new CustomEvent('scenario',{detail:{src,editable}}));
+        }catch(e){action.textContent='Без сценария · '+e.message;action.disabled=true}
+        frag.append(action);
+      }
     }
     $('episodes').replaceChildren(frag);
   }
@@ -136,6 +147,7 @@ function setupActivity(ui){
       if(path.endsWith('/exchangeInfo')){
         if(!Array.isArray(res.data?.symbols))throw Error('Нет списка контрактов.');
         res.data.symbols=res.data.symbols.filter(x=>safe(x?.symbol));
+        this.ticks=new Map(res.data.symbols.map(x=>[x.symbol,Number(x.filters?.find(f=>f.filterType==='PRICE_FILTER')?.tickSize)]));
         const all=res.data.symbols.map(x=>x.symbol);
         if(new Set(all).size!==all.length||!all.includes('BTCUSDT'))throw Error('Список контрактов неполон.');
       }
@@ -181,7 +193,12 @@ function setupActivity(ui){
         // Missing symbol alone is not adequate evidence of delisting.
         const present=new Set(snapshot.active.concat(snapshot.hidden).map(x=>x.symbol));
         for(const x of journal.ideas)if(x.state==='open'&&!present.has(x.symbol))snapshot.unlisted.push(x.symbol);
-        commit(Workspace.apply(journal,snapshot,source.serverNow(),source.minutes));
+        const next=Workspace.apply(journal,snapshot,source.serverNow(),source.minutes);
+        for(const x of next.ideas.slice(journal.ideas.length)){
+          const tick=source.ticks?.get(x.symbol);
+          if(Number.isFinite(tick)&&tick>0)x.priceTick=tick;
+        }
+        commit(next);
       });
       if(id!==token)return;
       last=snapshot;lastTime=Date.now();
