@@ -6,7 +6,8 @@ from sklearn.pipeline import make_pipeline
 from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
 path=Path(sys.argv[1])
-df=pd.DataFrame(json.loads((path/'events.json').read_text()))
+transfer='transfer' in sys.argv[2:]
+df=pd.DataFrame(json.loads((path/('transfer.json' if transfer else 'events.json')).read_text()))
 df['t']=pd.to_datetime(df['T'],unit='ms',utc=True)
 df['date']=df.t.dt.floor('D')
 df=df[~df.overlap].copy()
@@ -48,6 +49,15 @@ def compare(name,d,extra):
         for key in sorted(test.coin.unique()):
             mask=test.coin!=key
             print('June excluding',key,round((ref-z)[mask].mean(),6))
+if transfer:
+    print('June only',df[df.t>=cut].groupby('coin').y.agg(['count','sum']).to_string())
+    compare('transfer',df,['cvd','spot','oi'])
+    may=df.loc[df.t<cut,'oi']
+    within=df.oi.between(may.min(),may.max())
+    print('OI outside May range in June',int(((df.t>=cut)&~within&df.oi.notna()).sum()))
+    compare('post-hoc transfer inside May OI range',df[within],['cvd','spot','oi'])
+    compare('transfer-resolved',df[df.label!='unresolved'],['cvd','spot','oi'])
+    sys.exit(0)
 compare('primary',df,features)
 compare('resolved',df[df.label!='unresolved'],features)
 compare('sensitivity, no tape requirement',df,['cvd','spot','oi'])

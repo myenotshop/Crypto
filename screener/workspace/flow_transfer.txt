@@ -1,0 +1,74 @@
+Candidates 1086 confirmed 873 separate windows 598
+Original May train. June transfer assets ['ADA', 'APT', 'ARB', 'AVAX', 'BNB', 'LTC', 'NEAR', 'OP', 'SUI', 'WIF']
+All non-overlapping {'false': 438, 'unresolved': 264, 'extended': 210}
+Missing {'tape': 674, 'cvd': 0, 'spot': 0, 'oi': 6}
+June only           count  sum
+coin                
+ADAUSDT      39   18
+APTUSDT      68   26
+ARBUSDT      82   35
+AVAXUSDT     41   20
+BNBUSDT       2    2
+LTCUSDT      16    8
+NEARUSDT     50   25
+OPUSDT       72   32
+SUIUSDT      65   26
+WIFUSDT     163   80
+transfer May/June 314 592 June labels {'false': 266, 'unresolved': 182, 'extended': 144} days 29
+constant from May 0.52866 Brier 0.253727
+price 0.232869
+volume       0.230059 gain +0.002810 [-0.000397,+0.006252]
+cvd          0.231295 gain -0.001236 [-0.004127,+0.001636]
+spot         0.230603 gain -0.000544 [-0.002908,+0.001823]
+oi           0.236997 gain -0.006937 [-0.010767,-0.003059]
+joint        0.238231 gain -0.008172 [-0.012528,-0.003564]
+joint-price  0.238231 gain -0.005361 [-0.010312,-0.000236]
+June excluding ADAUSDT -0.007917
+June excluding APTUSDT -0.007688
+June excluding ARBUSDT -0.008796
+June excluding AVAXUSDT -0.007609
+June excluding BNBUSDT -0.008311
+June excluding LTCUSDT -0.008354
+June excluding NEARUSDT -0.0084
+June excluding OPUSDT -0.008052
+June excluding SUIUSDT -0.009404
+June excluding WIFUSDT -0.006987
+OI outside May range in June 13
+post-hoc transfer inside May OI range May/June 314 579 June labels {'false': 261, 'unresolved': 177, 'extended': 141} days 29
+constant from May 0.52866 Brier 0.253643
+price 0.231814
+volume       0.228730 gain +0.003084 [-0.000213,+0.006557]
+cvd          0.230354 gain -0.001624 [-0.004558,+0.001321]
+spot         0.229350 gain -0.000620 [-0.003039,+0.001791]
+oi           0.233965 gain -0.005235 [-0.008675,-0.001798]
+joint        0.235647 gain -0.006917 [-0.011342,-0.002269]
+joint-price  0.235647 gain -0.003833 [-0.008889,+0.001360]
+June excluding ADAUSDT -0.006565
+June excluding APTUSDT -0.006423
+June excluding ARBUSDT -0.008004
+June excluding AVAXUSDT -0.006245
+June excluding BNBUSDT -0.007055
+June excluding LTCUSDT -0.007068
+June excluding NEARUSDT -0.006996
+June excluding OPUSDT -0.006596
+June excluding SUIUSDT -0.008022
+June excluding WIFUSDT -0.006084
+transfer-resolved May/June 232 410 June labels {'false': 266, 'extended': 144} days 29
+constant from May 0.71552 Brier 0.232318
+price 0.178904
+volume       0.179410 gain -0.000506 [-0.000959,-0.000044]
+cvd          0.179321 gain +0.000089 [-0.002222,+0.002523]
+spot         0.180284 gain -0.000874 [-0.001967,+0.000191]
+oi           0.188382 gain -0.008972 [-0.015482,-0.002830]
+joint        0.189822 gain -0.010412 [-0.017299,-0.003489]
+joint-price  0.189822 gain -0.010918 [-0.017908,-0.003907]
+June excluding ADAUSDT -0.010137
+June excluding APTUSDT -0.009745
+June excluding ARBUSDT -0.00924
+June excluding AVAXUSDT -0.01035
+June excluding BNBUSDT -0.010474
+June excluding LTCUSDT -0.010609
+June excluding NEARUSDT -0.011504
+June excluding OPUSDT -0.00956
+June excluding SUIUSDT -0.010276
+June excluding WIFUSDT -0.01254

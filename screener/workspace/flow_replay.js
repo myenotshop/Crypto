@@ -12,7 +12,7 @@ function features(x,i){
   return {tape:x.tape[T]||null,cvd:F.delta(sum(a,5),sum(a,6)),spot:x.spot[T]?F.delta(...x.spot[T]):null,
     oi:first&&last?[last-first,first]:null};
 }
-for(const s of ['ETH','SOL','XRP','DOGE','LINK']){
+for(const s of (process.argv.length>3?process.argv.slice(3):['ETH','SOL','XRP','DOGE','LINK'])){
   const x=load(s),coin=x.coin,a=x.rows;
   const events=[];
   const remember=i=>{const t=a[i-1][0]+M;if(t>=cut-1440*M&&t<=cut)archive[coin+'-'+t]=features(x,i)};
