@@ -348,6 +348,12 @@ class Whole(unittest.TestCase):
     def test_statuses_match_original_core(self):
         """Сверка с закреплённым scr-core.js; спред и свежесть подставлены только для сравнения порогов."""
         got = subprocess.run(['git', 'show', f'{CORE_COMMIT}:screener/scr-core.js'], capture_output=True)
+        if got.returncode:
+            local = Path(__file__).resolve().parents[2] / 'screener' / 'scr-core.js'
+            if local.is_file():
+                raw = local.read_bytes()
+                if hashlib.sha1(b'blob %d\0' % len(raw) + raw).hexdigest() == CORE_BLOB:
+                    got = subprocess.CompletedProcess(['local pinned blob'], 0, stdout=raw)
         if got.returncode or not shutil.which('node'):
             self.skipTest('нет node или коммита ' + CORE_COMMIT[:7])
         blob = b'blob %d\0' % len(got.stdout) + got.stdout
@@ -485,6 +491,7 @@ class Loading(unittest.TestCase):
         data.mkdir()
         (data / 'symbols.json').write_text('["AUSDT", "BUSDT"]')
         ready = functools.partial(loader.Loader, config=self.config(), get=self.get)
+        ready(data).freeze(['AUSDT','BUSDT'])
         out = io.StringIO()
         with mock.patch.object(loader, 'Loader', ready), contextlib.redirect_stdout(out):
             self.assertEqual(run.main(['download', str(data)]), 0)

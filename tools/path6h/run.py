@@ -32,15 +32,21 @@ def main(argv):
         print(__doc__)
         return 2
     ld = loader.Loader(argv[1])                       # Refused, если параметры не утверждены
+    if argv[0] == 'calc':
+        for file in ('selection.json','symbols.json','manifest.json'):
+            if not (ld.folder / file).is_file():
+                raise loader.Refused('нет файла для автономного расчёта: ' + file)
     symbols = ld.universe()
     if argv[0] == 'download':
         sums = {}
         for s in symbols:
             sums.update(ld.download(s))
-        (ld.folder / 'manifest.json').write_text(json.dumps(sums, indent=1), encoding='utf-8')
+        loader.save_json(ld.folder/'manifest.json',sums)
         print(len(symbols), 'пар;', sum(v is None for v in sums.values()), 'файлов нет в архиве')
         return 0
     manifest = json.loads((ld.folder / 'manifest.json').read_text(encoding='utf-8'))
+    if set(manifest) != {f'{s}-1m-{label}.zip' for s in symbols for _,label,_,_ in ld.files}:
+        raise ValueError('manifest.json не совпал со списком пар и датами')
     for s in symbols:
         for _, label, _, _ in ld.files:
             name = f'{s}-1m-{label}.zip'
@@ -55,12 +61,18 @@ def main(argv):
     second = check2.recompute(symbols, lambda s: {t: tuple(r) for t, *r in ld.raw(s)},
                               start, end, stop, fee, with_moves=False)
     bad = check2.compare(result, second)
-    result.update(params=p, symbols=len(symbols), mismatches=len(bad))
-    (ld.folder / 'result.json').write_text(json.dumps(result, default=plain, ensure_ascii=False, indent=1),
-                                           encoding='utf-8')
+    result.update(params=p, symbols=len(symbols), mismatches=len(bad),
+                  selection_sha256=hashlib.sha256((ld.folder/'selection.json').read_bytes()).hexdigest(),
+                  manifest_sha256=hashlib.sha256((ld.folder/'manifest.json').read_bytes()).hexdigest(),
+                  missing_archives=[k for k,v in manifest.items() if v is None])
     if bad:
+        loader.save_json(ld.folder/'mismatch.json',dict(count=len(bad),example=str(bad[0])[:1000]))
         print('РАСХОЖДЕНИЕ двух расчётов, результату не верить:', *bad[:5], sep='\n')
         return 1
+    temp = ld.folder/'result.json.part'
+    with temp.open('w', encoding='utf-8') as f:
+        json.dump(result, f, default=plain, ensure_ascii=False, allow_nan=False)
+    temp.replace(ld.folder/'result.json')
     print(json.dumps(result['groups'], default=plain, ensure_ascii=False, indent=1))
     return 0
 

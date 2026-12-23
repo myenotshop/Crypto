@@ -5,6 +5,7 @@
 """
 from collections import Counter, defaultdict, deque
 from fractions import Fraction
+from math import lcm
 import random
 import re
 
@@ -142,9 +143,12 @@ def side(path, entry, long, stop, fee):
         x = price / Fraction(entry)
         return 100 * (sign * (x - 1) - fee / 100 * (1 + x))
 
+    # All prices are scaled integers. Avoid constructing Fractions for every candle.
+    gn, gd = target.as_integer_ratio()
+    sn, sd = level.as_integer_ratio()
     for i, (o, h, l, _, _) in enumerate(path, 1):
-        hit = h >= target if long else l <= target
-        stopped = l <= level if long else h >= level
+        hit = h * gd >= gn if long else l * gd <= gn
+        stopped = l * sd <= sn if long else h * sd >= sn
         if stopped:
             fill = min(o, level) if long else max(o, level)
             if hit:
@@ -217,7 +221,7 @@ def signal_in(statuses, a, b):
     return None if any(s is None or s in NO_DATA for s in seen) else False
 
 
-def classify_move(bars, statuses, s, m):
+def classify_move(bars, statuses, s, m, period_start=None):
     """(группа движения, был ли сигнал в фоновом окне сутками раньше)."""
     T = s // M5 * M5
     if not bars.usable(T - DAY, T):
@@ -225,7 +229,11 @@ def classify_move(bars, statuses, s, m):
     if bars.turnover(T - DAY, T) < MIN24:
         return 'low_24h', None
     before = signal_in(statuses, s - LEAD, s)
-    background = signal_in(statuses, s - LEAD - DAY, s - DAY)
+    # A clipped background hour must stay unknown even if its visible part has a signal.
+    if period_start is None:
+        period_start = min(statuses, default=s)
+    background = (signal_in(statuses, s - LEAD - DAY, s - DAY)
+                  if s - LEAD - DAY >= period_start else None)
     if before is None:
         return 'unknown', background
     if before:
@@ -240,13 +248,16 @@ def bootstrap(rows):
     for day, diff in rows:
         days[day][0] += diff
         days[day][1] += 1
-    cells = [(float(s), n) for _, (s, n) in sorted(days.items())]
+    # Integer units (for 1..5 controls the denominator divides 60).
+    # An exact zero at the lower bound must never turn into success by float cancellation.
+    scale = lcm(*(s.denominator for s, _ in days.values()))
+    cells = [(int(s*scale), n) for _, (s, n) in sorted(days.items())]
     exact = sum((d for _, d in rows), Fraction(0))
     rnd = random.Random(SEED)
     means = []
     for _ in range(RESAMPLES):
         take = rnd.choices(cells, k=len(cells))
-        means.append(sum(s for s, _ in take) / sum(n for _, n in take))
+        means.append(sum(s for s, _ in take) / (scale * sum(n for _, n in take)))
     means.sort()
     cut = RESAMPLES // 40
     drop = {day: float((exact - s) / (len(rows) - n))
@@ -281,7 +292,7 @@ def run(symbols, source, start, end, stop, fee, min_effect_pp):
         events += [dict(T=T, symbol=sym, status=s, quote='unknown', range=ranges[T])
                    for T, s in without_repeats(signals)]
         for s, m, way in find_moves(bars, start, end):
-            group, background = classify_move(bars, statuses, s, m)
+            group, background = classify_move(bars, statuses, s, m, start)
             moves.append(dict(symbol=sym, start=s, done=m, way=way, group=group,
                               background=background))
 
@@ -299,6 +310,8 @@ def run(symbols, source, start, end, stop, fee, min_effect_pp):
     for e in events:
         e['path'] = paths[e['T'], e['symbol']]
         known = [p for c in e['controls'] if (p := paths[e['T'], c])]
+        e['control_hits'] = [p['touched'] if (p := paths[e['T'], c]) else None
+                             for c in e['controls']]
         e['controls_known'] = len(known)
         e['diff'] = (e['path']['touched'] - Fraction(sum(p['touched'] for p in known), len(known))
                      if e['path'] and known else None)
@@ -325,6 +338,11 @@ def summary(events, min_effect_pp, main):
                          mean_worst=float(sum(r['worst'] for r in res) / len(res)) if res else None)
     if rows:
         out['diff'], out['low'], out['high'], out['without_day'] = bootstrap(rows)
+        paired = [e for e in events if e['diff'] is not None]
+        rate = Fraction(sum(e['path']['touched'] for e in paired),len(rows))
+        effect = sum((diff for _,diff in rows),Fraction(0)) / len(rows)
+        out.update(paired_touch_pct=float(rate*100), control_touch_pct=float((rate-effect)*100),
+                   effect_pp=float(effect*100), interval_pp=[100*out['low'],100*out['high']])
     if main:
         out['verdict'] = verdict(len(events), len(rows), out['days'], out.get('diff', 0),
                                  out.get('low', 0), min_effect_pp)
@@ -335,8 +353,11 @@ def moves_summary(moves):
     out = {}
     for way in ('up', 'down', 'unclear'):
         part = [m for m in moves if m['way'] == way]
-        bg = [m['background'] for m in part if m['group'] in ('before', 'during', 'none')
-              and m['background'] is not None]
+        matched = [m for m in part if m['group'] in ('before', 'during', 'none')
+                   and m['background'] is not None]
+        bg = [m['background'] for m in matched]
+        lead = sum(m['group']=='before' for m in matched)
         out[way] = dict(Counter(m['group'] for m in part), background_known=len(bg),
-                        background_signal=sum(bg))
+                        background_signal=sum(bg), before_matched=lead,
+                        matched_diff_pp=100*(lead-sum(bg))/len(bg) if bg else None)
     return out

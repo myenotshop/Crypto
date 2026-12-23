@@ -8,6 +8,7 @@ import datetime as dt
 import hashlib
 import io
 import json
+from fractions import Fraction
 from pathlib import Path
 import re
 import time
@@ -51,6 +52,8 @@ def month_span(day):
 
 def plan(start, end):
     """Файлы на период с сутками прогрева и хвостом: [('monthly'|'daily', метка, начало, конец)]."""
+    if start > end:
+        raise Refused('начало позже конца')
     guard_reserve(start - ONE, end + ONE)
     for span in VIEWED:
         if overlap(start, end, *span):
@@ -69,11 +72,41 @@ def plan(start, end):
 
 def approved(path=CONFIG):
     """Утверждённые параметры или Refused."""
-    a = json.loads(Path(path).read_text(encoding='utf-8'))['approved']
+    cfg = json.loads(Path(path).read_text(encoding='utf-8'))
+    a = cfg.get('approved')
     fields = {'start', 'end', 'stop_pct', 'fee_pct_per_side', 'min_effect_pp', 'by', 'date'}
     if not isinstance(a, dict) or set(a) != fields or not all(a.values()):
         raise Refused('период, стоп и расходы не утверждены: заполнить approved в config.json')
+    try:
+        for k in ('start', 'end', 'date'):
+            if D.fromisoformat(a[k]).isoformat() != a[k]:
+                raise ValueError
+        if not isinstance(a['by'], str) or not a['by'].strip():
+            raise ValueError
+        for k in ('stop_pct','fee_pct_per_side'):
+            if not isinstance(a[k],str) or not re.fullmatch(r'[0-9]+(?:[.][0-9]+)?', a[k]):
+                raise ValueError
+            if not 0 < Fraction(a[k]) < 100:
+                raise ValueError
+        if type(a['min_effect_pp']) is not int or not 0 < a['min_effect_pp'] <= 100:
+            raise ValueError
+    except (TypeError, ValueError):
+        raise Refused('некорректные утверждённые параметры') from None
     return a
+
+
+def valid_symbols(names):
+    if (not isinstance(names, list) or not names
+            or any(not isinstance(s,str) or not s.endswith('USDT') or len(s)<=4
+                   or not s.isalnum() for s in names) or names != sorted(set(names))):
+        raise ValueError('некорректный список пар')
+    return names
+
+
+def save_json(path, data):
+    temp = path.with_name(path.name+'.part')
+    temp.write_text(json.dumps(data, ensure_ascii=False, indent=1, allow_nan=False), encoding='utf-8')
+    temp.replace(path)
 
 
 def http_get(url, tries=4):
@@ -117,10 +150,14 @@ class Loader:
     def universe(self):
         """Контракты к USDT с месячным архивом M1 за месяц перед периодом. Список сохраняется один раз."""
         out = self.folder / 'symbols.json'
-        if out.exists():
-            return json.loads(out.read_text(encoding='utf-8'))
         first, last = month_span(self.start.replace(day=1) - ONE)
         guard_reserve(first, last)
+        if out.exists():
+            if not (self.folder/'selection.json').is_file():
+                raise Refused('старый список пар без привязки к периоду, нужна новая папка')
+            names = valid_symbols(json.loads(out.read_text(encoding='utf-8')))
+            self.freeze(names)
+            return names
         names, marker, prefix = [], '', ROOT + 'monthly/klines/'
         while True:
             query = urllib.parse.urlencode(dict(delimiter='/', prefix=prefix, marker=marker))
@@ -139,8 +176,20 @@ class Loader:
         if not found:
             raise ValueError('список пар пуст')
         self.folder.mkdir(parents=True, exist_ok=True)
-        out.write_text(json.dumps(found, ensure_ascii=False), encoding='utf-8')
+        valid_symbols(found)
+        self.freeze(found)
+        save_json(out,found)
         return found
+
+    def freeze(self,names):
+        meta = dict(params=self.params, symbols=valid_symbols(names),
+                    labels=[label for _,label,_,_ in self.files])
+        lock = self.folder/'selection.json'
+        if lock.exists():
+            if json.loads(lock.read_text(encoding='utf-8')) != meta:
+                raise Refused('параметры или список пар изменились, нужна новая папка')
+        else:
+            save_json(lock,meta)
 
     def download(self, symbol):
         """Скачать недостающие файлы монеты. -> {имя: SHA-256 или None, если файла в архиве нет}"""
