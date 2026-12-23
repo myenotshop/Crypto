@@ -1,0 +1,45 @@
+#obOpen{color:#c4baff;border:1px solid #564c8e;background:#24223e}
+#ob{background:#101420;color:#eff2ff;width:min(830px,97vw);max-width:97vw;max-height:96dvh;padding:19px;border:1px solid #383d55;border-radius:16px;font:14px "Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums;overflow:auto}
+#ob::backdrop{background:rgba(4,6,13,.85)}
+#ob h2{font-size:21px;margin:5px 0 0}
+#ob .obTag{font-size:11px;color:#baadff;letter-spacing:1.4px}
+#ob .obHead,#ob .obStrip,#ob .obLine,#ob .obTransport{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#ob .obStrip{padding:13px 0;flex-wrap:wrap;color:#b4bdd2}
+#obTime{font-size:16px;color:#fff}
+#ob .obGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#ob .obGrid>div{min-width:0;background:#161b2a;border:1px solid #2d344c;border-radius:10px;overflow:hidden}
+#ob .obTitle{font-weight:600;font-size:16px;padding:12px 12px 5px}
+#ob .obSub,#ob details,#ob .obSmall{color:#b4bdd2;font-size:12px;line-height:1.5}
+#ob .obSub{padding:0 12px 8px}
+#ob .obLine{padding:0 12px;min-height:25px;position:relative}
+#ob .obLine i{position:absolute;right:0;top:1px;bottom:1px;opacity:.19;background:currentColor}
+#ob .obLine span{position:relative}
+#ob .obSell{color:#ff8093}#ob .obBuy{color:#42d7b2}
+#ob .obQty{color:#f3f6ff}
+#ob .obSpread{margin:4px 0;min-height:31px;background:#202639;font-size:13px}
+#ob .obFoot{padding:8px 12px;border-top:1px solid #2d344c;margin-top:7px}
+#ob .obTransport{margin-top:15px}
+#ob button,#ob select{min-height:33px;padding:0 10px;border-radius:7px;background:#232a40;color:#f2f5ff;border:1px solid #353d56;cursor:pointer}
+#ob button:disabled{opacity:.4;cursor:default}
+#ob button:hover{border-color:#aa99ff}
+#ob #obPlay{background:#7055dc;min-width:74px}
+#ob input{flex:1;min-width:50px;accent-color:#a492ff;cursor:pointer}
+#ob .obBottom{border-bottom:1px solid #2a3148;font-size:12px}
+#ob label{gap:9px}
+#ob details{padding-top:10px}#ob summary{cursor:pointer}
+#ob .obMissing{padding:36px 12px;text-align:center;color:#ffd191}
+#fLab #obOpen[hidden]{display:none!important}
+@media(max-width:900px){.fTop{flex-wrap:wrap}.fTop .group{order:5;width:100%}.fTop .group button{flex:1}}
+@media(max-width:440px){#fLab .fTop .group button{padding:0 3px;font-size:11px;flex:auto}}
+@media(max-width:610px){
+#ob{padding:9px;font-size:12px}#ob h2{font-size:17px}#ob .obGrid{gap:5px}
+#ob .obTitle{font-size:14px;padding:8px 5px 4px}#ob .obSub,#ob .obFoot{padding:4px 5px}
+#ob .obLine{padding:0 5px;min-height:23px;gap:2px}
+#ob .obSmall,#ob .obSub,#ob .obSpread{font-size:10.5px}
+#ob .obFoot{font-size:11px}#ob .obStrip{padding:7px 0;font-size:11px}
+#ob .obTransport{flex-wrap:wrap;gap:4px;margin-top:7px}#ob input{order:-1;flex:1 0 95%;margin:6px 1px}
+#ob .obTag{font-size:10px}#obTime{font-size:14px}#ob button,#ob select{padding:0 6px}
+}
+#ob .obLine i{display:block;margin:0;height:auto;border:0}
+#ob .obBottom label{margin:0;padding:0;background:none;border:0}
+@media(max-width:400px){#ob .obTitle{font-size:12px}#ob .obSub{font-size:10px;min-height:38px}#ob .obFoot{font-size:10px}}

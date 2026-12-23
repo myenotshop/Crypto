@@ -1,0 +1,21 @@
+<dialog id="ob" aria-labelledby="obName">
+  <div class="obHead"><div><div class="obTag">АРХИВ &nbsp; / &nbsp; BINANCE &nbsp; / &nbsp; 01.05.2025</div>
+    <h2 id="obName">ETHUSDT · Два стакана</h2></div><button id="obClose" aria-label="Закрыть стаканы">✕</button></div>
+  <div class="obStrip"><time id="obTime"></time><span id="obBasis"></span></div>
+  <div class="obGrid"><div id="obSpot"></div><div id="obPerp"></div></div>
+  <div class="obTransport">
+    <button id="obPlay">Пуск</button><button id="obBack" aria-label="Назад на секунду">−1 с</button>
+    <button id="obForward" aria-label="Вперёд на секунду">+1 с</button>
+    <input type="range" id="obAt" min="0" max="600" value="0" aria-label="Секунда архива">
+    <select id="obSpeed" aria-label="Скорость"><option value="1">1×</option><option value="5">5×</option><option value="20">20×</option></select>
+  </div>
+  <div class="obStrip obBottom"><label>Сценарий
+    <select id="obCase"><option value="normal">Обе книги</option><option value="gap">Разрыв спота</option><option value="none">Спот недоступен</option></select>
+  </label><span id="obInfo" role="status"></span></div>
+  <details><summary>Как читать стаканы</summary>
+    <p>Это отдельный десятиминутный фрагмент ETHUSDT из Tardis. Время относится к получению данных в архиве. Дата и пара независимы от экрана A1 и ленты сделок.</p>
+    <p>Ближайшие заявки собраны в полосы по 0,10 USDT от лучшей цены наружу. Указана ближняя граница каждой полосы и объём в ETH. Длина полосы соотнесена с максимумом на обеих видимых книгах в этом кадре. Показаны заявки, исполнение не гарантировано.</p>
+    <p>Глубина до сотого уровня измерена отдельно в обе стороны от середины спреда. Разница сверху равна середине фьючерса минус середина спота. Сравнение исчезает при потере одной книги.</p>
+    <p>Разрыв спота смоделирован с 00:05:05 до 00:05:15 UTC. Восстановление идёт из контрольной копии полного состояния. Это проверка локального повтора.</p>
+  </details>
+</dialog>
