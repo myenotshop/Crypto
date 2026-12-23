@@ -1,0 +1,43 @@
+All non-overlapping {'false': 257, 'unresolved': 152, 'extended': 103}
+Missing {'tape': 116, 'cvd': 0, 'spot': 0, 'oi': 0}
+primary May/June 238 158 June labels {'false': 72, 'unresolved': 58, 'extended': 28} days 24
+price 0.229824
+volume       0.228729 gain +0.001095 [-0.002669,+0.006388]
+tape         0.228599 gain +0.000130 [-0.005713,+0.007860]
+cvd          0.229301 gain -0.000572 [-0.002506,+0.001861]
+spot         0.230533 gain -0.001804 [-0.006707,+0.002821]
+oi           0.228423 gain +0.000306 [-0.002604,+0.004521]
+joint        0.230961 gain -0.002231 [-0.011204,+0.008892]
+joint-price  0.230961 gain -0.001137 [-0.012412,+0.013617]
+June excluding DOGEUSDT -0.002221
+June excluding ETHUSDT -0.006159
+June excluding LINKUSDT 0.00124
+June excluding SOLUSDT -0.001665
+June excluding XRPUSDT -0.002148
+resolved May/June 168 100 June labels {'false': 72, 'extended': 28} days 20
+price 0.124727
+volume       0.125932 gain -0.001205 [-0.002792,+0.001063]
+tape         0.126328 gain -0.000396 [-0.003309,+0.004075]
+cvd          0.125772 gain +0.000160 [-0.001525,+0.002096]
+spot         0.125936 gain -0.000003 [-0.000297,+0.000213]
+oi           0.125800 gain +0.000132 [-0.005533,+0.004413]
+joint        0.126029 gain -0.000097 [-0.007101,+0.008063]
+joint-price  0.126029 gain -0.001302 [-0.008058,+0.007800]
+June excluding DOGEUSDT -0.001174
+June excluding ETHUSDT -0.001729
+June excluding LINKUSDT -0.001123
+June excluding SOLUSDT 0.00143
+June excluding XRPUSDT 0.001782
+sensitivity, no tape requirement May/June 314 198 June labels {'false': 91, 'unresolved': 70, 'extended': 37} days 25
+price 0.218895
+volume       0.218086 gain +0.000810 [-0.002346,+0.006026]
+cvd          0.220606 gain -0.002521 [-0.005961,+0.002119]
+spot         0.219656 gain -0.001571 [-0.004443,+0.001264]
+oi           0.222132 gain -0.004046 [-0.012979,+0.002242]
+joint        0.226092 gain -0.008006 [-0.019239,+0.000614]
+joint-price  0.226092 gain -0.007196 [-0.018070,+0.002631]
+June excluding DOGEUSDT -0.006866
+June excluding ETHUSDT -0.009585
+June excluding LINKUSDT -0.010664
+June excluding SOLUSDT -0.005331
+June excluding XRPUSDT -0.007519
