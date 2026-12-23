@@ -59,7 +59,7 @@ def main(argv):
     stop, fee = Fraction(p['stop_pct']), Fraction(p['fee_pct_per_side'])
     result = path6h.run(symbols, ld.bars, start, end, stop, fee, p['min_effect_pp'])
     second = check2.recompute(symbols, lambda s: {t: tuple(r) for t, *r in ld.raw(s)},
-                              start, end, stop, fee, with_moves=False)
+                              start, end, stop, fee, with_moves=True)
     bad = check2.compare(result, second)
     result.update(params=p, symbols=len(symbols), mismatches=len(bad),
                   selection_sha256=hashlib.sha256((ld.folder/'selection.json').read_bytes()).hexdigest(),

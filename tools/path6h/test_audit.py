@@ -155,3 +155,38 @@ class Maths(unittest.TestCase):
         self.assertEqual(x['events'][0]['control_hits'],[None])
         self.assertEqual(x['groups']['narrow_range']['pairs'],0)
         self.assertNotIn('effect_pp',x['groups']['narrow_range'])
+
+
+class Reverse(unittest.TestCase):
+    def test_three_methods_cross_gaps_and_pruning(self):
+        # 900 flat minutes force heap compaction. Later include ties, gaps, invalid records.
+        raw=fixture.flat(after=2200)
+        for i in (901, 925, 1131, 1803, 2199):
+            fixture.bar(raw,i,h='103',l='97' if i%3==0 else '100')
+        del raw[T+924*M]
+        raw[T+1130*M]=('100','99','100','100','1000')
+        rows={t:check2.parse(r) for t,r in raw.items()}
+        gold=check2.moves_of(rows,T,T+2200*M)
+        self.assertEqual([((s-T)//M,(m-T)//M,w) for s,m,w in gold],[(900,901,'up'), (1131,1132,'up'), (1802,1803,'unclear'), (2198,2199,'unclear')])
+        self.assertEqual(check2.moves_heap(rows,T,T+2200*M),gold)
+        self.assertEqual(p.find_moves(fixture.bars(raw),T,T+2200*M),gold)
+
+    def test_detect_mismatched_background_and_controls(self):
+        raw={'A':fixture.setup(high='100.4'),'B':fixture.setup(high='100.4',base='60000')}
+        fixture.bar(raw['A'],10,h='103')
+        a=p.run(raw,lambda s:fixture.bars(raw[s]),T,T+15*M,F(1),F('0.04'),5)
+        b=check2.recompute(raw,raw.get,T,T+15*M,F(1),F('0.04'))
+        self.assertEqual(check2.compare(a,b),[])
+        a['moves'][0]['background']=True
+        a['events'][0]['control_hits']=[True]
+        self.assertEqual(len(check2.compare(a,b)),2)
+
+    def test_zero_median_with_turnover(self):
+        for val,exp in [('12000000','unknown'),('10','low_24h')]:
+            raw=fixture.setup(base='0',day='12000000')
+            raw[T-D]=('100','100','100','100',val)
+            fixture.bar(raw,2,h='103')
+            a=p.run(['A'],lambda s:fixture.bars(raw),T,T+5*M,F(1),F('0.04'),5)
+            b=check2.recompute(['A'],lambda s:raw,T,T+5*M,F(1),F('0.04'))
+            self.assertEqual(a['moves'][0]['group'],exp)
+            self.assertEqual(check2.compare(a,b),[])

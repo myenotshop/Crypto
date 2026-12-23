@@ -1,11 +1,12 @@
 """SCR-005: второй независимый расчёт. Из path6h.py ничего не берёт, пишет по PROTOCOL.md заново.
 
 Вход: по каждой монете {время открытия мс: (open, high, low, close, оборот) строками}.
-Другой способ счёта: Decimal, скользящая сумма суток, полный перебор пути и движений.
+Другой способ счёта: Decimal, скользящая сумма суток, полный перебор пути, две очереди с приоритетом для движений.
 """
 from decimal import Context, Decimal, Inexact, InvalidOperation, localcontext
 from fractions import Fraction as F
 from statistics import median
+from heapq import heappush, heappop, heapify
 
 M = 60000
 EXACT = Context(prec=80, traps=[Inexact, InvalidOperation])
@@ -125,6 +126,79 @@ def moves_of(rows, start, end):
     return out
 
 
+def moves_heap(rows, start, end):
+    """Independent second implementation. Heaps favour latest extreme on ties."""
+    low, high, moves = [], [], []
+    for t in range(start, end, M):
+        candle = rows.get(t)
+        if candle in (None, 'bad'):
+            low.clear()
+            high.clear()
+            continue
+        cutoff = t - 360*M
+        for pool in (low,high):
+            while pool and -pool[0][1] < cutoff:
+                heappop(pool)
+            if len(pool) >= 720:
+                pool[:] = [x for x in pool if -x[1] >= cutoff]
+                heapify(pool)
+        up = bool(low) and candle[1]*100 >= low[0][0]*103
+        down = bool(high) and candle[2]*100 <= -high[0][0]*97
+        if up or down:
+            if up and down:
+                moves.append((min(-low[0][1],-high[0][1]),t,'unclear'))
+            elif up:
+                moves.append((-low[0][1],t,'up'))
+            else:
+                moves.append((-high[0][1],t,'down'))
+            low.clear()
+            high.clear()
+        else:
+            heappush(low,(candle[2],-t))
+            heappush(high,(-candle[1],-t))
+    return moves
+
+
+def classify(labels_at, start, s, m):
+    """Use categorical day-volume evidence, independently of first implementation."""
+    step = 5*M
+    label = labels_at[s-s%step][0]
+    if label == 'low_24h':
+        return 'low_24h',None
+    # An invalid zero median does not imply low or missing day volume.
+    if label in ('gap','unknown_24h'):
+        return 'unknown_24h',None
+
+    def signal(a,b):
+        values = [labels_at.get(t,(None,))[0] for t in range(a+(-a)%step,b+1,step)]
+        if set(values).intersection(('active','narrow_range')):
+            return True
+        if set(values).intersection((None,'gap','invalid','unknown_24h')):
+            return None
+        return False
+
+    earlier = signal(s-60*M,s)
+    prior = signal(s-1500*M,s-1440*M) if s-1500*M>=start else None
+    if earlier is None:
+        return 'unknown',prior
+    if earlier:
+        return 'before',prior
+    now = signal(s+1,m-M)
+    return ('unknown' if now is None else ('during' if now else 'none')),prior
+
+
+def classify_checked(rows,labels_at,start,s,m):
+    step = 5*M
+    bound = s - s%step
+    if labels_at[bound][0]=='invalid':
+        previous = [rows.get(t) for t in range(bound-1440*M,bound,M)]
+        if 'bad' in previous or None in previous:
+            return 'unknown_24h',None
+        if sum(v[4] for v in previous)<10000000:
+            return 'low_24h',None
+    return classify(labels_at,start,s,m)
+
+
 def recompute(symbols, rows_of, start, end, stop, fee, with_moves=True):
     """rows_of(монета) -> {время: строки}. В памяти одновременно свечи только одной монеты."""
     def load(s):
@@ -132,10 +206,12 @@ def recompute(symbols, rows_of, start, end, stop, fee, with_moves=True):
 
     with localcontext(EXACT):
         tally, rivals_at, events, moves = {}, {}, [], {}
+        classes = {}
         for s in sorted(symbols):
             rows = load(s)
             free = start
-            for T, (name, size) in labels(rows, start, end).items():
+            labels_at = labels(rows, start, end)
+            for T, (name, size) in labels_at.items():
                 tally[name] = tally.get(name, 0) + 1
                 if name == 'normal_volume':
                     rivals_at.setdefault(T, []).append((s, size))
@@ -143,7 +219,9 @@ def recompute(symbols, rows_of, start, end, stop, fee, with_moves=True):
                     free = T + 6 * 60 * M
                     events.append((T, s, name, size))
             if with_moves:
-                moves[s] = moves_of(rows, start, end)
+                moves[s] = moves_heap(rows, start, end)
+                for a, b, direction in moves[s]:
+                    classes[s,a,b,direction] = classify_checked(rows, labels_at, start, a, b)
         chosen, jobs = {}, {}
         for T, s, name, size in events:
             rank = sorted((abs(z - size), other) for other, z in rivals_at.get(T, ())
@@ -162,9 +240,11 @@ def recompute(symbols, rows_of, start, end, stop, fee, with_moves=True):
             diff = None
             if own and known:
                 diff = F(int(own['touched'])) - F(len([p for p in known if p['touched']]), len(known))
-            out[T, s] = dict(status=name, controls=chosen[T, s], path=own, diff=diff)
+            hits = [None if paths[T, o] is None else paths[T, o]['touched'] for o in chosen[T, s]]
+            out[T, s] = dict(status=name, controls=chosen[T, s], path=own, diff=diff,
+                             control_hits=hits,controls_known=len(known))
         diffs = [e['diff'] for e in out.values() if e['status'] == 'narrow_range' and e['diff'] is not None]
-        return dict(events=out, tally=tally, moves=moves if with_moves else None,
+        return dict(events=out, tally=tally, moves=moves if with_moves else None, classes=classes,
                     mean=sum(diffs) / len(diffs) if diffs else None)
 
 
@@ -176,7 +256,7 @@ def compare(result, second):
         bad.append(('набор событий', sorted(set(first) ^ set(second['events']))))
     for key in sorted(set(first) & set(second['events'])):
         a, b = first[key], second['events'][key]
-        for f in ('status', 'controls', 'diff'):
+        for f in ('status', 'controls', 'diff', 'control_hits', 'controls_known'):
             if a[f] != b[f]:
                 bad.append((key, f, a[f], b[f]))
         if (a['path'] is None) != (b['path'] is None):
@@ -197,5 +277,10 @@ def compare(result, second):
         a = sorted((m['symbol'], m['start'], m['done'], m['way']) for m in result['moves'])
         b = sorted((s, *x) for s, v in second['moves'].items() for x in v)
         if a != b:
-            bad.append(('движения', a, b))
+            bad.append(('движения', len(a), len(b), sorted(set(a)^set(b))[:3]))
+        else:
+            for x in result['moves']:
+                key = tuple(x[k] for k in ('symbol','start','done','way'))
+                if (x['group'],x['background']) != second['classes'][key]:
+                    bad.append(('группа движения', key))
     return bad
