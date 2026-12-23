@@ -20,8 +20,9 @@
   function checkpoint(){
     if(!coin||!start||live&&locked||busy&&!live)return;
     const name=draftPrefix+(live?'m':'a')+'-'+coin+(origin?'-'+origin.T+'-'+p.side:'');
+    const tail=live?liveBars.slice(-50):[];
     const state={coin,live,start,locked,raw:values(),step,time:Date.now(),
-      pre:live?liveBars.slice(-50):null,event:origin?.id||null};
+      pre:live?tail.filter((r,i)=>r[0]===start-(tail.length-i)*M):null,event:origin?.id||null};
     try{
       const raw=JSON.stringify(state);
       localStorage.setItem(name,raw);
@@ -37,10 +38,10 @@
     must(Number.isInteger(d.step)&&d.step>=0&&d.step<=360&&(!d.step||d.locked));
     let src=null,plan=null;
     if(d.live){
-      must(!d.locked&&!d.event&&d.start<4102444800000&&Array.isArray(d.pre)&&d.pre.length===50);
+      must(!d.locked&&!d.event&&d.start<4102444800000&&Array.isArray(d.pre)&&d.pre.length>=1&&d.pre.length<=50);
       d.pre.forEach((r,i)=>{
         must(Array.isArray(r)&&r.length===6&&r.every(Number.isFinite));
-        must(r[0]===d.start-(50-i)*M&&r[3]>0&&r[3]<=Math.min(r[1],r[4])&&r[2]>=Math.max(r[1],r[4])&&r[5]>=0);
+        must(r[0]===d.start-(d.pre.length-i)*M&&r[3]>0&&r[3]<=Math.min(r[1],r[4])&&r[2]>=Math.max(r[1],r[4])&&r[5]>=0);
       });
     }else{
       const a=sources.get(d.coin),idx=a.findIndex(b=>b[0]===d.start);
@@ -230,7 +231,7 @@
     $('Risk').innerHTML=!p?'—':'<div class="pl-r"><span>Вход</span><span>Цель 1</span><span>Цель 2</span></div>'+
       [...new Set([p.low,p.high])].map(v=>'<div class="pl-r"><span>'+num(v)+'</span>'+[p.t1,p.t2].map(t=>'<b>'+money(PlanEngine.ratio(p,v,t))+'</b>').join('')+'</div>').join('');
     draw();
-    if(!live&&locked)checkpoint();
+    if(!live&&locked&&(step||origin||coin!=='STRKUSDT'))checkpoint();
   }
   function advance(n){
     const target=step+n;
@@ -347,7 +348,7 @@
   $('Coin').onchange=()=>select($('Coin').value);
   $('Time').onchange=()=>{start=Number($('Time').value);step=0;locked=false;fill(prices());p=read();render()};
   $('One').onclick=()=>advance(1);$('Five').onclick=()=>advance(5);$('Finish').onclick=()=>advance(360);
-  $('Reset').onclick=()=>{step=0;render()};
+  $('Reset').onclick=()=>{step=0;render();checkpoint()};
   $('Edit').onclick=()=>{
     const last=data().at(-1);
     if(live&&last){watchId=null;start=last[0]+M;liveBars=liveBars.slice(-50);dates()}
@@ -361,11 +362,14 @@
   $('Form').onsubmit=e=>{
     e.preventDefault();if(locked)return;
     if(live){try{read();refresh('lock')}catch(x){$('Err').textContent=x.message}return}
-    try{p=read();locked=true;step=0;render();$('One').focus()}catch(x){$('Err').textContent=x.message}
+    try{p=read();locked=true;step=0;render();checkpoint();$('One').focus()}catch(x){$('Err').textContent=x.message}
   };
   $('Export').onclick=()=>{
     if(!locked)return;
-    const raw=JSON.stringify({format:live?'enot-report-1':'enot-plan-1',coin,plan:p,step,result,origin,blocked:!!Watch.get(watchId)?.blocked},null,2);
+    const record=Watch.get(watchId);
+    const raw=JSON.stringify({format:live?'enot-report-1':'enot-plan-1',coin,plan:p,step,
+      result:record?.blocked?{state:'blocked',events:[]}:result,origin,blocked:!!record?.blocked,
+      before:record?.before},null,2);
     const a=document.createElement('a');a.download='Enot_'+coin+'_'+start+'_'+step+'.json';
     a.href=URL.createObjectURL(new Blob([raw],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);
   };
