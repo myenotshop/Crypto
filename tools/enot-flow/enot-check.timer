@@ -1,0 +1,7 @@
+[Unit]
+Description=Check Enot data every five minutes
+[Timer]
+OnActiveSec=5min
+OnUnitActiveSec=5min
+[Install]
+WantedBy=timers.target
