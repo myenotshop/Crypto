@@ -1,0 +1,11 @@
+{
+  "protocol": 1,
+  "proposed": {
+    "start": "2025-10-01",
+    "end": "2025-10-31",
+    "stop_pct": "1",
+    "fee_pct_per_side": "0.04",
+    "min_effect_pp": 5
+  },
+  "approved": null
+}
