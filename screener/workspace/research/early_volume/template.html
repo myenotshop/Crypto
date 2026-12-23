@@ -1,0 +1,94 @@
+<!doctype html><html lang="ru"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Енот · Объём у нижней границы</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b0e16;color:#ebeffb;font:14px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums;color-scheme:dark}
+main{width:min(1060px,96%);margin:24px auto}header,.line,.filters,.move,.stats,.legend{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+header,.line{justify-content:space-between}header{font-size:12px;color:#acb3ca}header b{color:#b3a3ff;letter-spacing:2px}h1{font-size:clamp(22px,4vw,32px);margin:12px 0 4px;letter-spacing:-.7px}
+p{margin:5px 0 14px;color:#abb5cc}section,details{background:#131826;border:1px solid #262e43;border-radius:14px;margin:12px 0;padding:16px}
+label,small{display:block;color:#a6afc8;font-size:12px}label{flex:1;min-width:112px}label:first-child{flex:2;min-width:210px}select,button{background:#20283d;border:1px solid #38435b;padding:9px;color:#f0f3ff;border-radius:7px;cursor:pointer;font:inherit}select{width:100%;margin-top:4px;font-size:14px}
+button:hover,select:focus{border-color:#ab94ff}button:disabled{opacity:.45}button.main{background:#624dc5;border-color:#7865de}
+.stats{margin:16px 0;align-items:start}.stats div{flex:1;min-width:125px}strong{font-size:22px;letter-spacing:-.4px}.green{color:#38d5ac}.red{color:#ff8198}.lav{color:#baa9ff}.bar{height:9px;border-radius:6px;background:#505c7d;overflow:hidden;display:flex;justify-content:space-between}#g{background:#35c59e}#r{background:#f0758b}.legend{margin-top:7px;justify-content:space-between;font-size:12px}
+.move{justify-content:space-between}.move select{max-width:295px;margin:0}.move button{font-size:16px;padding:6px 13px}h2{font-size:18px;margin:5px 0}.wrap{display:flex;gap:15px}.wrap>div{flex:1;min-width:0}.wrap>aside{width:29%;background:#0e121f;border-radius:10px;padding:12px}aside .line{margin:6px 0;border-bottom:1px solid #252b40;padding-bottom:5px}aside b{font-weight:550}svg{width:100%;display:block;margin:10px 0}summary{cursor:pointer;color:#c3b7fd}details p{margin:10px 0}#story{font-size:13px;color:#c3cce1;margin:8px 0}#mode{color:#c1afff}
+@media(max-width:730px){.wrap{display:block}.wrap>aside{width:auto}.stats div{min-width:43%}.stats{gap:10px}section,details{padding:12px}.move select{width:calc(100% - 106px)}.legend{gap:3px;font-size:11px}main{margin-top:10px}}
+</style><main>
+<header><b>ЕНОТ &nbsp; / &nbsp; ИССЛЕДОВАНИЕ</b><span>BINANCE · МАЙ — ИЮНЬ 2025 · UTC</span></header>
+<h1>Объём вырос, цена внизу</h1><p>15 альткоинов к USDT · Оборот M5 от 2× медианы за предыдущий час · Нижняя четверть часового диапазона</p>
+<section>
+<div class="filters">
+<label>Условие<select id="which"><option value="strict">Стояла внизу до всплеска</option><option value="quiet">Тело последней M5 до 0,2%</option><option value="all">Все случаи внизу</option></select></label>
+<label>Монета<select id="coin"><option value="">Все 15</option></select></label>
+<label>Перевес на фьючерсе<select id="side"><option value="">Любой</option><option value="-1">Продажи</option><option value="1">Покупки</option></select></label>
+<label>Оборот спота<select id="spot"><option value="">Любой</option><option value="1">От 2×</option><option value="0">Ниже 2×</option></select></label>
+<label>Через<select id="tf"><option value="30">30 минут</option><option value="60">60 минут</option></select></label></div>
+<div class="stats" id="kpis"></div>
+<div class="bar"><span id="g"></span><span id="r"></span></div>
+<div class="legend" id="legend"></div>
+<small style="margin-top:9px">Рост и падение считаются от 0,5% по цене на конец интервала. Меньшие изменения попадают в середину. Расходы в среднем результате — 0,04% на сторону.</small>
+</section>
+<section id="viewer">
+<div class="line"><h2 id="label"></h2><span id="mode"></span></div>
+<div class="move"><button id="prev" aria-label="Предыдущий">←</button><select id="index" aria-label="Пример"></select><button id="next" aria-label="Следующий">→</button><button id="reveal" class="main">Показать исход</button></div>
+<div class="wrap"><div><div id="story"></div><svg id="chart" viewBox="0 0 560 220" role="img" aria-label="Ход цены с шагом пять минут"></svg><div id="linekey"></div></div><aside id="facts"></aside></div>
+</section>
+<details><summary>Отбор, сравнение и ограничения</summary>
+<p>В T известны закрытые свечи. Оборот за сутки от 10 млн USDT, за M5 от 100 тыс. и от двух медиан предыдущих 12 блоков. Размах M5 меньше 1% открытия. Цена закрытия в нижней четверти последних 60 минут. Промежуток между наблюдениями по монете от часа. В 5 163 случаях есть исход, в 5 124 есть контроль. Перекрытия между монетами возможны.</p>
+<p>В режиме «Стояла внизу» цена до всплеска уже была в нижней четверти предыдущего часа, размах предшествующей M5 тоже ниже 1%, тело обеих свечей до 0,2%. Это дополнительный разбор после основной проверки. Само нахождение у минимума часа не устанавливает долгосрочное дно.</p>
+<p>До раскрытия исхода показаны 12 свечей M5 по шкале от минимума до максимума часа. Столбцы оборота внизу нормированы на наибольший из 12. Числа до и после показывают положение закрытия в двух скользящих часовых диапазонах. Перевес определяется по обороту агрессивных покупок фьючерса. Покупки и продажи есть в каждой сделке. Спот сравнивается с собственной медианой. Состояние стакана и намерения участников здесь неизвестны.</p>
+<p>Нулевая точка графика — открытие следующей после минутной задержки M1, в T+1. Изменения от неё показаны с шагом 5 минут, без затрат. Сравнение — другая пятиминутка той же монеты в те же сутки, тоже внизу, оборот 0,75–1,5 медианы. Контроль выбирался для основной группы, он может отличаться по размеру свечи и предшествующему движению. Линии выровнены по началу наблюдения. Это архивный разбор, не проверка исполнения заявок.</p>
+<p>На всех 5 124 парах после расходов за 30 минут среднее −0,090%. При дополнительной сверке с другими монетами в ту же минуту при близкой динамике различия с обычным оборотом укладываются в неопределённость. Интервалы не учитывают проскальзывание и фандинг. Оснований включить автоматический вход нет.</p>
+</details>
+</main><script>
+const data=SERIES_JSON;
+const $=id=>document.getElementById(id), val=id=>$(id).value;
+const pct=(v,n=2)=>(v>0?'+':'')+v.toFixed(n).replace('.',',')+'%', qty=n=>n.toLocaleString('ru-RU');
+const tone=x=>x>0?'green':x<0?'red':'', fmt=t=>t.slice(3,5)+'.'+t.slice(0,2)+' · '+t.slice(6);
+let list=[],i=0,shown=false;
+for(const s of [...new Set(data.map(a=>a.s))].sort())$('coin').add(new Option(s,s));
+function filter(){
+ list=data.filter(a=>(val('which')==='all'||a[val('which')])&&(!val('coin')||a.s===val('coin'))&&(!val('side')||a.side===+val('side'))&&(!val('spot')||+(a.spot>=2)===+val('spot'))).sort((a,b)=>b.ratio-a.ratio);
+ const n=list.length, half=val('tf')==='30',k=half?'a':'b',u=list.filter(a=>a[k]>0).length,d=list.filter(a=>a[k]<0).length;
+ const mean=n?list.reduce((s,a)=>s+(half?a.n:(a.net60)),0)/n:0;
+ $('kpis').innerHTML=[['Случаи',qty(n),''],['Рост ≥ 0,5%',n?(u*100/n).toFixed(1)+'%':'—','green'],['Падение ≥ 0,5%',n?(d*100/n).toFixed(1)+'%':'—','red'],['Среднее с расходами',n?pct(mean,3):'—',tone(mean)]].map(([title,v,c])=>'<div><small>'+title+'</small><strong class="'+c+'">'+v+'</strong></div>').join('');
+ $('g').style.width=(n?100*u/n:0)+'%';$('r').style.width=(n?100*d/n:0)+'%';
+ $('legend').innerHTML='<span class="green">Рост · '+qty(u)+'</span><span>Боковик · '+qty(n-d-u)+'</span><span class="red">Падение · '+qty(d)+'</span>';
+ $('viewer').hidden=!n;
+ $('index').innerHTML=list.map((a,j)=>'<option value="'+j+'">'+a.s+' · '+fmt(a.t)+' · '+a.ratio.toFixed(2)+'×</option>').join('');
+ if(n) choose(0)
+}
+function choose(j){i=j;shown=false;$('index').value=j;draw()}
+function draw(){
+ const a=list[i],n=+val('tf'),arr=a.curve[0],b=a.curve[1],v=arr[n/5];
+ $('label').textContent=a.s+'USDT · '+fmt(a.t)+' UTC';
+ $('mode').textContent=(i+1)+' / '+qty(list.length)+' · по всплеску';
+ $('prev').disabled=i===0;$('next').disabled=i===list.length-1;
+ $('reveal').textContent=shown?'Скрыть исход':'Показать исход';
+ $('facts').innerHTML=[['Оборот M5',qty(a.vol)+' USDT'],['Фьючерс',a.ratio.toFixed(2)+'×'],['Спот',a.spot.toFixed(2)+'×'],['Доля активных покупок',a.buy.toFixed(1)+'%'],['Изменение M5',pct(a.r5,3)],['Размах M5',a.width.toFixed(3)+'%'],['Место в диапазоне до → после',a.prior+' → '+a.pos+'%']].map(([k,x])=>'<div class="line"><small>'+k+'</small><b>'+x+'</b></div>').join('');
+ $('story').textContent=shown?'Через '+n+' мин цена изменилась на '+pct(v,3)+'. После расходов '+pct(n===30?a.n:a.net60,3)+'.':'Посмотри на объём и положение цены. Что вероятнее через '+n+' минут — рост, падение или боковик?';
+ $('linekey').innerHTML=shown?'<span class="lav">━ Всплеск '+pct(v,3)+'</span> &nbsp; <span style="color:#98d5e6">'+(b?'┄ Контроль '+fmt(a.ref)+' UTC · '+pct(b[n/5],3):'Сравнения нет')+'</span>':'<small>Последний час · 12 свечей M5. Фиолетовая зона — нижние 25% диапазона. Внизу — оборот.</small>';
+ const max=shown?Math.max(.55,...arr.map(Math.abs),...(b||[]).map(Math.abs))*1.08:1;
+ const X=j=>55+j*40,Y=y=>100-y*85/max;
+ let h='';
+ for(const y of [max,0,-max])h+='<path d="M55 '+Y(y)+' H535" stroke="#364156"/><text x="0" y="'+(Y(y)+4)+'" fill="#a7b5d2" font-size="12">'+pct(y,1)+'</text>';
+ for(let j=0;j<=12;j+=3)h+='<text x="'+X(j)+'" y="208" fill="#a7b5d2" text-anchor="middle" font-size="13">'+(j?j*5+'м':'T+1')+'</text>';
+ const line=(p,c,dash='')=>'<polyline points="'+p.map((y,j)=>X(j)+','+Y(y)).join(' ')+'" stroke="'+c+'" stroke-width="2.8" stroke-dasharray="'+dash+'" fill="none"/>';
+ if(shown)h+=(b?line(b,'#98d5e6','5 4'):'')+line(arr,'#b6a5ff')+'<circle r="5" cx="'+X(n/5)+'" cy="'+Y(v)+'" fill="#eee"/>';
+ else {
+   h='<rect x="48" y="117" width="491" height="35" fill="#352c57"/>';
+   for(const q of [0,25,100]){
+     const y=152-q*1.4;
+     h+='<path d="M48 '+y+' H539" stroke="#48506a" stroke-dasharray="4 3"/><text x="2" y="'+(y+4)+'" font-size="13" fill="#bfc8db">'+q+'%</text>';
+   }
+   a.bars.forEach(([o,hi,lo,c,volume],j)=>{
+     const x=68+j*41,color=c>=o?'#39cda7':'#fb8096',y=q=>152-q*1.4;
+     h+='<path d="M'+x+' '+y(hi)+'V'+y(lo)+'" stroke="'+color+'" stroke-width="2"/><rect x="'+(x-10)+'" y="'+y(Math.max(o,c))+'" width="20" height="'+Math.max(1.5,Math.abs(c-o)*1.4)+'" fill="'+color+'"/><rect x="'+(x-12)+'" y="'+(196-volume*.36)+'" width="24" height="'+volume*.36+'" fill="'+color+'" opacity=".67"/>';
+   });
+   h+='<text x="48" y="216" font-size="13" fill="#bfc8db">−60 мин</text><text x="539" y="216" font-size="13" text-anchor="end" fill="#bfc8db">Всплеск</text>';
+ }
+ $('chart').setAttribute('aria-label',shown?'Изменение цены после всплеска':'Часовой диапазон перед сигналом и объём M5');
+ $('chart').innerHTML=h
+}
+for(const el of document.querySelectorAll('.filters select'))el.onchange=filter;
+$('tf').onchange=()=>{const old=i,was=shown;filter();if(list.length){i=old;$('index').value=i;shown=was;draw()}};
+$('index').onchange=()=>choose(+val('index'));$('next').onclick=()=>choose(i+1);$('prev').onclick=()=>choose(i-1);
+$('reveal').onclick=()=>{shown=!shown;draw()}; filter()
+</script></html>
