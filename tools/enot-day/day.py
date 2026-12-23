@@ -12,6 +12,8 @@ import tempfile
 from pathlib import Path
 
 DAY = 86400000
+HOUR = 3600000
+OI_REVIEW_MS = 100000
 GIB = 1024**3
 SYMBOLS = 'BTC ETH SOL XRP DOGE LINK'.split()
 
@@ -116,6 +118,7 @@ def oi_stats(db, k, a, b):
     rows = db.execute('SELECT received,t,error FROM oi WHERE k=? AND received>=? AND received<? ORDER BY received',(k,a,b))
     valid = []
     stamps = set()
+    ages = []
     failures = 0
     for r, t, err in rows:
         if err is not None or t is None:
@@ -123,8 +126,36 @@ def oi_stats(db, k, a, b):
         else:
             valid.append(r)
             stamps.add(t)
+            ages.append(r-t)
     return dict(symbol=SYMBOLS[k-6]+'USDT', good=len(valid), failed=failures,
+                min_age_ms=min(ages,default=None), max_age_ms=max(ages,default=None),
+                stale=sum(age >= OI_REVIEW_MS for age in ages),
+                negative_age=sum(age < 0 for age in ages),
+                repeated_times=len(valid)-len(stamps),
                 distinct_exchange_times=len(stamps), max_silence_ms=largest_gap(valid,a,b))
+
+
+def clock_stats(db, start, end):
+    # Fixed hours relative to service start, including a partial last hour.
+    hours = [dict(start_utc=iso(t), end_exclusive_utc=iso(min(t+HOUR,end)),
+                  best={}, review=[]) for t in range(start,end,HOUR)]
+    daily = {}
+    sql = "SELECT at,detail FROM health WHERE kind='clock' AND at>=? AND at<? ORDER BY at"
+    for at, detail in db.execute(sql,(start,end)):
+        x = json.loads(detail)
+        m = x['m']
+        if x['rtt'] < 0:
+            continue
+        sample = dict(at=iso(at),rtt=x['rtt'],offset=x['offset'],half_rtt=x['rtt']/2)
+        for best in (daily,hours[(at-start)//HOUR]['best']):
+            if m not in best or sample['rtt'] < best[m]['rtt']:
+                best[m] = sample
+    for hour in hours:
+        for m in ('spot','um'):
+            x = hour['best'].get(m)
+            if x is None or abs(x['offset'])+x['half_rtt'] > 100:
+                hour['review'].append(m)
+    return daily,hours
 
 
 def report(db):
@@ -140,6 +171,11 @@ def report(db):
     alerts = []
     if not full:
         alerts.append('PARTIAL_WINDOW')
+    starts = [iso(t) for t, in db.execute(
+        "SELECT at FROM health WHERE kind='start' AND detail='service' AND at>=? AND at<? ORDER BY at",
+        (start,end))]
+    if len(starts)>1:
+        alerts.append('SERVICE_RESTART_REVIEW')
     health = [(t,x) for t,x in times if t <= end]
     heartbeat = largest_gap([t for t,_ in health],start,end)
     if heartbeat>90000:
@@ -152,18 +188,15 @@ def report(db):
         alerts.append('WS_SILENCE_REVIEW')
     if any(x['snapshot_missing_ids'] or not x['snapshot_gaps_match'] or x['span_minus_count'] for x in rows):
         alerts.append('CHECK_IDS')
-    if any(x['failed'] or not x['good'] or x['max_silence_ms']>=100000 for x in oi):
+    if any(x['failed'] or not x['good'] or x['max_silence_ms']>=OI_REVIEW_MS for x in oi):
         alerts.append('OI_INCOMPLETE')
+    if any(x['stale'] or x['negative_age'] or 2*x['repeated_times']>x['good'] for x in oi):
+        alerts.append('OI_AGE_REVIEW')
     if any(x['negative_ws_lags'] for x in rows):
         alerts.append('NEGATIVE_LAG')
     kinds = dict(db.execute('SELECT kind,count(*) FROM health WHERE at>=? AND at<? GROUP BY kind',(start,end)))
-    clocks = {}
-    for at,detail in db.execute("SELECT at,detail FROM health WHERE kind='clock' AND at>=? AND at<?",(start,end)):
-        x=json.loads(detail)
-        m=x['m']
-        if m not in clocks or x['rtt'] < clocks[m]['rtt']:
-            clocks[m]=dict(at=iso(at),rtt=x['rtt'],offset=x['offset'],half_rtt=x['rtt']/2)
-    if any(m not in clocks or abs(clocks[m]['offset'])+clocks[m]['half_rtt']>100 for m in ['spot','um']):
+    clocks, hours = clock_stats(db,start,end)
+    if any(h['review'] for h in hours):
         alerts.append('CLOCK_100MS_UNCONFIRMED')
     if not health:
         raise ValueError('first heartbeat outside window')
@@ -190,6 +223,7 @@ def report(db):
     return dict(start_utc=iso(start),end_exclusive_utc=iso(end),elapsed_ms=end-start,
                 window='24h' if full else 'partial',flags=alerts,
                 longest_heartbeat_gap_ms=heartbeat,health_counts=kinds,storage=storage,
+                service_starts_utc=starts,clock_hours=hours,
                 best_clock_samples_ms=clocks,series=rows,oi=oi)
 
 
