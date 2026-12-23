@@ -83,7 +83,7 @@
       group.append(summary);draftBox.append(group);
       for(const d of items.sort((a,b)=>b.time-a.time)){
         const btn=document.createElement('button');
-        btn.textContent=d.coin+' · '+(d.live?'Рынок · черновик':'Архив · '+(d.locked?'шаг '+d.step:'черновик'))+' · '+Workspace.stamp(d.time,true);
+        btn.textContent=d.coin+' · '+(d.raw?.[0]==='-1'?'Шорт':'Лонг')+' · '+(d.live?'Рынок · черновик':'Архив · '+(d.locked?'шаг '+d.step:'черновик'))+' · '+Workspace.stamp(d.time,true);
         btn.onclick=()=>{try{restore(d)}catch{btn.textContent='Копия не читается. Оригинал сохранён.'}};
         group.append(btn);
       }
