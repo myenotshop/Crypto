@@ -6,6 +6,7 @@ function setupActivity(ui){
   const {journal:KEY,stamp,zone,validate,validSymbol:safe}=Workspace;
   const fmt=n=>Number(n).toLocaleString('ru-RU',{maximumFractionDigits:2});
   let visible=false, openOnly=false, mode, token=0, pending=false, selected='',error='',note='';
+  let autoFind=false,autoBusy=false,tried=0;
   let last=null, lastTime=0, abort, status='', failure=false, activeJournal;
   function archiveEvents(){
     const events=[];
@@ -54,6 +55,10 @@ function setupActivity(ui){
     $('scanStatus').textContent=mode==='archive'&&ui.replayUntil()
       ?'События до '+stamp(ui.replayUntil())+' '+zone()+' · 5м. Для полного списка нажми «К концу».'
       :text;
+    if(mode==='market'&&autoFind){
+      const wait=document.hidden||ui.frozen()||!navigator.onLine;
+      $('scanStatus').textContent+=wait?' · Автопоиск на паузе.':' · Автопоиск по закрытым M5, пока вкладка видна.';
+    }
     $('scanStatus').classList.toggle('fail',mode==='market'&&(failure||!!old||!navigator.onLine));
     $('notice').hidden=!(error||note)||mode==='archive';
     $('notice').textContent=error||note;
@@ -69,6 +74,13 @@ function setupActivity(ui){
       if(mode==='market')reload();
     }
     const live=mode==='market';
+    if(!live||error)autoFind=false;
+    $('autoScan').hidden=!live;
+    $('autoScan').disabled=!autoFind&&(!navigator.locks||!!error||ui.frozen());
+    $('autoScan').classList.toggle('on',autoFind);
+    $('autoScan').setAttribute('aria-pressed',String(autoFind));
+    $('autoScan').textContent=autoFind?'Стоп поиска':'Автопоиск 5м';
+    $('journal').classList.toggle('isAuto',autoFind);
     $('coins').classList.toggle('chosen',!visible);
     $('journal').classList.toggle('chosen',visible);
     $('activity').hidden=!visible;$('marketList').hidden=visible;$('fav').hidden=visible;
@@ -217,6 +229,28 @@ function setupActivity(ui){
   $('coins').onclick=()=>{visible=false;paint(mode)};
   $('onlyOpen').onclick=()=>{openOnly=!openOnly;paint(mode)};
   $('scan').onclick=scan;
+  // Poll the local clock only. One scheduled attempt per eligible exchange boundary.
+  async function nextScan(){
+    if(!autoFind||autoBusy||pending||mode!=='market'||error||document.hidden||
+       !navigator.onLine||ui.frozen()||ui.busy()||Date.now()<source.backoffUntil)return;
+    const now=source.serverNow(),T=SCR.boundary(now,5);
+    if(now-T<SETTLE_MS+2000||now-T>270000||T<=tried||
+       (activeJournal?.lastApplied?.T||0)>=T)return;
+    autoBusy=true;
+    try{
+      await navigator.locks.request(KEY+':auto',{ifAvailable:true},async lock=>{
+        if(!lock||!autoFind||pending||document.hidden||mode!=='market'||ui.frozen()||ui.busy())return;
+        reload();if(error||activeJournal?.lastApplied?.T>=T){paint(mode);return}
+        tried=T;await scan();
+        if(failure&&source.backoffUntil>Date.now()){autoFind=false;paint(mode)}
+      });
+    }catch{autoFind=false;note='Автопоиск остановлен. Проверь доступ к хранилищу.';paint(mode)}
+    finally{autoBusy=false}
+  }
+  $('autoScan').onclick=()=>{autoFind=!autoFind;paint(mode);nextScan()};
+  document.addEventListener('visibilitychange',nextScan);
+  addEventListener('online',nextScan);
+  setInterval(nextScan,5000);
   $('backup').onclick=()=>{
     reload();
     if(!activeJournal){paint(mode);return}

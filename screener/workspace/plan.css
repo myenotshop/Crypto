@@ -75,3 +75,4 @@
 #wDrafts details{margin:10px 0;background:#191e30;border-radius:8px;padding:10px}
 #wDrafts summary{color:#c6b8ff;cursor:pointer}
 #wDrafts button{margin:6px 0;width:100%;height:auto;min-height:32px;padding:6px}
+#journal.isAuto:before{content:"";background:#52d9b6;height:7px;width:7px;border-radius:50%}

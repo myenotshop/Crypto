@@ -85,11 +85,15 @@ with sync_playwright() as pw:
     p.click('#wOpen');p.click('#wDrafts summary')
     p.locator('#wDrafts button').filter(has_text='Рынок').first.click()
     assert p.input_value('#plLow')=='99,' and p.is_enabled('#plLock')
-    p.click('#plClose');p.click('#journal');p.click('#scan')
+    p.click('#plClose');p.click('#journal');p.click('#autoScan')
+    p.wait_for_function("document.querySelectorAll('.scAction').length===1||document.querySelector('#scanStatus').classList.contains('fail')")
     p.wait_for_function("!document.querySelector('#scan').disabled")
     print(p.inner_text('#scanStatus'),p.inner_text('#notice'),p.locator('.scAction').all_text_contents())
     assert p.locator('.scAction').count()==1
     assert p.inner_text('#pair').startswith('BTC')
+    n=len(calls)
+    p.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    assert len(calls)==n and p.get_attribute('#autoScan','aria-pressed')=='true'
     p.click('.scAction')
     assert p.inner_text('#scTitle').startswith('ETH')
     def attempt(side='1'):
@@ -119,6 +123,14 @@ with sync_playwright() as pw:
     assert 'Сценарий снят до старта' in p.inner_text('#wCards')
     p.locator('#wCards button').filter(has_text='Событие').first.click()
     assert p.inner_text('#scTitle').startswith('ETH') and p.locator('#scOptions button').count()==0
+    p.click('#scClose');p.click('#wClose');p.click('#journal')
+    assert p.get_attribute('#autoScan','aria-pressed')=='false'
+    clock(T+6*M+45000)
+    p.click('#autoScan')
+    p.wait_for_function("JSON.parse(localStorage.getItem(Workspace.journal)).lastApplied.T==="+str(T+5*M))
+    p.click('#autoScan')
+    assert p.get_attribute('#autoScan','aria-pressed')=='false'
+    print('OK auto discovery, same block suppression, explicit restart and next M5')
     assert not errors,errors
     print('OK incomplete decimal, scan, BTC/ETH selection, revision, duplicate, expiry, pre-start cancellation, both directions and restore')
     browser.close()
