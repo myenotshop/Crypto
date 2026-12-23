@@ -11,7 +11,7 @@
   const money=x=>x.toFixed(2).replace('.',',')+'R';
   const tag={wait:'Ждём закрытия M5',return:'Ждём ретеста',touch:'Касание зоны',miss:'Движение упущено',expired:'Срок истёк',gap:'Разрыв данных',cancel:'План отменён',unclear:'Порядок неизвестен',jump:'Зона пропущена',end:'Конец архива',confirmed:'Пробой подтверждён',close:'Закрытие M5',draft:'Новый план'};
   let locked=false,coin='',start=0,step=0,p=null,bars=[],result=null;
-  let live=false,liveBars=[],busy=false,control,scope='',requestId=0;
+  let watchId=null,live=false,liveBars=[],busy=false,control,scope='',requestId=0;
   const sessions=new Map();
   const data=()=>live?liveBars:sources.get(coin);
   const pick=(v,t)=>new Option(t,v);
@@ -19,7 +19,7 @@
     $('Coin').replaceChildren();
     for(const s of live?[coin]:sources.keys())$('Coin').add(pick(s,s.replace('USDT','')+' / USDT'+(s==='STRKUSDT'&&!live?' · пример':'')));
     $('Coin').value=coin;
-    $('Badge').textContent=live?'Ручная сверка · без ордеров':'Архив · без ордеров';
+    $('Badge').textContent=live?'Рынок · без ордеров':'Архив · без ордеров';
   }
   function dates(){
     const all=data();$('Time').replaceChildren();
@@ -69,7 +69,9 @@
     if(p&&p.low>=min&&p.high<=max)rect(0,y(p.high),right,Math.max(1,y(p.low)-y(p.high)),'#9982fe30');
     series.forEach(([t,o,hi,lo,c,v],i)=>{
       const a=x(i),color=c>=o?'#21c89c':'#fa607e',size=Math.max(1,dx*.64);
-      if(t===start){line(a-dx/2,0,a-dx/2,h-20,'#8e7dd9','3 4')}
+      if(t===start){line(a-dx/2,0,a-dx/2,h-20,'#8e7dd9','3 4');
+        if(i&&series[i-1][0]+M<t)txt(a-7,14,'Пауза до старта','#b8adff','end');
+      }
       if(t%(w<480?10*M:15*M)===0&&a>16&&a<right-16)txt(a,h-3,stamp(t),'#909ab0','middle');
       line(a,y(hi),a,y(lo),color);
       rect(a-size/2,y(Math.max(o,c)),size,Math.max(1,Math.abs(y(o)-y(c))),color);
@@ -95,6 +97,7 @@
     for(const k of keys)field(k).disabled=locked;
     $('Time').disabled=live||coin==='STRKUSDT'||(locked&&step>0);
     $('Coin').disabled=live||(locked&&step>0);
+    $('List').hidden=!live;
     $('Check').hidden=!live;
     $('Load').hidden=live;
     for(const a of ['One','Five','Finish','Reset'])$(a).hidden=live;
@@ -107,9 +110,9 @@
     if(!live&&canStep()&&asOf>=data().at(-1)[0]+M)result.state='end';
     for(const a of ['Five','One','Finish'])$(a).disabled=!canStep();
     $('Reset').disabled=!step;
-    $('Check').disabled=locked&&!canStep();
+    $('Check').disabled=locked&&(!canStep()||!!Watch.get(watchId)?.alt||!!Watch.get(watchId)?.paused);
     $('Check').textContent=locked?'Проверить минуты':'Обновить снимок';
-    $('Info').textContent=live?(locked?'Старт '+Workspace.stamp(start)+' · сверка вручную · задержка 40 с':'Закрытые M1 · введи свои уровни. Фоновое обновление выключено.'):'';
+    $('Info').textContent=live?(locked?'Старт '+Workspace.stamp(start)+' · '+Watch.status(Watch.get(watchId)):'Закрытые M1 · введи свои уровни. После фиксации план появится в списке.'):'';
     $('Info').hidden=!live;
     $('Edit').textContent=live?'Новый план':'Свой план';
     $('Export').textContent=live?'Скачать отчёт JSON':'Скачать JSON';
@@ -153,22 +156,40 @@
     }
     render();
   }
+  function remember(){
+    if(scope&&coin&&bars.length&&scope.split('-')[1]===coin)
+      sessions.set(scope,{coin,start,step,locked,p,liveBars,watchId,raw:keys.map(k=>field(k).value)});
+  }
+  function updateWatch(){
+    const r=Watch.get(watchId);
+    if(!r||!live||!locked)return;
+    coin=r.coin;p=r.p;start=p.start;step=r.rows.length;liveBars=r.pre.concat(r.rows);
+    coinList();dates();fill(p);render();
+  }
+  window.addEventListener('watch-sync',()=>{if(desk.open&&!busy)updateWatch()});
+  window.addEventListener('watch-open',e=>{
+    if(!Watch.get(e.detail))return;
+    remember();scope='watch-'+e.detail;watchId=e.detail;locked=true;live=true;
+    desk.showModal();updateWatch();
+  });
+  $('List').onclick=()=>{desk.close();Watch.open()};
   $('Open').onclick=()=>{
     desk.showModal();
     const ctx=window.planContext(),key=ctx.mode+'-'+ctx.symbol+'-'+ctx.cutoff;
     if(scope!==key){
-      if(scope&&coin&&bars.length&&scope.split('-')[1]===coin)sessions.set(scope,{coin,start,step,locked,p,liveBars,raw:keys.map(k=>field(k).value)});
+      remember();watchId=null;
       scope=key;live=ctx.mode==='market';coin=ctx.symbol;
       if(sessions.has(key)){
         const saved=sessions.get(key);
-        ({coin,start,step,locked,p,liveBars}=saved);
+        ({coin,start,step,locked,p,liveBars,watchId}=saved);if(watchId)return updateWatch();
         coinList();dates();keys.forEach((k,i)=>field(k).value=saved.raw[i]);render();
       }else if(live){
         coinList();step=0;start=0;locked=false;p=null;liveBars=[];bars=[];
         for(const k of keys)field(k).value=['side','fee','ttl'].includes(k)?String(example[k]):'';
         refresh('new');
       }else select(coin,ctx.cutoff);
-    }else if(!live&&coin!==ctx.symbol)select(ctx.symbol,ctx.cutoff);
+    }else if(watchId)updateWatch();
+    else if(!live&&coin!==ctx.symbol)select(ctx.symbol,ctx.cutoff);
     else if(live&&!liveBars.length)refresh('new');
     else {dates();render()}
   };
@@ -196,30 +217,26 @@
       $('Export').disabled=true;
     }
     try{
+      if(locked){
+        if(!watchId)throw Error('Открой сохранённый план из списка.');
+        await Watch.run(watchId);
+        if(requestId===id)updateWatch();
+        return;
+      }
       const now=await ctx.clock(ctrl.signal);
       const end=Math.floor((now-SETTLE_MS)/M)*M;
       const draft=action==='lock'?read():null;
-      const boundary=action==='lock'?(Math.floor(now/M)+1)*M:locked?start:end;
-      const limit=locked?Math.min(end,start+p.ttl*M):end;
-      const from=locked?start-50*M:end-50*M;
-      if(locked&&!step&&limit<start){$('Info').textContent='План с '+Workspace.stamp(start)+'. Ждём первую полную минуту и запас 40 с.';return}
-      if(locked&&limit<start+step*M)throw Error('Время биржи отстаёт от последней сверки');
-      if(locked&&limit===start+step*M){$('Info').textContent='Пока нет новых закрытых минут с запасом 40 с.';return}
-      const next=await ctx.candles(coin,from,limit,ctrl.signal);
+      const boundary=draft?(Math.floor(now/M)+1)*M:end;
+      const next=await ctx.candles(coin,end-50*M,end,ctrl.signal);
       if(id!==requestId)return;
-      if(action==='lock'&&Date.now()>=boundary)throw Error('При фиксации сменилась минута. Повтори.');
-      if(!locked&&action!=='lock'&&liveBars.length&&next.at(-1)[0]<liveBars.at(-1)[0])throw Error('Биржа вернула более старый снимок');
-      if(locked){
-        const saved=liveBars.filter(b=>b[0]>=start);
-        const current=next.filter(b=>b[0]>=start);
-        if(saved.some((b,i)=>!current[i]||b.some((v,k)=>current[i][k]!==v)))throw Error('Биржа пересмотрела уже проверенные свечи');
-        liveBars=next;advance((limit-start)/M-step);
-        // Confirmation may be followed by a retest or cancellation in this very batch.
-        while(step<(limit-start)/M&&['wait','return'].includes(result.state))advance((limit-start)/M-step);
+      if(!draft&&liveBars.length&&next.at(-1)[0]<liveBars.at(-1)[0])throw Error('Биржа вернула более старый снимок');
+      if(draft){
+        const savedId=await Watch.capture(coin,{...draft,start:boundary},next,ctrl.signal);
+        if(id!==requestId)return;
+        watchId=savedId;locked=true;updateWatch();
       }else{
         liveBars=next;start=boundary;step=0;
-        if(draft){locked=true;p={...draft,start}}
-        else{try{p=read()}catch{p=null}}
+        try{p=read()}catch{p=null}
         dates();render();
       }
     }catch(e){
@@ -238,7 +255,7 @@
   $('Reset').onclick=()=>{step=0;render()};
   $('Edit').onclick=()=>{
     const last=data().at(-1);
-    if(live&&last){start=last[0]+M;dates()}
+    if(live&&last){watchId=null;start=last[0]+M;dates()}
     step=0;locked=false;p=read();render();$('Side').focus()
   };
   $('Form').oninput=()=>{

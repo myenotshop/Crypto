@@ -63,7 +63,7 @@ def build(base, target):
         print(coin, rows[-1][4], round(100*(rows[-1][4]/rows[-288][1]-1),2))
     page = (ROOT/'index.html').read_text('utf8')
     page = page.replace('<!--PLAN-->',(ROOT/'plan.html').read_text('utf8'))
-    for name in ['plan.css','plan-engine.js','plan-ui.js','ui.css','../scr-core.js','../scr-live.js','records.js','activity.js','chart.js','terminal.js']:
+    for name in ['plan.css','plan-engine.js','watch.js','plan-ui.js','ui.css','../scr-core.js','../scr-live.js','records.js','activity.js','chart.js','terminal.js']:
         code = (ROOT/name).read_text('utf8')
         page = page.replace('/*'+name+'*/',code)
     page = page.replace('/*ARCHIVE*/',json.dumps(archive, separators=(',',':'),allow_nan=False))
