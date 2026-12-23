@@ -12,6 +12,84 @@
   const tag={wait:'Ждём закрытия M5',return:'Ждём ретеста',touch:'Касание зоны',miss:'Движение упущено',expired:'Срок истёк',gap:'Разрыв данных',cancel:'План отменён',unclear:'Порядок неизвестен',jump:'Зона пропущена',end:'Конец архива',confirmed:'Пробой подтверждён',close:'Закрытие M5',draft:'Новый план'};
   let locked=false,coin='',start=0,step=0,p=null,bars=[],result=null;
   let origin=null,watchId=null,live=false,liveBars=[],busy=false,control,scope='',requestId=0;
+  // A checkpoint is written synchronously on each field change and each archive step.
+  // No unload hook or timer is required. A saved draft is never activated by restoration.
+  const draftPrefix=Workspace.prefs+':resume2:';
+  const draftBox=document.getElementById('wDrafts');
+  const values=()=>keys.map(k=>field(k).value);
+  function checkpoint(){
+    if(!coin||!start||live&&locked||busy&&!live)return;
+    const name=draftPrefix+(live?'m':'a')+'-'+coin+(origin?'-'+origin.T+'-'+p.side:'');
+    const state={coin,live,start,locked,raw:values(),step,time:Date.now(),
+      pre:live?liveBars.slice(-50):null,event:origin?.id||null};
+    try{
+      const raw=JSON.stringify(state);
+      localStorage.setItem(name,raw);
+      if(localStorage.getItem(name)!==raw)throw Error();
+      $('DraftNote').textContent='Сохранено · '+Workspace.stamp(state.time,true).slice(11)+' · открыть через «Планы»';
+    }catch{$('DraftNote').textContent='Не удалось сохранить черновик. Данные пока только в окне.'}
+  }
+  function restore(d){
+    const must=x=>{if(!x)throw Error()};
+    must(typeof d.live==='boolean'&&typeof d.locked==='boolean'&&Workspace.validSymbol(d.coin));
+    must(Array.isArray(d.raw)&&d.raw.length===keys.length&&d.raw.every(v=>typeof v==='string'&&v.length<256));
+    must(['1','-1'].includes(d.raw[0])&&Number.isSafeInteger(d.start)&&d.start>0&&d.start%M===0);
+    must(Number.isInteger(d.step)&&d.step>=0&&d.step<=360&&(!d.step||d.locked));
+    let src=null,plan=null;
+    if(d.live){
+      must(!d.locked&&!d.event&&d.start<4102444800000&&Array.isArray(d.pre)&&d.pre.length===50);
+      d.pre.forEach((r,i)=>{
+        must(Array.isArray(r)&&r.length===6&&r.every(Number.isFinite));
+        must(r[0]===d.start-(50-i)*M&&r[3]>0&&r[3]<=Math.min(r[1],r[4])&&r[2]>=Math.max(r[1],r[4])&&r[5]>=0);
+      });
+    }else{
+      const a=sources.get(d.coin),idx=a.findIndex(b=>b[0]===d.start);
+      must(idx>0&&idx+d.step<=a.length);
+      if(d.event){
+        must(d.locked&&d.event===d.coin+(d.start-5*M));
+        src=Scenario.make({symbol:d.coin,detectedAt:d.start,id:d.event},false);
+      }
+      if(d.coin==='STRKUSDT')must(d.start===1798020000000);
+      if(d.locked){
+        plan=PlanEngine.validate({start:d.start,...Object.fromEntries(keys.map((k,i)=>[k,Number(d.raw[i].replace(',','.'))]))});
+        if(src)must(Object.entries(Scenario.choose(src,plan.side,d.start)).every(([k,v])=>plan[k]===v));
+        const out=PlanEngine.evaluate(plan,a.slice(idx,idx+d.step),d.start+d.step*M);
+        must(d.step<=plan.ttl&&(['wait','return','expired'].includes(out.state)||out.time+M===d.start+d.step*M));
+      }
+    }
+    remember();scope='resume-'+d.time;watchId=null;origin=src;
+    ({live,coin,start,step,locked}=d);liveBars=d.pre||[];p=plan;
+    document.getElementById('wDesk').close();desk.showModal();coinList();dates();
+    keys.forEach((k,i)=>field(k).value=d.raw[i]);
+    if(!locked){try{p=read()}catch{p=null}}
+    render();$('DraftNote').textContent='Восстановлено · '+Workspace.stamp(d.time,true)+(live?' · обнови снимок перед проверкой':'');
+  }
+  function drafts(){
+    draftBox.replaceChildren();
+    try{
+      const all=Object.keys(localStorage).filter(k=>k.startsWith(draftPrefix));
+      let broken=0;
+      const items=[];
+      for(const name of all){
+        try{
+          const d=JSON.parse(localStorage.getItem(name));
+          if(!Workspace.validSymbol(d.coin)||!Number.isSafeInteger(d.time)||d.time<0||d.time>4102444800000)throw Error();
+          items.push(d);
+        }catch{broken++}
+      }
+      if(!items.length&&!broken)return;
+      const group=document.createElement('details'),summary=document.createElement('summary');
+      summary.textContent='Продолжить разбор или черновик · '+items.length+(broken?' · повреждено '+broken:'');
+      group.append(summary);draftBox.append(group);
+      for(const d of items.sort((a,b)=>b.time-a.time)){
+        const btn=document.createElement('button');
+        btn.textContent=d.coin+' · '+(d.live?'Рынок · черновик':'Архив · '+(d.locked?'шаг '+d.step:'черновик'))+' · '+Workspace.stamp(d.time,true);
+        btn.onclick=()=>{try{restore(d)}catch{btn.textContent='Копия не читается. Оригинал сохранён.'}};
+        group.append(btn);
+      }
+    }catch{draftBox.textContent='Черновики недоступны.'}
+  }
+  window.addEventListener('draft-list',drafts);
   const sessions=new Map();
   const data=()=>live?liveBars:sources.get(coin);
   const pick=(v,t)=>new Option(t,v);
@@ -94,7 +172,7 @@
     bars=data().filter(b=>b[0]+M<=asOf);
     const v=bars.at(-1),editable=!locked,btn=$('Lock');
     const proposal=!live&&coin==='STRKUSDT'&&keys.every(k=>p&&p[k]===example[k]);
-    $('Err').textContent='';
+    $('DraftNote').textContent='';$('Err').textContent='';
     for(const k of keys)field(k).disabled=locked;
     $('Time').disabled=live||coin==='STRKUSDT'||(locked&&step>0);
     $('Coin').disabled=live||(locked&&step>0);
@@ -152,6 +230,7 @@
     $('Risk').innerHTML=!p?'—':'<div class="pl-r"><span>Вход</span><span>Цель 1</span><span>Цель 2</span></div>'+
       [...new Set([p.low,p.high])].map(v=>'<div class="pl-r"><span>'+num(v)+'</span>'+[p.t1,p.t2].map(t=>'<b>'+money(PlanEngine.ratio(p,v,t))+'</b>').join('')+'</div>').join('');
     draw();
+    if(!live&&locked)checkpoint();
   }
   function advance(n){
     const target=step+n;
@@ -227,7 +306,8 @@
       $('Coin').disabled=true;$('Time').disabled=true;
       $('Time').replaceChildren();$('Zone').textContent=Workspace.zone();
       $('State').textContent='Получаем данные';$('Reason').textContent='';
-      for(const k of ['History','Price','Graph','Risk','Err','Mode'])$(k).replaceChildren();
+      $('Origin').hidden=true;
+      for(const k of ['History','Price','Graph','Risk','Err','Mode','DraftNote'])$(k).replaceChildren();
       for(const k of ['One','Five','Finish','Reset','Edit','Load','Lock'])$(k).hidden=true;
       $('Export').disabled=true;
     }
@@ -270,12 +350,13 @@
   $('Reset').onclick=()=>{step=0;render()};
   $('Edit').onclick=()=>{
     const last=data().at(-1);
-    if(live&&last){watchId=null;start=last[0]+M;dates()}
-    step=0;locked=false;p=read();render();$('Side').focus()
+    if(live&&last){watchId=null;start=last[0]+M;liveBars=liveBars.slice(-50);dates()}
+    step=0;locked=false;p=read();render();checkpoint();$('Side').focus()
   };
   $('Form').oninput=()=>{
     if(locked)return;
     try{p=read();render()}catch(e){p=null;render();$('Err').textContent=e.message}
+    checkpoint();
   };
   $('Form').onsubmit=e=>{
     e.preventDefault();if(locked)return;

@@ -72,3 +72,6 @@
 #scOptions button:hover,.scAction:hover,#plOrigin:hover{background:#493f80}
 #scError{color:#fec16c}.scAction{margin:0;border-radius:0;height:auto;padding:6px 12px;min-height:32px}
 #plDraftNote{font-size:12px;color:#afc4e2;overflow-wrap:anywhere}
+#wDrafts details{margin:10px 0;background:#191e30;border-radius:8px;padding:10px}
+#wDrafts summary{color:#c6b8ff;cursor:pointer}
+#wDrafts button{margin:6px 0;width:100%;height:auto;min-height:32px;padding:6px}

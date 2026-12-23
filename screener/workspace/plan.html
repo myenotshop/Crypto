@@ -20,7 +20,7 @@
 <label>Цель 2<input id="plT2" inputmode="decimal"></label>
 <label>Расходы за круг, %<input id="plFee" inputmode="decimal"></label>
 <button id="plLock" type="submit">Зафиксировать</button></div></form>
-<div id="plErr" role="alert"></div>
+<div id="plDraftNote" role="status"></div><div id="plErr" role="alert"></div>
 <div class="pl-math"><b>Результат к риску</b><div id="plRisk"></div><p>Модель для двух цен входа. Если выйти у границы отмены, риск с расходами равен 1R. Исполнение не моделируется.</p></div>
 <div class="pl-tools"><button id="plEdit">Свой план</button><button id="plExport">Скачать JSON</button><button id="plLoad">Открыть</button><input type="file" id="plFile" accept=".json" hidden></div>
 <details><summary>Как читать проверку</summary><p>Сначала полная M5 должна закрыться строго за уровнем пробоя. Ретест возможен только со следующей минуты. Отмена действует сразу при выходе за границу, касание не отменяет план. Если цель 1 уже достигнута, догонять движение не будем.</p>
@@ -32,7 +32,7 @@
 <div class="wRow"><button id="wRun">Проверить все</button><button id="wAuto" aria-pressed="false">Включить авто</button><span id="wMode"></span></div>
 <p>Проверяем закрытые M1 с запасом 40 секунд. Автопроверка работает раз в минуту, пока вкладка видна. После закрытия наблюдение остановится. При возвращении нажми «Проверить все».</p>
 <div id="wAlert" role="alert"></div><div id="wInfo" role="status"></div>
-<div id="wCards"></div>
+<div id="wDrafts"></div><div id="wCards"></div>
 <div class="wRow"><button id="wBackup">Копия JSON</button><button id="wLoad">Открыть копию</button><input id="wFile" type="file" accept=".json" hidden></div>
 <p>Копия содержит условия и проверенные свечи. Максимум 150 планов в файле. Переноси её вместе с HTML при смене файла, браузера или устройства. Импорт добавляет только новые планы. Для восстановления более свежей копии используй HTML под новым именем. Загружай свои копии. Доступа к счёту нет.</p>
 </dialog>

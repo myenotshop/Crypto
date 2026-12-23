@@ -221,7 +221,7 @@ const Watch=(()=>{
     if(!running&&list.some(pending))run(null,true);
     timer=setTimeout(tick,M-(Date.now()+M-SETTLE_MS-2000)%M);
   }
-  function open(){sync();paint();$('Desk').showModal()}
+  function open(){sync();paint();window.dispatchEvent(new Event('draft-list'));$('Desk').showModal()}
   $('Open').onclick=open;
   $('Close').onclick=()=>$('Desk').close();
   $('Run').onclick=()=>run();
