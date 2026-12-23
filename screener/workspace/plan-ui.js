@@ -187,6 +187,7 @@
     $('Mode').textContent=proposal?'Пример STRK':locked?'Зафиксировано':'Черновик';
     $('Export').disabled=editable;
     result=p&&locked?PlanEngine.evaluate(p,recent,asOf):{state:'draft',events:[]};
+    FlowUI.show('flowConfirm',origin,result.confirmed,recent.find(b=>b[0]===result.confirmed-M),'При подтверждении');
     const canStep=()=>['wait','return'].includes(result.state);
     if(!live&&canStep()&&asOf>=data().at(-1)[0]+M)result.state='end';
     for(const a of ['Five','One','Finish'])$(a).disabled=!canStep();
@@ -307,7 +308,7 @@
       $('Coin').disabled=true;$('Time').disabled=true;
       $('Time').replaceChildren();$('Zone').textContent=Workspace.zone();
       $('State').textContent='Получаем данные';$('Reason').textContent='';
-      $('Origin').hidden=true;
+      $('Origin').hidden=true;FlowUI.show('flowConfirm',null);
       for(const k of ['History','Price','Graph','Risk','Err','Mode','DraftNote'])$(k).replaceChildren();
       for(const k of ['One','Five','Finish','Reset','Edit','Load','Lock'])$(k).hidden=true;
       $('Export').disabled=true;

@@ -6,6 +6,7 @@
   function card(src,editable){
     selected=src;fromJournal=editable;
     $('Desk').showModal();$('Options').replaceChildren();$('Error').textContent='';
+    FlowUI.show('flowSignal',src,src.T,src.rows.at(-1),'При отборе');
     $('Title').textContent=src.coin+' · '+(src.market?'Событие рынка':'Архив');
     const a=Scenario.inspect(src);
     $('Stats').textContent=Workspace.stamp(src.T)+' '+Workspace.zone()+' · оборот '+a.ratio.toFixed(2)+'× · размах '+a.range.toFixed(2)+'% · типичный размах '+fmt(a.m);

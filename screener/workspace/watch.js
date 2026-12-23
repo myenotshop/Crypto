@@ -153,6 +153,7 @@ const Watch=(()=>{
             const next=extend(base,rows,now+Math.max(0,Math.floor(performance.now()-began)));
             errors.delete(r.id);
             save(list.map(x=>x.id===r.id?next:x));
+            if(!result(r).confirmed&&result(next).confirmed)FlowUI.confirm(next,result(next).confirmed);
             if(next.alt)failed++;else added+=next.rows.length-r.rows.length;
           }catch(e){
             if(ctrl.signal.aborted||/HTTP 429|HTTP 418/.test(e.message))throw e;

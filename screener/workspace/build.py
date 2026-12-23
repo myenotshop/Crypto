@@ -63,11 +63,15 @@ def build(base, target):
         print(coin, rows[-1][4], round(100*(rows[-1][4]/rows[-288][1]-1),2))
     page = (ROOT/'index.html').read_text('utf8')
     page = page.replace('<!--PLAN-->',(ROOT/'plan.html').read_text('utf8'))
-    for name in ['plan.css','plan-engine.js','scenario.js','watch.js','plan-ui.js','scenario-ui.js','ui.css','../scr-core.js','../scr-live.js','records.js','activity.js','chart.js','terminal.js']:
+    for name in ['plan.css','plan-engine.js','scenario.js','flow.js','flow-feed.js','flow-ui.js','watch.js','plan-ui.js','scenario-ui.js','ui.css','../scr-core.js','../scr-live.js','records.js','activity.js','chart.js','terminal.js']:
         code = (ROOT/name).read_text('utf8')
         page = page.replace('/*'+name+'*/',code)
     page = page.replace('/*ARCHIVE*/',json.dumps(archive, separators=(',',':'),allow_nan=False))
     page=page.replace('/*PLAN_SAMPLE*/[]',json.dumps(plan_fixture(base/'STRK.json'),separators=(',',':')))
+    if len(sys.argv)>3:
+        flow=json.loads(Path(sys.argv[3]).read_text())
+        packet=json.dumps(flow,allow_nan=False,separators=(',',':')).replace('<',r'\u003c')
+        page=page.replace('/*FLOW_ARCHIVE*/{}',packet)
     target.write_text(page,encoding='utf8')
 
 if __name__ == '__main__':

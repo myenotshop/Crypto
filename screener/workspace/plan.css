@@ -76,3 +76,12 @@
 #wDrafts summary{color:#c6b8ff;cursor:pointer}
 #wDrafts button{margin:6px 0;width:100%;height:auto;min-height:32px;padding:6px}
 #journal.isAuto:before{content:"";background:#52d9b6;height:7px;width:7px;border-radius:50%}
+
+.fBox{background:#121b29;border:1px solid #29354b;border-radius:9px;padding:11px 13px;margin:10px 0;overflow-wrap:anywhere}
+.fBox>button{background:#30295a!important;color:#d2c8ff!important;margin-top:7px}
+.fBox small,.fBox summary,#flowCount{display:block;font-size:12px;color:#9dacc4;margin-top:3px}
+.fBox summary{cursor:pointer;color:#c8baff}
+.fGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:5px 0 9px}
+.fGrid b{font-size:16px}.fBox .fMiss{color:#e4b76e}.fBuy{color:#48dbb6}.fSell{color:#ff8599}
+#wDesk .fLabel{font-size:13px;gap:6px;height:auto;padding:7px;white-space:normal}
+@media(max-width:650px){.fGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
