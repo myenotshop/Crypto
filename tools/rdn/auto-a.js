@@ -21,13 +21,22 @@ function open(file,options={}){
     CREATE TABLE IF NOT EXISTS permits(
      permit TEXT PRIMARY KEY, binding TEXT NOT NULL, plan TEXT NOT NULL,
      generation INTEGER NOT NULL DEFAULT 0, evidence TEXT, reservation TEXT);`);
+  // Per-account hold applies even if a client reopens without A1 enabled.
+  const outbox=require('./alerts-r4').attach(db);
+  const blocked=db.prepare('SELECT 1 FROM r4_outbox WHERE account=? LIMIT 1');
+  const localPause=new Set();
   const get=db.prepare('SELECT * FROM permits WHERE permit=?');
   const install=db.prepare('INSERT INTO permits(permit,binding,plan) VALUES(?,?,?)');
   const advance=db.prepare('UPDATE permits SET generation=generation+1,evidence=? WHERE permit=? AND generation=? AND reservation IS NULL');
   const reserve=db.prepare('UPDATE permits SET reservation=? WHERE permit=? AND generation=? AND reservation IS NULL');
   function enroll(binding,plan){
     if(plan.permit!==binding.permit || plan.requireTradeId!==true||plan.account!==binding.account||plan.instrument!==binding.instrument)throw Error('wrong plan');
-    install.run(plan.permit,JSON.stringify(canonical(binding)),JSON.stringify(L.create(plan).plan));
+    db.exec('BEGIN IMMEDIATE');
+    try{
+      if(localPause.size||blocked.get(binding.account))throw Error('entry_blocked');
+      install.run(plan.permit,JSON.stringify(canonical(binding)),JSON.stringify(L.create(plan).plan));
+      db.exec('COMMIT');
+    }catch(e){if(db.isTransaction)db.exec('ROLLBACK');throw e;}
   }
   // Only install from the coordinator, never accept a caller-provided derived state.
   // A newer incomplete cut invalidates the previous generation as well.
@@ -99,7 +108,10 @@ function open(file,options={}){
     try{
       db.exec('BEGIN IMMEDIATE');
       const row=get.get(request.permit);
-      let a=decide(row,request,policy);
+      // Only an explicit takeover of this permit stops an emergency exit.
+      // The account lock blocks fresh enrollment, not protection of other positions.
+      let a=localPause.has(request.permit)||outbox.api.alertStatus(request.permit)?.reason==='review_required'?
+        hold('review_required'):decide(row,request,policy);
       if(a.decision==='simulate_once'&&reserve.run(JSON.stringify(a),row.permit,row.generation).changes!==1)
         a=hold('lost_race');
       db.exec('COMMIT');
@@ -116,6 +128,12 @@ function open(file,options={}){
     try{
       const row=get.get(permit);
       if(!row?.reservation)return review('missing_reservation');
+      if(remote?.foreignActivity===true||remote?.manual===true||remote?.cancelRequests?.length){
+        if(retry.pauseRetry)retry.pauseRetry(permit);
+        else outbox.raise(row,'review_required');
+        return review('manual_or_foreign');
+      }
+      if(localPause.has(permit)||outbox.api.alertStatus(permit)?.reason==='review_required')return review('review_required');
       const a=JSON.parse(row.reservation),plan=JSON.parse(row.plan);
       const old=JSON.parse(row.evidence);
       if(!same(canonical(remote),canonical(a))||!integer(now)||!integer(remote.asOf)||
@@ -147,7 +165,7 @@ function open(file,options={}){
       return {status:'flat',remaining:0,blockNew:true};
     }catch{return review('invalid_snapshot');}
   }
-  const retry=options.simulatedRetry==='A1'?require('./retry-a1').attach(db):{};
+  const retry=options.simulatedRetry==='A1'?require('./retry-a1').attach(db,outbox,localPause):{};
   return {enroll,observe,claim,reconcile,...retry,close:()=>db.close()};
 }
 module.exports={open,current};
