@@ -2,7 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {mkdtempSync,rmSync}=require('node:fs'),{tmpdir}=require('node:os'),{join}=require('node:path');
 const {once}=require('node:events'),{fork}=require('node:child_process');
-const L=require('./ledger'),{open,current,reconcile}=require('./auto-a'),{sample}=require('./auto-case');
+const L=require('./ledger'),{open,current}=require('./auto-a'),{sample,settlement}=require('./auto-case');
 function setup(x,file=':memory:'){
   const db=open(file);
   db.enroll(x.binding,x.plan);
@@ -64,15 +64,19 @@ for(const side of [1,-1]){
     for(const outcome of ['silent','partial','canceled','rejected','full']){
       const x=sample({side}),db=setup(x),a=db.claim(x.request);
       let s=x.state;
-      function event(type,data){s=L.step(s,{id:'step'+s.t,t:s.t+10,type,...data}).state;}
+      function event(type,data){s=L.step(s,{id:'step'+s.t,t:type==='sent'?a.at:s.t+10,type,...data}).state;}
       event('sent',{command:a.id});
       if(['partial','canceled','full'].includes(outcome))event('fill',{order:a.id,qty:outcome==='full'?50:20,tradeId:'new',price:1000000});
       if(outcome==='canceled')event('order',{order:a.id,status:'canceled',filled:20});
       if(outcome==='rejected')event('order',{order:a.id,status:'rejected'});
-      const remote={position:L.report(s).position,matched:true,settled:!['partial','silent'].includes(outcome)};
-      assert.equal(reconcile(s,remote).status,outcome==='full'?'flat':'review');
-      assert.equal(reconcile(s,{...remote,position:side}).status,'review');
-      assert.equal(reconcile(s,null).status,'review');
+      const remote=settlement(x,a,1000000,s.t,'new');
+      const check=(r,now=s.t+10)=>db.reconcile(a.permit,L.dump(s),r,now).status;
+      assert.equal(check(remote),outcome==='full'?'flat':'review');
+      for(const patch of [{position:side},{version:a.version},{account:'other'},{instrument:'other'},
+        {finalOrder:null},{fills:remote.fills.slice(1)},{outboundPending:1},{live:['entry']},
+        {asOf:s.t-1},{complete:false}])assert.equal(check({...remote,...patch}),'review');
+      assert.equal(check(remote,s.t+251),'review');
+      assert.equal(check(null),'review');
       assert.equal(db.claim(x.request).decision,'hold');db.close();
     }
   });
