@@ -6,6 +6,7 @@ python3 tools/hq/handoff.py origin/main --live --previous <последний к
 --live   сверить локальную origin/<ветка> с GitHub (единственное обращение к сети, только чтение).
 """
 import argparse
+from collections import Counter
 import json
 import re
 import subprocess
@@ -68,7 +69,8 @@ def before(rev, path):
 
 def compare(old, new):
     """Что появилось и что исчезло. Правка строки видна с обеих сторон."""
-    return [s for s in new if s not in old], [s for s in old if s not in new]
+    left, right = Counter(old), Counter(new)
+    return list((right - left).elements()), list((left - right).elements())
 
 
 def inspect_docs(queue, decisions, rules):
@@ -143,7 +145,14 @@ def since_point(base, head, previous_given):
     """Решения, правила и письма между разобранной точкой и head."""
     git("merge-base", "--is-ancestor", base, head)
     added, removed = compare(journal(before(base, JOURNAL)), journal(read(head, JOURNAL)))
-    names = git("diff", "--no-renames", "--name-status", "-z", base, head, "--", *WATCH).decode().split("\0")[:-1]
+    names = git("diff", "--no-renames", "--name-status", "-z", base, head, "--",
+                *WATCH, QUEUE, JOURNAL, "отчёты/").decode().split("\0")[:-1]
+    # Keep a visible list of queue, journal and report edits. Only substantive
+    # changes detected separately in the queue or journal raise a warning.
+    documents, review = [], []
+    for status, path in zip(names[::2], names[1::2]):
+        info = path in (QUEUE, JOURNAL) or path.startswith("отчёты/")
+        (review if info else documents).append(dict(status=status, path=path))
     was = before(base, JOURNAL)
     if previous_given and not journal(was):
         raise ValueError("В предыдущем журнале нет датированных решений")
@@ -155,7 +164,7 @@ def since_point(base, head, previous_given):
     if removed:
         flags.insert(0, f"Исчезли или изменились строки решений ({len(removed)})")
     return flags, dict(compared_to=base, decisions_added=added, decisions_removed=removed,
-                documents=[dict(status=names[i], path=names[i + 1]) for i in range(0, len(names), 2)], tasks_gone=gone)
+                documents=documents, review=review, tasks_gone=gone)
 
 
 def is_shallow():
