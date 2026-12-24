@@ -118,6 +118,8 @@ const CASES = {
   'О9 аварийный выход отклонён': o => [ready(o).send('exit2').do('exit2', 'rejected').ask(), 60],
 };
 const other = o => ({ ...o, symbol: o.symbol === 'BTCUSDT' ? 'ETHUSDT' : 'BTCUSDT' });
+if(require.main!==module)module.exports={World};
+else {
 const report={source:'4e8d5bba57614e3afcb84f3caa9acd0e9f313c80',real:'Binance USD-M BTC ETH M5 first bar per UTC day 2025-01',simulated:'all order events, instrument coverage, clocks and status responses',worlds:0,checks:0,mismatches:0,cases:{}};
 for(const symbol of Object.keys(market))for(let day=0;day<31;day++)for(const side of [1,-1]){
   report.worlds++;
@@ -137,3 +139,4 @@ for(const symbol of Object.keys(market))for(let day=0;day<31;day++)for(const sid
 }
 console.log(JSON.stringify(report,null,1));
 assert.equal(report.checks,4092);assert.equal(report.mismatches,0);
+}
