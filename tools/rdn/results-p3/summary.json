@@ -1,0 +1,87 @@
+{
+  "period": "2025-01 UTC :40 to :55",
+  "bars": 17856,
+  "files": {
+    "BTCUSDT": {
+      "source": "BTCUSDT-5m-2025-01.zip",
+      "sha256": "0c99422d64fa3cc58564cf77969fc5a96d6f44783c79ecfcf94b103753bf7570",
+      "result": "2f760ebb2dad86621af76b2e056b93b4127f06b0b4b4f42d1829b0650040fc7e"
+    },
+    "ETHUSDT": {
+      "source": "ETHUSDT-5m-2025-01.zip",
+      "sha256": "eca9862b43bf3acaf341334d1b2297f800e62ba083ebdd063fc3e01d1c3416cf",
+      "result": "f76d6f1b298e42c580f1ecb5400e9d2c8cd147754b47d559d848c8198f726148"
+    }
+  },
+  "zeroTradeBars": [
+    {
+      "symbol": "BTCUSDT",
+      "time": 1738113900000
+    },
+    {
+      "symbol": "BTCUSDT",
+      "time": 1738114200000
+    },
+    {
+      "symbol": "ETHUSDT",
+      "time": 1738113900000
+    },
+    {
+      "symbol": "ETHUSDT",
+      "time": 1738114200000
+    }
+  ],
+  "scheduled": 2976,
+  "excluded": 0,
+  "eligible": 2976,
+  "scenarios": 14880,
+  "entryHolds": 14880,
+  "pauseProtectionAllowed": 11904,
+  "priorStopsUnaffected": 14880,
+  "firstSends": 8928,
+  "immediateTakeoverHolds": 2976,
+  "betweenHolds": 2976,
+  "lateHolds": 2976,
+  "missingCauseHolds": 2976,
+  "retrySends": 2976,
+  "conditionalFlat": 2976,
+  "all": {
+    "n": 2976,
+    "atLeast100bp": 58,
+    "p95bp": 68.5584,
+    "maxbp": 535.88
+  },
+  "bySide": {
+    "-1": {
+      "n": 1488,
+      "atLeast100bp": 29,
+      "p95bp": 66.5678,
+      "maxbp": 535.88
+    },
+    "1": {
+      "n": 1488,
+      "atLeast100bp": 29,
+      "p95bp": 70.2908,
+      "maxbp": 203.298
+    }
+  },
+  "bySymbol": {
+    "BTCUSDT": {
+      "n": 1488,
+      "atLeast100bp": 23,
+      "p95bp": 60.4891,
+      "maxbp": 535.88
+    },
+    "ETHUSDT": {
+      "n": 1488,
+      "atLeast100bp": 35,
+      "p95bp": 77.0592,
+      "maxbp": 342.8927
+    }
+  },
+  "notes": [
+    "Model decisions tested by JS assertions. Python independently checks data, row completeness and sizes.",
+    "Both directions on same window, five artificial paths. Exposure per price path if still open, not account PnL.",
+    "Prices and excursions scaled by 1e6. Zero sent on retry does not prove a position is closed."
+  ]
+}
