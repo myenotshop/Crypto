@@ -1,0 +1,92 @@
+{
+  "excludingOct10": {
+    "scheduled": 8640,
+    "priorStop": 6,
+    "missing": 0,
+    "eligible": 8634,
+    "1": {
+      "stopTouched": 18,
+      "worse": 4246,
+      "worstBp": -145.29,
+      "medianBp": 0.0,
+      "p95AdverseBp": 22.16,
+      "maxAdverseBp": 182.64
+    },
+    "5": {
+      "stopTouched": 96,
+      "worse": 4292,
+      "worstBp": -263.75,
+      "medianBp": 0.0,
+      "p95AdverseBp": 51.95,
+      "maxAdverseBp": 274.97
+    },
+    "15": {
+      "stopTouched": 288,
+      "worse": 4308,
+      "worstBp": -335.84,
+      "medianBp": 0.0,
+      "p95AdverseBp": 83.71,
+      "maxAdverseBp": 377.51
+    }
+  },
+  "touchedThenImprovedVsFault": {
+    "1": 1,
+    "5": 12,
+    "15": 30
+  },
+  "sourceRows": 8928,
+  "windows": 4464,
+  "eligible": 8914,
+  "priceBranchChecks": 26742,
+  "mismatches": 0,
+  "checked": [
+    "zip",
+    "csv",
+    "time",
+    "preexisting stop",
+    "all per-side price columns",
+    "all group statistics"
+  ],
+  "partialScenario": "half remaining after confirmed cancellation at +1 min; reference +1 open; horizons since fault, in minutes; hypothetical only",
+  "partialStress": {
+    "2": {
+      "count": 8914,
+      "adverseAtLeast100bp": 7,
+      "p95AdverseBp": 23.68,
+      "maxAdverseBp": 239.56,
+      "worstPath": {
+        "symbol": "LINKUSDT",
+        "direction": -1,
+        "remaining": 30,
+        "hourUTC": "2025-10-10T22:00:00+00:00"
+      },
+      "closeWorse": 4381
+    },
+    "5": {
+      "count": 8914,
+      "adverseAtLeast100bp": 56,
+      "p95AdverseBp": 46.88,
+      "maxAdverseBp": 249.97,
+      "worstPath": {
+        "symbol": "LINKUSDT",
+        "direction": 1,
+        "remaining": 25,
+        "hourUTC": "2025-10-10T23:00:00+00:00"
+      },
+      "closeWorse": 4424
+    },
+    "15": {
+      "count": 8914,
+      "adverseAtLeast100bp": 237,
+      "p95AdverseBp": 81.46,
+      "maxAdverseBp": 725.35,
+      "worstPath": {
+        "symbol": "ETHUSDT",
+        "direction": 1,
+        "remaining": 25,
+        "hourUTC": "2025-10-10T21:00:00+00:00"
+      },
+      "closeWorse": 4437
+    }
+  }
+}
