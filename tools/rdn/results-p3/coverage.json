@@ -1,0 +1,51 @@
+{
+  "synthetic": true,
+  "cases": {
+    "complete": {
+      "fills": 3,
+      "attempts": 2,
+      "complete": true,
+      "net": -10,
+      "win_fraction": 0.5
+    },
+    "omittedLoss": {
+      "fills": 1,
+      "attempts": 1,
+      "complete": false,
+      "net": null,
+      "win_fraction": null
+    },
+    "missingPartial": {
+      "fills": 2,
+      "attempts": 2,
+      "complete": false,
+      "net": null,
+      "win_fraction": null
+    },
+    "duplicate": {
+      "fills": 4,
+      "attempts": 2,
+      "complete": false,
+      "net": null,
+      "win_fraction": null
+    },
+    "wrongFee": {
+      "fills": 3,
+      "attempts": 2,
+      "complete": false,
+      "net": null,
+      "win_fraction": null
+    },
+    "noIndependentRecord": {
+      "fills": 3,
+      "attempts": 2,
+      "complete": false,
+      "net": null,
+      "win_fraction": null
+    }
+  },
+  "naiveOmissionWouldShow": {
+    "net": 45,
+    "win_fraction": 1
+  }
+}
