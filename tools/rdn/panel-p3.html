@@ -1,0 +1,74 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Енот · Управление счётом</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10161e;color:#ecf1f7;font:16px/1.5 system-ui,sans-serif}
+main{max-width:820px;margin:auto;padding:40px 24px}header,.line,.status{display:flex;align-items:center;justify-content:space-between;gap:14px}
+header{padding-bottom:24px;border-bottom:1px solid #34404e}header strong{display:flex;align-items:center;gap:12px;font-size:23px}
+small,p,footer{color:#afbece;font-size:14px}header small{color:#86e3d0;border:1px solid #36615a;padding:4px 12px;border-radius:24px}
+h1{font-size:clamp(24px,5vw,33px);margin:26px 0 14px;line-height:1.22}h2{font-size:17px;margin:0}p{margin:6px 0}
+section{padding:22px 24px;background:#1a2430;border:1px solid #324050;border-radius:18px}
+.line{margin:12px 0 0;border-top:1px solid #334252;padding-top:12px}.line strong{font-size:15px;text-align:right}
+.status{margin:0 0 16px}.status b{color:#83e1ce}.warn{color:#ffc079!important}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:23px 0}
+button{width:100%;min-height:52px;border-radius:12px;border:1px solid #61c8b8;background:#1e373d;color:#a5f7e7;font:700 16px system-ui;cursor:pointer}
+#takeover{border-color:#f0b473;color:#ffca91;background:#392d26}button:hover:enabled{filter:brightness(1.26)}button:disabled{cursor:default;opacity:.58}
+button:focus-visible{outline:3px solid white;outline-offset:3px}.grid p{padding:5px 4px}
+aside{border-left:3px solid #eaaa63;background:#302820;padding:13px 16px;border-radius:3px 12px 12px 3px;color:#ffd097;margin:16px 0}
+#loss{border:1px dashed #728499;background:transparent;color:#e1eaf5;font-size:14px;min-height:44px}
+footer{margin-top:16px}#message{min-height:24px;margin:14px 0}
+@media(max-width:580px){main{padding:20px 16px}section{padding:18px 15px}.grid{grid-template-columns:1fr;gap:12px;margin:16px 0}.line{font-size:14px}header{padding-bottom:16px}.status{flex-wrap:wrap}}
+</style>
+<main>
+<header><strong><svg width="44" height="38" viewBox="0 0 44 38" aria-hidden="true"><path fill="#7ed9c3" d="M4 14Q0 6 4 2L15 7Q22 5 29 7L40 2Q44 6 40 14L43 23Q36 33 22 37Q8 33 1 23Z"/><path d="M2 21Q13 8 22 20Q31 8 42 21L36 28L27 25L22 30L17 25L8 28Z" fill="#121f29"/><g fill="white"><circle cx="13" cy="21" r="2.5"/><circle cx="31" cy="21" r="2.5"/></g><ellipse cx="22" cy="30" rx="4" ry="2.8" fill="#121f29"/></svg>Енот</strong><small>Симулятор</small></header>
+<h1>Управление счётом</h1>
+<div class="status"><b id="mode">Сверяю режим…</b><small>Учебный счёт · все позиции</small></div>
+<section><h2>BTC / USDT · Лонг</h2>
+<p>1 января 2025 · 00:40 UTC · M5</p>
+<div class="line">Остаток<strong id="qty">—</strong></div>
+<div class="line">Защитный стоп<strong id="stop">—</strong></div>
+<div class="line">Новые входы<strong id="entry">—</strong></div>
+<div class="line">Аварийный выход<strong id="exit">—</strong></div>
+</section>
+<aside hidden id="alert" role="alert"></aside>
+<div id="message" role="status" aria-live="polite"></div>
+<div class="grid">
+<div><button id="pause" disabled>Ⅱ　Пауза</button><p>Запретить новые входы. Енот продолжит защищать позиции и сможет аварийно закрыть остаток.</p></div>
+<div><button id="takeover" disabled>Беру управление</button><p>Остановить все автоматические действия. Стопы и отправленные заявки остаются. За выход отвечаешь ты.</p></div>
+</div>
+<button id="loss" disabled>Смоделировать потерю стопа после частичного выхода</button>
+<footer>Реальных заявок нет. Наблюдение и предупреждения остаются в обоих режимах. Обновление страницы сохраняет режим. Новый запуск демо создаёт отдельный учебный счёт.</footer>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+let busy=false;
+function render(s){
+  const manual=s.mode==='takeover',active=s.mode==='active';
+  if(!['pause','takeover','active'].includes(s.mode)||s.pending)throw Error('unknown');
+  el('mode').textContent=manual?'Управляешь ты':active?'Автоматический режим':'Новые входы на паузе';
+  el('qty').textContent=s.position===null?'Идёт сверка':s.position+' из 100 ед.';
+  el('stop').textContent=s.covered?'На '+s.covered+' ед.':'Отсутствует';
+  el('stop').className=s.covered?'':'warn';
+  el('entry').textContent=s.blockNew||s.incident?'Запрещены':'Разрешены';
+  el('exit').textContent=s.dispatch?'Отправлен · нет подтверждения':manual?'Только вручную':'По правилам защиты';
+  el('alert').hidden=!s.incident;
+  el('alert').textContent=s.dispatch?'Стоп потерян. Команда закрытия уже отправлена. Сверь исполнения и остаток перед ручным действием.':'Стоп потерян. Под защитой 0 из 60 единиц. Проверь позицию и заявки вручную.';
+  el('message').textContent=manual?'Енот наблюдает и предупреждает. Автоматический возврат отключён.':active?'Выбери, кто управляет открытой позицией.':'Енот продолжает следить за защитой. Новых входов не будет.';
+  el('pause').disabled=!active;el('takeover').disabled=manual;el('loss').disabled=s.incident;
+}
+async function update(action){
+  if(busy)return;busy=true;
+  if(action)document.querySelectorAll('button').forEach(b=>b.disabled=true);
+  try{
+    const r=await fetch('/'+(action||'state'),action?{method:'POST',headers:{'X-Enot':'simulation'}}:{});
+    if(!r.ok)throw Error('unconfirmed');
+    render(await r.json());
+  }catch{
+    el('mode').textContent='Режим не подтверждён';
+    el('message').textContent='Изменение не подтверждено. Проверь связь и сверяй позицию вручную.';
+    for(const id of ['qty','stop','entry','exit'])el(id).textContent='Нет свежих данных';
+    el('alert').hidden=true;el('loss').disabled=true;el('pause').disabled=false;el('takeover').disabled=false;
+  }finally{busy=false;}
+}
+for(const b of document.querySelectorAll('button'))b.onclick=()=>update(b.id);
+update();setInterval(()=>update(),2500);
+</script></html>
