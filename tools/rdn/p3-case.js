@@ -8,7 +8,7 @@ function registered(db,opts={}){
   return x;
 }
 function current(x,a){
-  return x.request.recheck.map(p=>({...structuredClone(p),manual:false,cancelRequests:[],
+  return x.request.recheck.map(p=>({...structuredClone(p),manual:false,cancelRequests:[],conditional:[],
     asOf:a.at+1,received:a.at+2,version:'final-first'}));
 }
 function send(db,x,a){
