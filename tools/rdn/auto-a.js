@@ -23,7 +23,7 @@ function open(file,options={}){
      generation INTEGER NOT NULL DEFAULT 0, evidence TEXT, reservation TEXT);`);
   // Per-account hold applies even if a client reopens without A1 enabled.
   const outbox=require('./alerts-r4').attach(db);
-  const blocked=db.prepare('SELECT 1 FROM r4_outbox WHERE account=? LIMIT 1');
+  const controls=require('./control-p3').attach(db,outbox);
   const localPause=new Set();
   const get=db.prepare('SELECT * FROM permits WHERE permit=?');
   const install=db.prepare('INSERT INTO permits(permit,binding,plan) VALUES(?,?,?)');
@@ -33,7 +33,7 @@ function open(file,options={}){
     if(plan.permit!==binding.permit || plan.requireTradeId!==true||plan.account!==binding.account||plan.instrument!==binding.instrument)throw Error('wrong plan');
     db.exec('BEGIN IMMEDIATE');
     try{
-      if(localPause.size||blocked.get(binding.account))throw Error('entry_blocked');
+      if(localPause.size||controls.read(binding.account).blockNew)throw Error('entry_blocked');
       install.run(plan.permit,JSON.stringify(canonical(binding)),JSON.stringify(L.create(plan).plan));
       db.exec('COMMIT');
     }catch(e){if(db.isTransaction)db.exec('ROLLBACK');throw e;}
@@ -110,8 +110,9 @@ function open(file,options={}){
       const row=get.get(request.permit);
       // Only an explicit takeover of this permit stops an emergency exit.
       // The account lock blocks fresh enrollment, not protection of other positions.
-      let a=localPause.has(request.permit)||outbox.api.alertStatus(request.permit)?.reason==='review_required'?
+      let a=controls.manual(row)||localPause.has(request.permit)||outbox.api.alertStatus(request.permit)?.reason==='review_required'?
         hold('review_required'):decide(row,request,policy);
+      if(a.decision==='simulate_once'&&options.verifyFirst===true)a.firstRequired=true;
       if(a.decision==='simulate_once'&&reserve.run(JSON.stringify(a),row.permit,row.generation).changes!==1)
         a=hold('lost_race');
       db.exec('COMMIT');
@@ -120,6 +121,37 @@ function open(file,options={}){
       if(db.isTransaction)db.exec('ROLLBACK');
       return hold('invalid_or_busy');
     }
+  }
+  // P3 boundary for the first simulated send. A reservation alone is not
+  // permission to replay a command. Recheck the unchanged journal and a new
+  // instrument-wide observation within the reservation lifetime.
+  db.exec('CREATE TABLE IF NOT EXISTS p3_first(permit TEXT PRIMARY KEY, result TEXT NOT NULL)');
+  const firstChecked=db.prepare('SELECT result FROM p3_first WHERE permit=?');
+  const consume=db.prepare('INSERT INTO p3_first VALUES(?,?)');
+  function dispatchFirst(permit,log,packets,now){
+    try{
+      db.exec('BEGIN IMMEDIATE');
+      const row=get.get(permit);
+      if(!row?.reservation||firstChecked.get(permit)){
+        db.exec('COMMIT');return hold('missing_or_spent');
+      }
+      const a=JSON.parse(row.reservation),original=JSON.parse(row.evidence);
+      const ok=!controls.manual(row)&&!localPause.has(permit)&&
+        !outbox.api.alertStatus(permit)&&integer(now)&&now>a.at&&now<=a.until&&
+        log===original.log&&Array.isArray(packets)&&packets.length===3&&
+        packets.every(p=>p?.instrumentWide===true&&p.exclusive===true&&p.foreignActivity===false&&p.asOf>a.at&&p.received<=now&&p.version!==a.initialVersion&&
+          p.version!==a.version&&p.manual===false&&p.cancelRequests?.length===0&&Array.isArray(p.cancelRequests)&&
+          same(p.data,original.packets.find(c=>c.kind===p.kind)?.data))&&
+        evaluate(L.restore(log,JSON.parse(row.plan)),original.scope,packets,now,'A').decision==='simulate_once';
+      consume.run(permit,ok?String(now):'review');
+      if(!ok)outbox.raise(row,'review_required');
+      else {
+        a.reservedAt=a.at;a.at=now;a.dispatched=true;
+        db.prepare('UPDATE permits SET reservation=? WHERE permit=?').run(JSON.stringify(a),permit);
+      }
+      db.exec('COMMIT');
+      return ok?{...a,decision:'simulate_dispatch',sentAt:now}:hold('control_or_position_changed');
+    }catch{if(db.isTransaction)db.exec('ROLLBACK');return hold('invalid_or_busy');}
   }
   // The incident must have a persisted intent. Simulated venue supplies a
   // fresh, terminal observation after execution. An unverified zero is unknown.
@@ -133,8 +165,9 @@ function open(file,options={}){
         else outbox.raise(row,'review_required');
         return review('manual_or_foreign');
       }
-      if(localPause.has(permit)||outbox.api.alertStatus(permit)?.reason==='review_required')return review('review_required');
+      if(controls.manual(row)||localPause.has(permit)||outbox.api.alertStatus(permit)?.reason==='review_required')return review('review_required');
       const a=JSON.parse(row.reservation),plan=JSON.parse(row.plan);
+      if(a.firstRequired&&!a.dispatched)return review('first_not_dispatched');
       const old=JSON.parse(row.evidence);
       if(!same(canonical(remote),canonical(a))||!integer(now)||!integer(remote.asOf)||
           remote.asOf>now||now-remote.asOf>current.maxAge||!word(remote.version)||
@@ -165,7 +198,7 @@ function open(file,options={}){
       return {status:'flat',remaining:0,blockNew:true};
     }catch{return review('invalid_snapshot');}
   }
-  const retry=options.simulatedRetry==='A1'?require('./retry-a1').attach(db,outbox,localPause):{};
-  return {enroll,observe,claim,reconcile,...retry,close:()=>db.close()};
+  const retry=options.simulatedRetry==='A1'?require('./retry-a1').attach(db,outbox,localPause,controls):{};
+  return {enroll,observe,claim,dispatchFirst,reconcile,...controls.api,...retry,close:()=>db.close()};
 }
 module.exports={open,current};
