@@ -15,7 +15,7 @@ function canonical(binding){
   if(!ids.every(k=>word(binding?.[k])))throw Error('invalid binding');
   return Object.fromEntries(ids.map(k=>[k,binding[k]]));
 }
-function open(file){
+function open(file,options={}){
   const db=new DatabaseSync(file);
   db.exec(`PRAGMA busy_timeout=5000; PRAGMA synchronous=FULL;
     CREATE TABLE IF NOT EXISTS permits(
@@ -147,6 +147,7 @@ function open(file){
       return {status:'flat',remaining:0,blockNew:true};
     }catch{return review('invalid_snapshot');}
   }
-  return {enroll,observe,claim,reconcile,close:()=>db.close()};
+  const retry=options.simulatedRetry==='A1'?require('./retry-a1').attach(db):{};
+  return {enroll,observe,claim,reconcile,...retry,close:()=>db.close()};
 }
 module.exports={open,current};
