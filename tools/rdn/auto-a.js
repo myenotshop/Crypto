@@ -81,7 +81,7 @@ function open(file){
       const c=state.commands.find(x=>x.id===o.id);
       if(!c||o.kind!==c.kind||o.price!==c.price)return hold('order_terms');
     }
-    return {...a,permit:row.permit,account:identity.account,instrument:identity.instrument,
+    return {...a,at:request.now,permit:row.permit,account:identity.account,instrument:identity.instrument,
       incident:identity.incident,version:request.version,generation:row.generation,reduceOnly:true};
   }
   function claim(request,policy=current){
@@ -100,15 +100,42 @@ function open(file){
       return hold('invalid_or_busy');
     }
   }
-  return {enroll,observe,claim,close:()=>db.close()};
+  // The incident must have a persisted intent. Simulated venue supplies a
+  // fresh, terminal observation after execution. An unverified zero is unknown.
+  function reconcile(permit,log,remote,now){
+    const review=reason=>({...hold(reason),status:'review',remaining:null});
+    try{
+      const row=get.get(permit);
+      if(!row?.reservation)return review('missing_reservation');
+      const a=JSON.parse(row.reservation),plan=JSON.parse(row.plan);
+      const old=JSON.parse(row.evidence);
+      if(!same(canonical(remote),canonical(a))||!integer(now)||!integer(remote.asOf)||
+          remote.asOf>now||now-remote.asOf>current.maxAge||!word(remote.version)||
+          remote.version===a.version||remote.complete!==true||remote.outboundPending!==0||
+          !Array.isArray(remote.live)||remote.live.length)return review('not_settled');
+      const s=L.restore(log,plan);
+      if(s.incomplete||s.legacy||L.dump(s)!==log||s.t>remote.asOf||
+          !log.slice(log.indexOf('\n')+1).startsWith(old.log.slice(old.log.indexOf('\n')+1)))
+        return review('journal');
+      const sends=s.journal.filter(e=>e.type==='sent'&&e.command===a.id);
+      const o=remote.finalOrder;
+      if(sends.length!==1||sends[0].t!==a.at||o?.id!==a.id||o.qty!==a.qty||
+         o.side!==a.side||o.reduceOnly!==true||o.status!=='filled'||o.filled!==a.qty)
+        return review('exit_unconfirmed');
+      const trades=new Map(s.journal.filter(e=>e.type==='fill').map(e=>[e.tradeId,e]));
+      if(!Array.isArray(remote.fills))return review('fills_absent');
+      for(const f of remote.fills){
+        const known=trades.get(f.tradeId);
+        if(!known||known.qty!==f.qty||known.order!==f.order||known.price!==f.price)
+          return review('fill_mismatch');
+        trades.delete(f.tradeId);
+      }
+      const r=L.report(s);
+      if(trades.size||remote.position!==0||r.position!==0||r.status!=='closed'||
+         L.pending(s).send.length||L.pending(s).query.length)return review('incomplete');
+      return {status:'flat',remaining:0,blockNew:true};
+    }catch{return review('invalid_snapshot');}
+  }
+  return {enroll,observe,claim,reconcile,close:()=>db.close()};
 }
-// Called after the one permitted simulated intent. No retry path.
-function reconcile(s,remote){
-  const r=L.report(s);
-  const qty=Number.isSafeInteger(remote?.position)?remote.position:null;
-  const confirmed=remote?.settled===true&&remote?.matched===true&&qty!==null&&
-    r.position===qty/s.plan.qtyScale&&r.status==='closed'&&qty===0;
-  return confirmed?{status:'flat',remaining:0,blockNew:true}:
-    {...hold('reconcile_only'),status:'review',remaining:qty};
-}
-module.exports={open,current,reconcile};
+module.exports={open,current};
