@@ -1,9 +1,13 @@
 'use strict';
-const $=id=>document.getElementById(id), R=Radar;
+const panel=typeof enotHost==='undefined'?null:enotHost;
+const scope=panel?.shadowRoot||document;
+const $=id=>scope.getElementById(id), R=Radar;
 const fields={q:['1 мин · USDT',25000,1,1e10,1],m:['1 мин · ×',3,1,1000,.1],
  q5:['5 мин · USDT',100000,1,1e11,1],m5:['5 мин · ×',2,1,1000,.1],
  f:['|BTC 15 мин| <',.50,.01,1,.01],h:['|BTC 1 ч| <',.35,.01,1,.01],sp:['Спред ≤ %',.10,.001,2,.001]};
 const names={wake:'Просыпается',active:'Активна',fade:'Всплеск стих',rest:'Без всплеска'};
+const waves={first:'Первый',repeat:'Повтор',ongoing:'Продолжение',build:'Ранний рост',unknown:'Нет базы'};
+const waveLabel=x=>x.wave?(waves[x.wave]+(x.wave==='build'?'':' · '+names[x.phase])):names[x.phase];
 const time=t=>new Date(t).toLocaleTimeString('ru-RU',{timeZone:'Europe/Kyiv',hour12:false});
 const fmt=(x,d=2)=>x==null?'—':x.toFixed(d).replace('.',',');
 const turnover=x=>x>=1e6?fmt(x/1e6,2)+' млн':x>=1e3?fmt(x/1e3,1)+' тыс.':fmt(x,0);
@@ -46,7 +50,7 @@ function watch(){
    const x=data.find(a=>a.symbol===symbol);
    const label=!snap?'Ждёт сканирования':!snap.universe.includes(symbol)?'Нет пары в списке Binance':'Нет свежего ряда свечей';
    return '<div class="pin"><div class="line"><a target="_blank" rel="noopener noreferrer" href="https://digash.live/app/coins-view/BINANCE_FUTURES/'+encodeURIComponent(symbol)+'">'+symbol.slice(0,-4)+' ↗</a><button class="icon" aria-label="Убрать '+symbol+'" data-pin="'+symbol+'">×</button></div>'+
-    measured(symbol,x)+(x?'<small>Закрытие М1 · '+price(x.close)+'</small><div class="'+x.phase+'">'+names[x.phase]+' · '+(x.delta>0?'+':'')+fmt(x.delta)+'% за 5м</div><small>1м '+turnover(x.q)+' · '+fmt(x.r1,1)+'×</small><small>5м '+turnover(x.q5)+' · '+fmt(x.r5,1)+'×</small><small>BTC 15м / 1ч · '+fmt(x.fast)+' / '+fmt(x.hour)+'</small><small>Спред '+(x.spread===null?'—':fmt(x.spread,3)+'%')+'</small>':'<small>'+label+'</small>')+'</div>';
+    measured(symbol,x)+(x?'<small>Закрытие М1 · '+price(x.close)+'</small><div class="'+x.phase+'">'+waveLabel(x)+' · '+(x.delta>0?'+':'')+fmt(x.delta)+'% за 5м</div><small>1м '+turnover(x.q)+' · '+fmt(x.r1,1)+'×</small><small>5м '+turnover(x.q5)+' · '+fmt(x.r5,1)+'×</small><small>BTC 15м / 1ч · '+fmt(x.fast)+' / '+fmt(x.hour)+'</small><small>Спред '+(x.spread===null?'—':fmt(x.spread,3)+'%')+'</small>':'<small>'+label+'</small>')+'</div>';
  }).join('');
 }
 $('edit').onsubmit=e=>{
@@ -87,7 +91,7 @@ function draw(){
  for(const id of Object.keys(fields)){
    if(!$(id).value || !$(id).checkValidity()){
      data=[];watch();set('empty','Проверь значение «'+fields[id][0]+'».');$('empty').hidden=false;$('rows').innerHTML='';$('save').disabled=true;
-     for(const n of ['nw','na','ng'])set(n,'—');return;
+     for(const n of ['nw','na','ng','first','repeat','ongoing','build'])set(n,'—');return;
    }
    p[id]=+$(id).value;
  }
@@ -104,16 +108,22 @@ function draw(){
  set('note','Без подходящих свечей или с ошибкой '+(attempts-data.length)+' · вне прохода '+(total-attempts)+
   ' · без свежей котировки '+n(x=>x.spread===null)+' · спред на '+time(now)+(data[0]?.quiet?' · BTC слишком тихий для оценки':''));
  const mode=$('mode').value, q=$('find').value.trim().toUpperCase();
- const list=data.filter(x=>(mode==='all'||(mode==='now'?x.live:x.phase===mode))&&(!$('weak').checked||x.weak)&&
+ const pool=data.filter(x=>(!$('weak').checked||x.weak)&&
   (!$('liquid').checked||x.ok)&&x.symbol.includes(q));
+ for(const k of ['first','repeat','ongoing','build']){
+  set(k,pool.filter(x=>x.wave===k).length);
+  $('go-'+k).classList.toggle('selected',mode===k);
+ }
+ const list=pool.filter(x=>mode==='all'||(mode==='now'?x.live:x.phase===mode||x.wave===mode));
  const score=x=>$('sort').value==='move'?Math.abs(x.delta):$('sort').value==='cash'?x.q5:Math.max(x.r1||0,x.r5||0);
- list.sort((a,b)=>score(b)-score(a)||b.q5-a.q5);
+ const rank=x=>$('sort').value==='new'?({first:0,repeat:1,ongoing:2,unknown:3,build:4}[x.wave]??5):0;
+ list.sort((a,b)=>rank(a)-rank(b)||score(b)-score(a)||b.q5-a.q5);
  $('rows').innerHTML=list.map(x=>{
    const extra=x.quiet?'BTC тихий':x.thin?'редкие тики':x.lag!=null&&Math.abs(x.lag)>=.45?'есть лаг':x.weak?'слабая связь':'';
    const ratio=(v,r)=>'<td>'+(r===null?'—':fmt(r,1)+'×')+'<small>'+turnover(v)+'</small></td>';
    const cc=(r,limit)=>'<td class="'+(r===null?'fade':Math.abs(r)<limit?'yes':'no')+'">'+fmt(r)+'</td>';
    return '<tr><td><button class="icon" aria-label="Избранное '+x.symbol+'" data-pin="'+x.symbol+'">'+(pins.has(x.symbol)?'★':'☆')+'</button><a target="_blank" rel="noopener noreferrer" href="https://digash.live/app/coins-view/BINANCE_FUTURES/'+encodeURIComponent(x.symbol)+'">'+x.symbol.slice(0,-4)+' ↗</a></td>'+
-    '<td class="'+x.phase+'">'+names[x.phase]+'<small>'+extra+'</small></td>'+ratio(x.q,x.r1)+ratio(x.q5,x.r5)+
+    '<td class="'+x.phase+'">'+waveLabel(x)+'<small>'+extra+'</small></td>'+ratio(x.q,x.r1)+ratio(x.q5,x.r5)+
     '<td>'+bars(x.history)+'</td><td class="'+(x.delta>0?'yes':x.delta<0?'no':'fade')+'">'+(x.delta>0?'+':'')+fmt(x.delta)+'%</td>'+
     cc(x.fast,p.f)+cc(x.hour,p.h)+cc(x.lag,.45)+'<td class="'+(x.ok?'':'fade')+'">'+(x.spread===null?'—':fmt(x.spread,3)+'%')+'</td></tr>';
  }).join('');
@@ -131,7 +141,7 @@ function age(){
 }
 function download(){
  if(!data.length||!snap)return;
- const keys=['symbol','phase','close','q','r1','q5','r5','fast','hour','lag','weak','delta','spread','ok','quiet','thin'];
+ const keys=['symbol','phase','wave','ago','close','q','r1','q5','r5','fast','hour','lag','weak','delta','spread','ok','quiet','thin'];
  const lines=[['end_utc','book_check_utc',...keys],...data.map(x=>[new Date(snap.T).toISOString(),new Date(snap.now).toISOString(),...keys.map(k=>x[k])])];
  const url=URL.createObjectURL(new Blob([lines.map(row=>row.join(',')).join('\r\n')],{type:'text/csv'}));
  const a=document.createElement('a');a.href=url;a.download='enot-'+snap.T+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
@@ -230,4 +240,22 @@ function toggle(){
 }
 $('run').onclick=toggle;$('save').onclick=download;$('reset').onclick=init;
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&running)stop('Вкладка скрыта. Для обновления снова запусти радар.')});
+for(const k of ['first','repeat','ongoing','build']){
+ $('go-'+k).onclick=()=>{$('mode').value=$('mode').value===k?'now':k;draw()};
+}
+if(panel){
+ const fire=(type,symbol)=>panel.dispatchEvent(new CustomEvent(type,{detail:{symbol}}));
+ $('back').hidden=false;
+ $('back').onclick=()=>fire('enot-close');
+ set('intro','Нажми на тикер для перехода на график М1 в Штабе. При выходе радар остановится.');
+ scope.addEventListener('click',e=>{
+   const link=e.target.closest('a');
+   if(!link||e.ctrlKey||e.metaKey||e.shiftKey)return;
+   e.preventDefault();
+   const symbol=decodeURIComponent(link.href.split('/').pop());
+   if(valid(symbol))fire('enot-chart',symbol);
+ });
+
+ panel.addEventListener('enot-pause',()=>{if(running)stop('Сканирование на паузе. Для обновления нажми «Запустить радар».')});
+}
 setInterval(age,1000);init();

@@ -18,10 +18,19 @@ details{margin:16px 0;border-top:1px solid var(--border);padding-top:12px}summar
 .pin{background:#131e2e;border:1px solid var(--border);border-radius:10px;min-width:208px;padding:11px 13px}
 .pin a{font-weight:700;text-decoration:none}.pin small{display:block}.icon{border:0;background:transparent;color:var(--amber);font-size:17px;padding:0 6px}
 #edit{display:flex;gap:6px;align-items:center}#add{width:140px}#watchhead{margin:18px 0 10px}#watchmsg{font-size:12px;color:var(--muted)}
+#tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+#tabs b{margin-left:8px;color:var(--mint)}
+#tabs .selected{border-color:var(--mint);background:#18352f}
+#tabs button:last-child b{color:var(--amber)}
+#watch{max-height:225px}#watch .pin{flex-shrink:0}
+.frame{max-height:66vh}th{position:sticky;top:0;z-index:2}th:first-child{z-index:3}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0}
+main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
+@media(max-width:705px){header>div:first-child{display:none}#tabs button{padding:8px;font-size:13px}nav select{max-width:100%}#tabs{display:grid;grid-template-columns:1fr 1fr}#back,#run{padding:10px 9px}}
 </style></head><body><main>
-<header><div><strong>ЕНОТ</strong> &nbsp; / &nbsp; Binance Futures <small> · USDT · бессрочные</small></div><button id="run">Запустить радар</button></header>
+<header><button hidden id="back">← Штаб</button><div><strong>ЕНОТ</strong> &nbsp; / &nbsp; Binance Futures <small> · USDT · бессрочные</small></div><button id="run">Запустить радар</button></header>
 <div class="line"><h1>Радар объёма</h1><div id="clock">Киев · ожидание запуска</div></div>
-<div class="sub">Закрытые минуты · оборот в USDT · криптомонеты · экспериментальные фильтры</div>
+<div class="sub" id="intro">Закрытые минуты · оборот в USDT · криптомонеты · экспериментальные фильтры</div>
 <section>
 <div><small>Проверено / доступно</small><b id="total">—</b></div>
 <div><small>Просыпаются</small><b class="wake" id="nw">—</b></div>
@@ -36,8 +45,14 @@ details{margin:16px 0;border-top:1px solid var(--border);padding-top:12px}summar
 <details id="anchors"><summary>Откат от импульса · задать две цены</summary>
 <form id="measure"><nav><label>Монета<input id="ticker" maxlength="30" value="STRK" required></label><label>Старт<input id="start" inputmode="decimal" placeholder="0,05519" required></label><label>Конец<input id="end" inputmode="decimal" placeholder="0,05881" required></label><button type="submit">Отметить</button><button type="button" id="clear">Убрать замер</button></nav></form>
 <div id="hint" class="sub">Укажи начало и конец одного движения. Радар покажет середину и глубину отката по последнему закрытию М1. Замер остаётся до закрытия страницы. Подсказка в полях — пример STRK 24.12.2026, 10:00–10:35 по Киеву.</div></details>
-<nav><select id="mode" aria-label="Фаза"><option value="now">Просыпаются и активны</option><option value="wake">Просыпаются</option><option value="active">Активны</option><option value="fade">Всплеск стих</option><option value="all">Все проверенные</option></select>
-<select id="sort" aria-label="Порядок"><option value="burst">По всплеску</option><option value="move">По движению за 5 мин</option><option value="cash">По обороту за 5 мин</option></select>
+<div id="tabs" aria-label="Отбор с учётом фильтров">
+<button id="go-first">Первый всплеск <b id="first">—</b></button>
+<button id="go-repeat">Повтор <b id="repeat">—</b></button>
+<button id="go-ongoing">Продолжение <b id="ongoing">—</b></button>
+<button id="go-build">Ранний рост <b id="build">—</b></button>
+</div>
+<nav><select id="mode"  aria-label="Фаза"><option value="now">Просыпаются и активны</option><option value="first">Первый всплеск</option><option value="repeat">Повтор</option><option value="ongoing">Продолжение</option><option value="build">Ранний рост</option><option value="wake">Просыпаются</option><option value="active">Активны</option><option value="fade">Всплеск стих</option><option value="all">Все проверенные</option></select>
+<select id="sort" aria-label="Порядок"><option value="new">Сначала новые</option><option value="burst">По всплеску</option><option value="move">По движению за 5 мин</option><option value="cash">По обороту за 5 мин</option></select>
 <input id="find" placeholder="Тикер" aria-label="Поиск монеты" maxlength="32">
 <label><input id="weak" type="checkbox" checked>Слабая связь с BTC</label>
 <label><input id="liquid" type="checkbox" checked>Узкий спред на срезе</label>
@@ -48,6 +63,8 @@ details{margin:16px 0;border-top:1px solid var(--border);padding-top:12px}summar
 <details><summary>Настроить пороги</summary><nav id="settings"></nav><button id="reset">Исходные значения</button>
 <p>Изменения сразу пересчитывают последний срез. Для «Просыпается» нужны оба порога за минуту. Для «Активна» нужны оба порога за пять минут и хотя бы две из трёх последних минут с оборотом от 1,5 обычного. После потери условий монета ещё пять минут видна в списке «Всплеск стих».</p></details>
 <details><summary>Как читать радар</summary>
+<p>Первый всплеск появляется после 30 минут без всплесков. Повтор означает, что прошлый был 6–30 минут назад. Продолжение означает интервал в 1–5 минут. Кнопки над таблицей учитывают фильтры. Повторный клик возвращает активный список.</p>
+<p>Ранний рост показываем отдельно. За 30 минут и сейчас всплесков нет, две последние минуты дают от 1,5 своей нормы и оборот растёт до 15 тыс. USDT или выше. Отметка видна, пока условие выполняется. На изученном октябре 2025 среди пар со слабой связью с BTC только 17,3% начал таких серий перешли во всплеск за три минуты. Это наблюдение при исходных порогах без фильтра спреда. Оно не оценивает прибыль или направление.</p>
 <p>Множитель за минуту сравнивает оборот с медианой 60 предыдущих минут. Для пяти минут берём медиану 12 предыдущих непересекающихся пятиминуток. Текущий блок в базу не входит. Сортировка по движению учитывает величину изменения цены за пять минут в любую сторону. Сортировка по всплеску берёт больший из двух множителей. Даже большой множитель не показывает направление цены.</p>
 <p>Связь с BTC измеряется по минутным изменениям цены. −0,9 означает сильную обратную связь. В столбце «Лаг» сравниваем изменения монеты с движением BTC минутой раньше за последний час. Для слабой связи нужны оба порога по модулю и |лаг| &lt; 0,45. Когда за час BTC ни разу не изменился хотя бы на 0,05% за минуту или у монеты меньше восьми изменений за 15 минут, оценку не используем для отбора.</p>
 <p>Спред измеряется в конце прохода, принимаются котировки возрастом до 5 секунд. Это снимок, перед сделкой проверь стакан заново. Глубина, комиссии и проскальзывание здесь не учтены. Значок «—» означает недостаток данных. Ссылка на тикере открывает график. Фаза объёма ничего не говорит о том, был ли ретест наклонной. Замер по заданным ценам показывает только положение цены внутри импульса.</p>

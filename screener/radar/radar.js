@@ -1,6 +1,6 @@
 'use strict';
 const Radar=(()=>{
-  const MIN=60000, N=70, sum=a=>a.reduce((x,y)=>x+y,0);
+  const MIN=60000, N=95, sum=a=>a.reduce((x,y)=>x+y,0);
   function median(a) {
     const s=a.slice().sort((x,y)=>x-y);
     return (s[s.length/2]+s[s.length/2-1])/2;
@@ -38,9 +38,18 @@ const Radar=(()=>{
   function analyze(a,b,p){
     if(!a||!b||a.T!==b.T)return null;
     const s=signal(a.v,N,p);
-    if(s.phase==='rest'){
-      for(let i=1;i<=5;i++) if(signal(a.v,N-i,p).phase!=='rest'){s.phase='fade';break}
+    const live=s.phase!=='rest', possible=!live&&s.q>=15000&&s.q>a.v[N-2]&&s.r1>=1.5;
+    let ready=s.r1!==null&&s.r5!==null, prev=null, ago=null;
+    for(let i=1;i<=((live||possible)?30:5);i++){
+      const z=signal(a.v,N-i,p);
+      if(i===1)prev=z;
+      if(z.r1===null||z.r5===null)ready=false;
+      if(ago===null&&z.phase!=='rest')ago=i;
     }
+    if(!live&&ago!==null&&ago<=5)s.phase='fade';
+    s.ago=ago;
+    s.wave=live?(!ready?'unknown':ago===null?'first':ago<=5?'ongoing':'repeat'):
+      (possible&&ready&&ago===null&&prev.r1>=1.5?'build':'');
     const hour=corr(a.r.slice(-60),b.r.slice(-60)), fast=corr(a.r.slice(-15),b.r.slice(-15));
     const lag=corr(a.r.slice(-60),b.r.slice(-61,-1));
     const quiet=Math.max(...b.r.slice(-60).map(Math.abs))<0.0005;

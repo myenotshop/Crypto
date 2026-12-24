@@ -4,12 +4,12 @@ const {test}=require('node:test');
 const read=f=>fs.readFileSync(path.join(__dirname,f),'utf8');
 const R=vm.runInNewContext(read('radar.js')+'\nRadar');
 const T=1700000040000, p={q:25000,m:3,q5:100000,m5:2,h:.35,f:.50};
-const a=Array.from({length:69},(_,i)=>Math.sin(i*2.46)/500), b=a.map((_,i)=>Math.sin(i*1.09)/1000);
+const a=Array.from({length:R.N-1},(_,i)=>Math.sin(i*2.46)/500), b=a.map((_,i)=>Math.sin(i*1.09)/1000);
 function ks(r=a,v=[]){
  let c=10;
- return Array.from({length:70},(_,i)=>{
-  let t=T+(i-70)*60000;if(i)c*=1+r[i-1];
-  return [t,null,null,null,String(c),'900000000',t+59999,String(v[i-70+v.length]??10000)];
+ return Array.from({length:R.N},(_,i)=>{
+  let t=T+(i-R.N)*60000;if(i)c*=1+r[i-1];
+  return [t,null,null,null,String(c),'900000000',t+59999,String(v[i-R.N+v.length]??10000)];
  });
 }
 const btc=R.series(ks(b),T);
@@ -26,8 +26,8 @@ test('one print fades, disappears and can wake again',()=>{
  assert.equal(m([600000,...Array(6).fill(10000),30000]).phase,'wake');
 });
 test('low absolute turnover and empty baseline',()=>{
- assert.equal(m([...Array(69).fill(50),5000]).phase,'rest');
- const s=m([...Array(69).fill(0),100000]);assert.equal(s.r1,null);assert.equal(s.r5,null);assert.equal(s.phase,'rest');
+ assert.equal(m([...Array(R.N-1).fill(50),5000]).phase,'rest');
+ const s=m([...Array(R.N-1).fill(0),100000]);assert.equal(s.r1,null);assert.equal(s.r5,null);assert.equal(s.phase,'rest');
 });
 test('aligned positive, negative and weak links',()=>{
  assert.ok(m().weak);
@@ -112,4 +112,45 @@ test('a user mark survives filtering and never implies a retest',async()=>{
  const {elements:d}=simulate();d.ticker={value:'STRK'};d.start={value:'0,05519'};d.end={value:'0.05881'};
  d.measure.onsubmit({preventDefault(){}});assert.match(d.watch.innerHTML,/50% · 0,057/);
  d.clear.onclick();assert.doesNotMatch(d.watch.innerHTML,/50% · 0,057/);
+});
+test('arrival time includes minute 30 but not 31',()=>{
+ for(const [n,expected] of [[5,'ongoing'],[6,'repeat'],[30,'repeat'],[31,'first']]){
+   const v=[35000,...Array(n-1).fill(10000),35000];
+   assert.equal(m(v).wave,expected);
+ }
+ assert.equal(m([30000]).wave,'first');
+ assert.equal(m([...Array(R.N-1).fill(0),30000]).wave,'');
+ assert.equal(m([...Array(36).fill(0),...Array(58).fill(10000),30000]).wave,'unknown');
+});
+test('early growth requires two growing minutes and a quiet window',()=>{
+ assert.equal(m([15000,15001]).wave,'build');
+ for(const tail of [[14999,21000],[17000,17000],[20000,19000],[35000,15000,16000]])
+   assert.equal(m(tail).wave,'');
+ assert.equal(m([15000,31000]).wave,'first');
+});
+test('one click narrows filtered pool and another restores it',async()=>{
+ const env=simulate(),d=env.elements;await env.run();
+ assert.equal(d.ongoing.textContent,1);assert.equal(d.build.textContent,0);
+ d['go-build'].onclick();assert.equal(d.rows.innerHTML,'');
+ d['go-build'].onclick();assert.match(d.rows.innerHTML,/Продолжение/);
+ d.weak.checked=false;d.find.value='SOL';d.find.oninput();assert.equal(d.ongoing.textContent,0);
+});
+test('embedded radar pauses before opening a ticker, no chart on return',()=>{
+ const get=()=>new EventTarget();
+ const desk=get(),panel=get(),elements={radarDesk:desk,radarPanel:panel,radarOpen:{}};
+ desk.showModal=()=>{desk.open=true};
+ desk.close=()=>{desk.open=false;desk.dispatchEvent(new Event('close'))};
+ const inputs={},root={getElementById(id){return inputs[id]??={classList:{remove(){},add(){}}}},addEventListener(k,v){this[k]=v}};
+ panel.shadowRoot=root;
+ const picks=[];
+ const ctx=vm.createContext({enotHost:panel,Event,CustomEvent,document:{addEventListener(){}},
+  Workspace:{validSymbol:s=>s==='STRKUSDT'},setInterval(){},clearTimeout,el:id=>elements[id],select:s=>picks.push(s)});
+ const {bridge}=require('./integrate.js');
+ vm.runInContext('('+bridge.toString()+')(el,()=>false,select);',ctx);
+ vm.runInContext(read('radar.js')+'\n'+read('view.js')+'\nrunning=true;',ctx);
+ elements.radarOpen.onclick();assert.ok(desk.open);assert.equal(inputs.back.hidden,false);
+ root.click({target:{closest:()=>({href:'https://digash.live/app/coins-view/BINANCE_FUTURES/STRKUSDT'})},preventDefault(){}});
+ assert.deepEqual(picks,['STRKUSDT']);assert.equal(vm.runInContext('running',ctx),false);
+ assert.equal(desk.open,false);elements.radarOpen.onclick();inputs.back.onclick();
+ assert.equal(desk.open,false);assert.equal(picks.length,1);
 });
