@@ -5,7 +5,9 @@
    step(state, event) -> {state, commands}      прежний state не меняется, commands только новые
    pending(state) -> {send, query}              что ещё не отправлено и о чём спросить (не повторяя отправку)
    report(state) -> {status, position, ...}     net только при доказанном закрытии, иначе null
-   dump(state) -> JSONL, restore(text, plan) -> state
+   dump(state) -> JSONL, restore(text, plan) -> state (локальная реконструкция, не разрешение отправлять).
+   Для оценки при обрыве и перезапуске используй inspectRecovery из recovery.js.
+   protected — оценка по доставленным событиям модели. Не подтверждение удалённого состояния.
 
    plan: {permit, side: 1|-1, entry, stop, qty, feePpm, protectMs, priceScale, qtyScale}
      Цены и объёмы целые (масштабы делят только итог). feePpm 1000 = 0.1% за сторону.
@@ -17,7 +19,7 @@
      order    {order, status[, filled]}         accepted | rejected | canceled | unknown;
                                                 filled = окончательный исполненный объём, только при canceled
      order    {order, status:'accepted', reconciled:true, remaining}
-                                                свежая сверка остатка стопа после unknown, не старый ответ
+                                                свежая сверка остатка заявки после unknown, не старый ответ
      fill     {order, qty, price}               id = номер сделки
      time                                       ход времени без события
    command: entry | cancel | protect | exit. Номер команды постоянен, он же номер заявки.
@@ -28,7 +30,7 @@
 const STATUS = ['accepted', 'rejected', 'canceled', 'unknown'];
 const FIELDS = {
   confirmed: [], expire: [], time: [], sent: ['command'],
-  order: ['order', 'status', 'filled', 'reconciled', 'remaining'], fill: ['order', 'qty', 'price'],
+  order: ['order', 'status', 'filled', 'reconciled', 'remaining', 'qty', 'price', 'side', 'reduceOnly'], fill: ['order', 'qty', 'price'],
 };
 const whole = x => Number.isSafeInteger(x) && x > 0;
 const text = x => typeof x === 'string' && x.length > 0;
@@ -60,7 +62,9 @@ const left = o => o.qty - done(o);
 const final = o => o.status === 'rejected' || o.total !== null || filled(o) === o.qty;
 const missing = s => s.orders.some(o => o.total !== null && o.total > filled(o));
 const exposure = s => s.orders.reduce((sum, o) => sum + (o.kind === 'entry' ? 1 : -1) * done(o), 0);
-const covered = s => !s.conflict && s.active ? Math.min(exposure(s), left(find(s, s.active))) : 0;
+const uncertain = s => s.orders.some(o => o.status === 'unknown' && !final(o) &&
+  (o.kind !== 'protect' || o.n >= s.protectFloor));
+const covered = s => !s.conflict && !uncertain(s) && s.active ? Math.min(exposure(s), left(find(s, s.active))) : 0;
 
 function alarm(s, code, ref) {
   if (!s.alarms.some(a => a.code === code && a.ref === ref)) s.alarms.push({ t: s.t, code, ref });
@@ -92,7 +96,7 @@ function advance(s, o) {
 }
 
 function accept(s, o, reconciled = false) {
-  if (o.kind === 'protect' && o.status === 'unknown' && !reconciled) return;
+  if (o.status === 'unknown' && !reconciled) return;
   o.status = 'accepted';
   advance(s, o);
   if (o.kind === 'protect' && o.n === s.protectFloor) s.active = o.id;
@@ -103,15 +107,19 @@ function onOrder(s, e) {
   if (!o) return clash(s, 'unknown_order', e.order);
   const closed = ['rejected', 'canceled'].includes(o.status);
   if (e.status === 'unknown') {
-    if (o.kind === 'protect' && !closed && !final(o)) {
+    if (!closed && !final(o)) {
       if (s.active === o.id) s.active = null;
       o.status = 'unknown';
       alarm(s, 'unknown', o.id);
-    } else if (o.status === 'new') { o.status = 'unknown'; alarm(s, 'unknown', o.id); }
+    }
     return;
   }
   if (e.status === 'accepted') {
-    if (e.reconciled && (o.kind !== 'protect' || closed || e.remaining !== left(o)))
+    const request = s.commands.find(c => c.id === o.id);
+    if (['qty','price','side','reduceOnly'].some(k => Object.hasOwn(e,k) && e[k] !== request[k]) ||
+        (e.remaining !== undefined && e.remaining !== left(o)))
+      return clash(s, 'snapshot_mismatch', o.id);
+    if (e.reconciled && closed)
       return clash(s, 'snapshot_mismatch', o.id);
     if (!closed) accept(s, o, e.reconciled);
     return;
@@ -176,7 +184,7 @@ function step(state, event) {
   if (e.type === 'fill') need(text(e.order) && whole(e.qty) && whole(e.price), 'неверное исполнение');
   if (e.type === 'order') {
     need(text(e.order) && STATUS.includes(e.status), 'неверный статус заявки');
-    if (e.reconciled !== undefined || e.remaining !== undefined)
+    if (e.reconciled !== undefined)
       need(e.reconciled === true && e.status === 'accepted' &&
         Number.isSafeInteger(e.remaining) && e.remaining > 0, 'неверная сверка защиты');
     need(e.filled === undefined || e.status === 'canceled' && Number.isSafeInteger(e.filled) && e.filled >= 0,
@@ -225,7 +233,7 @@ function pending(s) {
 function report(s) {
   const entry = entryOf(s), open = exposure(s), { side, feePpm, priceScale, qtyScale } = s.plan;
   let status;
-  if (s.conflict || missing(s)) status = 'unreconciled';
+  if (s.conflict || missing(s) || uncertain(s)) status = 'unreconciled';
   else if (open > 0) status = 'open';
   else if (!entry) status = s.expired ? 'no_entry' : 'waiting';
   else if (!final(entry)) status = done(entry) ? 'flat_entry_unconfirmed' : 'entry_pending';
