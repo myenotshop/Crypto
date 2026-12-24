@@ -201,7 +201,27 @@ function decide(s) {
   }
   const stopEntry = s.expired || s.failed || s.conflict || exits(s).some(o => done(o) > 0);
   if (entry && !final(entry) && stopEntry && !s.commands.some(c => c.kind === 'cancel')) command(s, 'cancel');
-  if (open > 0 && !s.stuck) {
+  // Only a known final loss of protection permits one model replacement.
+  // A pending exit is not coverage. All exits/stops require reduce-only.
+  const lastStop=last(s,'protect');
+  // Resize only unsent intents. Never change or resend an in-flight order.
+  if (s.failed && open>0) {
+    let needed=open-exits(s).filter(o=>o.kind==='exit' && !final(o) && o.status!=='new')
+      .reduce((n,o)=>n+left(o),0);
+    for(const o of exits(s)){
+      if(o.status!=='new') continue;
+      const issued=s.commands.find(c=>c.id===o.id).sent;
+      if(o.kind==='exit' && (issued || o.qty<=needed)){ needed-=o.qty; continue; }
+      if(issued || (o.kind==='protect' && (!o.repair || o.qty===open))) continue;
+      o.status='canceled'; o.total=0; o.superseded=true;
+    }
+  }
+  if (s.failed && open>covered(s) && !s.conflict && !uncertain(s) && !missing(s) &&
+      lastStop && final(lastStop) && (!lastStop.repair || lastStop.superseded)) {
+    command(s,'protect',open);
+    last(s,'protect').repair=true;
+  }
+  if (open > 0 && !s.stuck && !s.conflict && !uncertain(s)) {
     if (s.failed) {
       const going = s.orders.filter(o => o.kind === 'exit' && !final(o)).reduce((sum, o) => sum + left(o), 0);
       if (open > going) command(s, 'exit', open - going);
@@ -212,6 +232,8 @@ function decide(s) {
   }
   if (open > covered(s)) {
     s.bareSince ??= s.t;
+    if (s.stuck || (last(s,'protect')?.repair && final(last(s,'protect'))))
+      alarm(s,'manual_review',s.plan.permit);
     if (s.t - s.bareSince > s.plan.protectMs) alarm(s, 'unprotected', String(s.bareSince));
   } else s.bareSince = null;
 }
@@ -223,9 +245,11 @@ function step(state, event) {
   const e = { type: event.type, id: event.id, t: event.t };
   // In the scope of this single instrument, normalize transport IDs before deduplication.
   if (e.type === 'fill' && event.tradeId !== undefined) {
-    need(text(event.tradeId), 'нет номера сделки');
-    e.id = event.tradeId;
-    if (state.plan.requireTradeId) e.tradeId=event.tradeId;
+    const valid=text(event.tradeId) && event.tradeId===event.tradeId.trim();
+    if (valid) {
+      e.id = event.tradeId;
+      if (state.plan.requireTradeId) e.tradeId=event.tradeId;
+    } else need(state.plan.requireTradeId,'нет номера сделки');
   }
   for (const f of FIELDS[e.type]) if (event[f] !== undefined) e[f] = event[f];
   if (e.type === 'early_exit') need(whole(e.qty), 'неверный объём раннего выхода');
@@ -245,7 +269,7 @@ function step(state, event) {
   if (known && state.seen[key] === body) {
     // A repeated unknown after a new positive answer may be either a late
     // duplicate or a producer reusing IDs after a crash. Do not promise cover.
-    if (e.type==='order' && e.status==='unknown' && e.t>state.t &&
+    if (e.type==='order' && e.status==='unknown' && e.t>=state.t &&
         find(state,e.order)?.status==='accepted') {
       const s=structuredClone(state);
       s.t=e.t;
@@ -289,7 +313,8 @@ function step(state, event) {
 }
 
 function pending(s) {
-  if (s.incomplete || s.legacy) return {send:[],query:s.orders.map(o=>o.id)};
+  if (s.incomplete || s.legacy || s.conflict) return {send:[],query:s.orders.map(o=>o.id),
+    review:['position','orders','trades']};
   const send = [], query = new Set(), entry = entryOf(s);
   const cancel = s.commands.some(c => c.kind === 'cancel');
   for (const c of s.commands) {
@@ -298,8 +323,16 @@ function pending(s) {
     if (c.kind === 'cancel') { if (c.sent) query.add(o.id); else send.push({ ...c }); continue; }
     if (c.sent && o.status !== 'accepted' || ['unknown', 'canceled'].includes(o.status)) { query.add(o.id); continue; }
     const stale = o === entry ? cancel : exposure(s) === 0 ||
-      o.kind === 'protect' && (s.failed || o !== last(s, 'protect'));
+      o.kind === 'protect' && ((s.failed && !o.repair) || o !== last(s, 'protect')) ||
+      o.kind !== 'entry' && c.qty > exposure(s);
     if (o.status === 'new' && !stale) send.push({ ...c });
+  }
+  const gap = exposure(s)>covered(s);
+  if (gap && (s.failed || s.stuck || (!send.length && !query.size))) {
+    for (const o of exits(s)) if (o.status==='accepted' || o.status==='unknown' ||
+        o.status==='canceled' && !final(o)) query.add(o.id);
+    if(!query.size && !send.length && entry)query.add(entry.id);
+    return {send,query:[...query],review:['position','orders','trades']};
   }
   return { send, query: [...query] };
 }
