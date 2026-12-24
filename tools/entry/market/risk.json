@@ -1,0 +1,36 @@
+{
+  "long": {
+    "known": 23713,
+    "reduced": 9098,
+    "mean_bp": -7.069893146152313,
+    "scaled_bp": -5.9014356731906465,
+    "scaled_stressed_bp": -9.610543069893916,
+    "worst_bp": -359.9887917737789,
+    "scaled_worst_bp": -139.52631578947367,
+    "original_worst_id": [
+      "ZKCUSDT",
+      "1760519400000"
+    ],
+    "scaled_worst_id": [
+      "ALICEUSDT",
+      "1760298000000"
+    ]
+  },
+  "short": {
+    "known": 23714,
+    "reduced": 9166,
+    "mean_bp": 0.7368958845590328,
+    "scaled_bp": 0.7214892834230068,
+    "scaled_stressed_bp": -3.01493751183418,
+    "worst_bp": -343.55676522492956,
+    "scaled_worst_bp": -119.3322734499205,
+    "original_worst_id": [
+      "AIAUSDT",
+      "1759911000000"
+    ],
+    "scaled_worst_id": [
+      "XTZUSDT",
+      "1760495700000"
+    ]
+  }
+}
