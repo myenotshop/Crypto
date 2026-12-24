@@ -14,7 +14,7 @@ for(const route of ['pause','takeover'])test('P3 panel loopback '+route,async t=
   async function load(){
     const elements=Object.fromEntries([...html.matchAll(/id="(\w+)"/g)].map(m=>[m[1],{id:m[1]}]));
     const document={getElementById:id=>elements[id],querySelectorAll:()=>['pause','takeover','loss'].map(id=>elements[id])};
-    const context={document,fetch:(path,opts)=>offline?Promise.reject(Error('offline')):
+    const context={document,AbortSignal,fetch:(path,opts)=>offline?Promise.reject(Error('offline')):
       fetch(origin+path,{...opts,headers:{Origin:origin,...opts?.headers}}),setInterval:()=>{}};
     vm.createContext(context);
     await vm.runInContext(code+';new Promise(resolve=>{function poll(){if(!busy)resolve();else again(poll)}poll()})',
@@ -34,4 +34,24 @@ for(const route of ['pause','takeover'])test('P3 panel loopback '+route,async t=
   offline=true;e=await load();assert.match(e.mode.textContent,/не подтверждён/);
   assert.equal((await fetch(origin+'/pause',{method:'POST'})).status,403);
   assert.equal((await fetch(origin+'/resume',{method:'POST',headers:{Origin:origin,'X-Enot':'simulation'}})).status,404);
+});
+for(const route of ['pause','takeover'])test('P3 click during refresh wins, late reply cannot overwrite '+route,async()=>{
+  const html=require('node:fs').readFileSync(join(__dirname,'panel-p3.html'),'utf8');
+  const elements=Object.fromEntries([...html.matchAll(/id="(\w+)"/g)].map(m=>[m[1],{id:m[1]}]));
+  const document={getElementById:id=>elements[id],querySelectorAll:()=>['pause','takeover','loss'].map(id=>elements[id])};
+  let finish,posts=0;
+  const reply=mode=>({ok:true,json:async()=>({mode,position:60,covered:0,incident:true,blockNew:mode!=='active'})});
+  const fetch=(url,config)=>config?.method==='POST'?(posts++,Promise.resolve(reply(url.slice(1)))):new Promise(resolve=>{finish=()=>resolve(reply('active'));});
+  const context=vm.createContext({document,fetch,setInterval(){},AbortSignal});
+  vm.runInContext(html.split('<script>')[1].split('</script>')[0],context);
+  finish();await new Promise(setImmediate);
+  const poll=vm.runInContext('update()',context);
+  await elements[route].onclick();
+  finish();await poll;
+  assert.equal(posts,1);
+  assert.match(elements.mode.textContent,route==='pause'?/паузе/:/Управляешь/);
+  context.fetch=async()=>{throw Error('offline')};
+  await vm.runInContext('update()',context);
+  assert.equal(elements.alert.hidden,false);
+  assert.match(elements.alert.textContent,/Стоп потерян/);
 });
