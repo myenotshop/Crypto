@@ -1,0 +1,1957 @@
+{
+ "1 всё окончательно, остаток 60": [
+  [
+   {
+    "type": "confirmed"
+   },
+   {
+    "type": "sent",
+    "command": "X:entry"
+   },
+   {
+    "type": "fill",
+    "order": "X:entry",
+    "qty": 100,
+    "tradeId": "t1"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:1"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "accepted"
+   },
+   {
+    "type": "early_exit",
+    "qty": 100
+   },
+   {
+    "type": "sent",
+    "command": "X:exit:1"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "accepted"
+   },
+   {
+    "type": "fill",
+    "order": "X:exit:1",
+    "qty": 40,
+    "tradeId": "t2"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:2"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "accepted"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:3"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:3",
+    "status": "rejected"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "canceled",
+    "filled": 40
+   }
+  ],
+  60,
+  {},
+  true
+ ],
+ "2 старый выход на весь объём жив": [
+  [
+   {
+    "type": "confirmed"
+   },
+   {
+    "type": "sent",
+    "command": "X:entry"
+   },
+   {
+    "type": "fill",
+    "order": "X:entry",
+    "qty": 100,
+    "tradeId": "t1"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:1"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "accepted"
+   },
+   {
+    "type": "early_exit",
+    "qty": 100
+   },
+   {
+    "type": "sent",
+    "command": "X:exit:1"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "accepted"
+   },
+   {
+    "type": "fill",
+    "order": "X:exit:1",
+    "qty": 40,
+    "tradeId": "t2"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:2"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "accepted"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:3"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:3",
+    "status": "rejected"
+   }
+  ],
+  60,
+  {
+   "X:exit:1": 60
+  },
+  false
+ ],
+ "3 старый выход на часть объёма жив": [
+  [
+   {
+    "type": "confirmed"
+   },
+   {
+    "type": "sent",
+    "command": "X:entry"
+   },
+   {
+    "type": "fill",
+    "order": "X:entry",
+    "qty": 100,
+    "tradeId": "t1"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:1"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "accepted"
+   },
+   {
+    "type": "early_exit",
+    "qty": 50
+   },
+   {
+    "type": "sent",
+    "command": "X:exit:1"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "accepted"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:2"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "rejected"
+   }
+  ],
+  100,
+  {
+   "X:exit:1": 50
+  },
+  false
+ ],
+ "4 то же, потом выход снят, исполнено 20": [
+  [
+   {
+    "type": "confirmed"
+   },
+   {
+    "type": "sent",
+    "command": "X:entry"
+   },
+   {
+    "type": "fill",
+    "order": "X:entry",
+    "qty": 100,
+    "tradeId": "t1"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:1"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "accepted"
+   },
+   {
+    "type": "early_exit",
+    "qty": 50
+   },
+   {
+    "type": "sent",
+    "command": "X:exit:1"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "accepted"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:2"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "rejected"
+   },
+   {
+    "type": "fill",
+    "order": "X:exit:1",
+    "qty": 20,
+    "tradeId": "t2"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "canceled",
+    "filled": 20
+   }
+  ],
+  80,
+  {},
+  false
+ ],
+ "5 выход отменён без filled": [
+  [
+   {
+    "type": "confirmed"
+   },
+   {
+    "type": "sent",
+    "command": "X:entry"
+   },
+   {
+    "type": "fill",
+    "order": "X:entry",
+    "qty": 100,
+    "tradeId": "t1"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:1"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "accepted"
+   },
+   {
+    "type": "early_exit",
+    "qty": 100
+   },
+   {
+    "type": "sent",
+    "command": "X:exit:1"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "accepted"
+   },
+   {
+    "type": "fill",
+    "order": "X:exit:1",
+    "qty": 40,
+    "tradeId": "t2"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:2"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "accepted"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:3"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:3",
+    "status": "rejected"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "canceled"
+   }
+  ],
+  60,
+  {},
+  false
+ ],
+ "6 то же, затем уточнено filled 40": [
+  [
+   {
+    "type": "confirmed"
+   },
+   {
+    "type": "sent",
+    "command": "X:entry"
+   },
+   {
+    "type": "fill",
+    "order": "X:entry",
+    "qty": 100,
+    "tradeId": "t1"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:1"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "accepted"
+   },
+   {
+    "type": "early_exit",
+    "qty": 100
+   },
+   {
+    "type": "sent",
+    "command": "X:exit:1"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "accepted"
+   },
+   {
+    "type": "fill",
+    "order": "X:exit:1",
+    "qty": 40,
+    "tradeId": "t2"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:2"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "accepted"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:3"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:3",
+    "status": "rejected"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "canceled"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "canceled",
+    "filled": 40
+   }
+  ],
+  60,
+  {},
+  true
+ ],
+ "7 filled 60, сделка на 20 не дошла": [
+  [
+   {
+    "type": "confirmed"
+   },
+   {
+    "type": "sent",
+    "command": "X:entry"
+   },
+   {
+    "type": "fill",
+    "order": "X:entry",
+    "qty": 100,
+    "tradeId": "t1"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:1"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "accepted"
+   },
+   {
+    "type": "early_exit",
+    "qty": 100
+   },
+   {
+    "type": "sent",
+    "command": "X:exit:1"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "accepted"
+   },
+   {
+    "type": "fill",
+    "order": "X:exit:1",
+    "qty": 40,
+    "tradeId": "t2"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:2"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "accepted"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:3"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:3",
+    "status": "rejected"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "canceled",
+    "filled": 60
+   }
+  ],
+  40,
+  {},
+  false,
+  [
+   [
+    "X:exit:1",
+    20,
+    "t3"
+   ]
+  ]
+ ],
+ "8 то же, сделка дошла": [
+  [
+   {
+    "type": "confirmed"
+   },
+   {
+    "type": "sent",
+    "command": "X:entry"
+   },
+   {
+    "type": "fill",
+    "order": "X:entry",
+    "qty": 100,
+    "tradeId": "t1"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:1"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "accepted"
+   },
+   {
+    "type": "early_exit",
+    "qty": 100
+   },
+   {
+    "type": "sent",
+    "command": "X:exit:1"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "accepted"
+   },
+   {
+    "type": "fill",
+    "order": "X:exit:1",
+    "qty": 40,
+    "tradeId": "t2"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:2"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "accepted"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:3"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:3",
+    "status": "rejected"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "canceled",
+    "filled": 60
+   },
+   {
+    "type": "fill",
+    "order": "X:exit:1",
+    "qty": 20,
+    "tradeId": "t3"
+   }
+  ],
+  40,
+  {},
+  true
+ ],
+ "9 сделка на 20 сверх окончательного filled 40": [
+  [
+   {
+    "type": "confirmed"
+   },
+   {
+    "type": "sent",
+    "command": "X:entry"
+   },
+   {
+    "type": "fill",
+    "order": "X:entry",
+    "qty": 100,
+    "tradeId": "t1"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:1"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "accepted"
+   },
+   {
+    "type": "early_exit",
+    "qty": 100
+   },
+   {
+    "type": "sent",
+    "command": "X:exit:1"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "accepted"
+   },
+   {
+    "type": "fill",
+    "order": "X:exit:1",
+    "qty": 40,
+    "tradeId": "t2"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:2"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "accepted"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:3"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:3",
+    "status": "rejected"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "canceled",
+    "filled": 40
+   },
+   {
+    "type": "fill",
+    "order": "X:exit:1",
+    "qty": 20,
+    "tradeId": "t3"
+   }
+  ],
+  40,
+  {},
+  false
+ ],
+ "10 новый стоп снят без filled, исполнил 20": [
+  [
+   {
+    "type": "confirmed"
+   },
+   {
+    "type": "sent",
+    "command": "X:entry"
+   },
+   {
+    "type": "fill",
+    "order": "X:entry",
+    "qty": 100,
+    "tradeId": "t1"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:1"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "accepted"
+   },
+   {
+    "type": "early_exit",
+    "qty": 100
+   },
+   {
+    "type": "sent",
+    "command": "X:exit:1"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "accepted"
+   },
+   {
+    "type": "fill",
+    "order": "X:exit:1",
+    "qty": 40,
+    "tradeId": "t2"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:2"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "accepted"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:3"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:3",
+    "status": "accepted"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:3",
+    "status": "canceled"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "canceled",
+    "filled": 40
+   }
+  ],
+  40,
+  {},
+  false,
+  [
+   [
+    "X:protect:3",
+    20,
+    "s1"
+   ]
+  ]
+ ],
+ "11 то же, сделка и filled дошли": [
+  [
+   {
+    "type": "confirmed"
+   },
+   {
+    "type": "sent",
+    "command": "X:entry"
+   },
+   {
+    "type": "fill",
+    "order": "X:entry",
+    "qty": 100,
+    "tradeId": "t1"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:1"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "accepted"
+   },
+   {
+    "type": "early_exit",
+    "qty": 100
+   },
+   {
+    "type": "sent",
+    "command": "X:exit:1"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "accepted"
+   },
+   {
+    "type": "fill",
+    "order": "X:exit:1",
+    "qty": 40,
+    "tradeId": "t2"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:2"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "accepted"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:3"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:3",
+    "status": "accepted"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:3",
+    "status": "canceled"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "canceled",
+    "filled": 40
+   },
+   {
+    "type": "fill",
+    "order": "X:protect:3",
+    "qty": 20,
+    "tradeId": "s1"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:3",
+    "status": "canceled",
+    "filled": 20
+   }
+  ],
+  40,
+  {},
+  true
+ ],
+ "12 новый стоп снят без filled, закрыл всё": [
+  [
+   {
+    "type": "confirmed"
+   },
+   {
+    "type": "sent",
+    "command": "X:entry"
+   },
+   {
+    "type": "fill",
+    "order": "X:entry",
+    "qty": 100,
+    "tradeId": "t1"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:1"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "accepted"
+   },
+   {
+    "type": "early_exit",
+    "qty": 100
+   },
+   {
+    "type": "sent",
+    "command": "X:exit:1"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "accepted"
+   },
+   {
+    "type": "fill",
+    "order": "X:exit:1",
+    "qty": 40,
+    "tradeId": "t2"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:2"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "accepted"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:3"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:3",
+    "status": "accepted"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:3",
+    "status": "canceled"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "canceled",
+    "filled": 40
+   }
+  ],
+  0,
+  {},
+  false,
+  [
+   [
+    "X:protect:3",
+    60,
+    "s1"
+   ]
+  ]
+ ],
+ "13 то же, сделка дошла": [
+  [
+   {
+    "type": "confirmed"
+   },
+   {
+    "type": "sent",
+    "command": "X:entry"
+   },
+   {
+    "type": "fill",
+    "order": "X:entry",
+    "qty": 100,
+    "tradeId": "t1"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:1"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "accepted"
+   },
+   {
+    "type": "early_exit",
+    "qty": 100
+   },
+   {
+    "type": "sent",
+    "command": "X:exit:1"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "accepted"
+   },
+   {
+    "type": "fill",
+    "order": "X:exit:1",
+    "qty": 40,
+    "tradeId": "t2"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:2"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "accepted"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:3"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:3",
+    "status": "accepted"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:3",
+    "status": "canceled"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "canceled",
+    "filled": 40
+   },
+   {
+    "type": "fill",
+    "order": "X:protect:3",
+    "qty": 60,
+    "tradeId": "s1"
+   }
+  ],
+  0,
+  {},
+  false
+ ],
+ "14 новый стоп без ответа, на бирже жив": [
+  [
+   {
+    "type": "confirmed"
+   },
+   {
+    "type": "sent",
+    "command": "X:entry"
+   },
+   {
+    "type": "fill",
+    "order": "X:entry",
+    "qty": 100,
+    "tradeId": "t1"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:1"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "accepted"
+   },
+   {
+    "type": "early_exit",
+    "qty": 100
+   },
+   {
+    "type": "sent",
+    "command": "X:exit:1"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "accepted"
+   },
+   {
+    "type": "fill",
+    "order": "X:exit:1",
+    "qty": 40,
+    "tradeId": "t2"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:2"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "accepted"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:3"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "canceled",
+    "filled": 40
+   }
+  ],
+  60,
+  {
+   "X:protect:3": 60
+  },
+  false
+ ],
+ "15 новый стоп unknown, на бирже жив": [
+  [
+   {
+    "type": "confirmed"
+   },
+   {
+    "type": "sent",
+    "command": "X:entry"
+   },
+   {
+    "type": "fill",
+    "order": "X:entry",
+    "qty": 100,
+    "tradeId": "t1"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:1"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "accepted"
+   },
+   {
+    "type": "early_exit",
+    "qty": 100
+   },
+   {
+    "type": "sent",
+    "command": "X:exit:1"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "accepted"
+   },
+   {
+    "type": "fill",
+    "order": "X:exit:1",
+    "qty": 40,
+    "tradeId": "t2"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:2"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "accepted"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:3"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "canceled",
+    "filled": 40
+   },
+   {
+    "type": "order",
+    "order": "X:protect:3",
+    "status": "unknown"
+   }
+  ],
+  60,
+  {
+   "X:protect:3": 60
+  },
+  false
+ ],
+ "16 новый стоп отклонён, потом принят": [
+  [
+   {
+    "type": "confirmed"
+   },
+   {
+    "type": "sent",
+    "command": "X:entry"
+   },
+   {
+    "type": "fill",
+    "order": "X:entry",
+    "qty": 100,
+    "tradeId": "t1"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:1"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "accepted"
+   },
+   {
+    "type": "early_exit",
+    "qty": 100
+   },
+   {
+    "type": "sent",
+    "command": "X:exit:1"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "accepted"
+   },
+   {
+    "type": "fill",
+    "order": "X:exit:1",
+    "qty": 40,
+    "tradeId": "t2"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:2"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "accepted"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:3"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:3",
+    "status": "rejected"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "canceled",
+    "filled": 40
+   },
+   {
+    "type": "order",
+    "order": "X:protect:3",
+    "status": "accepted"
+   }
+  ],
+  60,
+  {
+   "X:protect:3": 60
+  },
+  false
+ ],
+ "17 новый стоп подтверждён и жив": [
+  [
+   {
+    "type": "confirmed"
+   },
+   {
+    "type": "sent",
+    "command": "X:entry"
+   },
+   {
+    "type": "fill",
+    "order": "X:entry",
+    "qty": 100,
+    "tradeId": "t1"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:1"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "accepted"
+   },
+   {
+    "type": "early_exit",
+    "qty": 100
+   },
+   {
+    "type": "sent",
+    "command": "X:exit:1"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "accepted"
+   },
+   {
+    "type": "fill",
+    "order": "X:exit:1",
+    "qty": 40,
+    "tradeId": "t2"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:2"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "accepted"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:3"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:3",
+    "status": "accepted"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "canceled",
+    "filled": 40
+   }
+  ],
+  60,
+  {
+   "X:protect:3": 60
+  },
+  false
+ ],
+ "18 позицию закрыли вручную": [
+  [
+   {
+    "type": "confirmed"
+   },
+   {
+    "type": "sent",
+    "command": "X:entry"
+   },
+   {
+    "type": "fill",
+    "order": "X:entry",
+    "qty": 100,
+    "tradeId": "t1"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:1"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "accepted"
+   },
+   {
+    "type": "early_exit",
+    "qty": 100
+   },
+   {
+    "type": "sent",
+    "command": "X:exit:1"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "accepted"
+   },
+   {
+    "type": "fill",
+    "order": "X:exit:1",
+    "qty": 40,
+    "tradeId": "t2"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:2"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "accepted"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:3"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:3",
+    "status": "rejected"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "canceled",
+    "filled": 40
+   }
+  ],
+  0,
+  {},
+  false,
+  [
+   [
+    "manual",
+    60,
+    "m1"
+   ]
+  ]
+ ],
+ "19 вход ещё дозаполняется": [
+  [
+   {
+    "type": "confirmed"
+   },
+   {
+    "type": "sent",
+    "command": "X:entry"
+   },
+   {
+    "type": "fill",
+    "order": "X:entry",
+    "qty": 40,
+    "tradeId": "t1"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:1"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "rejected"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:2"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "rejected"
+   }
+  ],
+  40,
+  {
+   "X:entry": 60
+  },
+  false
+ ],
+ "20 аварийный выход уже отправлен, ответа нет": [
+  [
+   {
+    "type": "confirmed"
+   },
+   {
+    "type": "sent",
+    "command": "X:entry"
+   },
+   {
+    "type": "fill",
+    "order": "X:entry",
+    "qty": 100,
+    "tradeId": "t1"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:1"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "accepted"
+   },
+   {
+    "type": "early_exit",
+    "qty": 100
+   },
+   {
+    "type": "sent",
+    "command": "X:exit:1"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "accepted"
+   },
+   {
+    "type": "fill",
+    "order": "X:exit:1",
+    "qty": 40,
+    "tradeId": "t2"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:2"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "accepted"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:3"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:3",
+    "status": "rejected"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "canceled",
+    "filled": 40
+   },
+   {
+    "type": "sent",
+    "command": "X:exit:2"
+   }
+  ],
+  60,
+  {
+   "X:exit:2": 60
+  },
+  false
+ ],
+ "21 аварийный выход исполнен на 20 и снят": [
+  [
+   {
+    "type": "confirmed"
+   },
+   {
+    "type": "sent",
+    "command": "X:entry"
+   },
+   {
+    "type": "fill",
+    "order": "X:entry",
+    "qty": 100,
+    "tradeId": "t1"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:1"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "accepted"
+   },
+   {
+    "type": "early_exit",
+    "qty": 100
+   },
+   {
+    "type": "sent",
+    "command": "X:exit:1"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "accepted"
+   },
+   {
+    "type": "fill",
+    "order": "X:exit:1",
+    "qty": 40,
+    "tradeId": "t2"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:2"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "accepted"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:3"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:3",
+    "status": "rejected"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "canceled",
+    "filled": 40
+   },
+   {
+    "type": "sent",
+    "command": "X:exit:2"
+   },
+   {
+    "type": "fill",
+    "order": "X:exit:2",
+    "qty": 20,
+    "tradeId": "z1"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:2",
+    "status": "canceled",
+    "filled": 20
+   }
+  ],
+  40,
+  {},
+  false
+ ],
+ "22 новый стоп ещё в пути, в снимке его нет": [
+  [
+   {
+    "type": "confirmed"
+   },
+   {
+    "type": "sent",
+    "command": "X:entry"
+   },
+   {
+    "type": "fill",
+    "order": "X:entry",
+    "qty": 100,
+    "tradeId": "t1"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:1"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "accepted"
+   },
+   {
+    "type": "early_exit",
+    "qty": 100
+   },
+   {
+    "type": "sent",
+    "command": "X:exit:1"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "accepted"
+   },
+   {
+    "type": "fill",
+    "order": "X:exit:1",
+    "qty": 40,
+    "tradeId": "t2"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:2"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "accepted"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:3"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "canceled",
+    "filled": 40
+   }
+  ],
+  60,
+  {
+   "X:protect:3": 60
+  },
+  false,
+  [],
+  "не виден"
+ ],
+ "23 закрыли вручную, в снимке нет чужой сделки": [
+  [
+   {
+    "type": "confirmed"
+   },
+   {
+    "type": "sent",
+    "command": "X:entry"
+   },
+   {
+    "type": "fill",
+    "order": "X:entry",
+    "qty": 100,
+    "tradeId": "t1"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:1"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "accepted"
+   },
+   {
+    "type": "early_exit",
+    "qty": 100
+   },
+   {
+    "type": "sent",
+    "command": "X:exit:1"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "accepted"
+   },
+   {
+    "type": "fill",
+    "order": "X:exit:1",
+    "qty": 40,
+    "tradeId": "t2"
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:2"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "accepted"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:1",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "order",
+    "order": "X:protect:2",
+    "status": "canceled",
+    "filled": 0
+   },
+   {
+    "type": "sent",
+    "command": "X:protect:3"
+   },
+   {
+    "type": "order",
+    "order": "X:protect:3",
+    "status": "rejected"
+   },
+   {
+    "type": "order",
+    "order": "X:exit:1",
+    "status": "canceled",
+    "filled": 40
+   }
+  ],
+  0,
+  {},
+  false
+ ]
+}
