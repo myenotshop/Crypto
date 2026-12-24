@@ -11,6 +11,21 @@ function evaluate(s,scope,packets,now,mode,approval=null){
   if (!scope || !identity.every(k=>text(scope[k])) || scope.permit!==s.plan.permit ||
       !uint(now) || !uint(scope.start) || !uint(scope.maxAge) || !s.plan.requireTradeId ||
       scope.modelReduceOnly!==true || s.t>now) return hold('scope');
+  // Synthetic evidence from the dispatcher. The ledger alone cannot
+  // exclude a command in flight or a second writer.
+  if(scope.routeFrozen!==true || scope.outboundPending!==0 ||
+     scope.reserved!==false) return hold('dispatch_uncertain');
+  const rejected=new Set(),issued=new Set();
+  for(const e of s.journal){
+    if(e.type==='order'){
+      if(e.status==='accepted' && rejected.has(e.order))return hold('contradictory_ack');
+      if(e.status==='rejected')rejected.add(e.order);
+    }
+    if(e.type==='sent'){
+      if(issued.has(e.command))return hold('duplicate_send');
+      issued.add(e.command);
+    }
+  }
   const report=L.report(s);
   if (report.status!=='open' || !s.failed || s.stuck || report.protected!==0 ||
       s.conflict || s.incomplete || s.legacy) return hold('not_unprotected_open');
@@ -42,7 +57,7 @@ function evaluate(s,scope,packets,now,mode,approval=null){
   let failedRepair=false,endedFirst=false;
   for(const o of orders){
     const c=sent.get(o?.id), local=s.orders.find(a=>a.id===o?.id);
-    if(!c || !local || !matches(c,o,['qty','side','reduceOnly']) ||
+    if(!c || !local || local.superseded || !issued.has(c.id) || !matches(c,o,['qty','side','reduceOnly']) ||
         o.final!==true || !uint(o.filled) ||
         o.filled!==local.fills.reduce((n,f)=>n+f[0],0)) return hold('order_differs');
     const status=o.filled===c.qty?'filled':local.status;
@@ -63,7 +78,8 @@ function evaluate(s,scope,packets,now,mode,approval=null){
   if(mode==='B' && (!approval || approval.confirmed!==true ||
     !matches(approval,scope,identity) || approval.id!==c.id || approval.qty!==c.qty ||
     approval.side!==c.side || approval.version!==packets[0].version ||
-    !uint(approval.at) || approval.at<Math.max(...packets.map(p=>p.received)) ||
+    !text(approval.token) || scope.unusedApproval!==approval.token ||
+    !uint(approval.until) || approval.until<now || !uint(approval.at) || approval.at<Math.max(...packets.map(p=>p.received)) ||
     approval.at>now))return hold('await_exact_confirmation');
   return {decision:'simulate_once',id:c.id,qty:c.qty,side:c.side,blockNew:true,alert:true};
 }
