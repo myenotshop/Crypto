@@ -6,6 +6,12 @@ const {setup,request,complete}=require('./retry-case');
 const {writeFileSync}=require('node:fs'),{join}=require('node:path');
 const assert=require('node:assert/strict');
 const symbols=['BTC','ETH','SOL','XRP','DOGE','LINK','BNB','SUI'];
+function dispatch(db,r,b){
+  const cut={...structuredClone(r.secondCut),asOf:b.at+1,received:b.at+2};
+  const sent=db.preflight(r.permit,cut,b.at+3,r.log);
+  assert.equal(sent.decision,'simulate_dispatch');
+  return sent;
+}
 function run(dir,dest,sym){
   assert.ok(symbols.includes(sym));
   const symbol=sym+'USDT',{bars,hash}=load(dir,symbol);
@@ -24,13 +30,13 @@ function run(dir,dest,sym){
       const q=hour%2?50:60;
       for(const n of [0,q/2]){
         const permit=[symbol,hour,side,n].join('_');
-        const z=setup(db,{side,symbol,permit,entry,partial,late:60-q,repair:hour%4<2?'rejected':'canceled'});
+        const z=setup(db,{account:permit,side,symbol,permit,entry,partial,late:60-q,repair:hour%4<2?'rejected':'canceled'});
         const r=request(z,{n,price:first,late:hour%3===0});
         assert.equal(db.retry(r,'A2').reason,'wait_for_owner'); // passive counterfactual
         const b=db.retry(r,'A1');
         assert.deepEqual([b.decision,b.qty,b.side,b.reduceOnly,b.blockNew,b.alert],
           ['simulate_retry',q-n,-side,true,true,true]);
-        const c=complete(z.x,r,b,retry);
+        const c=complete(z.x,r,dispatch(db,r,b),retry);
         assert.equal(db.settleRetry(permit,c.events,c.snapshot,c.now).status,'flat');
         assert.equal(db.retry(r,'A1').reason,'retry_spent');
       }
