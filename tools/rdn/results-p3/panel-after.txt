@@ -1,0 +1,12 @@
+✔ P3 panel loopback pause (193.726003ms)
+✔ P3 panel loopback takeover (131.752322ms)
+✔ P3 click during refresh wins, late reply cannot overwrite pause (3.534742ms)
+✔ P3 click during refresh wins, late reply cannot overwrite takeover (3.478528ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 467.975781
