@@ -37,7 +37,7 @@ const hashLine=e=>createHash('sha256').update(JSON.stringify(e)).digest('hex');
 const STATUS = ['accepted', 'rejected', 'canceled', 'unknown'];
 const FIELDS = {
   confirmed: [], early_exit: ['qty'], expire: [], time: [], sent: ['command'],
-  order: ['order', 'status', 'filled', 'reconciled', 'remaining', 'qty', 'price', 'side', 'reduceOnly'], fill: ['order', 'qty', 'price'],
+  order: ['order', 'status', 'filled', 'cancel', 'reconciled', 'remaining', 'qty', 'price', 'side', 'reduceOnly'], fill: ['order', 'qty', 'price'],
 };
 const whole = x => Number.isSafeInteger(x) && x > 0;
 const text = x => typeof x === 'string' && x.length > 0;
@@ -270,6 +270,7 @@ function step(state, event) {
   if (e.type === 'early_exit') need(whole(e.qty), 'неверный объём раннего выхода');
   if (e.type === 'fill') need(text(e.order) && whole(e.qty) && whole(e.price), 'неверное исполнение');
   if (e.type === 'order') {
+    if(e.cancel!==undefined)e.cancel=structuredClone(e.cancel);
     need(text(e.order) && STATUS.includes(e.status), 'неверный статус заявки');
     if (e.reconciled !== undefined)
       need(e.reconciled === true && e.status === 'accepted' &&
