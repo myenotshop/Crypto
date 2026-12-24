@@ -31,7 +31,7 @@ for(const f of items){
   }
   const binding={account,instrument,incident,permit};
   const cuts=snaps.map(p=>({...binding,version:'v'+p.asOf,asOf:p.asOf,received:p.received,
-    live:p.orders.filter(o=>o.status==='accepted'),complete:true,exclusive:!p.foreign,
+    cancelRequests:[],live:p.orders.filter(o=>o.status==='accepted'),complete:true,exclusive:!p.foreign,
     foreignActivity:p.foreign,instrumentWide:true,frozen:true,reduceOnlySupported:true,outboundPending:0,
     position:p.position,fills:p.fills.map(o=>({...binding,...o})),
     orders:p.orders.map(o=>({...binding,...o,price:o.kind==='entry'?plan.entry:o.kind==='protect'?plan.stop:null,
@@ -46,4 +46,8 @@ db?.close();
 const differences=answer.filter(x=>x.want!==x.actual);
 console.log(JSON.stringify({cases:new Set(items.map(x=>x.name)).size,questions:items.length,differences,answer},null,1));
 assert.equal(answer.length,122);
-assert.deepEqual(differences.map(d=>d.key),['Н3','Н3']);
+// N3 requires explicit cause even after partial fills. A1 archives
+// omitted it. Run again on the synthetic copy from enrich-n3.js.
+const enriched=items.some(f=>f.journal.some(e=>e.cancel!==undefined));
+assert.equal(differences.length,enriched?0:40);
+assert.ok(differences.every(x=>x.actual==='ждать'&&x.reason==='cause_missing'));
