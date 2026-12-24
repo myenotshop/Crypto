@@ -36,8 +36,9 @@ function run(dir,dest,sym){
         assert.deepEqual([b.decision,b.qty,b.side,b.reduceOnly,b.alert,b.blockNew],
           ['simulate_retry',q,-side,true,true,true]);
         const fresh={...structuredClone(r.secondCut),asOf:b.at+1,received:b.at+2};
-        assert.equal(db.preflight(permit,fresh,b.at+3).decision,'simulate_dispatch');
-        const c=complete(z.x,r,b,delay?slow:fast,180000+delay);
+        const sent=db.preflight(permit,fresh,b.at+3);
+        assert.equal(sent.decision,'simulate_dispatch');
+        const c=complete(z.x,r,sent,delay?slow:fast,180000+delay);
         assert.equal(db.settleRetry(permit,c.events,c.snapshot,c.now).status,'flat');
         assert.equal(db.retry(r,'A1').reason,'retry_spent');
         results.push(b.qty);
