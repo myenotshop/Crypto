@@ -27,7 +27,7 @@ for(const side of [1,-1]){
     assert.equal(verdict(base,'none').decision,'hold');
     for(const change of [{confirmed:false},{account:'wrong'},{instrument:'XYZ'},
       {incident:'previous'},{cycle:'old'},{permit:'wrong'},{version:'v0'},{qty:100},{side},
-      {id:'other'},{at:110},{at:160}]){
+      {id:'other'},{until:149},{token:'reused'},{at:110},{at:160}]){
       assert.equal(verdict(base,'B',{...base.approval,...change}).decision,'hold');
     }
     assert.equal(verdict(base,'A',null,351).decision,'hold');
@@ -43,6 +43,18 @@ for(const side of [1,-1]){
       p=>p[1].data.pop(),p=>p[1].data[0].price=101,
       p=>p[1].data[1]=p[1].data[0],p=>p[2].data=0,p=>p[2].data=-side*60
     ]){const x=structuredClone(base); mutate(x.packets);bothHold(x);}
+  });
+  test('in-flight, missing evidence, consumed consent and contradictory response '+side,()=>{
+    for(const patch of [{outboundPending:1},{outboundPending:undefined},{reserved:true},
+      {reserved:undefined},{routeFrozen:false},{routeFrozen:undefined}]){
+      bothHold({...base,scope:{...base.scope,...patch}});
+    }
+    assert.equal(verdict({...base,scope:{...base.scope,unusedApproval:null}},'B').decision,'hold');
+    for(const event of [{type:'order',order:'P:protect:3',status:'accepted'},
+                        {type:'sent',command:'P:exit:1'}]){
+      const state=L.step(base.state,{t:19,id:'again',...event}).state;
+      bothHold({...base,state});
+    }
   });
   test('restart after recorded intent does not repeat '+side,()=>{
     const v=verdict(base);
