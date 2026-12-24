@@ -1,7 +1,7 @@
 'use strict';
 // No trading signal, no order-book assumptions. Matched stress windows on real M1.
 // Per initial 100 units, 40 or 50 units have already closed. All failures are injected.
-const {open,reconcile}=require('./auto-a'),{sample}=require('./auto-case'),L=require('./ledger');
+const {open}=require('./auto-a'),{sample,settlement}=require('./auto-case'),L=require('./ledger');
 const {readFileSync,writeFileSync,mkdirSync}=require('node:fs'),{join}=require('node:path');
 const {execFileSync}=require('node:child_process'),{createHash}=require('node:crypto');
 const assert=require('node:assert/strict');
@@ -68,7 +68,8 @@ function run(dir,dest){
         const next=bars[i+1+delay].o,path=bars.slice(i+1,i+1+delay);
         const end=L.step(sent,{id:'final',type:'fill',tradeId:'end',order:a.id,qty:a.qty,
           price:next,t:M*(1+delay)}).state;
-        assert.equal(reconcile(end,{position:0,matched:true,settled:true}).status,'flat');
+        const at=M*(1+delay);
+        assert.equal(db.reconcile(permit,L.dump(end),settlement(x,a,next,at),at+10).status,'flat');
         assert.equal(L.pending(end).send.length,0);
         const net=(side*((100-a.qty)*partial+a.qty*next-100*entry)-
           .0004*(100*entry+(100-a.qty)*partial+a.qty*next))/S;
