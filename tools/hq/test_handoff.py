@@ -100,6 +100,38 @@ class Handoff(unittest.TestCase):
         self.assertEqual(data["compared_to"], old)
         self.assertIn("строки решений (1)", data["flags"][0])
 
+    def test_identical_decision_disappears(self):
+        self.history()
+        self.write("решения.md", self.log + "\n" + self.log.splitlines()[1])
+        old = self.save()
+        self.write("решения.md", self.log)
+        data = self.check(1, "--previous", old)
+        self.assertEqual(data["decisions_removed"], [self.log.splitlines()[1]])
+
+    def test_review_paths(self):
+        self.write("решения.md", "| 2026-12-24 | " + DECISION + " | Стас |")
+        old = self.save()
+        self.queue(QUEUE + "\nТочка продолжения")
+        self.write("отчёты/проверка.md", "Срочно для штаба")
+        data = self.check(0, "--previous", old)
+        self.assertEqual({r["path"] for r in data["review"]}, {h.QUEUE, "отчёты/проверка.md"})
+        self.assertEqual(data["changes"], [])
+
+    def test_message_and_policy(self):
+        old = self.history()
+        for path in ["AGENTS.md", "обсуждения/тест.md", "обсуждения/уточнение.md"]:
+            self.write(path, "Текст")
+        data = self.check(1, "--previous", old)
+        self.assertEqual([x["path"] for x in data["documents"]],
+                         ["AGENTS.md", "обсуждения/тест.md", "обсуждения/уточнение.md"])
+
+    def test_old_message_removed(self):
+        self.write("обсуждения/письмо.md", "Важное")
+        old = self.history()
+        (self.root / "обсуждения/письмо.md").unlink()
+        self.assertEqual(self.check(1, "--previous", old)["documents"],
+                         [{"status": "D", "path": "обсуждения/письмо.md"}])
+
     def test_new_decision_not_lost(self):
         old = self.history()
         self.write("решения.md", "| 2026-12-25 | Новое | Стас |\n" + self.log)
