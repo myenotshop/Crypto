@@ -26,6 +26,8 @@ function evaluate(s,scope,packets,now,mode,approval=null){
       issued.add(e.command);
     }
   }
+  const bound=!!s.plan.account;
+  if(scope.maxAge>250 || (bound && !matches(scope,s.plan,['account','instrument'])))return hold('wrong_plan');
   const report=L.report(s);
   if (report.status!=='open' || !s.failed || s.stuck || report.protected!==0 ||
       s.conflict || s.incomplete || s.legacy) return hold('not_unprotected_open');
@@ -43,6 +45,12 @@ function evaluate(s,scope,packets,now,mode,approval=null){
   if (!Number.isSafeInteger(position) || position*s.plan.side<=0 ||
       position/s.plan.qtyScale!==report.position || !Array.isArray(orders) ||
       !Array.isArray(fills)) return hold('position');
+  const tags=['account','instrument','permit'];
+  if(bound && (packets.some(p=>p.instrumentWide!==true||p.exclusive!==true||
+       p.foreignActivity!==false)||[...orders,...fills].some(r=>!matches(r,scope,tags))))
+    return hold('unverified_ownership');
+  if([...orders,...fills].some(r=>tags.some(k=>r?.[k]!==undefined&&r[k]!==scope[k])))
+    return hold('foreign_record');
   const expected=new Map(s.journal.filter(e=>e.type==='fill').map(e=>[e.tradeId,e]));
   for(const f of fills){
     if(!text(f?.tradeId) || !matches(f,expected.get(f.tradeId),['tradeId','order','price','qty']))
@@ -70,7 +78,7 @@ function evaluate(s,scope,packets,now,mode,approval=null){
     sent.delete(o.id);
   }
   const todo=L.pending(s);
-  if(!failedRepair || !endedFirst || sent.size || todo.send.length!==1 || todo.query.some(
+  if(!failedRepair || (!endedFirst && !bound) || sent.size || todo.send.length!==1 || todo.query.some(
     id=>!orders.some(o=>o.id===id && o.final)))return hold('not_ready');
   const c=todo.send[0];
   if(c.kind!=='exit'||c.sent||c.reduceOnly!==true||c.qty!==Math.abs(position)||
@@ -81,6 +89,7 @@ function evaluate(s,scope,packets,now,mode,approval=null){
     !text(approval.token) || scope.unusedApproval!==approval.token ||
     !uint(approval.until) || approval.until<now || !uint(approval.at) || approval.at<Math.max(...packets.map(p=>p.received)) ||
     approval.at>now))return hold('await_exact_confirmation');
-  return {decision:'simulate_once',id:c.id,qty:c.qty,side:c.side,blockNew:true,alert:true};
+  return {decision:'simulate_once',...(bound?{account:scope.account,instrument:scope.instrument,
+    incident:scope.incident,permit:scope.permit,asOf:packets[0].asOf,until:packets[0].asOf+scope.maxAge}:{}),id:c.id,qty:c.qty,side:c.side,blockNew:true,alert:true};
 }
 module.exports={evaluate};
