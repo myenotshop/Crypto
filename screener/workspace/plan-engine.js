@@ -60,6 +60,64 @@ const PlanEngine=(()=>{
     if(asOf>=deadline)return finish('expired',deadline);
     return {state:confirmed===null?'wait':'return',confirmed,time:last,events,price:null};
   }
-  return {validate,evaluate,ratio};
+  // Offline replay only. evaluate() is a notification, never a fill filter.
+  // Delay is in complete M1 bars. The caller must choose it explicitly.
+  function simulateLimit(p,rows,asOf,{entry,delay}){
+    const observer=evaluate(p,rows,asOf);
+    if(!Number.isFinite(entry)||entry<p.low||entry>p.high||
+       !Number.isSafeInteger(delay)||delay<0||delay>360)throw Error('Проверь лимит и задержку.');
+    const s=p.side,expiry=p.start+p.ttl*M,from=observer.confirmed;
+    const active=from===null?null:from+delay*M;
+    const events=[];
+    const finish=(state,reason,extra={})=>({observer:observer.state,confirmed:from,
+      eligibleAt:active,state,reason,events,net:null,...extra});
+    if(from===null)return finish('none',observer.state);
+    let filled=false,t=from;
+    const reached=(x,y)=>s*(x-y)>=0;
+    const netAt=x=>s*(x-entry)-(entry+x)*p.fee/200;
+    function exit(reason,x){
+      events.push({kind:reason,bar:t,price:x});
+      return finish('closed',reason,{net:netAt(x)});
+    }
+    // Do not stop following an open position at the entry deadline.
+    for(;t+M<=asOf;t+=M){
+      if(!filled&&t>=expiry)return finish('none','expired');
+      const row=rows[(t-p.start)/M];
+      if(!Array.isArray(row)||row[0]!==t)return finish('unknown','gap');
+      const [,o,h,l,c]=row;
+      if(![o,h,l,c].every(x=>Number.isFinite(x)&&x>0)||l>Math.min(o,c)||h<Math.max(o,c))
+        return finish('unknown','bad-bar');
+      const bad=s===1?l:h,good=s===1?h:l;
+      const hit=reached(entry,bad),stop=reached(p.stop,bad),target=reached(good,p.t1);
+      if(t<active){
+        // A late approval cannot claim a previous retest.
+        if(hit||target)return finish('none','before-active');
+        continue;
+      }
+      if(!filled){
+        if(reached(o,p.t1))return finish('none','target-first');
+        if(!hit){
+          if(target)return finish('none','target-first');
+          continue;
+        }
+        if(reached(p.stop,o))
+          return finish('unknown','gap-through-stop',{possibleNet:netAt(o)});
+        // If the open did not fill the order, the high/low order is not known.
+        if(target&&!reached(entry,o))
+          return finish('unknown','entry-order',{possibleNet:stop?netAt(p.stop):null});
+        filled=true;
+        events.push({kind:'entry',bar:t,price:entry});
+      }else{
+        if(reached(p.stop,o))return exit('stop-gap',o);
+        if(reached(o,p.t1))return exit('target',p.t1);
+      }
+      if(stop&&target)return finish('unknown','exit-order',{possibleNet:netAt(p.stop)});
+      if(stop)return exit('stop',p.stop);
+      if(target)return exit('target',p.t1);
+    }
+    if(filled)return finish('open','end');
+    return asOf>=expiry?finish('none','expired'):finish('waiting',asOf<active?'delay':'limit');
+  }
+  return {validate,evaluate,ratio,simulateLimit};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=PlanEngine;
