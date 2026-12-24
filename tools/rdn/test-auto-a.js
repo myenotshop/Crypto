@@ -18,7 +18,7 @@ for(const side of [1,-1]){
   test('A/offline only, fixed binding and irreversible local reservation '+side,()=>{
     const x=sample({side}),db=setup(x);
     try{
-      assert.throws(()=>db.enroll({...x.binding,instrument:'other'},x.plan));
+      assert.throws(()=>db.enroll({...x.binding,instrument:'other'},{...x.plan,instrument:'other'}));
       for(const policy of [null,{...current,simulation:false},{...current,mode:'B'},{...current,maxAge:1e9}])
         assert.equal(db.claim(x.request,policy).decision,'hold');
       for(const key of ['instrument','account','permit','incident','cycle','version','generation','now'])
@@ -34,6 +34,15 @@ for(const side of [1,-1]){
       x=>{for(const o of [x.request,x.scope,...x.packets])o.instrument='other';},
       x=>{for(const o of [x.request,x.scope,...x.packets])o.account='other';},
       x=>x.packets[0].data[3].price++,
+      x=>x.packets[1].data[0].instrument='other',
+      x=>x.packets[0].data[0].account='other',
+      x=>x.packets[2].instrumentWide=false,
+      x=>x.packets[2].exclusive=false,
+      x=>x.packets[1].foreignActivity=true,
+      x=>x.request.recheck[0].version='v1',
+      x=>x.request.recheck[1].foreignActivity=true,
+      x=>x.request.recheck[2].data=0,
+      x=>x.request.recheck=undefined,
       x=>x.packets[0].data[1].kind='exit',
       x=>x.packets[1].data.pop(),
       x=>x.packets[2].data=0,
@@ -56,7 +65,8 @@ for(const side of [1,-1]){
       const packets=x.packets.map(p=>({...p,asOf:p.asOf+(stale?0:5),version:'v2'}));
       assert.ok(db.observe(x.plan.permit,1,x.log,x.scope,packets));
       assert.equal(db.claim(x.request).decision,'hold');
-      const a=db.claim({...x.request,generation:2,version:'v2'});
+      const a=db.claim({...x.request,generation:2,version:'v2',
+        recheck:x.request.recheck.map(p=>({...p,asOf:60148,version:'v3'}))});
       assert.equal(a.decision,stale?'hold':'simulate_once');db.close();
     }
   });
