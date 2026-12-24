@@ -1,0 +1,341 @@
+{
+  "source": "https://data.binance.vision/data/futures/um/monthly/klines/{symbol}/1m/{file}",
+  "month": "2025-10 UTC",
+  "timeframe": "1m",
+  "mode": "A (temporary, simulator only)",
+  "simulated": [
+    "entry",
+    "partial fills",
+    "stop failure",
+    "repair",
+    "confirmation",
+    "execution"
+  ],
+  "columns": [
+    "hourIndexUTC",
+    "side",
+    "remaining (-1 prior stop, 0 missing trades)",
+    "signedBp1",
+    "adverseBp1",
+    "stopTouch1",
+    "signedBp5",
+    "adverseBp5",
+    "stopTouch5",
+    "signedBp15",
+    "adverseBp15",
+    "stopTouch15"
+  ],
+  "files": {
+    "BTCUSDT": {
+      "name": "BTCUSDT-1m-2025-10.zip",
+      "sha256": "bb7f53350fe27b6d8e38b5856ffc43f9ecda9d568d5bf31d0db0cd011da7100f",
+      "bars": 44640,
+      "csvSha256": "a8526c13b52ca57e3215e67cc3c10cc881131b591b9bcf4b7dac1714c9651071"
+    },
+    "ETHUSDT": {
+      "name": "ETHUSDT-1m-2025-10.zip",
+      "sha256": "c0b8d557384ce1cd77df8f08cb6775f350a531a1792fa9deceb05f51a3939438",
+      "bars": 44640,
+      "csvSha256": "8de5a36b1e5c600a256d4cc723419f4e515573a48224b67be3ef8fe758843b76"
+    },
+    "SOLUSDT": {
+      "name": "SOLUSDT-1m-2025-10.zip",
+      "sha256": "66542f68d37e6b8b071997ea07fa495abc01d3762acbf6476398c63f79128016",
+      "bars": 44640,
+      "csvSha256": "7d5080dec2e125187394123b3b5c55ec5c614bfbc07d10dbef9059b219537562"
+    },
+    "XRPUSDT": {
+      "name": "XRPUSDT-1m-2025-10.zip",
+      "sha256": "9ba37c1fb1bded7e554dbfc9221c126cdb8bf4c569b4b5c639e83bcda38b6b3e",
+      "bars": 44640,
+      "csvSha256": "0c7bed33d23aaae39bc5fd4e39bc1fc9a1f1e6afb2f548f3020c0a58d813f516"
+    },
+    "DOGEUSDT": {
+      "name": "DOGEUSDT-1m-2025-10.zip",
+      "sha256": "c2e2ef77ee80bd0d0fef438a5f24dc2f4765de6e3ef0ab36797d1bfb20731bd5",
+      "bars": 44640,
+      "csvSha256": "73759f07fcfc838a6ff8ea78ce8a90effbdc13b701ddba75bab63cd589938a6b"
+    },
+    "LINKUSDT": {
+      "name": "LINKUSDT-1m-2025-10.zip",
+      "sha256": "073db49356b1fbad4f93e04abffc39e0223c4f2cd92d04c60ce6849e35a85d52",
+      "bars": 44640,
+      "csvSha256": "6a9016d68c82d2b4540e63425d1d022f1e96282db00ed61a44802980a95d4e90"
+    }
+  },
+  "bySymbol": {
+    "BTCUSDT": {
+      "1": {
+        "stopTouched": 0,
+        "worse": 739,
+        "worstBp": -61.19,
+        "medianBp": 0,
+        "p95AdverseBp": 12.87,
+        "maxAdverseBp": 87.59
+      },
+      "5": {
+        "stopTouched": 3,
+        "worse": 744,
+        "worstBp": -140.65,
+        "medianBp": -0.02,
+        "p95AdverseBp": 28.94,
+        "maxAdverseBp": 193.33
+      },
+      "15": {
+        "stopTouched": 8,
+        "worse": 744,
+        "worstBp": -309.92,
+        "medianBp": -0.02,
+        "p95AdverseBp": 48.73,
+        "maxAdverseBp": 480.28
+      },
+      "scheduled": 1488,
+      "priorStop": 0,
+      "missing": 0,
+      "eligible": 1488
+    },
+    "ETHUSDT": {
+      "1": {
+        "stopTouched": 4,
+        "worse": 738,
+        "worstBp": -81.77,
+        "medianBp": 0,
+        "p95AdverseBp": 21.58,
+        "maxAdverseBp": 109.89
+      },
+      "5": {
+        "stopTouched": 18,
+        "worse": 742,
+        "worstBp": -224.43,
+        "medianBp": 0,
+        "p95AdverseBp": 48.19,
+        "maxAdverseBp": 264.44
+      },
+      "15": {
+        "stopTouched": 48,
+        "worse": 744,
+        "worstBp": -345.58,
+        "medianBp": -0.09,
+        "p95AdverseBp": 75.52,
+        "maxAdverseBp": 649.51
+      },
+      "scheduled": 1488,
+      "priorStop": 0,
+      "missing": 0,
+      "eligible": 1488
+    },
+    "SOLUSDT": {
+      "1": {
+        "stopTouched": 4,
+        "worse": 732,
+        "worstBp": -126.93,
+        "medianBp": 0,
+        "p95AdverseBp": 24.27,
+        "maxAdverseBp": 137.68
+      },
+      "5": {
+        "stopTouched": 22,
+        "worse": 740,
+        "worstBp": -155.33,
+        "medianBp": 0,
+        "p95AdverseBp": 58.95,
+        "maxAdverseBp": 190.68
+      },
+      "15": {
+        "stopTouched": 64,
+        "worse": 736,
+        "worstBp": -225.21,
+        "medianBp": 0,
+        "p95AdverseBp": 90.65,
+        "maxAdverseBp": 260.4
+      },
+      "scheduled": 1488,
+      "priorStop": 3,
+      "missing": 0,
+      "eligible": 1485
+    },
+    "XRPUSDT": {
+      "1": {
+        "stopTouched": 1,
+        "worse": 729,
+        "worstBp": -188.52,
+        "medianBp": 0,
+        "p95AdverseBp": 21.44,
+        "maxAdverseBp": 205.62
+      },
+      "5": {
+        "stopTouched": 14,
+        "worse": 738,
+        "worstBp": -330.62,
+        "medianBp": 0,
+        "p95AdverseBp": 50.15,
+        "maxAdverseBp": 364.01
+      },
+      "15": {
+        "stopTouched": 43,
+        "worse": 742,
+        "worstBp": -267.26,
+        "medianBp": 0,
+        "p95AdverseBp": 79.26,
+        "maxAdverseBp": 379.07
+      },
+      "scheduled": 1488,
+      "priorStop": 3,
+      "missing": 0,
+      "eligible": 1485
+    },
+    "DOGEUSDT": {
+      "1": {
+        "stopTouched": 5,
+        "worse": 722,
+        "worstBp": -140.36,
+        "medianBp": 0,
+        "p95AdverseBp": 26.3,
+        "maxAdverseBp": 156.52
+      },
+      "5": {
+        "stopTouched": 25,
+        "worse": 737,
+        "worstBp": -263.75,
+        "medianBp": 0,
+        "p95AdverseBp": 58.76,
+        "maxAdverseBp": 274.97
+      },
+      "15": {
+        "stopTouched": 67,
+        "worse": 738,
+        "worstBp": -335.84,
+        "medianBp": 0,
+        "p95AdverseBp": 90.28,
+        "maxAdverseBp": 377.51
+      },
+      "scheduled": 1488,
+      "priorStop": 5,
+      "missing": 0,
+      "eligible": 1483
+    },
+    "LINKUSDT": {
+      "1": {
+        "stopTouched": 4,
+        "worse": 729,
+        "worstBp": -169.24,
+        "medianBp": 0,
+        "p95AdverseBp": 26.11,
+        "maxAdverseBp": 182.64
+      },
+      "5": {
+        "stopTouched": 26,
+        "worse": 731,
+        "worstBp": -179.99,
+        "medianBp": 0,
+        "p95AdverseBp": 61.01,
+        "maxAdverseBp": 243.93
+      },
+      "15": {
+        "stopTouched": 75,
+        "worse": 742,
+        "worstBp": -307.16,
+        "medianBp": 0.44,
+        "p95AdverseBp": 97.34,
+        "maxAdverseBp": 323.24
+      },
+      "scheduled": 1488,
+      "priorStop": 3,
+      "missing": 0,
+      "eligible": 1485
+    }
+  },
+  "total": {
+    "1": {
+      "stopTouched": 18,
+      "worse": 4389,
+      "worstBp": -188.52,
+      "medianBp": 0,
+      "p95AdverseBp": 22.65,
+      "maxAdverseBp": 205.62
+    },
+    "5": {
+      "stopTouched": 108,
+      "worse": 4432,
+      "worstBp": -330.62,
+      "medianBp": 0,
+      "p95AdverseBp": 52.78,
+      "maxAdverseBp": 364.01
+    },
+    "15": {
+      "stopTouched": 305,
+      "worse": 4446,
+      "worstBp": -345.58,
+      "medianBp": 0,
+      "p95AdverseBp": 84.72,
+      "maxAdverseBp": 649.51
+    },
+    "scheduled": 8928,
+    "priorStop": 14,
+    "missing": 0,
+    "eligible": 8914
+  },
+  "fillBranches": 26742,
+  "bySide": {
+    "long": {
+      "1": {
+        "stopTouched": 14,
+        "worse": 2243,
+        "worstBp": -145.29,
+        "medianBp": -0.13,
+        "p95AdverseBp": 22.57,
+        "maxAdverseBp": 182.64
+      },
+      "5": {
+        "stopTouched": 61,
+        "worse": 2279,
+        "worstBp": -224.43,
+        "medianBp": -0.76,
+        "p95AdverseBp": 56.68,
+        "maxAdverseBp": 264.44
+      },
+      "15": {
+        "stopTouched": 165,
+        "worse": 2282,
+        "worstBp": -345.58,
+        "medianBp": -1.16,
+        "p95AdverseBp": 85.58,
+        "maxAdverseBp": 649.51
+      },
+      "scheduled": 4464,
+      "priorStop": 13,
+      "missing": 0,
+      "eligible": 4451
+    },
+    "short": {
+      "1": {
+        "stopTouched": 4,
+        "worse": 2146,
+        "worstBp": -188.52,
+        "medianBp": 0.05,
+        "p95AdverseBp": 22.66,
+        "maxAdverseBp": 205.62
+      },
+      "5": {
+        "stopTouched": 47,
+        "worse": 2153,
+        "worstBp": -330.62,
+        "medianBp": 0.66,
+        "p95AdverseBp": 48.67,
+        "maxAdverseBp": 364.01
+      },
+      "15": {
+        "stopTouched": 140,
+        "worse": 2164,
+        "worstBp": -217.32,
+        "medianBp": 1.16,
+        "p95AdverseBp": 82.92,
+        "maxAdverseBp": 379.07
+      },
+      "scheduled": 4464,
+      "priorStop": 1,
+      "missing": 0,
+      "eligible": 4463
+    }
+  }
+}
