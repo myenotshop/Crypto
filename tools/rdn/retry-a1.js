@@ -68,7 +68,8 @@ function decide(row,r,policy){
   if(local.status!=='open'||local.protected!==0||local.position!==plan.side*q/plan.qtyScale)
     return hold('balance');
   const {firstCut:p,secondCut:b,now}=r;
-  if(!usable(p,a,now,s.t)||!usable(b,a,now,p.received)||p.version===b.version||
+  if(![p,b].every(c=>c?.manual===false&&Array.isArray(c.cancelRequests)&&c.cancelRequests.length===0)||
+    !usable(p,a,now,s.t)||!usable(b,a,now,p.received)||p.version===b.version||
     !same(p.orders,b.orders)||!same(p.fills,b.fills)||p.position!==b.position||
     p.position!==plan.side*q)return hold('unverified_or_changed');
   const orders=before.packets.find(x=>x.kind==='orders').data;
@@ -85,7 +86,7 @@ function decide(row,r,policy){
     incident:a.incident,first:a.id,id,qty:q,side:a.side,reduceOnly:true,at:now,
     version:b.version,initialVersion:p.version,until:b.asOf+250,alert:true,blockNew:true};
 }
-function attach(db){
+function attach(db,alerts,localPause){
   db.exec(`CREATE TABLE IF NOT EXISTS retry_a1(
     permit TEXT PRIMARY KEY, record TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS retry_watermark(
@@ -98,15 +99,36 @@ function attach(db){
   function pauseRetry(permit){
     try{
       db.exec('BEGIN IMMEDIATE');
+      if(!get.get(permit)){db.exec('COMMIT');return {...hold('unknown_permit'),pauseSaved:false};}
       evidence.pause(permit);
-      db.exec('COMMIT');return hold('review_required');
-    }catch{if(db.isTransaction)db.exec('ROLLBACK');return hold('invalid_or_busy');}
+      alerts.raise(get.get(permit),'review_required');
+      db.exec('COMMIT');localPause.delete(permit);
+      return {...hold('review_required'),pauseSaved:true};
+    }catch{
+      if(db.isTransaction)db.exec('ROLLBACK');
+      localPause.add(permit);
+      return {...hold('pause_not_saved'),pauseSaved:false};
+    }
   }
   function retry(r,policy){
     try{
       db.exec('BEGIN IMMEDIATE');
       const row=get.get(r.permit);
-      if(row?.reservation)row.veto=evidence.observe(r,JSON.parse(row.reservation));
+      if(row?.reservation){
+        if(localPause.has(r.permit)||alerts.api.alertStatus(r.permit)?.reason==='review_required')evidence.pause(r.permit);
+        row.veto=evidence.observe(r,JSON.parse(row.reservation));
+      }
+      // A newer conflicting observation cannot be forgotten by replaying the
+      // originally reserved cut before dispatch.
+      if(row?.spent&&!row.veto){
+        const {intent,cut,log}=JSON.parse(row.spent);
+        if(nat(r.now)&&r.now>intent.at&&(log!==r.log||
+           [r.firstCut,r.secondCut].some(c=>!c||c.position!==cut.position||
+            !same(c.orders,cut.orders)||!same(c.fills,cut.fills)||c.live?.length||
+            !c.complete||!c.exclusive||c.outboundPending!==0))){
+          evidence.pause(r.permit);row.veto=true;
+        }
+      }
       let result;
       const prev=watermark.get(r.permit);
       if(row?.spent)result=hold('retry_spent');
@@ -124,31 +146,38 @@ function attach(db){
           mark.run(r.permit,r.now,r.log,frozen?1:0);
         }
       }
+      if(row?.veto)alerts.raise(row,'review_required');
+      else if(policy==='A1'&&row?.reservation&&!row.spent){
+        if(result.decision==='simulate_retry')alerts.raise(row,'reserved_unconfirmed');
+        else if(result.reason!=='stale_retry')alerts.raise(row,prev?.frozen?'review_required':result.reason);
+      }
       if(result.decision==='simulate_retry')
         insert.run(r.permit,JSON.stringify({intent:result,cut:r.secondCut,log:r.log}));
       db.exec('COMMIT');
       return result;
     }catch{if(db.isTransaction)db.exec('ROLLBACK');return hold('invalid_or_busy');}
   }
-  // Required N3 final check immediately before simulated dispatch.
+  // Required A1 final check immediately before simulated dispatch.
   // Compare an independent current read with the reserved one, consume once
   // even on uncertainty. Cannot cover a venue change AFTER this check.
   db.exec('CREATE TABLE IF NOT EXISTS n3_checked(permit TEXT PRIMARY KEY, result TEXT NOT NULL)');
   const checked=db.prepare('SELECT result FROM n3_checked WHERE permit=?');
   const saveCheck=db.prepare('INSERT INTO n3_checked VALUES(?,?)');
-  function preflight(permit,current,now){
+  function preflight(permit,current,now,currentLog){
     try{
       db.exec('BEGIN IMMEDIATE');
       const row=get.get(permit);
       if(!row?.spent||checked.get(permit)){
         db.exec('COMMIT');return hold(row?.spent?'already_checked':'not_reserved');
       }
-      const {intent,cut}=JSON.parse(row.spent);
-      const ok=!evidence.blocked(permit)&&current?.asOf>intent.at&&now<=intent.until&&
+      const {intent,cut,log}=JSON.parse(row.spent);
+      const ok=log===currentLog&&!localPause.has(permit)&&!evidence.blocked(permit)&&
+        alerts.api.alertStatus(permit)?.reason!=='review_required'&&current?.asOf>intent.at&&now<=intent.until&&
         usable(current,JSON.parse(row.reservation),now,intent.at)&&current.manual===false&&
         Array.isArray(current.cancelRequests)&&!current.cancelRequests.length&&
         same({...current,asOf:cut.asOf,received:cut.received},cut);
       saveCheck.run(permit,ok?String(now):'review');
+      alerts.raise(row,ok?'dispatch_unconfirmed':'review_required');
       db.exec('COMMIT');
       return ok?{...intent,at:now,decision:'simulate_dispatch'}:hold('position_or_control_changed');
     }catch{if(db.isTransaction)db.exec('ROLLBACK');return hold('invalid_or_busy');}
@@ -156,18 +185,34 @@ function attach(db){
   // The retry has a separate persisted journal. Never infer settlement from
   // a zero position, or attempt #3 from a rejection, timeout or partial.
   function settleRetry(permit,events,snap,now){
+    try{
+      db.exec('BEGIN IMMEDIATE');
+      const row=get.get(permit);
+      if(row?.spent&&(snap?.manual===true||snap?.foreignActivity===true||
+          (snap?.cancelRequests!==undefined&&(!Array.isArray(snap.cancelRequests)||snap.cancelRequests.length))))
+        evidence.pause(permit);
+      const result=verifySettlement(permit,events,snap,now);
+      if(row?.spent)alerts.raise(row,evidence.blocked(permit)?'review_required':
+        result.status==='flat'?'flat_confirmed':'reconcile_required');
+      db.exec('COMMIT');
+      return result;
+    }catch{
+      if(db.isTransaction)db.exec('ROLLBACK');
+      return {...hold('invalid_or_busy'),status:'review',remaining:null};
+    }
+  }
+  function verifySettlement(permit,events,snap,now){
     const review=reason=>({...hold(reason),status:'review',remaining:null});
     try{
       const row=get.get(permit);
       if(!row?.spent)return review('not_reserved');
       const stamp=checked.get(permit)?.result;
-      if(stamp==='review'||evidence.blocked(permit)||snap?.manual===true||
+      if(stamp==='review'||localPause.has(permit)||evidence.blocked(permit)||snap?.manual!==false||
           (snap?.cancelRequests!==undefined&&(!Array.isArray(snap.cancelRequests)||snap.cancelRequests.length)))
         return review('dispatch_blocked');
       const {intent:a,cut}=JSON.parse(row.spent),first=JSON.parse(row.reservation);
-      const prev=cut.orders.at(-1);
-      if(prev.status==='canceled'&&prev.filled===0&&stamp===undefined)return review('missing_preflight');
-      const sentAt=stamp===undefined?a.at:Number(stamp);
+      if(stamp===undefined)return review('missing_preflight');
+      const sentAt=Number(stamp);
       if(!nat(sentAt)||sentAt<a.at||sentAt>a.until)return review('invalid_dispatch_time');
       if(!Array.isArray(events)||events.length<2||events[0].type!=='sent'||
          events[0].id!==a.id||events[0].t!==sentAt||!bound(events[0],a))return review('no_receipt');
@@ -186,6 +231,6 @@ function attach(db){
       return {status:'flat',remaining:0,blockNew:true};
     }catch{return review('invalid');}
   }
-  return {retry,settleRetry,pauseRetry,preflight};
+  return {retry,settleRetry,pauseRetry,preflight,...alerts.api};
 }
 module.exports={attach};
