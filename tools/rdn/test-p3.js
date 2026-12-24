@@ -119,3 +119,13 @@ test('P3 unverified conditional book blocks initial emergency dispatch',t=>{
   delete p[0].conditional;
   hold(g.db.dispatchFirst('one',x.log,p,b.at+3));
 });
+test('P3 exclusive DB lock before membership read inhibits a known account across restart',t=>{
+  const g=fixture(t),lock=new DatabaseSync(g.file);
+  lock.exec('BEGIN EXCLUSIVE');
+  const res=g.db.control(acc,'takeover');
+  lock.exec('ROLLBACK');lock.close();
+  assert.equal(res.saved,false);
+  assert.equal(res.inhibitRecorded,true);
+  assert.equal(g.restart().controlState(acc).pending,'takeover');
+  hold(g.db.claim(g.x.request));
+});
