@@ -1,0 +1,60 @@
+{
+ "BTCUSDT": {
+  "5 мин": {
+   "cases": 17832,
+   "mean": 0,
+   "p95": 24.2,
+   "p99": 47.5,
+   "max": 237.7,
+   "worst_inside_median": 6.6,
+   "worst_inside_p99": 62.5
+  },
+  "15 мин": {
+   "cases": 17832,
+   "mean": 0,
+   "p95": 41.4,
+   "p99": 84.6,
+   "max": 465.3,
+   "worst_inside_median": 12.3,
+   "worst_inside_p99": 112.6
+  },
+  "60 мин": {
+   "cases": 17832,
+   "mean": 0,
+   "p95": 81.3,
+   "p99": 166.4,
+   "max": 636.8,
+   "worst_inside_median": 25.6,
+   "worst_inside_p99": 230.4
+  }
+ },
+ "ETHUSDT": {
+  "5 мин": {
+   "cases": 17832,
+   "mean": 0,
+   "p95": 31.2,
+   "p99": 61.2,
+   "max": 310.9,
+   "worst_inside_median": 9.5,
+   "worst_inside_p99": 79.6
+  },
+  "15 мин": {
+   "cases": 17832,
+   "mean": 0,
+   "p95": 54.5,
+   "p99": 103.8,
+   "max": 393.7,
+   "worst_inside_median": 17.2,
+   "worst_inside_p99": 138.4
+  },
+  "60 мин": {
+   "cases": 17832,
+   "mean": 0,
+   "p95": 107,
+   "p99": 204.6,
+   "max": 543.9,
+   "worst_inside_median": 35.1,
+   "worst_inside_p99": 275.7
+  }
+ }
+}
