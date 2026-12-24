@@ -90,3 +90,19 @@ test('eight concurrent zero-fill technical retries, single simulated dispatch ac
   const next=connect(file);assert.equal(next.preflight(r.permit,fresh(r),r.now+3).decision,'simulate_dispatch');next.close();
   const last=connect(file);hold(last.preflight(r.permit,fresh(r),r.now+4));last.close();
 });
+test('N3 settlement requires preflight and the actual dispatch time, no retroactive receipt',()=>{
+  one(1,0,(db,z,r)=>{
+    const b=db.retry(r,'A1');
+    const settle=a=>{
+      const f=complete(z.x,r,a,1000000);
+      return db.settleRetry(r.permit,f.events,f.snapshot,f.now);
+    };
+    assert.equal(settle(b).reason,'missing_preflight');
+    const sent=db.preflight(r.permit,fresh(r),b.at+3);
+    assert.equal(sent.at,b.at+3);
+    assert.equal(settle(b).reason,'no_receipt');
+    assert.equal(settle(sent).status,'flat');
+    db.pauseRetry(r.permit);
+    assert.equal(settle(sent).status,'review');
+  });
+});
