@@ -1,0 +1,235 @@
+'use strict';
+/* HQ-RDN. Учёт одной разрешённой сделки в имитации. Чистые функции: ни сети, ни часов, ни файлов.
+
+   create(plan) -> state
+   step(state, event) -> {state, commands}      прежний state не меняется, commands только новые
+   pending(state) -> {send, query}              что ещё не отправлено и о чём спросить (не повторяя отправку)
+   report(state) -> {status, position, ...}     net только при доказанном закрытии, иначе null
+   dump(state) -> JSONL, restore(text, plan) -> state
+
+   plan: {permit, side: 1|-1, entry, stop, qty, feePpm, protectMs, priceScale, qtyScale}
+     Цены и объёмы целые (масштабы делят только итог). feePpm 1000 = 0.1% за сторону.
+     protectMs: сколько остаток может быть без принятой защиты до тревоги.
+   event: {type, id, t, ...}, t = мс ПОЛУЧЕНИЯ, не убывает. Повтор узнаётся по type+id (t не сравнивается).
+     confirmed                                  единственный повод для входа
+     expire                                     срок входа: новых входов нет, остаток лимитки снять
+     sent     {command}                         намерение записано ДО отправки
+     order    {order, status[, filled]}         accepted | rejected | canceled | unknown;
+                                                filled = окончательный исполненный объём, только при canceled
+     fill     {order, qty, price}               id = номер сделки
+     time                                       ход времени без события
+   command: entry | cancel | protect | exit. Номер команды постоянен, он же номер заявки.
+     protect ЗАМЕНЯЕТ прежнюю защиту целиком; до принятия новой действует старая.
+
+   Порядок для хозяина: записать событие в журнал -> выполнить команды. Условия тестовые, не правила торговли. */
+
+const STATUS = ['accepted', 'rejected', 'canceled', 'unknown'];
+const FIELDS = {
+  confirmed: [], expire: [], time: [], sent: ['command'],
+  order: ['order', 'status', 'filled'], fill: ['order', 'qty', 'price'],
+};
+const whole = x => Number.isSafeInteger(x) && x > 0;
+const text = x => typeof x === 'string' && x.length > 0;
+function need(ok, message) { if (!ok) throw Error(message); }
+
+function create(plan) {
+  const { permit, side, entry, stop, qty, feePpm, protectMs, priceScale, qtyScale } = plan;
+  need(text(permit), 'нет номера разрешения');
+  need(side === 1 || side === -1, 'side: 1 или -1');
+  need([entry, stop, qty, priceScale, qtyScale].every(whole), 'цены, объём и масштабы: целые больше нуля');
+  need(side * (entry - stop) > 0, 'стоп не с той стороны от входа');
+  need(Number.isSafeInteger(feePpm) && feePpm >= 0 && feePpm < 1e6, 'feePpm: целое от 0');
+  need(Number.isSafeInteger(protectMs) && protectMs >= 0, 'protectMs: целое от 0');
+  return {
+    plan: { permit, side, entry, stop, qty, feePpm, protectMs, priceScale, qtyScale },
+    t: 0, journal: [], seen: {}, orders: [], commands: [], alarms: [],
+    expired: false, conflict: false, failed: false, stuck: false, active: null, bareSince: null,
+  };
+}
+
+const find = (s, id) => s.orders.find(o => o.id === id);
+const entryOf = s => s.orders.find(o => o.kind === 'entry');
+const exits = s => s.orders.filter(o => o.kind !== 'entry');
+const last = (s, kind) => s.orders.filter(o => o.kind === kind).at(-1);
+const filled = o => o.fills.reduce((sum, [q]) => sum + q, 0);
+// Окончательный объём из ответа биржи достовернее ленты: сделка могла ещё не дойти.
+const done = o => Math.max(filled(o), o.total ?? 0);
+const left = o => o.qty - done(o);
+const final = o => o.status === 'rejected' || o.total !== null || filled(o) === o.qty;
+const missing = s => s.orders.some(o => o.total !== null && o.total > filled(o));
+const exposure = s => s.orders.reduce((sum, o) => sum + (o.kind === 'entry' ? 1 : -1) * done(o), 0);
+const covered = s => s.active ? Math.min(exposure(s), left(find(s, s.active))) : 0;
+
+function alarm(s, code, ref) {
+  if (!s.alarms.some(a => a.code === code && a.ref === ref)) s.alarms.push({ t: s.t, code, ref });
+}
+function clash(s, code, ref) { s.conflict = true; alarm(s, code, ref); }
+
+function command(s, kind, qty) {
+  const { permit, side, entry, stop } = s.plan;
+  if (kind === 'cancel') {
+    s.commands.push({ id: `${permit}:cancel`, kind, order: entryOf(s).id, sent: false });
+    return;
+  }
+  const n = s.orders.filter(o => o.kind === kind).length + 1;
+  const id = kind === 'entry' ? `${permit}:entry` : `${permit}:${kind}:${n}`;
+  s.orders.push({ id, kind, n, qty, status: 'new', total: null, fills: [] });
+  s.commands.push({
+    id, kind, side: kind === 'entry' ? side : -side, qty,
+    price: { entry, protect: stop, exit: null }[kind], reduceOnly: kind !== 'entry', sent: false,
+  });
+}
+
+function accept(s, o) {
+  o.status = 'accepted';
+  if (o.kind === 'protect' && (!s.active || find(s, s.active).n < o.n)) s.active = o.id;
+}
+
+function onOrder(s, e) {
+  const o = find(s, e.order);
+  if (!o) return clash(s, 'unknown_order', e.order);
+  const closed = ['rejected', 'canceled'].includes(o.status);
+  if (e.status === 'unknown') {
+    if (o.status === 'new') { o.status = 'unknown'; alarm(s, 'unknown', o.id); }
+    return;
+  }
+  if (e.status === 'accepted') { if (!closed) accept(s, o); return; }
+  if (e.status === 'rejected' && filled(o)) return clash(s, 'reject_after_fill', o.id);
+  if (e.filled !== undefined) {
+    const extra = Math.max(e.filled - done(o), 0);
+    if (e.filled > o.qty || e.filled < filled(o) || (o.total !== null && o.total !== e.filled) ||
+        o.status === 'rejected' && e.filled || o.kind !== 'entry' && extra > exposure(s))
+      return clash(s, 'bad_total', o.id);
+    o.total = e.filled;
+  }
+  if (closed) return;
+  o.status = e.status;
+  if (o.kind === 'entry') { if (e.status === 'rejected') alarm(s, 'entry_rejected', o.id); return; }
+  const complete = left(o) === 0;
+  if (s.active === o.id && !complete) s.active = null;
+  if (complete || exposure(s) === 0) return;
+  if (o.kind === 'exit') { s.stuck = true; alarm(s, 'exit_failed', o.id); }
+  // Отмена старой защиты после выпуска новой обычна. Отказ последней версии уже требует выхода.
+  else if (o === last(s, 'protect')) { s.failed = true; alarm(s, 'protection_failed', o.id); }
+}
+
+function onFill(s, e) {
+  const o = find(s, e.order), { side, entry } = s.plan;
+  if (!o) return clash(s, 'unknown_order', e.order);
+  const extra = Math.max(filled(o) + e.qty - done(o), 0);
+  if (o.status === 'rejected') return clash(s, 'fill_after_reject', o.id);
+  if (filled(o) + e.qty > (o.total ?? o.qty)) return clash(s, 'overfill', o.id);
+  if (o.kind === 'entry' && side * (entry - e.price) < 0) return clash(s, 'worse_than_limit', o.id);
+  if (o.kind !== 'entry' && extra > exposure(s)) return clash(s, 'flip', o.id);
+  o.fills.push([e.qty, e.price]);
+  if (o.status !== 'canceled') accept(s, o);           // исполнение доказывает, что заявка была принята
+}
+
+function decide(s) {
+  const open = exposure(s), entry = entryOf(s);
+  const stopEntry = s.expired || s.failed || s.conflict || exits(s).some(o => done(o) > 0);
+  if (entry && !final(entry) && stopEntry && !s.commands.some(c => c.kind === 'cancel')) command(s, 'cancel');
+  if (open > 0 && !s.stuck) {
+    if (s.failed) {
+      const going = s.orders.filter(o => o.kind === 'exit' && !final(o)).reduce((sum, o) => sum + left(o), 0);
+      if (open > going) command(s, 'exit', open - going);
+    } else {
+      const p = last(s, 'protect');
+      if (!p || ['rejected', 'canceled'].includes(p.status) || left(p) !== open) command(s, 'protect', open);
+    }
+  }
+  if (open > covered(s)) {
+    s.bareSince ??= s.t;
+    if (s.t - s.bareSince > s.plan.protectMs) alarm(s, 'unprotected', String(s.bareSince));
+  } else s.bareSince = null;
+}
+
+function step(state, event) {
+  need(event && Object.hasOwn(FIELDS, event.type), 'неизвестный тип события');
+  need(text(event.id) && whole(event.t), 'у события нет id или t');
+  const e = { type: event.type, id: event.id, t: event.t };
+  for (const f of FIELDS[e.type]) if (event[f] !== undefined) e[f] = event[f];
+  if (e.type === 'fill') need(text(e.order) && whole(e.qty) && whole(e.price), 'неверное исполнение');
+  if (e.type === 'order') {
+    need(text(e.order) && STATUS.includes(e.status), 'неверный статус заявки');
+    need(e.filled === undefined || e.status === 'canceled' && Number.isSafeInteger(e.filled) && e.filled >= 0,
+      'filled: целое от 0 и только при canceled');
+  }
+  if (e.type === 'sent') need(state.commands.some(c => c.id === e.command), 'нет такой команды');
+
+  const key = `${e.type}:${e.id}`, body = JSON.stringify({ ...e, t: 0 });
+  const known = Object.hasOwn(state.seen, key);
+  if (known && state.seen[key] === body) return { state, commands: [] };
+  need(e.t >= state.t, 'время получения идёт назад');
+
+  const s = structuredClone(state), before = s.commands.length;
+  // Остаток мог пробыть без защиты дольше предела к моменту, когда пришло это событие.
+  s.t = e.t;
+  if (s.bareSince !== null && s.t - s.bareSince > s.plan.protectMs) alarm(s, 'unprotected', String(s.bareSince));
+  s.journal.push(e);
+  if (known) clash(s, 'same_id_other_data', key);
+  else {
+    s.seen[key] = body;
+    if (e.type === 'expire') s.expired = true;
+    else if (e.type === 'sent') s.commands.find(c => c.id === e.command).sent = true;
+    else if (e.type === 'order') onOrder(s, e);
+    else if (e.type === 'fill') onFill(s, e);
+    else if (e.type === 'confirmed' && !entryOf(s) && !s.expired && !s.conflict) command(s, 'entry', s.plan.qty);
+  }
+  decide(s);
+  return { state: s, commands: structuredClone(s.commands.slice(before)) };
+}
+
+function pending(s) {
+  const send = [], query = new Set(), entry = entryOf(s);
+  const cancel = s.commands.some(c => c.kind === 'cancel');
+  for (const c of s.commands) {
+    const o = find(s, c.kind === 'cancel' ? c.order : c.id);
+    if (final(o) || o.status === 'canceled' && c.kind !== 'entry') continue;
+    if (c.kind === 'cancel') { if (c.sent) query.add(o.id); else send.push({ ...c }); continue; }
+    if (c.sent && o.status !== 'accepted' || ['unknown', 'canceled'].includes(o.status)) { query.add(o.id); continue; }
+    const stale = o === entry ? cancel : exposure(s) === 0 ||
+      o.kind === 'protect' && (s.failed || o !== last(s, 'protect'));
+    if (o.status === 'new' && !stale) send.push({ ...c });
+  }
+  return { send, query: [...query] };
+}
+
+function report(s) {
+  const entry = entryOf(s), open = exposure(s), { side, feePpm, priceScale, qtyScale } = s.plan;
+  let status;
+  if (s.conflict || missing(s)) status = 'unreconciled';
+  else if (open > 0) status = 'open';
+  else if (!entry) status = s.expired ? 'no_entry' : 'waiting';
+  else if (!final(entry)) status = done(entry) ? 'flat_entry_unconfirmed' : 'entry_pending';
+  else status = done(entry) ? 'closed' : 'no_entry';
+  const cash = o => o.fills.reduce((sum, [q, p]) => sum + BigInt(q) * BigInt(p), 0n);
+  const bought = entry ? cash(entry) : 0n, sold = exits(s).reduce((sum, o) => sum + cash(o), 0n);
+  const gross = BigInt(side) * (sold - bought) * 1000000n, fees = (bought + sold) * BigInt(feePpm);
+  const money = x => Number(x) / (1e6 * priceScale * qtyScale), proven = status === 'closed';
+  return {
+    status, position: side * open / qtyScale, protected: covered(s) / qtyScale,
+    entered: (entry ? done(entry) : 0) / qtyScale, exited: exits(s).reduce((sum, o) => sum + done(o), 0) / qtyScale,
+    fees: money(fees), gross: proven ? money(gross) : null, net: proven ? money(gross - fees) : null,
+    entries: s.commands.filter(c => c.kind === 'entry').length, alarms: structuredClone(s.alarms),
+  };
+}
+
+function dump(s) {
+  return [{ format: 'rdn-ledger-1', plan: s.plan }, ...s.journal].map(x => JSON.stringify(x) + '\n').join('');
+}
+
+function restore(journal, plan) {
+  const lines = journal.split('\n');
+  lines.pop();                                         // без перевода строки запись не завершена: обрыв при записи
+  need(lines.length, 'журнал пуст');
+  const [head, ...events] = lines.map((line, i) => {
+    try { return JSON.parse(line); } catch { throw Error(`журнал повреждён, строка ${i + 1}`); }
+  });
+  need(head?.format === 'rdn-ledger-1', 'неизвестный формат журнала');
+  const s = create(plan);
+  need(JSON.stringify(create(head.plan).plan) === JSON.stringify(s.plan), 'журнал от другой версии плана');
+  return events.reduce((x, e) => step(x, e).state, s);
+}
+
+module.exports = { create, step, pending, report, dump, restore };
