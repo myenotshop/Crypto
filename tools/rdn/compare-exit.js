@@ -20,7 +20,8 @@ function scenario(side=1,part=40,late=0,repair='rejected'){
   order(X,'canceled',part+late);
   const state=L.restore(L.dump(s),plan);
   const scope={account:'sim',instrument:'ABC',permit:'P',incident:'loss1',
-    cycle:'poll1',start:20,maxAge:250,modelReduceOnly:true};
+    cycle:'poll1',start:20,maxAge:250,modelReduceOnly:true,routeFrozen:true,outboundPending:0,
+    reserved:false,unusedApproval:'once'};
   const qty=100-part-late;
   const packet=(kind,data,i)=>({...scope,kind,data,asOf:100,received:120+i*10,version:'v1',complete:true});
   // Remote script is deliberately independent of ledger/pending.
@@ -32,7 +33,7 @@ function scenario(side=1,part=40,late=0,repair='rejected'){
     rec(R,100-part,0,repair)],0),
     packet('fills',trades.map(([order,qty,tradeId])=>({order,qty,tradeId,price:100})),1),
     packet('position',side*qty,2)];
-  const approval={...scope,at:150,confirmed:true,version:'v1',id:Y,qty,side:-side};
+  const approval={...scope,at:150,until:250,token:'once',confirmed:true,version:'v1',id:Y,qty,side:-side};
   return {scope,state,beforeCancel,packets,approval,qty};
 }
 function trial(x,mode,delay,outcome){
@@ -44,7 +45,7 @@ function trial(x,mode,delay,outcome){
   if(wait===null) return {status:'waiting',exposureMs:horizon,remaining:qty};
   const fresh=packets.map(p=>({...p,asOf:p.asOf+wait,received:p.received+wait,version:'fresh-'+wait}));
   const now=150+wait;
-  const answer=gate(state,fresh,now,human?{...approval,at:now,version:'fresh-'+wait}:null);
+  const answer=gate(state,fresh,now,human?{...approval,at:now,until:now+100,version:'fresh-'+wait}:null);
   assert.equal(answer.decision,'simulate_once');assert.equal(answer.qty,qty);
   let s=L.step(state,{id:'dispatch',type:'sent',command:answer.id,t:now}).state;
   s=L.restore(L.dump(s),s.plan);
