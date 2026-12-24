@@ -8,6 +8,7 @@ function sample({side=1,symbol='TEST',permit='one',entry=1000000,partial=1000000
   const plan={permit,side,entry,stop:entry-side*Math.max(1,Math.round(entry/100)),
     qty:100,feePpm:400,priceScale:scale,qtyScale:1,protectMs:250,requireTradeId:true};
   const binding={account:'sim-1',instrument:symbol,incident:permit+'-loss',permit};
+  Object.assign(plan,{account:binding.account,instrument:symbol});
   const E=permit+':entry',X=permit+':exit:1',P=permit+':protect:1',Q=permit+':protect:2',R=permit+':protect:3';
   let s=L.create(plan),t=0;
   function add(type,x){s=L.step(s,{id:'m'+(++t),t,type,...x}).state;}
@@ -33,14 +34,16 @@ function sample({side=1,symbol='TEST',permit='one',entry=1000000,partial=1000000
   const fills=[{order:E,qty:100,price:entry,tradeId:'in'},{order:X,qty:part,price:partial,tradeId:'part'}];
   if(late)fills.push({order:X,qty:late,price:partial,tradeId:'late'});
   const qty=100-part-late;
-  const packets=[orders,fills,side*qty].map((data,i)=>({...binding,cycle:scope.cycle,
+  for(const r of [...orders,...fills])Object.assign(r,binding);
+  const packets=[orders,fills,side*qty].map((data,i)=>({...binding,instrumentWide:true,exclusive:true,foreignActivity:false,cycle:scope.cycle,
     kind:['orders','fills','position'][i],asOf:60100,received:60120+i*10,complete:true,version:'v1',data}));
-  const request={...binding,generation:1,cycle:scope.cycle,version:'v1',now:60150};
+  const request={...binding,generation:1,cycle:scope.cycle,version:'v1',now:60150,
+    recheck:structuredClone(packets).map(p=>({...p,asOf:60145,received:60149,version:'v2'}))};
   return {binding,plan,scope,packets,request,qty,log:L.dump(s),state:s};
 }
 function settlement(x,a,price,at,tradeId='end'){
-  return {...x.binding,asOf:at,version:'final',complete:true,outboundPending:0,live:[],position:0,
-    finalOrder:{id:a.id,side:-x.plan.side,qty:x.qty,reduceOnly:true,filled:x.qty,status:'filled'},
-    fills:[...x.packets[1].data,{order:a.id,qty:x.qty,price,tradeId}]};
+  return {...x.binding,instrumentWide:true,exclusive:true,foreignActivity:false,asOf:at,version:'final',complete:true,outboundPending:0,live:[],position:0,
+    finalOrder:{...x.binding,id:a.id,side:-x.plan.side,qty:x.qty,reduceOnly:true,filled:x.qty,status:'filled'},
+    fills:[...x.packets[1].data,{...x.binding,order:a.id,qty:x.qty,price,tradeId}]};
 }
 module.exports={sample,settlement};
