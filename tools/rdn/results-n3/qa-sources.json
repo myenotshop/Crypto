@@ -1,0 +1,20 @@
+{
+  "m5": {
+    "BTCUSDT": {
+      "sha256": "0c99422d64fa3cc58564cf77969fc5a96d6f44783c79ecfcf94b103753bf7570",
+      "bars": 8928,
+      "checked": 31
+    },
+    "ETHUSDT": {
+      "sha256": "eca9862b43bf3acaf341334d1b2297f800e62ba083ebdd063fc3e01d1c3416cf",
+      "bars": 8928,
+      "checked": 31
+    }
+  },
+  "inputs": {
+    "auto-a/prices.json": "545530a2ca7bfa760d6d52fab1bf67e395683242d688d5d719db204596f94255",
+    "n3/n3.js": "2dc794db661d5d3b2b1cf08ee8b098f6ce845e03618e5fb14dfabe36db992ce2",
+    "n3/run-a1.js": "348347aa56d46c2051d8f05892030977ba646783f839a1e78dd32a7822f529b9",
+    "retry-a1/retry.js": "80aef1befba7cd185eb9684ded8c7990d403d9110a793f230590beff0b92fa32"
+  }
+}
