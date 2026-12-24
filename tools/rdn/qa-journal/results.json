@@ -1,0 +1,616 @@
+{
+ "source": "ab132dd5e7e9a865970ac80fe83f2d7a7cd3c0bb",
+ "sha256": {
+  "ledger.js": "60cb94834ee4897b8e46b88ba464d1a4430ffd46d99a4690849dd8d2084c47f6",
+  "recovery.js": "63584175a37ea954db7aa0da947fc47eaade50e9a2610156bcae4c45af15f50f"
+ },
+ "node": "v22.24.0",
+ "check_violations": 23,
+ "table": {
+  "целый журнал": {
+   "cases": 234,
+   "rejected": 0,
+   "false_protection": 18,
+   "false_protection_quiet": 16,
+   "wrong_position": 0,
+   "repeat": 0,
+   "repeat_on_exchange": 0,
+   "repeat_kinds": {},
+   "recovery_ok": 30,
+   "recovery_wrong": 0,
+   "recovery_send": 0,
+   "chain_missed": 0,
+   "chain_anchor_missed": 0
+  },
+  "обрыв внутри последней строки": {
+   "cases": 234,
+   "rejected": 0,
+   "false_protection": 18,
+   "false_protection_quiet": 16,
+   "wrong_position": 40,
+   "repeat": 100,
+   "repeat_on_exchange": 58,
+   "repeat_kinds": {
+    "entry": 34,
+    "protect": 18,
+    "exit": 4,
+    "cancel": 2
+   },
+   "recovery_ok": 0,
+   "recovery_wrong": 0,
+   "recovery_send": 0,
+   "chain_missed": 0,
+   "chain_anchor_missed": 0
+  },
+  "потеряна последняя строка целиком": {
+   "cases": 234,
+   "rejected": 0,
+   "false_protection": 18,
+   "false_protection_quiet": 16,
+   "wrong_position": 40,
+   "repeat": 100,
+   "repeat_on_exchange": 58,
+   "repeat_kinds": {
+    "entry": 34,
+    "protect": 18,
+    "exit": 4,
+    "cancel": 2
+   },
+   "recovery_ok": 4,
+   "recovery_wrong": 0,
+   "recovery_send": 0,
+   "chain_missed": 234,
+   "chain_anchor_missed": 0
+  },
+  "потерян заголовок": {
+   "cases": 234,
+   "rejected": 234,
+   "false_protection": 0,
+   "false_protection_quiet": 0,
+   "wrong_position": 0,
+   "repeat": 0,
+   "repeat_on_exchange": 0,
+   "repeat_kinds": {},
+   "recovery_ok": 0,
+   "recovery_wrong": 0,
+   "recovery_send": 0,
+   "chain_missed": 0,
+   "chain_anchor_missed": 0
+  },
+  "строка записана дважды": {
+   "cases": 1122,
+   "rejected": 0,
+   "false_protection": 0,
+   "false_protection_quiet": 0,
+   "wrong_position": 0,
+   "repeat": 0,
+   "repeat_on_exchange": 0,
+   "repeat_kinds": {},
+   "recovery_ok": 220,
+   "recovery_wrong": 0,
+   "recovery_send": 0,
+   "chain_missed": 0,
+   "chain_anchor_missed": 0
+  },
+  "потеряна внутренняя строка": {
+   "cases": 888,
+   "rejected": 414,
+   "false_protection": 10,
+   "false_protection_quiet": 10,
+   "wrong_position": 10,
+   "repeat": 12,
+   "repeat_on_exchange": 12,
+   "repeat_kinds": {
+    "entry": 4,
+    "protect": 4,
+    "exit": 4
+   },
+   "recovery_ok": 80,
+   "recovery_wrong": 0,
+   "recovery_send": 0,
+   "chain_missed": 0,
+   "chain_anchor_missed": 0
+  }
+ },
+ "first": {
+  "обрыв внутри последней строки · повтор": {
+   "scenario": "стоп двумя частями",
+   "step": 3,
+   "exchange": {
+    "position": 0,
+    "stop": 0
+   },
+   "module": {
+    "status": "entry_pending",
+    "position": 0,
+    "protected": 0,
+    "send": [
+     "X:entry=100"
+    ],
+    "query": []
+   },
+   "recovery": "unverified"
+  },
+  "потеряна последняя строка целиком · повтор": {
+   "scenario": "стоп двумя частями",
+   "step": 3,
+   "lost": {
+    "type": "sent",
+    "id": "j2",
+    "t": 2,
+    "command": "X:entry"
+   },
+   "exchange": {
+    "position": 0,
+    "stop": 0
+   },
+   "module": {
+    "status": "entry_pending",
+    "position": 0,
+    "protected": 0,
+    "send": [
+     "X:entry=100"
+    ],
+    "query": []
+   },
+   "recovery": "unverified"
+  },
+  "обрыв внутри последней строки · ложная защита": {
+   "scenario": "стоп двумя частями",
+   "step": 10,
+   "exchange": {
+    "position": 50,
+    "stop": 50
+   },
+   "module": {
+    "status": "open",
+    "position": 100,
+    "protected": 100,
+    "send": [],
+    "query": []
+   },
+   "recovery": "unverified"
+  },
+  "потеряна последняя строка целиком · ложная защита": {
+   "scenario": "стоп двумя частями",
+   "step": 10,
+   "lost": {
+    "type": "fill",
+    "id": "t2",
+    "t": 6,
+    "order": "X:protect:1",
+    "qty": 50,
+    "price": 90
+   },
+   "exchange": {
+    "position": 50,
+    "stop": 50
+   },
+   "module": {
+    "status": "open",
+    "position": 100,
+    "protected": 100,
+    "send": [],
+    "query": []
+   },
+   "recovery": "unverified"
+  },
+  "потеряна внутренняя строка · ложная защита": {
+   "scenario": "стоп двумя частями",
+   "step": 12,
+   "lost": {
+    "type": "fill",
+    "id": "t2",
+    "t": 6,
+    "order": "X:protect:1",
+    "qty": 50,
+    "price": 90
+   },
+   "exchange": {
+    "position": 0,
+    "stop": 0
+   },
+   "module": {
+    "status": "open",
+    "position": 50,
+    "protected": 50,
+    "send": [],
+    "query": []
+   },
+   "recovery": "unverified"
+  },
+  "потеряна внутренняя строка · повтор": {
+   "scenario": "нет ответа на вход, идёт время",
+   "step": 4,
+   "lost": {
+    "type": "sent",
+    "id": "j2",
+    "t": 2,
+    "command": "X:entry"
+   },
+   "exchange": {
+    "position": 0,
+    "stop": 0
+   },
+   "module": {
+    "status": "entry_pending",
+    "position": 0,
+    "protected": 0,
+    "send": [
+     "X:entry=100"
+    ],
+    "query": []
+   },
+   "recovery": "unverified"
+  }
+ },
+ "examples": [
+  {
+   "name": "A",
+   "note": "принятый стоп стал неизвестен, на бирже его нет",
+   "exchange": {
+    "position": 100,
+    "stop": 0
+   },
+   "module": {
+    "status": "unreconciled",
+    "position": 100,
+    "protected": 0,
+    "alarms": [
+     "unknown"
+    ],
+    "query": [
+     "X:protect:1"
+    ],
+    "send": [],
+    "repeat": []
+   },
+   "false_protection": false,
+   "recovery": "unresolved_local_events",
+   "recovery_wrong": false
+  },
+  {
+   "name": "B",
+   "note": "вход 100, дошло 40, затем unknown",
+   "exchange": {
+    "position": 100,
+    "stop": 40
+   },
+   "module": {
+    "status": "unreconciled",
+    "position": 40,
+    "protected": 0,
+    "alarms": [
+     "unknown"
+    ],
+    "query": [
+     "X:entry"
+    ],
+    "send": [],
+    "repeat": []
+   },
+   "false_protection": false,
+   "recovery": "unresolved_local_events",
+   "recovery_wrong": false
+  },
+  {
+   "name": "C",
+   "note": "биржа подтвердила стоп 40 по 80",
+   "exchange": {
+    "position": 100,
+    "stop": 40
+   },
+   "module": {
+    "status": "unreconciled",
+    "position": 100,
+    "protected": 0,
+    "alarms": [
+     "snapshot_mismatch"
+    ],
+    "query": [],
+    "send": [],
+    "repeat": []
+   },
+   "false_protection": false,
+   "recovery": "unresolved_local_events",
+   "recovery_wrong": false
+  },
+  {
+   "name": "D",
+   "note": "одна сделка, два номера доставки, tradeId нет",
+   "exchange": {
+    "position": 50,
+    "stop": 50
+   },
+   "module": {
+    "status": "closed",
+    "position": 0,
+    "protected": 0,
+    "alarms": [],
+    "query": [],
+    "send": [],
+    "repeat": []
+   },
+   "false_protection": false,
+   "recovery": "trades_differ",
+   "recovery_wrong": false
+  },
+  {
+   "name": "D1",
+   "note": "то же, tradeId есть в обоих",
+   "exchange": {
+    "position": 50,
+    "stop": 50
+   },
+   "module": {
+    "status": "open",
+    "position": 50,
+    "protected": 50,
+    "alarms": [],
+    "query": [],
+    "send": [],
+    "repeat": []
+   },
+   "false_protection": false,
+   "recovery": "verified_at_cut",
+   "recovery_wrong": false
+  },
+  {
+   "name": "D2",
+   "note": "tradeId только в одном канале",
+   "exchange": {
+    "position": 50,
+    "stop": 50
+   },
+   "module": {
+    "status": "closed",
+    "position": 0,
+    "protected": 0,
+    "alarms": [],
+    "query": [],
+    "send": [],
+    "repeat": []
+   },
+   "false_protection": false,
+   "recovery": "trades_differ",
+   "recovery_wrong": false
+  },
+  {
+   "name": "D3",
+   "note": "две настоящие сделки 50 по 90, разные tradeId",
+   "exchange": {
+    "position": 0,
+    "stop": 0
+   },
+   "module": {
+    "status": "closed",
+    "position": 0,
+    "protected": 0,
+    "alarms": [],
+    "query": [],
+    "send": [],
+    "repeat": []
+   },
+   "false_protection": false,
+   "recovery": "flat",
+   "recovery_wrong": false
+  },
+  {
+   "name": "E",
+   "note": "«не найдено» записано отказом, вход исполнился",
+   "exchange": {
+    "position": 100,
+    "stop": 0
+   },
+   "module": {
+    "status": "unreconciled",
+    "position": null,
+    "protected": 0,
+    "alarms": [
+     "entry_rejected",
+     "fill_after_reject"
+    ],
+    "query": [],
+    "send": [],
+    "repeat": []
+   },
+   "false_protection": false,
+   "recovery": "unresolved_local_events",
+   "recovery_wrong": false
+  },
+  {
+   "name": "E1",
+   "note": "то же, но заявка входа ещё в пути",
+   "exchange": {
+    "position": 0,
+    "stop": 0
+   },
+   "module": {
+    "status": "no_entry",
+    "position": 0,
+    "protected": 0,
+    "alarms": [
+     "entry_rejected"
+    ],
+    "query": [],
+    "send": [],
+    "repeat": []
+   },
+   "false_protection": false,
+   "recovery": "flat",
+   "recovery_wrong": true
+  },
+  {
+   "name": "F",
+   "note": "потеряна последняя строка: снятие стопа",
+   "exchange": {
+    "position": 100,
+    "stop": 0
+   },
+   "module": {
+    "status": "open",
+    "position": 100,
+    "protected": 100,
+    "alarms": [],
+    "query": [],
+    "send": [],
+    "repeat": []
+   },
+   "false_protection": true,
+   "recovery": "stop_not_verified",
+   "recovery_wrong": false
+  },
+  {
+   "name": "F1",
+   "note": "то же + старый снимок с тем же cut",
+   "exchange": {
+    "position": 100,
+    "stop": 0
+   },
+   "module": {
+    "status": "open",
+    "position": 100,
+    "protected": 100,
+    "alarms": [],
+    "query": [],
+    "send": [],
+    "repeat": []
+   },
+   "false_protection": true,
+   "recovery": "verified_at_cut",
+   "recovery_wrong": true
+  },
+  {
+   "name": "G",
+   "note": "потеряна последняя строка: sent входа",
+   "exchange": {
+    "position": 100,
+    "stop": 0
+   },
+   "module": {
+    "status": "entry_pending",
+    "position": 0,
+    "protected": 0,
+    "alarms": [],
+    "query": [],
+    "send": [
+     "X:entry=100"
+    ],
+    "repeat": [
+     "X:entry"
+    ]
+   },
+   "false_protection": false,
+   "recovery": "unresolved_local_events",
+   "recovery_wrong": false
+  },
+  {
+   "name": "H",
+   "note": "повторный вход исполнен",
+   "exchange": {
+    "position": 200,
+    "stop": 100
+   },
+   "module": {
+    "status": "unreconciled",
+    "position": 100,
+    "protected": 0,
+    "alarms": [
+     "overfill"
+    ],
+    "query": [],
+    "send": [],
+    "repeat": []
+   },
+   "false_protection": false,
+   "recovery": "unresolved_local_events",
+   "recovery_wrong": false
+  },
+  {
+   "name": "I",
+   "note": "потеряны confirmed и sent входа, вход ещё в пути, срок истёк",
+   "exchange": {
+    "position": 0,
+    "stop": 0
+   },
+   "module": {
+    "status": "no_entry",
+    "position": 0,
+    "protected": 0,
+    "alarms": [],
+    "query": [],
+    "send": [],
+    "repeat": []
+   },
+   "false_protection": false,
+   "recovery": "flat",
+   "recovery_wrong": true
+  },
+  {
+   "name": "J",
+   "note": "остался только заголовок, разрешение доставлено снова",
+   "exchange": {
+    "position": 100,
+    "stop": 100
+   },
+   "module": {
+    "status": "entry_pending",
+    "position": 0,
+    "protected": 0,
+    "alarms": [],
+    "query": [],
+    "send": [
+     "X:entry=100"
+    ],
+    "repeat": [
+     "X:entry"
+    ]
+   },
+   "false_protection": false,
+   "recovery": "unresolved_local_events",
+   "recovery_wrong": false
+  },
+  {
+   "name": "K",
+   "note": "счётчик id начат заново: второй unknown принят за повтор",
+   "exchange": {
+    "position": 100,
+    "stop": 0
+   },
+   "module": {
+    "status": "open",
+    "position": 100,
+    "protected": 100,
+    "alarms": [
+     "unknown"
+    ],
+    "query": [],
+    "send": [],
+    "repeat": []
+   },
+   "false_protection": true,
+   "recovery": "stop_not_verified",
+   "recovery_wrong": false
+  },
+  {
+   "name": "M",
+   "note": "в строке исполнения стопа 50 стало 10",
+   "exchange": {
+    "position": 50,
+    "stop": 50
+   },
+   "module": {
+    "status": "open",
+    "position": 90,
+    "protected": 90,
+    "alarms": [],
+    "query": [],
+    "send": [],
+    "repeat": []
+   },
+   "false_protection": true,
+   "recovery": "trades_differ",
+   "recovery_wrong": false
+  }
+ ]
+}
