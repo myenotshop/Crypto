@@ -37,6 +37,7 @@ function decide(row,r,policy){
   if(!row?.reservation)return hold('no_first_intent');
   if(row.spent)return hold('retry_spent');
   const a=JSON.parse(row.reservation),plan=JSON.parse(row.plan),before=JSON.parse(row.evidence);
+  if(a.firstRequired&&!a.dispatched)return hold('first_not_dispatched');
   if(!bound(r,a)||!bound(JSON.parse(row.binding),a)||a.id!==r.first||a.generation!==r.generation||
      a.side!==-plan.side||a.reduceOnly!==true||a.decision!=='simulate_once')return hold('identity');
   const s=L.restore(r.log,plan);
@@ -86,7 +87,7 @@ function decide(row,r,policy){
     incident:a.incident,first:a.id,id,qty:q,side:a.side,reduceOnly:true,at:now,
     version:b.version,initialVersion:p.version,until:b.asOf+250,alert:true,blockNew:true};
 }
-function attach(db,alerts,localPause){
+function attach(db,alerts,localPause,controls){
   db.exec(`CREATE TABLE IF NOT EXISTS retry_a1(
     permit TEXT PRIMARY KEY, record TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS retry_watermark(
@@ -115,7 +116,7 @@ function attach(db,alerts,localPause){
       db.exec('BEGIN IMMEDIATE');
       const row=get.get(r.permit);
       if(row?.reservation){
-        if(localPause.has(r.permit)||alerts.api.alertStatus(r.permit)?.reason==='review_required')evidence.pause(r.permit);
+        if(controls.manual(row)||localPause.has(r.permit)||alerts.api.alertStatus(r.permit)?.reason==='review_required')evidence.pause(r.permit);
         row.veto=evidence.observe(r,JSON.parse(row.reservation));
       }
       // A newer conflicting observation cannot be forgotten by replaying the
@@ -171,7 +172,7 @@ function attach(db,alerts,localPause){
         db.exec('COMMIT');return hold(row?.spent?'already_checked':'not_reserved');
       }
       const {intent,cut,log}=JSON.parse(row.spent);
-      const ok=log===currentLog&&!localPause.has(permit)&&!evidence.blocked(permit)&&
+      const ok=!controls.manual(row)&&log===currentLog&&!localPause.has(permit)&&!evidence.blocked(permit)&&
         alerts.api.alertStatus(permit)?.reason!=='review_required'&&current?.asOf>intent.at&&now<=intent.until&&
         usable(current,JSON.parse(row.reservation),now,intent.at)&&current.manual===false&&
         Array.isArray(current.cancelRequests)&&!current.cancelRequests.length&&
@@ -207,7 +208,7 @@ function attach(db,alerts,localPause){
       const row=get.get(permit);
       if(!row?.spent)return review('not_reserved');
       const stamp=checked.get(permit)?.result;
-      if(stamp==='review'||localPause.has(permit)||evidence.blocked(permit)||snap?.manual!==false||
+      if(controls.manual(row)||stamp==='review'||localPause.has(permit)||evidence.blocked(permit)||snap?.manual!==false||
           (snap?.cancelRequests!==undefined&&(!Array.isArray(snap.cancelRequests)||snap.cancelRequests.length)))
         return review('dispatch_blocked');
       const {intent:a,cut}=JSON.parse(row.spent),first=JSON.parse(row.reservation);
