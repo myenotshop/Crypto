@@ -9,10 +9,6 @@ function attach(db,outbox){
     account TEXT PRIMARY KEY, mode TEXT NOT NULL CHECK(mode IN ('pause','takeover')), revision INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS p3_account ON permits(json_extract(binding,'$.account'));`);
   const members=db.prepare("SELECT * FROM permits WHERE json_extract(binding,'$.account')=?");
-  // Permits are append-only. Remember verified identities for inhibition ONLY:
-  // a transient exclusive lock can prevent even the first membership read.
-  const knownAccounts=new Set(db.prepare("SELECT DISTINCT json_extract(binding,'$.account') AS account FROM permits").all().map(r=>r.account));
-  function remember(account){knownAccounts.add(account);}
   const item=db.prepare('SELECT * FROM permits WHERE permit=?');
   const current=db.prepare('SELECT mode,revision FROM p3_control WHERE account=?');
   const lock=db.prepare('SELECT 1 FROM r4_outbox WHERE account=? LIMIT 1');
@@ -59,7 +55,7 @@ function attach(db,outbox){
   function controlState(account){
     try{
       if(!valid(account)||!members.get(account))return unavailable('unknown_account');
-      remember(account);return read(account);
+      return read(account);
     }
     catch{return unavailable('state_unavailable');}
   }
@@ -73,13 +69,11 @@ function attach(db,outbox){
   function saveOnce(account,mode,wait){
     const fail=reason=>({...unavailable(reason),saved:false});
     if(!valid(account)||!['pause','takeover'].includes(mode))return fail('invalid_request');
-    let known=knownAccounts.has(account);
     // Do not leave controls waiting behind the normal 5s writer timeout.
     // This is a synchronous, non-reentrant coordinator.
     db.exec('PRAGMA busy_timeout='+wait);
     try{
       if(!members.get(account))return fail('unknown_account');
-      known=true;remember(account);
       db.exec('BEGIN IMMEDIATE');
       const before=read(account);
       if((before.mode==='takeover'||before.pending==='takeover')&&mode==='pause'){
@@ -92,7 +86,11 @@ function attach(db,outbox){
       return {...state,saved:true};
     }catch{
       if(db.isTransaction)db.exec('ROLLBACK');
-      return {...fail('control_not_saved'),inhibitRecorded:known&&inhibit(account,mode)};
+      // A peer may have enrolled the account after we opened. If the read
+      // itself failed, inhibit conservatively even without proof of identity.
+      // A verified unknown account returns above. No failed read can grant
+      // permission. An unverified typo under lock may block future enrollment.
+      return {...fail('control_not_saved'),inhibitRecorded:inhibit(account,mode)};
     }finally{db.exec('PRAGMA busy_timeout=5000');}
   }
   function manual(row){return !!row&&read(JSON.parse(row.binding).account).blockAutomatic;}
@@ -110,6 +108,6 @@ function attach(db,outbox){
       return {...p,send:p.send.filter(c=>!mode.blockNew||c.kind!=='entry')};
     }catch{return blocked;}
   }
-  return {read,manual,remember,api:{control,controlState,pendingFor}};
+  return {read,manual,api:{control,controlState,pendingFor}};
 }
 module.exports={attach};
