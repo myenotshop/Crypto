@@ -1,0 +1,4 @@
+верно  pause, B счёт ещё не читал | saved false, запасной запрет true, вход закрыт, первая simulate_once
+верно  pause, B уже читал счёт | saved false, запасной запрет true, вход закрыт, первая simulate_once
+верно  takeover, B счёт ещё не читал | saved false, запасной запрет true, вход закрыт, первая hold
+верно  takeover, B уже читал счёт | saved false, запасной запрет true, вход закрыт, первая hold
