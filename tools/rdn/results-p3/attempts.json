@@ -1,0 +1,49 @@
+{
+  "syntheticExamples": {
+    "both": {
+      "complete": true,
+      "rows": 10,
+      "episodes": 1,
+      "attempts": 2,
+      "alternatives": 8,
+      "net_after_cost": -10
+    },
+    "omittedLoss": {
+      "complete": false,
+      "rows": 9,
+      "episodes": 1,
+      "attempts": 1,
+      "alternatives": 8,
+      "net_after_cost": null
+    },
+    "duplicate": {
+      "complete": false,
+      "rows": 3,
+      "episodes": 1,
+      "attempts": 3,
+      "alternatives": 0,
+      "net_after_cost": null
+    },
+    "unknown": {
+      "complete": false,
+      "rows": 2,
+      "episodes": 1,
+      "attempts": 2,
+      "alternatives": 0,
+      "net_after_cost": null
+    },
+    "alternativesOnly": {
+      "complete": false,
+      "rows": 8,
+      "episodes": 1,
+      "attempts": 0,
+      "alternatives": 8,
+      "net_after_cost": null
+    }
+  },
+  "priceWindows": 1488,
+  "directionalPaths": 2976,
+  "modeledAlternatives": 14880,
+  "observedAccountTrades": 0,
+  "note": "No strategy statistics. Exact expected IDs require an independent record. Unknown coverage is not complete."
+}
