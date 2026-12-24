@@ -47,9 +47,9 @@ class Handoff(unittest.TestCase):
         self.write(h.QUEUE, text + "\n**Контрольная точка лаборатории** · " +
                    chr(96) + (base or self.base) + chr(96))
 
-    def check(self, code):
+    def check(self, code, *args):
         self.save()
-        r = subprocess.run([sys.executable, str(SCRIPT), "HEAD"], cwd=self.root,
+        r = subprocess.run([sys.executable, str(SCRIPT), "HEAD", *args], cwd=self.root,
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         self.assertEqual(r.returncode, code, r.stderr)
         if code == 2:
@@ -80,6 +80,47 @@ class Handoff(unittest.TestCase):
     def test_pending(self):
         self.queue(QUEUE + "\n| Передача | Стас | **на решение** |")
         self.assertEqual(self.check(1)["pending"], ["Передача"])
+
+    def test_repeated_task(self):
+        self.queue(QUEUE + "\n| A | Люда | ждёт |\n| a  | Света | в работе |")
+        self.assertIn("Повтор", self.check(1)["flags"][0])
+
+    def history(self):
+        self.log = "| 2026-12-24 | " + DECISION + " | Стас |\n| 2026-12-23 | Пауза | Стас |"
+        self.write("решения.md", self.log)
+        self.queue(QUEUE + "\n| Передача | Стас | **на решение** |")
+        return self.save()
+
+    def test_cut_log(self):
+        old = self.history()
+        self.write("решения.md", self.log.splitlines()[0])
+        data = self.check(1, "--previous", old)
+        self.assertEqual(data["compared_to"], old)
+        self.assertIn("строки решений (1)", data["flags"][0])
+
+    def test_new_decision_not_lost(self):
+        old = self.history()
+        self.write("решения.md", "| 2026-12-25 | Новое | Стас |\n" + self.log)
+        self.assertEqual(self.check(1, "--previous", old)["flags"], [])
+
+    def test_lost_question(self):
+        old = self.history()
+        self.queue(QUEUE)
+        self.assertIn("вопрос владельцу", self.check(1, "--previous", old)["flags"][0])
+
+    def test_missing_previous(self):
+        self.check(2, "--previous", "0"*40)
+
+    def test_undated_previous(self):
+        old = self.save()
+        self.queue(QUEUE + "\nИзменение")
+        self.check(2, "--previous", old)
+
+    def test_unrelated_previous(self):
+        old = self.history()
+        self.git("reset", "--soft", self.base)
+        self.queue(QUEUE)
+        self.check(2, "--previous", old)
 
     def test_missing_base(self):
         self.queue(QUEUE, "0"*40)
