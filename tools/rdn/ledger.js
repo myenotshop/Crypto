@@ -20,7 +20,7 @@
                                                 filled = окончательный исполненный объём, только при canceled
      order    {order, status:'accepted', reconciled:true, remaining}
                                                 свежая сверка остатка заявки после unknown, не старый ответ
-     fill     {order, qty, price}               id = номер сделки
+     fill     {order, qty, price}               id = номер сделки либо передай tradeId для разных каналов
      time                                       ход времени без события
    command: entry | cancel | protect | exit. Номер команды постоянен, он же номер заявки.
      protect ЗАМЕНЯЕТ прежнюю защиту целиком; до принятия новой действует старая.
@@ -180,6 +180,11 @@ function step(state, event) {
   need(event && Object.hasOwn(FIELDS, event.type), 'неизвестный тип события');
   need(text(event.id) && whole(event.t), 'у события нет id или t');
   const e = { type: event.type, id: event.id, t: event.t };
+  // In the scope of this single instrument, normalize transport IDs before deduplication.
+  if (e.type === 'fill' && event.tradeId !== undefined) {
+    need(text(event.tradeId), 'нет номера сделки');
+    e.id = event.tradeId;
+  }
   for (const f of FIELDS[e.type]) if (event[f] !== undefined) e[f] = event[f];
   if (e.type === 'fill') need(text(e.order) && whole(e.qty) && whole(e.price), 'неверное исполнение');
   if (e.type === 'order') {
@@ -242,8 +247,10 @@ function report(s) {
   const bought = entry ? cash(entry) : 0n, sold = exits(s).reduce((sum, o) => sum + cash(o), 0n);
   const gross = BigInt(side) * (sold - bought) * 1000000n, fees = (bought + sold) * BigInt(feePpm);
   const money = x => Number(x) / (1e6 * priceScale * qtyScale), proven = status === 'closed';
+  // A reported fill contradicting a definitive refusal invalidates even a locally flat position.
+  const disputed = s.alarms.some(a => a.code === 'fill_after_reject');
   return {
-    status, position: side * open / qtyScale, protected: covered(s) / qtyScale,
+    status, position: disputed ? null : side * open / qtyScale, protected: covered(s) / qtyScale,
     entered: (entry ? done(entry) : 0) / qtyScale, exited: exits(s).reduce((sum, o) => sum + done(o), 0) / qtyScale,
     fees: money(fees), gross: proven ? money(gross) : null, net: proven ? money(gross - fees) : null,
     entries: s.commands.filter(c => c.kind === 'entry').length, alarms: structuredClone(s.alarms),
