@@ -1,0 +1,78 @@
+{
+  "segment": {
+    "id": "9a36b1810a03af1efb84f90a69225f110b72ba4fe7bef7e093a0e55b37c5001d",
+    "start": 1798122780609,
+    "end": 1798122818477,
+    "reason": "complete"
+  },
+  "depth": 355,
+  "trades": 230,
+  "matching_checks": 0,
+  "check_attempts": 1,
+  "top20_matches": 21,
+  "top20_samples": 40,
+  "max_depth_gap_ms": 257,
+  "clock": {
+    "sent": 1798122782979,
+    "remote": 1798122783107,
+    "recv": 1798122783236,
+    "rtt": 257,
+    "offset": -0.5,
+    "sample": 2
+  },
+  "raw_receive_minus_E_p95_ms": 215,
+  "clocks": [
+    {
+      "sent": 1798122777435,
+      "remote": 1798122780563,
+      "recv": 1798122780704,
+      "rtt": 3269,
+      "offset": 1493.5,
+      "sample": 0
+    },
+    {
+      "sent": 1798122781705,
+      "remote": 1798122781852,
+      "recv": 1798122781978,
+      "rtt": 273,
+      "offset": 10.5,
+      "sample": 1
+    },
+    {
+      "sent": 1798122782979,
+      "remote": 1798122783107,
+      "recv": 1798122783236,
+      "rtt": 257,
+      "offset": -0.5,
+      "sample": 2
+    },
+    {
+      "sent": 1798122793417,
+      "remote": 1798122795819,
+      "recv": 1798122795946,
+      "rtt": 2529,
+      "offset": 1137.5,
+      "sample": 0
+    },
+    {
+      "sent": 1798122796947,
+      "remote": 1798122797076,
+      "recv": 1798122797218,
+      "rtt": 271,
+      "offset": -6.5,
+      "sample": 1
+    },
+    {
+      "sent": 1798122798219,
+      "remote": 1798122798351,
+      "recv": 1798122798488,
+      "rtt": 269,
+      "offset": -2.5,
+      "sample": 2
+    }
+  ],
+  "interval": [
+    -126,
+    128
+  ]
+}

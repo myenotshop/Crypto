@@ -61,12 +61,21 @@ async function collect(){
      if(initial){bridge=s.lastUpdateId;for(const d of queue)apply(d);queue=[]}
    }catch(e){stop(e.message)}finally{checking=false}
  }
+ let sampling=false;
  async function clock(){
-   const sent=Date.now();
+   if(sampling||closed||stopping)return;
+   sampling=true;
    try{
-     const remote=JSON.parse(await api('time')).serverTime,recv=Date.now();
-     if(!closed)log('clock',{sent,remote,recv,rtt:recv-sent,offset:remote-(sent+recv)/2});
+     for(let sample=0;sample<3;sample++){
+       if(sample)await sleep(1000);
+       if(closed||stopping)return;
+       const sent=Date.now(),started=performance.now();
+       const remote=JSON.parse(await api('time')).serverTime,recv=Date.now();
+       if(!Number.isSafeInteger(remote)||Math.abs(performance.now()-started-(recv-sent))>20)throw Error('clock_jump');
+       if(!closed)log('clock',{sent,remote,recv,rtt:recv-sent,offset:remote-(sent+recv)/2,sample});
+     }
    }catch(e){if(!closed){log('clock_error',String(e.message));if(stopping)stop(e.message)}}
+   finally{sampling=false}
  }
  for(const [kind,url] of Object.entries(routes)){
    const s=new WebSocket(url);sockets.push(s);
