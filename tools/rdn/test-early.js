@@ -127,3 +127,37 @@ for(const side of [1,-1]){
     assert.deepEqual(x.pending().send,[]);
   });
 }
+for (const side of [1,-1]){
+  test('same loss and unknown exit in either order, proposal never certifies size '+side,()=>{
+    const outcomes=[];
+    for(const reverse of [true,false]){
+      const x=setup(side); x.order(P); x.early(100); x.sent(X); x.order(X); x.fill(X,40);
+      x.sent(Q); x.order(Q); x.order(P,'canceled',{filled:0});
+      const actions=[()=>x.order(X,'unknown'),()=>x.order(Q,'canceled',{filled:0})];
+      for(const f of reverse?actions.reverse():actions) f();
+      const p=x.pending(); outcomes.push(p);
+      assert.deepEqual(p.send.map(c=>[c.kind,c.qty,c.reduceOnly]),[['protect',60,true]]);
+      assert.ok(p.query.includes(X));
+      assert.equal(x.report().protected,0);
+      const id=p.send[0].id; x.sent(id); x.order(id);
+      assert.equal(x.report().protected,0);
+      assert.deepEqual(x.pending().send,[]);
+      x.order(X,'accepted',{reconciled:true,remaining:60}); x.covered(60);
+      x.fill(X,20); x.covered(40);
+      x.fill(id,40); x.order(X,'canceled',{filled:60}); x.covered(0);
+    }
+    assert.deepEqual(outcomes[0],outcomes[1]);
+  });
+  test('unknown protection is queried, no blind duplicate '+side,()=>{
+    const x=setup(side); x.order(P); x.early(100); x.sent(X); x.order(X);
+    x.order(P,'unknown'); x.order(X,'unknown');
+    assert.deepEqual(x.pending().send,[]);
+    assert.ok(x.pending().query.includes(P));
+    assert.equal(x.report().protected,0);
+    x.order(P,'canceled',{filled:0});
+    assert.equal(x.pending().send.length,1);
+    x.sent(Q); x.order(Q,'unknown');
+    assert.deepEqual(x.pending().send,[]);
+    assert.ok(x.pending().query.includes(Q));
+  });
+}
