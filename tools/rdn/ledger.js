@@ -11,6 +11,7 @@
 
    plan: {permit, side: 1|-1, entry, stop, qty, feePpm, protectMs, priceScale, qtyScale}
      Цены и объёмы целые (масштабы делят только итог). feePpm 1000 = 0.1% за сторону.
+     requireTradeId: true для нескольких потоков. Не считать номер доставки идентификатором исполнения.
      protectMs: сколько остаток может быть без принятой защиты до тревоги.
    event: {type, id, t, ...}, t = мс ПОЛУЧЕНИЯ, не убывает. Повтор узнаётся по type+id (t не сравнивается).
      confirmed                                  единственный повод для входа
@@ -28,6 +29,11 @@
 
    Порядок для хозяина: записать событие в журнал -> выполнить команды. Условия тестовые, не правила торговли. */
 
+const {createHash}=require('node:crypto');
+// A checkpoint is a complete immutable snapshot, not an append-only stream.
+// The ordered manifest catches accidental gaps. The external receipt in
+// safe-cut.js separately detects rollback to an older intact snapshot.
+const hashLine=e=>createHash('sha256').update(JSON.stringify(e)).digest('hex');
 const STATUS = ['accepted', 'rejected', 'canceled', 'unknown'];
 const FIELDS = {
   confirmed: [], early_exit: ['qty'], expire: [], time: [], sent: ['command'],
@@ -39,6 +45,7 @@ function need(ok, message) { if (!ok) throw Error(message); }
 
 function create(plan) {
   const { permit, side, entry, stop, qty, feePpm, protectMs, priceScale, qtyScale } = plan;
+  need(plan.requireTradeId===undefined || typeof plan.requireTradeId==='boolean','некорректный режим tradeId');
   need(text(permit), 'нет номера разрешения');
   need(side === 1 || side === -1, 'side: 1 или -1');
   need([entry, stop, qty, priceScale, qtyScale].every(whole), 'цены, объём и масштабы: целые больше нуля');
@@ -46,7 +53,8 @@ function create(plan) {
   need(Number.isSafeInteger(feePpm) && feePpm >= 0 && feePpm < 1e6, 'feePpm: целое от 0');
   need(Number.isSafeInteger(protectMs) && protectMs >= 0, 'protectMs: целое от 0');
   return {
-    plan: { permit, side, entry, stop, qty, feePpm, protectMs, priceScale, qtyScale },
+    plan: { permit, side, entry, stop, qty, feePpm, protectMs, priceScale, qtyScale,
+      ...(plan.requireTradeId ? { requireTradeId:true } : {}) },
     t: 0, journal: [], seen: {}, orders: [], commands: [], alarms: [],
     expired: false, conflict: false, failed: false, stuck: false, active: null, protectFloor: 0, bareSince: null,
   };
@@ -209,6 +217,7 @@ function decide(s) {
 }
 
 function step(state, event) {
+  need(!state.legacy,'журнал старой версии доступен только для анализа');
   need(event && Object.hasOwn(FIELDS, event.type), 'неизвестный тип события');
   need(text(event.id) && whole(event.t), 'у события нет id или t');
   const e = { type: event.type, id: event.id, t: event.t };
@@ -216,6 +225,7 @@ function step(state, event) {
   if (e.type === 'fill' && event.tradeId !== undefined) {
     need(text(event.tradeId), 'нет номера сделки');
     e.id = event.tradeId;
+    if (state.plan.requireTradeId) e.tradeId=event.tradeId;
   }
   for (const f of FIELDS[e.type]) if (event[f] !== undefined) e[f] = event[f];
   if (e.type === 'early_exit') need(whole(e.qty), 'неверный объём раннего выхода');
@@ -232,7 +242,21 @@ function step(state, event) {
 
   const key = `${e.type}:${e.id}`, body = JSON.stringify({ ...e, t: 0 });
   const known = Object.hasOwn(state.seen, key);
-  if (known && state.seen[key] === body) return { state, commands: [] };
+  if (known && state.seen[key] === body) {
+    // A repeated unknown after a new positive answer may be either a late
+    // duplicate or a producer reusing IDs after a crash. Do not promise cover.
+    if (e.type==='order' && e.status==='unknown' && e.t>state.t &&
+        find(state,e.order)?.status==='accepted') {
+      const s=structuredClone(state);
+      s.t=e.t;
+      s.journal.push(e);
+      clash(s,'ambiguous_status_id',e.order);
+      return {state:s,commands:[]};
+    }
+    return { state, commands: [] };
+  }
+  if (state.incomplete && state.incomplete[state.journal.length]!==hashLine(e))
+    return {state,commands:[]};
   need(e.t >= state.t, 'время получения идёт назад');
 
   const s = structuredClone(state), before = s.commands.length;
@@ -251,14 +275,21 @@ function step(state, event) {
       else s.commands.find(c => c.id === e.command).sent = true;
     }
     else if (e.type === 'order') onOrder(s, e);
+    else if (e.type === 'fill' && state.plan.requireTradeId && !e.tradeId)
+      clash(s,'missing_trade_id',e.id);
     else if (e.type === 'fill') onFill(s, e);
     else if (e.type === 'confirmed' && !entryOf(s) && !s.expired && !s.conflict) command(s, 'entry', s.plan.qty);
   }
   decide(s);
+  if (state.incomplete) {
+    if (s.journal.length===state.incomplete.length) delete s.incomplete;
+    return {state:s,commands:[]};
+  }
   return { state: s, commands: structuredClone(s.commands.slice(before)) };
 }
 
 function pending(s) {
+  if (s.incomplete || s.legacy) return {send:[],query:s.orders.map(o=>o.id)};
   const send = [], query = new Set(), entry = entryOf(s);
   const cancel = s.commands.some(c => c.kind === 'cancel');
   for (const c of s.commands) {
@@ -276,7 +307,7 @@ function pending(s) {
 function report(s) {
   const entry = entryOf(s), open = exposure(s), { side, feePpm, priceScale, qtyScale } = s.plan;
   let status;
-  if (s.conflict || missing(s) || uncertain(s)) status = 'unreconciled';
+  if (s.incomplete || s.legacy || s.conflict || missing(s) || uncertain(s)) status = 'unreconciled';
   else if (open > 0) status = 'open';
   else if (!entry) status = s.expired ? 'no_entry' : 'waiting';
   else if (!final(entry)) status = done(entry) ? 'flat_entry_unconfirmed' : 'entry_pending';
@@ -286,9 +317,10 @@ function report(s) {
   const gross = BigInt(side) * (sold - bought) * 1000000n, fees = (bought + sold) * BigInt(feePpm);
   const money = x => Number(x) / (1e6 * priceScale * qtyScale), proven = status === 'closed';
   // A reported fill contradicting a definitive refusal invalidates even a locally flat position.
-  const disputed = s.alarms.some(a => a.code === 'fill_after_reject');
+  const disputed = s.legacy || s.incomplete || s.alarms.some(a =>
+    a.code === 'fill_after_reject' || a.code === 'missing_trade_id' || (a.code === 'overfill' && a.ref===entry?.id));
   return {
-    status, position: disputed ? null : side * open / qtyScale, protected: covered(s) / qtyScale,
+    status, position: disputed ? null : side * open / qtyScale, protected: disputed ? 0 : covered(s) / qtyScale,
     entered: (entry ? done(entry) : 0) / qtyScale, exited: exits(s).reduce((sum, o) => sum + done(o), 0) / qtyScale,
     fees: money(fees), gross: proven ? money(gross) : null, net: proven ? money(gross - fees) : null,
     entries: s.commands.filter(c => c.kind === 'entry').length, alarms: structuredClone(s.alarms),
@@ -296,7 +328,9 @@ function report(s) {
 }
 
 function dump(s) {
-  return [{ format: 'rdn-ledger-1', plan: s.plan }, ...s.journal].map(x => JSON.stringify(x) + '\n').join('');
+  need(!s.legacy,'журнал старой версии доступен только для анализа');
+  const manifest=s.incomplete || s.journal.map(hashLine);
+  return [{format:'rdn-ledger-2',plan:s.plan,manifest}, ...s.journal].map(x => JSON.stringify(x) + '\n').join('');
 }
 
 function restore(journal, plan) {
@@ -306,10 +340,23 @@ function restore(journal, plan) {
   const [head, ...events] = lines.map((line, i) => {
     try { return JSON.parse(line); } catch { throw Error(`журнал повреждён, строка ${i + 1}`); }
   });
-  need(head?.format === 'rdn-ledger-1', 'неизвестный формат журнала');
+  const legacy=head?.format==='rdn-ledger-1';
+  need(legacy || head?.format==='rdn-ledger-2','неизвестный формат журнала');
+  if (!legacy) {
+    const a=head.manifest;
+    need(Array.isArray(a) && events.length<=a.length &&
+      a.every(h=>typeof h==='string' && /^[a-f0-9]{64}$/.test(h)) &&
+      events.every((e,i)=>hashLine(e)===a[i]), 'журнал повреждён: состав или порядок записей');
+  }
   const s = create(plan);
   need(JSON.stringify(create(head.plan).plan) === JSON.stringify(s.plan), 'журнал от другой версии плана');
-  return events.reduce((x, e) => step(x, e).state, s);
+  const result=events.reduce((x,e)=>step(x,e).state,s);
+  if(legacy) result.legacy=true;
+  else {
+    need(events.length===result.journal.length,'журнал повреждён: повтор события');
+    if(events.length<head.manifest.length) result.incomplete=head.manifest;
+  }
+  return result;
 }
 
 module.exports = { create, step, pending, report, dump, restore };
