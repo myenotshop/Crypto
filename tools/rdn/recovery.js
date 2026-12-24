@@ -11,6 +11,7 @@ function inspectRecovery(journal,plan,scope,snapshot) {
     reason,send:[],query:['position','orders','trades']});
   let s;
   try { s=L.restore(journal,plan); } catch { return hold('invalid_journal'); }
+  if(s.legacy || s.incomplete) return hold('incomplete_journal');
   if(!journal.endsWith('\n')) return hold('incomplete_journal');
   if(!snapshot || snapshot.complete!==true || !scope ||
      ['cut','account','symbol','trigger','host'].some(k=>!text(scope[k]) || scope[k]!==snapshot[k]) ||
@@ -33,6 +34,9 @@ function inspectRecovery(journal,plan,scope,snapshot) {
   if(!Number.isSafeInteger(position)||position!==snapshot.position) return hold('position_differs');
   const orders=snapshot.openOrders;
   if(!position){
+    // A zero balance and an empty list cannot disprove an in-flight entry.
+    // No-entry proofs need a separate final venue record, outside this model.
+    if(r.status==='no_entry') return hold('entry_finality_unproven');
     if(orders.length || !['closed','no_entry'].includes(r.status)) return hold('not_final');
     return {status:'flat',position:0,protected:0,net:r.net,send:[],query:[]};
   }
