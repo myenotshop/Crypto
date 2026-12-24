@@ -1,0 +1,10 @@
+✔ P3 exclusive after another handle added an account takeover (531.747129ms)
+✔ P3 exclusive after another handle added an account pause (525.744699ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1252.869278
