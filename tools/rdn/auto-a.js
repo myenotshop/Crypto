@@ -35,7 +35,7 @@ function open(file,options={}){
     try{
       if(localPause.size||controls.read(binding.account).blockNew)throw Error('entry_blocked');
       install.run(plan.permit,JSON.stringify(canonical(binding)),JSON.stringify(L.create(plan).plan));
-      db.exec('COMMIT');
+      db.exec('COMMIT');controls.remember(binding.account);
     }catch(e){if(db.isTransaction)db.exec('ROLLBACK');throw e;}
   }
   // Only install from the coordinator, never accept a caller-provided derived state.
