@@ -29,8 +29,8 @@ for(const side of [1,-1])for(const n of [0,20]){
       for(const c of [delayed.firstCut,delayed.secondCut]){c.asOf+=110;c.received+=110;c.version+='-new';}
       delayed.now+=110;
       const a=db.retry(delayed,'A1');assert.equal(a.qty,z.a.qty-n);
-      assert.equal(db.preflight(r.permit,fresh(delayed),a.at+3).decision,'simulate_dispatch');
-      hold(db.preflight(r.permit,fresh(delayed),a.at+4));hold(db.retry(delayed,'A1'));
+      assert.equal(db.preflight(r.permit,fresh(delayed),a.at+3,delayed.log).decision,'simulate_dispatch');
+      hold(db.preflight(r.permit,fresh(delayed),a.at+4,delayed.log));hold(db.retry(delayed,'A1'));
     });
   });
   test('manual, unidentified and conflicting sources cannot be overwritten'+k,()=>{
@@ -59,7 +59,7 @@ for(const side of [1,-1])for(const n of [0,20]){
       c=>c.orders.at(-1).cancel.by='user',c=>c.fills.pop(),c=>c.received+=250,c=>c.exclusive=false])
       one(side,n,(db,z,r)=>{
         const a=db.retry(r,'A1'),c=fresh(r);change(c);
-        hold(db.preflight(r.permit,c,r.now+3));hold(db.preflight(r.permit,fresh(r),r.now+5));
+        hold(db.preflight(r.permit,c,r.now+3,r.log));hold(db.preflight(r.permit,fresh(r),r.now+5,r.log));
         const f=complete(z.x,r,a,1000000);
         assert.equal(db.settleRetry(r.permit,f.events,f.snapshot,f.now).status,'review');
         hold(db.retry(r,'A1'));
@@ -71,7 +71,7 @@ for(const side of [1,-1])for(const n of [0,20]){
       if(!before)assert.equal(db.retry(r,'A1').qty,50-n);
       hold(db.pauseRetry(r.permit));db.close();
       const next=connect(file);
-      hold(next.retry(r,'A1'));hold(next.preflight(r.permit,fresh(r),r.now+3));next.close();
+      hold(next.retry(r,'A1'));hold(next.preflight(r.permit,fresh(r),r.now+3,r.log));next.close();
     }
   });
 }
@@ -87,8 +87,8 @@ test('eight concurrent zero-fill technical retries, single simulated dispatch ac
   const got=await Promise.all(replies);
   assert.equal(got.filter(a=>a.decision==='simulate_retry').length,1);
   assert.equal(got.filter(a=>a.reason==='retry_spent').length,7);
-  const next=connect(file);assert.equal(next.preflight(r.permit,fresh(r),r.now+3).decision,'simulate_dispatch');next.close();
-  const last=connect(file);hold(last.preflight(r.permit,fresh(r),r.now+4));last.close();
+  const next=connect(file);assert.equal(next.preflight(r.permit,fresh(r),r.now+3,r.log).decision,'simulate_dispatch');next.close();
+  const last=connect(file);hold(last.preflight(r.permit,fresh(r),r.now+4,r.log));last.close();
 });
 test('N3 settlement requires preflight and the actual dispatch time, no retroactive receipt',()=>{
   one(1,0,(db,z,r)=>{
@@ -98,7 +98,7 @@ test('N3 settlement requires preflight and the actual dispatch time, no retroact
       return db.settleRetry(r.permit,f.events,f.snapshot,f.now);
     };
     assert.equal(settle(b).reason,'missing_preflight');
-    const sent=db.preflight(r.permit,fresh(r),b.at+3);
+    const sent=db.preflight(r.permit,fresh(r),b.at+3,r.log);
     assert.equal(sent.at,b.at+3);
     assert.equal(settle(b).reason,'no_receipt');
     assert.equal(settle(sent).status,'flat');
