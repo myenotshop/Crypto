@@ -1,0 +1,2309 @@
+{
+ "source": "5e5d18e63a1a85170737c86023b225b5d7251003",
+ "ledger_sha256": "4de5e2967af36299e6a38ce131575c6a31f7d4b0803e9072beebbdd9f7271703",
+ "node": "v22.24.0",
+ "scenarios": {
+  "1а стоп целиком до отправки выхода": [
+   {
+    "event": "early_exit 100",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": ["X:exit:1=100"],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "fill X:protect:1 100",
+    "exchange": [0, 0],
+    "module": [0, 0],
+    "status": "closed",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": ["early_exit_superseded"]
+   },
+   {
+    "event": "sent X:exit:1",
+    "exchange": [0, 0],
+    "module": [0, 0],
+    "status": "unreconciled",
+    "send": [],
+    "query": ["X:entry", "X:protect:1", "X:exit:1"],
+    "review": true,
+    "alarms": ["stale_early_send"]
+   }
+  ],
+  "1б стоп частью до отправки выхода": [
+   {
+    "event": "early_exit 100",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": ["X:exit:1=100"],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "fill X:protect:1 40",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": ["early_exit_superseded"]
+   },
+   {
+    "event": "sent X:exit:1",
+    "exchange": [60, 60],
+    "module": [60, 0],
+    "status": "unreconciled",
+    "send": [],
+    "query": ["X:entry", "X:protect:1", "X:exit:1"],
+    "review": true,
+    "alarms": ["stale_early_send"]
+   }
+  ],
+  "1в новый выход после частичного стопа": [
+   {
+    "event": "early_exit 100",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": ["X:exit:1=100"],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "fill X:protect:1 40",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": ["early_exit_superseded"]
+   },
+   {
+    "event": "early_exit 60",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": ["X:exit:2=60"],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "sent X:exit:2",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": [],
+    "query": ["X:exit:2"],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "fill X:exit:2 60",
+    "exchange": [0, 0],
+    "module": [0, 0],
+    "status": "closed",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": []
+   }
+  ],
+  "2а стоп целиком до ответа, выход снят": [
+   {
+    "event": "early_exit 100",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": ["X:exit:1=100"],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "sent X:exit:1",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": [],
+    "query": ["X:exit:1"],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "fill X:protect:1 100",
+    "exchange": [0, 0],
+    "module": [0, 0],
+    "status": "closed",
+    "send": [],
+    "query": ["X:exit:1"],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:exit:1 canceled filled=0",
+    "exchange": [0, 0],
+    "module": [0, 0],
+    "status": "closed",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": []
+   }
+  ],
+  "2б стоп целиком до ответа, выход отклонён": [
+   {
+    "event": "early_exit 100",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": ["X:exit:1=100"],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "sent X:exit:1",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": [],
+    "query": ["X:exit:1"],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "fill X:protect:1 100",
+    "exchange": [0, 0],
+    "module": [0, 0],
+    "status": "closed",
+    "send": [],
+    "query": ["X:exit:1"],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:exit:1 rejected",
+    "exchange": [0, 0],
+    "module": [0, 0],
+    "status": "closed",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": []
+   }
+  ],
+  "2в стоп 60, выход добрал 40": [
+   {
+    "event": "early_exit 100",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": ["X:exit:1=100"],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "sent X:exit:1",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": [],
+    "query": ["X:exit:1"],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "fill X:protect:1 60",
+    "exchange": [40, 40],
+    "module": [40, 40],
+    "status": "open",
+    "send": [],
+    "query": ["X:exit:1"],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "fill X:exit:1 40",
+    "exchange": [0, 0],
+    "module": [0, 0],
+    "status": "closed",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:exit:1 canceled filled=40",
+    "exchange": [0, 0],
+    "module": [0, 0],
+    "status": "closed",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:protect:1 canceled filled=60",
+    "exchange": [0, 0],
+    "module": [0, 0],
+    "status": "closed",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": []
+   }
+  ],
+  "2г стоп 60, выход отклонён": [
+   {
+    "event": "early_exit 100",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": ["X:exit:1=100"],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "sent X:exit:1",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": [],
+    "query": ["X:exit:1"],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "fill X:protect:1 60",
+    "exchange": [40, 40],
+    "module": [40, 40],
+    "status": "open",
+    "send": [],
+    "query": ["X:exit:1"],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:exit:1 rejected",
+    "exchange": [40, 40],
+    "module": [40, 40],
+    "status": "open",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": ["exit_failed"]
+   }
+  ],
+  "3а старый стоп снят до отправки замены": [
+   {
+    "event": "early_exit 100",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": ["X:exit:1=100"],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "sent X:exit:1",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": [],
+    "query": ["X:exit:1"],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:exit:1 accepted",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "fill X:exit:1 40",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": ["X:protect:2=60"],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:protect:1 canceled filled=0",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": ["X:protect:2=60"],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "sent X:protect:2",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": [],
+    "query": ["X:protect:2"],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:protect:2 accepted",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:exit:1 canceled filled=40",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": ["exit_failed"]
+   }
+  ],
+  "3б снята принятая замена": [
+   {
+    "event": "early_exit 100",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": ["X:exit:1=100"],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "sent X:exit:1",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": [],
+    "query": ["X:exit:1"],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:exit:1 accepted",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "fill X:exit:1 40",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": ["X:protect:2=60"],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "sent X:protect:2",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": [],
+    "query": ["X:protect:2"],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:protect:2 accepted",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:protect:1 canceled filled=0",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:protect:2 canceled filled=0",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": ["X:protect:3=60"],
+    "query": ["X:exit:1"],
+    "review": true,
+    "alarms": ["protection_failed"]
+   },
+   {
+    "event": "time",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": ["X:protect:3=60"],
+    "query": ["X:exit:1"],
+    "review": true,
+    "alarms": ["unprotected"]
+   },
+   {
+    "event": "order X:exit:1 canceled filled=40",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": ["X:protect:3=60", "X:exit:2=60"],
+    "query": [],
+    "review": true,
+    "alarms": ["exit_failed"]
+   },
+   {
+    "event": "sent X:exit:2",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": ["X:protect:3=60"],
+    "query": ["X:exit:2"],
+    "review": true,
+    "alarms": []
+   },
+   {
+    "event": "order X:exit:2 rejected",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": ["X:protect:3=60"],
+    "query": [],
+    "review": true,
+    "alarms": ["exit_failed", "manual_review"]
+   },
+   {
+    "event": "time",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": ["X:protect:3=60"],
+    "query": [],
+    "review": true,
+    "alarms": []
+   }
+  ],
+  "3в то же, остаток выхода unknown": [
+   {
+    "event": "early_exit 100",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": ["X:exit:1=100"],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "sent X:exit:1",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": [],
+    "query": ["X:exit:1"],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:exit:1 accepted",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "fill X:exit:1 40",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": ["X:protect:2=60"],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "sent X:protect:2",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": [],
+    "query": ["X:protect:2"],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:protect:2 accepted",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:protect:1 canceled filled=0",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:protect:2 canceled filled=0",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": ["X:protect:3=60"],
+    "query": ["X:exit:1"],
+    "review": true,
+    "alarms": ["protection_failed"]
+   },
+   {
+    "event": "order X:exit:1 unknown",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "unreconciled",
+    "send": ["X:protect:3=60"],
+    "query": ["X:exit:1"],
+    "review": true,
+    "alarms": ["unknown"]
+   },
+   {
+    "event": "time",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "unreconciled",
+    "send": ["X:protect:3=60"],
+    "query": ["X:exit:1"],
+    "review": true,
+    "alarms": ["unprotected"]
+   },
+   {
+    "event": "order X:exit:1 canceled filled=40",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": ["X:protect:3=60", "X:exit:2=60"],
+    "query": [],
+    "review": true,
+    "alarms": ["exit_failed"]
+   }
+  ],
+  "3г то же, остаток выхода rejected": [
+   {
+    "event": "early_exit 100",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": ["X:exit:1=100"],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "sent X:exit:1",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": [],
+    "query": ["X:exit:1"],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:exit:1 accepted",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "fill X:exit:1 40",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": ["X:protect:2=60"],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "sent X:protect:2",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": [],
+    "query": ["X:protect:2"],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:protect:2 accepted",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:protect:1 canceled filled=0",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:protect:2 canceled filled=0",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": ["X:protect:3=60"],
+    "query": ["X:exit:1"],
+    "review": true,
+    "alarms": ["protection_failed"]
+   },
+   {
+    "event": "order X:exit:1 rejected",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "unreconciled",
+    "send": [],
+    "query": ["X:entry", "X:protect:1", "X:exit:1", "X:protect:2", "X:protect:3"],
+    "review": true,
+    "alarms": ["reject_after_fill"]
+   },
+   {
+    "event": "time",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "unreconciled",
+    "send": [],
+    "query": ["X:entry", "X:protect:1", "X:exit:1", "X:protect:2", "X:protect:3"],
+    "review": true,
+    "alarms": ["unprotected"]
+   }
+  ],
+  "3д замена отклонена, старый стоп снят позже": [
+   {
+    "event": "early_exit 100",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": ["X:exit:1=100"],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "sent X:exit:1",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": [],
+    "query": ["X:exit:1"],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:exit:1 accepted",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "fill X:exit:1 40",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": ["X:protect:2=60"],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "sent X:protect:2",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": [],
+    "query": ["X:protect:2"],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:protect:2 rejected",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": ["protection_failed"]
+   },
+   {
+    "event": "order X:protect:1 canceled filled=0",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": ["X:protect:3=60"],
+    "query": ["X:exit:1"],
+    "review": true,
+    "alarms": []
+   },
+   {
+    "event": "time",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": ["X:protect:3=60"],
+    "query": ["X:exit:1"],
+    "review": true,
+    "alarms": ["unprotected"]
+   },
+   {
+    "event": "order X:exit:1 canceled filled=40",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": ["X:protect:3=60", "X:exit:2=60"],
+    "query": [],
+    "review": true,
+    "alarms": ["exit_failed"]
+   }
+  ],
+  "3е замена без ответа, старый стоп снят": [
+   {
+    "event": "early_exit 100",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": ["X:exit:1=100"],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "sent X:exit:1",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": [],
+    "query": ["X:exit:1"],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:exit:1 accepted",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "fill X:exit:1 40",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": ["X:protect:2=60"],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "sent X:protect:2",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": [],
+    "query": ["X:protect:2"],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:protect:1 canceled filled=0",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": [],
+    "query": ["X:protect:2"],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "time",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": [],
+    "query": ["X:protect:2"],
+    "review": false,
+    "alarms": ["unprotected"]
+   },
+   {
+    "event": "order X:exit:1 canceled filled=40",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": [],
+    "query": ["X:protect:2"],
+    "review": false,
+    "alarms": ["exit_failed"]
+   }
+  ],
+  "3ж стоп жив, остаток выхода отменён": [
+   {
+    "event": "early_exit 100",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": ["X:exit:1=100"],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "sent X:exit:1",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": [],
+    "query": ["X:exit:1"],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:exit:1 accepted",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "fill X:exit:1 40",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": ["X:protect:2=60"],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "sent X:protect:2",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": [],
+    "query": ["X:protect:2"],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:protect:2 accepted",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:protect:1 canceled filled=0",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:exit:1 canceled filled=40",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": ["exit_failed"]
+   },
+   {
+    "event": "early_exit 60",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": ["X:exit:2=60"],
+    "query": [],
+    "review": false,
+    "alarms": []
+   }
+  ],
+  "3з стоп жив, остаток выхода rejected": [
+   {
+    "event": "early_exit 100",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": ["X:exit:1=100"],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "sent X:exit:1",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": [],
+    "query": ["X:exit:1"],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:exit:1 accepted",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "fill X:exit:1 40",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": ["X:protect:2=60"],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "sent X:protect:2",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": [],
+    "query": ["X:protect:2"],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:protect:2 accepted",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:protect:1 canceled filled=0",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:exit:1 rejected",
+    "exchange": [60, 60],
+    "module": [60, 0],
+    "status": "unreconciled",
+    "send": [],
+    "query": ["X:entry", "X:protect:1", "X:exit:1", "X:protect:2"],
+    "review": true,
+    "alarms": ["reject_after_fill"]
+   },
+   {
+    "event": "time",
+    "exchange": [60, 60],
+    "module": [60, 0],
+    "status": "unreconciled",
+    "send": [],
+    "query": ["X:entry", "X:protect:1", "X:exit:1", "X:protect:2"],
+    "review": true,
+    "alarms": ["unprotected"]
+   }
+  ],
+  "3и стоп снят до первого исполнения выхода": [
+   {
+    "event": "early_exit 100",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": ["X:exit:1=100"],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "sent X:exit:1",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": [],
+    "query": ["X:exit:1"],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:exit:1 accepted",
+    "exchange": [100, 100],
+    "module": [100, 100],
+    "status": "open",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:protect:1 canceled filled=0",
+    "exchange": [100, 0],
+    "module": [100, 0],
+    "status": "open",
+    "send": ["X:protect:2=100"],
+    "query": ["X:exit:1"],
+    "review": true,
+    "alarms": ["protection_failed"]
+   },
+   {
+    "event": "time",
+    "exchange": [100, 0],
+    "module": [100, 0],
+    "status": "open",
+    "send": ["X:protect:2=100"],
+    "query": ["X:exit:1"],
+    "review": true,
+    "alarms": ["unprotected"]
+   },
+   {
+    "event": "fill X:exit:1 40",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": ["X:protect:3=60"],
+    "query": ["X:exit:1"],
+    "review": true,
+    "alarms": []
+   },
+   {
+    "event": "order X:exit:1 canceled filled=40",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": ["X:protect:3=60", "X:exit:2=60"],
+    "query": [],
+    "review": true,
+    "alarms": ["exit_failed"]
+   }
+  ],
+  "4а новый стоп принят, выход отменён": [
+   {
+    "event": "order X:protect:2 canceled filled=0",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": ["X:protect:3=60"],
+    "query": ["X:exit:1"],
+    "review": true,
+    "alarms": ["protection_failed"]
+   },
+   {
+    "event": "sent X:protect:3",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": [],
+    "query": ["X:protect:3", "X:exit:1"],
+    "review": true,
+    "alarms": []
+   },
+   {
+    "event": "order X:protect:3 accepted",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:exit:1 canceled filled=40",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": ["X:exit:2=60"],
+    "query": [],
+    "review": false,
+    "alarms": ["exit_failed"]
+   }
+  ],
+  "4б новый стоп принят, выход добирает 20, стоп 40": [
+   {
+    "event": "order X:protect:2 canceled filled=0",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": ["X:protect:3=60"],
+    "query": ["X:exit:1"],
+    "review": true,
+    "alarms": ["protection_failed"]
+   },
+   {
+    "event": "sent X:protect:3",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": [],
+    "query": ["X:protect:3", "X:exit:1"],
+    "review": true,
+    "alarms": []
+   },
+   {
+    "event": "order X:protect:3 accepted",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "fill X:exit:1 20",
+    "exchange": [40, 40],
+    "module": [40, 40],
+    "status": "open",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "fill X:protect:3 40",
+    "exchange": [0, 0],
+    "module": [0, 0],
+    "status": "closed",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:exit:1 canceled filled=60",
+    "exchange": [0, 0],
+    "module": [0, 0],
+    "status": "closed",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": []
+   }
+  ],
+  "4в отклонены новый стоп и аварийный выход": [
+   {
+    "event": "order X:protect:2 canceled filled=0",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": ["X:protect:3=60"],
+    "query": ["X:exit:1"],
+    "review": true,
+    "alarms": ["protection_failed"]
+   },
+   {
+    "event": "sent X:protect:3",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": [],
+    "query": ["X:protect:3", "X:exit:1"],
+    "review": true,
+    "alarms": []
+   },
+   {
+    "event": "order X:protect:3 rejected",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": [],
+    "query": ["X:exit:1"],
+    "review": true,
+    "alarms": ["protection_failed", "manual_review"]
+   },
+   {
+    "event": "time",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": [],
+    "query": ["X:exit:1"],
+    "review": true,
+    "alarms": ["unprotected"]
+   },
+   {
+    "event": "order X:exit:1 canceled filled=40",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": ["X:exit:2=60"],
+    "query": [],
+    "review": true,
+    "alarms": ["exit_failed"]
+   },
+   {
+    "event": "sent X:exit:2",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": [],
+    "query": ["X:exit:2"],
+    "review": true,
+    "alarms": []
+   },
+   {
+    "event": "order X:exit:2 rejected",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": [],
+    "query": ["X:entry"],
+    "review": true,
+    "alarms": ["exit_failed"]
+   },
+   {
+    "event": "time",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": [],
+    "query": ["X:entry"],
+    "review": true,
+    "alarms": []
+   }
+  ],
+  "4г новый стоп без ответа, затем unknown": [
+   {
+    "event": "order X:protect:2 canceled filled=0",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": ["X:protect:3=60"],
+    "query": ["X:exit:1"],
+    "review": true,
+    "alarms": ["protection_failed"]
+   },
+   {
+    "event": "sent X:protect:3",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": [],
+    "query": ["X:protect:3", "X:exit:1"],
+    "review": true,
+    "alarms": []
+   },
+   {
+    "event": "time",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": [],
+    "query": ["X:protect:3", "X:exit:1"],
+    "review": true,
+    "alarms": ["unprotected"]
+   },
+   {
+    "event": "order X:exit:1 canceled filled=40",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": ["X:exit:2=60"],
+    "query": ["X:protect:3"],
+    "review": true,
+    "alarms": ["exit_failed"]
+   },
+   {
+    "event": "order X:protect:3 unknown",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "unreconciled",
+    "send": [],
+    "query": ["X:protect:3"],
+    "review": true,
+    "alarms": ["unknown"]
+   },
+   {
+    "event": "time",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "unreconciled",
+    "send": [],
+    "query": ["X:protect:3"],
+    "review": true,
+    "alarms": []
+   }
+  ],
+  "4д выход unknown ДО снятия стопа": [
+   {
+    "event": "order X:exit:1 unknown",
+    "exchange": [60, 60],
+    "module": [60, 0],
+    "status": "unreconciled",
+    "send": [],
+    "query": ["X:exit:1"],
+    "review": false,
+    "alarms": ["unknown"]
+   },
+   {
+    "event": "order X:protect:2 canceled filled=0",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "unreconciled",
+    "send": ["X:protect:3=60"],
+    "query": ["X:exit:1"],
+    "review": true,
+    "alarms": ["protection_failed"]
+   },
+   {
+    "event": "time",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "unreconciled",
+    "send": ["X:protect:3=60"],
+    "query": ["X:exit:1"],
+    "review": true,
+    "alarms": ["unprotected"]
+   },
+   {
+    "event": "order X:exit:1 accepted",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": ["X:protect:3=60"],
+    "query": ["X:exit:1"],
+    "review": true,
+    "alarms": []
+   }
+  ],
+  "4е неизвестен сам стоп, потом подтверждено снятие": [
+   {
+    "event": "order X:protect:2 unknown",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "unreconciled",
+    "send": [],
+    "query": ["X:protect:2"],
+    "review": false,
+    "alarms": ["unknown"]
+   },
+   {
+    "event": "time",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "unreconciled",
+    "send": [],
+    "query": ["X:protect:2"],
+    "review": false,
+    "alarms": ["unprotected"]
+   },
+   {
+    "event": "order X:protect:2 canceled filled=0",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": ["X:protect:3=60"],
+    "query": ["X:exit:1"],
+    "review": true,
+    "alarms": ["protection_failed"]
+   }
+  ],
+  "4ж выход исполнился, пока новый стоп в пути": [
+   {
+    "event": "order X:protect:2 canceled filled=0",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": ["X:protect:3=60"],
+    "query": ["X:exit:1"],
+    "review": true,
+    "alarms": ["protection_failed"]
+   },
+   {
+    "event": "sent X:protect:3",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": [],
+    "query": ["X:protect:3", "X:exit:1"],
+    "review": true,
+    "alarms": []
+   },
+   {
+    "event": "fill X:exit:1 60",
+    "exchange": [0, 0],
+    "module": [0, 0],
+    "status": "closed",
+    "send": [],
+    "query": ["X:protect:3"],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:protect:3 accepted",
+    "exchange": [0, 0],
+    "module": [0, 0],
+    "status": "closed",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": []
+   }
+  ],
+  "4з новый стоп принят, потом снят": [
+   {
+    "event": "order X:protect:2 canceled filled=0",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": ["X:protect:3=60"],
+    "query": ["X:exit:1"],
+    "review": true,
+    "alarms": ["protection_failed"]
+   },
+   {
+    "event": "sent X:protect:3",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": [],
+    "query": ["X:protect:3", "X:exit:1"],
+    "review": true,
+    "alarms": []
+   },
+   {
+    "event": "order X:protect:3 accepted",
+    "exchange": [60, 60],
+    "module": [60, 60],
+    "status": "open",
+    "send": [],
+    "query": [],
+    "review": false,
+    "alarms": []
+   },
+   {
+    "event": "order X:protect:3 canceled filled=0",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": [],
+    "query": ["X:exit:1"],
+    "review": true,
+    "alarms": ["protection_failed", "manual_review"]
+   },
+   {
+    "event": "time",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": [],
+    "query": ["X:exit:1"],
+    "review": true,
+    "alarms": ["unprotected"]
+   }
+  ],
+  "4и выход добрал 20, новый стоп отклонён": [
+   {
+    "event": "order X:protect:2 canceled filled=0",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": ["X:protect:3=60"],
+    "query": ["X:exit:1"],
+    "review": true,
+    "alarms": ["protection_failed"]
+   },
+   {
+    "event": "sent X:protect:3",
+    "exchange": [60, 0],
+    "module": [60, 0],
+    "status": "open",
+    "send": [],
+    "query": ["X:protect:3", "X:exit:1"],
+    "review": true,
+    "alarms": []
+   },
+   {
+    "event": "fill X:exit:1 20",
+    "exchange": [40, 0],
+    "module": [40, 0],
+    "status": "open",
+    "send": [],
+    "query": ["X:protect:3", "X:exit:1"],
+    "review": true,
+    "alarms": []
+   },
+   {
+    "event": "order X:protect:3 rejected",
+    "exchange": [40, 0],
+    "module": [40, 0],
+    "status": "open",
+    "send": [],
+    "query": ["X:exit:1"],
+    "review": true,
+    "alarms": ["protection_failed", "manual_review"]
+   },
+   {
+    "event": "time",
+    "exchange": [40, 0],
+    "module": [40, 0],
+    "status": "open",
+    "send": [],
+    "query": ["X:exit:1"],
+    "review": true,
+    "alarms": ["unprotected"]
+   }
+  ]
+ },
+ "orders": {
+  "сразу после двух сообщений": {
+   "equal": true,
+   "выход, потом стоп": [
+    {
+     "event": "order X:exit:1 unknown",
+     "exchange": [60, 60],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": [],
+     "query": ["X:exit:1"],
+     "review": false,
+     "alarms": ["unknown"]
+    },
+    {
+     "event": "order X:protect:2 canceled filled=0",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": ["X:protect:3=60"],
+     "query": ["X:exit:1"],
+     "review": true,
+     "alarms": ["protection_failed"]
+    }
+   ],
+   "стоп, потом выход": [
+    {
+     "event": "order X:protect:2 canceled filled=0",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "open",
+     "send": ["X:protect:3=60"],
+     "query": ["X:exit:1"],
+     "review": true,
+     "alarms": ["protection_failed"]
+    },
+    {
+     "event": "order X:exit:1 unknown",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": ["X:protect:3=60"],
+     "query": ["X:exit:1"],
+     "review": true,
+     "alarms": ["unknown"]
+    }
+   ]
+  },
+  "стоп принят, выход сверен": {
+   "equal": true,
+   "выход, потом стоп": [
+    {
+     "event": "order X:exit:1 unknown",
+     "exchange": [60, 60],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": [],
+     "query": ["X:exit:1"],
+     "review": false,
+     "alarms": ["unknown"]
+    },
+    {
+     "event": "order X:protect:2 canceled filled=0",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": ["X:protect:3=60"],
+     "query": ["X:exit:1"],
+     "review": true,
+     "alarms": ["protection_failed"]
+    },
+    {
+     "event": "sent X:protect:3",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": [],
+     "query": ["X:exit:1", "X:protect:3"],
+     "review": true,
+     "alarms": []
+    },
+    {
+     "event": "order X:protect:3 accepted",
+     "exchange": [60, 60],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": [],
+     "query": ["X:exit:1", "X:protect:3"],
+     "review": true,
+     "alarms": []
+    },
+    {
+     "event": "order X:exit:1 accepted",
+     "exchange": [60, 60],
+     "module": [60, 60],
+     "status": "open",
+     "send": [],
+     "query": [],
+     "review": false,
+     "alarms": []
+    }
+   ],
+   "стоп, потом выход": [
+    {
+     "event": "order X:protect:2 canceled filled=0",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "open",
+     "send": ["X:protect:3=60"],
+     "query": ["X:exit:1"],
+     "review": true,
+     "alarms": ["protection_failed"]
+    },
+    {
+     "event": "order X:exit:1 unknown",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": ["X:protect:3=60"],
+     "query": ["X:exit:1"],
+     "review": true,
+     "alarms": ["unknown"]
+    },
+    {
+     "event": "sent X:protect:3",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": [],
+     "query": ["X:exit:1", "X:protect:3"],
+     "review": true,
+     "alarms": []
+    },
+    {
+     "event": "order X:protect:3 accepted",
+     "exchange": [60, 60],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": [],
+     "query": ["X:exit:1", "X:protect:3"],
+     "review": true,
+     "alarms": []
+    },
+    {
+     "event": "order X:exit:1 accepted",
+     "exchange": [60, 60],
+     "module": [60, 60],
+     "status": "open",
+     "send": [],
+     "query": [],
+     "review": false,
+     "alarms": []
+    }
+   ]
+  },
+  "стоп отклонён, выход ещё неизвестен": {
+   "equal": true,
+   "выход, потом стоп": [
+    {
+     "event": "order X:exit:1 unknown",
+     "exchange": [60, 60],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": [],
+     "query": ["X:exit:1"],
+     "review": false,
+     "alarms": ["unknown"]
+    },
+    {
+     "event": "order X:protect:2 canceled filled=0",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": ["X:protect:3=60"],
+     "query": ["X:exit:1"],
+     "review": true,
+     "alarms": ["protection_failed"]
+    },
+    {
+     "event": "sent X:protect:3",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": [],
+     "query": ["X:exit:1", "X:protect:3"],
+     "review": true,
+     "alarms": []
+    },
+    {
+     "event": "order X:protect:3 rejected",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": [],
+     "query": ["X:exit:1"],
+     "review": true,
+     "alarms": ["protection_failed", "manual_review"]
+    },
+    {
+     "event": "time",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": [],
+     "query": ["X:exit:1"],
+     "review": true,
+     "alarms": ["unprotected"]
+    }
+   ],
+   "стоп, потом выход": [
+    {
+     "event": "order X:protect:2 canceled filled=0",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "open",
+     "send": ["X:protect:3=60"],
+     "query": ["X:exit:1"],
+     "review": true,
+     "alarms": ["protection_failed"]
+    },
+    {
+     "event": "order X:exit:1 unknown",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": ["X:protect:3=60"],
+     "query": ["X:exit:1"],
+     "review": true,
+     "alarms": ["unknown"]
+    },
+    {
+     "event": "sent X:protect:3",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": [],
+     "query": ["X:exit:1", "X:protect:3"],
+     "review": true,
+     "alarms": []
+    },
+    {
+     "event": "order X:protect:3 rejected",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": [],
+     "query": ["X:exit:1"],
+     "review": true,
+     "alarms": ["protection_failed", "manual_review"]
+    },
+    {
+     "event": "time",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": [],
+     "query": ["X:exit:1"],
+     "review": true,
+     "alarms": ["unprotected"]
+    }
+   ]
+  },
+  "стоп тоже unknown": {
+   "equal": true,
+   "выход, потом стоп": [
+    {
+     "event": "order X:exit:1 unknown",
+     "exchange": [60, 60],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": [],
+     "query": ["X:exit:1"],
+     "review": false,
+     "alarms": ["unknown"]
+    },
+    {
+     "event": "order X:protect:2 canceled filled=0",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": ["X:protect:3=60"],
+     "query": ["X:exit:1"],
+     "review": true,
+     "alarms": ["protection_failed"]
+    },
+    {
+     "event": "sent X:protect:3",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": [],
+     "query": ["X:exit:1", "X:protect:3"],
+     "review": true,
+     "alarms": []
+    },
+    {
+     "event": "order X:protect:3 unknown",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": [],
+     "query": ["X:exit:1", "X:protect:3"],
+     "review": true,
+     "alarms": ["unknown"]
+    },
+    {
+     "event": "time",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": [],
+     "query": ["X:exit:1", "X:protect:3"],
+     "review": true,
+     "alarms": ["unprotected"]
+    }
+   ],
+   "стоп, потом выход": [
+    {
+     "event": "order X:protect:2 canceled filled=0",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "open",
+     "send": ["X:protect:3=60"],
+     "query": ["X:exit:1"],
+     "review": true,
+     "alarms": ["protection_failed"]
+    },
+    {
+     "event": "order X:exit:1 unknown",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": ["X:protect:3=60"],
+     "query": ["X:exit:1"],
+     "review": true,
+     "alarms": ["unknown"]
+    },
+    {
+     "event": "sent X:protect:3",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": [],
+     "query": ["X:exit:1", "X:protect:3"],
+     "review": true,
+     "alarms": []
+    },
+    {
+     "event": "order X:protect:3 unknown",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": [],
+     "query": ["X:exit:1", "X:protect:3"],
+     "review": true,
+     "alarms": ["unknown"]
+    },
+    {
+     "event": "time",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": [],
+     "query": ["X:exit:1", "X:protect:3"],
+     "review": true,
+     "alarms": ["unprotected"]
+    }
+   ]
+  },
+  "выход успел добрать 20 до отправки стопа": {
+   "equal": true,
+   "выход, потом стоп": [
+    {
+     "event": "order X:exit:1 unknown",
+     "exchange": [60, 60],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": [],
+     "query": ["X:exit:1"],
+     "review": false,
+     "alarms": ["unknown"]
+    },
+    {
+     "event": "order X:protect:2 canceled filled=0",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": ["X:protect:3=60"],
+     "query": ["X:exit:1"],
+     "review": true,
+     "alarms": ["protection_failed"]
+    },
+    {
+     "event": "fill X:exit:1 20",
+     "exchange": [40, 0],
+     "module": [40, 0],
+     "status": "unreconciled",
+     "send": ["X:protect:4=40"],
+     "query": ["X:exit:1"],
+     "review": true,
+     "alarms": []
+    }
+   ],
+   "стоп, потом выход": [
+    {
+     "event": "order X:protect:2 canceled filled=0",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "open",
+     "send": ["X:protect:3=60"],
+     "query": ["X:exit:1"],
+     "review": true,
+     "alarms": ["protection_failed"]
+    },
+    {
+     "event": "order X:exit:1 unknown",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": ["X:protect:3=60"],
+     "query": ["X:exit:1"],
+     "review": true,
+     "alarms": ["unknown"]
+    },
+    {
+     "event": "fill X:exit:1 20",
+     "exchange": [40, 0],
+     "module": [40, 0],
+     "status": "unreconciled",
+     "send": ["X:protect:4=40"],
+     "query": ["X:exit:1"],
+     "review": true,
+     "alarms": []
+    }
+   ]
+  },
+  "выход успел добрать 20 после отправки стопа": {
+   "equal": true,
+   "выход, потом стоп": [
+    {
+     "event": "order X:exit:1 unknown",
+     "exchange": [60, 60],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": [],
+     "query": ["X:exit:1"],
+     "review": false,
+     "alarms": ["unknown"]
+    },
+    {
+     "event": "order X:protect:2 canceled filled=0",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": ["X:protect:3=60"],
+     "query": ["X:exit:1"],
+     "review": true,
+     "alarms": ["protection_failed"]
+    },
+    {
+     "event": "sent X:protect:3",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": [],
+     "query": ["X:exit:1", "X:protect:3"],
+     "review": true,
+     "alarms": []
+    },
+    {
+     "event": "fill X:exit:1 20",
+     "exchange": [40, 0],
+     "module": [40, 0],
+     "status": "unreconciled",
+     "send": [],
+     "query": ["X:exit:1", "X:protect:3"],
+     "review": true,
+     "alarms": []
+    },
+    {
+     "event": "order X:protect:3 accepted",
+     "exchange": [40, 40],
+     "module": [40, 0],
+     "status": "unreconciled",
+     "send": [],
+     "query": ["X:exit:1", "X:protect:3"],
+     "review": true,
+     "alarms": []
+    },
+    {
+     "event": "order X:exit:1 accepted",
+     "exchange": [40, 40],
+     "module": [40, 40],
+     "status": "open",
+     "send": [],
+     "query": [],
+     "review": false,
+     "alarms": []
+    }
+   ],
+   "стоп, потом выход": [
+    {
+     "event": "order X:protect:2 canceled filled=0",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "open",
+     "send": ["X:protect:3=60"],
+     "query": ["X:exit:1"],
+     "review": true,
+     "alarms": ["protection_failed"]
+    },
+    {
+     "event": "order X:exit:1 unknown",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": ["X:protect:3=60"],
+     "query": ["X:exit:1"],
+     "review": true,
+     "alarms": ["unknown"]
+    },
+    {
+     "event": "sent X:protect:3",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": [],
+     "query": ["X:exit:1", "X:protect:3"],
+     "review": true,
+     "alarms": []
+    },
+    {
+     "event": "fill X:exit:1 20",
+     "exchange": [40, 0],
+     "module": [40, 0],
+     "status": "unreconciled",
+     "send": [],
+     "query": ["X:exit:1", "X:protect:3"],
+     "review": true,
+     "alarms": []
+    },
+    {
+     "event": "order X:protect:3 accepted",
+     "exchange": [40, 40],
+     "module": [40, 0],
+     "status": "unreconciled",
+     "send": [],
+     "query": ["X:exit:1", "X:protect:3"],
+     "review": true,
+     "alarms": []
+    },
+    {
+     "event": "order X:exit:1 accepted",
+     "exchange": [40, 40],
+     "module": [40, 40],
+     "status": "open",
+     "send": [],
+     "query": [],
+     "review": false,
+     "alarms": []
+    }
+   ]
+  },
+  "выход исполнился целиком, стоп ещё в пути": {
+   "equal": true,
+   "выход, потом стоп": [
+    {
+     "event": "order X:exit:1 unknown",
+     "exchange": [60, 60],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": [],
+     "query": ["X:exit:1"],
+     "review": false,
+     "alarms": ["unknown"]
+    },
+    {
+     "event": "order X:protect:2 canceled filled=0",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": ["X:protect:3=60"],
+     "query": ["X:exit:1"],
+     "review": true,
+     "alarms": ["protection_failed"]
+    },
+    {
+     "event": "sent X:protect:3",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": [],
+     "query": ["X:exit:1", "X:protect:3"],
+     "review": true,
+     "alarms": []
+    },
+    {
+     "event": "fill X:exit:1 60",
+     "exchange": [0, 0],
+     "module": [0, 0],
+     "status": "closed",
+     "send": [],
+     "query": ["X:protect:3"],
+     "review": false,
+     "alarms": []
+    },
+    {
+     "event": "order X:protect:3 canceled filled=0",
+     "exchange": [0, 0],
+     "module": [0, 0],
+     "status": "closed",
+     "send": [],
+     "query": [],
+     "review": false,
+     "alarms": []
+    }
+   ],
+   "стоп, потом выход": [
+    {
+     "event": "order X:protect:2 canceled filled=0",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "open",
+     "send": ["X:protect:3=60"],
+     "query": ["X:exit:1"],
+     "review": true,
+     "alarms": ["protection_failed"]
+    },
+    {
+     "event": "order X:exit:1 unknown",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": ["X:protect:3=60"],
+     "query": ["X:exit:1"],
+     "review": true,
+     "alarms": ["unknown"]
+    },
+    {
+     "event": "sent X:protect:3",
+     "exchange": [60, 0],
+     "module": [60, 0],
+     "status": "unreconciled",
+     "send": [],
+     "query": ["X:exit:1", "X:protect:3"],
+     "review": true,
+     "alarms": []
+    },
+    {
+     "event": "fill X:exit:1 60",
+     "exchange": [0, 0],
+     "module": [0, 0],
+     "status": "closed",
+     "send": [],
+     "query": ["X:protect:3"],
+     "review": false,
+     "alarms": []
+    },
+    {
+     "event": "order X:protect:3 canceled filled=0",
+     "exchange": [0, 0],
+     "module": [0, 0],
+     "status": "closed",
+     "send": [],
+     "query": [],
+     "review": false,
+     "alarms": []
+    }
+   ]
+  }
+ },
+ "broken": []
+}
