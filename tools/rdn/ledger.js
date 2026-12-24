@@ -216,7 +216,11 @@ function decide(s) {
       o.status='canceled'; o.total=0; o.superseded=true;
     }
   }
-  if (s.failed && open>covered(s) && !s.conflict && !uncertain(s) && !missing(s) &&
+  // In this simulation only, confirmed loss plus an unknown REDUCE-ONLY
+  // exit may propose one stop on the last known upper bound. Never do this
+  // for an unknown entry or ambiguous stop. No size is certified until reconciled.
+  const unknownOther=s.orders.some(o=>o.status==='unknown' && !final(o) && o.kind!=='exit');
+  if (s.failed && open>covered(s) && !s.conflict && !unknownOther && !missing(s) &&
       lastStop && final(lastStop) && (!lastStop.repair || lastStop.superseded)) {
     command(s,'protect',open);
     last(s,'protect').repair=true;
@@ -325,7 +329,9 @@ function pending(s) {
     const stale = o === entry ? cancel : exposure(s) === 0 ||
       o.kind === 'protect' && ((s.failed && !o.repair) || o !== last(s, 'protect')) ||
       o.kind !== 'entry' && c.qty > exposure(s);
-    if (o.status === 'new' && !stale) send.push({ ...c });
+    if (o.status === 'new' && !stale && (!uncertain(s) ||
+        (o.repair && !s.orders.some(x=>x.status==='unknown' && !final(x) && x.kind!=='exit'))))
+      send.push({ ...c });
   }
   const gap = exposure(s)>covered(s);
   if (gap && (s.failed || s.stuck || (!send.length && !query.size))) {
