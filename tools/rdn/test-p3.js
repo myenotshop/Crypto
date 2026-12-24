@@ -129,3 +129,17 @@ test('P3 exclusive DB lock before membership read inhibits a known account acros
   assert.equal(g.restart().controlState(acc).pending,'takeover');
   hold(g.db.claim(g.x.request));
 });
+for(const mode of ['takeover','pause'])test('P3 exclusive after another handle added an account '+mode,t=>{
+  const g=fixture(t),peer=connect(g.file),lock=new DatabaseSync(g.file);
+  const y=registered(g.db,{account:'added-later',permit:'later'});
+  lock.exec('BEGIN EXCLUSIVE');
+  const res=peer.control('added-later',mode);
+  lock.exec('ROLLBACK');lock.close();peer.close();
+  assert.equal(res.saved,false);
+  assert.equal(res.inhibitRecorded,true);
+  const db=g.restart(),s=db.controlState('added-later');
+  assert.equal(s.pending,mode);
+  assert.ok(s.blockNew);
+  assert.equal(db.claim(y.request).decision,mode==='pause'?'simulate_once':'hold');
+  assert.equal(db.controlState(acc).mode,'active');
+});
