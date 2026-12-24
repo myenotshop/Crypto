@@ -1,0 +1,76 @@
+{
+  "kind": "Same windows as R4. Synthetic stop loss and takeover. Reservation does not imply a fill.",
+  "all": {
+    "paired": 2972,
+    "originalWouldReserve": 2972,
+    "pausedReservations": 0,
+    "blockedAfterRead": 2972,
+    "adverseIfStillOpen": [
+      {
+        "minutes": 5,
+        "count1pct": 15,
+        "count2pct": 2
+      },
+      {
+        "minutes": 15,
+        "count1pct": 67,
+        "count2pct": 11
+      },
+      {
+        "minutes": 30,
+        "count1pct": 148,
+        "count2pct": 23
+      }
+    ]
+  },
+  "symbols": [
+    {
+      "sym": "BTC",
+      "paired": 1486,
+      "originalWouldReserve": 1486,
+      "pausedReservations": 0,
+      "blockedAfterRead": 1486,
+      "adverseIfStillOpen": [
+        {
+          "minutes": 5,
+          "count1pct": 4,
+          "count2pct": 2
+        },
+        {
+          "minutes": 15,
+          "count1pct": 22,
+          "count2pct": 5
+        },
+        {
+          "minutes": 30,
+          "count1pct": 44,
+          "count2pct": 6
+        }
+      ]
+    },
+    {
+      "sym": "ETH",
+      "paired": 1486,
+      "originalWouldReserve": 1486,
+      "pausedReservations": 0,
+      "blockedAfterRead": 1486,
+      "adverseIfStillOpen": [
+        {
+          "minutes": 5,
+          "count1pct": 11,
+          "count2pct": 0
+        },
+        {
+          "minutes": 15,
+          "count1pct": 45,
+          "count2pct": 6
+        },
+        {
+          "minutes": 30,
+          "count1pct": 104,
+          "count2pct": 17
+        }
+      ]
+    }
+  ]
+}
