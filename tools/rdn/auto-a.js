@@ -140,7 +140,7 @@ function open(file,options={}){
         !outbox.api.alertStatus(permit)&&integer(now)&&now>a.at&&now<=a.until&&
         log===original.log&&Array.isArray(packets)&&packets.length===3&&
         packets.every(p=>p?.instrumentWide===true&&p.exclusive===true&&p.foreignActivity===false&&p.asOf>a.at&&p.received<=now&&p.version!==a.initialVersion&&
-          p.version!==a.version&&p.manual===false&&p.cancelRequests?.length===0&&Array.isArray(p.cancelRequests)&&
+          p.version!==a.version&&Array.isArray(p.conditional)&&p.conditional.length===0&&p.manual===false&&p.cancelRequests?.length===0&&Array.isArray(p.cancelRequests)&&
           same(p.data,original.packets.find(c=>c.kind===p.kind)?.data))&&
         evaluate(L.restore(log,JSON.parse(row.plan)),original.scope,packets,now,'A').decision==='simulate_once';
       consume.run(permit,ok?String(now):'review');
@@ -168,6 +168,8 @@ function open(file,options={}){
       if(controls.manual(row)||localPause.has(permit)||outbox.api.alertStatus(permit)?.reason==='review_required')return review('review_required');
       const a=JSON.parse(row.reservation),plan=JSON.parse(row.plan);
       if(a.firstRequired&&!a.dispatched)return review('first_not_dispatched');
+      if((a.firstRequired||remote?.conditional!==undefined)&&
+         (!Array.isArray(remote?.conditional)||remote.conditional.length))return review('conditional_orders_unknown_or_live');
       const old=JSON.parse(row.evidence);
       if(!same(canonical(remote),canonical(a))||!integer(now)||!integer(remote.asOf)||
           remote.asOf>now||now-remote.asOf>current.maxAge||!word(remote.version)||
