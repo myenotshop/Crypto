@@ -55,3 +55,26 @@ for(const side of [1,-1]){
     assert.equal(review({...snap,position:0,fills:[trade,half,second],openOrders:[]},closed).status,'flat');
   });
 }
+test('same trade via multiple transports, different trades with equal price and quantity',()=>{
+  const plan={permit:'Y',side:1,qty:100,entry:100,stop:90,feePpm:0,protectMs:100,priceScale:1,qtyScale:1};
+  let s=L.create(plan);
+  function apply(e){s=L.step(s,{t:s.t+1,...e}).state;}
+  apply({id:'c',type:'confirmed'});
+  apply({id:'in',type:'fill',order:'Y:entry',qty:100,price:100});
+  const f={type:'fill',order:'Y:protect:1',qty:50,price:90,tradeId:'trade7'};
+  apply({...f,id:'ws-7'});
+  s=L.restore(L.dump(s),plan);
+  apply({...f,id:'rest-7'});
+  assert.equal(L.report(s).position,50);
+  apply({...f,id:'rest-8',tradeId:'trade8'});
+  assert.equal(L.report(s).status,'closed');
+});
+test('fill after rejection means unknown position',()=>{
+  const plan={permit:'Y',side:1,qty:100,entry:100,stop:90,feePpm:0,protectMs:100,priceScale:1,qtyScale:1};
+  let s=L.create(plan);
+  for (const e of [{type:'confirmed'},{type:'order',order:'Y:entry',status:'rejected'},
+    {type:'fill',order:'Y:entry',qty:100,price:100}])
+    s=L.step(s,{...e,id:String(s.t+1),t:s.t+1}).state;
+  assert.equal(L.report(s).position,null);
+  assert.equal(L.report(s).status,'unreconciled');
+});
