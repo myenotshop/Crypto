@@ -57,12 +57,19 @@ function attach(db,outbox){
     catch{return unavailable('state_unavailable');}
   }
   function control(account,mode){
+    const first=saveOnce(account,mode,0);
+    if(first.saved||!first.inhibitRecorded||first.reason!=='control_not_saved')return first;
+    // The independent inhibit already applies. Retry ONLY the control write,
+    // never a market action. Re-read stronger state in the new transaction.
+    return {...saveOnce(account,mode,150),retriedControl:true};
+  }
+  function saveOnce(account,mode,wait){
     const fail=reason=>({...unavailable(reason),saved:false});
     if(!valid(account)||!['pause','takeover'].includes(mode))return fail('invalid_request');
     let known=false;
     // Do not leave controls waiting behind the normal 5s writer timeout.
     // This is a synchronous, non-reentrant coordinator.
-    db.exec('PRAGMA busy_timeout=0');
+    db.exec('PRAGMA busy_timeout='+wait);
     try{
       if(!members.get(account))return fail('unknown_account');
       known=true;
