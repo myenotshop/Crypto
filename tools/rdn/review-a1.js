@@ -31,7 +31,7 @@ for(const f of items){
   }
   const binding={account,instrument,incident,permit};
   const cuts=snaps.map(p=>({...binding,version:'v'+p.asOf,asOf:p.asOf,received:p.received,
-    cancelRequests:[],live:p.orders.filter(o=>o.status==='accepted'),complete:true,exclusive:!p.foreign,
+    manual:false,cancelRequests:[],live:p.orders.filter(o=>o.status==='accepted'),complete:true,exclusive:!p.foreign,
     foreignActivity:p.foreign,instrumentWide:true,frozen:true,reduceOnlySupported:true,outboundPending:0,
     position:p.position,fills:p.fills.map(o=>({...binding,...o})),
     orders:p.orders.map(o=>({...binding,...o,price:o.kind==='entry'?plan.entry:o.kind==='protect'?plan.stop:null,
