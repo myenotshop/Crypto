@@ -1,0 +1,137 @@
+{
+ "ledger_commit": "7e4cd47",
+ "ledger_blob": "e6e3bdf77ffcc7b92d971122b750a3935667a451",
+ "date": "2026-12-24",
+ "node": "v22.24.0",
+ "runs_per_mode": 1500,
+ "steps_per_mode": 598500,
+ "seed": "i*7919 + mode, i = 1..1500",
+ "note": "Получено исходной версией стенда. Опубликованный sim.js совпал с ней на первых 60 seed каждого режима; 1500 прогонов им не повторялись.",
+ "always_zero": [
+  "duplicates",
+  "flip",
+  "conflict"
+ ],
+ "modes": [
+  {
+   "mode": 0,
+   "name": "перестановки и повторы",
+   "wrongByCommand": 32076,
+   "wrongByModule": 10928,
+   "falseProtected": 0,
+   "falseProtectedQuiet": 0,
+   "wrongPosition": 0,
+   "wrongPositionQuiet": 0,
+   "bare": 0,
+   "bareQuiet": 0,
+   "restarts": 0
+  },
+  {
+   "mode": 1,
+   "name": "+ перезапуски",
+   "wrongByCommand": 35989,
+   "wrongByModule": 9939,
+   "falseProtected": 0,
+   "falseProtectedQuiet": 0,
+   "wrongPosition": 0,
+   "wrongPositionQuiet": 0,
+   "bare": 0,
+   "bareQuiet": 0,
+   "restarts": 11104
+  },
+  {
+   "mode": 2,
+   "name": "+ потеря запросов",
+   "wrongByCommand": 59379,
+   "wrongByModule": 7281,
+   "falseProtected": 0,
+   "falseProtectedQuiet": 0,
+   "wrongPosition": 0,
+   "wrongPositionQuiet": 0,
+   "bare": 0,
+   "bareQuiet": 0,
+   "restarts": 10979
+  },
+  {
+   "mode": 3,
+   "name": "+ отказ и снятие стопа",
+   "wrongByCommand": 101352,
+   "wrongByModule": 6795,
+   "falseProtected": 0,
+   "falseProtectedQuiet": 0,
+   "wrongPosition": 0,
+   "wrongPositionQuiet": 0,
+   "bare": 0,
+   "bareQuiet": 0,
+   "restarts": 11274
+  },
+  {
+   "mode": 4,
+   "name": "потеря 10% сообщений, перезапуски",
+   "wrongByCommand": 82213,
+   "wrongByModule": 52542,
+   "falseProtected": 175,
+   "falseProtectedQuiet": 126,
+   "wrongPosition": 187,
+   "wrongPositionQuiet": 125,
+   "bare": 2,
+   "bareQuiet": 2,
+   "restarts": 11088
+  },
+  {
+   "mode": 5,
+   "name": "потеря 10%, перезапуски, снятие стопа",
+   "wrongByCommand": 92742,
+   "wrongByModule": 47919,
+   "falseProtected": 147,
+   "falseProtectedQuiet": 106,
+   "wrongPosition": 155,
+   "wrongPositionQuiet": 88,
+   "bare": 22,
+   "bareQuiet": 18,
+   "restarts": 11149
+  },
+  {
+   "mode": 6,
+   "name": "режим 5 + потеря запросов + полная сверка",
+   "wrongByCommand": 77121,
+   "wrongByModule": 7322,
+   "falseProtected": 0,
+   "falseProtectedQuiet": 0,
+   "wrongPosition": 0,
+   "wrongPositionQuiet": 0,
+   "bare": 0,
+   "bareQuiet": 0,
+   "restarts": 11008
+  }
+ ],
+ "mutants": [
+  {
+   "change": "поздний accepted старого стопа вытесняет новый",
+   "mode": 3,
+   "runs": 600,
+   "caught_at_end": false
+  },
+  {
+   "change": "снятие действующего стопа не сбрасывает защиту",
+   "mode": 3,
+   "runs": 600,
+   "caught_at_end": true,
+   "falseProtected": 37
+  },
+  {
+   "change": "повтор события узнаётся вместе с временем получения",
+   "mode": 3,
+   "runs": 600,
+   "caught_at_end": true,
+   "falseProtected": 16
+  },
+  {
+   "change": "pending не спрашивает об отправленных заявках без ответа",
+   "mode": 3,
+   "runs": 600,
+   "caught_at_end": null,
+   "note": "прервано на 58 с, причина не разбиралась"
+  }
+ ]
+}
