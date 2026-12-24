@@ -144,22 +144,24 @@ test('снятая при нулевом остатке защита не счи
 
 test('отказ защиты: тревога, позиция открыта до подтверждённого исполнения выхода', () => {
   const a = run([confirmed, fill('f1', E, 40, 100), order('r', S1, 'rejected')]);
-  assert.deepEqual(brief(a.log), [[E, 100], [S1, 40], ['P1:cancel', undefined], [X1, 40]]);
+  assert.deepEqual(brief(a.log), [[E, 100], [S1, 40], ['P1:cancel', undefined], [S2, 40], [X1, 40]]);
   assert.deepEqual(codes(a.rep), ['protection_failed']);
   const b = feed(a.state, [order('x', X1, 'accepted'), order('e', E, 'canceled', 40), ev('time', '1')]);
   assert.deepEqual([b.rep.status, b.rep.position, b.rep.net, b.log.length], ['open', 40, null, 0]);
   const c = feed(b.state, [fill('f2', X1, 15, 97)]);
-  assert.deepEqual([c.rep.status, c.rep.position, c.log.length], ['open', 25, 0]);
+  assert.deepEqual([c.rep.status, c.rep.position, c.log.length], ['open', 25, 1]);
+  assert.deepEqual(brief(c.log), [['P1:protect:3',25]]);
   const d = feed(c.state, [fill('f3', X1, 25, 96)]);
   assert.deepEqual([d.rep.status, d.rep.gross, d.rep.net], ['closed', -145, -152.855]);
   // Поздний вход во время выхода: добавляется только недостающий объём.
-  assert.deepEqual(brief(feed(a.state, [fill('f4', E, 10, 100)]).log), [['P1:exit:2', 10]]);
+  assert.deepEqual(brief(feed(a.state, [fill('f4', E, 10, 100)]).log), [['P1:protect:3',50],['P1:exit:2', 10]]);
 });
 
 test('отказ выхода: остаётся открытой, без повторов вслепую', () => {
   const r = run([confirmed, fill('f1', E, 100, 100), order('r', S1, 'rejected'), order('x', X1, 'rejected'), ev('time', '1')]);
-  assert.deepEqual([r.rep.status, r.rep.position, r.rep.net, r.log.length], ['open', 100, null, 3]);
-  assert.deepEqual(codes(r.rep), ['protection_failed', 'exit_failed']);
+  assert.deepEqual([r.rep.status, r.rep.position, r.rep.net, r.log.length], ['open', 100, null, 4]);
+  assert.deepEqual(brief(r.log).slice(-2),[[S2,100],[X1,100]]);
+  assert.deepEqual(codes(r.rep), ['protection_failed', 'exit_failed', 'manual_review']);
 });
 
 test('отказ новой защиты не снимает старую, отмена действующей это тревога', () => {
@@ -240,7 +242,7 @@ test('случайные потоки: повторы, перестановки,
       else if (top && top.status === 'new') put(order('a' + top.id, top.id, rnd(9) ? 'accepted' : 'rejected'));
       else if (top && top.status === 'accepted' && position && !rnd(3)) {
         const rest = top.qty - top.fills.reduce((a, [q]) => a + q, 0), q = 1 + rnd(Math.min(rest, position));
-        put(pay(top.id, q, p.stop - p.side * rnd(3), -1));
+        if (rest>0) put(pay(top.id, q, p.stop - p.side * rnd(3), -1));
       }
       if (sent.length && !rnd(3)) put(sent[rnd(sent.length)]);
       if (!rnd(4)) state = L.restore(L.dump(state), p);
