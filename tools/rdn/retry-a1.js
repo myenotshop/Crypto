@@ -51,7 +51,10 @@ function decide(row,r,policy){
     if(e.type==='time')continue;
     if(e.order!==a.id||!['order','fill'].includes(e.type))return hold('foreign_event');
     if(e.type==='fill')continue; // late receipt must still match the final filled quantity
-    if(terminal&&(e.status!==terminal.status||e.filled!==terminal.filled))return hold('conflict');
+    // An initial cancellation without the final size may be completed later.
+    // A known total can never be changed or downgraded to an unknown one.
+    if(terminal&&(e.status!==terminal.status||
+       (terminal.filled!==undefined&&e.filled!==terminal.filled)))return hold('conflict');
     if(e.status==='accepted')accepted=true;
     if(['rejected','canceled'].includes(e.status))terminal=e;
   }
@@ -82,13 +85,33 @@ function decide(row,r,policy){
 }
 function attach(db){
   db.exec(`CREATE TABLE IF NOT EXISTS retry_a1(
-    permit TEXT PRIMARY KEY, record TEXT NOT NULL)`);
+    permit TEXT PRIMARY KEY, record TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS retry_watermark(
+      permit TEXT PRIMARY KEY, t INTEGER NOT NULL, log TEXT NOT NULL, frozen INTEGER NOT NULL)`);
   const get=db.prepare('SELECT p.*,r.record AS spent FROM permits p LEFT JOIN retry_a1 r ON p.permit=r.permit WHERE p.permit=?');
   const insert=db.prepare('INSERT INTO retry_a1(permit,record) VALUES (?,?)');
+  const watermark=db.prepare('SELECT * FROM retry_watermark WHERE permit=?');
+  const mark=db.prepare('INSERT OR REPLACE INTO retry_watermark VALUES(?,?,?,?)');
   function retry(r,policy){
     try{
       db.exec('BEGIN IMMEDIATE');
-      const row=get.get(r.permit),result=decide(row,r,policy);
+      const row=get.get(r.permit);
+      let result;
+      const prev=watermark.get(r.permit);
+      if(row?.spent)result=hold('retry_spent');
+      else if(policy!=='A1')result=decide(row,r,policy);
+      else if(prev?.frozen)result=hold('review_required');
+      else if(prev&&(!nat(r.now)||r.now<=prev.t||
+          !r.log.slice(r.log.indexOf('\n')+1).startsWith(prev.log.slice(prev.log.indexOf('\n')+1))||
+          r.firstCut?.asOf<=prev.t))result=hold('stale_retry');
+      else {
+        result=decide(row,r,policy);
+        if(row?.reservation&&nat(r.now)&&typeof r.log==='string'){
+          const foreign=[r.firstCut,r.secondCut].some(c=>c?.foreignActivity===true);
+          const frozen=foreign||['conflict','foreign_event','journal'].includes(result.reason);
+          mark.run(r.permit,r.now,r.log,frozen?1:0);
+        }
+      }
       if(result.decision==='simulate_retry')
         insert.run(r.permit,JSON.stringify({intent:result,cut:r.secondCut,log:r.log}));
       db.exec('COMMIT');
