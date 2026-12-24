@@ -27,18 +27,29 @@ runner=qa/'n3/run-a1.js'
 node(qa/'n3/n3.js','--check')
 with tempfile.TemporaryDirectory() as tmp:
     root=Path(tmp)
+    # Original SCR-005 cuts omitted manual. Keep the unchanged input as
+    # a negative control. Only the separate synthetic adapter supplies false.
+    explicit=root/'explicit.js'
+    key='cancelRequests: q.requests'
+    adapter=runner.read_text()
+    assert adapter.count(key)==1
+    explicit.write_text(adapter.replace(key,'manual: false, '+key))
     for name,script,baseline,after in [('n3','n3/n3.js',160,204),('fixtures1','retry-a1/retry.js',120,82)]:
         f=root/(name+'.json')
         f.write_bytes(node(qa/script,'--fixtures'))
         for v,base,wanted,code in [('oldN3',old,baseline,1),('rdn',src,after,int(name=='fixtures1'))]:
-            data=node(runner,f,'--json',base=base,code=code)
+            if name=='n3' and v=='rdn':
+                raw=node(runner,f,'--json',code=1)
+                assert json.loads(raw)['same']==168 and not json.loads(raw)['danger']
+                (out/'n3-missing-manual.json').write_bytes(raw)
+            data=node(explicit if v=='rdn' else runner,f,'--json',base=base,code=code)
             result=json.loads(data)
             assert result['same']==wanted and result['questions']==(204 if name=='n3' else 122)
             if v=='rdn':assert not result['danger']
             (out/(name+'-'+v+'.json')).write_bytes(data)
     extra=root/'plus.json'
     extra.write_bytes(node(src/'enrich-n3.js',f))
-    data=node(runner,extra,'--json')
+    data=node(explicit,extra,'--json')
     assert json.loads(data)['same']==122
     (out/'enriched.json').write_bytes(data)
     for f in [f,extra]:
