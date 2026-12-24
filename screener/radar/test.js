@@ -80,7 +80,7 @@ function simulate(status=200,localStorage){
   return {ok:status===200,status,json:async()=>value,headers:{get:()=>null}};
  };
  const ctx=vm.createContext({document:doc,localStorage,fetch,Date:FakeDate,setTimeout,clearTimeout,AbortController,setInterval(){},URL});
- vm.runInContext(read('radar.js')+'\n'+read('history.js')+'\n'+read('view.js')+'\n'+read('journal.js'),ctx);
+ vm.runInContext(read('radar.js')+'\n'+read('history.js')+'\n'+read('feed.js')+'\n'+read('view.js')+'\n'+read('journal.js'),ctx);
  vm.runInContext("for(const id of Object.keys(fields))$(id).value=fields[id][1];$('mode').value='now';$('weak').checked=$('liquid').checked=true",ctx);
  return {elements,run:()=>vm.runInContext('scan(new AbortController().signal)',ctx)};
 }
@@ -147,7 +147,7 @@ test('embedded radar pauses before opening a ticker, no chart on return',()=>{
   Workspace:{validSymbol:s=>s==='STRKUSDT'},setInterval(){},clearTimeout,el:id=>elements[id],select:s=>picks.push(s)});
  const {bridge}=require('./integrate.js');
  vm.runInContext('('+bridge.toString()+')(el,()=>false,select);',ctx);
- vm.runInContext(read('radar.js')+'\n'+read('history.js')+'\n'+read('view.js')+'\n'+read('journal.js')+'\nrunning=true;',ctx);
+ vm.runInContext(read('radar.js')+'\n'+read('history.js')+'\n'+read('feed.js')+'\n'+read('view.js')+'\n'+read('journal.js')+'\nrunning=true;',ctx);
  elements.radarOpen.onclick();assert.ok(desk.open);assert.equal(inputs.back.hidden,false);
  root.click({target:{closest:()=>({href:'https://digash.live/app/coins-view/BINANCE_FUTURES/STRKUSDT'})},preventDefault(){}});
  assert.deepEqual(picks,['STRKUSDT']);assert.equal(vm.runInContext('running',ctx),false);
@@ -267,4 +267,86 @@ test('retention cap and successful restore of 120 records',()=>{
  s.res=rows.map(x=>[x.symbol,s.res[0][1]]);
  log.take(s,rows,defaults,false,true);
  assert.equal(log.rows.length,H.limit);assert.equal(H.make(log.json()).rows.length,120);
+});
+function fakeFeed(){
+ class Clock extends Date{static now(){return T}}
+ class Socket{
+  constructor(url){this.url=url;this.readyState=1;this.sent=[];Socket.last=this}
+  send(s){this.sent.push(JSON.parse(s))}
+  close(){this.readyState=3}
+ }
+ const api=vm.runInNewContext(read('radar.js')+'\n'+read('feed.js')+'\nMinuteFeed',{Date:Clock,WebSocket:Socket});
+ const feed=api.make();feed.start(['ETHUSDT','BTCUSDT']);const ws=Socket.last;ws.onopen();
+ const candle={s:'ETHUSDT',t:T-60000,T:T-1,x:true,i:'1m',c:'14.2',q:'34567.8'};
+ const emit=(diff={},s='ETHUSDT')=>ws.onmessage({data:JSON.stringify({e:'kline',s,k:{...candle,...diff}})});
+ const prev=R.series(ks().map(x=>[x[0]-60000,...x.slice(1,6),x[6]-60000,x[7]]),T-60000);
+ return {api,feed,ws,candle,emit,prev};
+}
+test('last 95 candles after incremental update equal a full query',()=>{
+ const {feed,ws,emit,prev}=fakeFeed();
+ assert.equal(ws.sent.length,1);assert.equal(ws.sent[0].params[0],'ethusdt@kline_1m');
+ emit();emit();assert.equal(feed.count(T),1);
+ const actual=feed.read('ETHUSDT',T,prev);
+ const k=ks().slice(1).map(x=>[x[0]-60000,...x.slice(1,6),x[6]-60000,x[7]]);
+ k.push([T-60000,0,0,0,'14.2',0,T-1,'34567.8']);
+ assert.deepEqual(JSON.parse(JSON.stringify(actual)),JSON.parse(JSON.stringify(R.series(k,T))));
+ assert.notEqual(prev.c.at(-1),14.2);assert.equal(feed.read('ETHUSDT',T-60000,prev),null);
+});
+test('rejects open, unaligned, conflicting, wrong market or missing closes',()=>{
+ const {feed,ws,emit,prev}=fakeFeed();
+ ws.onmessage({data:'no json'});
+ for(const diff of [{x:false},{x:1},{T:T},{i:'5m'},{s:'BTCUSDT'},{t:T-59000}])emit(diff);
+ emit({s:'FAKEUSDT'},'FAKEUSDT');assert.equal(feed.count(T),0);
+ emit();assert.equal(feed.read('ETHUSDT',T,{...prev,T:T-120000}),null);
+ emit({q:'25'});assert.equal(feed.read('ETHUSDT',T,prev),null);
+ assert.equal(feed.read('BTCUSDT',T,prev),null);
+});
+test('disconnect forgets the buffer, obsolete events cannot re-enter it',()=>{
+ const {feed,ws,emit}=fakeFeed();
+ const old=ws.onmessage;
+ emit();assert.equal(feed.count(T),1);
+ ws.onerror();assert.equal(feed.connected,false);assert.equal(ws.readyState,3);
+ old({data:'{}'});assert.equal(feed.count(T),0);
+});
+test('bad close or quote amount causes fallback, zero turnover accepted',()=>{
+ const {api,candle,prev}=fakeFeed();
+ for(const bad of [{q:'NaN'},{q:-1},{c:''},{c:'0'},{c:null}]){
+  assert.equal(api.append(prev,{...candle,...bad},T),null);
+ }
+ assert.equal(api.append(prev,{...candle,q:'0'},T).v.at(-1),0);
+});
+test('full scan, mixed stream and REST, then disconnection and a full reload',async()=>{
+ let now=T+5000,ws;
+ const els={},doc={hidden:false,addEventListener(){},getElementById(id){return els[id]??={value:'',checkValidity:()=>true,classList:{toggle(){},add(){},remove(){}}}}};
+ class Clock extends Date{static now(){return now}}
+ class WS{constructor(){ws=this;this.readyState=1}send(){}close(){this.readyState=3}}
+ const requests=[],fetch=async url=>{
+   const u=new URL(url),sym=u.searchParams.get('symbol');
+   let value;
+   if(u.pathname.endsWith('/time'))value={serverTime:now};
+   else if(u.pathname.endsWith('exchangeInfo'))value={symbols:[item,{...item,symbol:'SOLUSDT'}]};
+   else if(u.pathname.endsWith('bookTicker'))value=[];
+   else if(u.pathname.endsWith('klines')){
+     requests.push(sym);
+     const end=+u.searchParams.get('endTime')+1;
+     value=ks(sym==='BTCUSDT'?b:a).map(row=>[row[0]+end-T,...row.slice(1,6),row[6]+end-T,row[7]]);
+   }
+   return {ok:true,status:200,json:async()=>value};
+ };
+ const ctx=vm.createContext({WebSocket:WS,Date:Clock,document:doc,fetch,AbortController,
+   setTimeout:(fn,ms)=>setTimeout(()=>{now+=ms;fn()},ms),clearTimeout,setInterval(){},URL});
+ const run=s=>vm.runInContext(s,ctx);
+ run(['radar.js','history.js','feed.js','view.js','journal.js'].map(read).join('\n'));
+ run("for(const id of Object.keys(fields))$(id).value=fields[id][1];$('mode').value='now';running=true");
+ const scan=()=>run('scan(new AbortController().signal)');
+ await scan();assert.deepEqual(requests.splice(0),['BTCUSDT','ETHUSDT','SOLUSDT']);
+ ws.onopen();now=T+65000;
+ for(const sym of ['BTCUSDT','ETHUSDT','SOLUSDT']){
+   ws.onmessage({data:JSON.stringify({e:'kline',s:sym,k:{s:sym,t:T,T:T+59999,x:sym!=='SOLUSDT',i:'1m',q:'30001',c:'10.3'}})});
+ }
+ await scan();assert.deepEqual(requests.splice(0),['SOLUSDT']);assert.equal(run('snap.streamed'),1);
+ assert.equal(run('snap.res.length'),2);assert.equal(run('snap.btcStream'),true);
+ ws.onclose();now=T+125000;
+ await scan();assert.deepEqual(requests.splice(0),['BTCUSDT','ETHUSDT','SOLUSDT']);
+ run("stop('stop')");assert.equal(ws.readyState,3);
 });

@@ -163,60 +163,96 @@ async function get(path,signal){
  }finally{clearTimeout(t);signal.removeEventListener('abort',abort)}
 }
 const sleep=ms=>new Promise(ok=>setTimeout(ok,ms));
+const feed=MinuteFeed.make();
 async function scan(signal){
  set('msg','Сверяю часы и список контрактов…');
- let stamp=await get('time',signal);
- if(stamp.serverTime%R.MIN<1500||stamp.serverTime%R.MIN>32000){
+ const clock=async()=>{
+   const {serverTime}=await get('time',signal),local=Date.now();
+   if(!Number.isSafeInteger(serverTime)||Math.abs(serverTime-local)>90000)throw Error('Время Binance расходится с часами компьютера. Срез пропущен.');
+   return ()=>serverTime+Date.now()-local;
+ };
+ const [info,now]=await Promise.all([get('exchangeInfo',signal),clock()]);
+ signal.throwIfAborted();
+ const universe=R.coins(info),total=universe.length,all=['BTCUSDT',...universe];
+ if(!total)throw Error('Нет списка криптопар. Срез пропущен.');
+ feed.start(all);
+ const ts=now(),ageMs=ts%R.MIN;
+ let T=ts-ageMs;
+ if(ageMs>32000)T+=R.MIN;
+ if(snap&&T<=snap.T)T=snap.T+R.MIN;
+ if(T-now()>R.MIN)throw Error('Нарушен порядок времени биржи. Срез пропущен.');
+ if(now()<T+1500){
    set('msg','Жду закрытия ближайшей минуты по часам Binance…');
-   await sleep((R.MIN+1700-stamp.serverTime%R.MIN)%R.MIN);
-   signal.throwIfAborted(); stamp=await get('time',signal);
+   while(now()<T+1500){signal.throwIfAborted();await sleep(Math.min(300,T+1500-now()))}
  }
- const start=Date.now(), server=stamp.serverTime;
- if(!Number.isFinite(server)||Math.abs(server-start)>90000)throw Error('Время Binance расходится с часами компьютера. Срез пропущен.');
- const now=()=>server+Date.now()-start,T=Math.floor((server-1500)/R.MIN)*R.MIN;
+ signal.throwIfAborted();
+ const start=Date.now();
+ const prev=snap?.T===T-R.MIN?new Map(snap.res):new Map();
+ if(prev.size)prev.set('BTCUSDT',snap.btc);
+ const bar=$('bar');bar.max=total;bar.value=0;
+ if(prev.size&&feed.connected){
+   while(feed.connected&&feed.count(T)<Math.min(all.length,900)&&now()<T+3900){
+     signal.throwIfAborted();
+     const n=feed.count(T);
+     bar.value=Math.min(total,n);set('msg','Закрытые свечи из потока · '+n+' / '+all.length+' с BTC');
+     await sleep(60);
+   }
+ }
+ signal.throwIfAborted();
+ const fast=new Map();
+ for(const s of all){
+   const a=feed.read(s,T,prev.get(s));
+   if(a)fast.set(s,a);
+ }
  const series=async symbol=>R.series(await get('klines?symbol='+encodeURIComponent(symbol)+'&interval=1m&limit='+R.N+'&endTime='+(T-1),signal),T);
- const info=await get('exchangeInfo',signal), universe=R.coins(info),btc=await series('BTCUSDT');
- if(!universe.length||!btc)throw Error('Нет списка криптопар или полных свечей BTC. Срез пропущен.');
- const total=universe.length;
+ const btc=fast.get('BTCUSDT')||await series('BTCUSDT');
+ if(!btc)throw Error('Нет полных свечей BTC. Срез пропущен.');
  offset%=total;
  const rotation=universe.slice(offset).concat(universe.slice(0,offset));
  const priority=rotation.filter(s=>pins.has(s)).slice(0,25), first=new Set(priority);
- const queue=priority.concat(rotation.filter(s=>!first.has(s))), res=[];
- let attempts=0, next=0, done=0,errors=0;
+ const order=priority.concat(rotation.filter(s=>!first.has(s)));
+ const res=order.filter(s=>fast.has(s)).map(s=>[s,fast.get(s)]);
+ const queue=order.filter(s=>!fast.has(s)),streamed=res.length;
+ let sent=0,next=0,done=streamed,errors=0,halt=false;
  const budget=info.rateLimits?.find(x=>x.rateLimitType==='REQUEST_WEIGHT'&&x.interval==='MINUTE'&&x.intervalNum===1)?.limit||1200;
- const cap=Math.min(total,Math.max(1,Math.floor(budget*.65)-15));
- const gap=Math.max(50,Math.ceil(R.MIN/Math.max(1,budget*.65-15)));
- const bar=$('bar');bar.max=total;bar.value=0;
+ const cap=Math.min(queue.length,Math.max(0,Math.floor(budget*.65)-15));
+ const gap=Math.max(22,Math.ceil(12000/Math.max(1,budget*.65-15)));
+ bar.value=done;
  async function worker(){
-  while(!signal.aborted&&attempts<cap&&Date.now()-start<49500){
+  while(!halt&&!signal.aborted&&sent<cap&&Date.now()-start<49500){
     const delay=next-Date.now();
     if(delay>0){await sleep(Math.min(delay,100));continue}
     next=Date.now()+gap;
-    const symbol=queue[attempts++];
+    const symbol=queue[sent++];
     try{
      const a=await series(symbol);
      if(a)res.push([symbol,a]);
     }catch(e){
-     if(e.fatal||signal.aborted)throw e;
-     if(++errors>=12&&errors>attempts/3)throw Error('Много ошибок загрузки минутных свечей. Проход остановлен.');
+     if(e.fatal||signal.aborted){halt=true;throw e}
+     if(++errors>=12&&errors>sent/3){halt=true;throw Error('Много ошибок загрузки минутных свечей. Проход остановлен.')}
     }
     bar.value=++done;
-    if(done%5===0||done===1)set('msg','Проверяю '+done+' из '+total+' · закрытие '+time(T)+' Киев');
+    if(done%5===0||done===1)set('msg',(streamed?'Догружаю пропуски · ':'Загружаю историю · ')+done+' / '+total+' · '+time(T)+' Киев');
   }
  }
- await Promise.all(Array.from({length:8},worker));
- signal.throwIfAborted();offset=attempts>=total?0:(universe.indexOf(queue[attempts])+total)%total;
+ await Promise.all(Array.from({length:Math.min(cap,14)},worker));
+ signal.throwIfAborted();
+ const attempts=sent+streamed;
+ offset=sent>=queue.length?0:universe.indexOf(queue[sent]);
+ set('msg','Проверяю спред · '+time(T)+' Киев');
  const quotes=await get('ticker/bookTicker',signal);
  const books=new Map(quotes.map(b=>[b.symbol,b]));
  signal.throwIfAborted();
  if(now()-T>90000)throw Error('Загрузка заняла слишком долго. Данные устарели.');
- snap={T,now:now(),local:Date.now(),res,btc,books,total,attempts,universe};
+ snap={T,now:now(),local:Date.now(),res,btc,books,total,attempts,universe,streamed,sent,btcStream:fast.has('BTCUSDT')};
  draw(true);
- set('msg',(attempts<total?'Частичный проход. ':'')+'Следующий проход после закрытия минуты. Котировки и объёмы меняются.');
- return Math.max(2000,R.MIN-now()%R.MIN+1800,55000-(Date.now()-lastStart));
+ snap.elapsed=now()-T;
+ set('speed','До вывода · '+fmt(snap.elapsed/1000,1)+' с от закрытия М1 · поток '+streamed+' · запросы свечей '+sent+' · BTC '+(snap.btcStream?'из потока':'по запросу'));
+ set('msg',(attempts<total?'Частичный проход. ':'')+(feed.connected?'Поток подключён. ':'Резервный опрос. ')+'Следующий проход после закрытия минуты.');
+ return Math.max(1000,T+R.MIN+1650-now());
 }
 function stop(reason){
- running=false;clearTimeout(timer);ctrl?.abort();set('run','Запустить радар');$('run').classList.remove('stop');
+ running=false;clearTimeout(timer);ctrl?.abort();feed.close();set('run','Запустить радар');$('run').classList.remove('stop');
  set('msg',reason);age();
 }
 async function cycle(){
