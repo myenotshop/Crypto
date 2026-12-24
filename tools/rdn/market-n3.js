@@ -24,7 +24,7 @@ function run(dir,dest,sym){
       const q=hour%2?50:60,results=[];
       for(const mode of ['fast','slow','manual','unknown']){
         const permit=[symbol,hour,side,mode].join('_');
-        const z=setup(db,{side,symbol,permit,entry,partial,late:60-q,repair:hour%4<2?'rejected':'canceled'});
+        const z=setup(db,{account:permit,side,symbol,permit,entry,partial,late:60-q,repair:hour%4<2?'rejected':'canceled'});
         const n=mode==='manual'||mode==='unknown'?(hour%4<2?0:Math.floor(q/2)):0;
         const base={n,price:first,status:'canceled',cause:null};
         if(mode==='slow'||mode==='unknown')hold(db.retry(request(z,base),'A1'));
@@ -36,7 +36,7 @@ function run(dir,dest,sym){
         assert.deepEqual([b.decision,b.qty,b.side,b.reduceOnly,b.alert,b.blockNew],
           ['simulate_retry',q,-side,true,true,true]);
         const fresh={...structuredClone(r.secondCut),asOf:b.at+1,received:b.at+2};
-        const sent=db.preflight(permit,fresh,b.at+3);
+        const sent=db.preflight(permit,fresh,b.at+3,r.log);
         assert.equal(sent.decision,'simulate_dispatch');
         const c=complete(z.x,r,sent,delay?slow:fast,180000+delay);
         assert.equal(db.settleRetry(permit,c.events,c.snapshot,c.now).status,'flat');
