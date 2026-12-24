@@ -14,6 +14,7 @@
      protectMs: сколько остаток может быть без принятой защиты до тревоги.
    event: {type, id, t, ...}, t = мс ПОЛУЧЕНИЯ, не убывает. Повтор узнаётся по type+id (t не сравнивается).
      confirmed                                  единственный повод для входа
+     early_exit {qty}                           учебный досрочный выход под принятой защитой
      expire                                     срок входа: новых входов нет, остаток лимитки снять
      sent     {command}                         намерение записано ДО отправки
      order    {order, status[, filled]}         accepted | rejected | canceled | unknown;
@@ -29,7 +30,7 @@
 
 const STATUS = ['accepted', 'rejected', 'canceled', 'unknown'];
 const FIELDS = {
-  confirmed: [], expire: [], time: [], sent: ['command'],
+  confirmed: [], early_exit: ['qty'], expire: [], time: [], sent: ['command'],
   order: ['order', 'status', 'filled', 'reconciled', 'remaining', 'qty', 'price', 'side', 'reduceOnly'], fill: ['order', 'qty', 'price'],
 };
 const whole = x => Number.isSafeInteger(x) && x > 0;
@@ -139,7 +140,10 @@ function onOrder(s, e) {
   const complete = left(o) === 0;
   if (s.active === o.id && !complete) s.active = null;
   if (complete || exposure(s) === 0) return;
-  if (o.kind === 'exit') { s.stuck = true; alarm(s, 'exit_failed', o.id); }
+  if (o.kind === 'exit') {
+    if (!o.early) s.stuck = true;
+    alarm(s, 'exit_failed', o.id);
+  }
   // Отмена старой защиты после выпуска новой обычна. Отказ последней версии уже требует выхода.
   else if (o === last(s, 'protect')) { s.failed = true; alarm(s, 'protection_failed', o.id); }
 }
@@ -157,8 +161,36 @@ function onFill(s, e) {
   if (o.status !== 'canceled') accept(s, o);           // исполнение доказывает, что заявка была принята
 }
 
+// Offline only. A discretionary exit cannot remove a stop, double a pending exit
+// or rely on a still-increasing entry. Any later size change invalidates an
+// unsent discretionary command. Already sent orders remain reduce-only.
+function safeEarly(s, qty) {
+  const entry = entryOf(s), open = exposure(s);
+  return entry && final(entry) && !s.failed && !s.stuck && !s.conflict &&
+    !missing(s) && !uncertain(s) && qty <= open && covered(s) === open &&
+    s.active === last(s, 'protect')?.id && s.commands.some(c=>c.id===s.active && c.sent);
+}
+function early(s,e) {
+  if (!safeEarly(s,e.qty) || exits(s).some(o=>o.kind==='exit' && !final(o))) {
+    alarm(s,'early_exit_blocked',e.id);
+    return;
+  }
+  command(s,'exit',e.qty);
+  const o=last(s,'exit');
+  o.early=true;
+  o.atSize=exposure(s);
+}
+
 function decide(s) {
   const open = exposure(s), entry = entryOf(s);
+  for (const o of exits(s)) {
+    if (!o.early || o.status!=='new' || s.commands.find(c=>c.id===o.id).sent) continue;
+    if (o.atSize!==open || !safeEarly(s,o.qty)) {
+      o.status='canceled';
+      o.total=0;
+      alarm(s,'early_exit_superseded',o.id);
+    }
+  }
   const stopEntry = s.expired || s.failed || s.conflict || exits(s).some(o => done(o) > 0);
   if (entry && !final(entry) && stopEntry && !s.commands.some(c => c.kind === 'cancel')) command(s, 'cancel');
   if (open > 0 && !s.stuck) {
@@ -186,6 +218,7 @@ function step(state, event) {
     e.id = event.tradeId;
   }
   for (const f of FIELDS[e.type]) if (event[f] !== undefined) e[f] = event[f];
+  if (e.type === 'early_exit') need(whole(e.qty), 'неверный объём раннего выхода');
   if (e.type === 'fill') need(text(e.order) && whole(e.qty) && whole(e.price), 'неверное исполнение');
   if (e.type === 'order') {
     need(text(e.order) && STATUS.includes(e.status), 'неверный статус заявки');
@@ -211,7 +244,12 @@ function step(state, event) {
   else {
     s.seen[key] = body;
     if (e.type === 'expire') s.expired = true;
-    else if (e.type === 'sent') s.commands.find(c => c.id === e.command).sent = true;
+    else if (e.type === 'early_exit') early(s,e);
+    else if (e.type === 'sent') {
+      const o=find(s,e.command);
+      if (o?.early && !pending(s).send.some(c=>c.id===o.id)) clash(s,'stale_early_send',o.id);
+      else s.commands.find(c => c.id === e.command).sent = true;
+    }
     else if (e.type === 'order') onOrder(s, e);
     else if (e.type === 'fill') onFill(s, e);
     else if (e.type === 'confirmed' && !entryOf(s) && !s.expired && !s.conflict) command(s, 'entry', s.plan.qty);
