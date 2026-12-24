@@ -1,0 +1,295 @@
+{
+  "month": "2025-10 UTC",
+  "bars": 357120,
+  "archives": {
+    "BTC": {
+      "zip": "BTCUSDT-1m-2025-10.zip",
+      "sha256": "bb7f53350fe27b6d8e38b5856ffc43f9ecda9d568d5bf31d0db0cd011da7100f",
+      "csv": "f3964e88b534af369a7aca8d4525076a998d53bb4dc05970e7810b259554e4b9"
+    },
+    "ETH": {
+      "zip": "ETHUSDT-1m-2025-10.zip",
+      "sha256": "c0b8d557384ce1cd77df8f08cb6775f350a531a1792fa9deceb05f51a3939438",
+      "csv": "b322953c21801338130b9f68c7bd72df450f53d7890594fa294337b8b3cff702"
+    },
+    "SOL": {
+      "zip": "SOLUSDT-1m-2025-10.zip",
+      "sha256": "66542f68d37e6b8b071997ea07fa495abc01d3762acbf6476398c63f79128016",
+      "csv": "598f7649bd7fcdb7a9de906e89b7ee0f5ed4a55cbf953c7a9dde26a35c67d7bf"
+    },
+    "XRP": {
+      "zip": "XRPUSDT-1m-2025-10.zip",
+      "sha256": "9ba37c1fb1bded7e554dbfc9221c126cdb8bf4c569b4b5c639e83bcda38b6b3e",
+      "csv": "c07b6385a75a3d518b25d61eb376d1c554aa17f6fb56cac2b89724abc18c211e"
+    },
+    "DOGE": {
+      "zip": "DOGEUSDT-1m-2025-10.zip",
+      "sha256": "c2e2ef77ee80bd0d0fef438a5f24dc2f4765de6e3ef0ab36797d1bfb20731bd5",
+      "csv": "91f900c5603a4cdf6f9815bdd5d3d549f8b3383ccb6799d9c2c923eefe4daa8c"
+    },
+    "LINK": {
+      "zip": "LINKUSDT-1m-2025-10.zip",
+      "sha256": "073db49356b1fbad4f93e04abffc39e0223c4f2cd92d04c60ce6849e35a85d52",
+      "csv": "bd3fe2362001c3d7a2c0974621bd26afb39e8008b08d04175668c3a9ece93066"
+    },
+    "BNB": {
+      "zip": "BNBUSDT-1m-2025-10.zip",
+      "sha256": "0e3cda80472529d3fcde8047527b113c5ebcd536737f2452e9354a6258c7fe2b",
+      "csv": "bfc3bc012a4f420847dab73d119d0a3ab620f33fef346020e9016c5997bf252f"
+    },
+    "SUI": {
+      "zip": "SUIUSDT-1m-2025-10.zip",
+      "sha256": "da9fe5c0213cc3176b2fdb521306b664badfa077eeb8dd8e307f8a98c03a29bc",
+      "csv": "924baf8c619ef0d9cc3ff8cc45e414b9909d690b54abe91b301cde9b4cd586fc"
+    }
+  },
+  "scheduled": 11904,
+  "priorStop": 27,
+  "missing": 0,
+  "eligible": 11877,
+  "scenarios": 47508,
+  "conditionalFlat": 23754,
+  "heldManual": 11877,
+  "heldUnknown": 11877,
+  "partialPerHoldClass": 5945,
+  "delayedFirstHold": 11877,
+  "duplicateBlocked": 23754,
+  "failures": 0,
+  "all": {
+    "n": 11877,
+    "oneMinute": {
+      "p95bp": 20.93,
+      "p99bp": 36.451,
+      "maxbp": 132.823,
+      "atLeast1pct": 12
+    },
+    "sixMinutes": {
+      "p95bp": 54.539,
+      "p99bp": 98.593,
+      "maxbp": 629.402,
+      "atLeast1pct": 114
+    },
+    "additional1pct": 102,
+    "earlierBetter": 5896,
+    "laterBetter": 5895,
+    "equal": 86
+  },
+  "excludingOct10": {
+    "n": 11512,
+    "oneMinute": {
+      "p95bp": 20.717,
+      "p99bp": 35.868,
+      "maxbp": 132.823,
+      "atLeast1pct": 9
+    },
+    "sixMinutes": {
+      "p95bp": 53.51,
+      "p99bp": 96.478,
+      "maxbp": 629.402,
+      "atLeast1pct": 100
+    },
+    "additional1pct": 91,
+    "earlierBetter": 5715,
+    "laterBetter": 5713,
+    "equal": 84
+  },
+  "side": {
+    "1": {
+      "n": 5936,
+      "oneMinute": {
+        "p95bp": 22.101,
+        "p99bp": 38.996,
+        "maxbp": 132.823,
+        "atLeast1pct": 8
+      },
+      "sixMinutes": {
+        "p95bp": 55.393,
+        "p99bp": 102.108,
+        "maxbp": 629.402,
+        "atLeast1pct": 65
+      },
+      "additional1pct": 57,
+      "earlierBetter": 2831,
+      "laterBetter": 3062,
+      "equal": 43
+    },
+    "-1": {
+      "n": 5941,
+      "oneMinute": {
+        "p95bp": 19.717,
+        "p99bp": 34.722,
+        "maxbp": 125.78,
+        "atLeast1pct": 4
+      },
+      "sixMinutes": {
+        "p95bp": 53.269,
+        "p99bp": 93.343,
+        "maxbp": 601.883,
+        "atLeast1pct": 49
+      },
+      "additional1pct": 45,
+      "earlierBetter": 3065,
+      "laterBetter": 2833,
+      "equal": 43
+    }
+  },
+  "symbol": {
+    "BTC": {
+      "n": 1486,
+      "oneMinute": {
+        "p95bp": 11.328,
+        "p99bp": 20.523,
+        "maxbp": 31.881,
+        "atLeast1pct": 0
+      },
+      "sixMinutes": {
+        "p95bp": 30.902,
+        "p99bp": 54.59,
+        "maxbp": 76.606,
+        "atLeast1pct": 0
+      },
+      "additional1pct": 0,
+      "earlierBetter": 743,
+      "laterBetter": 743,
+      "equal": 0
+    },
+    "ETH": {
+      "n": 1486,
+      "oneMinute": {
+        "p95bp": 17.575,
+        "p99bp": 33.606,
+        "maxbp": 125.78,
+        "atLeast1pct": 1
+      },
+      "sixMinutes": {
+        "p95bp": 46.089,
+        "p99bp": 86.131,
+        "maxbp": 160.29,
+        "atLeast1pct": 9
+      },
+      "additional1pct": 8,
+      "earlierBetter": 742,
+      "laterBetter": 742,
+      "equal": 2
+    },
+    "SOL": {
+      "n": 1484,
+      "oneMinute": {
+        "p95bp": 22.364,
+        "p99bp": 34.811,
+        "maxbp": 95.207,
+        "atLeast1pct": 0
+      },
+      "sixMinutes": {
+        "p95bp": 57.254,
+        "p99bp": 94.693,
+        "maxbp": 234.495,
+        "atLeast1pct": 12
+      },
+      "additional1pct": 12,
+      "earlierBetter": 732,
+      "laterBetter": 732,
+      "equal": 20
+    },
+    "XRP": {
+      "n": 1485,
+      "oneMinute": {
+        "p95bp": 18.494,
+        "p99bp": 35.868,
+        "maxbp": 132.823,
+        "atLeast1pct": 2
+      },
+      "sixMinutes": {
+        "p95bp": 49.903,
+        "p99bp": 89.54,
+        "maxbp": 244.826,
+        "atLeast1pct": 10
+      },
+      "additional1pct": 8,
+      "earlierBetter": 737,
+      "laterBetter": 738,
+      "equal": 10
+    },
+    "DOGE": {
+      "n": 1483,
+      "oneMinute": {
+        "p95bp": 23.174,
+        "p99bp": 39.984,
+        "maxbp": 129.148,
+        "atLeast1pct": 3
+      },
+      "sixMinutes": {
+        "p95bp": 58.733,
+        "p99bp": 114.435,
+        "maxbp": 221.008,
+        "atLeast1pct": 23
+      },
+      "additional1pct": 20,
+      "earlierBetter": 725,
+      "laterBetter": 726,
+      "equal": 32
+    },
+    "LINK": {
+      "n": 1484,
+      "oneMinute": {
+        "p95bp": 22.932,
+        "p99bp": 42.541,
+        "maxbp": 124.673,
+        "atLeast1pct": 2
+      },
+      "sixMinutes": {
+        "p95bp": 60.96,
+        "p99bp": 108.21,
+        "maxbp": 256.025,
+        "atLeast1pct": 17
+      },
+      "additional1pct": 15,
+      "earlierBetter": 736,
+      "laterBetter": 736,
+      "equal": 12
+    },
+    "BNB": {
+      "n": 1485,
+      "oneMinute": {
+        "p95bp": 22.318,
+        "p99bp": 38.415,
+        "maxbp": 116.754,
+        "atLeast1pct": 2
+      },
+      "sixMinutes": {
+        "p95bp": 57.565,
+        "p99bp": 101.372,
+        "maxbp": 265.679,
+        "atLeast1pct": 15
+      },
+      "additional1pct": 13,
+      "earlierBetter": 742,
+      "laterBetter": 743,
+      "equal": 0
+    },
+    "SUI": {
+      "n": 1484,
+      "oneMinute": {
+        "p95bp": 24.708,
+        "p99bp": 43.634,
+        "maxbp": 110.414,
+        "atLeast1pct": 2
+      },
+      "sixMinutes": {
+        "p95bp": 62.369,
+        "p99bp": 120.499,
+        "maxbp": 629.402,
+        "atLeast1pct": 28
+      },
+      "additional1pct": 26,
+      "earlierBetter": 739,
+      "laterBetter": 735,
+      "equal": 10
+    }
+  },
+  "notes": [
+    "Conditional price stress, not PnL or evidence of real cancellation frequencies.",
+    "Per side and window, not independent observations. Excursion from cancel minute open.",
+    "No fees, depth, slippage or observed response time. Manual and unknown stay unresolved."
+  ]
+}
