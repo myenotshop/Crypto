@@ -155,7 +155,10 @@
     "alarms": [
      "snapshot_mismatch"
     ],
-    "query": [],
+    "query": [
+     "X:entry",
+     "X:protect:1"
+    ],
     "send": [],
     "repeat": []
    },
@@ -258,7 +261,9 @@
      "entry_rejected",
      "fill_after_reject"
     ],
-    "query": [],
+    "query": [
+     "X:entry"
+    ],
     "send": [],
     "repeat": []
    },
@@ -370,7 +375,10 @@
     "alarms": [
      "overfill"
     ],
-    "query": [],
+    "query": [
+     "X:entry",
+     "X:protect:1"
+    ],
     "send": [],
     "repeat": []
    },
@@ -425,7 +433,10 @@
      "unknown",
      "ambiguous_status_id"
     ],
-    "query": [],
+    "query": [
+     "X:entry",
+     "X:protect:1"
+    ],
     "send": [],
     "repeat": []
    },
