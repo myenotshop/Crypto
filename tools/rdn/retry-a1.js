@@ -130,7 +130,7 @@ function attach(db){
       return result;
     }catch{if(db.isTransaction)db.exec('ROLLBACK');return hold('invalid_or_busy');}
   }
-  // Optional offline final check immediately before simulated dispatch.
+  // Required N3 final check immediately before simulated dispatch.
   // Compare an independent current read with the reserved one, consume once
   // even on uncertainty. Cannot cover a venue change AFTER this check.
   db.exec('CREATE TABLE IF NOT EXISTS n3_checked(permit TEXT PRIMARY KEY, result TEXT NOT NULL)');
@@ -148,9 +148,9 @@ function attach(db){
         usable(current,JSON.parse(row.reservation),now,intent.at)&&current.manual===false&&
         Array.isArray(current.cancelRequests)&&!current.cancelRequests.length&&
         same({...current,asOf:cut.asOf,received:cut.received},cut);
-      saveCheck.run(permit,ok?'simulation_only':'review');
+      saveCheck.run(permit,ok?String(now):'review');
       db.exec('COMMIT');
-      return ok?{...intent,decision:'simulate_dispatch'}:hold('position_or_control_changed');
+      return ok?{...intent,at:now,decision:'simulate_dispatch'}:hold('position_or_control_changed');
     }catch{if(db.isTransaction)db.exec('ROLLBACK');return hold('invalid_or_busy');}
   }
   // The retry has a separate persisted journal. Never infer settlement from
@@ -160,11 +160,18 @@ function attach(db){
     try{
       const row=get.get(permit);
       if(!row?.spent)return review('not_reserved');
-      if(checked.get(permit)?.result==='review')return review('dispatch_blocked');
+      const stamp=checked.get(permit)?.result;
+      if(stamp==='review'||evidence.blocked(permit)||snap?.manual===true||
+          (snap?.cancelRequests!==undefined&&(!Array.isArray(snap.cancelRequests)||snap.cancelRequests.length)))
+        return review('dispatch_blocked');
       const {intent:a,cut}=JSON.parse(row.spent),first=JSON.parse(row.reservation);
+      const prev=cut.orders.at(-1);
+      if(prev.status==='canceled'&&prev.filled===0&&stamp===undefined)return review('missing_preflight');
+      const sentAt=stamp===undefined?a.at:Number(stamp);
+      if(!nat(sentAt)||sentAt<a.at||sentAt>a.until)return review('invalid_dispatch_time');
       if(!Array.isArray(events)||events.length<2||events[0].type!=='sent'||
-         events[0].id!==a.id||events[0].t!==a.at||!bound(events[0],a))return review('no_receipt');
-      const deals=events.slice(1);let t=a.at;
+         events[0].id!==a.id||events[0].t!==sentAt||!bound(events[0],a))return review('no_receipt');
+      const deals=events.slice(1);let t=sentAt;
       for(const e of deals){
         if(e.type!=='fill'||e.order!==a.id||!bound(e,a)||!nat(e.t)||e.t<t)return review('unresolved');
         t=e.t;
