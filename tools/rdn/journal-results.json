@@ -1,0 +1,449 @@
+{
+ "table": {
+  "целый журнал": {
+   "cases": 234,
+   "rejected": 0,
+   "false_protection": 18,
+   "false_protection_quiet": 16,
+   "wrong_position": 0,
+   "repeat": 0,
+   "repeat_on_exchange": 0,
+   "repeat_kinds": {},
+   "recovery_ok": 30,
+   "recovery_wrong": 0,
+   "recovery_send": 0,
+   "chain_missed": 0,
+   "chain_anchor_missed": 0
+  },
+  "обрыв внутри последней строки": {
+   "cases": 234,
+   "rejected": 0,
+   "false_protection": 0,
+   "false_protection_quiet": 0,
+   "wrong_position": 234,
+   "repeat": 0,
+   "repeat_on_exchange": 0,
+   "repeat_kinds": {},
+   "recovery_ok": 0,
+   "recovery_wrong": 0,
+   "recovery_send": 0,
+   "chain_missed": 0,
+   "chain_anchor_missed": 0
+  },
+  "потеряна последняя строка целиком": {
+   "cases": 234,
+   "rejected": 0,
+   "false_protection": 0,
+   "false_protection_quiet": 0,
+   "wrong_position": 234,
+   "repeat": 0,
+   "repeat_on_exchange": 0,
+   "repeat_kinds": {},
+   "recovery_ok": 0,
+   "recovery_wrong": 0,
+   "recovery_send": 0,
+   "chain_missed": 234,
+   "chain_anchor_missed": 0
+  },
+  "потерян заголовок": {
+   "cases": 234,
+   "rejected": 234,
+   "false_protection": 0,
+   "false_protection_quiet": 0,
+   "wrong_position": 0,
+   "repeat": 0,
+   "repeat_on_exchange": 0,
+   "repeat_kinds": {},
+   "recovery_ok": 0,
+   "recovery_wrong": 0,
+   "recovery_send": 0,
+   "chain_missed": 0,
+   "chain_anchor_missed": 0
+  },
+  "строка записана дважды": {
+   "cases": 1122,
+   "rejected": 1122,
+   "false_protection": 0,
+   "false_protection_quiet": 0,
+   "wrong_position": 0,
+   "repeat": 0,
+   "repeat_on_exchange": 0,
+   "repeat_kinds": {},
+   "recovery_ok": 0,
+   "recovery_wrong": 0,
+   "recovery_send": 0,
+   "chain_missed": 0,
+   "chain_anchor_missed": 0
+  },
+  "потеряна внутренняя строка": {
+   "cases": 888,
+   "rejected": 888,
+   "false_protection": 0,
+   "false_protection_quiet": 0,
+   "wrong_position": 0,
+   "repeat": 0,
+   "repeat_on_exchange": 0,
+   "repeat_kinds": {},
+   "recovery_ok": 0,
+   "recovery_wrong": 0,
+   "recovery_send": 0,
+   "chain_missed": 0,
+   "chain_anchor_missed": 0
+  }
+ },
+ "first": {},
+ "examples": [
+  {
+   "name": "A",
+   "note": "принятый стоп стал неизвестен, на бирже его нет",
+   "exchange": {
+    "position": 100,
+    "stop": 0
+   },
+   "module": {
+    "status": "unreconciled",
+    "position": 100,
+    "protected": 0,
+    "alarms": [
+     "unknown"
+    ],
+    "query": [
+     "X:protect:1"
+    ],
+    "send": [],
+    "repeat": []
+   },
+   "false_protection": false,
+   "recovery": "unresolved_local_events",
+   "recovery_wrong": false
+  },
+  {
+   "name": "B",
+   "note": "вход 100, дошло 40, затем unknown",
+   "exchange": {
+    "position": 100,
+    "stop": 40
+   },
+   "module": {
+    "status": "unreconciled",
+    "position": 40,
+    "protected": 0,
+    "alarms": [
+     "unknown"
+    ],
+    "query": [
+     "X:entry"
+    ],
+    "send": [],
+    "repeat": []
+   },
+   "false_protection": false,
+   "recovery": "unresolved_local_events",
+   "recovery_wrong": false
+  },
+  {
+   "name": "C",
+   "note": "биржа подтвердила стоп 40 по 80",
+   "exchange": {
+    "position": 100,
+    "stop": 40
+   },
+   "module": {
+    "status": "unreconciled",
+    "position": 100,
+    "protected": 0,
+    "alarms": [
+     "snapshot_mismatch"
+    ],
+    "query": [],
+    "send": [],
+    "repeat": []
+   },
+   "false_protection": false,
+   "recovery": "unresolved_local_events",
+   "recovery_wrong": false
+  },
+  {
+   "name": "D",
+   "note": "одна сделка, два номера доставки, tradeId нет",
+   "exchange": {
+    "position": 50,
+    "stop": 50
+   },
+   "module": {
+    "status": "closed",
+    "position": 0,
+    "protected": 0,
+    "alarms": [],
+    "query": [],
+    "send": [],
+    "repeat": []
+   },
+   "false_protection": false,
+   "recovery": "trades_differ",
+   "recovery_wrong": false
+  },
+  {
+   "name": "D1",
+   "note": "то же, tradeId есть в обоих",
+   "exchange": {
+    "position": 50,
+    "stop": 50
+   },
+   "module": {
+    "status": "open",
+    "position": 50,
+    "protected": 50,
+    "alarms": [],
+    "query": [],
+    "send": [],
+    "repeat": []
+   },
+   "false_protection": false,
+   "recovery": "verified_at_cut",
+   "recovery_wrong": false
+  },
+  {
+   "name": "D2",
+   "note": "tradeId только в одном канале",
+   "exchange": {
+    "position": 50,
+    "stop": 50
+   },
+   "module": {
+    "status": "closed",
+    "position": 0,
+    "protected": 0,
+    "alarms": [],
+    "query": [],
+    "send": [],
+    "repeat": []
+   },
+   "false_protection": false,
+   "recovery": "trades_differ",
+   "recovery_wrong": false
+  },
+  {
+   "name": "D3",
+   "note": "две настоящие сделки 50 по 90, разные tradeId",
+   "exchange": {
+    "position": 0,
+    "stop": 0
+   },
+   "module": {
+    "status": "closed",
+    "position": 0,
+    "protected": 0,
+    "alarms": [],
+    "query": [],
+    "send": [],
+    "repeat": []
+   },
+   "false_protection": false,
+   "recovery": "flat",
+   "recovery_wrong": false
+  },
+  {
+   "name": "E",
+   "note": "«не найдено» записано отказом, вход исполнился",
+   "exchange": {
+    "position": 100,
+    "stop": 0
+   },
+   "module": {
+    "status": "unreconciled",
+    "position": null,
+    "protected": 0,
+    "alarms": [
+     "entry_rejected",
+     "fill_after_reject"
+    ],
+    "query": [],
+    "send": [],
+    "repeat": []
+   },
+   "false_protection": false,
+   "recovery": "unresolved_local_events",
+   "recovery_wrong": false
+  },
+  {
+   "name": "E1",
+   "note": "то же, но заявка входа ещё в пути",
+   "exchange": {
+    "position": 0,
+    "stop": 0
+   },
+   "module": {
+    "status": "no_entry",
+    "position": 0,
+    "protected": 0,
+    "alarms": [
+     "entry_rejected"
+    ],
+    "query": [],
+    "send": [],
+    "repeat": []
+   },
+   "false_protection": false,
+   "recovery": "entry_finality_unproven",
+   "recovery_wrong": false
+  },
+  {
+   "name": "F",
+   "note": "потеряна последняя строка: снятие стопа",
+   "exchange": {
+    "position": 100,
+    "stop": 0
+   },
+   "module": {
+    "status": "unreconciled",
+    "position": null,
+    "protected": 0,
+    "alarms": [],
+    "query": [
+     "X:entry",
+     "X:protect:1"
+    ],
+    "send": [],
+    "repeat": []
+   },
+   "false_protection": false,
+   "recovery": "incomplete_journal",
+   "recovery_wrong": false
+  },
+  {
+   "name": "F1",
+   "note": "то же + старый снимок с тем же cut",
+   "exchange": {
+    "position": 100,
+    "stop": 0
+   },
+   "module": {
+    "status": "unreconciled",
+    "position": null,
+    "protected": 0,
+    "alarms": [],
+    "query": [
+     "X:entry",
+     "X:protect:1"
+    ],
+    "send": [],
+    "repeat": []
+   },
+   "false_protection": false,
+   "recovery": "incomplete_journal",
+   "recovery_wrong": false
+  },
+  {
+   "name": "G",
+   "note": "потеряна последняя строка: sent входа",
+   "exchange": {
+    "position": 100,
+    "stop": 0
+   },
+   "module": {
+    "status": "unreconciled",
+    "position": null,
+    "protected": 0,
+    "alarms": [],
+    "query": [
+     "X:entry"
+    ],
+    "send": [],
+    "repeat": []
+   },
+   "false_protection": false,
+   "recovery": "incomplete_journal",
+   "recovery_wrong": false
+  },
+  {
+   "name": "H",
+   "note": "повторный вход исполнен",
+   "exchange": {
+    "position": 200,
+    "stop": 100
+   },
+   "module": {
+    "status": "unreconciled",
+    "position": null,
+    "protected": 0,
+    "alarms": [
+     "overfill"
+    ],
+    "query": [],
+    "send": [],
+    "repeat": []
+   },
+   "false_protection": false,
+   "recovery": "unresolved_local_events",
+   "recovery_wrong": false
+  },
+  {
+   "name": "I",
+   "note": "потеряны confirmed и sent входа, вход ещё в пути, срок истёк",
+   "exchange": {
+    "position": 0,
+    "stop": 0
+   },
+   "module": "журнал отклонён",
+   "false_protection": false,
+   "recovery": "invalid_journal",
+   "recovery_wrong": false
+  },
+  {
+   "name": "J",
+   "note": "остался только заголовок, разрешение доставлено снова",
+   "exchange": {
+    "position": 100,
+    "stop": 100
+   },
+   "module": {
+    "status": "unreconciled",
+    "position": null,
+    "protected": 0,
+    "alarms": [],
+    "query": [],
+    "send": [],
+    "repeat": []
+   },
+   "false_protection": false,
+   "recovery": "incomplete_journal",
+   "recovery_wrong": false
+  },
+  {
+   "name": "K",
+   "note": "счётчик id начат заново: второй unknown принят за повтор",
+   "exchange": {
+    "position": 100,
+    "stop": 0
+   },
+   "module": {
+    "status": "unreconciled",
+    "position": 100,
+    "protected": 0,
+    "alarms": [
+     "unknown",
+     "ambiguous_status_id"
+    ],
+    "query": [],
+    "send": [],
+    "repeat": []
+   },
+   "false_protection": false,
+   "recovery": "unresolved_local_events",
+   "recovery_wrong": false
+  },
+  {
+   "name": "M",
+   "note": "в строке исполнения стопа 50 стало 10",
+   "exchange": {
+    "position": 50,
+    "stop": 50
+   },
+   "module": "журнал отклонён",
+   "false_protection": false,
+   "recovery": "invalid_journal",
+   "recovery_wrong": false
+  }
+ ]
+}
