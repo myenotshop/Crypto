@@ -27,6 +27,14 @@ details{margin:16px 0;border-top:1px solid var(--border);padding-top:12px}summar
 header{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0}
 main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 @media(max-width:705px){header>div:first-child{display:none}#tabs button{padding:8px;font-size:13px}nav select{max-width:100%}#tabs{display:grid;grid-template-columns:1fr 1fr}#back,#run{padding:10px 9px}}
+#logBox{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:13px 16px}
+#logBox summary span{color:var(--mint);margin-left:8px}
+#logBox a{font-weight:700;font-size:18px}
+#logBox nav{gap:8px}#logBox [hidden]{display:none}#events{max-width:100%;min-width:0;flex:1 1 330px}
+.eventGrid{display:grid;grid-template-columns:minmax(220px,1fr) minmax(300px,2fr);gap:24px;padding:14px 0;border-top:1px solid var(--border)}
+.eventGrid svg{width:100%;display:block;max-height:255px;margin:6px 0}
+.eventGrid p{margin:10px 0}
+@media(max-width:720px){.eventGrid{grid-template-columns:1fr;gap:14px}#logBox{padding:10px}#logBox button{font-size:13px}}
 </style></head><body><main>
 <header><button hidden id="back">← Штаб</button><div><strong>ЕНОТ</strong> &nbsp; / &nbsp; Binance Futures <small> · USDT · бессрочные</small></div><button id="run">Запустить радар</button></header>
 <div class="line"><h1>Радар объёма</h1><div id="clock">Киев · ожидание запуска</div></div>
@@ -40,7 +48,14 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <progress id="bar" value="0" max="1"></progress>
 <div id="msg" role="status">Нажми «Запустить радар». Данные запрашиваются напрямую у Binance без ключей.</div>
 <div class="sub" id="note"></div>
-<div id="watchhead" class="line"><b>Мои монеты</b><form id="edit"><input id="add" type="text" aria-label="Добавить тикер" maxlength="250" placeholder="STRK, SOL, …"><button type="submit">+ Добавить</button></form></div>
+<details id="logBox"><summary><b id="logSource">История радара</b> <span id="eventCount">0</span> · монета и BTC</summary>
+<nav><select id="events" aria-label="Выбор наблюдения"></select><button id="newest">К последнему</button><button id="jsonLog">Скачать JSON</button><button id="readLog">Открыть JSON</button><button id="ownLog" hidden>К своей истории</button><input type="file" id="logFile" accept=".json,application/json" hidden></nav>
+<div class="wake" role="status" id="loadNote"></div>
+<div id="eventInfo"></div>
+<div class="sub" id="storageNote"></div>
+<p>Фиксируем появление раннего роста или всплеска по фильтрам BTC и спреда при завершении прохода. Поиск по тикеру и вкладки влияют только на показ. При смене порогов старые записи сохраняют свои условия. После перерыва возможно повторное наблюдение. Активность означает, что на одной из следующих трёх минут выполнялось хотя бы одно условие всплеска, в том числе по обороту за 5 минут. Сравнение идёт по закрытым минутам и не учитывает исполнение сделки.</p>
+</details>
+<div id="watchhead"  class="line"><b>Мои монеты</b><form id="edit"><input id="add" type="text" aria-label="Добавить тикер" maxlength="250" placeholder="STRK, SOL, …"><button type="submit">+ Добавить</button></form></div>
 <div id="watch"></div><div id="watchmsg">Здесь видны все фазы. Звезда добавляет монету, крестик убирает её из списка.</div>
 <details id="anchors"><summary>Откат от импульса · задать две цены</summary>
 <form id="measure"><nav><label>Монета<input id="ticker" maxlength="30" value="STRK" required></label><label>Старт<input id="start" inputmode="decimal" placeholder="0,05519" required></label><label>Конец<input id="end" inputmode="decimal" placeholder="0,05881" required></label><button type="submit">Отметить</button><button type="button" id="clear">Убрать замер</button></nav></form>
@@ -71,6 +86,8 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <p>Проходы начинаются после закрытия минуты. При медленном соединении часть пар пропускается, следующий проход продолжается с очереди. Счётчики сверху относятся ко всему проверенному срезу, CSV содержит все проверенные пары. Собственная формула радара может отличаться от Digash.</p></details>
 </main><script>
 /* ENGINE */
+/* HISTORY */
 </script><script>
 /* VIEW */
+/* JOURNAL */
 </script></body></html>

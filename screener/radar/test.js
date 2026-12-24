@@ -63,7 +63,7 @@ test('market universe without BTC, tradfi, expired or malformed contracts',()=>{
  const symbols=[item,...[{symbol:'BTCUSDT'},{symbol:'<USDT'},{status:'BREAK'},{underlyingType:'EQUITY'},{quoteAsset:'USDC'},{contractType:'CURRENT_QUARTER'}].map(x=>({...item,...x}))];
  assert.deepEqual([...R.coins({symbols})],['ETHUSDT']);
 });
-function simulate(status=200){
+function simulate(status=200,localStorage){
  const elements={}, doc={hidden:false,addEventListener(){},getElementById(id){return elements[id]??={value:'',checkValidity(){return true},classList:{toggle(){},add(){},remove(){}}}}};
  const now=T+2600;
  class FakeDate extends Date{static now(){return now}}
@@ -79,8 +79,8 @@ function simulate(status=200){
   }else throw Error('unexpected path');
   return {ok:status===200,status,json:async()=>value,headers:{get:()=>null}};
  };
- const ctx=vm.createContext({document:doc,fetch,Date:FakeDate,setTimeout,clearTimeout,AbortController,setInterval(){},URL});
- vm.runInContext(read('radar.js')+'\n'+read('view.js'),ctx);
+ const ctx=vm.createContext({document:doc,localStorage,fetch,Date:FakeDate,setTimeout,clearTimeout,AbortController,setInterval(){},URL});
+ vm.runInContext(read('radar.js')+'\n'+read('history.js')+'\n'+read('view.js')+'\n'+read('journal.js'),ctx);
  vm.runInContext("for(const id of Object.keys(fields))$(id).value=fields[id][1];$('mode').value='now';$('weak').checked=$('liquid').checked=true",ctx);
  return {elements,run:()=>vm.runInContext('scan(new AbortController().signal)',ctx)};
 }
@@ -147,10 +147,124 @@ test('embedded radar pauses before opening a ticker, no chart on return',()=>{
   Workspace:{validSymbol:s=>s==='STRKUSDT'},setInterval(){},clearTimeout,el:id=>elements[id],select:s=>picks.push(s)});
  const {bridge}=require('./integrate.js');
  vm.runInContext('('+bridge.toString()+')(el,()=>false,select);',ctx);
- vm.runInContext(read('radar.js')+'\n'+read('view.js')+'\nrunning=true;',ctx);
+ vm.runInContext(read('radar.js')+'\n'+read('history.js')+'\n'+read('view.js')+'\n'+read('journal.js')+'\nrunning=true;',ctx);
  elements.radarOpen.onclick();assert.ok(desk.open);assert.equal(inputs.back.hidden,false);
  root.click({target:{closest:()=>({href:'https://digash.live/app/coins-view/BINANCE_FUTURES/STRKUSDT'})},preventDefault(){}});
  assert.deepEqual(picks,['STRKUSDT']);assert.equal(vm.runInContext('running',ctx),false);
  assert.equal(desk.open,false);elements.radarOpen.onclick();inputs.back.onclick();
  assert.equal(desk.open,false);assert.equal(picks.length,1);
+});
+const H=vm.runInNewContext(read('radar.js')+'\n'+read('history.js')+'\nRadarHistory');
+const defaults={...p,sp:.1};
+function sample(d=0,tail=[16000,18000],future=[12000,32000,8000,9000,10000],symbol='ETHUSDT'){
+ const t=T+d*R.MIN;
+ const build=(r,v,step)=>{
+  const k=ks(r,v);
+  for(let i=1;i<=d;i++){
+   const price=Number(k[R.N-1][4])*(1+step*i);
+   k.push([T+(i-1)*R.MIN,0,0,0,String(price),0,T+i*R.MIN-1,String(future[i-1]??10000)]);
+  }
+  return R.series(k.slice(-R.N),t);
+ };
+ const asset=build(a,tail,.01),bench=build(b,[],.002);
+ const signal=R.analyze(asset,bench,defaults);
+ return [{T:t,now:t+28000,btc:bench,res:[[symbol,asset]]},[{...signal,symbol,spread:.01,ok:true}]];
+}
+test('the history uses first detection and identical timestamps for BTC',()=>{
+ const log=H.make(),[s,data]=sample();
+ assert.equal(log.take({...s,btc:{...s.btc,T:T-60000}},data,defaults,false,true),false);
+ assert.equal(log.take(s,data,defaults,false,true),true);
+ assert.equal(log.take(s,data,defaults,false,true),false);
+ const r=log.rows[0];assert.equal(H.facts(r).wave,'build');
+ assert.equal(r.seen-r.T,28000);assert.equal(r.after.length,0);
+ s.res[0][1].c[94]=1;assert.notEqual(r.c[94],1);
+});
+test('later aligned candles fill missing scans, fixed thresholds and horizon survive reload',()=>{
+ const log=H.make();log.take(...sample(),defaults,false,true);
+ const next=H.make(log.json()),r=next.rows[0];
+ next.take(sample(3)[0],[],{...defaults,m:50},false,true);
+ assert.equal(r.after.length,3);assert.equal(H.facts(r).burst,2);
+ assert.equal(r.p.m,3);assert.equal(r.after[0].seen,T+3*R.MIN+28000);
+ next.take(sample(12)[0],[],defaults,false,true);
+ const out=H.facts(r);
+ assert.equal(out.move.length,5);assert.ok(Math.abs(out.move[4].coin-5)<1e-10);
+ assert.ok(Math.abs(out.move[4].btc-1)<1e-10);assert.equal(r.after[1].volume,32000);
+ assert.equal(H.make(next.json()).json(),next.json());
+});
+test('a fourth minute burst is not a three minute success',()=>{
+ const log=H.make();log.take(...sample(),defaults,false,true);
+ log.take(sample(5,undefined,[9000,8000,8000,35000])[0],[],defaults,false,true);
+ assert.equal(H.facts(log.rows[0]).burst,0);
+});
+test('thin books and strong BTC link do not pass enabled filters',()=>{
+ const [s,rows]=sample(),log=H.make();
+ log.take(s,[{...rows[0],weak:false}],defaults,true,false);assert.equal(log.rows.length,0);
+ const other=H.make();other.take(s,[{...rows[0],spread:null,ok:false}],defaults,false,true);
+ assert.equal(other.rows.length,0);
+});
+test('absence of a quote or a candidate does not stop following an existing event',()=>{
+ const log=H.make();log.take(...sample(),defaults,false,true);
+ const [s]=sample(2);log.take({...s,res:[]},[],defaults,true,true);
+ assert.equal(log.rows[0].after.length,0);assert.equal(log.rows[0].issue,'');
+ log.take(sample(5)[0],[],defaults,true,true);assert.equal(log.rows[0].after.length,5);
+});
+test('crossed time limit and changed candle are explicit, not false negatives',()=>{
+ for(const what of ['gap','revised']){
+   const log=H.make();log.take(...sample(),defaults,false,true);
+   const [next]=sample(what==='gap'?95:2);
+   if(what==='revised')next.btc.c[92]*=1.02;
+   log.take(next,[],defaults,true,true);
+   assert.equal(log.rows[0].issue,what);assert.equal(log.rows[0].after.length,0);
+ }
+});
+test('no duplicate during ongoing activity, early to live starts a new event',()=>{
+ const log=H.make();log.take(...sample(),defaults,false,true);
+ const later=d=>sample(d,undefined,[32000,33000,34000]);
+ log.take(...later(1),defaults,false,true);assert.equal(log.rows.length,2);
+ log.take(...later(2),defaults,false,true);assert.equal(log.rows.length,2);
+ log.take(...later(3),defaults,false,true);assert.equal(log.rows.length,2);
+});
+test('reject unsafe, truncated and duplicated stored observations',()=>{
+ const log=H.make();log.take(...sample(),defaults,false,true);
+ for(const mutate of [r=>r.symbol='<a>',r=>r.c.pop(),r=>r.b[1]=null,r=>r.p.sp='NaN',r=>r.T++,r=>r.after.push({})]){
+   const obj=JSON.parse(log.json());mutate(obj.rows[0]);assert.throws(()=>H.make(JSON.stringify(obj)));
+ }
+ const obj=JSON.parse(log.json());obj.rows.push(obj.rows[0]);assert.throws(()=>H.make(JSON.stringify(obj)));
+});
+test('the local history survives filter changes, reload and concurrent storage changes',async()=>{
+ const store=new Map(),storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)};
+ const e=simulate(200,storage),d=e.elements;await e.run();
+ assert.equal(d.eventCount.textContent,1);assert.match(d.eventInfo.innerHTML,/polyline/);
+ const prev=d.eventInfo.innerHTML;
+ d.sp.value=.001;d.sp.oninput();d.mode.value='all';d.mode.oninput();
+ assert.equal(d.eventInfo.innerHTML,prev);assert.equal(d.eventCount.textContent,1);
+ assert.equal(simulate(200,storage).elements.eventInfo.innerHTML,prev);
+ const another=simulate(200,storage);store.set('enot-radar-history-1','changed');
+ const e2=simulate(200,storage);await e2.run();
+ assert.match(e2.elements.storageNote.textContent,/не удалось проверить/);
+ assert.equal(store.get('enot-radar-history-1'),'changed');
+ assert.equal(another.elements.eventCount.textContent,1);
+ const fresh=new Map();const racing=simulate(200,{getItem:k=>fresh.get(k)??null,setItem:(k,v)=>fresh.set(k,v)});
+ fresh.set('enot-radar-history-1','other tab');await racing.run();
+ assert.match(racing.elements.storageNote.textContent,/другой вкладке/);
+ assert.equal(fresh.get('enot-radar-history-1'),'other tab');
+});
+test('open JSON read-only and return to own observations even after bad file',async()=>{
+ const d=simulate().elements;
+ const log=H.make();log.take(...sample(),defaults,false,true);
+ const opened=async(data,size=data.length)=>d.logFile.onchange({target:{files:[{size,text:async()=>data}]}});
+ await opened(log.json());
+ assert.equal(d.eventCount.textContent,1);assert.equal(d.logSource.textContent,'Архив JSON');
+ assert.equal(d.jsonLog.disabled,true);assert.ok(d.ownLog.hidden===false);
+ await opened('{}');assert.match(d.loadNote.textContent,/не открыта/);
+ assert.equal(d.eventCount.textContent,1);
+ await opened(log.json(),2000001);assert.match(d.loadNote.textContent,/2 МБ/);
+ d.ownLog.onclick();assert.equal(d.eventCount.textContent,0);assert.equal(d.ownLog.hidden,true);
+});
+test('retention cap and successful restore of 120 records',()=>{
+ const log=H.make(),[s,data]=sample();
+ const rows=Array.from({length:130},(_,i)=>({...data[0],symbol:'A'+i+'USDT'}));
+ s.res=rows.map(x=>[x.symbol,s.res[0][1]]);
+ log.take(s,rows,defaults,false,true);
+ assert.equal(log.rows.length,H.limit);assert.equal(H.make(log.json()).rows.length,120);
 });

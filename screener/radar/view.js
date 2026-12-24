@@ -85,7 +85,7 @@ function bars(a){
  return '<rect x="'+(5*i)+'" y="'+(30-h)+'" width="3.6" height="'+h+'" fill="'+(i<15?'#556780':'#65dec2')+'"/>';
  }).join('')+'</svg>';
 }
-function draw(){
+function draw(capture=false){
  if(!snap)return;
  const p={};
  for(const id of Object.keys(fields)){
@@ -101,6 +101,7 @@ function draw(){
   const m=R.analyze(a,btc,p);
   return {...m,symbol,spread,ok:spread!==null&&spread<=p.sp,live:['wake','active'].includes(m.phase)};
  });
+ if(capture===true)historyUI.record(snap,data,p,!!$('weak').checked,!!$('liquid').checked);
  watch();
  const n=fn=>data.filter(fn).length;
  set('total',data.length+' / '+total);set('nw',n(x=>x.phase==='wake'));set('na',n(x=>x.phase==='active'));
@@ -210,7 +211,7 @@ async function scan(signal){
  signal.throwIfAborted();
  if(now()-T>90000)throw Error('Загрузка заняла слишком долго. Данные устарели.');
  snap={T,now:now(),local:Date.now(),res,btc,books,total,attempts,universe};
- draw();
+ draw(true);
  set('msg',(attempts<total?'Частичный проход. ':'')+'Следующий проход после закрытия минуты. Котировки и объёмы меняются.');
  return Math.max(2000,R.MIN-now()%R.MIN+1800,55000-(Date.now()-lastStart));
 }
