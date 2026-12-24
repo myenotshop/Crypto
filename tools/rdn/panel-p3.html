@@ -40,7 +40,7 @@ footer{margin-top:16px}#message{min-height:24px;margin:14px 0}
 </main>
 <script>
 const el=id=>document.getElementById(id);
-let busy=false;
+let busy=false,writing=false,generation=0;
 function render(s){
   const manual=s.mode==='takeover',active=s.mode==='active';
   if(!['pause','takeover','active'].includes(s.mode)||s.pending)throw Error('unknown');
@@ -56,18 +56,26 @@ function render(s){
   el('pause').disabled=!active;el('takeover').disabled=manual;el('loss').disabled=s.incident;
 }
 async function update(action){
-  if(busy)return;busy=true;
+  if(writing||(!action&&busy))return;
+  const ticket=++generation;
+  busy=true;writing=!!action;
   if(action)document.querySelectorAll('button').forEach(b=>b.disabled=true);
   try{
-    const r=await fetch('/'+(action||'state'),action?{method:'POST',headers:{'X-Enot':'simulation'}}:{});
+    const opts=action?{method:'POST',headers:{'X-Enot':'simulation'}}:{};
+    opts.signal=AbortSignal.timeout(4000);
+    const r=await fetch('/'+(action||'state'),opts);
     if(!r.ok)throw Error('unconfirmed');
-    render(await r.json());
+    const fresh=await r.json();
+    if(ticket===generation)render(fresh);
   }catch{
+    if(ticket!==generation)return;
     el('mode').textContent='Режим не подтверждён';
     el('message').textContent='Изменение не подтверждено. Проверь связь и сверяй позицию вручную.';
     for(const id of ['qty','stop','entry','exit'])el(id).textContent='Нет свежих данных';
-    el('alert').hidden=true;el('loss').disabled=true;el('pause').disabled=false;el('takeover').disabled=false;
-  }finally{busy=false;}
+    const alert=el('alert');
+    if(alert.hidden===false&&!alert.textContent.startsWith('Последняя тревога'))alert.textContent='Последняя тревога до потери связи. '+alert.textContent;
+    el('loss').disabled=true;el('pause').disabled=false;el('takeover').disabled=false;
+  }finally{if(ticket===generation){busy=false;writing=false;}}
 }
 for(const b of document.querySelectorAll('button'))b.onclick=()=>update(b.id);
 update();setInterval(()=>update(),2500);
