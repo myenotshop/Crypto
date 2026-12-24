@@ -46,6 +46,8 @@ function need(ok, message) { if (!ok) throw Error(message); }
 function create(plan) {
   const { permit, side, entry, stop, qty, feePpm, protectMs, priceScale, qtyScale } = plan;
   need(plan.requireTradeId===undefined || typeof plan.requireTradeId==='boolean','некорректный режим tradeId');
+  const binding=plan.account!==undefined||plan.instrument!==undefined;
+  if(binding)need([plan.account,plan.instrument].every(v=>text(v)&&v.trim()===v),'неполная привязка');
   need(text(permit), 'нет номера разрешения');
   need(side === 1 || side === -1, 'side: 1 или -1');
   need([entry, stop, qty, priceScale, qtyScale].every(whole), 'цены, объём и масштабы: целые больше нуля');
@@ -54,6 +56,7 @@ function create(plan) {
   need(Number.isSafeInteger(protectMs) && protectMs >= 0, 'protectMs: целое от 0');
   return {
     plan: { permit, side, entry, stop, qty, feePpm, protectMs, priceScale, qtyScale,
+      ...(binding ? {account:plan.account,instrument:plan.instrument}:{}),
       ...(plan.requireTradeId ? { requireTradeId:true } : {}) },
     t: 0, journal: [], seen: {}, orders: [], commands: [], alarms: [],
     expired: false, conflict: false, failed: false, stuck: false, active: null, protectFloor: 0, bareSince: null,
@@ -208,6 +211,14 @@ function decide(s) {
   if (s.failed && open>0) {
     let needed=open-exits(s).filter(o=>o.kind==='exit' && !final(o) && o.status!=='new')
       .reduce((n,o)=>n+left(o),0);
+    // For a bound plan merge only unissued emergency suggestions after all
+    // sent exits are final. An issued command can never be resized or merged.
+    const merge=s.plan.account && exits(s).filter(o=>o.kind==='exit' && !o.early &&
+      !final(o)&&o.status==='new'&&!s.commands.find(c=>c.id===o.id).sent);
+    if(merge?.length && merge.reduce((n,o)=>n+o.qty,0)!==needed &&
+       !exits(s).some(o=>o.kind==='exit'&&!final(o)&&s.commands.find(c=>c.id===o.id).sent)){
+      for(const o of merge){o.status='canceled';o.total=0;o.superseded=true;}
+    }
     for(const o of exits(s)){
       if(o.status!=='new') continue;
       const issued=s.commands.find(c=>c.id===o.id).sent;
@@ -299,7 +310,8 @@ function step(state, event) {
     else if (e.type === 'early_exit') early(s,e);
     else if (e.type === 'sent') {
       const o=find(s,e.command);
-      if (o?.early && !pending(s).send.some(c=>c.id===o.id)) clash(s,'stale_early_send',o.id);
+      if (o?.superseded) clash(s,'stale_superseded_send',o.id);
+      else if (o?.early && !pending(s).send.some(c=>c.id===o.id)) clash(s,'stale_early_send',o.id);
       else s.commands.find(c => c.id === e.command).sent = true;
     }
     else if (e.type === 'order') onOrder(s, e);
