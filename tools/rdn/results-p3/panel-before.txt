@@ -1,0 +1,48 @@
+✔ P3 panel loopback pause (243.389147ms)
+✔ P3 panel loopback takeover (176.565682ms)
+✖ P3 click during refresh wins, late reply cannot overwrite pause (4.723179ms)
+✖ P3 click during refresh wins, late reply cannot overwrite takeover (3.548954ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 2
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 615.624038
+
+✖ failing tests:
+
+test at test-panel-p3.js:38:41
+✖ P3 click during refresh wins, late reply cannot overwrite pause (4.723179ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/scratch/0763393e581f/tools/rdn/test-panel-p3.js:51:10)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at test-panel-p3.js:38:41
+✖ P3 click during refresh wins, late reply cannot overwrite takeover (3.548954ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  0 !== 1
+  
+      at TestContext.<anonymous> (/workspace/scratch/0763393e581f/tools/rdn/test-panel-p3.js:51:10)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 0,
+    expected: 1,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
