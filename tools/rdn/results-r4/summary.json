@@ -1,0 +1,152 @@
+{
+  "period": "2025-01 UTC",
+  "bars": 17856,
+  "files": {
+    "BTCUSDT": {
+      "source": "BTCUSDT-5m-2025-01.zip",
+      "sha256": "0c99422d64fa3cc58564cf77969fc5a96d6f44783c79ecfcf94b103753bf7570",
+      "result": "8d5367e8d5e42b66700dd53e945143cc785e3337f91d5a9c6ccb1a8780e202a6"
+    },
+    "ETHUSDT": {
+      "source": "ETHUSDT-5m-2025-01.zip",
+      "sha256": "eca9862b43bf3acaf341334d1b2297f800e62ba083ebdd063fc3e01d1c3416cf",
+      "result": "0f782633b8e2e3f790d04ecbe5adbe665be09c9c4ba4a5612ace2a013facce9b"
+    }
+  },
+  "zeroTradeBars": [
+    {
+      "symbol": "BTCUSDT",
+      "time": 1738113900000
+    },
+    {
+      "symbol": "BTCUSDT",
+      "time": 1738114200000
+    },
+    {
+      "symbol": "ETHUSDT",
+      "time": 1738113900000
+    },
+    {
+      "symbol": "ETHUSDT",
+      "time": 1738114200000
+    }
+  ],
+  "scheduled": 2976,
+  "excluded": 4,
+  "eligible": 2972,
+  "scenarios": 11888,
+  "initialHolds": 11888,
+  "unknownKept": 2972,
+  "manualKept": 2972,
+  "lateTechConditionalFlat": 2972,
+  "pauseAfterReservationBlocked": 2972,
+  "all": {
+    "5min": {
+      "n": 2972,
+      "atLeast100bp": 15,
+      "p95bp": 40.3802,
+      "maxbp": 346.3783
+    },
+    "15min": {
+      "n": 2972,
+      "atLeast100bp": 67,
+      "p95bp": 68.7686,
+      "maxbp": 346.3783
+    },
+    "30min": {
+      "n": 2972,
+      "atLeast100bp": 148,
+      "p95bp": 99.9662,
+      "maxbp": 429.8539
+    }
+  },
+  "bySide": {
+    "-1": {
+      "5min": {
+        "n": 1486,
+        "atLeast100bp": 5,
+        "p95bp": 41.9634,
+        "maxbp": 125.8228
+      },
+      "15min": {
+        "n": 1486,
+        "atLeast100bp": 30,
+        "p95bp": 69.9552,
+        "maxbp": 279.7203
+      },
+      "30min": {
+        "n": 1486,
+        "atLeast100bp": 70,
+        "p95bp": 98.2661,
+        "maxbp": 292.4348
+      }
+    },
+    "1": {
+      "5min": {
+        "n": 1486,
+        "atLeast100bp": 10,
+        "p95bp": 38.7282,
+        "maxbp": 346.3783
+      },
+      "15min": {
+        "n": 1486,
+        "atLeast100bp": 37,
+        "p95bp": 67.7358,
+        "maxbp": 346.3783
+      },
+      "30min": {
+        "n": 1486,
+        "atLeast100bp": 78,
+        "p95bp": 103.8001,
+        "maxbp": 429.8539
+      }
+    }
+  },
+  "bySymbol": {
+    "BTCUSDT": {
+      "5min": {
+        "n": 1486,
+        "atLeast100bp": 4,
+        "p95bp": 34.1198,
+        "maxbp": 346.3783
+      },
+      "15min": {
+        "n": 1486,
+        "atLeast100bp": 22,
+        "p95bp": 57.1664,
+        "maxbp": 346.3783
+      },
+      "30min": {
+        "n": 1486,
+        "atLeast100bp": 44,
+        "p95bp": 82.8614,
+        "maxbp": 346.3783
+      }
+    },
+    "ETHUSDT": {
+      "5min": {
+        "n": 1486,
+        "atLeast100bp": 11,
+        "p95bp": 44.8653,
+        "maxbp": 166.4034
+      },
+      "15min": {
+        "n": 1486,
+        "atLeast100bp": 45,
+        "p95bp": 76.9545,
+        "maxbp": 299.2467
+      },
+      "30min": {
+        "n": 1486,
+        "atLeast100bp": 104,
+        "p95bp": 118.3056,
+        "maxbp": 429.8539
+      }
+    }
+  },
+  "notes": [
+    "Synthetic workflow on historical prices. No live orders or push messages.",
+    "Nested horizons from same start, both sides. Risk per price path, not account loss.",
+    "Integer prices and excursions are in millionths. No trading signal, fees or PnL."
+  ]
+}
