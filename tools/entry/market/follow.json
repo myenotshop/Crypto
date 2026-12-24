@@ -1,0 +1,146 @@
+[
+ {
+  "format": "entry-result-1",
+  "id": "1798122000000_30_1_100_0-post",
+  "touch": {
+   "t": 1798121970088,
+   "r": 1798121970360,
+   "price": 6090
+  },
+  "confirmed": true,
+  "confirm": {
+   "closed": 1798122000000,
+   "r": 1798122000527,
+   "price": 6104
+  },
+  "variants": {
+   "A": {
+    "status": "closed",
+    "reason": null,
+    "decision": {
+     "action": "send",
+     "at": 1798121970360
+    },
+    "arrival": 1798121970460,
+    "model_cancel": null,
+    "entries": [
+     [
+      6091,
+      10000,
+      1798121970460
+     ]
+    ],
+    "exits": [
+     {
+      "why": "target",
+      "trigger": 1798122081868,
+      "t": 1798122081968,
+      "fills": [
+       [
+        6110,
+        10000
+       ]
+      ]
+     }
+    ],
+    "filled": 10000,
+    "open": 0,
+    "fees": "0.048804",
+    "net": "0.141196"
+   },
+   "B": {
+    "status": "closed",
+    "reason": null,
+    "decision": {
+     "action": "send",
+     "at": 1798122000527
+    },
+    "arrival": 1798122000627,
+    "model_cancel": null,
+    "entries": [
+     [
+      6101,
+      10000,
+      1798122000627
+     ]
+    ],
+    "exits": [
+     {
+      "why": "target",
+      "trigger": 1798122081868,
+      "t": 1798122081968,
+      "fills": [
+       [
+        6110,
+        10000
+       ]
+      ]
+     }
+    ],
+    "filled": 10000,
+    "open": 0,
+    "fees": "0.048844",
+    "net": "0.041156"
+   },
+   "C": {
+    "status": "closed",
+    "reason": null,
+    "decision": {
+     "action": "send",
+     "at": 1798122000527
+    },
+    "arrival": 1798122000627,
+    "model_cancel": null,
+    "entries": [
+     [
+      6090,
+      10000,
+      1798122003647
+     ]
+    ],
+    "exits": [
+     {
+      "why": "target",
+      "trigger": 1798122081868,
+      "t": 1798122081968,
+      "fills": [
+       [
+        6110,
+        10000
+       ]
+      ]
+     }
+    ],
+    "filled": 10000,
+    "open": 0,
+    "queue": 1075849,
+    "cancel": 1798122030627,
+    "fees": "0.0488",
+    "net": "0.1512"
+   }
+  },
+  "diff": {
+   "B_A": "-0.10004",
+   "C_B": "0.110044"
+  },
+  "rule": {
+   "side": 1,
+   "level": 6090,
+   "confirm": 6090,
+   "limit": 6090,
+   "stop": 6080,
+   "target": 6110,
+   "qty": 10000
+  },
+  "time": {
+   "start": 1798121970000,
+   "touch_until": 1798122000000,
+   "confirm_until": 1798122005000,
+   "end": 1798122360000,
+   "latency": 100,
+   "exit_latency": 100,
+   "limit_ttl": 30000,
+   "max_age": 500
+  }
+ }
+]
