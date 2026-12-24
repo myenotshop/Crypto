@@ -26,7 +26,7 @@ function open(file){
   const advance=db.prepare('UPDATE permits SET generation=generation+1,evidence=? WHERE permit=? AND generation=? AND reservation IS NULL');
   const reserve=db.prepare('UPDATE permits SET reservation=? WHERE permit=? AND generation=? AND reservation IS NULL');
   function enroll(binding,plan){
-    if(plan.permit!==binding.permit || plan.requireTradeId!==true)throw Error('wrong plan');
+    if(plan.permit!==binding.permit || plan.requireTradeId!==true||plan.account!==binding.account||plan.instrument!==binding.instrument)throw Error('wrong plan');
     install.run(plan.permit,JSON.stringify(canonical(binding)),JSON.stringify(L.create(plan).plan));
   }
   // Only install from the coordinator, never accept a caller-provided derived state.
@@ -76,13 +76,22 @@ function open(file){
     }
     const a=evaluate(state,scope,packets,request.now,policy.mode);
     if(a.decision!=='simulate_once')return hold(a.reason);
+    // A second independent simulated poll after receipt of the first.
+    // Missing evidence is a hold, including an equal-sized replacement position.
+    const again=request.recheck;
+    if(!Array.isArray(again)||again.length!==3||again.some(p=>!p||
+        p.asOf<=Math.max(...packets.map(q=>q.received))||p.version===request.version||
+        !same(p.data,packets.find(q=>q.kind===p.kind)?.data)))return hold('changed_before_claim');
+    const checked=evaluate(state,scope,again,request.now,policy.mode);
+    if(checked.decision!=='simulate_once'||checked.id!==a.id||checked.qty!==a.qty||
+        checked.side!==a.side)return hold('recheck_failed');
     const orders=packets.find(p=>p.kind==='orders').data;
     for(const o of orders){
       const c=state.commands.find(x=>x.id===o.id);
       if(!c||o.kind!==c.kind||o.price!==c.price)return hold('order_terms');
     }
-    return {...a,at:request.now,permit:row.permit,account:identity.account,instrument:identity.instrument,
-      incident:identity.incident,version:request.version,generation:row.generation,reduceOnly:true};
+    return {...checked,at:request.now,permit:row.permit,account:identity.account,instrument:identity.instrument,
+      incident:identity.incident,version:again[0].version,initialVersion:request.version,generation:row.generation,reduceOnly:true};
   }
   function claim(request,policy=current){
     // Commit the unique intent before returning it. Crash after commit means
@@ -111,7 +120,9 @@ function open(file){
       const old=JSON.parse(row.evidence);
       if(!same(canonical(remote),canonical(a))||!integer(now)||!integer(remote.asOf)||
           remote.asOf>now||now-remote.asOf>current.maxAge||!word(remote.version)||
-          remote.version===a.version||remote.complete!==true||remote.outboundPending!==0||
+          remote.version===a.version||remote.version===a.initialVersion||
+          remote.instrumentWide!==true||remote.exclusive!==true||remote.foreignActivity!==false||
+          remote.complete!==true||remote.outboundPending!==0||
           !Array.isArray(remote.live)||remote.live.length)return review('not_settled');
       const s=L.restore(log,plan);
       if(s.incomplete||s.legacy||L.dump(s)!==log||s.t>remote.asOf||
@@ -119,14 +130,14 @@ function open(file){
         return review('journal');
       const sends=s.journal.filter(e=>e.type==='sent'&&e.command===a.id);
       const o=remote.finalOrder;
-      if(sends.length!==1||sends[0].t!==a.at||o?.id!==a.id||o.qty!==a.qty||
+      if(!same(canonical(o),canonical(a))||sends.length!==1||sends[0].t!==a.at||o?.id!==a.id||o.qty!==a.qty||
          o.side!==a.side||o.reduceOnly!==true||o.status!=='filled'||o.filled!==a.qty)
         return review('exit_unconfirmed');
       const trades=new Map(s.journal.filter(e=>e.type==='fill').map(e=>[e.tradeId,e]));
       if(!Array.isArray(remote.fills))return review('fills_absent');
       for(const f of remote.fills){
         const known=trades.get(f.tradeId);
-        if(!known||known.qty!==f.qty||known.order!==f.order||known.price!==f.price)
+        if(!same(canonical(f),canonical(a))||!known||known.qty!==f.qty||known.order!==f.order||known.price!==f.price)
           return review('fill_mismatch');
         trades.delete(f.tradeId);
       }
