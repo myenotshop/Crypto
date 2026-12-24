@@ -27,7 +27,7 @@ function request({x,a},{n=a.qty/2,price=1000000,status=n?'canceled':'rejected',l
   at+=delay;
   const last=record(x,a,status,n);
   if(cancel)last.cancel=cancel;
-  const cut={...x.binding,manual:false,cancelRequests:[],complete:true,instrumentWide:true,exclusive:true,foreignActivity:false,
+  const cut={...x.binding,...(a.firstRequired?{conditional:[]}:{}),manual:false,cancelRequests:[],complete:true,instrumentWide:true,exclusive:true,foreignActivity:false,
     frozen:true,outboundPending:0,reduceOnlySupported:true,live:[],position:x.plan.side*(a.qty-n),
     orders:[...x.packets[0].data,last],fills:[...x.packets[1].data,...(n?[fill]:[])]};
   return {...x.binding,first:a.id,generation:a.generation,log:L.dump(s),now:at+100,
