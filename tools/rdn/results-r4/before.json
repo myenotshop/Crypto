@@ -1,0 +1,114 @@
+[
+ {
+  "side": 1,
+  "n": 0,
+  "kind": "technical",
+  "reservation": 50,
+  "noPreflight": "review",
+  "pendingAlert": null
+ },
+ {
+  "side": 1,
+  "n": 0,
+  "kind": "unknown",
+  "reservation": 0,
+  "noPreflight": "no_reservation",
+  "pendingAlert": null
+ },
+ {
+  "side": 1,
+  "n": 0,
+  "kind": "manual",
+  "reservation": 0,
+  "noPreflight": "no_reservation",
+  "pendingAlert": null
+ },
+ {
+  "side": 1,
+  "n": 0,
+  "kind": "rejected",
+  "reservation": 50,
+  "noPreflight": "flat",
+  "pendingAlert": null
+ },
+ {
+  "side": 1,
+  "n": 20,
+  "kind": "technical",
+  "reservation": 30,
+  "noPreflight": "flat",
+  "pendingAlert": null
+ },
+ {
+  "side": 1,
+  "n": 20,
+  "kind": "unknown",
+  "reservation": 0,
+  "noPreflight": "no_reservation",
+  "pendingAlert": null
+ },
+ {
+  "side": 1,
+  "n": 20,
+  "kind": "manual",
+  "reservation": 0,
+  "noPreflight": "no_reservation",
+  "pendingAlert": null
+ },
+ {
+  "side": -1,
+  "n": 0,
+  "kind": "technical",
+  "reservation": 50,
+  "noPreflight": "review",
+  "pendingAlert": null
+ },
+ {
+  "side": -1,
+  "n": 0,
+  "kind": "unknown",
+  "reservation": 0,
+  "noPreflight": "no_reservation",
+  "pendingAlert": null
+ },
+ {
+  "side": -1,
+  "n": 0,
+  "kind": "manual",
+  "reservation": 0,
+  "noPreflight": "no_reservation",
+  "pendingAlert": null
+ },
+ {
+  "side": -1,
+  "n": 0,
+  "kind": "rejected",
+  "reservation": 50,
+  "noPreflight": "flat",
+  "pendingAlert": null
+ },
+ {
+  "side": -1,
+  "n": 20,
+  "kind": "technical",
+  "reservation": 30,
+  "noPreflight": "flat",
+  "pendingAlert": null
+ },
+ {
+  "side": -1,
+  "n": 20,
+  "kind": "unknown",
+  "reservation": 0,
+  "noPreflight": "no_reservation",
+  "pendingAlert": null
+ },
+ {
+  "side": -1,
+  "n": 20,
+  "kind": "manual",
+  "reservation": 0,
+  "noPreflight": "no_reservation",
+  "pendingAlert": null
+ }
+]
