@@ -1,7 +1,7 @@
 'use strict';
 // Only after an A reservation. One test database and a single coordinator with
 // a monotonic simulation clock. No sender or third attempt. A2 never reserves.
-const L=require('./ledger'),{isDeepStrictEqual:same}=require('node:util');
+const N=require('./n3'),L=require('./ledger'),{isDeepStrictEqual:same}=require('node:util');
 const nat=x=>Number.isSafeInteger(x)&&x>=0, text=x=>typeof x==='string'&&x.trim()===x&&!!x;
 const ids=['account','instrument','permit','incident'];
 const bound=(x,a)=>ids.every(k=>text(x?.[k])&&x[k]===a[k]);
@@ -60,8 +60,10 @@ function decide(row,r,policy){
   }
   if(!terminal||!s.stuck||!s.failed||L.pending(s).send.length)return hold('not_final');
   const n=terminal.status==='rejected'?0:terminal.filled;
-  if(!nat(n)||n>=a.qty||(terminal.status==='canceled'&&n===0)||
+  if(!nat(n)||n>=a.qty||
      (terminal.status==='rejected'&&accepted))return hold('ineligible');
+  const denied=N.gate(a,r,tail,terminal);
+  if(denied)return hold(denied);
   const q=a.qty-n,local=L.report(s);
   if(local.status!=='open'||local.protected!==0||local.position!==plan.side*q/plan.qtyScale)
     return hold('balance');
@@ -92,13 +94,23 @@ function attach(db){
   const insert=db.prepare('INSERT INTO retry_a1(permit,record) VALUES (?,?)');
   const watermark=db.prepare('SELECT * FROM retry_watermark WHERE permit=?');
   const mark=db.prepare('INSERT OR REPLACE INTO retry_watermark VALUES(?,?,?,?)');
+  const evidence=N.store(db);
+  function pauseRetry(permit){
+    try{
+      db.exec('BEGIN IMMEDIATE');
+      evidence.pause(permit);
+      db.exec('COMMIT');return hold('review_required');
+    }catch{if(db.isTransaction)db.exec('ROLLBACK');return hold('invalid_or_busy');}
+  }
   function retry(r,policy){
     try{
       db.exec('BEGIN IMMEDIATE');
       const row=get.get(r.permit);
+      if(row?.reservation)row.veto=evidence.observe(r,JSON.parse(row.reservation));
       let result;
       const prev=watermark.get(r.permit);
       if(row?.spent)result=hold('retry_spent');
+      else if(row?.veto)result=hold('review_required');
       else if(policy!=='A1')result=decide(row,r,policy);
       else if(prev?.frozen)result=hold('review_required');
       else if(prev&&(!nat(r.now)||r.now<=prev.t||
@@ -108,7 +120,7 @@ function attach(db){
         result=decide(row,r,policy);
         if(row?.reservation&&nat(r.now)&&typeof r.log==='string'){
           const foreign=[r.firstCut,r.secondCut].some(c=>c?.foreignActivity===true);
-          const frozen=foreign||['conflict','foreign_event','journal'].includes(result.reason);
+          const frozen=foreign||result.reason==='cause_conflict'||['conflict','foreign_event','journal'].includes(result.reason);
           mark.run(r.permit,r.now,r.log,frozen?1:0);
         }
       }
@@ -118,6 +130,29 @@ function attach(db){
       return result;
     }catch{if(db.isTransaction)db.exec('ROLLBACK');return hold('invalid_or_busy');}
   }
+  // Optional offline final check immediately before simulated dispatch.
+  // Compare an independent current read with the reserved one, consume once
+  // even on uncertainty. Cannot cover a venue change AFTER this check.
+  db.exec('CREATE TABLE IF NOT EXISTS n3_checked(permit TEXT PRIMARY KEY, result TEXT NOT NULL)');
+  const checked=db.prepare('SELECT result FROM n3_checked WHERE permit=?');
+  const saveCheck=db.prepare('INSERT INTO n3_checked VALUES(?,?)');
+  function preflight(permit,current,now){
+    try{
+      db.exec('BEGIN IMMEDIATE');
+      const row=get.get(permit);
+      if(!row?.spent||checked.get(permit)){
+        db.exec('COMMIT');return hold(row?.spent?'already_checked':'not_reserved');
+      }
+      const {intent,cut}=JSON.parse(row.spent);
+      const ok=!evidence.blocked(permit)&&current?.asOf>intent.at&&now<=intent.until&&
+        usable(current,JSON.parse(row.reservation),now,intent.at)&&current.manual===false&&
+        Array.isArray(current.cancelRequests)&&!current.cancelRequests.length&&
+        same({...current,asOf:cut.asOf,received:cut.received},cut);
+      saveCheck.run(permit,ok?'simulation_only':'review');
+      db.exec('COMMIT');
+      return ok?{...intent,decision:'simulate_dispatch'}:hold('position_or_control_changed');
+    }catch{if(db.isTransaction)db.exec('ROLLBACK');return hold('invalid_or_busy');}
+  }
   // The retry has a separate persisted journal. Never infer settlement from
   // a zero position, or attempt #3 from a rejection, timeout or partial.
   function settleRetry(permit,events,snap,now){
@@ -125,6 +160,7 @@ function attach(db){
     try{
       const row=get.get(permit);
       if(!row?.spent)return review('not_reserved');
+      if(checked.get(permit)?.result==='review')return review('dispatch_blocked');
       const {intent:a,cut}=JSON.parse(row.spent),first=JSON.parse(row.reservation);
       if(!Array.isArray(events)||events.length<2||events[0].type!=='sent'||
          events[0].id!==a.id||events[0].t!==a.at||!bound(events[0],a))return review('no_receipt');
@@ -143,6 +179,6 @@ function attach(db){
       return {status:'flat',remaining:0,blockNew:true};
     }catch{return review('invalid');}
   }
-  return {retry,settleRetry};
+  return {retry,settleRetry,pauseRetry,preflight};
 }
 module.exports={attach};
