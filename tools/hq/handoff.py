@@ -1,8 +1,9 @@
 """Read-only handoff check. Run at repository root against a fetched main.
-python3 tools/hq/handoff.py origin/main
+python3 tools/hq/handoff.py origin/main [--previous PREVIOUS_GOOD_COMMIT]
 0 = no flags in scope, 1 = review needed, 2 = incomplete check.
 """
 import argparse
+from collections import Counter
 import json
 import re
 import subprocess
@@ -22,6 +23,29 @@ def git(*args):
 
 def read(rev, path):
     return git("show", rev + ":" + path).decode("utf-8-sig")
+
+
+def verify_history(previous, head, decisions, pending):
+    """Compare with a known-good handoff, independently of the lab checkpoint."""
+    git("merge-base", "--is-ancestor", previous, head)
+    def rows(doc):
+        return Counter(line.strip() for line in doc.splitlines()
+                       if re.match(r"^\s*\|\s*\d{4}-\d{2}-\d{2}\s*\|", line))
+    before = rows(read(previous, "решения.md"))
+    if not before:
+        raise ValueError("В предыдущем журнале нет датированных решений")
+    flags = []
+    lost = before - rows(decisions)
+    if lost:
+        flags.append(f"Исчезли или изменились строки решений ({sum(lost.values())}). Сверить diff")
+    for item in sorted(set(owner_questions(read(previous, QUEUE))) - set(pending)):
+        flags.append(f"Проверить, чем закрыт вопрос владельцу: {item}")
+    return flags
+
+
+def owner_questions(queue):
+    return [s.split("|")[1].strip() for s in queue.splitlines()
+            if s.lstrip().startswith("|") and "**на решение**" in s]
 
 
 def inspect_docs(queue, decisions, rules):
@@ -44,15 +68,34 @@ def inspect_docs(queue, decisions, rules):
     listed = re.findall(r"Свод правил по курсу \(v(\d+(?:\.\d+)+)\)", queue)
     if len(actual) != 1 or listed != actual:
         flags.append(f"Сверить версии свода в очереди {listed} и в документе {actual}")
-    pending = [s.split("|")[1].strip() for s in queue.splitlines()
-               if s.startswith("|") and "**на решение**" in s]
-    return dict(route=active, flags=flags, pending=pending)
+    labels = {}
+    for number, line in enumerate(queue.splitlines(), 1):
+        cells = line.strip().strip("|").split("|")
+        if not line.lstrip().startswith("|") or len(cells) < 3:
+            continue
+        label = " ".join(cells[0].split()).casefold()
+        if not label or label == "задача" or re.fullmatch(r":?-+:?", label):
+            continue
+        if label in labels:
+            flags.append(f"Повтор названия задачи в строках {labels[label]} и {number}")
+        else:
+            labels[label] = number
+    return dict(route=active, flags=flags, pending=owner_questions(queue))
 
 
-def snapshot(ref):
-    head = git("rev-parse", "--verify", "--end-of-options", ref + "^{commit}").decode().strip()
+def resolve(ref):
+    return git("rev-parse", "--verify", "--end-of-options", ref + "^{commit}").decode().strip()
+
+
+def snapshot(ref, previous=None):
+    head = resolve(ref)
     queue = read(head, QUEUE)
-    result = inspect_docs(queue, read(head, "решения.md"), read(head, RULES))
+    decisions = read(head, "решения.md")
+    result = inspect_docs(queue, decisions, read(head, RULES))
+    result["compared_to"] = resolve(previous) if previous is not None else None
+    if result["compared_to"]:
+        result["flags"].extend(verify_history(result["compared_to"], head,
+                                              decisions, result["pending"]))
     points = re.findall(r"^\*\*Контрольная точка лаборатории\*\* · \x60([a-f0-9]{40})\x60", queue, re.M)
     if len(points) != 1:
         raise ValueError("Нужна одна контрольная точка лаборатории")
@@ -79,9 +122,10 @@ def snapshot(ref):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ref", nargs="?", default="origin/main")
+    parser.add_argument("--previous", help="Последний проверенный срез очереди и решений")
     args = parser.parse_args()
     try:
-        data = snapshot(args.ref)
+        data = snapshot(args.ref, args.previous)
     except (OSError, ValueError, subprocess.CalledProcessError) as exc:
         print(f"Сверка неполная. Проверьте доступность истории и документов. {exc}", file=sys.stderr)
         return 2
