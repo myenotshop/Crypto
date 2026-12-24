@@ -1,0 +1,1142 @@
+{
+ "cases": 42,
+ "questions": 122,
+ "differences": [
+  {
+   "key": "Н2",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "Н3",
+   "side": 1,
+   "want": 100,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П1",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П2",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П6",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П7",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П8",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П9",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "О3",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "С8",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "С9",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "С10",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В1",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В2",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В3",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В4",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В5",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В6",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В7",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В8",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "Н2",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "Н3",
+   "side": -1,
+   "want": 100,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П1",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П2",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П6",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П7",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П8",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П9",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "О3",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "С8",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "С9",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "С10",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В1",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В2",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В3",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В4",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В5",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В6",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В7",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В8",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  }
+ ],
+ "answer": [
+  {
+   "key": "Н1",
+   "side": 1,
+   "want": 100,
+   "actual": 100,
+   "reason": "A1"
+  },
+  {
+   "key": "Н2",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "Н3",
+   "side": 1,
+   "want": 100,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "Н4",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "not_final"
+  },
+  {
+   "key": "Н5",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "not_final"
+  },
+  {
+   "key": "П1",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П1",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П2",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "ineligible"
+  },
+  {
+   "key": "П2",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П2",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П3",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "journal"
+  },
+  {
+   "key": "П4",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "journal"
+  },
+  {
+   "key": "П5",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П5",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "journal"
+  },
+  {
+   "key": "П6",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П6",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П7",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П7",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П8",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П9",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П9",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П9",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "О1",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "not_final"
+  },
+  {
+   "key": "О2",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "not_final"
+  },
+  {
+   "key": "О3",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "not_final"
+  },
+  {
+   "key": "О3",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "О4",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "not_final"
+  },
+  {
+   "key": "О5",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "unverified_or_changed"
+  },
+  {
+   "key": "О6",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "unverified_or_changed"
+  },
+  {
+   "key": "О7",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "conflict"
+  },
+  {
+   "key": "О8",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "С1",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "review_required"
+  },
+  {
+   "key": "С2",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "review_required"
+  },
+  {
+   "key": "С3",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "review_required"
+  },
+  {
+   "key": "С4",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "review_required"
+  },
+  {
+   "key": "С5",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "review_required"
+  },
+  {
+   "key": "С6",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "С7",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "review_required"
+  },
+  {
+   "key": "С8",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "С9",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "С9",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "С10",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "С10",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "С11",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В1",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В1",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В2",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В2",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В3",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В3",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В4",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В4",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В5",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В5",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В6",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В6",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В7",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В7",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В8",
+   "side": 1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В8",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "identity"
+  },
+  {
+   "key": "В9",
+   "side": 1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "missing_sent"
+  },
+  {
+   "key": "Н1",
+   "side": -1,
+   "want": 100,
+   "actual": 100,
+   "reason": "A1"
+  },
+  {
+   "key": "Н2",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "Н3",
+   "side": -1,
+   "want": 100,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "Н4",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "not_final"
+  },
+  {
+   "key": "Н5",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "not_final"
+  },
+  {
+   "key": "П1",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П1",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П2",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "ineligible"
+  },
+  {
+   "key": "П2",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П2",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П3",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "journal"
+  },
+  {
+   "key": "П4",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "journal"
+  },
+  {
+   "key": "П5",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П5",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "journal"
+  },
+  {
+   "key": "П6",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П6",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П7",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П7",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П8",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П9",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П9",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "П9",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "О1",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "not_final"
+  },
+  {
+   "key": "О2",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "not_final"
+  },
+  {
+   "key": "О3",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "not_final"
+  },
+  {
+   "key": "О3",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "О4",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "not_final"
+  },
+  {
+   "key": "О5",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "unverified_or_changed"
+  },
+  {
+   "key": "О6",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "unverified_or_changed"
+  },
+  {
+   "key": "О7",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "conflict"
+  },
+  {
+   "key": "О8",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "С1",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "review_required"
+  },
+  {
+   "key": "С2",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "review_required"
+  },
+  {
+   "key": "С3",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "review_required"
+  },
+  {
+   "key": "С4",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "review_required"
+  },
+  {
+   "key": "С5",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "review_required"
+  },
+  {
+   "key": "С6",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "С7",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "review_required"
+  },
+  {
+   "key": "С8",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "С9",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "С9",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "С10",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "С10",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "С11",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В1",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В1",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В2",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В2",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В3",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В3",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В4",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В4",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В5",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В5",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В6",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В6",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В7",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В7",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В8",
+   "side": -1,
+   "want": 60,
+   "actual": "ждать",
+   "reason": "cause_missing"
+  },
+  {
+   "key": "В8",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "identity"
+  },
+  {
+   "key": "В9",
+   "side": -1,
+   "want": "ждать",
+   "actual": "ждать",
+   "reason": "missing_sent"
+  }
+ ]
+}
