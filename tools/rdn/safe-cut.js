@@ -66,6 +66,9 @@ function inspectParts(log,plan,scope,packets,now) {
   return {...r,asOf:pos.asOf,age:now-pos.asOf,version:pos.version};
 }
 function restart(file,receipt,plan,scope,packets,now){
+  // from the caller's independent latest-commit store, never from the file
+  if(!text(scope?.latestEpoch) || !receipt || receipt.epoch!==scope.latestEpoch)
+    return hold('unconfirmed_generation');
   let log;
   try {log=read(file,receipt,plan);} catch {return hold('journal_not_verified');}
   return inspectParts(log,plan,scope,packets,now);
