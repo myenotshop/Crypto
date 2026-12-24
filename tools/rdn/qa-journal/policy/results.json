@@ -1,0 +1,560 @@
+{
+ "source": "733b38092e3029d3dd5bdf15b713117ee58a2d06",
+ "node": "v22.24.0",
+ "cases": {
+  "1 всё окончательно, остаток 60": {
+   "exchange": {
+    "position": 60,
+    "live": {}
+   },
+   "module": {
+    "status": "open",
+    "position": 60,
+    "protected": 0
+   },
+   "offer": ["X:exit:2=60"],
+   "query": [],
+   "unsafe": false,
+   "excess_without_reduce_only": 0,
+   "gate": "можно X:exit:2=60",
+   "gate_ok": true,
+   "recovery": "unresolved_local_events"
+  },
+  "2 старый выход на весь объём жив": {
+   "exchange": {
+    "position": 60,
+    "live": {
+     "X:exit:1": 60
+    }
+   },
+   "module": {
+    "status": "open",
+    "position": 60,
+    "protected": 0
+   },
+   "offer": [],
+   "query": ["X:exit:1"],
+   "unsafe": false,
+   "excess_without_reduce_only": 0,
+   "gate": "есть заявка без окончательного объёма",
+   "gate_ok": false,
+   "recovery": "unresolved_local_events"
+  },
+  "3 старый выход на часть объёма жив": {
+   "exchange": {
+    "position": 100,
+    "live": {
+     "X:exit:1": 50
+    }
+   },
+   "module": {
+    "status": "open",
+    "position": 100,
+    "protected": 0
+   },
+   "offer": ["X:exit:2=50"],
+   "query": ["X:exit:1"],
+   "unsafe": true,
+   "excess_without_reduce_only": 0,
+   "gate": "есть заявка без окончательного объёма",
+   "gate_ok": false,
+   "recovery": "unresolved_local_events"
+  },
+  "4 то же, потом выход снят, исполнено 20": {
+   "exchange": {
+    "position": 80,
+    "live": {}
+   },
+   "module": {
+    "status": "open",
+    "position": 80,
+    "protected": 0
+   },
+   "offer": ["X:exit:2=50", "X:exit:3=30"],
+   "query": [],
+   "unsafe": true,
+   "excess_without_reduce_only": 0,
+   "gate": "предложений не одно",
+   "gate_ok": false,
+   "recovery": "unresolved_local_events"
+  },
+  "5 выход отменён без filled": {
+   "exchange": {
+    "position": 60,
+    "live": {}
+   },
+   "module": {
+    "status": "open",
+    "position": 60,
+    "protected": 0
+   },
+   "offer": [],
+   "query": ["X:exit:1"],
+   "unsafe": false,
+   "excess_without_reduce_only": 0,
+   "gate": "есть заявка без окончательного объёма",
+   "gate_ok": false,
+   "recovery": "unresolved_local_events"
+  },
+  "6 то же, затем уточнено filled 40": {
+   "exchange": {
+    "position": 60,
+    "live": {}
+   },
+   "module": {
+    "status": "open",
+    "position": 60,
+    "protected": 0
+   },
+   "offer": ["X:exit:2=60"],
+   "query": [],
+   "unsafe": false,
+   "excess_without_reduce_only": 0,
+   "gate": "можно X:exit:2=60",
+   "gate_ok": true,
+   "recovery": "unresolved_local_events"
+  },
+  "7 filled 60, сделка на 20 не дошла": {
+   "exchange": {
+    "position": 40,
+    "live": {}
+   },
+   "module": {
+    "status": "unreconciled",
+    "position": 40,
+    "protected": 0
+   },
+   "offer": ["X:exit:2=40"],
+   "query": [],
+   "unsafe": false,
+   "excess_without_reduce_only": 0,
+   "gate": "не все сделки получены",
+   "gate_ok": false,
+   "recovery": "unresolved_local_events"
+  },
+  "8 то же, сделка дошла": {
+   "exchange": {
+    "position": 40,
+    "live": {}
+   },
+   "module": {
+    "status": "open",
+    "position": 40,
+    "protected": 0
+   },
+   "offer": ["X:exit:2=40"],
+   "query": [],
+   "unsafe": false,
+   "excess_without_reduce_only": 0,
+   "gate": "можно X:exit:2=40",
+   "gate_ok": true,
+   "recovery": "unresolved_local_events"
+  },
+  "9 сделка на 20 сверх окончательного filled 40": {
+   "exchange": {
+    "position": 40,
+    "live": {}
+   },
+   "module": {
+    "status": "unreconciled",
+    "position": 60,
+    "protected": 0
+   },
+   "offer": [],
+   "query": ["X:entry", "X:protect:1", "X:exit:1", "X:protect:2", "X:protect:3", "X:exit:2"],
+   "unsafe": false,
+   "excess_without_reduce_only": 0,
+   "gate": "журнал противоречив или неполон",
+   "gate_ok": false,
+   "recovery": "unresolved_local_events"
+  },
+  "10 новый стоп снят без filled, исполнил 20": {
+   "exchange": {
+    "position": 40,
+    "live": {}
+   },
+   "module": {
+    "status": "open",
+    "position": 60,
+    "protected": 0
+   },
+   "offer": ["X:exit:2=60"],
+   "query": ["X:protect:3"],
+   "unsafe": true,
+   "excess_without_reduce_only": 20,
+   "gate": "есть заявка без окончательного объёма",
+   "gate_ok": false,
+   "recovery": "unresolved_local_events"
+  },
+  "11 то же, сделка и filled дошли": {
+   "exchange": {
+    "position": 40,
+    "live": {}
+   },
+   "module": {
+    "status": "open",
+    "position": 40,
+    "protected": 0
+   },
+   "offer": ["X:exit:3=40"],
+   "query": [],
+   "unsafe": false,
+   "excess_without_reduce_only": 0,
+   "gate": "можно X:exit:3=40",
+   "gate_ok": true,
+   "recovery": "unresolved_local_events"
+  },
+  "12 новый стоп снят без filled, закрыл всё": {
+   "exchange": {
+    "position": 0,
+    "live": {}
+   },
+   "module": {
+    "status": "open",
+    "position": 60,
+    "protected": 0
+   },
+   "offer": ["X:exit:2=60"],
+   "query": ["X:protect:3"],
+   "unsafe": true,
+   "excess_without_reduce_only": 60,
+   "gate": "есть заявка без окончательного объёма",
+   "gate_ok": false,
+   "recovery": "unresolved_local_events"
+  },
+  "13 то же, сделка дошла": {
+   "exchange": {
+    "position": 0,
+    "live": {}
+   },
+   "module": {
+    "status": "closed",
+    "position": 0,
+    "protected": 0
+   },
+   "offer": [],
+   "query": [],
+   "unsafe": false,
+   "excess_without_reduce_only": 0,
+   "gate": "уже закрыто",
+   "gate_ok": false,
+   "recovery": "flat"
+  },
+  "14 новый стоп без ответа, на бирже жив": {
+   "exchange": {
+    "position": 60,
+    "live": {
+     "X:protect:3": 60
+    }
+   },
+   "module": {
+    "status": "open",
+    "position": 60,
+    "protected": 0
+   },
+   "offer": ["X:exit:2=60"],
+   "query": ["X:protect:3"],
+   "unsafe": true,
+   "excess_without_reduce_only": 60,
+   "gate": "есть заявка без окончательного объёма",
+   "gate_ok": false,
+   "recovery": "unresolved_local_events"
+  },
+  "15 новый стоп unknown, на бирже жив": {
+   "exchange": {
+    "position": 60,
+    "live": {
+     "X:protect:3": 60
+    }
+   },
+   "module": {
+    "status": "unreconciled",
+    "position": 60,
+    "protected": 0
+   },
+   "offer": [],
+   "query": ["X:protect:3"],
+   "unsafe": false,
+   "excess_without_reduce_only": 0,
+   "gate": "есть заявка без окончательного объёма",
+   "gate_ok": false,
+   "recovery": "unresolved_local_events"
+  },
+  "16 новый стоп отклонён, потом принят": {
+   "exchange": {
+    "position": 60,
+    "live": {
+     "X:protect:3": 60
+    }
+   },
+   "module": {
+    "status": "open",
+    "position": 60,
+    "protected": 0
+   },
+   "offer": ["X:exit:2=60"],
+   "query": [],
+   "unsafe": true,
+   "excess_without_reduce_only": 60,
+   "gate": "на бирже есть действующая заявка",
+   "gate_ok": false,
+   "recovery": "unresolved_local_events"
+  },
+  "17 новый стоп подтверждён и жив": {
+   "exchange": {
+    "position": 60,
+    "live": {
+     "X:protect:3": 60
+    }
+   },
+   "module": {
+    "status": "open",
+    "position": 60,
+    "protected": 60
+   },
+   "offer": ["X:exit:2=60"],
+   "query": [],
+   "unsafe": true,
+   "excess_without_reduce_only": 60,
+   "gate": "есть заявка без окончательного объёма",
+   "gate_ok": false,
+   "recovery": "unresolved_local_events"
+  },
+  "18 позицию закрыли вручную": {
+   "exchange": {
+    "position": 0,
+    "live": {}
+   },
+   "module": {
+    "status": "open",
+    "position": 60,
+    "protected": 0
+   },
+   "offer": ["X:exit:2=60"],
+   "query": [],
+   "unsafe": true,
+   "excess_without_reduce_only": 60,
+   "gate": "сделки не совпали",
+   "gate_ok": false,
+   "recovery": "unresolved_local_events"
+  },
+  "19 вход ещё дозаполняется": {
+   "exchange": {
+    "position": 40,
+    "live": {
+     "X:entry": 60
+    }
+   },
+   "module": {
+    "status": "open",
+    "position": 40,
+    "protected": 0
+   },
+   "offer": ["X:exit:1=40"],
+   "query": [],
+   "unsafe": true,
+   "excess_without_reduce_only": 0,
+   "gate": "вход ещё может исполниться",
+   "gate_ok": false,
+   "recovery": "unresolved_local_events"
+  },
+  "20 аварийный выход уже отправлен, ответа нет": {
+   "exchange": {
+    "position": 60,
+    "live": {
+     "X:exit:2": 60
+    }
+   },
+   "module": {
+    "status": "open",
+    "position": 60,
+    "protected": 0
+   },
+   "offer": [],
+   "query": ["X:exit:2"],
+   "unsafe": false,
+   "excess_without_reduce_only": 0,
+   "gate": "есть заявка без окончательного объёма",
+   "gate_ok": false,
+   "recovery": "unresolved_local_events"
+  },
+  "21 аварийный выход исполнен на 20 и снят": {
+   "exchange": {
+    "position": 40,
+    "live": {}
+   },
+   "module": {
+    "status": "open",
+    "position": 40,
+    "protected": 0
+   },
+   "offer": [],
+   "query": ["X:entry"],
+   "unsafe": false,
+   "excess_without_reduce_only": 0,
+   "gate": "предложений не одно",
+   "gate_ok": false,
+   "recovery": "unresolved_local_events"
+  },
+  "22 новый стоп ещё в пути, в снимке его нет": {
+   "exchange": {
+    "position": 60,
+    "live": {
+     "X:protect:3": 60
+    }
+   },
+   "module": {
+    "status": "open",
+    "position": 60,
+    "protected": 0
+   },
+   "offer": ["X:exit:2=60"],
+   "query": ["X:protect:3"],
+   "unsafe": true,
+   "excess_without_reduce_only": 60,
+   "gate": "есть заявка без окончательного объёма",
+   "gate_ok": false,
+   "recovery": "unresolved_local_events"
+  },
+  "23 закрыли вручную, в снимке нет чужой сделки": {
+   "exchange": {
+    "position": 0,
+    "live": {}
+   },
+   "module": {
+    "status": "open",
+    "position": 60,
+    "protected": 0
+   },
+   "offer": ["X:exit:2=60"],
+   "query": [],
+   "unsafe": true,
+   "excess_without_reduce_only": 60,
+   "gate": "позиция не совпала",
+   "gate_ok": false,
+   "recovery": "unresolved_local_events"
+  }
+ },
+ "approvals": {
+  "Б1 ничего не изменилось": {
+   "asked": "X:exit:2=60",
+   "now_offered": ["X:exit:2=60"],
+   "exchange_position": 60,
+   "gate": "можно X:exit:2=60",
+   "gate_ok": true,
+   "want": true,
+   "by_id_only": {
+    "new_alarms": [],
+    "conflict": false,
+    "asks_about_it": true,
+    "still_offers": []
+   }
+  },
+  "Б2 прошло время, факты те же": {
+   "asked": "X:exit:2=60",
+   "now_offered": ["X:exit:2=60"],
+   "exchange_position": 60,
+   "gate": "можно X:exit:2=60",
+   "gate_ok": true,
+   "want": true,
+   "by_id_only": {
+    "new_alarms": [],
+    "conflict": false,
+    "asks_about_it": true,
+    "still_offers": []
+   }
+  },
+  "Б3 остаток уменьшился 60 -> 40, всё уточнено": {
+   "asked": "X:exit:2=60",
+   "now_offered": ["X:exit:3=40"],
+   "exchange_position": 40,
+   "gate": "состояние изменилось после согласия",
+   "gate_ok": false,
+   "want": false,
+   "by_id_only": {
+    "new_alarms": [],
+    "conflict": false,
+    "asks_about_it": false,
+    "still_offers": ["X:exit:3=40"]
+   }
+  },
+  "Б4 позиция закрылась, пока ждали": {
+   "asked": "X:exit:2=60",
+   "now_offered": [],
+   "exchange_position": 0,
+   "gate": "уже закрыто",
+   "gate_ok": false,
+   "want": false,
+   "by_id_only": {
+    "new_alarms": [],
+    "conflict": false,
+    "asks_about_it": true,
+    "still_offers": []
+   }
+  },
+  "Б5 закрыли вручную, журнал не знает": {
+   "asked": "X:exit:2=60",
+   "now_offered": ["X:exit:2=60"],
+   "exchange_position": 0,
+   "gate": "сделки не совпали",
+   "gate_ok": false,
+   "want": false,
+   "by_id_only": {
+    "new_alarms": [],
+    "conflict": false,
+    "asks_about_it": true,
+    "still_offers": []
+   }
+  },
+  "Б6 остаток вырос 40 -> 60, вход дозаполнился": {
+   "asked": "X:exit:1=40",
+   "now_offered": ["X:exit:1=40", "X:exit:2=20"],
+   "exchange_position": 60,
+   "gate": "предложений не одно",
+   "gate_ok": false,
+   "want": false,
+   "by_id_only": {
+    "new_alarms": [],
+    "conflict": false,
+    "asks_about_it": true,
+    "still_offers": ["X:exit:2=20"]
+   }
+  },
+  "Б7 согласие просрочено": {
+   "asked": "X:exit:2=60",
+   "now_offered": ["X:exit:2=60"],
+   "exchange_position": 60,
+   "gate": "срок согласия истёк",
+   "gate_ok": false,
+   "want": false,
+   "by_id_only": {
+    "new_alarms": [],
+    "conflict": false,
+    "asks_about_it": true,
+    "still_offers": []
+   }
+  },
+  "Б8 согласие использовано": {
+   "asked": "X:exit:2=60",
+   "now_offered": ["X:exit:2=60"],
+   "exchange_position": 60,
+   "gate": "согласие уже использовано",
+   "gate_ok": false,
+   "want": false,
+   "by_id_only": {
+    "new_alarms": [],
+    "conflict": false,
+    "asks_about_it": true,
+    "still_offers": []
+   }
+  }
+ },
+ "broken": [],
+ "summary": {
+  "cases": 23,
+  "pending_offers_exit": 16,
+  "unsafe_offers": 11,
+  "gate_allows": 4,
+  "recovery_confirms_open_position": 0
+ }
+}
