@@ -43,9 +43,12 @@ test('disk checkpoint, stale generation, dropped bytes, duplicated or deleted re
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'enot-log-'));
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
   const {file,receipt}=C.save(dir,state);
-  const check=(receiptArg=receipt)=>C.restart(file,receiptArg,plan,scope,parts,125);
+  const check=(receiptArg=receipt)=>C.restart(file,receiptArg,plan,{...scope,latestEpoch:receipt.epoch},parts,125);
   assert.equal(check().status,'verified_at_cut');
   held(check(null));
+  held(C.restart(file,receipt,plan,scope,parts,125));
+  const next=C.save(dir,state);
+  held(C.restart(file,receipt,plan,{...scope,latestEpoch:next.receipt.epoch},parts,125));
   held(check(C.save(dir,state).receipt));
   held(check({...receipt,events:2}));
   const lines=log.trimEnd().split('\n');
@@ -90,4 +93,24 @@ test('incomplete journal cannot send or issue verdict, old format is read-only',
   assert.equal(L.report(old).protected,0);
   assert.throws(()=>L.step(old,{id:'any',type:'time',t:30}));
   held(C.inspectParts(legacy,plan,scope,parts,125));
+});
+test('bad trade IDs are journaled as uncertainty even when the caller passes null or a number',()=>{
+  const p={...plan,requireTradeId:true};
+  const s=events.reduce((s,e,i)=>L.step(s,{t:i+1,id:String(i),...e,
+    ...(e.type==='fill'?{tradeId:e.id}:{})}).state,L.create(p));
+  for(const tradeId of [undefined,null,'',' ',' 42',0,42,false]){
+    const a=L.step(s,{type:'fill',order:stop,t:6,id:'message',price:98,qty:10,tradeId}).state;
+    const r=L.report(L.restore(L.dump(a),p));
+    assert.deepEqual([r.position,r.protected,r.alarms.at(-1).code],[null,0,'missing_trade_id']);
+  }
+});
+test('reused uncertainty event in the same millisecond invalidates protection',()=>{
+  const u={id:'duplicate',type:'order',order:stop,status:'unknown',t:7};
+  const a=L.step(state,u).state;
+  const b=L.step(a,{id:'ok',type:'order',order:stop,status:'accepted',t:7,
+    reconciled:true,remaining:100}).state;
+  assert.equal(L.report(b).protected,100);
+  const c=L.step(b,u).state;
+  assert.equal(L.report(c).protected,0);
+  assert.deepEqual(L.restore(L.dump(c),plan),c);
 });
