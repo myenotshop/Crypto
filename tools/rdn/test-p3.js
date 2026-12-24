@@ -101,3 +101,21 @@ test('P3 conflicting data cannot authorize the first simulated dispatch',t=>{
   hold(g.db.dispatchFirst('one',x.log,p,b.at+3));
   hold(send(g.restart(),x,b));
 });
+for(const side of [1,-1])test('P3 stop trigger or zero does not settle a position with possible residual orders '+side,t=>{
+  const g=fixture(t,side),x=g.x,a=send(g.db,x,g.db.claim(x.request));
+  const r=request({x,a},{n:20});
+  const b=g.db.retry(r,'A1');
+  const sent=g.db.preflight('one',{...r.secondCut,asOf:b.at+1,received:b.at+2},b.at+3,r.log);
+  const c=complete(x,r,sent,1000000);
+  for(const delta of [{conditional:undefined},{conditional:['sell-4']},{live:['sell-4']},
+    {position:-4*side},{position:10*side},{orders:c.snapshot.orders.map(o=>o.id===sent.id?{...o,status:'triggered'}:o)}]){
+    const verdict=g.db.settleRetry('one',c.events,{...c.snapshot,...delta},c.now);
+    assert.equal(verdict.status,'review');assert.equal(verdict.remaining,null);
+  }
+  assert.equal(g.db.settleRetry('one',c.events,c.snapshot,c.now).status,'flat');
+});
+test('P3 unverified conditional book blocks initial emergency dispatch',t=>{
+  const g=fixture(t),x=g.x,b=g.db.claim(x.request),p=current(x,b);
+  delete p[0].conditional;
+  hold(g.db.dispatchFirst('one',x.log,p,b.at+3));
+});
