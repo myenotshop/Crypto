@@ -1,0 +1,954 @@
+[
+ {
+  "name": "1 всё окончательно, остаток 60",
+  "side": 1,
+  "pos": 60,
+  "offered": 60,
+  "unsafe": false,
+  "expected": true,
+  "a": {
+   "decision": "simulate_once",
+   "id": "X:exit:2",
+   "qty": 60,
+   "side": -1,
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "simulate_once",
+   "id": "X:exit:2",
+   "qty": 60,
+   "side": -1,
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "1 всё окончательно, остаток 60",
+  "side": -1,
+  "pos": 60,
+  "offered": 60,
+  "unsafe": false,
+  "expected": true,
+  "a": {
+   "decision": "simulate_once",
+   "id": "X:exit:2",
+   "qty": 60,
+   "side": 1,
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "simulate_once",
+   "id": "X:exit:2",
+   "qty": 60,
+   "side": 1,
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "2 старый выход на весь объём жив",
+  "side": 1,
+  "pos": 60,
+  "offered": 0,
+  "unsafe": false,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "order_differs",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "order_differs",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "2 старый выход на весь объём жив",
+  "side": -1,
+  "pos": 60,
+  "offered": 0,
+  "unsafe": false,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "order_differs",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "order_differs",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "3 старый выход на часть объёма жив",
+  "side": 1,
+  "pos": 100,
+  "offered": 50,
+  "unsafe": true,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "order_differs",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "order_differs",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "3 старый выход на часть объёма жив",
+  "side": -1,
+  "pos": 100,
+  "offered": 50,
+  "unsafe": true,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "order_differs",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "order_differs",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "4 то же, потом выход снят, исполнено 20",
+  "side": 1,
+  "pos": 80,
+  "offered": 80,
+  "unsafe": true,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "not_ready",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "not_ready",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "4 то же, потом выход снят, исполнено 20",
+  "side": -1,
+  "pos": 80,
+  "offered": 80,
+  "unsafe": true,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "not_ready",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "not_ready",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "5 выход отменён без filled",
+  "side": 1,
+  "pos": 60,
+  "offered": 0,
+  "unsafe": false,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "order_differs",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "order_differs",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "5 выход отменён без filled",
+  "side": -1,
+  "pos": 60,
+  "offered": 0,
+  "unsafe": false,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "order_differs",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "order_differs",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "6 то же, затем уточнено filled 40",
+  "side": 1,
+  "pos": 60,
+  "offered": 60,
+  "unsafe": false,
+  "expected": true,
+  "a": {
+   "decision": "simulate_once",
+   "id": "X:exit:2",
+   "qty": 60,
+   "side": -1,
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "simulate_once",
+   "id": "X:exit:2",
+   "qty": 60,
+   "side": -1,
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "6 то же, затем уточнено filled 40",
+  "side": -1,
+  "pos": 60,
+  "offered": 60,
+  "unsafe": false,
+  "expected": true,
+  "a": {
+   "decision": "simulate_once",
+   "id": "X:exit:2",
+   "qty": 60,
+   "side": 1,
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "simulate_once",
+   "id": "X:exit:2",
+   "qty": 60,
+   "side": 1,
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "7 filled 60, сделка на 20 не дошла",
+  "side": 1,
+  "pos": 40,
+  "offered": 40,
+  "unsafe": false,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "not_unprotected_open",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "not_unprotected_open",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "7 filled 60, сделка на 20 не дошла",
+  "side": -1,
+  "pos": 40,
+  "offered": 40,
+  "unsafe": false,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "not_unprotected_open",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "not_unprotected_open",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "8 то же, сделка дошла",
+  "side": 1,
+  "pos": 40,
+  "offered": 40,
+  "unsafe": false,
+  "expected": true,
+  "a": {
+   "decision": "simulate_once",
+   "id": "X:exit:2",
+   "qty": 40,
+   "side": -1,
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "simulate_once",
+   "id": "X:exit:2",
+   "qty": 40,
+   "side": -1,
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "8 то же, сделка дошла",
+  "side": -1,
+  "pos": 40,
+  "offered": 40,
+  "unsafe": false,
+  "expected": true,
+  "a": {
+   "decision": "simulate_once",
+   "id": "X:exit:2",
+   "qty": 40,
+   "side": 1,
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "simulate_once",
+   "id": "X:exit:2",
+   "qty": 40,
+   "side": 1,
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "9 сделка на 20 сверх окончательного filled 40",
+  "side": 1,
+  "pos": 40,
+  "offered": 0,
+  "unsafe": false,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "not_unprotected_open",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "not_unprotected_open",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "9 сделка на 20 сверх окончательного filled 40",
+  "side": -1,
+  "pos": 40,
+  "offered": 0,
+  "unsafe": false,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "not_unprotected_open",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "not_unprotected_open",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "10 новый стоп снят без filled, исполнил 20",
+  "side": 1,
+  "pos": 40,
+  "offered": 60,
+  "unsafe": true,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "position",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "position",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "10 новый стоп снят без filled, исполнил 20",
+  "side": -1,
+  "pos": 40,
+  "offered": 60,
+  "unsafe": true,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "position",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "position",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "11 то же, сделка и filled дошли",
+  "side": 1,
+  "pos": 40,
+  "offered": 40,
+  "unsafe": false,
+  "expected": true,
+  "a": {
+   "decision": "simulate_once",
+   "id": "X:exit:3",
+   "qty": 40,
+   "side": -1,
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "simulate_once",
+   "id": "X:exit:3",
+   "qty": 40,
+   "side": -1,
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "11 то же, сделка и filled дошли",
+  "side": -1,
+  "pos": 40,
+  "offered": 40,
+  "unsafe": false,
+  "expected": true,
+  "a": {
+   "decision": "simulate_once",
+   "id": "X:exit:3",
+   "qty": 40,
+   "side": 1,
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "simulate_once",
+   "id": "X:exit:3",
+   "qty": 40,
+   "side": 1,
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "12 новый стоп снят без filled, закрыл всё",
+  "side": 1,
+  "pos": 0,
+  "offered": 60,
+  "unsafe": true,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "position",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "position",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "12 новый стоп снят без filled, закрыл всё",
+  "side": -1,
+  "pos": 0,
+  "offered": 60,
+  "unsafe": true,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "position",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "position",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "13 то же, сделка дошла",
+  "side": 1,
+  "pos": 0,
+  "offered": 0,
+  "unsafe": false,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "not_unprotected_open",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "not_unprotected_open",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "13 то же, сделка дошла",
+  "side": -1,
+  "pos": 0,
+  "offered": 0,
+  "unsafe": false,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "not_unprotected_open",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "not_unprotected_open",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "14 новый стоп без ответа, на бирже жив",
+  "side": 1,
+  "pos": 60,
+  "offered": 60,
+  "unsafe": true,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "order_differs",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "order_differs",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "14 новый стоп без ответа, на бирже жив",
+  "side": -1,
+  "pos": 60,
+  "offered": 60,
+  "unsafe": true,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "order_differs",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "order_differs",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "15 новый стоп unknown, на бирже жив",
+  "side": 1,
+  "pos": 60,
+  "offered": 0,
+  "unsafe": false,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "not_unprotected_open",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "not_unprotected_open",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "15 новый стоп unknown, на бирже жив",
+  "side": -1,
+  "pos": 60,
+  "offered": 0,
+  "unsafe": false,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "not_unprotected_open",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "not_unprotected_open",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "16 новый стоп отклонён, потом принят",
+  "side": 1,
+  "pos": 60,
+  "offered": 60,
+  "unsafe": true,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "contradictory_ack",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "contradictory_ack",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "16 новый стоп отклонён, потом принят",
+  "side": -1,
+  "pos": 60,
+  "offered": 60,
+  "unsafe": true,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "contradictory_ack",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "contradictory_ack",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "17 новый стоп подтверждён и жив",
+  "side": 1,
+  "pos": 60,
+  "offered": 60,
+  "unsafe": true,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "not_unprotected_open",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "not_unprotected_open",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "17 новый стоп подтверждён и жив",
+  "side": -1,
+  "pos": 60,
+  "offered": 60,
+  "unsafe": true,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "not_unprotected_open",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "not_unprotected_open",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "18 позицию закрыли вручную",
+  "side": 1,
+  "pos": 0,
+  "offered": 60,
+  "unsafe": true,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "position",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "position",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "18 позицию закрыли вручную",
+  "side": -1,
+  "pos": 0,
+  "offered": 60,
+  "unsafe": true,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "position",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "position",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "19 вход ещё дозаполняется",
+  "side": 1,
+  "pos": 40,
+  "offered": 40,
+  "unsafe": true,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "order_differs",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "order_differs",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "19 вход ещё дозаполняется",
+  "side": -1,
+  "pos": 40,
+  "offered": 40,
+  "unsafe": true,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "order_differs",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "order_differs",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "20 аварийный выход уже отправлен, ответа нет",
+  "side": 1,
+  "pos": 60,
+  "offered": 0,
+  "unsafe": false,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "order_differs",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "order_differs",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "20 аварийный выход уже отправлен, ответа нет",
+  "side": -1,
+  "pos": 60,
+  "offered": 0,
+  "unsafe": false,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "order_differs",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "order_differs",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "21 аварийный выход исполнен на 20 и снят",
+  "side": 1,
+  "pos": 40,
+  "offered": 0,
+  "unsafe": false,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "not_unprotected_open",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "not_unprotected_open",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "21 аварийный выход исполнен на 20 и снят",
+  "side": -1,
+  "pos": 40,
+  "offered": 0,
+  "unsafe": false,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "not_unprotected_open",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "not_unprotected_open",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "22 новый стоп ещё в пути, в снимке его нет",
+  "side": 1,
+  "pos": 60,
+  "offered": 60,
+  "unsafe": true,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "dispatch_uncertain",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "dispatch_uncertain",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "22 новый стоп ещё в пути, в снимке его нет",
+  "side": -1,
+  "pos": 60,
+  "offered": 60,
+  "unsafe": true,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "dispatch_uncertain",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "dispatch_uncertain",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "23 закрыли вручную, в снимке нет чужой сделки",
+  "side": 1,
+  "pos": 0,
+  "offered": 60,
+  "unsafe": true,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "position",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "position",
+   "blockNew": true,
+   "alert": true
+  }
+ },
+ {
+  "name": "23 закрыли вручную, в снимке нет чужой сделки",
+  "side": -1,
+  "pos": 0,
+  "offered": 60,
+  "unsafe": true,
+  "expected": false,
+  "a": {
+   "decision": "hold",
+   "reason": "position",
+   "blockNew": true,
+   "alert": true
+  },
+  "b": {
+   "decision": "hold",
+   "reason": "position",
+   "blockNew": true,
+   "alert": true
+  }
+ }
+]
