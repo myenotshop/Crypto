@@ -58,11 +58,14 @@ def split(qty, n):
     return [qty // n + (i < qty % n) for i in range(n)]
 
 
-def depth(rows, pct):
-    """(оборот в пределах pct % от лучшей цены, покрыт ли диапазон). False: это нижняя граница."""
+def depth(rows, pct, edge=None):
+    """(оборот в пределах pct % от лучшей цены, покрыт ли диапазон). False: это нижняя граница.
+
+    edge: последняя известная цена включительно; None: край совпадает с последней ценой списка.
+    """
     best, pct = rows[0][0], Fraction(pct)
     inside = sum(p * q for p, q in rows if abs(p - best) * 100 <= pct * best)
-    return inside, abs(rows[-1][0] - best) * 100 >= pct * best
+    return inside, abs((rows[-1][0] if edge is None else edge) - best) * 100 >= pct * best
 
 
 def capacity(rows, max_bps):
@@ -85,8 +88,11 @@ class Ledger:
             raise ValueError(refill)
         self.side, self.refill, self.rest, self.seen, self.rows = side, refill, {}, {}, []
 
-    def observe(self, rows):
-        """Новый кадр одной стороны книги или None при разрыве данных."""
+    def observe(self, rows, edge=None):
+        """Новый кадр одной стороны книги или None при разрыве данных.
+
+        До edge включительно отсутствие цены означает ноль, дальше объём неизвестен.
+        """
         if rows is None:
             self.rows, self.seen = [], {}              # прирост через разрыв неизвестен
             return
@@ -94,7 +100,7 @@ class Ledger:
         if self.refill == 'full':
             self.rest = {}
             return
-        now, edge = dict(rows), rows[-1][0]
+        now, edge = dict(rows), rows[-1][0] if edge is None else edge
         for p, left in self.rest.items():
             if p < edge if self.side == 'sell' else p > edge:
                 self.seen.pop(p, None)                 # цены за краем снимка не видно, это не ноль
@@ -119,15 +125,20 @@ class Ledger:
 
 
 class Replay:
-    """frames: [(мс, bids, asks)] или [(мс, None, None)] при разрыве. Будущие кадры не видны."""
+    """frames: [(мс, bids, asks[, край bids, край asks])] или [(мс, None, None)] при разрыве.
+
+    Будущие кадры не видны.
+    """
 
     def __init__(self, frames, side, refill, max_age):
         times = [f[0] for f in frames]
         if times != sorted(set(times)):
             raise ValueError('кадры не по времени')
-        for _, bids, asks in frames:
+        for _, bids, asks, *edges in frames:
             if bids is not None:
                 check_book(bids, asks)
+                if edges and not (0 < edges[0] <= bids[-1][0] and asks[-1][0] <= edges[1]):
+                    raise ValueError('уровень за краем известной глубины')
         self.frames, self.side, self.max_age = frames, side, max_age
         self.ledger, self.i = Ledger(side, refill), -1
 
@@ -135,8 +146,9 @@ class Replay:
         """Кадр на момент t или None: разрыв, начала ещё нет или книга старше max_age."""
         while self.i + 1 < len(self.frames) and self.frames[self.i + 1][0] <= t:
             self.i += 1
-            _, bids, asks = self.frames[self.i]
-            self.ledger.observe(bids if self.side == 'sell' else asks)
+            _, bids, asks, *edges = self.frames[self.i]
+            self.ledger.observe(bids if self.side == 'sell' else asks,
+                                edges[self.side == 'buy'] if edges else None)
         if self.i < 0:
             return None
         frame = self.frames[self.i]
@@ -183,11 +195,14 @@ def simulate(frames, side, qty, plan, *, t0, deadline, latency, max_age, refill=
     elif plan == 'recovery':
         def near(rows):                                # от лучшей видимой цены, даже если её объём уже наш
             return sum(q for p, q in rows if abs(p - rows[0][0]) * 10_000 <= band_bps * rows[0][0])
+        edge = start[3 if side == 'sell' else 4] if len(start) > 3 else own[-1][0]
+        if abs(edge - ref) * 10_000 < band_bps * ref:
+            return dict(status='полоса восстановления выходит за край известной глубины')
         need = Fraction(recovered) * near(own)
         chunks = split(qty, parts)
         market(first, chunks.pop(0))
         done = first
-        for t, bids, _ in frames:
+        for t, bids, *_ in frames:
             if not chunks:
                 break
             if t <= done or t + latency >= deadline or bids is None:
