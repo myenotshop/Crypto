@@ -38,4 +38,9 @@ function sample({side=1,symbol='TEST',permit='one',entry=1000000,partial=1000000
   const request={...binding,generation:1,cycle:scope.cycle,version:'v1',now:60150};
   return {binding,plan,scope,packets,request,qty,log:L.dump(s),state:s};
 }
-module.exports={sample};
+function settlement(x,a,price,at,tradeId='end'){
+  return {...x.binding,asOf:at,version:'final',complete:true,outboundPending:0,live:[],position:0,
+    finalOrder:{id:a.id,side:-x.plan.side,qty:x.qty,reduceOnly:true,filled:x.qty,status:'filled'},
+    fills:[...x.packets[1].data,{order:a.id,qty:x.qty,price,tradeId}]};
+}
+module.exports={sample,settlement};
