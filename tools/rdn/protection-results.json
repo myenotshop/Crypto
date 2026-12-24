@@ -1,0 +1,46 @@
+{
+  "data": "Binance USD-M 2025-10 M1",
+  "baseline": "7e4cd47b91d42a60e2e1d9f1af8ce23aed6e7642",
+  "grid": {
+    "plans": 10416,
+    "confirmed": 4585,
+    "open": 532,
+    "none": 8441,
+    "closed": 1443,
+    "stops": 1062,
+    "stop_touch": 1047,
+    "stop_cancel": 15
+  },
+  "files": {
+    "BTC": "bb7f53350fe27b6d8e38b5856ffc43f9ecda9d568d5bf31d0db0cd011da7100f",
+    "ETH": "c0b8d557384ce1cd77df8f08cb6775f350a531a1792fa9deceb05f51a3939438",
+    "SOL": "66542f68d37e6b8b071997ea07fa495abc01d3762acbf6476398c63f79128016",
+    "XRP": "9ba37c1fb1bded7e554dbfc9221c126cdb8bf4c569b4b5c639e83bcda38b6b3e",
+    "DOGE": "c2e2ef77ee80bd0d0fef438a5f24dc2f4765de6e3ef0ab36797d1bfb20731bd5",
+    "LINK": "073db49356b1fbad4f93e04abffc39e0223c4f2cd92d04c60ce6849e35a85d52",
+    "STRK": "94ffa19c960ce49c6a4c74b21b8ef209897e86901a92bbbb13a2e765457ef247"
+  },
+  "fault": "simulated unknown after accepted, restart, stale ack, then actual model fill or fresh snapshot",
+  "old": {
+    "cases": 1594,
+    "stops": 1062,
+    "stillOpen": 532,
+    "claimedAfterUnknown": 1594,
+    "claimedAfterLateAck": 1594,
+    "queryMissing": 1594,
+    "resends": 0,
+    "confirmedAfterSnapshot": 532,
+    "confirmedExit": 1062
+  },
+  "new": {
+    "cases": 1594,
+    "stops": 1062,
+    "stillOpen": 532,
+    "claimedAfterUnknown": 0,
+    "claimedAfterLateAck": 0,
+    "queryMissing": 0,
+    "resends": 0,
+    "confirmedAfterSnapshot": 532,
+    "confirmedExit": 1062
+  }
+}
