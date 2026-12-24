@@ -1,0 +1,199 @@
+{
+  "offsets": 2532,
+  "total": 30384,
+  "windows": {
+    "1798122000000_120_1": {
+      "levels": [
+        6096,
+        6097,
+        6098,
+        6099
+      ],
+      "states": {
+        "closed/no_entry/no_entry": 2532
+      }
+    },
+    "1798122000000_60_1": {
+      "levels": [
+        6065,
+        6066,
+        6069,
+        6070,
+        6071,
+        6072,
+        6073,
+        6074,
+        6075,
+        6076
+      ],
+      "states": {
+        "closed/no_entry/no_entry": 1391,
+        "no_entry/no_entry/no_entry": 1141
+      }
+    },
+    "1798122000000_30_1": {
+      "levels": [
+        6088,
+        6089,
+        6090
+      ],
+      "states": {
+        "open/open/open": 2208,
+        "closed/no_entry/no_entry": 324
+      }
+    },
+    "1798122300000_120_1": {
+      "levels": [
+        6107,
+        6108,
+        6109,
+        6111,
+        6112,
+        6113,
+        6114,
+        6115,
+        6117
+      ],
+      "states": {
+        "closed/no_entry/no_entry": 2379,
+        "no_entry/no_entry/no_entry": 153
+      }
+    },
+    "1798122300000_60_1": {
+      "levels": [
+        6137,
+        6138,
+        6139,
+        6140
+      ],
+      "states": {
+        "closed/no_entry/no_entry": 2532
+      }
+    },
+    "1798122300000_30_1": {
+      "levels": [
+        6104,
+        6105,
+        6106,
+        6107,
+        6108,
+        6109
+      ],
+      "states": {
+        "closed/no_entry/no_entry": 2532
+      }
+    },
+    "1798122000000_120_-1": {
+      "levels": [
+        6096,
+        6097,
+        6098,
+        6099
+      ],
+      "states": {
+        "closed/no_entry/no_entry": 2532
+      }
+    },
+    "1798122000000_60_-1": {
+      "levels": [
+        6065,
+        6066,
+        6069,
+        6070,
+        6071,
+        6072,
+        6073,
+        6074,
+        6075,
+        6076
+      ],
+      "states": {
+        "closed/no_entry/no_entry": 2097,
+        "no_entry/no_entry/no_entry": 435
+      }
+    },
+    "1798122000000_30_-1": {
+      "levels": [
+        6088,
+        6089,
+        6090
+      ],
+      "states": {
+        "closed/no_entry/no_entry": 2532
+      }
+    },
+    "1798122300000_120_-1": {
+      "levels": [
+        6107,
+        6108,
+        6109,
+        6111,
+        6112,
+        6113,
+        6114,
+        6115,
+        6117
+      ],
+      "states": {
+        "closed/no_entry/no_entry": 2532
+      }
+    },
+    "1798122300000_60_-1": {
+      "levels": [
+        6137,
+        6138,
+        6139,
+        6140
+      ],
+      "states": {
+        "closed/no_entry/no_entry": 2532
+      }
+    },
+    "1798122300000_30_-1": {
+      "levels": [
+        6104,
+        6105,
+        6106,
+        6107,
+        6108,
+        6109
+      ],
+      "states": {
+        "closed/no_entry/no_entry": 162,
+        "closed/closed/no_entry": 2052,
+        "closed/closed/closed": 317,
+        "closed/closed/unknown": 1
+      }
+    }
+  },
+  "changes": {
+    "1798122000000_60_-1:A": {
+      "ranges": [
+        [
+          1052,
+          1059
+        ],
+        [
+          1429,
+          1705
+        ]
+      ],
+      "n": 285,
+      "reason": {
+        "stop_before_fill": 285
+      },
+      "quick": {
+        "n": 285,
+        "min": -0.058628,
+        "max": -0.05862,
+        "negative": 285
+      },
+      "delayed": {
+        "n": 285,
+        "min": -0.05862,
+        "max": -0.048624,
+        "negative": 285
+      }
+    }
+  }
+}
