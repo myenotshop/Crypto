@@ -63,3 +63,31 @@ test('disk checkpoint, stale generation, dropped bytes, duplicated or deleted re
   }
   fs.unlinkSync(file);held(check());
 });
+test('strict execution identity, same trade from two feeds and lost identifier',()=>{
+  const p={...plan,requireTradeId:true};
+  const initial=events.map(e=>e.type==='fill'?{...e,tradeId:e.id}:e);
+  const state=initial.reduce((s,e,i)=>L.step(s,{t:i+1,id:String(i),...e}).state,L.create(p));
+  const partial={type:'fill',order:stop,qty:50,price:98};
+  const a=L.step(state,{...partial,t:6,id:'ws-7',tradeId:'t7'}).state;
+  const b=L.step(L.restore(L.dump(a),p),{...partial,t:7,id:'rest-7',tradeId:'t7'}).state;
+  assert.equal(L.report(b).position,50);
+  const c=L.step(b,{...partial,t:8,id:'rest-8',tradeId:'t8'}).state;
+  assert.equal(L.report(c).status,'closed');
+  const bad=L.step(a,{...partial,t:8,id:'rest-7'}).state;
+  const r=L.report(L.restore(L.dump(bad),p));
+  assert.deepEqual([r.status,r.position,r.protected,r.net],['unreconciled',null,0,null]);
+  assert.throws(()=>L.restore(L.dump(bad),plan));
+});
+test('incomplete journal cannot send or issue verdict, old format is read-only',()=>{
+  const lines=log.trimEnd().split('\n');
+  const torn=L.restore(lines.slice(0,2).join('\n')+'\n',plan);
+  assert.deepEqual(L.pending(torn).send,[]);
+  assert.equal(L.report(torn).status,'unreconciled');
+  assert.deepEqual(L.step(torn,{id:'another',type:'confirmed',t:30}).commands,[]);
+  const legacy=JSON.stringify({format:'rdn-ledger-1',plan})+'\n'+lines.slice(1).join('\n')+'\n';
+  const old=L.restore(legacy,plan);
+  assert.deepEqual(L.pending(old).send,[]);
+  assert.equal(L.report(old).protected,0);
+  assert.throws(()=>L.step(old,{id:'any',type:'time',t:30}));
+  held(C.inspectParts(legacy,plan,scope,parts,125));
+});
