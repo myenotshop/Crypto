@@ -91,4 +91,4 @@ function run(dir,dest){
   console.log(report.total);
 }
 if(require.main===module)run(process.argv[2],process.argv[3]);
-module.exports={run};
+module.exports={run,load};
