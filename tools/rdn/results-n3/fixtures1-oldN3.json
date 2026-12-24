@@ -1,0 +1,9 @@
+{
+ "questions": 122,
+ "same": 120,
+ "danger": [],
+ "needless_hold": [
+  "Н3 снята с filled 0: надо 100, код ждать (ineligible)"
+ ],
+ "reason_kept_in_journal": false
+}
