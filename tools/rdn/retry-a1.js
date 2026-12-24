@@ -69,7 +69,7 @@ function decide(row,r,policy){
   if(local.status!=='open'||local.protected!==0||local.position!==plan.side*q/plan.qtyScale)
     return hold('balance');
   const {firstCut:p,secondCut:b,now}=r;
-  if(![p,b].every(c=>c?.manual===false&&Array.isArray(c.cancelRequests)&&c.cancelRequests.length===0)||
+  if(![p,b].every(c=>(!a.firstRequired&&c?.conditional===undefined||Array.isArray(c?.conditional)&&!c.conditional.length)&&c?.manual===false&&Array.isArray(c.cancelRequests)&&c.cancelRequests.length===0)||
     !usable(p,a,now,s.t)||!usable(b,a,now,p.received)||p.version===b.version||
     !same(p.orders,b.orders)||!same(p.fills,b.fills)||p.position!==b.position||
     p.position!==plan.side*q)return hold('unverified_or_changed');
@@ -213,6 +213,8 @@ function attach(db,alerts,localPause,controls){
         return review('dispatch_blocked');
       const {intent:a,cut}=JSON.parse(row.spent),first=JSON.parse(row.reservation);
       if(stamp===undefined)return review('missing_preflight');
+      if((first.firstRequired||snap?.conditional!==undefined)&&
+        (!Array.isArray(snap?.conditional)||snap.conditional.length))return review('conditional_orders_unknown_or_live');
       const sentAt=Number(stamp);
       if(!nat(sentAt)||sentAt<a.at||sentAt>a.until)return review('invalid_dispatch_time');
       if(!Array.isArray(events)||events.length<2||events[0].type!=='sent'||
