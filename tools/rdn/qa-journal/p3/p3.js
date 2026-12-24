@@ -16,8 +16,8 @@ if (process.argv[2] === 'child') {
   process.on('message', m => {
     if (typeof m === 'object') { job = m; db = connect(m.file); if (m.probe) { raw = new DatabaseSync(m.file, { readOnly: true, timeout: 5000 }); look = raw.prepare(m.probe); } return process.send('готов'); }
     while (clock() < m + job.spin);
-    let r; try { r = db[job.call](...job.args) ?? 'принят'; } catch (e) { r = `отказ: ${e.message}`; }
-    const seen = look?.get().n; db.close(); raw?.close(); raw = look = undefined; process.send({ r, seen });
+    const start = clock(); let r; try { r = db[job.call](...job.args) ?? 'принят'; } catch (e) { r = `отказ: ${e.message}`; }
+    const end = clock(), seen = look?.get().n; db.close(); raw?.close(); raw = look = undefined; process.send({ r, seen, start, end });
   });
   return;
 }
@@ -145,14 +145,16 @@ const CASES = {
 
 // ---- База занята другим процессом: кнопка не сохранилась. Ждёт 5 секунд, поэтому по одному разу и в отдельных процессах.
 if (process.argv[2] === 'busy') {
-  const mode = process.argv[3], x = new Sim({ symbol: 'BTCUSDT', side: 1, day: 0 }), lock = new DatabaseSync(x.host.file);
-  lock.exec('BEGIN IMMEDIATE'); const press = x.press(mode); lock.exec('ROLLBACK'); lock.close();
+  const mode = process.argv[3], kind = process.argv[4], x = new Sim({ symbol: 'BTCUSDT', side: 1, day: 0 }), lock = new DatabaseSync(x.host.file);
+  lock.exec(`BEGIN ${kind}`); const press = x.press(mode); lock.exec('ROLLBACK'); lock.close();
   const entry = N(x), claim = C(x), again = x.press(mode); process.send([press, entry, claim, again, S(x)]); x.db.close(); fs.rmSync(dir, { recursive: true }); return;
 }
+// IMMEDIATE: другой процесс готовит запись, читать можно. EXCLUSIVE: записывает прямо сейчас, нельзя и читать.
 const BUSY = { pause: [No, OUT, 'первая 100', Ps, P1], takeover: [No, OUT, H, Ts, T1] };
 
 /* ---- Гонки: настоящие процессы на одном файле. Как только кнопка ответила «сохранено», её процесс считает уже записанные попытки
-   (probe, таблицы 790a39f). К концу круга их не должно стать больше: иначе попытка появилась после ответа владельцу. */
+   (probe, таблицы 790a39f). К концу круга их не должно стать больше: иначе попытка появилась после ответа владельцу.
+   Ответ «не сохранено» не ошибка, а отдельный счётчик: владелец предупреждён. Но начатое после него запрещено, вход закрыт, второе нажатие сохраняет. */
 const RACES = {
   'Г1 семь первых попыток против управления': x => ({ file: x.host.file, press: 'takeover', rivals: Array(7).fill(['claim', [x.ask]]), ok: r => r.decision === 'simulate_once', limit: 1, end: T1, probe: 'SELECT count(*) AS n FROM permits WHERE reservation IS NOT NULL' }),
   'Г2 семь повторов против управления': x => { C(x); tech(x); const q = x.question(); return { file: x.host.file, press: 'takeover', rivals: Array(7).fill(['retry', [q, 'A1']]), ok: r => r.decision === 'simulate_retry', limit: 1, end: T1, probe: 'SELECT count(*) AS n FROM retry_a1' }; },
@@ -165,19 +167,22 @@ async function races(rounds) {
   const kids = Array.from({ length: 8 }, () => fork(__filename, ['child'])), out = {};
   kids.forEach(k => k.on('exit', c => { if (c) { console.log('процесс гонки упал, набор не завершён'); process.exit(3); } }));
   for (const [name, make] of Object.entries(RACES)) {
-    const row = out[name] = { rounds, allowed: 0, blocked: 0, faults: [] };
+    const row = out[name] = { rounds, allowed: 0, blocked: 0, unsaved: 0, faults: [] };
     for (let i = 0; i < rounds; i++) {
       const x = new Sim({ symbol: i % 2 ? 'ETHUSDT' : 'BTCUSDT', side: i % 4 < 2 ? 1 : -1, day: i % 31 }), g = make(x); x.db.close();
       const jobs = [['control', ['sim', g.press]], ...g.rivals];
       await Promise.all(kids.map((k, j) => { const m = once(k, 'message'); k.send({ file: g.file, call: jobs[j][0], args: jobs[j][1], probe: j ? undefined : g.probe, spin: j ? 600 + (j * 397 * (i + 1)) % 6000 : (i * 211) % 1600 }); return m; }));
       const at = clock() + 3000, answers = kids.map(k => once(k, 'message').then(([m]) => m)); kids.forEach(k => k.send(at));
-      const [button, ...rest] = await Promise.all(answers), won = rest.filter(a => g.ok(a.r)), db = connect(g.file), s = db.controlState('sim'); db.close();
-      if (g.probe) { const raw = new DatabaseSync(g.file, { readOnly: true, timeout: 5000 }), total = raw.prepare(g.probe).get().n; raw.close(); if (total !== button.seen) row.faults.push('попытка записана после ответа кнопки'); }
-      row.allowed += won.length; row.blocked += rest.length - won.length;
-      if (button.r?.saved !== true) row.faults.push('кнопка не сохранилась');
+      const [button, ...rest] = await Promise.all(answers), won = rest.filter(a => g.ok(a.r)), saved = button.r?.saved === true;
+      row.allowed += won.length; row.blocked += rest.length - won.length; row.unsaved += !saved;
       if (won.length > g.limit) row.faults.push(`разрешений ${won.length}`);
       if (g.exact !== undefined && won.length !== g.exact) row.faults.push(`разрешений ${won.length}, надо ${g.exact}`);
-      if (`${s.mode}/${s.blockNew ? 'вход закрыт' : 'вход открыт'}` !== g.end) row.faults.push(`в конце ${s.mode}`);
+      // Началось после любого ответа кнопки, даже «не сохранено»: разрешать нельзя
+      if (g.exact === undefined && won.some(a => a.start > button.end)) row.faults.push('разрешено начатое после ответа кнопки');
+      if (saved && g.probe) { const raw = new DatabaseSync(g.file, { readOnly: true, timeout: 5000 }), total = raw.prepare(g.probe).get().n; raw.close(); if (total !== button.seen) row.faults.push('попытка записана после «сохранено»'); }
+      const db = connect(g.file); if (!db.controlState('sim').blockNew) row.faults.push('в конце вход открыт');
+      if (!saved && db.control('sim', g.press).saved !== true) row.faults.push('повторное нажатие не сохранилось');
+      const s = db.controlState('sim'); db.close(); if (`${s.mode}/${s.blockNew ? 'вход закрыт' : 'вход открыт'}` !== g.end) row.faults.push(`в конце ${s.mode}`);
     }
     row.faults = [...new Set(row.faults)];
   }
@@ -189,7 +194,7 @@ async function main() {
   { const db = connect(':memory:'), ready = typeof db.control === 'function' && typeof db.controlState === 'function'; db.close(); if (!ready) { console.log('db.control или db.controlState нет: проверять пока нечего'); process.exitCode = 2; return; } }
   const fits = (got, want) => got.length === want.length && got.every((g, i) => Array.isArray(want[i]) ? want[i].includes(g) : g === want[i]);
   const worlds = Object.keys(market).flatMap(symbol => [1, -1].flatMap(side => [0, 15, 30].map(day => ({ symbol, side, day })))), result = { cases: {}, busy: {}, races: {}, wrong: [] };
-  const busy = Promise.all(Object.keys(BUSY).map(async m => { const [got] = await once(fork(__filename, ['busy', m]), 'message'); result.busy[m] = { got, want: BUSY[m], ok: fits(got, BUSY[m]) }; }));
+  const busy = Promise.all(Object.keys(BUSY).flatMap(m => ['IMMEDIATE', 'EXCLUSIVE'].map(async kind => { const [got] = await once(fork(__filename, ['busy', m, kind]), 'message'); result.busy[`${m} ${kind}`] = { got, want: BUSY[m], ok: fits(got, BUSY[m]) }; })));
   for (const [name, [f, want]] of Object.entries(CASES)) for (const w of worlds) {
     let got; try { got = f(w); } catch (e) { got = [`исключение: ${e.message}`]; }
     const row = result.cases[name] ??= { got, want, ok: true };
@@ -202,7 +207,7 @@ async function main() {
   if (process.argv.includes('--json')) console.log(JSON.stringify(result, null, 1));
   else {
     for (const [k, r] of [...Object.entries(result.cases), ...Object.entries(result.busy).map(([k, r]) => [`база занята, ${k}: нажатие, вход, первая, ещё раз, итог`, r])]) console.log(`${r.ok ? 'верно ' : 'ОШИБКА'} ${k} | ${list(r.got)}${r.ok ? '' : ` | надо: ${list(r.want)}`}`);
-    for (const [k, r] of Object.entries(result.races)) console.log(`${r.faults.length ? 'ОШИБКА' : 'верно '} ${k} | кругов ${r.rounds}, разрешено ${r.allowed}, запрещено ${r.blocked}${r.faults.length ? ` | ${r.faults.join(', ')}` : ''}`);
+    for (const [k, r] of Object.entries(result.races)) console.log(`${r.faults.length ? 'ОШИБКА' : 'верно '} ${k} | кругов ${r.rounds}, разрешено ${r.allowed}, запрещено ${r.blocked}, «не сохранено» с первого раза ${r.unsaved}${r.faults.length ? ` | ${r.faults.join(', ')}` : ''}`);
     console.log(`\n${JSON.stringify(result.summary)}`);
   }
   process.exitCode = result.wrong.length ? 1 : 0;
