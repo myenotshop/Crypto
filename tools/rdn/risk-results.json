@@ -1,0 +1,331 @@
+{
+  "results": {
+    "openLoss": {
+      "input": {
+        "start": 1000,
+        "peak": 1000,
+        "limit": 30,
+        "closed": 0,
+        "paid": 0,
+        "side": 1,
+        "entry": 100,
+        "mark": 93,
+        "remaining": 5,
+        "fresh": true,
+        "protection": {
+          "host": "exchange",
+          "qty": 5,
+          "confirmed": true,
+          "status": "active",
+          "side": -1,
+          "reduceOnly": true
+        }
+      },
+      "result": {
+        "open": -35,
+        "equity": 965,
+        "closedHit": false,
+        "startHit": true,
+        "peakHit": true,
+        "independent": true,
+        "alarms": []
+      }
+    },
+    "shortLoss": {
+      "input": {
+        "start": 1000,
+        "peak": 1000,
+        "limit": 30,
+        "closed": 0,
+        "paid": 0,
+        "side": -1,
+        "entry": 100,
+        "mark": 107,
+        "remaining": 5,
+        "fresh": true,
+        "protection": {
+          "host": "exchange",
+          "qty": 5,
+          "confirmed": true,
+          "status": "active",
+          "side": 1,
+          "reduceOnly": true
+        }
+      },
+      "result": {
+        "open": -35,
+        "equity": 965,
+        "closedHit": false,
+        "startHit": true,
+        "peakHit": true,
+        "independent": true,
+        "alarms": []
+      }
+    },
+    "peakChange": {
+      "input": {
+        "start": 1000,
+        "peak": 1050,
+        "limit": 30,
+        "closed": 0,
+        "paid": 0,
+        "side": 1,
+        "entry": 100,
+        "mark": 103,
+        "remaining": 5,
+        "fresh": true,
+        "protection": {
+          "host": "exchange",
+          "qty": 5,
+          "confirmed": true,
+          "status": "active",
+          "side": -1,
+          "reduceOnly": true
+        }
+      },
+      "result": {
+        "open": 15,
+        "equity": 1015,
+        "closedHit": false,
+        "startHit": false,
+        "peakHit": true,
+        "independent": true,
+        "alarms": []
+      }
+    },
+    "tabOnly": {
+      "input": {
+        "start": 1000,
+        "peak": 1000,
+        "limit": 30,
+        "closed": 0,
+        "paid": 0,
+        "side": 1,
+        "entry": 100,
+        "mark": 93,
+        "remaining": 5,
+        "fresh": true,
+        "protection": {
+          "host": "tab",
+          "qty": 5,
+          "confirmed": true,
+          "status": "active",
+          "side": -1,
+          "reduceOnly": true
+        }
+      },
+      "result": {
+        "open": -35,
+        "equity": 965,
+        "closedHit": false,
+        "startHit": true,
+        "peakHit": true,
+        "independent": false,
+        "alarms": [
+          "unverified_stop"
+        ]
+      }
+    },
+    "pending": {
+      "input": {
+        "start": 1000,
+        "peak": 1000,
+        "limit": 30,
+        "closed": 0,
+        "paid": 0,
+        "side": 1,
+        "entry": 100,
+        "mark": 93,
+        "remaining": 5,
+        "fresh": true,
+        "protection": {
+          "host": "exchange",
+          "qty": 5,
+          "confirmed": false,
+          "status": "active",
+          "side": -1,
+          "reduceOnly": true
+        }
+      },
+      "result": {
+        "open": -35,
+        "equity": 965,
+        "closedHit": false,
+        "startHit": true,
+        "peakHit": true,
+        "independent": false,
+        "alarms": [
+          "unverified_stop"
+        ]
+      }
+    },
+    "stale": {
+      "input": {
+        "start": 1000,
+        "peak": 1000,
+        "limit": 30,
+        "closed": 0,
+        "paid": 0,
+        "side": 1,
+        "entry": 100,
+        "mark": 93,
+        "remaining": 5,
+        "fresh": false,
+        "protection": {
+          "host": "exchange",
+          "qty": 5,
+          "confirmed": true,
+          "status": "active",
+          "side": -1,
+          "reduceOnly": true
+        }
+      },
+      "result": {
+        "open": null,
+        "equity": null,
+        "closedHit": false,
+        "startHit": null,
+        "peakHit": null,
+        "independent": true,
+        "alarms": [
+          "stale_quote"
+        ]
+      }
+    },
+    "partial": {
+      "input": {
+        "start": 1000,
+        "peak": 1000,
+        "limit": 30,
+        "closed": -14,
+        "paid": 0,
+        "side": 1,
+        "entry": 100,
+        "mark": 93,
+        "remaining": 3,
+        "fresh": true,
+        "protection": {
+          "host": "exchange",
+          "qty": 3,
+          "confirmed": true,
+          "status": "active",
+          "side": -1,
+          "reduceOnly": true
+        }
+      },
+      "result": {
+        "open": -21,
+        "equity": 965,
+        "closedHit": false,
+        "startHit": true,
+        "peakHit": true,
+        "independent": true,
+        "alarms": []
+      }
+    },
+    "wrongResidual": {
+      "input": {
+        "start": 1000,
+        "peak": 1000,
+        "limit": 30,
+        "closed": -14,
+        "paid": 0,
+        "side": 1,
+        "entry": 100,
+        "mark": 93,
+        "remaining": 3,
+        "fresh": true,
+        "protection": {
+          "host": "exchange",
+          "qty": 2,
+          "confirmed": true,
+          "status": "active",
+          "side": -1,
+          "reduceOnly": true
+        }
+      },
+      "result": {
+        "open": -21,
+        "equity": 965,
+        "closedHit": false,
+        "startHit": true,
+        "peakHit": true,
+        "independent": false,
+        "alarms": [
+          "unverified_stop"
+        ]
+      }
+    },
+    "exactLimit": {
+      "input": {
+        "start": 1000,
+        "peak": 1000,
+        "limit": 30,
+        "closed": 0,
+        "paid": 5,
+        "side": 1,
+        "entry": 100,
+        "mark": 95,
+        "remaining": 5,
+        "fresh": true,
+        "protection": {
+          "host": "exchange",
+          "qty": 5,
+          "confirmed": true,
+          "status": "active",
+          "side": -1,
+          "reduceOnly": true
+        }
+      },
+      "result": {
+        "open": -25,
+        "equity": 970,
+        "closedHit": false,
+        "startHit": true,
+        "peakHit": true,
+        "independent": true,
+        "alarms": []
+      }
+    },
+    "flat": {
+      "input": {
+        "start": 1000,
+        "peak": 1000,
+        "limit": 30,
+        "closed": -35,
+        "paid": 0,
+        "side": 1,
+        "entry": 100,
+        "mark": 93,
+        "remaining": 0,
+        "fresh": false,
+        "protection": null
+      },
+      "result": {
+        "open": 0,
+        "equity": 965,
+        "closedHit": true,
+        "startHit": true,
+        "peakHit": true,
+        "independent": true,
+        "alarms": []
+      }
+    }
+  },
+  "books": [
+    {
+      "traded": 70,
+      "canceled": 0,
+      "before": 100,
+      "after": 30,
+      "matched70": true
+    },
+    {
+      "traded": 10,
+      "canceled": 60,
+      "before": 100,
+      "after": 30,
+      "matched70": false
+    }
+  ]
+}
