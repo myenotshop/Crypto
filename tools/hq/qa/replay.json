@@ -1,0 +1,113 @@
+{
+ "last": "baaecc45d84d24a6dae944470b68605f4f358207",
+ "commits": 52,
+ "with_important": 13,
+ "files": 13,
+ "missed": 0,
+ "rows": [
+  {
+   "commit": "142c06d60649291a047bd0520b872ba260beab48",
+   "code": 1,
+   "important": [
+    "решения.md"
+   ],
+   "missed": []
+  },
+  {
+   "commit": "3d90a102ad6a67ab378242195fa3eefbaaa7abdf",
+   "code": 1,
+   "important": [
+    "входящие/2026-12-24-hq-sec.md"
+   ],
+   "missed": []
+  },
+  {
+   "commit": "379b8ab5f145a7c0f8f25176eb221ff4af7dcd41",
+   "code": 1,
+   "important": [
+    "входящие/2026-12-24-hq-sec.md"
+   ],
+   "missed": []
+  },
+  {
+   "commit": "e7ca556830fb13df8e6375aceed4171f2dad3e1a",
+   "code": 1,
+   "important": [
+    "решения.md"
+   ],
+   "missed": []
+  },
+  {
+   "commit": "c677dd266b7039d916eb235876b2f3dbf69856f2",
+   "code": 1,
+   "important": [
+    "решения.md"
+   ],
+   "missed": []
+  },
+  {
+   "commit": "0d25196b7080a7771f85a2b4ba687121fe7795aa",
+   "code": 1,
+   "important": [
+    "решения.md"
+   ],
+   "missed": []
+  },
+  {
+   "commit": "c3efccc55547c9776c38519b807d88b7519150cc",
+   "code": 1,
+   "important": [
+    "решения.md"
+   ],
+   "missed": []
+  },
+  {
+   "commit": "44d1c89771b834383d10cc2ee7017205affa3833",
+   "code": 1,
+   "important": [
+    "решения.md"
+   ],
+   "missed": []
+  },
+  {
+   "commit": "186a410de9c25af8123f349b8a27ff2636ffd00f",
+   "code": 1,
+   "important": [
+    "обсуждения/2026-12-24-людочка-светочке-hq-dev-продолжение.md"
+   ],
+   "missed": []
+  },
+  {
+   "commit": "9de5cc1692c10ba4c822855c8d8d7299dbbbbfcd",
+   "code": 1,
+   "important": [
+    "AGENTS.md"
+   ],
+   "missed": []
+  },
+  {
+   "commit": "5d5fdb019fe16ef4315cbe368fffb6e32024aaab",
+   "code": 1,
+   "important": [
+    "обсуждения/2026-12-24-светочке-самостоятельная-разработка.md"
+   ],
+   "missed": []
+  },
+  {
+   "commit": "fc726289d3b0fdeafd45918ace6b5ea1619f43d2",
+   "code": 1,
+   "important": [
+    "обсуждения/2026-12-24-людочка-светочке-hq-dev-продолжение.md"
+   ],
+   "missed": []
+  },
+  {
+   "commit": "baaecc45d84d24a6dae944470b68605f4f358207",
+   "code": 1,
+   "important": [
+    "обсуждения/2026-12-24-светочке-самостоятельная-разработка.md"
+   ],
+   "missed": []
+  }
+ ]
+}
