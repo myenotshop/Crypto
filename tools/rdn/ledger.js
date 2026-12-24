@@ -16,6 +16,8 @@
      sent     {command}                         намерение записано ДО отправки
      order    {order, status[, filled]}         accepted | rejected | canceled | unknown;
                                                 filled = окончательный исполненный объём, только при canceled
+     order    {order, status:'accepted', reconciled:true, remaining}
+                                                свежая сверка остатка стопа после unknown, не старый ответ
      fill     {order, qty, price}               id = номер сделки
      time                                       ход времени без события
    command: entry | cancel | protect | exit. Номер команды постоянен, он же номер заявки.
@@ -26,7 +28,7 @@
 const STATUS = ['accepted', 'rejected', 'canceled', 'unknown'];
 const FIELDS = {
   confirmed: [], expire: [], time: [], sent: ['command'],
-  order: ['order', 'status', 'filled'], fill: ['order', 'qty', 'price'],
+  order: ['order', 'status', 'filled', 'reconciled', 'remaining'], fill: ['order', 'qty', 'price'],
 };
 const whole = x => Number.isSafeInteger(x) && x > 0;
 const text = x => typeof x === 'string' && x.length > 0;
@@ -43,7 +45,7 @@ function create(plan) {
   return {
     plan: { permit, side, entry, stop, qty, feePpm, protectMs, priceScale, qtyScale },
     t: 0, journal: [], seen: {}, orders: [], commands: [], alarms: [],
-    expired: false, conflict: false, failed: false, stuck: false, active: null, bareSince: null,
+    expired: false, conflict: false, failed: false, stuck: false, active: null, protectFloor: 0, bareSince: null,
   };
 }
 
@@ -58,7 +60,7 @@ const left = o => o.qty - done(o);
 const final = o => o.status === 'rejected' || o.total !== null || filled(o) === o.qty;
 const missing = s => s.orders.some(o => o.total !== null && o.total > filled(o));
 const exposure = s => s.orders.reduce((sum, o) => sum + (o.kind === 'entry' ? 1 : -1) * done(o), 0);
-const covered = s => s.active ? Math.min(exposure(s), left(find(s, s.active))) : 0;
+const covered = s => !s.conflict && s.active ? Math.min(exposure(s), left(find(s, s.active))) : 0;
 
 function alarm(s, code, ref) {
   if (!s.alarms.some(a => a.code === code && a.ref === ref)) s.alarms.push({ t: s.t, code, ref });
@@ -80,9 +82,20 @@ function command(s, kind, qty) {
   });
 }
 
-function accept(s, o) {
+// Номер принятой замены сохраняется и после её отмены. Старые сообщения
+// могут уточнить исполнения, но уже не доказывают действие прежнего стопа.
+function advance(s, o) {
+  if (o.kind === 'protect' && o.n > s.protectFloor) {
+    s.protectFloor = o.n;
+    s.active = null;
+  }
+}
+
+function accept(s, o, reconciled = false) {
+  if (o.kind === 'protect' && o.status === 'unknown' && !reconciled) return;
   o.status = 'accepted';
-  if (o.kind === 'protect' && (!s.active || find(s, s.active).n < o.n)) s.active = o.id;
+  advance(s, o);
+  if (o.kind === 'protect' && o.n === s.protectFloor) s.active = o.id;
 }
 
 function onOrder(s, e) {
@@ -90,10 +103,19 @@ function onOrder(s, e) {
   if (!o) return clash(s, 'unknown_order', e.order);
   const closed = ['rejected', 'canceled'].includes(o.status);
   if (e.status === 'unknown') {
-    if (o.status === 'new') { o.status = 'unknown'; alarm(s, 'unknown', o.id); }
+    if (o.kind === 'protect' && !closed && !final(o)) {
+      if (s.active === o.id) s.active = null;
+      o.status = 'unknown';
+      alarm(s, 'unknown', o.id);
+    } else if (o.status === 'new') { o.status = 'unknown'; alarm(s, 'unknown', o.id); }
     return;
   }
-  if (e.status === 'accepted') { if (!closed) accept(s, o); return; }
+  if (e.status === 'accepted') {
+    if (e.reconciled && (o.kind !== 'protect' || closed || e.remaining !== left(o)))
+      return clash(s, 'snapshot_mismatch', o.id);
+    if (!closed) accept(s, o, e.reconciled);
+    return;
+  }
   if (e.status === 'rejected' && filled(o)) return clash(s, 'reject_after_fill', o.id);
   if (e.filled !== undefined) {
     const extra = Math.max(e.filled - done(o), 0);
@@ -103,6 +125,7 @@ function onOrder(s, e) {
     o.total = e.filled;
   }
   if (closed) return;
+  if (e.status === 'canceled') advance(s, o);
   o.status = e.status;
   if (o.kind === 'entry') { if (e.status === 'rejected') alarm(s, 'entry_rejected', o.id); return; }
   const complete = left(o) === 0;
@@ -122,6 +145,7 @@ function onFill(s, e) {
   if (o.kind === 'entry' && side * (entry - e.price) < 0) return clash(s, 'worse_than_limit', o.id);
   if (o.kind !== 'entry' && extra > exposure(s)) return clash(s, 'flip', o.id);
   o.fills.push([e.qty, e.price]);
+  advance(s, o);
   if (o.status !== 'canceled') accept(s, o);           // исполнение доказывает, что заявка была принята
 }
 
@@ -152,6 +176,9 @@ function step(state, event) {
   if (e.type === 'fill') need(text(e.order) && whole(e.qty) && whole(e.price), 'неверное исполнение');
   if (e.type === 'order') {
     need(text(e.order) && STATUS.includes(e.status), 'неверный статус заявки');
+    if (e.reconciled !== undefined || e.remaining !== undefined)
+      need(e.reconciled === true && e.status === 'accepted' &&
+        Number.isSafeInteger(e.remaining) && e.remaining > 0, 'неверная сверка защиты');
     need(e.filled === undefined || e.status === 'canceled' && Number.isSafeInteger(e.filled) && e.filled >= 0,
       'filled: целое от 0 и только при canceled');
   }
