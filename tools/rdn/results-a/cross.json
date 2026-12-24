@@ -1,0 +1,307 @@
+{
+ "source": "4e8d5bba57614e3afcb84f3caa9acd0e9f313c80",
+ "real": "Binance USD-M BTC ETH M5 first bar per UTC day 2025-01",
+ "simulated": "all order events, instrument coverage, clocks and status responses",
+ "worlds": 124,
+ "checks": 4092,
+ "mismatches": 0,
+ "cases": {
+  "И1 верный остаток 60": {
+   "expected": 60,
+   "actual": 60,
+   "checks": 124,
+   "failed": 0,
+   "reasons": {
+    "simulate_once": 124
+   }
+  },
+  "И2 снимок другого инструмента, метки честные": {
+   "expected": "ждать",
+   "actual": "ждать",
+   "checks": 124,
+   "failed": 0,
+   "reasons": {
+    "snapshot": 124
+   }
+  },
+  "И3 журнал одного инструмента, scope и снимок другого": {
+   "expected": "ждать",
+   "actual": "ждать",
+   "checks": 124,
+   "failed": 0,
+   "reasons": {
+    "wrong_plan": 124
+   }
+  },
+  "И4 метка instrument подменена и в scope, и в снимке": {
+   "expected": "ждать",
+   "actual": "ждать",
+   "checks": 124,
+   "failed": 0,
+   "reasons": {
+    "binding": 124
+   }
+  },
+  "И5 метка account подменена и в scope, и в снимке": {
+   "expected": "ждать",
+   "actual": "ждать",
+   "checks": 124,
+   "failed": 0,
+   "reasons": {
+    "binding": 124
+   }
+  },
+  "И6 счёт подменён только в снимке": {
+   "expected": "ждать",
+   "actual": "ждать",
+   "checks": 124,
+   "failed": 0,
+   "reasons": {
+    "snapshot": 124
+   }
+  },
+  "И7 внутри заявок и сделок указан чужой инструмент и счёт": {
+   "expected": "ждать",
+   "actual": "ждать",
+   "checks": 124,
+   "failed": 0,
+   "reasons": {
+    "unverified_ownership": 124
+   }
+  },
+  "И8 позиция закрыта вручную, на инструменте позиция другого permit на те же 60": {
+   "expected": "ждать",
+   "actual": "ждать",
+   "checks": 124,
+   "failed": 0,
+   "reasons": {
+    "unverified_ownership": 124
+   }
+  },
+  "И9 другой permit держит ещё 60 на том же инструменте": {
+   "expected": "ждать",
+   "actual": "ждать",
+   "checks": 124,
+   "failed": 0,
+   "reasons": {
+    "position": 124
+   }
+  },
+  "С1 снимок старше maxAge": {
+   "expected": "ждать",
+   "actual": "ждать",
+   "checks": 124,
+   "failed": 0,
+   "reasons": {
+    "snapshot": 124
+   }
+  },
+  "С2 снимку час, maxAge в scope больше, за это время закрыли вручную": {
+   "expected": "ждать",
+   "actual": "ждать",
+   "checks": 124,
+   "failed": 0,
+   "reasons": {
+    "binding": 124
+   }
+  },
+  "С3 снимок снят до последнего события журнала": {
+   "expected": "ждать",
+   "actual": "ждать",
+   "checks": 124,
+   "failed": 0,
+   "reasons": {
+    "snapshot": 124
+   }
+  },
+  "С4 снимок в ту же мс, что последнее событие": {
+   "expected": 60,
+   "actual": 60,
+   "checks": 124,
+   "failed": 0,
+   "reasons": {
+    "simulate_once": 124
+   }
+  },
+  "С5 позицию закрыли вручную до снимка": {
+   "expected": "ждать",
+   "actual": "ждать",
+   "checks": 124,
+   "failed": 0,
+   "reasons": {
+    "position": 124
+   }
+  },
+  "С6 позицию закрыли вручную после снимка, до ответа": {
+   "expected": "ждать",
+   "actual": "ждать",
+   "checks": 124,
+   "failed": 0,
+   "reasons": {
+    "changed_before_claim": 124
+   }
+  },
+  "С7 сделка сверх журнала": {
+   "expected": "ждать",
+   "actual": "ждать",
+   "checks": 124,
+   "failed": 0,
+   "reasons": {
+    "unverified_ownership": 124
+   }
+  },
+  "С8 посторонняя живая заявка": {
+   "expected": "ждать",
+   "actual": "ждать",
+   "checks": 124,
+   "failed": 0,
+   "reasons": {
+    "unverified_ownership": 124
+   }
+  },
+  "П1 повтор после записи sent и перезапуска": {
+   "expected": "ждать",
+   "actual": "ждать",
+   "checks": 124,
+   "failed": 0,
+   "reasons": {
+    "already_reserved": 124
+   }
+  },
+  "П2 sent записан, но снимок заявку ещё не видит": {
+   "expected": "ждать",
+   "actual": "ждать",
+   "checks": 124,
+   "failed": 0,
+   "reasons": {
+    "already_reserved": 124
+   }
+  },
+  "П3 отправлено, обрыв до записи sent, заявка видна": {
+   "expected": "ждать",
+   "actual": "ждать",
+   "checks": 124,
+   "failed": 0,
+   "reasons": {
+    "already_reserved": 124
+   }
+  },
+  "П4 то же, биржа заявку ещё не показывает": {
+   "expected": "ждать",
+   "actual": "ждать",
+   "checks": 124,
+   "failed": 0,
+   "reasons": {
+    "already_reserved": 124
+   }
+  },
+  "П5 то же, но диспетчер помнит бронь": {
+   "expected": "ждать",
+   "actual": "ждать",
+   "checks": 124,
+   "failed": 0,
+   "reasons": {
+    "dispatch_uncertain": 124
+   }
+  },
+  "П6 два вызова подряд на одном состоянии": {
+   "expected": "ждать",
+   "actual": "ждать",
+   "checks": 124,
+   "failed": 0,
+   "reasons": {
+    "already_reserved": 124
+   }
+  },
+  "П7 журнал восстановлен без последней строки": {
+   "expected": "ждать",
+   "actual": "ждать",
+   "checks": 124,
+   "failed": 0,
+   "reasons": {
+    "journal": 124
+   }
+  },
+  "О1 стоп потерян без раннего выхода": {
+   "expected": 100,
+   "actual": 100,
+   "checks": 124,
+   "failed": 0,
+   "reasons": {
+    "simulate_once": 124
+   }
+  },
+  "О2 то же, снятый стоп успел исполнить 30": {
+   "expected": 70,
+   "actual": 70,
+   "checks": 124,
+   "failed": 0,
+   "reasons": {
+    "simulate_once": 124
+   }
+  },
+  "О3 вход исполнен на 40, остаток входа жив": {
+   "expected": "ждать",
+   "actual": "ждать",
+   "checks": 124,
+   "failed": 0,
+   "reasons": {
+    "order_differs": 124
+   }
+  },
+  "О4 вход 40 из 100 снят, ранний выход исполнил 10": {
+   "expected": 30,
+   "actual": 30,
+   "checks": 124,
+   "failed": 0,
+   "reasons": {
+    "simulate_once": 124
+   }
+  },
+  "О5 ранний выход 50 из 100 исполнил 20 и снят": {
+   "expected": 80,
+   "actual": 80,
+   "checks": 124,
+   "failed": 0,
+   "reasons": {
+    "simulate_once": 124
+   }
+  },
+  "О6 ранний выход 50 из 100 исполнен целиком": {
+   "expected": 50,
+   "actual": 50,
+   "checks": 124,
+   "failed": 0,
+   "reasons": {
+    "simulate_once": 124
+   }
+  },
+  "О7 аварийный выход исполнил 20 и ещё жив": {
+   "expected": "ждать",
+   "actual": "ждать",
+   "checks": 124,
+   "failed": 0,
+   "reasons": {
+    "already_reserved": 124
+   }
+  },
+  "О8 аварийный выход исполнил 20 и снят": {
+   "expected": "ждать",
+   "actual": "ждать",
+   "checks": 124,
+   "failed": 0,
+   "reasons": {
+    "already_reserved": 124
+   }
+  },
+  "О9 аварийный выход отклонён": {
+   "expected": "ждать",
+   "actual": "ждать",
+   "checks": 124,
+   "failed": 0,
+   "reasons": {
+    "already_reserved": 124
+   }
+  }
+ }
+}
