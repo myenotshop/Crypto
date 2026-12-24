@@ -1,0 +1,87 @@
+{
+  "runs": {
+    "clean": [
+      "review",
+      "review"
+    ],
+    "wrongAccount": [
+      "hold",
+      "hold"
+    ],
+    "stale": [
+      "hold",
+      "hold"
+    ],
+    "future": [
+      "hold",
+      "hold"
+    ],
+    "priorMode": [
+      "hold",
+      "hold"
+    ],
+    "differentCut": [
+      "hold",
+      "hold"
+    ],
+    "partial": [
+      "hold",
+      "hold"
+    ],
+    "alert": [
+      "hold",
+      "hold"
+    ],
+    "queued": [
+      "hold",
+      "hold"
+    ],
+    "order": [
+      "hold",
+      "hold"
+    ],
+    "stop": [
+      "hold",
+      "hold"
+    ],
+    "cancelling": [
+      "hold",
+      "hold"
+    ],
+    "unknownStops": [
+      "hold",
+      "hold"
+    ],
+    "missingTrade": [
+      "hold",
+      "hold"
+    ],
+    "duplicate": [
+      "hold",
+      "hold"
+    ],
+    "open": [
+      "hold",
+      "hold"
+    ],
+    "hedged": [
+      "hold",
+      "hold"
+    ],
+    "anotherPosition": [
+      "hold",
+      "hold"
+    ],
+    "unknown": [
+      "hold",
+      "hold"
+    ],
+    "missingSymbol": [
+      "hold",
+      "hold"
+    ]
+  },
+  "simulatedInputs": true,
+  "readOnly": true,
+  "resumed": 0
+}
