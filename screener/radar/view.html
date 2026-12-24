@@ -1,0 +1,59 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>Енот · Радар объёма</title>
+<style>
+:root{color-scheme:dark;--ink:#eef3fb;--muted:#a2b0c7;--bg:#0b1018;--panel:#111924;--border:#263345;--mint:#62e1bc;--blue:#8db6ff;--amber:#ffc36c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1440px;padding:26px 3%;margin:auto}header,nav,.line,section{display:flex;gap:12px;align-items:center;flex-wrap:wrap}header,.line{justify-content:space-between}h1{font-size:clamp(24px,3.2vw,36px);margin:14px 0 4px;letter-spacing:-.04em}
+small,.sub,footer,label,summary,th{color:var(--muted);font-size:13px}strong{color:var(--mint);letter-spacing:.14em}header{border-bottom:1px solid var(--border);padding-bottom:14px}
+button,input,select{font:inherit;background:var(--panel);border:1px solid var(--border);color:var(--ink);padding:9px 13px;border-radius:8px}button,select,summary{cursor:pointer}button:hover,input:focus,select:hover{border-color:var(--mint)}button:disabled{opacity:.5;cursor:wait}
+#run{background:var(--mint);color:#09221e;font-weight:700;border:0;padding:11px 21px}#run.stop{background:var(--amber)}
+section{margin:22px 0 16px;gap:10px}section div{flex:1;min-width:130px;border:1px solid var(--border);border-radius:12px;background:var(--panel);padding:12px 17px}section b{display:block;font-size:25px}
+.wake{color:var(--amber)}.active,.yes{color:var(--mint)}.fade{color:var(--muted)}.blue,a{color:var(--blue)}.no{color:#ff9394}
+nav{margin:16px 0}nav input{width:138px}nav label{display:flex;align-items:center;gap:6px;cursor:pointer}input[type=checkbox]{accent-color:var(--mint);width:16px;height:16px}input[type=number]{display:block;width:102px;margin-top:5px}
+details{margin:16px 0;border-top:1px solid var(--border);padding-top:12px}summary{color:var(--ink);font-weight:600}p{max-width:94ch;color:var(--muted)}
+.frame{overflow:auto;border:1px solid var(--border);border-radius:12px;background:var(--panel)}table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:right}td,th{padding:13px 12px;border-bottom:1px solid var(--border)}th{font-weight:500;background:#182233}td:first-child,th:first-child{position:sticky;left:0;background:var(--panel);text-align:left}td:nth-child(2),th:nth-child(2){text-align:left}td small{display:block;font-size:12px}td a{text-decoration:none;font-weight:700;font-size:15px}tr:hover td{background:#1c293b}
+#empty{text-align:center;padding:44px 16px;color:var(--muted)}#msg{color:var(--amber);margin:5px 0}#clock{font-size:13px;color:var(--blue)}.dim{opacity:.52}#bar{display:block;width:100%;height:4px;accent-color:var(--mint);margin:10px 0}footer{margin:12px 0}
+@media(max-width:640px){main{padding:16px 12px}section div{min-width:42%;padding:10px}nav{gap:8px}td,th{padding:10px 8px}#run{padding:10px 14px}header small{display:none}}
+#watch{display:flex;gap:10px;overflow-x:auto;padding:0 0 6px}
+.pin{background:#131e2e;border:1px solid var(--border);border-radius:10px;min-width:208px;padding:11px 13px}
+.pin a{font-weight:700;text-decoration:none}.pin small{display:block}.icon{border:0;background:transparent;color:var(--amber);font-size:17px;padding:0 6px}
+#edit{display:flex;gap:6px;align-items:center}#add{width:140px}#watchhead{margin:18px 0 10px}#watchmsg{font-size:12px;color:var(--muted)}
+</style></head><body><main>
+<header><div><strong>ЕНОТ</strong> &nbsp; / &nbsp; Binance Futures <small> · USDT · бессрочные</small></div><button id="run">Запустить радар</button></header>
+<div class="line"><h1>Радар объёма</h1><div id="clock">Киев · ожидание запуска</div></div>
+<div class="sub">Закрытые минуты · оборот в USDT · криптомонеты · экспериментальные фильтры</div>
+<section>
+<div><small>Проверено / доступно</small><b id="total">—</b></div>
+<div><small>Просыпаются</small><b class="wake" id="nw">—</b></div>
+<div><small>Активны</small><b class="active" id="na">—</b></div>
+<div><small>Слабая связь + спред</small><b class="blue" id="ng">—</b></div>
+</section>
+<progress id="bar" value="0" max="1"></progress>
+<div id="msg" role="status">Нажми «Запустить радар». Данные запрашиваются напрямую у Binance без ключей.</div>
+<div class="sub" id="note"></div>
+<div id="watchhead" class="line"><b>Мои монеты</b><form id="edit"><input id="add" type="text" aria-label="Добавить тикер" maxlength="250" placeholder="STRK, SOL, …"><button type="submit">+ Добавить</button></form></div>
+<div id="watch"></div><div id="watchmsg">Здесь видны все фазы. Звезда добавляет монету, крестик убирает её из списка.</div>
+<details id="anchors"><summary>Откат от импульса · задать две цены</summary>
+<form id="measure"><nav><label>Монета<input id="ticker" maxlength="30" value="STRK" required></label><label>Старт<input id="start" inputmode="decimal" placeholder="0,05519" required></label><label>Конец<input id="end" inputmode="decimal" placeholder="0,05881" required></label><button type="submit">Отметить</button><button type="button" id="clear">Убрать замер</button></nav></form>
+<div id="hint" class="sub">Укажи начало и конец одного движения. Радар покажет середину и глубину отката по последнему закрытию М1. Замер остаётся до закрытия страницы. Подсказка в полях — пример STRK 24.12.2026, 10:00–10:35 по Киеву.</div></details>
+<nav><select id="mode" aria-label="Фаза"><option value="now">Просыпаются и активны</option><option value="wake">Просыпаются</option><option value="active">Активны</option><option value="fade">Всплеск стих</option><option value="all">Все проверенные</option></select>
+<select id="sort" aria-label="Порядок"><option value="burst">По всплеску</option><option value="move">По движению за 5 мин</option><option value="cash">По обороту за 5 мин</option></select>
+<input id="find" placeholder="Тикер" aria-label="Поиск монеты" maxlength="32">
+<label><input id="weak" type="checkbox" checked>Слабая связь с BTC</label>
+<label><input id="liquid" type="checkbox" checked>Узкий спред на срезе</label>
+<button id="save" disabled>Срез CSV</button></nav>
+<div class="frame"><table><thead><tr><th>Монета</th><th>Фаза объёма</th><th>1 мин</th><th>5 мин</th><th>Оборот · 20 мин</th><th>Цена · 5 мин</th><th>BTC · 15 мин</th><th>BTC · 1 ч</th><th>Лаг 1 мин</th><th>Спред</th></tr></thead><tbody id="rows"></tbody></table>
+<div id="empty">Здесь появятся монеты, прошедшие фильтры. Примеров с вымышленными ценами нет.</div></div>
+<footer id="count">Сканирование работает только при открытой видимой вкладке. Ордера не размещаются.</footer>
+<details><summary>Настроить пороги</summary><nav id="settings"></nav><button id="reset">Исходные значения</button>
+<p>Изменения сразу пересчитывают последний срез. Для «Просыпается» нужны оба порога за минуту. Для «Активна» нужны оба порога за пять минут и хотя бы две из трёх последних минут с оборотом от 1,5 обычного. После потери условий монета ещё пять минут видна в списке «Всплеск стих».</p></details>
+<details><summary>Как читать радар</summary>
+<p>Множитель за минуту сравнивает оборот с медианой 60 предыдущих минут. Для пяти минут берём медиану 12 предыдущих непересекающихся пятиминуток. Текущий блок в базу не входит. Сортировка по движению учитывает величину изменения цены за пять минут в любую сторону. Сортировка по всплеску берёт больший из двух множителей. Даже большой множитель не показывает направление цены.</p>
+<p>Связь с BTC измеряется по минутным изменениям цены. −0,9 означает сильную обратную связь. В столбце «Лаг» сравниваем изменения монеты с движением BTC минутой раньше за последний час. Для слабой связи нужны оба порога по модулю и |лаг| &lt; 0,45. Когда за час BTC ни разу не изменился хотя бы на 0,05% за минуту или у монеты меньше восьми изменений за 15 минут, оценку не используем для отбора.</p>
+<p>Спред измеряется в конце прохода, принимаются котировки возрастом до 5 секунд. Это снимок, перед сделкой проверь стакан заново. Глубина, комиссии и проскальзывание здесь не учтены. Значок «—» означает недостаток данных. Ссылка на тикере открывает график. Фаза объёма ничего не говорит о том, был ли ретест наклонной. Замер по заданным ценам показывает только положение цены внутри импульса.</p>
+<p>Проходы начинаются после закрытия минуты. При медленном соединении часть пар пропускается, следующий проход продолжается с очереди. Счётчики сверху относятся ко всему проверенному срезу, CSV содержит все проверенные пары. Собственная формула радара может отличаться от Digash.</p></details>
+</main><script>
+/* ENGINE */
+</script><script>
+/* VIEW */
+</script></body></html>
