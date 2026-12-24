@@ -3,11 +3,11 @@
 // come from the archive. Time is ms relative to the start of the exercise.
 const L=require('./ledger');
 const {current}=require('./auto-a');
-function sample({side=1,symbol='TEST',permit='one',entry=1000000,partial=1000000,
+function sample({account='sim-1',side=1,symbol='TEST',permit='one',entry=1000000,partial=1000000,
     part=40,late=10,repair='rejected',scale=1000000}={}){
   const plan={permit,side,entry,stop:entry-side*Math.max(1,Math.round(entry/100)),
     qty:100,feePpm:400,priceScale:scale,qtyScale:1,protectMs:250,requireTradeId:true};
-  const binding={account:'sim-1',instrument:symbol,incident:permit+'-loss',permit};
+  const binding={account,instrument:symbol,incident:permit+'-loss',permit};
   Object.assign(plan,{account:binding.account,instrument:symbol});
   const E=permit+':entry',X=permit+':exit:1',P=permit+':protect:1',Q=permit+':protect:2',R=permit+':protect:3';
   let s=L.create(plan),t=0;
