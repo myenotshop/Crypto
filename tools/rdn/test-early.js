@@ -81,3 +81,49 @@ for(const side of [1,-1]){
     x.fill(P,100); x.covered(0);
   });
 }
+for(const side of [1,-1]){
+  function partial(){
+    const x=setup(side);
+    x.order(P); x.early(100); x.sent(X); x.order(X); x.fill(X,40);
+    x.sent(Q); x.order(Q); x.order(P,'canceled',{filled:0}); x.covered(60);
+    return x;
+  }
+  const R='A:protect:3', Y='A:exit:2';
+  test('remaining exit is stalled, confirmed cancellation requires replacement '+side,()=>{
+    const x=partial();
+    x.order(Q,'canceled',{filled:0});
+    const a=x.pending();
+    assert.deepEqual(a.send.map(c=>[c.id,c.qty,c.reduceOnly]),[[R,60,true]]);
+    assert.ok(a.query.includes(X)); assert.ok(a.review.includes('position'));
+    assert.equal(x.report().protected,0);
+    x.sent(R); assert.deepEqual(x.pending().send,[]);
+    x.order(R); x.covered(60);
+    x.order(X,'canceled',{filled:40});
+    assert.deepEqual(x.pending().send.map(c=>[c.id,c.qty,c.reduceOnly]),[[Y,60,true]]);
+    x.sent(Y); x.order(Y,'rejected'); x.covered(60);
+    x.fill(R,60); x.covered(0);
+  });
+  test('both exits fail, no blind loop, escalation remains visible '+side,()=>{
+    const x=partial();
+    x.order(Q,'canceled',{filled:0}); x.sent(R); x.order(R,'rejected');
+    x.order(X,'canceled',{filled:40}); x.sent(Y); x.order(Y,'rejected');
+    assert.deepEqual(x.pending().send,[]);
+    assert.ok(x.pending().query.length);
+    assert.ok(x.report().alarms.some(a=>a.code==='manual_review'));
+    assert.equal(x.report().protected,0);
+  });
+  test('unknown final stop size or rejected partial exit requires lookup '+side,()=>{
+    const x=partial(); x.order(Q,'canceled');
+    assert.ok(x.pending().query.includes(Q)); assert.ok(x.pending().query.includes(X));
+    assert.deepEqual(x.pending().send,[]);
+    x.order(X,'rejected');
+    assert.ok(x.pending().query.includes(X));
+    assert.equal(x.report().status,'unreconciled');
+  });
+  test('protective fill races with a partial exit, remaining size cannot flip '+side,()=>{
+    const x=setup(side); x.order(P); x.early(100); x.sent(X);
+    x.fill(P,60); x.covered(40);
+    x.fill(X,40); x.order(X,'canceled',{filled:40}); x.covered(0);
+    assert.deepEqual(x.pending().send,[]);
+  });
+}
