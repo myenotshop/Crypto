@@ -9,6 +9,10 @@ const {simulateLimit}=require('../../screener/workspace/plan-engine');
 const start=Date.UTC(2025,9,1), M=60000;
 const symbols=['BTC','ETH','SOL','XRP','DOGE','LINK','STRK'];
 const check=require("./check-ledger");let checked=0;
+// Optional, artificial status loss on the same set of eligible paths.
+const fault=process.argv.includes('--faults') ?
+  {cases:0,stops:0,stillOpen:0,claimedAfterUnknown:0,claimedAfterLateAck:0,
+   queryMissing:0,resends:0,confirmedAfterSnapshot:0,confirmedExit:0} : null;
 const result={month:'2025-10',files:{},bySymbol:{},total:{},stops:[]};
 function tally(a,x){
   const inc=k=>a[k]=(a[k]||0)+1;
@@ -44,7 +48,7 @@ for(const coin of symbols){
         stop:entry*(1-side*.003),t1:entry*(1+side*.006),t2:entry*(1+side*.009),fee:.2};
       const x=simulateLimit(p,rows,t+60*M,{entry,delay:1});
       tally(counts,x);
-      if(check(p,x))checked++;
+      if(check(p,x,fault))checked++;
       tally(result.total,x);
       if(x.state==='closed'&&x.reason.startsWith('stop')&&x.observer!=='touch'){
         const [a,b]=x.events;
@@ -59,4 +63,11 @@ assert.equal(a.plans,7*31*24*2);
 assert.equal(a.plans,a.none+a.closed+a.open+(a.waiting||0)+(a.unknown||0));
 assert.equal(result.stops.length,a.stops-a.stop_touch);
 assert.equal(checked,a.stops+a.open); console.error("ledger checks:",checked);
+if(fault){
+  assert.equal(fault.cases,checked);
+  assert.equal(fault.stops,a.stops);
+  assert.equal(fault.stillOpen,a.open);
+  assert.equal(fault.confirmedExit,a.stops);
+  result.injected=fault;
+}
 console.log(JSON.stringify(result,null,2));
