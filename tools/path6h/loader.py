@@ -8,6 +8,7 @@ import datetime as dt
 import hashlib
 import io
 import json
+import os
 from fractions import Fraction
 from pathlib import Path
 import re
@@ -103,10 +104,32 @@ def valid_symbols(names):
     return names
 
 
+def save_bytes(path, data):
+    """После обрыва под именем path лежит либо прежний файл, либо новый целиком."""
+    temp = path.with_name(path.name + '.part')
+    with open(temp, 'wb') as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(temp, path)
+    if os.name == 'posix':                             # в Windows папку так не открыть
+        folder = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(folder)
+        finally:
+            os.close(folder)
+
+
 def save_json(path, data):
-    temp = path.with_name(path.name+'.part')
-    temp.write_text(json.dumps(data, ensure_ascii=False, indent=1, allow_nan=False), encoding='utf-8')
-    temp.replace(path)
+    save_bytes(path, json.dumps(data, ensure_ascii=False, indent=1, allow_nan=False).encode('utf-8'))
+
+
+def load_json(path):
+    """Содержимое или None, если файл не читается как JSON."""
+    try:
+        return json.loads(path.read_text(encoding='utf-8'))
+    except ValueError:                                 # JSONDecodeError и UnicodeDecodeError
+        return None
 
 
 def http_get(url, tries=4):
@@ -152,11 +175,20 @@ class Loader:
         out = self.folder / 'symbols.json'
         first, last = month_span(self.start.replace(day=1) - ONE)
         guard_reserve(first, last)
-        if out.exists():
-            if not (self.folder/'selection.json').is_file():
-                raise Refused('старый список пар без привязки к периоду, нужна новая папка')
-            names = valid_symbols(json.loads(out.read_text(encoding='utf-8')))
+        lock = self.folder / 'selection.json'
+        if out.exists() and not lock.is_file():
+            raise Refused('старый список пар без привязки к периоду, нужна новая папка')
+        if lock.exists():
+            # selection.json пишется первым, поэтому обрыв после него не требует нового листинга.
+            meta = load_json(lock)
+            if not isinstance(meta, dict):
+                raise Refused('selection.json повреждён, период списка пар не подтвердить, нужна новая папка')
+            names = load_json(out) if out.exists() else None
+            restore = names is None
+            names = valid_symbols(meta.get('symbols') if restore else names)
             self.freeze(names)
+            if restore:
+                save_json(out, names)
             return names
         names, marker, prefix = [], '', ROOT + 'monthly/klines/'
         while True:
@@ -194,26 +226,59 @@ class Loader:
     def download(self, symbol):
         """Скачать недостающие файлы монеты. -> {имя: SHA-256 или None, если файла в архиве нет}"""
         out = {}
+        lock = self.folder/'manifest.json'
+        frozen = load_json(lock) if lock.exists() else {}
+        if not isinstance(frozen,dict):
+            raise ValueError('повреждён manifest.json')
         for kind, label, first, last in self.files:
             guard_reserve(first, last)
             url = file_url(symbol, kind, label)
             name = f'{symbol}-1m-{label}.zip'
             path = self.folder / name
             sums = path.with_name(name + '.CHECKSUM')
-            if not (path.exists() and sums.exists()):
-                checksum = self.get(url + '.CHECKSUM')
-                blob = self.get(url)
-                if checksum is None and blob is None:
-                    out[name] = None
-                    continue
-                if checksum is None or blob is None:
-                    raise ValueError(f'в архиве только половина пары ZIP и CHECKSUM: {name}')
-                verify(blob, checksum, name)
-                self.folder.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(blob)
-                sums.write_bytes(checksum)
-            out[name] = verify(path.read_bytes(), sums.read_bytes(), name)
+            out[name] = self.stored(path, sums) or self.fetch(url, path, sums)
+            if frozen.get(name) not in (None,out[name]):
+                raise ValueError(f'файл исчез или изменился относительно manifest.json: {name}')
         return out
+
+    @staticmethod
+    def stored(path, sums):
+        """SHA-256 целой пары на диске или None, если её нет или она повреждена."""
+        if path.exists() and sums.exists():
+            try:
+                return verify(path.read_bytes(), sums.read_bytes(), path.name)
+            except ValueError:
+                return None
+
+    def fetch(self, url, path, sums):
+        """Получить пару заново. Файл на диске меняется только после сверки замены."""
+        name = path.name
+        checksum = self.get(url + '.CHECKSUM')
+        if checksum is not None and path.exists():
+            blob = path.read_bytes()                   # ZIP мог уцелеть, тогда повторно не качаем
+            try:
+                verify(blob, checksum, name)
+            except ValueError:
+                blob = self.get(url)
+        else:
+            blob = self.get(url)
+        if checksum is None and blob is None:
+            if path.exists() or sums.exists():
+                raise ValueError(f'файл на диске не подтверждён, а в источнике его больше нет: {name}')
+            return None
+        if checksum is None or blob is None:
+            raise ValueError(f'в архиве только половина пары ZIP и CHECKSUM: {name}')
+        digest = verify(blob, checksum, name)
+        manifest = self.folder / 'manifest.json'
+        if manifest.exists():
+            known = load_json(manifest)
+            if not isinstance(known, dict) or known.get(name) not in (None, digest):
+                raise ValueError(f'замена не совпала с manifest.json: {name}')
+        self.folder.mkdir(parents=True, exist_ok=True)
+        if not path.exists() or path.read_bytes() != blob:
+            save_bytes(path, blob)
+        save_bytes(sums, checksum)
+        return verify(path.read_bytes(), sums.read_bytes(), name)
 
     def raw(self, symbol):
         """Строки свечей из уже скачанных файлов: (время, open, high, low, close, оборот USDT)."""
