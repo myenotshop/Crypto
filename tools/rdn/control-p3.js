@@ -9,6 +9,10 @@ function attach(db,outbox){
     account TEXT PRIMARY KEY, mode TEXT NOT NULL CHECK(mode IN ('pause','takeover')), revision INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS p3_account ON permits(json_extract(binding,'$.account'));`);
   const members=db.prepare("SELECT * FROM permits WHERE json_extract(binding,'$.account')=?");
+  // Permits are append-only. Remember verified identities for inhibition ONLY:
+  // a transient exclusive lock can prevent even the first membership read.
+  const knownAccounts=new Set(db.prepare("SELECT DISTINCT json_extract(binding,'$.account') AS account FROM permits").all().map(r=>r.account));
+  function remember(account){knownAccounts.add(account);}
   const item=db.prepare('SELECT * FROM permits WHERE permit=?');
   const current=db.prepare('SELECT mode,revision FROM p3_control WHERE account=?');
   const lock=db.prepare('SELECT 1 FROM r4_outbox WHERE account=? LIMIT 1');
@@ -53,26 +57,29 @@ function attach(db,outbox){
   }
   const unavailable=reason=>({mode:'unknown',reason,blockNew:true,blockAutomatic:true});
   function controlState(account){
-    try{return valid(account)&&members.get(account)?read(account):unavailable('unknown_account');}
+    try{
+      if(!valid(account)||!members.get(account))return unavailable('unknown_account');
+      remember(account);return read(account);
+    }
     catch{return unavailable('state_unavailable');}
   }
   function control(account,mode){
     const first=saveOnce(account,mode,0);
-    if(first.saved||!first.inhibitRecorded||first.reason!=='control_not_saved')return first;
-    // The independent inhibit already applies. Retry ONLY the control write,
+    if(first.saved||first.reason!=='control_not_saved')return first;
+    // Retry ONLY the control write even if the first read was blocked,
     // never a market action. Re-read stronger state in the new transaction.
-    return {...saveOnce(account,mode,150),retriedControl:true};
+    return {...saveOnce(account,mode,500),retriedControl:true};
   }
   function saveOnce(account,mode,wait){
     const fail=reason=>({...unavailable(reason),saved:false});
     if(!valid(account)||!['pause','takeover'].includes(mode))return fail('invalid_request');
-    let known=false;
+    let known=knownAccounts.has(account);
     // Do not leave controls waiting behind the normal 5s writer timeout.
     // This is a synchronous, non-reentrant coordinator.
     db.exec('PRAGMA busy_timeout='+wait);
     try{
       if(!members.get(account))return fail('unknown_account');
-      known=true;
+      known=true;remember(account);
       db.exec('BEGIN IMMEDIATE');
       const before=read(account);
       if((before.mode==='takeover'||before.pending==='takeover')&&mode==='pause'){
@@ -103,6 +110,6 @@ function attach(db,outbox){
       return {...p,send:p.send.filter(c=>!mode.blockNew||c.kind!=='entry')};
     }catch{return blocked;}
   }
-  return {read,manual,api:{control,controlState,pendingFor}};
+  return {read,manual,remember,api:{control,controlState,pendingFor}};
 }
 module.exports={attach};
