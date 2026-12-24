@@ -4,6 +4,12 @@ const {once}=require('node:events'),{fork}=require('node:child_process');
 const {mkdtempSync,rmSync}=require('node:fs'),{join}=require('node:path'),{tmpdir}=require('node:os');
 const {open}=require('./auto-a'),{setup,request,complete}=require('./retry-case');
 const connect=(file=':memory:')=>open(file,{simulatedRetry:'A1'});
+function dispatch(db,r,b){
+  const cut={...structuredClone(r.secondCut),asOf:b.at+1,received:b.at+2};
+  const sent=db.preflight(r.permit,cut,b.at+3,r.log);
+  assert.equal(sent.decision,'simulate_dispatch');
+  return sent;
+}
 function fixture(side,opts,fn){
   const db=connect();
   try{const z=setup(db,{side});fn(db,z,request(z,opts));}finally{db.close();}
@@ -17,7 +23,7 @@ for(const side of [1,-1]){
       assert.deepEqual([b.decision,b.qty,b.side,b.reduceOnly],['simulate_retry',50-n,-side,true]);
       assert.notEqual(b.id,z.a.id);blocked(db.retry(r,'A1'));
       blocked(db.retry({...r,incident:'new'},'A1'));
-      const c=complete(z.x,r,b,1000010);
+      const c=complete(z.x,r,dispatch(db,r,b),1000010);
       assert.equal(db.settleRetry(r.permit,c.events,c.snapshot,c.now).status,'flat');
       blocked(db.retry(r,'A1'));
     });
@@ -65,7 +71,7 @@ for(const side of [1,-1]){
       c=>c.snapshot.fills.push({...c.snapshot.fills.at(-1),tradeId:'extra'}),
       c=>c.now+=251,c=>c.snapshot.asOf=0,c=>c.events[0].t++,c=>c.events[0].id='other'])
       fixture(side,{},(db,z,r)=>{
-        const b=db.retry(r,'A1'),c=complete(z.x,r,b,1000000);mutate(c);
+        const b=db.retry(r,'A1'),c=complete(z.x,r,dispatch(db,r,b),1000000);mutate(c);
         const result=db.settleRetry(r.permit,c.events,c.snapshot,c.now);
         assert.equal(result.status,'review');blocked(result);blocked(db.retry(r,'A1'));
       });
