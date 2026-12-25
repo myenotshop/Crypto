@@ -85,11 +85,18 @@ def check_audit():
         a=audit(db,"demo-01","fixture",2)
         db.close()
         return set(a["flags"])
-    assert run(events)=={"coverage_manual","review_missing"}
+    assert run(events)=={"coverage_manual","review_missing","protection_gap_unverified"}
     assert {"attempt_gap","attempt_count_mismatch"}<=run([r for r in events if r["attempt"]!=1])
     assert "no_decision" in run([r for r in events if r["id"]!="b"])
     assert "stop_qty" in run([r for r in events if r["id"]!="sl2"])
     assert "position_open" in run([r for r in events if r["id"]!="x2"])
     assert "order_remainder" in run([r for r in events if r["id"]!="cancel2"])
-    print("6 session checks passed")
+    assert "protection_unverified" in run([r for r in events if r["id"]!="sl1"])
+    assert "protection_unverified" in run([dict(r,price=98) if r["id"]=="sl2" else r for r in events])
+    assert "protection_gap_unverified" not in run([dict(r,at_ms=r["at_ms"]-10) if r.get("event")=="stop_seen" else r for r in events])
+    partial=events[:15]+[exe("part",2900,2,"fill_out",0.4,0.6,101),exe("last",3500,2,"fill_out",0.6,0,102)]+events[16:]
+    assert "protection_unverified" in run(partial)
+    partial.insert(16,exe("reset",2910,2,"stop_seen",0.6,0.6,99))
+    assert "protection_unverified" not in run(partial)
+    print("11 session checks passed")
 if __name__=="__main__": check_audit()
