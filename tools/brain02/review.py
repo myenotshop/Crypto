@@ -162,6 +162,22 @@ def attempt_view(a, rows):
                 remaining=None if lost or not facts else left, facts=facts, protection=stops, flags=sorted(set(flags)))
 
 
+def progress(rows):
+    """Единица учёта — одна монета в одном срезе. Старые решения видны без выдуманного времени начала."""
+    started, decided = {}, set()
+    for r in rows:
+        if r["kind"] in ("begin", "card"):
+            key = (r["snapshot"], r["symbol"])
+            if r["kind"] == "begin":
+                started.setdefault(key, r["at_ms"])
+            else:
+                decided.add(key)
+    pending = [dict(snapshot=s, symbol=n, at_ms=t) for (s, n), t in started.items()
+               if (s, n) not in decided]
+    return dict(total=len(decided) + len(pending), decided=len(decided), pending=pending,
+                without_begin=len(decided - started.keys()))
+
+
 def review(rows):
     flags, cards = [], [card_view(r, rows) for r in rows if r["kind"] == "card"]
     snaps = [r for r in rows if r["kind"] == "snapshot"]
@@ -181,7 +197,7 @@ def review(rows):
     for c in cards:
         flags += [dict(flag=f, where=c["id"]) for f in c["blocked"] + c["flags"]]
         flags += [dict(flag=f, where=a["id"]) for a in c["attempts"] for f in a["flags"]]
-    return dict(cards=cards, flags=flags, events=len(rows))
+    return dict(cards=cards, flags=flags, events=len(rows), progress=progress(rows))
 
 
 def clock_text(ms):
@@ -201,6 +217,11 @@ def explain(f):
 
 def show(res):
     out = []
+    if "progress" in res:
+        p = res["progress"]
+        out.append(f"Решение записано для {p['decided']} из {p['total']} карточек. Без отметки начала — {p['without_begin']}.")
+        for x in p["pending"]:
+            out.append(f"Начато без решения · {x['symbol']} · {clock_text(x['at_ms'])} · {x['snapshot']}")
     for c in res["cards"]:
         o = c["original"]
         name = {"idea": "ИДЕЯ", "pass": "ПРОПУСК", "unknown": "НЕ ЗНАЮ"}[o["action"]]
