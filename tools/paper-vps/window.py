@@ -61,16 +61,20 @@ def describe(s):
     if 'error' in s:
         return errors.get(s['error'],'Не подтверждено. '+s['error']+' '+s.get('step','')+'. Проверь статус.')
     x=s['latest']
-    fresh=x and 0<=s['now']-x['last'][1]<150000
-    ok=s['timer'] and s['enabled'] and fresh and s['result']=='success' and x['last'][2] not in ('partial','stale')
+    fresh=x and 0<=s['now']-x['last'][1]<150000 and 0<=x['last'][1]-x['last'][0]<60000
+    complete=x and 0<x['checked']==x['total']
+    ok=(s['timer'] and s['enabled'] and fresh and complete and s['result']=='success'
+        and x['last'][2] in ('plan','hold','skip'))
     msg=('Виртуальный режим работает 24/7' if ok else 'Таймер выключен' if not s['timer'] else 'Таймер включён. Свежий полный проход не подтверждён.')
     msg+='\nСборщик enot-flow '+('активен' if s['flow'] else 'не активен')
     if not x:
-        return msg+'\nПока нет записей.'
+        return msg+'\nНе удалось получить срез из журнала.'
+    if not complete:
+        msg+='\nНеполный охват корзины.'
     label={'plan':'план записан','hold':'наблюдение','skip':'пропуск','partial':'неполный проход','stale':'устарело'}
     msg+='\nПоследний срез по часам ноутбука '+datetime.fromtimestamp(x['last'][0]/1000).strftime('%d.%m %H:%M')
     msg+=' · '+label.get(x['last'][2],x['last'][2])+'\nПроверено пар '+str(x['checked'])+' из '+str(x['total'])
-    msg+=' · закрыто '+str(x['counts'].get('closed',0))+' · пробелов '+str(x['counts'].get('gap',0))
+    msg+=' · закрыто '+str(x['counts'].get('closed',0))+' · позиций без результата '+str(x['counts'].get('gap',0))
     if x['rows']:
         msg+='\n\nПоследние попытки · только симуляция'
     for t,symbol,d,state,entry,exit_price,net in x['rows']:
