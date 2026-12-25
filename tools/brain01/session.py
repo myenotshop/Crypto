@@ -17,6 +17,7 @@ def audit(db, session, mode, expected_attempts=None):
     events=defaultdict(list)
     attempts=defaultdict(list)
     end=set()
+    protection_windows=[]
     last=None
     for r in rows:
         k=r["kind"]
@@ -49,8 +50,11 @@ def audit(db, session, mode, expected_attempts=None):
         accounted=0
         inventory=0
         protected=None
+        pending=None
         for f in fills:
             typ=f["event"]
+            if pending and typ!="stop_seen":
+                flags.add("protection_not_next")
             if typ=="submitted" and f["qty"]!=ordered: flags.add("submitted_qty")
             if typ in ("fill_in","cancelled","rejected"):
                 if f["qty"] is None: flags.add("order_qty_unknown")
@@ -59,13 +63,23 @@ def audit(db, session, mode, expected_attempts=None):
             if typ=="stop_seen":
                 protected=f["qty"]
                 if protected!=inventory: flags.add("stop_qty")
+                if pending and protected==inventory and f["price"]==p["plan"]["stop"]:
+                    delay=f["at_ms"]-pending["at_ms"]
+                    protection_windows.append(dict(fill=pending["id"],observed_after_ms=delay))
+                    if delay>0: flags.add("protection_gap_unverified")
+                    pending=None
+                elif pending: flags.add("protection_unverified")
             if typ in ("fill_in","fill_out"):
                 if typ=="fill_out" and protected!=inventory: flags.add("stop_qty")
+                if pending: flags.add("protection_unverified")
                 inventory+=f["qty"]*(1 if typ=="fill_in" else -1)
+                pending=f if inventory>0 else None
+                protected=None
                 if f["fee"] is None: flags.add("fee_unknown")
                 if inventory<0 or abs(inventory-(f["remaining"] or 0))>1e-9 or f["remaining"] is None:
                     flags.add("position_mismatch")
             if typ=="fill_out" and inventory==0: protected=None
+        if pending: flags.add("protection_unverified")
         if abs(ordered-accounted)>1e-9: flags.add("order_remainder")
         if abs(inventory)>1e-9: flags.add("position_open")
         if not any(f["event"] in ("fill_in","cancelled","rejected") for f in fills):
@@ -74,7 +88,7 @@ def audit(db, session, mode, expected_attempts=None):
     if missing: flags.add("no_decision")
     if end-reviewed: flags.add("review_missing")
     return dict(session=session,mode=mode,scans=len(scans),decisions=dict(choices),
-                attempts=len(plans),missing=missing,pending_reviews=sorted(end-reviewed),flags=sorted(flags))
+                attempts=len(plans),protection_windows=protection_windows,missing=missing,pending_reviews=sorted(end-reviewed),flags=sorted(flags))
 
 if __name__=="__main__":
     if len(sys.argv) not in (4,5) or not Path(sys.argv[1]).is_file():
