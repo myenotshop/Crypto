@@ -35,6 +35,10 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 .eventGrid svg{width:100%;display:block;max-height:255px;margin:6px 0}
 .eventGrid p{margin:10px 0}
 @media(max-width:720px){.eventGrid{grid-template-columns:1fr;gap:14px}#logBox{padding:10px}#logBox button{font-size:13px}}
+#paper{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px 18px;margin:18px 0}
+#paperTotals{font-weight:600;margin:7px 0}#paper details{margin-bottom:0}
+.attempt{display:flex;gap:6px 18px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--border);margin-top:9px}
+.attempt div{flex:1;min-width:210px}.attempt small{display:block}
 </style></head><body><main>
 <header><button hidden id="back">← Штаб</button><div><strong>ЕНОТ</strong> &nbsp; / &nbsp; Binance Futures <small> · USDT · бессрочные</small></div><button id="run">Запустить радар</button></header>
 <div class="line"><h1>Радар объёма</h1><div id="clock">Киев · ожидание запуска</div></div>
@@ -49,6 +53,17 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <div id="msg" role="status">Нажми «Запустить радар». Данные запрашиваются напрямую у Binance без ключей.</div>
 <div class="blue" id="speed">Первый проход загружает историю. Затем ждём закрытые минуты из потока Binance.</div>
 <div class="sub" id="note"></div>
+<article id="paper">
+<div class="line"><strong>ВИРТУАЛЬНЫЕ СДЕЛКИ · М1</strong><button id="paperFile">Скачать журнал JSON</button></div>
+<div id="paperTotals"></div>
+<div id="paperStatus" class="blue"></div>
+<div id="paperWarn" class="wake" role="status"></div>
+<div id="paperRows"></div>
+<details><summary>Как Енот считает пробный вход</summary>
+<p>Запусти радар и оставь вкладку открытой. Одна виртуальная позиция. Среди проверенных подвижных альткоинов с направлением вверх или вниз и свежим спредом до 0,05% берём лидера по движению. Флет остаётся на радаре. Фильтры таблицы не меняют эксперимент.</p>
+<p>План пишется сразу. Вход по закрытию через две минуты от среза, выход ещё через три. Направление по движению последних 15 минут. Для каждой стороны условно вычитаем 0,05% комиссии и 0,02% потерь исполнения. Показаны проценты от суммы входа без плеча. Кешбэк и финансирование не учтены. Пропущенные закрытия восстанавливаются из окна 95 свечей, дальше отмечается пробел.</p>
+<p>Заявок нет. Модель не проверяет глубину на входе, не ставит стопы и не оценивает риск внутри минуты. Это замер движения цены. Хранение в этом браузере. Для сохранения копии скачай журнал. Время киевское.</p></details>
+</article>
 <details id="logBox"><summary><b id="logSource">История радара</b> <span id="eventCount">0</span> · монета и BTC</summary>
 <nav><select id="events" aria-label="Выбор наблюдения"></select><button id="newest">К последнему</button><button id="jsonLog">Скачать JSON</button><button id="readLog">Открыть JSON</button><button id="ownLog" hidden>К своей истории</button><input type="file" id="logFile" accept=".json,application/json" hidden></nav>
 <div class="wake" role="status" id="loadNote"></div>
@@ -185,6 +200,55 @@ const Radar=(()=>{
     return {mid:start+(end-start)/2,depth:Number.isFinite(price)?100*(end-price)/(end-start):null};
   }
   return {MIN,N,movement,series,analyze,quote,coins,corr,signal,impulse};
+})();
+
+// PAPER-01. Reference returns only. Separate immutable rule and journal from SCR-008.
+const Paper=(()=>{
+ const M=60000,fee=.0005,friction=.0002;
+ const valid=s=>typeof s==='string'&&/^[\p{L}0-9_]+USDT$/u.test(s)&&s!=='BTCUSDT';
+ const fresh=()=>({v:1,last:0,log:[]});
+ const open=x=>x&&(x.status==='planned'||x.status==='entered');
+ function plan({T,now,res,books},historical=false){
+  const pool=[];
+  for(const [symbol,a] of res){
+   if(!valid(symbol)||a?.T!==T)continue;
+   const f=Radar.movement(a);
+   if(!f?.moving||!['up','down'].includes(f.regime))continue;
+   const spread=historical?null:Radar.quote(books.get(symbol),now);
+   if(!historical&&(spread===null||spread>.05))continue;
+   pool.push({symbol,spread,side:f.regime==='up'?1:-1,score:f.score,band:f.band,drift:f.drift,q15:f.q15});
+  }
+  pool.sort((a,b)=>b.score-a.score||(a.symbol<b.symbol?-1:a.symbol>b.symbol?1:0));
+  const base={T,now,historical,checked:res.length,eligible:pool.length};
+  if(!pool.length)return {...base,status:'skip'};
+  return {...base,...pool[0],entryAt:T+2*M,exitAt:T+5*M,status:'planned'};
+ }
+ function settle(x,{T,res}){
+   if(T<x.entryAt)return x;
+   const a=res.find(([s])=>s===x.symbol)?.[1];
+   const close=t=>a?.T===T&&a.c.length===95?a.c[94-(T-t)/M]:null;
+   const good=p=>Number.isFinite(p)&&p>0;
+   const entry=x.entry??close(x.entryAt);
+   if(!good(entry))return T>=x.entryAt+95*M?{...x,status:'gap'}:x;
+   if(T<x.exitAt)return {...x,entry,status:'entered'};
+   const exit=close(x.exitAt);
+   if(!good(exit))return {...x,entry,status:T>=x.exitAt+95*M?'gap':'entered'};
+   const ratio=exit/entry, gross=100*x.side*(ratio-1);
+   const fees=100*fee*(1+ratio), slip=100*friction*(1+ratio);
+   return {...x,entry,exit,gross,fees,slip,net:gross-fees-slip,status:'closed'};
+ }
+ function step(state,snap,historical=false){
+   const {T,now}=snap;
+   if(!Number.isSafeInteger(T)||T%M||T<=state.last||!Number.isFinite(now)||now<T)return state;
+   const log=state.log.slice();
+   if(open(log.at(-1)))log[log.length-1]=settle(log.at(-1),snap);
+   if(!open(log.at(-1))){
+     if(now>=T+M)log.push({T,now,status:'stale'});
+     else log.push(plan(snap,historical));
+   }
+   return {v:1,last:T,log};
+ }
+ return {step,fresh,open,valid};
 })();
 
 'use strict';
@@ -584,6 +648,7 @@ async function scan(signal){
  signal.throwIfAborted();
  if(now()-T>90000)throw Error('Загрузка заняла слишком долго. Данные устарели.');
  snap={T,now:now(),local:Date.now(),res,btc,books,total,attempts,universe,streamed,sent,btcStream:fast.has('BTCUSDT')};
+ paperUI.record(snap);
  draw(true);
  snap.elapsed=now()-T;
  set('speed','До вывода · '+fmt(snap.elapsed/1000,1)+' с от закрытия М1 · поток '+streamed+' · запросы свечей '+sent+' · BTC '+(snap.btcStream?'из потока':'по запросу'));
@@ -739,6 +804,73 @@ const historyUI=(()=>{
      }catch{warning='Запись в браузер недоступна. Для сохранения скачай JSON.'}
    }
    if(!archive)render();
+ }};
+})();
+
+// Isolated from SCR-008 and manual plans. Never fetches or places orders.
+const paperUI=(()=>{
+ const key='enot-paper-v1', num=x=>Number.isFinite(x)&&x>0;
+ let state=Paper.fresh(),raw=null,warn='';
+ function check(x){
+   if(!Number.isSafeInteger(x.T)||x.T%60000||!Number.isFinite(x.now)||x.now<x.T)return false;
+   if(['skip','stale'].includes(x.status))return true;
+   if(!Paper.valid(x.symbol)||x.historical!==false||![1,-1].includes(x.side)||
+     x.entryAt!==x.T+120000||x.exitAt!==x.T+300000||!Number.isFinite(x.drift)||
+     !Number.isFinite(x.spread)||x.spread<0||x.spread>.05)return false;
+   if(x.status==='planned')return x.entry===undefined;
+   if(x.status==='gap')return true;
+   if(!num(x.entry))return false;
+   if(x.status==='entered')return true;
+   return x.status==='closed'&&num(x.exit)&&[x.gross,x.fees,x.slip,x.net].every(Number.isFinite);
+ }
+ try{
+   raw=localStorage.getItem(key);
+   if(raw!==null){
+     const db=JSON.parse(raw);
+     if(db.v!==1||!Array.isArray(db.log)||!Number.isSafeInteger(db.last)||
+        !db.log.every((x,i)=>check(x)&&x.T<=db.last&&(!i||x.T>db.log[i-1].T)&&
+          (!Paper.open(x)||i===db.log.length-1)))throw Error('damaged');
+     state=db;
+   }
+ }catch{warn='Не удалось прочесть журнал. Предыдущие данные не перезаписываются. Сохраняй JSON.'}
+ const stamp=t=>new Date(t).toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',timeZone:'Europe/Kyiv'})+' '+time(t);
+ const signed=x=>(x>0?'+':'')+fmt(x,3)+'%';
+ function render(){
+   const done=state.log.filter(x=>x.status==='closed');
+   const gaps=state.log.filter(x=>x.status==='gap').length;
+   const skipped=state.log.filter(x=>x.status==='skip'||x.status==='stale').length;
+   const avg=done.length?' · в среднем после расходов '+signed(done.reduce((s,x)=>s+x.net,0)/done.length):'';
+   set('paperTotals','Закрыто '+done.length+avg+' · пропусков '+skipped+' · пробелов '+gaps);
+   set('paperWarn',warn);
+   const x=state.log.at(-1);
+   set('paperStatus',!x?'Ожидание первого прохода · без ордеров':
+     x.status==='skip'?time(x.T)+' · нет пары с движением, направлением и свежим узким спредом':
+     x.status==='stale'?time(x.T)+' · сканирование дольше минуты, пропуск':
+     (x.status==='entered'?'Виртуальная позиция':'План')+' · '+x.symbol+' · ход 15 мин '+signed(x.drift)+
+      ' · спред '+fmt(x.spread,3)+'%'+(state.last>=x.exitAt?' · ждём недостающую свечу':''));
+   $('paperRows').innerHTML=state.log.filter(x=>x.symbol&&Paper.valid(x.symbol)).slice(-5).reverse().map(x=>{
+     const closed=x.status==='closed', px=v=>num(v)?' · '+price(v):'';
+     return '<div class="attempt"><div><b>'+x.symbol+' · '+(x.side===1?'Лонг':'Шорт')+'</b><small>Срез '+stamp(x.T)+'</small></div>'+
+       '<div>Вход '+time(x.entryAt)+px(x.entry)+'<small>Выход '+time(x.exitAt)+px(x.exit)+'</small></div>'+
+       (closed?'<div class="'+(x.net>=0?'yes':'no')+'"><b>Итог '+signed(x.net)+'</b><small>До затрат '+signed(x.gross)+' · расходы '+fmt(x.fees+x.slip,3)+'%</small></div>':
+       '<div class="wake">'+({planned:'План записан',entered:'Ждём выхода',gap:'Нет данных'})[x.status]+'</div>')+'</div>';
+   }).join('');
+ }
+ $('paperFile').onclick=()=>{
+   const url=URL.createObjectURL(new Blob([JSON.stringify(state)],{type:'application/json'}));
+   const link=document.createElement('a');link.href=url;link.download='enot-paper-'+Date.now()+'.json';link.click();
+   setTimeout(()=>URL.revokeObjectURL(url),5000);
+ };
+ render();
+ return {record(snap){
+   const next=Paper.step(state,snap);
+   if(next===state)return;
+   state=next;
+   if(!warn)try{
+     if(localStorage.getItem(key)!==raw)warn='Другая вкладка изменила журнал. Скачай JSON для сохранения этой сессии.';
+     else{const s=JSON.stringify(state);localStorage.setItem(key,s);raw=s;}
+   }catch{warn='Журнал в памяти вкладки. Скачай JSON до закрытия.'}
+   render();
  }};
 })();
 
