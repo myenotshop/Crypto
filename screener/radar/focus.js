@@ -100,7 +100,7 @@ const FocusM1=(()=>{
 if(typeof module!=='undefined')module.exports=FocusM1;
 
 // A separate public socket, selected explicitly from an already checked row.
-function installFocus(mode='shadow'){
+function installFocus(mode='shadow',observer=null){
  if(!['fixture','shadow','replay'].includes(mode))throw Error('Недопустимый режим');
  const source='binance-usdm-focus-m1';
  // Allocate on first selection. A reload or cloned tab must start a fresh identity.
@@ -113,8 +113,16 @@ function installFocus(mode='shadow'){
    closeOnly:'Пересечение на закрытии',partial:'Неполная минута',unknown:'Разрыв · исход неизвестен'};
  let current=null;
  const history=[];
+ // Opt-in local adapter only. A failed observer disables evidence for this selection.
+ function notify(a,kind,value){
+   if(!observer||a.observerFailed)return;
+   try{observer[kind](value)}catch{a.observerFailed=true}
+ }
  function record(a,event,tick){
-   history.push({...a.identity,seq:++sequence,symbol:a.symbol,interval:'1m',...event,tick});
+   const entry={...a.identity,seq:++sequence,symbol:a.symbol,interval:'1m',...event,tick};
+   history.push(entry);
+   // Never mutate the observed data later when a rendered-frame estimate arrives.
+   notify(a,'event',JSON.parse(JSON.stringify(entry)));
    if(history.length>500)history.shift();
    $('focusExport').disabled=false;
  }
@@ -159,6 +167,7 @@ function installFocus(mode='shadow'){
    let identity;
    try{identity=session()}catch{return set('focusText','Нет идентификатора вкладки. Выбери защищённый локальный контекст.')}
    const a=current={symbol,identity,model:FocusM1.model(symbol,base)};
+   notify(a,'select',{binding:{...identity,symbol,through:sequence},origin:performance.timeOrigin,mono:performance.now()});
    set('focusText',symbol+' · жду обновление М1');
    $('focusStop').disabled=false;
    const die=()=>{if(current===a){a.failed=true;stopFocus('Нет свежих данных · выбери пару заново')}};
@@ -206,5 +215,5 @@ function installFocus(mode='shadow'){
    const link=document.createElement('a');link.href=url;link.download='enot-m1-events.json';link.click();
    setTimeout(()=>URL.revokeObjectURL(url),5000);
  };
- return {select,stop:stopFocus,binding:()=>current?{...current.identity,symbol:current.symbol,through:sequence}:null};
+ return {select,stop:stopFocus,binding:()=>current&&!current.observerFailed?{...current.identity,symbol:current.symbol,through:sequence}:null};
 }
