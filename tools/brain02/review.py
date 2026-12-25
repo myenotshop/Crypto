@@ -20,6 +20,18 @@ TEXT = {
 }
 
 
+def visible_candidates(snapshot):
+    """Скрываем поздние значения только в выдаче. Журнал хранит исходные записи."""
+    def visible(x):
+        if x["available_ms"] is not None and x["available_ms"] > snapshot["at_ms"]:
+            return dict(source=x["source"], value=None, event_ms=None, available_ms=None, verified_ms=None)
+        if x["verified_ms"] is not None and x["verified_ms"] > snapshot["at_ms"]:
+            return dict(x, verified_ms=None)
+        return dict(x)
+    return [dict(c, inputs={k: visible(x) for k, x in c["inputs"].items()})
+            for c in snapshot["candidates"]]
+
+
 def card_view(card, rows):
     """Исходная мысль и отдельно всё, что появилось позже."""
     snap = next(r for r in rows if r["id"] == card["snapshot"])
@@ -34,11 +46,16 @@ def card_view(card, rows):
         else:
             # Возраст считаем от события у источника и на момент решения, а не среза.
             age = at - x["event_ms"]
-            state = "from_future" if x["available_ms"] > at else "stale" if limit and age > limit else "ok" if limit else "no_limit"
+            if x["available_ms"] > at:
+                state = "from_future"
+            elif x["available_ms"] > snap["at_ms"]:
+                state = "after_snapshot"
+            else:
+                state = "stale" if limit and age > limit else "ok" if limit else "no_limit"
             if x["verified_ms"] is None or x["verified_ms"] > at:
                 warn.append(name + "_completeness_unverified")
         seen[name] = dict(state=state, age_ms=age, limit_ms=limit, **(x or {}))
-        if state in ("missing", "stale", "from_future"):
+        if state in ("missing", "stale", "from_future", "after_snapshot"):
             (block if name == "price" or name in card["needs"] else warn).append(name + "_" + state)
 
     lv = {f: card[f]["level"] for f in ("trigger", "cancel", "target")}
@@ -175,6 +192,7 @@ def explain(f):
     if f in TEXT:
         return TEXT[f]
     for end, text in (("_missing", "нет данных"), ("_stale", "данные устарели"), ("_from_future", "данные из будущего"),
+                      ("_after_snapshot", "данные поступили после среза"),
                       ("_completeness_unverified", "полнота данных на тот момент не проверена")):
         if f.endswith(end):
             return f"{f[:-len(end)]}: {text}"
