@@ -119,6 +119,33 @@ class Test(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             p.report()
         self.assertEqual(json.loads(out.getvalue()[7:])['counts'],{'planned':1})
+    def test_hold_status(self):
+        import window
+        x=dict(last=[T,T+1,'hold'],checked=4,total=22,counts={},rows=[])
+        data=dict(latest=x,timer=True,enabled=True,result='success',now=T+12,flow=True)
+        for n in [0,4,18,21]:
+            x['checked']=n
+            self.assertNotIn('работает 24/7',window.describe(data))
+        x['checked']=22
+        self.assertIn('работает 24/7',window.describe(data))
+        x['last'][1]=T+60000
+        data['now']=T+62000
+        self.assertNotIn('работает 24/7',window.describe(data))
+    def test_filtered_journal(self):
+        lines=['ENOT24 {"total":22}']+['trace']*80
+        def fake(*argv,**kwargs):
+            if argv[0]=='journalctl':
+                self.assertIn('--grep=^ENOT24 ',argv)
+                selected=[l for l in lines if l.startswith('ENOT24 ')]
+                return NS(stdout=selected[-1],returncode=0)
+            return NS(stdout='exit-code',returncode=0)
+        with patch.object(r,'run',fake):
+            status=r.info()
+            self.assertEqual(status['latest']['total'],22)
+            self.assertEqual(status['result'],'exit-code')
+    def test_no_recent_line(self):
+        with patch.object(r,'run',return_value=NS(stdout='',returncode=1)):
+            self.assertIsNone(r.info()['latest'])
     def test_launcher(self):
         ns={'__name__':'test'}
         exec(build.build(),ns)
