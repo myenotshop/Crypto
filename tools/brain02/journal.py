@@ -197,7 +197,7 @@ class Journal:
                                 (self.clock(), str(e), json.dumps(row, ensure_ascii=False, default=str)))
             raise
 
-    def begin(self, snapshot, symbol):
+    def begin(self, snapshot, symbol, received_ms=None):
         """Вызывается под блокировкой HTTP-сервера. Одна отметка на пару срез + монета."""
         need(word(snapshot) and word(symbol), "Нужны срез и монета")
         snap = self._get(snapshot)
@@ -206,7 +206,7 @@ class Journal:
         old = self._get(key)
         if old is not None:
             return old["at_ms"]
-        now = self.clock()
+        now = self.clock() if received_ms is None else received_ms
         self.add(dict(kind="begin", session=snap["session"], mode=snap["mode"], at_ms=now,
                       id=key, snapshot=snapshot, symbol=symbol))
         return now
@@ -230,7 +230,7 @@ class Journal:
                 need(p["card"] == r["card"], "Попытка от другой карточки")
             if kind == "recheck":
                 snap = self._get(p["snapshot"])
-                need(any(c["symbol"] == p["symbol"] and r["input"] in c["inputs"] for c in snap["candidates"]), "Нет такого наблюдения")
+                need(r["input"] == "confirmation" and p.get("confirmation") or any(c["symbol"] == p["symbol"] and r["input"] in c["inputs"] for c in snap["candidates"]), "Нет такого наблюдения")
 
     def export(self, path):
         """Переносимый файл. Последний хеш храни отдельно: без него не видно обрезанного хвоста."""
