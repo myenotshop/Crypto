@@ -12,7 +12,7 @@ class Test(unittest.TestCase):
     def setUp(self):
         self.d=tempfile.TemporaryDirectory();self.addCleanup(self.d.cleanup)
         self.path=Path(self.d.name)/'clock.sqlite';self.now=100
-        self.l=Ledger(self.path,lambda:self.now);self.addCleanup(lambda:self.l.close())
+        self.l=Ledger(self.path,lambda:self.now,require_client_ack=False);self.addCleanup(lambda:self.l.close())
         self.sid=self.l.select(B,O,0)
     def observe(self,seq,mono,at,**kw):
         self.now=at
@@ -99,7 +99,7 @@ class Test(unittest.TestCase):
         with self.assertRaises(ValueError):self.decide(2,80,600)
     def test_restart_new_decision_unknown_old_decision_fixed(self):
         self.observe(1,20,200);before=self.decide(1,80,300)
-        self.l.close();self.l=Ledger(self.path,lambda:self.now)
+        self.l.close();self.l=Ledger(self.path,lambda:self.now,require_client_ack=False)
         self.assertEqual(self.decide(1,80,10),before)
         self.assertEqual(self.decide(1,90,20,'d2')['missing'][0]['reason'],'server_restart')
     def test_tab_stream_and_origin(self):
