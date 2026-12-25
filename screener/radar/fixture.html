@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Енот · Учебный стенд · синтетика</title>
+<style>
+:root{color-scheme:dark;font:15px/1.5 system-ui,sans-serif;color:#edf4fb;background:#0b1018}
+[hidden]{display:none!important}
+*{box-sizing:border-box}
+body{max-width:1080px;margin:auto}
+header,article{margin:16px;padding:16px;border:1px solid #395361;border-radius:12px;background:#111924}
+h1,h2,h3{margin:0 0 .5rem;line-height:1.25}
+h1{font-size:1.4rem;color:#ffc36c}
+h2,h3{font-size:1.1rem;margin-top:1rem;color:#62e1bc}
+small,.sub{color:#bbcadc}
+form{display:flex;flex-wrap:wrap;gap:.65rem;align-items:end;margin:1rem 0}
+label{display:grid;gap:4px;flex:1 1 12rem;min-width:0}
+fieldset{flex:1 1 100%;min-width:0;display:grid;gap:.6rem;border:1px solid #395361}
+button,input,select{font:inherit;border:1px solid #47667b;color:inherit;background:#172539;border-radius:7px;padding:.48rem .7rem;max-width:100%;min-width:0}
+button{cursor:pointer;margin:3px 0}
+button:hover:not(:disabled){border-color:#62e1bc}
+button:disabled{opacity:.55;cursor:default}
+#testSave{background:#62e1bc;color:#092124;font-weight:650}
+pre,#focusLog{white-space:pre-wrap;overflow-wrap:anywhere;max-height:22rem;overflow:auto}
+canvas{max-width:100%}
+</style>
+</head>
+<body>
+<header><h1>Учебный стенд · синтетика</h1>
+<div id="fixtureStatus" role="status">До полной загрузки управление закрыто. Если форма не появилась, проверь комплект файлов стенда.</div></header>
+<main id="fixtureRoot" hidden inert>
+<article id="focusBox" hidden>
+<h2>Активная пара · M1 · синтетика</h2>
+<button id="focusExport" disabled>Учебные события JSON</button>
+<button id="focusStop" disabled>Отключить пару</button>
+<div id="focusText"></div>
+<canvas hidden width="900" height="120" id="focusPlot" aria-label="Синтетические закрытия M1 и тестовая цена"></canvas>
+<div class="sub" id="focusSpeed"></div><div id="focusLog"></div>
+<small>Пересечения SMA9 и SMA50 · Киев. Последние 500 событий вкладки. Для рыночного обучения не используются.</small>
+</article>
+</main>
+<script src="/bridge_client.cjs"></script>
+<script src="/transport.cjs"></script>
+<script src="/outbox.cjs"></script>
+<script src="/bridge_form.js"></script>
+<script>
+'use strict';
+/* radar.js */
+/* focus.js */
+const $=id=>document.getElementById(id);
+const set=(id,value)=>$(id).textContent=value;
+const valid=s=>s==='STRKUSDT'||s==='SOLUSDT';
+const time=t=>new Date(t).toLocaleTimeString('ru-RU',{timeZone:'Europe/Kyiv',hour12:false});
+const fmt=(n,d=2)=>n.toFixed(d).replace('.',',');
+const price=n=>String(n).replace('.',',');
+let snap=null,running=false;
+const focusM1=typeof observer!=='undefined'&&observer&&typeof createOutbox==='function'&&
+  typeof fixtureFeed==='function'?installFocus('fixture',observer,fixtureFeed):null;
+</script>
+</body>
+</html>

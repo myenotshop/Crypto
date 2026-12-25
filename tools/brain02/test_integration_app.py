@@ -48,7 +48,10 @@ class Integration(unittest.TestCase):
     def test_actual_radar_served_fixture_csp(self):
         with urllib.request.urlopen(self.url) as r:
             self.assertIn("connect-src 'self'",r.headers['Content-Security-Policy'])
-            html=r.read().decode();self.assertIn("installFocus('fixture',observer)",html);self.assertIn('bridge_form.js',html)
+            self.assertIn("form-action 'none'",r.headers['Content-Security-Policy'])
+            html=r.read().decode();self.assertIn("installFocus('fixture',observer,fixtureFeed)",html);self.assertIn('bridge_form.js',html)
+            self.assertIn('<main id="fixtureRoot" hidden inert>',html)
+            self.assertIn('Учебный стенд · синтетика',html.split('<script')[0])
     def test_stopped_stream_and_unknown_selection_count(self):
         status,d=self.decide(through=2,streamStopped=True)
         self.assertEqual(status,200);self.assertEqual(d["flags"],["selection_unknown","stream_stopped"])
@@ -81,4 +84,6 @@ class Integration(unittest.TestCase):
         with urllib.request.urlopen(self.url+'/api/bridge/history?with_count=1') as r:
             d=json.load(r);self.assertEqual(d["total"],101);self.assertEqual(len(d["rows"]),100)
         with urllib.request.urlopen(self.url) as r:
-            html=r.read().decode();self.assertNotIn('href="https://digash.live/',html);self.assertIn('data-fixture-ticker=',html)
+            html=r.read().decode()
+            for marker in ('digash.live','data-fixture-ticker=', 'enot-radar-', 'enot-paper-', 'Запустить радар'):
+                self.assertNotIn(marker,html)

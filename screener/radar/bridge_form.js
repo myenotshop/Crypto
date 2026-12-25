@@ -1,8 +1,9 @@
 'use strict';
 // This script is served ONLY by integration_app. All market input is synthetic.
 let fixtureSocket;
-if(typeof window!=='undefined')globalThis.WebSocket=class{constructor(){fixtureSocket=this}send(){}close(){}};
-const observer=typeof window==='undefined'?null:createBridge(createTransport((...a)=>fetch(...a)),()=>({origin:performance.timeOrigin,mono:performance.now()}),()=>crypto.randomUUID());
+function fixtureFeed(){return fixtureSocket={send(){},close(){}}}
+const observer=typeof window==='undefined'||typeof createBridge!=='function'||typeof createTransport!=='function'?
+ null:createBridge(createTransport((...a)=>fetch(...a)),()=>({origin:performance.timeOrigin,mono:performance.now()}),()=>crypto.randomUUID());
 // Standalone card lifecycle: retry the exact frozen click; explicit new card clears it.
 function cardController(bridge,readBinding,onChange,outbox=null,lookup=null){
  let source=null,frozen=null,busy=false,saved=false,rejected=false;
@@ -181,6 +182,10 @@ function setupPaper(get){
 }
 
 if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=>{
+ if(!observer||typeof createOutbox!=='function'||typeof verifyReceipt!=='function'||
+    typeof focusM1==='undefined'||!focusM1||typeof Paper==='undefined'||typeof Radar==='undefined')return;
+ const root=document.getElementById('fixtureRoot');
+ if(!root)return;
  const panel=document.createElement('section');
  panel.style.cssText='border:1px solid #4e756e;padding:16px;margin:16px;border-radius:12px';
  panel.innerHTML='<h2>Локальная проверка · синтетика</h2><p>Выбери тестовую пару, сгенерируй события М1 и сохрани карточку. Реальных заявок и котировок нет.</p><button id="testA">STRKUSDT</button> <button id="testB">SOLUSDT</button> <button id="testTick">Тестовый тик</button><form id="testCard"><label>Действие <select name="action"><option value="pass">Пропуск</option><option value="idea">Идея</option><option value="unknown">Не знаю</option></select></label> <label>Стиль <select name="style"><option>scalp</option><option>intraday</option></select></label> <label>Причина <input name="reason" maxlength="1000" required></label> <fieldset id="testPlan" hidden><legend>План идеи · только журнал</legend><label>Сторона <select name="side"><option value="">—</option><option value="long">Long</option><option value="short">Short</option></select></label> <label>Условие входа <input name="trigger" maxlength="500"></label> <label>Отмена <input name="cancel" maxlength="500"></label> <label>Цель <input name="target" maxlength="500"></label> <label>Срок, мин <input name="minutes" type="number" min="1" max="1440" step="1" value="15"></label></fieldset><label>Что нужно проверить <input name="needs" maxlength="1000"></label> <span id="testPair" aria-live="polite">Пара не выбрана</span> <button type="submit" id="testSave">Сохранить</button> <button type="button" id="testFresh">Новая карточка</button> <button type="button" id="testCorrect" hidden>Исправить отклонённую</button></form><pre id="testResult" aria-live="polite"></pre><h3>Ожидают подтверждения</h3><div id="testPending"></div><h3>Сохранённые решения</h3><pre id="testHistory"></pre>';
@@ -188,7 +193,7 @@ if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=
  panel.innerHTML+='<h3>Бумажная проверка M1 · синтетика</h3><p>План, виртуальный вход и итог сохраняются отдельно от ручных карточек. Реальных сделок нет.</p>'+
    '<p><button type="button" id="readLong">Открыть сохранённый лонг</button> <button type="button" id="readShort">Открыть сохранённый шорт</button></p>'+
    '<button type="button" id="fixtureLong">Лонг · следующий шаг</button> <button type="button" id="fixtureShort">Шорт · следующий шаг</button><pre style="white-space:pre-wrap" aria-live="polite" id="fixturePaperReport"></pre>';
- document.body.prepend(panel);
+ root.prepend(panel);
  const get=id=>document.getElementById(id),form=get('testCard'),save=get('testSave'),fresh=get('testFresh'),correct=get('testCorrect');
  setupPaper(get);
  const loadAttempts=get('testAttemptsLoad'),report=get('testAttempts');
@@ -210,8 +215,6 @@ if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=
    }catch{if(version===revision)report.textContent='Снимок недоступен. Обнови его повторно.'}
    finally{loadAttempts.disabled=false}
  };
- // Only the actual focused chart and the local card are interactive in this fixture.
- for(const el of document.querySelectorAll('main > *'))if(el.id!=='focusBox'){el.hidden=true;el.style.display='none';el.inert=true}
  const plan=get('testPlan'),syncPlan=()=>{plan.hidden=form.elements.action.value!=='idea';for(const name of ['side','trigger','cancel','target','minutes'])form.elements[name].required=!plan.hidden};
  form.elements.action.onchange=syncPlan;syncPlan();
  let dirty=false;
@@ -291,6 +294,9 @@ if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=
    if(e.key===null||e.key?.startsWith('enot.fixture.pending.v1.'))invalidate();
    pending();
  });
+ document.getElementById('fixtureStatus').textContent='Локальные примеры. Связи с биржей нет.';
+ root.inert=false;
+ root.hidden=false;
 });
 
 if(typeof module!=='undefined')module.exports={cardController};

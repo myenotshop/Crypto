@@ -100,7 +100,7 @@ const FocusM1=(()=>{
 if(typeof module!=='undefined')module.exports=FocusM1;
 
 // A separate public socket, selected explicitly from an already checked row.
-function installFocus(mode='shadow',observer=null){
+function installFocus(mode='shadow',observer=null,makeSocket=()=>new WebSocket('wss://fstream.binance.com/market/ws')){
  if(!['fixture','shadow','replay'].includes(mode))throw Error('Недопустимый режим');
  const source='binance-usdm-focus-m1';
  // Allocate on first selection. A reload or cloned tab must start a fresh identity.
@@ -182,7 +182,7 @@ function installFocus(mode='shadow',observer=null){
      });
    arm();
    try{
-     const ws=a.ws=new WebSocket('wss://fstream.binance.com/market/ws');
+     const ws=a.ws=makeSocket();
      ws.onerror=ws.onclose=die;
      ws.onopen=()=>{
        if(current!==a)return;
@@ -214,8 +214,11 @@ function installFocus(mode='shadow',observer=null){
  }
  $('focusStop').onclick=()=>stopFocus();
  $('focusExport').onclick=()=>{
-   const url=URL.createObjectURL(new Blob([JSON.stringify({v:2,source,mode,tab,through:sequence,events:history})],{type:'application/json'}));
-   const link=document.createElement('a');link.href=url;link.download='enot-m1-events.json';link.click();
+   const payload={v:2,source,mode,tab,through:sequence,events:history};
+   if(mode==='fixture')Object.assign(payload,{synthetic:true,training_eligible:false});
+   const url=URL.createObjectURL(new Blob([JSON.stringify(payload)],{type:'application/json'}));
+   const link=document.createElement('a');link.href=url;
+   link.download=mode==='fixture'?'enot-fixture-m1-events.json':'enot-m1-events.json';link.click();
    setTimeout(()=>URL.revokeObjectURL(url),5000);
  };
  const activeBinding=()=>current&&!current.observerFailed?{...current.identity,symbol:current.symbol,through:sequence}:null;

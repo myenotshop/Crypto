@@ -27,7 +27,7 @@ function scenario(name,run){test(name,async t=>{
  function tab({lose=0,receipt,attempts,paperPost}={}){
    const el={},listeners={},events={};
    const get=k=>el[k]??={style:{},children:[],disabled:false,value:'',
-    replaceChildren(){this.children=[]},append(b){this.children.push(b)},
+    replaceChildren(){this.children=[]},append(b){this.children.push(b)},prepend(b){this.children.unshift(b)},
     addEventListener(n,fn){events[n]=fn}};
    const form=get('testCard'),reason=get('reason');
    form.elements=Object.fromEntries('action style reason needs side trigger cancel target minutes'.split(' ').map(n=>[n,get(n)]));

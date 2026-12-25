@@ -60,7 +60,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control","no-store")
         self.send_header("X-Content-Type-Options","nosniff")
         # Forbid external access even if an experimental HTML makes a network request.
-        self.send_header("Content-Security-Policy","default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'")
+        self.send_header("Content-Security-Policy","default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; form-action 'none'")
         self.end_headers()
         try:self.wfile.write(body)
         except (BrokenPipeError,ConnectionResetError):pass
@@ -90,16 +90,24 @@ class Handler(BaseHTTPRequestHandler):
             if not rows:return self.out(404,{"error":"Нет квитанции"})
             return self.out(200,rows[0])
         if self.path=="/":
-            html=(self.server.radar/"Enot-Radar.html").read_text()
-            needle="?installFocus():null"
-            need(html.count(needle)==1,"Неизвестная сборка")
-            html=html.replace(needle,"?installFocus('fixture',observer):null")
-            # Remove external anchor href in the source template (including future dynamic rows).
-            html=html.replace('href="https://digash.live/app/coins-view/BINANCE_FUTURES/', 'data-fixture-ticker="')
-            html=html.replace("<script>",'<script src="/bridge_client.cjs"></script><script src="/transport.cjs"></script><script src="/outbox.cjs"></script><script src="/bridge_form.js"></script><script>',1)
+            # Only the shared calculation and chart. Never mount the market page or its stores.
+            try:
+                html=(self.server.radar/"fixture.html").read_text(encoding="utf-8")
+                for name in ("radar.js","focus.js"):
+                    token="/* "+name+" */"
+                    source=(self.server.radar/name).read_text(encoding="utf-8")
+                    if html.count(token)!=1 or not source.strip() or "</script" in source.lower():
+                        raise ValueError(name)
+                    html=html.replace(token,source)
+            except (OSError,ValueError):
+                return self.out(503,"Учебный стенд · синтетика. Не удалось загрузить страницу.".encode(),"text/plain")
             return self.out(200,html.encode(),"text/html")
         if self.path in ("/bridge_client.cjs","/transport.cjs","/outbox.cjs","/bridge_form.js"):
-            return self.out(200,(self.server.radar/self.path[1:]).read_bytes(),"text/javascript")
+            try:
+                source=(self.server.radar/self.path[1:]).read_bytes()
+            except OSError:
+                return self.out(404,{"error":"Компонент стенда недоступен"})
+            return self.out(200,source,"text/javascript")
         if self.path in ("/api/bridge/history","/api/bridge/history?with_count=1"):
             with self.server.ledger.lock:
                 parsed,skipped=read_decisions(self.server.ledger.db)

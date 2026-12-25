@@ -7,7 +7,11 @@ test('generated radar row handler -> real loopback HTTP -> SQLite -> history wit
  const proc=spawn('python3',['-B',path.join(process.env.BRAIN_FIXTURE||path.join(__dirname,'../../tools/brain02'),'integration_app.py'),path.join(dir,'x.sqlite'),__dirname,'--port','0'],{stdio:['ignore','pipe','inherit']});
  t.after(()=>{proc.kill();fs.rmSync(dir,{recursive:true,force:true})});
  const url=await new Promise((ok,no)=>{proc.stdout.once('data',d=>ok(String(d).trim()));proc.once('error',no);proc.once('exit',code=>no(Error('exit '+code)))});
- const html=await(await fetch(url)).text();let now=1800000000300,ws;const T=1800000000000,S='STRKUSDT',el={},frames=[];
+ // Exercise the real row handler with a synthetic observer only inside this VM.
+ // The loopback page itself no longer contains any market rows.
+ const html=fs.readFileSync(path.join(__dirname,'Enot-Radar.html'),'utf8')
+   .replace('?installFocus():null',"?installFocus('fixture',observer):null");
+ let now=1800000000300,ws;const T=1800000000000,S='STRKUSDT',el={},frames=[];
  const transport=createTransport((u,o)=>fetch(url+u,o),{pause:1});
  const pending=[];const observer=createBridge((kind,payload)=>{const p=transport(kind,payload);pending.push(p);return p},()=>({origin:T,mono:now-T}),()=>crypto.randomUUID());
  class Clock extends Date{static now(){return now}}
