@@ -98,6 +98,13 @@ def cards(rows,snap):
         T=snap['at_ms']//M*M
         try:
             report=inspect(rows,packet,card['id'],T)
+            # A stored packet from the very same millisecond is not safe to include,
+            # but it must not look like an absence of ambiguity.
+            if any(r['_seq']<card['_seq'] and
+                   (r['at_ms']==card['at_ms'] or r['_recorded_ms']==card['at_ms'])
+                   for r in feeds(rows,snap)):
+                report['order_uncertain']=True
+                report['coverage']='partial'
         except ValueError as e:
             report=dict(card=card['id'],coverage='unknown',reason=str(e),timeline=[])
         out.append(dict(id=card['id'],action=card['action'],reason=card['reason'],at_ms=card['at_ms'],
