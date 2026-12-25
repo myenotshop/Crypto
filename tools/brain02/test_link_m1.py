@@ -18,12 +18,12 @@ def event(status='early', ms=500, price=112):
                           received=ms, frame=ms+32, frameMs=32))
 
 
-def sample():
+def sample(source=SOURCE):
     with tempfile.TemporaryDirectory() as folder:
         j = Journal(':memory:', lambda: T+60101)
         try:
             market = json.loads(json.dumps(fx.market('s', T)).replace('TEST-A', S))
-            market[1]['source'] = SOURCE
+            market[1]['source'] = source
             for row in market:
                 j.add(row)
             item = fx.card('s', S, T+60100, action='pass', **fx.EMPTY)
@@ -98,3 +98,79 @@ class Link(unittest.TestCase):
         b['tick']['origin']-=20000
         with self.assertRaises(ValueError):
             self.link(a,b)
+
+
+class BoundSession(unittest.TestCase):
+    def setUp(self):
+        from link_m1 import binding_source
+        self.b=dict(tab="aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", mode="fixture",source=SOURCE)
+        self.bind=dict(self.b,stream=1,through=0,symbol=S)
+        self.rows=sample(binding_source(self.bind,S,"fixture"))
+
+    def e(self, n, stream=1, ms=None, **updates):
+        a=dict(event(ms=ms or 400*n),**self.b,stream=stream,seq=n)
+        a.update(updates)
+        return a
+
+    def parse(self,*events,through=None,**extra):
+        end=through if through is not None else events[-1]["seq"] if events else 0
+        packet=dict(self.b,events=list(events),through=end,v=2)
+        packet.update(extra)
+        return inspect(self.rows,packet,ID,T)
+
+    def test_tab_restart_rejected(self):
+        new_tab="bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee"
+        with self.assertRaises(ValueError):
+            self.parse(self.e(1,tab=new_tab),tab=new_tab)
+        with self.assertRaises(ValueError):
+            self.parse(self.e(1),self.e(2,tab=new_tab))
+
+    def test_mode_and_source(self):
+        for other in (dict(mode="shadow"),dict(source="spot"),dict(mode="replay")):
+            with self.assertRaises(ValueError):
+                self.parse(self.e(1,**other),**other)
+        with self.assertRaises(ValueError):
+            self.parse(self.e(1),v=1)
+
+    def test_switch_and_revisit(self):
+        data=self.parse(self.e(1),self.e(2,2,symbol="SOLUSDT"),self.e(3,3))
+        self.assertTrue(data["bound_session"])
+        self.assertEqual(len(data["timeline"]),1)
+        with self.assertRaises(ValueError):
+            self.parse(self.e(1),self.e(2,symbol="SOLUSDT"))
+
+    def test_prefix_and_hole(self):
+        for data in (self.parse(self.e(2)),self.parse(self.e(1),self.e(3))):
+            self.assertTrue(data["sequence_gap"])
+            self.assertEqual(data["coverage"],"partial")
+
+    def test_conflicts_and_duplicates(self):
+        a=self.e(1)
+        self.assertEqual(self.parse(a),self.parse(a,a))
+        with self.assertRaises(ValueError):
+            self.parse(a,self.e(1,ms=600))
+        with self.assertRaises(ValueError):
+            self.parse(a,through=2)
+
+    def test_snapshot_cursor(self):
+        from link_m1 import binding_source
+        self.rows=sample(binding_source(dict(self.bind,through=3),S,"fixture"))
+        data=self.parse(self.e(2),self.e(3),self.e(4))
+        self.assertFalse(data["sequence_gap"])
+        self.assertEqual([r["received_ms"] for r in data["timeline"]],[T+1600])
+        with self.assertRaises(ValueError):
+            self.parse(self.e(2))
+
+    def test_clock_reset(self):
+        a=self.e(2)
+        a["tick"]["origin"]-=80
+        with self.assertRaises(ValueError):
+            self.parse(self.e(1),a)
+        with self.assertRaises(ValueError):
+            self.parse(self.e(1,ms=700),self.e(2,ms=600))
+
+    def test_execution_is_not_external_demand(self):
+        a=self.e(1)
+        a["tick"].update(own_buy=True,external_demand=True,qty=123)
+        self.assertIsNone(self.parse(a)["external_demand"])
+        self.assertEqual(self.parse(a),self.parse(self.e(1)))
