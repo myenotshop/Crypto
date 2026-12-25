@@ -13,7 +13,7 @@ from pathlib import Path
 
 import fixture as fx
 from journal import LIMITS, Journal, need
-from review import card_view, explain, review, show
+from review import visible_candidates, card_view, explain, review, show
 
 FUTURE = {"TEST-A": [100.2, 100.6, 101.0, 99.4, 102.0, 104.1], "TEST-B": [], "TEST-C": [50.4, 49.0]}
 
@@ -72,7 +72,7 @@ class Handler(BaseHTTPRequestHandler):
         rows = fx.market(s, j.clock())
         for r in rows:
             j.add(r)
-        return dict(id=rows[1]["id"], at_ms=rows[1]["at_ms"], limits=LIMITS, candidates=rows[1]["candidates"], rejected=rows[1]["rejected"])
+        return dict(id=rows[1]["id"], at_ms=rows[1]["at_ms"], limits=LIMITS, candidates=visible_candidates(rows[1]), rejected=rows[1]["rejected"])
 
     def card(self, q):
         j = self.server.journal
