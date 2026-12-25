@@ -17,6 +17,7 @@ LIMITS = {"scalp": {"price": 2000, "oi": 15000}, "intraday": {"price": 60000, "o
 MODES = ("fixture", "replay", "shadow")
 COMMON = "id session mode kind at_ms"
 FIELDS = {
+    "begin": "snapshot symbol",
     "roster": "source symbols",
     "snapshot": "roster source candidates rejected",
     "card": "snapshot symbol actor action style side trigger cancel target expires_ms reason needs limits versions",
@@ -28,7 +29,7 @@ FIELDS = {
     "recheck": "card input verdict evidence_ref",
     "reveal": "snapshot",
 }
-PARENT = {"snapshot": "roster", "card": "snapshot", "change": "card", "attempt": "card", "fact": "attempt",
+PARENT = {"begin": "snapshot", "snapshot": "roster", "card": "snapshot", "change": "card", "attempt": "card", "fact": "attempt",
           "protection": "attempt", "model": "card", "recheck": "card", "reveal": "snapshot"}
 FACTS = ("submitted", "fill_in", "fill_out", "cancelled", "rejected", "unconfirmed")
 
@@ -93,6 +94,8 @@ def check(r):
                          "Время проверки полноты")
         names = [c["symbol"] for c in r["candidates"]]
         need(len(set(names)) == len(names) and not set(names) & set(r["rejected"]), "Монета указана дважды")
+    elif k == "begin":
+        need(word(r["symbol"]), "Нужна монета")
     elif k == "card":
         need(word(r["actor"]) and word(r["reason"]) and r["action"] in ("idea", "pass", "unknown"), "Автор, причина, решение")
         need(r["style"] in LIMITS and r["side"] in ("long", "short", None), "Стиль или сторона")
@@ -165,6 +168,20 @@ class Journal:
                                 (self.clock(), str(e), json.dumps(row, ensure_ascii=False, default=str)))
             raise
 
+    def begin(self, snapshot, symbol):
+        """Вызывается под блокировкой HTTP-сервера. Одна отметка на пару срез + монета."""
+        need(word(snapshot) and word(symbol), "Нужны срез и монета")
+        snap = self._get(snapshot)
+        need(snap and snap["kind"] == "snapshot", "Нет среза")
+        key = "begin:" + json.dumps([snapshot, symbol], ensure_ascii=False)
+        old = self._get(key)
+        if old is not None:
+            return old["at_ms"]
+        now = self.clock()
+        self.add(dict(kind="begin", session=snap["session"], mode=snap["mode"], at_ms=now,
+                      id=key, snapshot=snapshot, symbol=symbol))
+        return now
+
     def _get(self, key):
         hit = self.db.execute("SELECT body FROM log WHERE id=?", (key,)).fetchone()
         return json.loads(hit[0]) if hit else None
@@ -178,7 +195,7 @@ class Journal:
             p = self._get(key) if word(key) else None
             need(p and p["kind"] == expected, f"Нет исходной записи {expected}")
             need((p["session"], p["mode"]) == (r["session"], r["mode"]) and p["at_ms"] <= r["at_ms"], "Чужой сеанс или время раньше исходного")
-            if kind == "card":
+            if kind in ("begin", "card"):
                 need(r["symbol"] in [c["symbol"] for c in p["candidates"]], "Монеты нет среди кандидатов среза")
             if kind == "change" and expected == "attempt":
                 need(p["card"] == r["card"], "Попытка от другой карточки")
