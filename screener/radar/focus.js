@@ -111,7 +111,7 @@ function installFocus(mode='shadow',observer=null){
  }
  const label={early:'Предварительно',confirmed:'Пересечение видно на закрытии',cancelled:'Отменено',
    closeOnly:'Пересечение на закрытии',partial:'Неполная минута',unknown:'Разрыв · исход неизвестен'};
- let current=null;
+ let current=null,stoppedBinding=null;
  const history=[];
  // Opt-in local adapter only. A failed observer disables evidence for this selection.
  function notify(a,kind,value){
@@ -140,6 +140,7 @@ function installFocus(mode='shadow',observer=null){
    if(a.lastE!==undefined||a.failed){
      for(const event of a.model.gap())record(a,event,{exchange:null,lastExchange:a.lastE??null,local:Date.now(),received:performance.now(),origin:performance.timeOrigin,reason});
    }
+   stoppedBinding=a.observerFailed?null:{...a.identity,symbol:a.symbol,through:sequence,streamStopped:true};
    $('focusStop').disabled=true;
    $('focusPlot').hidden=true;
    set('focusText',a.symbol+' · '+reason);list();
@@ -157,6 +158,8 @@ function installFocus(mode='shadow',observer=null){
  function select(symbol){
    if(!valid(symbol))return;
    stopFocus('Пара сменена');
+   // Never let a failed new selection inherit the previously stopped choice.
+   stoppedBinding=null;
    const base=snap?.res.find(([s])=>s===symbol)?.[1];
    $('focusBox').hidden=false;
    $('focusBox').scrollIntoView?.({block:'nearest'});
@@ -215,5 +218,6 @@ function installFocus(mode='shadow',observer=null){
    const link=document.createElement('a');link.href=url;link.download='enot-m1-events.json';link.click();
    setTimeout(()=>URL.revokeObjectURL(url),5000);
  };
- return {select,stop:stopFocus,binding:()=>current&&!current.observerFailed?{...current.identity,symbol:current.symbol,through:sequence}:null};
+ const activeBinding=()=>current&&!current.observerFailed?{...current.identity,symbol:current.symbol,through:sequence}:null;
+ return {select,stop:stopFocus,binding:activeBinding,decisionBinding:()=>current?activeBinding():stoppedBinding?{...stoppedBinding}:null};
 }
