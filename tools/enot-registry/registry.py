@@ -130,6 +130,7 @@ def check(con, reg, lo, hi):
     for kind in ("trades", "oi"):
         col, lim = TIME[kind], SILENCE[kind]
         real = " AND error IS NULL" if kind == "oi" else ""
+        previous = {}
         for v, a, b in periods(reg, lo, hi):
             seen = {k: (x, y) for k, x, y in con.execute(
                 f"SELECT k,min({col}),max({col}) FROM {kind} WHERE {col}>=? AND {col}<?{real} GROUP BY k", (a, b))}
@@ -146,11 +147,15 @@ def check(con, reg, lo, hi):
                 if b - seen[k][1] > lim:
                     problems.append([kind, k, v["v"], "оборвался раньше"])
                 if kind == "oi":
+                    if k in previous and seen[k][0] - previous[k] > lim:
+                        holes.append(["oi", k, previous[k], seen[k][0]])
                     for x, y in con.execute(
                             "SELECT p,received FROM (SELECT received,lag(received) OVER (ORDER BY received) p "
                             "FROM oi WHERE k=? AND received>=? AND received<? AND error IS NULL) "
                             "WHERE received-p>?", (k, a, b, lim)):
                         holes.append(["oi", k, x, y])
+            # Не связываем раздельные интервалы, если ряд был отключён.
+            previous = {k: seen[k][1] for k in v[kind] if k in seen}
     for k, n, x, y in con.execute("SELECT k,count(*),min(id),max(id) FROM trades WHERE t>=? AND t<? "
                                   "GROUP BY k ORDER BY k", (lo, hi)).fetchall():
         rows.append([k, n, x, y])
