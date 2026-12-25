@@ -65,7 +65,9 @@ $('edit').onsubmit=e=>{
  $('add').value='';persist();
  if(rejected)set('watchmsg','Пропущено '+rejected+' · проверь тикеры. BTC служит ориентиром.');
 };
+const focusM1=typeof installFocus==='function'?installFocus():null;
 function togglePin(e){
+ if(e.target.dataset.focus)return focusM1?.select(e.target.dataset.focus);
  const k=e.target.dataset.pin;
  if(!valid(k))return;
  if(pins.has(k))pins.delete(k);else pins.add(k);
@@ -126,7 +128,7 @@ function draw(capture=false){
    const extra=x.quiet?'BTC тихий':x.thin?'редкие тики':x.lag!=null&&Math.abs(x.lag)>=.45?'есть лаг':x.weak?'слабая связь':'';
    const ratio=(v,r)=>'<td>'+(r===null?'—':fmt(r,1)+'×')+'<small>'+turnover(v)+'</small></td>';
    const cc=(r,limit)=>'<td class="'+(r===null?'fade':Math.abs(r)<limit?'yes':'no')+'">'+fmt(r)+'</td>';
-   return '<tr><td><button class="icon" aria-label="Избранное '+x.symbol+'" data-pin="'+x.symbol+'">'+(pins.has(x.symbol)?'★':'☆')+'</button><a target="_blank" rel="noopener noreferrer" href="https://digash.live/app/coins-view/BINANCE_FUTURES/'+encodeURIComponent(x.symbol)+'">'+x.symbol.slice(0,-4)+' ↗</a></td>'+
+   return '<tr><td><button class="icon" aria-label="Избранное '+x.symbol+'" data-pin="'+x.symbol+'">'+(pins.has(x.symbol)?'★':'☆')+'</button><a target="_blank" rel="noopener noreferrer" href="https://digash.live/app/coins-view/BINANCE_FUTURES/'+encodeURIComponent(x.symbol)+'">'+x.symbol.slice(0,-4)+' ↗</a><button data-focus="'+x.symbol+'" aria-label="Поток М1 '+x.symbol+'">М1</button></td>'+
     '<td>'+fmt(x.band)+'% / '+fmt(x.recent)+'%<small>'+(x.moving?movement:'вне отбора')+'</small></td>'+
     '<td class="'+x.phase+'">'+waveLabel(x)+'<small>'+extra+'</small></td>'+ratio(x.q,x.r1)+ratio(x.q5,x.r5)+
     '<td>'+bars(x.history)+'</td><td class="'+(x.delta>0?'yes':x.delta<0?'no':'fade')+'">'+(x.delta>0?'+':'')+fmt(x.delta)+'%</td>'+
@@ -257,6 +259,7 @@ async function scan(signal){
  return Math.max(1000,T+R.MIN+1650-now());
 }
 function stop(reason){
+ focusM1?.stop();
  running=false;clearTimeout(timer);ctrl?.abort();feed.close();set('run','Запустить радар');$('run').classList.remove('stop');
  set('msg',reason);age();
 }
