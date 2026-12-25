@@ -25,7 +25,18 @@ class B(unittest.TestCase):
         for k in ("confirmation","price","value","inputs","observations","at_ms","now","candidates","limits","versions","id","session","mode","_recorded_ms"):
             code,r=s.post("card",s.idea(**{k:fake}))
             s.assertEqual((code,r["card"]["confirmation"]["value"],r["card"]["original"]["inputs"]["price"]["value"]),(200,101,100.0))
-        s.assertNotIn("777",json.dumps(s.cards()))
+        # A random UUID or timestamp may contain the digits 777.
+        def values(data):
+            if isinstance(data, dict):
+                for child in data.values():
+                    yield from values(child)
+            elif isinstance(data, list):
+                for child in data:
+                    yield from values(child)
+            else:
+                yield data
+        s.assertNotIn(777, values(s.cards()))
+        s.assertNotIn("777", values(s.cards()))
     def test_retry(s):                               # повтор POST после потерянного ответа
         p=iter((101,103));s.ui(lambda n,y,at:[Q(next(p),at-50,at-40,at-30)])
         b=s.idea(key="same-click");s.post("card",b);s.post("card",b)
