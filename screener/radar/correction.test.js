@@ -2,7 +2,7 @@
 // Real fixture endpoints and form callbacks, simulated DOM and shared storage.
 const {test}=require('node:test'), A=require('node:assert/strict');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),vm=require('node:vm');
-const crypto=require('node:crypto'),{spawn}=require('node:child_process');
+const crypto=require('node:crypto'),{spawn,execFileSync}=require('node:child_process');
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(ok){
  for(let i=0;i<150;i++){if(ok())return;await wait(20)}
@@ -108,7 +108,24 @@ scenario('read after a lost paper response does not advance state or create a se
  const state=await (await fetch(url+'/api/bridge/paper/fixture-long-v2')).json();
  A.match(state.checkpoint,/^1:/);A.equal(state.state.log[0].status,'planned');
 });
-scenario('a modified wait price hides the difference but keeps the original outcome in v1',async({tab,url})=>{
+// Simulate a database created before v1 became an archive. This is test-only:
+// the normal HTTP endpoint may no longer create a first v1 frame.
+function seedArchive(dir,packet){
+ const py=`
+import json,sys,sqlite3,paper_frames as pf
+p=json.load(sys.stdin)
+name=p["journal"]
+assert name in pf.ARCHIVE_JOURNALS and pf.replay(name,[p])["active"]
+db=sqlite3.connect(sys.argv[1])
+with db:
+    db.execute("INSERT INTO fixture_paper_frames VALUES(?,?,?)",(name,p["last"],pf.canonical(p)))
+    db.execute("INSERT INTO fixture_paper_heads VALUES(?,?,?,?)",(name,1,pf.chain(name,[p]),0))
+db.close()
+`;
+ execFileSync('python3',['-B','-c',py,path.join(dir,'ledger.sqlite')],{
+   cwd:path.resolve(__dirname,'../../tools/brain02'),input:JSON.stringify(packet)});
+}
+scenario('a modified wait price hides the difference but keeps the original outcome in v1',async({tab,url,dir})=>{
  const {el,paperFrame}=tab({paperPost:(u,o)=>{
    const packet=JSON.parse(o.body);
    if(packet.last===1800000000000+3*60000)packet.closes[0].close='1';
@@ -118,9 +135,8 @@ scenario('a modified wait price hides the difference but keeps the original outc
  await el.resumeLong.onclick();
  const initial=await read(1);
  A.equal(initial.state.log.length,0);
- const post=await fetch(url+'/api/bridge/paper',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify(paperFrame(initial,1))});
- A.equal(post.status,200);
+ seedArchive(dir,paperFrame(initial,1));
+ await el.legacyLong.onclick();
  for(let i=0;i<3;i++)await el.resumeLong.onclick();
  const output=el.fixturePaperReport.textContent;
  A.match(output,/1\.41316%/);A.match(output,/изменилась/);
@@ -274,4 +290,76 @@ scenario('wrong root and missing receipt never unlock the frozen card or claim s
  a.save();await until(()=>!a.el.testFresh.disabled);
  A.equal(reads,3);A.equal(sent.length,5);
  A.equal((await rows()).length,1);
+});
+
+for(const [side,name,id] of [[1,'Long','лонг'],[-1,'Short','шорт']]){
+ scenario('v1 is continuation only, lost reply and recovery isolated from v2: '+name,async({tab,url,dir,db})=>{
+   const prefix='fixture-'+name.toLowerCase()+'-v';
+   const read=async v=>(await fetch(url+'/api/bridge/paper/'+prefix+v)).json();
+   const submit=packet=>fetch(url+'/api/bridge/paper',{method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify(packet)});
+   const old=await read(1),plan=tab().paperFrame(old,side);
+   A.equal((await submit(plan)).status,409);
+   A.deepEqual(await read(1),old);
+   seedArchive(dir,plan);
+   const original=await read(1);
+   A.equal((await submit(plan)).status,200);A.deepEqual(await read(1),original);
+   let posts=0;
+   const lost=tab({paperPost:async(u,o)=>{
+     posts++;const r=await fetch(u,o);await r.text();throw Error('lost');
+   }}).el;
+   await lost['resume'+name].onclick();
+   const failure=lost.fixturePaperReport.textContent;
+   A.ok(failure.includes('Архив v1')&&failure.includes('Открыть '+id+' v1'));
+   const entered=await read(1);
+   A.match(entered.checkpoint,/^2:/);
+   const recovery='enot.fixture.recover.'+prefix+1;
+   A.ok(db.has(recovery));
+   const fresh=tab().el;
+   await fresh['read'+name].onclick();
+   A.match(fresh.fixturePaperReport.textContent,/v2.*сохранённых шагов нет.*архиве v1/);
+   await fresh['fixture'+name].onclick();
+   const v2=await read(2);A.match(v2.checkpoint,/^1:/);A.ok(db.has(recovery));
+   await fresh['resume'+name].onclick();
+   A.match(fresh.fixturePaperReport.textContent,/После сбоя/);A.ok(!db.has(recovery));
+   A.deepEqual(await read(1),entered);
+   for(let i=0;i<2;i++)await fresh['resume'+name].onclick();
+   const final=await read(1);
+   A.match(final.checkpoint,/^4:/);A.equal(final.active,null);
+   A.equal((await submit(plan)).status,200);
+   A.equal((await submit({...plan,last:final.state.last+60000,previous:final.state.last})).status,409);
+   A.deepEqual(await read(1),final);A.deepEqual(await read(2),v2);A.equal(posts,1);
+ });
+}
+scenario('sibling tabs cannot advance twice from one cursor and older output is invalidated',async({tab,url,db})=>{
+ const a=tab(),b=tab(),key='enot.fixture.checkpoint.fixture-long-v2';
+ const read=async()=>(await fetch(url+'/api/bridge/paper/fixture-long-v2')).json();
+ await Promise.all([a.el.fixtureLong.onclick(),b.el.fixtureLong.onclick()]);
+ A.match((await read()).checkpoint,/^1:/);
+ await Promise.all([a.el.fixtureLong.onclick(),b.el.fixtureLong.onclick()]);
+ A.match((await read()).checkpoint,/^2:/);
+ await b.el.fixtureLong.onclick();
+ A.match(db.get(key),/^3:/);a.storage({key});
+ A.match(a.el.fixturePaperReport.textContent,/v2.*другой вкладке/);
+ await a.el.fixtureLong.onclick();A.match(a.el.fixturePaperReport.textContent,/Срез \+3 мин/);
+ A.match((await read()).checkpoint,/^3:/);
+ await a.el.fixtureLong.onclick();A.match((await read()).checkpoint,/^4:/);
+ // No storage event delivered to b yet.
+ await b.el.fixtureLong.onclick();A.match(b.el.fixturePaperReport.textContent,/без перехода/);
+});
+scenario('after a lost v2 response the next advance only recovers the acknowledged step',async({tab,url})=>{
+ for(const committed of [false,true]){
+   const name=committed?'Long':'Short';
+   const broken=tab({paperPost:async(u,o)=>{
+     if(committed)await (await fetch(u,o)).text();throw Error('connection');
+   }}).el;
+   await broken['fixture'+name].onclick();
+   A.match(broken.fixturePaperReport.textContent,/v2.*Подтверждения нет.*v2/);
+   const next=tab().el;
+   await next['fixture'+name].onclick();
+   const read=async()=>(await fetch(url+'/api/bridge/paper/fixture-'+name.toLowerCase()+'-v2')).json();
+   A.equal((await read()).state.log.length,Number(committed));
+   await next['fixture'+name].onclick();
+   A.equal((await read()).state.log[0].status,committed?'entered':'planned');
+ }
 });

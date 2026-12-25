@@ -225,44 +225,92 @@ function setupFixtureCheck(get){
 function setupPaper(get){
  const output=get('fixturePaperReport'),buttons=['fixtureLong','fixtureShort','readLong','readShort',
    'legacyLong','legacyShort','resumeLong','resumeShort'].map(get);
- let busy=false;
+ // A storage event can arrive after a user click. Keep what this tab actually
+ // showed for each journal, even while a different version is on screen.
+ const displayed=new Map();
+ let busy=false,visible=null;
+ function changed(event){
+   if(!visible||busy||event.key!==null&&event.key!==visible.key)return;
+   try{if(localStorage.getItem(visible.key)===visible.tip)return}catch{}
+   output.textContent=visible.label+' · Данные изменились в другой вкладке. '+visible.hint;
+   visible=null;
+ }
  async function show(side,advance,version=2){
    if(busy)return;
-   busy=true;for(const b of buttons)b.disabled=true;
-   output.textContent='Сверяю сохранённый план…';
+   busy=true;visible=null;for(const b of buttons)b.disabled=true;
+   const direction=side===1?'лонг':'шорт',label=(version===1?'Архив v1':'Синтетика v2')+' · '+direction;
+   const hint=version===1?'Раскрой «Архив v1» и нажми «Открыть '+direction+' v1».':
+     'Нажми «Открыть сохранённый '+direction+' v2».';
+   const prefix=side===1?'fixture-long-v':'fixture-short-v',journal=prefix+version;
+   const keyFor=name=>'enot.fixture.checkpoint.'+name;
+   const key=keyFor(journal),pending='enot.fixture.recover.'+journal;
+   output.textContent=label+' · Сверяю сохранённый план…';
    try{
-     const journal=(side===1?'fixture-long-v':'fixture-short-v')+version;
-     const key='enot.fixture.checkpoint.'+journal;
-     const call=async(path,opts={})=>{
-       const seen=localStorage.getItem(key);
-       const headers={...opts.headers};
-       if(seen!==null)headers['X-Fixture-Checkpoint']=seen;
-       const r=await fetch('/api/bridge/paper'+path,{...opts,headers,signal:AbortSignal.timeout(7000)});
+     const call=async(name,packet=null)=>{
+       const witness=localStorage.getItem(keyFor(name)),headers={};
+       if(witness!==null)headers['X-Fixture-Checkpoint']=witness;
+       const opts={headers,signal:AbortSignal.timeout(7000)};
+       if(packet){
+         headers['Content-Type']='application/json';
+         opts.method='POST';opts.body=JSON.stringify(packet);
+       }
+       const r=await fetch('/api/bridge/paper'+(packet?'':'/'+name),opts);
        if(r.status===503)throw Error('busy');
        if(r.status===409)throw Error('conflict');
        if(!r.ok)throw Error();
        const x=await r.json();
-       if(x.mode!=='fixture_paper'||x.training_eligible!==false||x.journal!==journal)throw Error();
-       if(!/^\d+:[0-9a-f]{64}$/.test(x.checkpoint))throw Error();
-       await navigator.locks.request(key,()=>{
-         const current=localStorage.getItem(key);
-         if(current!==seen&&current!==x.checkpoint)throw Error('changed');
-         localStorage.setItem(key,x.checkpoint);
-         if(localStorage.getItem(key)!==x.checkpoint)throw Error('changed');
-       });
+       if(x.mode!=='fixture_paper'||x.training_eligible!==false||x.journal!==name||
+          !/^\d+:[0-9a-f]{64}$/.test(x.checkpoint))throw Error();
        return x;
      };
-     let stored=await call('/'+journal);
-     const packet=advance&&(version===2||stored.active)&&paperFrame(stored,side);
-     if(packet)stored=await call('',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(packet)});
+     // Capture the cursor at click time. Two pages clicking from the same
+     // checkpoint must not consume two consecutive minutes.
+     const clicked=localStorage.getItem(key);
+     let notice='';
+     const stored=await navigator.locks.request(key,async()=>{
+       const seen=localStorage.getItem(key);
+       let current=await call(journal);
+       const recovering=localStorage.getItem(pending)!==null;
+       if(recovering)notice='После сбоя журнал перечитан без дополнительного перехода.';
+       else if(clicked!==seen||seen!==null&&current.checkpoint!==seen||
+               displayed.has(key)&&displayed.get(key)!==current.checkpoint)
+         notice='Журнал обновлён. Показан последний сохранённый шаг без перехода.';
+       const packet=advance&&!notice&&(version===2||current.active)&&paperFrame(current,side);
+       if(packet){
+         localStorage.setItem(key,current.checkpoint);
+         localStorage.setItem(pending,current.checkpoint);
+         if(localStorage.getItem(pending)!==current.checkpoint||localStorage.getItem(key)!==current.checkpoint)throw Error();
+         try{current=await call(journal,packet)}
+         catch(e){
+           // A rejected packet was not committed. Unknown transport outcomes
+           // must be settled by reading this exact version before advancing.
+           if(e.message==='conflict')localStorage.removeItem(pending);
+           throw e;
+         }
+       }
+       localStorage.setItem(key,current.checkpoint);
+       if(localStorage.getItem(key)!==current.checkpoint)throw Error();
+       if(recovering||packet)localStorage.removeItem(pending);
+       return current;
+     });
+     displayed.set(key,stored.checkpoint);
+     visible={key,tip:stored.checkpoint,label,hint};
      if(!stored.state.log.length){
-       output.textContent=(side===1?'Лонг':'Шорт')+' · сохранённых шагов нет.';
+       let archive='';
+       if(version===2){
+         try{
+           const old=await call(prefix+1);
+           if(old.state.log.length)archive=' Есть отдельная запись в архиве v1. Нажми «Открыть '+direction+' v1».';
+         }catch{archive=' Архив v1 проверить не удалось.'}
+       }
+       output.textContent=label+' · сохранённых шагов нет.'+archive+(notice?' '+notice:'');
        return;
      }
      const x=stored.state.log[0],proof=stored.report.items.find(i=>i.verdict==='confirmed');
      const title=x.symbol+' · '+(x.side===1?'лонг':'шорт')+' · вход +2 мин · выход +5 мин';
      const lines=[title,version===1?'Архив v1 · целостность ряда неизвестна. В шорте менялся масштаб цены.':
        'Синтетика v2 · закрытия, обороты и котировки сверены с образцом.'];
+     if(notice)lines.unshift(notice);
      if(stored.legacy_frames)lines.push('До начала контроля сохранено срезов — '+stored.legacy_frames+
        '. Их исходная целостность неизвестна.');
      const pair=stored.comparisons.find(c=>c.ref===(proof?.ref??stored.active));
@@ -293,16 +341,17 @@ function setupPaper(get){
      }else throw Error();
      output.textContent=lines.join('\n');
    }catch(e){
-     output.textContent=e.message==='conflict'?'Срез или история не прошли проверку. Сверь журнал с копией.':
-       e.message==='busy'?'Журнал занят. Повтори шаг позже.':
-       'Подтверждения нет. Сначала открой сохранённый пример без перехода к следующему шагу.';
+     visible=null;
+     output.textContent=label+' · '+(e.message==='conflict'?'Срез или история не прошли проверку. ':
+       e.message==='busy'?'Журнал занят. Повтори чтение позже. ':'Подтверждения нет. ')+hint;
    }
-   finally{busy=false;for(const b of buttons)b.disabled=false}
+   finally{busy=false;for(const b of buttons)b.disabled=false;changed({key})}
  }
  buttons[0].onclick=()=>show(1,true);buttons[1].onclick=()=>show(-1,true);
  buttons[2].onclick=()=>show(1,false);buttons[3].onclick=()=>show(-1,false);
  buttons[4].onclick=()=>show(1,false,1);buttons[5].onclick=()=>show(-1,false,1);
  buttons[6].onclick=()=>show(1,true,1);buttons[7].onclick=()=>show(-1,true,1);
+ return changed;
 }
 
 if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=>{
@@ -320,8 +369,8 @@ if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=
    '<button type="button" id="fixtureCompare">Сверить с журналом</button><pre role="status" id="fixtureMatch"></pre>';
  panel.innerHTML+='<h3>Журнал попыток · синтетика</h3><button type="button" id="testAttemptsLoad">Обновить снимок</button><pre aria-live="polite" id="testAttempts" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:24rem;overflow:auto">Снимок ещё не запрошен</pre>';
  panel.innerHTML+='<h3>Бумажная проверка M1 · синтетика</h3><p>План, виртуальный вход и итог сохраняются отдельно от ручных карточек. Реальных сделок нет.</p>'+
-   '<p><button type="button" id="readLong">Открыть сохранённый лонг</button> <button type="button" id="readShort">Открыть сохранённый шорт</button></p>'+
-   '<button type="button" id="fixtureLong">Лонг · следующий шаг</button> <button type="button" id="fixtureShort">Шорт · следующий шаг</button>'+
+   '<p><button type="button" id="readLong">Открыть сохранённый лонг v2</button> <button type="button" id="readShort">Открыть сохранённый шорт v2</button></p>'+
+   '<button type="button" id="fixtureLong">Лонг v2 · следующий шаг</button> <button type="button" id="fixtureShort">Шорт v2 · следующий шаг</button>'+
    '<details><summary>Архив v1 · старый масштаб цен</summary><p>Только чтение и завершение ранее начатых примеров.</p>'+
    '<button type="button" id="legacyLong">Открыть лонг v1</button> <button type="button" id="legacyShort">Открыть шорт v1</button> '+
    '<button type="button" id="resumeLong">Продолжить лонг v1</button> <button type="button" id="resumeShort">Продолжить шорт v1</button></details>'+
@@ -331,7 +380,7 @@ if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=
  // Move the existing chart before the form without recreating its event handlers.
  form.before?.(get('focusBox'));
  const choices=setupFixtureCheck(get);
- setupPaper(get);
+ const paperChanged=setupPaper(get);
  const loadAttempts=get('testAttemptsLoad'),report=get('testAttempts');
  let revision=0,requested=false;
  function invalidate(){
@@ -432,6 +481,7 @@ if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=
  correct.onclick=()=>{try{if(c.correct())dirty=true}catch(e){get('testResult').textContent=e.message}};
  fresh.onclick=()=>{if(mayReplace()&&c.fresh()){form.reset();dirty=false;syncPlan()}};
  history();pending();addEventListener('storage',e=>{
+   paperChanged(e);
    if(e.key===null||e.key?.startsWith('enot.fixture.pending.v1.'))invalidate();
    pending();
  });

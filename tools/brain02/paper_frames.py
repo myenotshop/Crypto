@@ -6,6 +6,7 @@ from mono_gate import canonical
 from paper_m1_result import ID, M, check_close, check_plan, money, ms, need, num, reconcile
 
 WAIT = "wait_one_m1_v1"
+ARCHIVE_JOURNALS = {"fixture-long-v1": 1, "fixture-short-v1": -1}
 WINDOW_JOURNALS = {"fixture-long-v2": 1, "fixture-short-v2": -1}
 
 
@@ -256,6 +257,15 @@ def append(db, packet, witness=None):
         if previous is not None:
             need(canonical(previous) == raw, "conflicting_frame")
             return checked(journal,frames,tip,legacy)
+        # A pre-upgrade tab can still POST. Preserve exact retries above, but
+        # only accept new data that continues an already open archived plan.
+        if journal in ARCHIVE_JOURNALS:
+            need(frames, "archive_cannot_start")
+            prior = replay(journal, frames)
+            need(prior["active"] and prior["state"]["log"][-1]["side"] == ARCHIVE_JOURNALS[journal],
+                 "archive_not_active")
+            need(not any(row.get("status") == "planned" for row in packet["rows"]
+                         if isinstance(row, dict)), "archive_cannot_replan")
         frames.append(packet)
         tip = chain(journal,frames)
         result = checked(journal,frames,tip,legacy)
