@@ -470,9 +470,12 @@ def audit(path, now=None, previous=None):
         check_values(t, trades[t], err)
     done = replay(scans, trades, fills, err)
     if previous is not None:
-        old, _, old_schema, _ = load(previous)
+        old, old_doubt, old_schema, _ = load(previous)
         if old_schema:
             raise Unreadable("ранняя копия: схема отличается")
+        # A missing tail in the baseline can hide a lost trade in the new copy.
+        doubt.extend(("PREVIOUS_" + code, t, "предыдущая копия: " + reason)
+                     for code, t, reason in old_doubt)
         compare(old, data, err)
     times = sorted(scans)
     holes = [(b - a) // M - 1 for a, b in zip(times, times[1:]) if b - a > M]
