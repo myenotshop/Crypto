@@ -4,6 +4,7 @@ from pathlib import Path
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from mono_gate import Ledger,need,canonical
 from attempt_ledger import collect
+import paper_frames
 import sqlite3
 
 def validate_card(fields):
@@ -41,6 +42,14 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError,ConnectionResetError):pass
     def do_GET(self):
         if not self.local():return self.out(403,{"error":"Только локально"})
+        paper=re.fullmatch(r"/api/bridge/paper/([A-Za-z0-9._-]{1,64})",self.path)
+        if paper:
+            try:
+                with self.server.ledger.lock:
+                    report=paper_frames.snapshot(self.server.ledger.db,paper.group(1))
+            except (ValueError,KeyError,TypeError,RecursionError,sqlite3.Error):
+                return self.out(409,{"error":"Снимок M1 не прошёл проверку"})
+            return self.out(200,report)
         if self.path=="/api/bridge/attempts":
             try:
                 report=collect(self.server.fixture_path)
@@ -84,7 +93,13 @@ class Handler(BaseHTTPRequestHandler):
             p=json.loads(self.rfile.read(n));need(isinstance(p,dict),"Формат")
             ledger=self.server.ledger
             kind=self.path
-            if kind=="/api/bridge/select":
+            if kind=="/api/bridge/paper":
+                try:
+                    with ledger.lock:
+                        result=paper_frames.append(ledger.db,p)
+                except (ValueError,KeyError,TypeError,OverflowError,RecursionError,sqlite3.Error):
+                    return self.out(409,{"error":"Срез M1 не принят. Проверь исходный план и время."})
+            elif kind=="/api/bridge/select":
                 need(p["binding"]["mode"]=="fixture","Только тест")
                 result={"selection":ledger.select(p["binding"],p["origin"],p["mono"],p["localId"])}
             elif kind=="/api/bridge/observe":
@@ -126,6 +141,7 @@ def make(db,radar,port=0):
     server.radar=Path(radar);server.ledger=Ledger(db)
     server.fixture_path=Path(db).resolve()
     conn=server.ledger.db
+    paper_frames.install(conn)
     if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='rejected_decisions'").fetchone():
         # Preserve the pre-upgrade gap across restarts, even after the first new refusal.
         with conn:

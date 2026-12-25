@@ -64,13 +64,84 @@ function attemptText({summary:s,attempts}){
  }
  return lines.join('\n');
 }
+// Three deterministic fixture snapshots. Each next scan is computed only from
+// the committed response of the previous scan and the current synthetic bars.
+function paperFrame(snapshot,side){
+ const M=60000,start=1800000000000;
+ const {state,journal,active}=snapshot;
+ const n=state.last===0?0:state.last===start?2:state.last===start+2*M?5:null;
+ if(n===null)return null;
+ const T=start+n*M,now=T+2000;
+ const series=(direction,tail)=>{
+   const bars=Array.from({length:95},(_,i)=>{
+     const at=T-(94-i)*M,j=n-94+i;
+     const value=j<=0?(100+direction*.14*Math.max(0,15+j)).toFixed(2):(tail[j]||'100');
+     return [at-M,'0','0','0',value,'0',at-1,'30000'];
+   });
+   return {bars,data:Radar.series(bars,T)};
+ };
+ const market=series(side,side===1?{2:'100.37',5:'101.93'}:{2:'0.08516',5:'0.08575'});
+ const res=[['SOLUSDT',series(0,{}).data],['STRKUSDT',market.data]];
+ // The final scan has no eligible quote for a new plan, so Paper records a skip.
+ const books=new Map(n===5?[]:res.map(([s])=>[s,{bidPrice:99.99,askPrice:100.01,time:now-2}]));
+ const next=Paper.step(state,{T,now,res,books});
+ const rows=next.log.slice(state.log.length-(active?1:0));
+ const closes=[];
+ if(active){
+   const b=market.bars.at(-1);
+   closes.push({symbol:'STRKUSDT',open_time:b[0],close_time:b[6],close:b[4],received_at:now});
+ }
+ return {journal,previous:state.last,last:T,recorded_at:now+1,plan_sha256:active,rows,closes};
+}
+
+function setupPaper(get){
+ const output=get('fixturePaperReport'),buttons=[get('fixtureLong'),get('fixtureShort')];
+ let busy=false;
+ async function show(side){
+   if(busy)return;
+   busy=true;for(const b of buttons)b.disabled=true;
+   output.textContent='Сверяю сохранённый план…';
+   try{
+     const journal=side===1?'fixture-long-v1':'fixture-short-v1';
+     const call=async(path,opts={})=>{
+       const r=await fetch('/api/bridge/paper'+path,{...opts,signal:AbortSignal.timeout(4000)});
+       if(!r.ok)throw Error();
+       const x=await r.json();
+       if(x.mode!=='fixture_paper'||x.training_eligible!==false||x.journal!==journal)throw Error();
+       return x;
+     };
+     let stored=await call('/'+journal);
+     const packet=paperFrame(stored,side);
+     if(packet)stored=await call('',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(packet)});
+     const x=stored.state.log[0],proof=stored.report.items.find(i=>i.verdict==='confirmed');
+     const title=x.symbol+' · '+(x.side===1?'лонг':'шорт')+' · вход +2 мин · выход +5 мин';
+     const lines=[title];
+     if(x.status==='planned')lines.push('План сохранён до входа. Следующий шаг — виртуальный вход.');
+     else if(x.status==='entered')lines.push('Виртуальный вход по '+x.entry+'. Следующий шаг — сверка выхода.');
+     else if(proof&&x.status==='closed'){
+       const fmt=v=>v.toFixed(5)+'%';
+       const p=proof.pnl;
+       lines.push('Вход '+x.entry+' · выход '+x.exit,
+         'До расходов '+fmt(p.gross)+' · комиссии '+fmt(p.fees)+' · проскальзывание '+fmt(p.slip),
+         'После расходов '+fmt(p.net)+' · расчёт проверен',
+         'Новый план пропущен. Нет свежей котировки для следующего входа.');
+     }else throw Error();
+     output.textContent=lines.join('\n');
+   }catch{output.textContent='Подтверждения нет. Повтори шаг для сверки с журналом.'}
+   finally{busy=false;for(const b of buttons)b.disabled=false}
+ }
+ buttons[0].onclick=()=>show(1);buttons[1].onclick=()=>show(-1);
+}
+
 if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=>{
  const panel=document.createElement('section');
  panel.style.cssText='border:1px solid #4e756e;padding:16px;margin:16px;border-radius:12px';
  panel.innerHTML='<h2>Локальная проверка · синтетика</h2><p>Выбери тестовую пару, сгенерируй события М1 и сохрани карточку. Реальных заявок и котировок нет.</p><button id="testA">STRKUSDT</button> <button id="testB">SOLUSDT</button> <button id="testTick">Тестовый тик</button><form id="testCard"><label>Действие <select name="action"><option value="pass">Пропуск</option><option value="idea">Идея</option><option value="unknown">Не знаю</option></select></label> <label>Стиль <select name="style"><option>scalp</option><option>intraday</option></select></label> <label>Причина <input name="reason" maxlength="1000" required></label> <fieldset id="testPlan" hidden><legend>План идеи · только журнал</legend><label>Сторона <select name="side"><option value="">—</option><option value="long">Long</option><option value="short">Short</option></select></label> <label>Условие входа <input name="trigger" maxlength="500"></label> <label>Отмена <input name="cancel" maxlength="500"></label> <label>Цель <input name="target" maxlength="500"></label> <label>Срок, мин <input name="minutes" type="number" min="1" max="1440" step="1" value="15"></label></fieldset><label>Что нужно проверить <input name="needs" maxlength="1000"></label> <span id="testPair" aria-live="polite">Пара не выбрана</span> <button type="submit" id="testSave">Сохранить</button> <button type="button" id="testFresh">Новая карточка</button> <button type="button" id="testCorrect" hidden>Исправить отклонённую</button></form><pre id="testResult" aria-live="polite"></pre><h3>Ожидают подтверждения</h3><div id="testPending"></div><h3>Сохранённые решения</h3><pre id="testHistory"></pre>';
  panel.innerHTML+='<h3>Журнал попыток · синтетика</h3><button type="button" id="testAttemptsLoad">Обновить снимок</button><pre aria-live="polite" id="testAttempts" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:24rem;overflow:auto">Снимок ещё не запрошен</pre>';
+ panel.innerHTML+='<h3>Бумажная проверка M1 · синтетика</h3><p>Один клик продвигает выбранный пример на шаг. План, виртуальный вход и итог сохраняются отдельно от ручных карточек. Реальных сделок нет.</p><button type="button" id="fixtureLong">Лонг · следующий шаг</button> <button type="button" id="fixtureShort">Шорт · следующий шаг</button><pre style="white-space:pre-wrap" aria-live="polite" id="fixturePaperReport"></pre>';
  document.body.prepend(panel);
  const get=id=>document.getElementById(id),form=get('testCard'),save=get('testSave'),fresh=get('testFresh'),correct=get('testCorrect');
+ setupPaper(get);
  const loadAttempts=get('testAttemptsLoad'),report=get('testAttempts');
  loadAttempts.onclick=async()=>{
    if(loadAttempts.disabled)return;

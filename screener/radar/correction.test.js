@@ -17,6 +17,9 @@ function scenario(name,run){test(name,async t=>{
  A.match(url,/^http:\/\/127\.0\.0\.1:\d+$/);
  const sources=await Promise.all(['bridge_client.cjs','transport.cjs','outbox.cjs','bridge_form.js']
   .map(async f=>(await fetch(url+'/'+f)).text()));
+ const page=await (await fetch(url)).text();
+ const radar=fs.readFileSync(path.join(__dirname,'radar.js'),'utf8').trim();
+ A.ok(page.includes(radar));
  const db=new Map(),store={get length(){return db.size},key:i=>[...db.keys()][i]??null,
    getItem:k=>db.get(k)??null,setItem:(k,v)=>db.set(k,v),removeItem:k=>db.delete(k)};
  let queue=Promise.resolve(),sent=[];
@@ -50,6 +53,7 @@ function scenario(name,run){test(name,async t=>{
    });
    ctx.window=ctx;
    for(const s of sources)vm.runInContext(s,ctx);
+   vm.runInContext(radar,ctx);
    listeners.DOMContentLoaded();
    return {el,reason,write(s){reason.value=s;events.input()},prompts:()=>confirmations,
     save(){form.onsubmit({preventDefault(){}})},edit(){return el.testPending.children[0].onclick()}};
@@ -57,6 +61,23 @@ function scenario(name,run){test(name,async t=>{
  const rows=async()=>await (await fetch(url+'/api/bridge/history')).json();
  await run({tab,db,sent,rows,url,dir});
 })}
+scenario('paper M1 buttons resume independent long and short with no manual decisions',async({tab,url,rows})=>{
+ const inspect=name=>fetch(url+'/api/bridge/paper/fixture-'+name+'-v1').then(r=>r.json());
+ for(const [key,name,net] of [['fixtureLong','long',/1\.41316%/],['fixtureShort','short',/-0\.83330%/]]){
+   const click=async()=>{const {el}=tab();await el[key].onclick();return el.fixturePaperReport.textContent};
+   A.match(await click(),/План сохранён/);
+   const initial=await inspect(name);
+   A.ok(initial.active);A.equal(initial.state.log[0].status,'planned');
+   A.match(await click(),/Виртуальный вход/);
+   const done=await click();A.match(done,net);A.match(done,/Новый план пропущен/);
+   A.equal(await click(),done);
+   const final=await inspect(name);
+   A.equal(final.training_eligible,false);A.equal(final.active,null);
+   A.deepEqual(final.report.counts,{confirmed:1,no_trade:1,error:0,unprovable:0});
+   A.equal(final.report.items.find(x=>x.verdict==='confirmed').ref,initial.active);
+ }
+ A.deepEqual(await rows(),[]);
+});
 scenario('rejected card: reload, dirty form, concurrent corrections, one stored decision',async({tab,db,sent,url})=>{
  const a=tab();a.el.testA.onclick();a.write('  ');a.save();
  await until(()=>a.el.testCorrect.hidden===false);
