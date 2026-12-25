@@ -106,6 +106,21 @@ const historyUI=(()=>{
 
 // Isolated from SCR-008 and manual plans. Never fetches or places orders.
 // Browser PAPER-01 only. SQLite fixtures have their own frame and receipt checks.
+// scan() visits each contract at most once. A stream hit needs no REST call.
+function decisionCoverage({total,attempts,streamed,errors,res,books,now}){
+ const quoted=res.filter(([s])=>Radar.quote(books.get(s),now)!==null).length;
+ return {total,attempts,streamed,errors,usable:res.length,quoted};
+}
+function coverageText(c){
+ if(!c)return 'охват неизвестен';
+ const {total,attempts,errors,usable,quoted}=c;
+ const parts=[(quoted===total?'Полный':'Неполный')+' охват · M1 '+usable+' из '+total];
+ if(attempts<total)parts.push('вне прохода '+(total-attempts));
+ if(errors)parts.push('ошибок загрузки '+errors);
+ if(attempts-errors>usable)parts.push('непригодных рядов '+(attempts-errors-usable));
+ if(quoted<usable)parts.push('без свежей котировки '+(usable-quoted));
+ return parts.join(' · ');
+}
 function validPaperHistory(db,clock){
  const M=60000,limit=clock+90000;
  const count=x=>Number.isSafeInteger(x)&&x>=0;
@@ -124,6 +139,15 @@ function validPaperHistory(db,clock){
    if(!x||!minute(x.T)||x.T===0||x.T>db.last||!Number.isFinite(x.now)||
       x.now<x.T||x.now>limit||next&&end<=x.T)return false;
    const keys=['T','now','status'];
+   if(Object.hasOwn(x,'coverage')){
+     const c=x.coverage;
+     if(!c||!exact(c,['total','attempts','streamed','errors','usable','quoted'])||
+        !Object.values(c).every(count)||!c.total||c.attempts>c.total||
+        c.usable>c.attempts-c.errors||c.streamed>c.usable||c.quoted>c.usable)return false;
+     if(x.status!=='stale'&&(c.usable!==x.checked||c.quoted<x.eligible||
+        c.quoted>x.checked-(x.quoteConflicts??0)||x.seriesConflicts))return false;
+     keys.push('coverage');
+   }
    if(x.status==='stale'){
      if(!exact(x,keys)||x.now<x.T+M||(!next&&db.last!==x.T))return false;
      continue;
@@ -206,14 +230,19 @@ const paperUI=(()=>{
      ' · при выборе исключены пары с конфликтами или ошибками рядов — '+x.seriesConflicts+
      ', с конфликтами котировок — '+x.quoteConflicts:'';
    const waiting=state.disputed?' · конфликт свечей, ждём однозначных данных':'';
+   const skip=x?.coverage?.attempts===0?'ни одна пара не попала в проход':
+     x?.checked===0?'нет пригодных рядов M1':
+     x?.coverage?.quoted===0?'нет свежих котировок':
+     'среди проверенных пар с доступными данными нет подходящей';
    set('paperStatus',(!x?'Ожидание первого прохода · без ордеров':
-     x.status==='skip'?time(x.T)+' · нет пары с движением, направлением и свежим узким спредом':
+     x.status==='skip'?time(x.T)+' · '+skip:
      x.status==='stale'?time(x.T)+' · сканирование дольше минуты, пропуск':
      (x.status==='entered'?'Виртуальная позиция':'План')+' · '+x.symbol+' · ход 15 мин '+signed(x.drift)+
-      ' · спред '+fmt(x.spread,3)+'%'+(state.last>=x.exitAt?' · ждём недостающую свечу':''))+issues+waiting);
+      ' · спред '+fmt(x.spread,3)+'%'+(state.last>=x.exitAt?' · ждём недостающую свечу':''))+issues+waiting+
+      (x?' · '+coverageText(x.coverage):''));
    $('paperRows').innerHTML=state.log.filter(x=>x.symbol&&Paper.valid(x.symbol)).slice(-5).reverse().map(x=>{
      const closed=x.status==='closed', px=v=>num(v)?' · '+price(v):'';
-     return '<div class="attempt"><div><b>'+x.symbol+' · '+(x.side===1?'Лонг':'Шорт')+'</b><small>Срез '+stamp(x.T)+'</small></div>'+
+     return '<div class="attempt"><div><b>'+x.symbol+' · '+(x.side===1?'Лонг':'Шорт')+'</b><small>Срез '+stamp(x.T)+' · '+coverageText(x.coverage)+'</small></div>'+
        '<div>Вход '+time(x.entryAt)+px(x.entry)+'<small>Выход '+time(x.exitAt)+px(x.exit)+'</small></div>'+
        (closed?'<div class="'+(x.net>=0?'yes':'no')+'"><b>Итог '+signed(x.net)+'</b><small>До затрат '+signed(x.gross)+' · расходы '+fmt(x.fees+x.slip,3)+'%</small></div>':
        '<div class="wake">'+({planned:'План записан',entered:'Ждём выхода',gap:'Нет данных'})[x.status]+'</div>')+'</div>';
@@ -234,6 +263,9 @@ const paperUI=(()=>{
  return {record(snap){
    const next=Paper.step(state,snap);
    if(next===state)return;
+   // Only a new decision owns this scan. Never replace plan evidence at entry or exit.
+   const decision=next.log.at(-1);
+   if(decision?.T===snap.T&&snap.total!==undefined)decision.coverage=decisionCoverage(snap);
    state={...next,costRule:Paper.costRule};
    if(!warn)try{
      if(localStorage.getItem(key)!==raw)warn='Другая вкладка изменила журнал. Скачай JSON для сохранения этой сессии.';

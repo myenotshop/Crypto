@@ -135,7 +135,9 @@ function draw(capture=false){
     cc(x.fast,p.f)+cc(x.hour,p.h)+cc(x.lag,.45)+'<td class="'+(x.ok?'':'fade')+'">'+(x.spread===null?'—':fmt(x.spread,3)+'%')+'</td></tr>';
  }).join('');
  $('empty').hidden=!!list.length;
- set('empty',!data.length?'Нет пригодных минутных рядов. Проверь доступ к Binance.':'Совпадений нет. Для проверки остальных монет выбери «Все проверенные» и сними фильтры.');
+ set('empty',!attempts?'Ни одна пара не попала в проход.':
+   !data.length?'Нет пригодных минутных рядов. Ошибок загрузки — '+snap.errors+'.':
+   'Среди проверенных совпадений нет. Для просмотра остальных выбери «Все проверенные» и сними фильтры.');
  $('save').disabled=!data.length;
  set('count','Показано '+list.length+' · срез по закрытию в '+time(T)+' Киев · спред мог измениться · для сканирования оставь вкладку видимой.');
  age();
@@ -250,7 +252,7 @@ async function scan(signal){
  const books=R.bookIndex(quotes);
  signal.throwIfAborted();
  if(now()-T>90000)throw Error('Загрузка заняла слишком долго. Данные устарели.');
- snap={T,now:now(),local:Date.now(),res,btc,books,total,attempts,universe,streamed,sent,btcStream:fast.has('BTCUSDT')};
+ snap={T,now:now(),local:Date.now(),res,btc,books,total,attempts,errors,universe,streamed,sent,btcStream:fast.has('BTCUSDT')};
  paperUI.record(snap);
  draw(true);
  snap.elapsed=now()-T;
