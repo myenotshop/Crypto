@@ -350,3 +350,40 @@ test('full scan, mixed stream and REST, then disconnection and a full reload',as
  await scan();assert.deepEqual(requests.splice(0),['BTCUSDT','ETHUSDT','SOLUSDT']);
  run("stop('stop')");assert.equal(ws.readyState,3);
 });
+
+const motion=(prices,vol=45000)=>R.movement({c:Array(95-prices.length).fill(100).concat(prices),v:Array(95).fill(vol)});
+const trend=sign=>Array.from({length:16},(_,i)=>100+sign*.14*i);
+test('moving both ways at equal activity',()=>{
+  for(const [sign,regime] of [[1,'up'],[-1,'down']]){
+    const x=motion(trend(sign)); assert.ok(x.moving); assert.equal(x.regime,regime);
+  }
+});
+test('high turnover without movement and a single jump do not qualify',()=>{
+  assert.equal(motion(Array(16).fill(100),1e8).moving,false);
+  assert.equal(motion([100,105,100],1e8).moving,false);
+  assert.equal(motion(trend(1),1000).reason,'low_cash');
+});
+test('churning range with no net move qualifies, dead range does not',()=>{
+ const c=[100,101,102,101,100,101,102,101,100,101,102,101,100,101,102,100];
+ assert.ok(motion(c).moving);assert.equal(motion(c).regime,'swing');
+ assert.equal(motion(c.map(x=>100+(x-100)*.05)).moving,false);
+});
+test('old pump and prolonged pause are excluded',()=>{
+ assert.equal(motion([...trend(1),...Array(6).fill(102)]).moving,false);
+});
+test('recent acceleration has a separate lane below the hourly floor',()=>{
+ const c=Array(90).fill(100).concat([100.20,100.4,100.6,100.8,101]);
+ const v=Array(90).fill(20000).concat(Array(5).fill(60000));
+ assert.equal(R.movement({c,v}).moving,true);
+ assert.equal(R.movement({c,v:Array(95).fill(60000)}).moving,false);
+});
+test('refuse damaged and incomplete input',()=>{
+ const a={c:Array(95).fill(100),v:Array(95).fill(30000)};
+ assert.equal(R.movement({...a,c:a.c.slice(1)}),null);a.v[70]=NaN;
+ assert.equal(R.movement(a),null);
+});
+test('motion screen does not display a stagnant volume spike',async()=>{
+ const env=simulate(),d=env.elements;await env.run();
+ d.mode.value='moving';d.mode.oninput();assert.equal(d.rows.innerHTML,'');
+ d.mode.value='all';d.mode.oninput();assert.match(d.rows.innerHTML,/ETHUSDT/);
+});
