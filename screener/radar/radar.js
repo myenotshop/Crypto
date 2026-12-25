@@ -111,7 +111,12 @@ const Radar=(()=>{
 
 // PAPER-01. Reference returns only. Separate immutable rule and journal from SCR-008.
 const Paper=(()=>{
- const M=60000,fee=.0005,friction=.0002;
+ const M=60000,costRule='paper01-5bp-2bp-v1';
+ function account(side,entry,exit){
+   const ratio=exit/entry,gross=100*side*(ratio-1);
+   const fees=100*.0005*(1+ratio),slip=100*.0002*(1+ratio);
+   return {gross,fees,slip,net:gross-fees-slip};
+ }
  const valid=s=>typeof s==='string'&&/^[\p{L}0-9_]+USDT$/u.test(s)&&s!=='BTCUSDT';
  const fresh=()=>({v:1,last:0,log:[]});
  const open=x=>x&&(x.status==='planned'||x.status==='entered');
@@ -159,9 +164,7 @@ const Paper=(()=>{
    if(T<x.exitAt)return {...x,entry,status:'entered'};
    const exit=close(x.exitAt);
    if(!good(exit))return {...x,entry,status:T>=x.exitAt+95*M?'gap':'entered'};
-   const ratio=exit/entry, gross=100*x.side*(ratio-1);
-   const fees=100*fee*(1+ratio), slip=100*friction*(1+ratio);
-   return {...x,entry,exit,gross,fees,slip,net:gross-fees-slip,status:'closed'};
+   return {...x,entry,exit,...account(x.side,entry,exit),status:'closed'};
  }
  function step(state,snap,historical=false){
    const {T,now}=snap;
@@ -176,5 +179,5 @@ const Paper=(()=>{
    if(open(last)&&last.T<T&&current.conflicts.has(last.symbol))next.disputed=true;
    return next;
  }
- return {step,fresh,open,valid};
+ return {step,fresh,open,valid,costRule,account};
 })();
