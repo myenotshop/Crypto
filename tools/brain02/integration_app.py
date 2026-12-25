@@ -28,9 +28,9 @@ class Handler(BaseHTTPRequestHandler):
             needle="?installFocus():null"
             need(html.count(needle)==1,"Неизвестная сборка")
             html=html.replace(needle,"?installFocus('fixture',observer):null")
-            html=html.replace("<script>",'<script src="/bridge_client.cjs"></script><script src="/transport.cjs"></script><script src="/bridge_form.js"></script><script>',1)
+            html=html.replace("<script>",'<script src="/bridge_client.cjs"></script><script src="/transport.cjs"></script><script src="/outbox.cjs"></script><script src="/bridge_form.js"></script><script>',1)
             return self.out(200,html.encode(),"text/html")
-        if self.path in ("/bridge_client.cjs","/transport.cjs","/bridge_form.js"):
+        if self.path in ("/bridge_client.cjs","/transport.cjs","/outbox.cjs","/bridge_form.js"):
             return self.out(200,(self.server.radar/self.path[1:]).read_bytes(),"text/javascript")
         if self.path=="/api/bridge/history":
             with self.server.ledger.lock:
