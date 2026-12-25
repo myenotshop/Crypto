@@ -30,6 +30,8 @@ canvas{width:100%;max-width:900px;height:120px}
 #focusLog{max-height:8rem}
 #fixtureRange{color:#ffc36c;overflow-wrap:anywhere}
 #fixtureChoice{width:100%}
+#fixtureSelected{overflow-wrap:anywhere;max-height:7rem;overflow:auto;margin:.5rem 0}
+a{color:#62e1bc}
 @media(max-width:480px){#focusBox{font-size:14px}#focusBox button{padding:.45rem}}
 </style>
 </head>
@@ -41,6 +43,7 @@ canvas{width:100%;max-width:900px;height:120px}
 <h2>Активная пара · M1 · синтетика</h2>
 <button id="focusExport" disabled>Учебные события JSON</button>
 <button id="focusStop" disabled>Отключить пару</button>
+<a href="#fixtureCheck">К сверке файла</a>
 <div id="fixtureRange" role="status"></div>
 <div id="focusText"></div>
 <canvas hidden width="900" height="120" id="focusPlot" aria-label="Синтетические закрытия M1 и тестовая цена"></canvas>

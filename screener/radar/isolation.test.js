@@ -44,7 +44,7 @@ function loadPage(scripts,omit=[],extra={}){
  }
  const before=get('fixtureRoot').hidden;
  try{listeners.DOMContentLoaded?.()}catch(e){errors.push(String(e))}
- return {get,els,reads,writes,calls,errors,before,external,files,ctx};
+ return {get,els,reads,writes,calls,errors,before,external,files,ctx,listeners};
 }
 
 test('only the labelled closed fixture is delivered, with no market controls or stores',async t=>{
@@ -108,7 +108,7 @@ test('real local page, synthetic feed, labelled export, card and paper plan shar
  A.deepEqual(p.external,[]);
 });
 
-async function decisionScenario(t){
+async function decisionScenario(t,two=false){
  const {url,scripts}=await fixture(t);
  let now=1000,acks=0,selected=0;
  const T=1800000000000,raf=[];
@@ -144,6 +144,20 @@ async function decisionScenario(t){
  A.match(g('focusLog').textContent,/Предварительно/);
  A.doesNotMatch(g('focusLog').textContent,/Отменено/);
  paint();A.match(g('focusLog').textContent,/Отменено/);
+ if(two){
+   await until(()=>g('fixtureChoice').children.some(x=>x.value===row.id));
+   click('focusExport');
+   g('testCard').reset=()=>{};
+   click('testFresh');click('testTick');paint();
+   await until(()=>acks===3);await pause();
+   g('reason').value='second attempt';
+   now+=10;g('testCard').onsubmit({preventDefault(){}});
+   await until(()=>g('fixtureChoice').children.length===3);
+   const [second,first]=await (await local('/api/bridge/history')).json();
+   A.equal(first.id,row.id);A.equal(second.through,3);A.equal(second.coverage,'observed_only');
+   click('focusExport');
+   return {first,second,p,g,local,until};
+ }
  click('testB');await until(()=>selected===2);click('testTick');paint();
  await until(()=>acks===4);click('focusExport');
  const file=JSON.parse(await p.files[0].text());
@@ -206,7 +220,7 @@ test('local export checks exact events before decision, not future ticks or fram
  A.match(out.textContent,/или позже — 1/);A.match(out.textContent,/не доказывает просмотр/);
  let release;input.files=[{size:1,text:()=>new Promise(ok=>{release=ok})}];
  const pending=btn.onclick();input.onchange();release(JSON.stringify(file));await pending;
- A.equal(out.textContent,'');A.equal(btn.disabled,false);
+ A.match(out.textContent,/Выбор изменён/);A.equal(btn.disabled,false);
  input.files=[new Blob([JSON.stringify({...file,tab:'other'})])];await btn.onclick();
  A.match(out.textContent,/не подтверждено/);
  click('focusStop');click('testTick');A.match(g('fixtureStatus').textContent,/Тик не добавлен/);
@@ -234,4 +248,58 @@ test('500, 501, 502 events show eviction and reject a missing prefix, retain lat
  for(const e of later.events)if(e.seq>498)e.stream=event.stream+2;
  const returned=receipt(later,498,500);
  A.deepEqual(matchFixtureEvents(later,returned).events.map(x=>x.seq),[499,500]);
+});
+
+test('same pair and action, exact selection across late list updates and delayed receipts',async t=>{
+ const {first,second,p,g,local,until}=await decisionScenario(t,true);
+ const pick=g('fixtureChoice'),input=g('fixtureFile'),btn=g('fixtureCompare'),out=g('fixtureMatch');
+ const choose=row=>{pick.value=row.id;pick.onchange()};
+ const files=[0,2].map((i,n)=>new File([p.files[i]],'sample-'+n+'.json'));
+ for(const [i,row] of [first,second].entries()){
+   choose(row);
+   A.ok(g('fixtureSelected').textContent.includes(row.fields.reason));
+   A.ok(g('fixtureSelected').textContent.includes(row.id));
+   A.match(g('fixtureSelected').textContent,/Киев/);
+   for(let j=0;j<2;j++){
+     input.files=[files[j]];input.onchange();await btn.onclick();
+     A.equal(out.textContent.includes('С журналом совпало'),j>=i);
+     if(j>=i){
+       A.ok(out.textContent.includes(row.id));A.ok(out.textContent.includes(files[j].name));
+       const steps=g('fixtureSteps').textContent;
+       A.equal(g('fixtureTimeline').hidden,false);
+       A.equal(steps.split('\n').length,row.through);
+       if(i===0)A.match(steps,/№ 2 · Отмена ↑ · получено за 10,0 мс до клика · кадр не раньше клика/);
+       A.equal(steps.includes('№ 3'),i===1);
+       A.match(out.textContent,/Кадр страницы до клика/);A.match(out.textContent,/за пределами экрана/);
+     }
+   }
+ }
+ const update=vm.runInContext('setupFixtureCheck',p.ctx)(g);
+ update([second,first]);choose(first);await btn.onclick();
+ const proof=out.textContent;
+ A.match(proof,/С журналом совпало/);
+ update(structuredClone([first,second]));A.equal(out.textContent,proof);
+ A.equal(pick.value,first.id);
+ const hold=[];
+ p.ctx.fetch=(u,o)=>new Promise(resolve=>hold.push({signal:o.signal,
+   send:row=>resolve({ok:true,json:async()=>row})}));
+ const prior=btn.onclick();await until(()=>hold.length===1);
+ choose(second);A.equal(g('fixtureSteps').textContent,'');A.equal(g('fixtureTimeline').hidden,true);
+ A.equal(btn.disabled,false);A.ok(hold[0].signal.aborted);
+ const newer=btn.onclick();await until(()=>hold.length===2);
+ hold[0].send(first);await prior;
+ A.equal(btn.disabled,true);A.equal(out.textContent,'Сверяю события…');
+ update([first,second]);hold[1].send(second);await newer;
+ A.ok(out.textContent.includes(second.id));A.match(out.textContent,/совпало событий до клика — 3/);
+ const changed={...second,fields:{...second.fields,reason:'changed'}};
+ const wrong=btn.onclick();await until(()=>hold.length===3);
+ hold[2].send(changed);await wrong;
+ A.match(out.textContent,/Квитанция отличается/);
+ update([first,changed]);A.equal(pick.value,'');A.match(out.textContent,/изменилась/);
+ p.ctx.fetch=local;choose(first);
+ const pending=btn.onclick();update([changed]);await pending;
+ A.equal(pick.value,'');A.doesNotMatch(out.textContent,/совпало/);
+ update([first,second]);choose(first);await btn.onclick();A.equal(out.textContent,proof);
+ p.listeners.pageshow({persisted:true});A.equal(input.value,'');A.equal(pick.value,'');
+ A.equal(out.textContent,'');A.equal(g('fixtureSelected').textContent,'');
 });

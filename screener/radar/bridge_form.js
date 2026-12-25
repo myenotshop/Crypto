@@ -182,43 +182,106 @@ function matchFixtureEvents(doc,row){
 
 function setupFixtureCheck(get){
  const select=get('fixtureChoice'),input=get('fixtureFile'),button=get('fixtureCompare'),out=get('fixtureMatch');
- let revision=0;
- const reset=()=>{revision++;out.textContent=''};
- select.onchange=input.onchange=reset;
+ const detail=get('fixtureSelected'),timeline=get('fixtureTimeline'),steps=get('fixtureSteps');
+ function clearSteps(){timeline.hidden=true;timeline.open=false;steps.textContent=''}
+ function showSteps(row,events){
+   const names=new Map([['early','Предварительное пересечение'],['cancelled','Отмена'],
+     ['partial','Неполная минута'],['unknown','Разрыв'],['confirmed','Подтверждение на закрытии'],
+     ['closeOnly','Пересечение только на закрытии']]);
+   const frames={before:'кадр до клика',not_before:'кадр не раньше клика',unknown:'кадр неизвестен'};
+   // Keep the timeline inside the matched decision, even if the file goes further.
+   steps.textContent=events.map((x,i)=>{
+     const proof=row.evidence[i],lead=row.browser_decision-proof.browser_received;
+     const ms=lead<0.1?'<0,1':lead.toFixed(1).replace('.',',');
+     const arrow=proof.event.dir===1?' ↑':proof.event.dir===-1?' ↓':'';
+     return '№ '+x.seq+' · '+(names.get(x.status)||'Неизвестное событие')+arrow+
+       ' · получено за '+ms+' мс до клика · '+frames[x.frame];
+   }).join('\n');
+   timeline.hidden=false;
+ }
+ let records=new Map(),active=null;
+ const plain=s=>String(s??'').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,' ').trim();
+ const reason=x=>plain(x.fields?.reason)||'Без причины';
+ const action=x=>({pass:'Пропуск',idea:'Идея',unknown:'Не знаю'})[x.fields?.action]||'Решение';
+ function stamp(x){
+   // Only the browser clock shares the event origin. Server ticks are monotonic.
+   const origin=x.evidence?.[0]?.event?.tick?.origin,mono=x.browser_decision;
+   if(!Number.isFinite(mono))return 'время неизвестно';
+   if(!Number.isFinite(origin)||!Number.isFinite(new Date(origin+mono).getTime()))
+     return '+'+Math.round(mono)+' мс во вкладке';
+   return new Date(origin+mono).toLocaleString('ru-RU',{timeZone:'Europe/Kyiv',hour12:false})+' Киев';
+ }
+ function describe(){
+   const x=records.get(select.value);
+   detail.textContent=x?[x.binding.symbol,action(x),stamp(x),'до № '+x.through,reason(x),x.id].join(' · '):'';
+ }
+ function reset(message=''){
+   const old=active;active=null;old?.abort();
+   clearSteps();button.disabled=false;out.textContent=message;
+   describe();
+ }
+ select.onchange=input.onchange=()=>reset(active?'Выбор изменён. Запусти сверку заново.':'');
+ addEventListener('pageshow',e=>{
+   if(e.persisted){select.value='';input.value='';reset()}
+ });
  button.onclick=async()=>{
-   const id=select.value,file=input.files?.[0],version=++revision;
-   if(!/^[A-Za-z0-9_-]{1,80}$/.test(id)||!file||file.size>1024*1024){
+   if(active)return;
+   clearSteps();
+   const id=select.value,file=input.files?.[0],selected=records.get(id);
+   if(!selected||!/^[A-Za-z0-9_-]{1,80}$/.test(id)||!file||file.size>1024*1024){
      out.textContent='Выбери карточку и файл учебных событий JSON до 1 МБ.';return;
    }
+   const job=active=new AbortController();
+   const current=()=>active===job&&id===select.value&&file===input.files?.[0];
    button.disabled=true;out.textContent='Сверяю события…';
    try{
-     const doc=JSON.parse(await file.text());
-     const r=await fetch('/api/bridge/receipt/'+id,{signal:AbortSignal.timeout(5000)});
+     const raw=await file.text();
+     if(!current())return;
+     const doc=JSON.parse(raw);
+     const signal=AbortSignal.any([job.signal,AbortSignal.timeout(5000)]);
+     const r=await fetch('/api/bridge/receipt/'+id,{signal});
+     if(!current())return;
      if(!r.ok)throw Error();
      const row=await r.json();
-     if(version!==revision)return;
-     if(row.id!==id)throw Error();
+     if(!current())return;
+     // Both endpoints serve the same canonical SQLite result. Do not silently
+     // compare a different snapshot, even when the ID happens to be reused.
+     if(row.id!==id||JSON.stringify(row)!==JSON.stringify(selected)){
+       out.textContent='Квитанция отличается от выбранной записи. Обнови историю и проверь выбор.';return;
+     }
      let match;
      try{match=matchFixtureEvents(doc,row)}
      catch(e){out.textContent='Совпадение не подтверждено. '+e.message;return}
      const a=match.events,count=k=>a.filter(x=>x.frame===k).length;
      out.textContent=[
        row.binding.symbol+' · '+id+' · синтетика',
+       'Прочитан файл «'+(plain(file.name)||'JSON')+'». Сверено содержимое на момент чтения.',
        'С журналом совпало событий до клика — '+a.length+' (№ '+a[0].seq+'–'+a.at(-1).seq+').',
-       'Оценка по файлу. Кадр до клика — '+count('before')+', в момент клика или позже — '+count('not_before')+', неизвестно — '+count('unknown')+'.',
+       'Оценка по файлу. Кадр страницы до клика — '+count('before')+', в момент клика или позже — '+count('not_before')+', неизвестно — '+count('unknown')+'.',
+       'График мог быть за пределами экрана. Доставка не доказывает просмотр или полноту минуты.',
        a.some(x=>x.status==='partial'||x.status==='unknown')?'В выбранном отрезке есть неполная минута или разрыв.':'',
-       'Доставка не доказывает просмотр или полноту минуты. Обучение отключено.',
-       match.evicted?'Из начала вкладки вытеснено событий — '+match.evicted+'. Выбранное окно сохранено.':''
+       match.evicted?'Из начала вкладки вытеснено событий — '+match.evicted+'. Выбранное окно сохранено.':'',
+       'Обучение отключено.'
      ].filter(Boolean).join('\n');
-   }catch{if(version===revision)out.textContent='Не удалось прочитать файл или проверенную квитанцию.'}
-   finally{button.disabled=false}
+     showSteps(row,a);
+   }catch{if(current())out.textContent='Не удалось прочитать файл или проверенную квитанцию.'}
+   finally{if(active===job){active=null;button.disabled=false}}
  };
  return rows=>{
-   const old=select.value;reset();select.replaceChildren();
+   const old=select.value,previous=records.get(old);
+   records=new Map(rows.map(x=>[x.id,x]));
+   const keep=previous&&JSON.stringify(previous)===JSON.stringify(records.get(old));
+   select.replaceChildren();
    const add=(id,label)=>{const option=document.createElement('option');option.value=id;option.textContent=label;select.append(option)};
    add('','Выбери решение');
-   for(const x of rows)add(x.id,[x.binding.symbol,x.fields?.action,x.id].join(' · '));
-   select.value=rows.some(x=>x.id===old)?old:'';
+   for(const x of rows){
+     const summary=Array.from(reason(x));
+     add(x.id,[x.binding.symbol,action(x),summary.slice(0,24).join('')+(summary.length>24?'…':''),
+       stamp(x),x.id.slice(0,8)].join(' · '));
+   }
+   select.value=keep?old:'';
+   if(keep)describe();
+   else reset(old?'Выбранная запись изменилась или отсутствует в списке. Выбери решение заново.':'');
  };
 }
 
@@ -362,11 +425,12 @@ if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=
  const panel=document.createElement('section');
  panel.style.cssText='border:1px solid #4e756e;padding:16px;margin:16px;border-radius:12px';
  panel.innerHTML='<h2>Локальная проверка · синтетика</h2><p>Выбери тестовую пару, сгенерируй события М1 и сохрани карточку. Реальных заявок и котировок нет.</p><button id="testA">STRKUSDT</button> <button id="testB">SOLUSDT</button> <button id="testTick">Тестовый тик</button><form id="testCard"><label>Действие <select name="action"><option value="pass">Пропуск</option><option value="idea">Идея</option><option value="unknown">Не знаю</option></select></label> <label>Стиль <select name="style"><option>scalp</option><option>intraday</option></select></label> <label>Причина <input name="reason" maxlength="1000" required></label> <fieldset id="testPlan" hidden><legend>План идеи · только журнал</legend><label>Сторона <select name="side"><option value="">—</option><option value="long">Long</option><option value="short">Short</option></select></label> <label>Условие входа <input name="trigger" maxlength="500"></label> <label>Отмена <input name="cancel" maxlength="500"></label> <label>Цель <input name="target" maxlength="500"></label> <label>Срок, мин <input name="minutes" type="number" min="1" max="1440" step="1" value="15"></label></fieldset><label>Что нужно проверить <input name="needs" maxlength="1000"></label> <span id="testPair" aria-live="polite">Пара не выбрана</span> <button type="submit" id="testSave">Сохранить</button> <button type="button" id="testFresh">Новая карточка</button> <button type="button" id="testCorrect" hidden>Исправить отклонённую</button></form><pre id="testResult" aria-live="polite"></pre><h3>Ожидают подтверждения</h3><div id="testPending"></div><h3>Сохранённые решения</h3><pre id="testHistory"></pre>';
- panel.innerHTML+='<h3>События M1 до решения</h3>'+
-   '<p>Выбери сохранённое решение и выгрузку этой вкладки после клика. Файл читается только на этой странице.</p>'+
-   '<label>Карточка из истории <select id="fixtureChoice"></select></label>'+
+ panel.innerHTML+='<h3 id="fixtureCheck">События M1 до решения</h3>'+
+   '<p>Выбери решение и файл из той же вкладки. Сверяются события до клика. Время самой выгрузки не проверяется. Файл читается локально.</p>'+
+   '<label>Карточка из истории <select id="fixtureChoice"></select></label><div id="fixtureSelected" class="sub" aria-live="polite"></div>'+
    '<label>Учебные события <input id="fixtureFile" type="file" accept=".json,application/json"></label>'+
-   '<button type="button" id="fixtureCompare">Сверить с журналом</button><pre role="status" id="fixtureMatch"></pre>';
+   '<button type="button" id="fixtureCompare">Сверить с журналом</button><pre role="status" id="fixtureMatch"></pre>'+
+   '<details id="fixtureTimeline" hidden><summary>События до клика по порядку</summary><pre id="fixtureSteps"></pre></details>';
  panel.innerHTML+='<h3>Журнал попыток · синтетика</h3><button type="button" id="testAttemptsLoad">Обновить снимок</button><pre aria-live="polite" id="testAttempts" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:24rem;overflow:auto">Снимок ещё не запрошен</pre>';
  panel.innerHTML+='<h3>Бумажная проверка M1 · синтетика</h3><p>План, виртуальный вход и итог сохраняются отдельно от ручных карточек. Реальных сделок нет.</p>'+
    '<p><button type="button" id="readLong">Открыть сохранённый лонг v2</button> <button type="button" id="readShort">Открыть сохранённый шорт v2</button></p>'+
