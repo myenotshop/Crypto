@@ -20,8 +20,10 @@ const RadarHistory=(()=>{
  const volume=x=>Number.isFinite(x)&&x>=0&&x<=1e25;
  const utc=x=>Number.isSafeInteger(x)&&x>0&&x<4102444800000;
  const series=(a,fn)=>Array.isArray(a)&&a.length===N&&a.every(fn);
+ const symbolOK=s=>typeof s==='string'&&/^[\p{L}0-9_]{1,48}USDT$/u.test(s)&&s!=='BTCUSDT';
+ const waves=new Set(['first','repeat','ongoing','build','unknown']);
  function valid(r){
-   if(!r||typeof r.symbol!=='string'||!/^([\p{L}0-9_]){1,48}USDT$/u.test(r.symbol)||r.symbol==='BTCUSDT'||
+   if(!r||!symbolOK(r.symbol)||
       !utc(r.T)||r.T%MIN||!utc(r.seen)||r.seen<r.T||r.seen>r.T+90000||
       !r.p||!['q','m','q5','m5','f','h','sp'].every(k=>positive(r.p[k]))||
       !series(r.c,positive)||!series(r.b,positive)||!series(r.v,volume)||
@@ -48,21 +50,49 @@ const RadarHistory=(()=>{
      r.after.push({close:a.c[j],volume:a.v[j],btc:b.c[j],seen});
    }
  }
+ // A pass also contains symbols suppressed as continuations, including those
+ // outside the retained 120 rows. Do not truncate the selection to the row cap.
+ function restorePass(pass,rows,lowerBound){
+   if(!pass||!utc(pass.T)||pass.T%MIN||pass.T<lowerBound||
+      !utc(pass.seen)||pass.seen<pass.T||pass.seen>pass.T+90000||
+      !Array.isArray(pass.waves))throw Error('invalid pass');
+   const active=new Map();
+   for(const pair of pass.waves){
+     if(!Array.isArray(pair)||pair.length!==2||!symbolOK(pair[0])||
+        !waves.has(pair[1])||active.has(pair[0]))throw Error('invalid selection');
+     active.set(pair[0],pair[1]);
+   }
+   for(const row of rows){
+     if(row.T===pass.T&&(row.seen!==pass.seen||active.get(row.symbol)!==facts(row).wave))
+       throw Error('pass conflicts with observation');
+   }
+   return active;
+ }
  function make(raw=null){
-   let rows=[],last=0,prev=new Map();
+   let rows=[],last=0,prev=new Map(),seen=null;
    if(raw!==null){
      if(typeof raw!=='string'||raw.length>2000000)throw Error('size');
      const pack=JSON.parse(raw);
      if(pack?.format!==format||!Array.isArray(pack.rows)||pack.rows.length>limit||
        !pack.rows.every(valid)||new Set(pack.rows.map(key)).size!==pack.rows.length)throw Error('invalid');
      rows=pack.rows;
-     last=Math.max(0,...rows.map(r=>r.T));
-     for(const r of rows)if(r.T===last)prev.set(r.symbol,facts(r).wave);
+     // Legacy files give only a lower bound. Later closes do not prove a
+     // symbol was selected, so never invent an active set from their volume.
+     last=Math.max(0,...rows.map(r=>r.T+r.after.length*MIN));
+     if(Object.hasOwn(pack,'pass')){
+       prev=restorePass(pack.pass,rows,last);
+       last=pack.pass.T;
+       seen=pack.pass.seen;
+     }else{
+       for(const r of rows)if(r.T===last)prev.set(r.symbol,facts(r).wave);
+     }
    }
    function take(snap,data,p,weakOnly,liquidOnly){
      const {T,now,btc,res}=snap;
      if(!utc(T)||T%MIN||T<=last||!utc(now)||now<T||now-T>90000||btc?.T!==T)return false;
      const source=new Map(res);
+     // Fail before extending any rows if the next pass cannot be restored.
+     if(data.some(x=>x.wave&&(!waves.has(x.wave)||!symbolOK(x.symbol))))return false;
      for(const r of rows)follow(r,T,now,source.get(r.symbol),btc);
      const additions=[],next=new Map();
      for(const x of data){
@@ -77,10 +107,15 @@ const RadarHistory=(()=>{
          spread:x.spread,c:a.c.slice(),v:a.v.slice(),b:btc.c.slice(),after:[],issue:''});
      }
      rows=additions.sort((a,b)=>b.v.at(-1)-a.v.at(-1)).concat(rows).slice(0,limit);
-     last=T;prev=next;
+     last=T;prev=next;seen=now;
      return true;
    }
-   return {take,get rows(){return rows},json:()=>JSON.stringify({format,rows})};
+   function json(){
+     const pack={format,rows};
+     if(seen!==null)pack.pass={T:last,seen,waves:[...prev]};
+     return JSON.stringify(pack);
+   }
+   return {take,get rows(){return rows},json};
  }
  return {make,key,facts,pct,limit};
 })();
