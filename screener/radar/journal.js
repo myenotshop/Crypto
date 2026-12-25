@@ -103,3 +103,70 @@ const historyUI=(()=>{
    if(!archive)render();
  }};
 })();
+
+// Isolated from SCR-008 and manual plans. Never fetches or places orders.
+const paperUI=(()=>{
+ const key='enot-paper-v1', num=x=>Number.isFinite(x)&&x>0;
+ let state=Paper.fresh(),raw=null,warn='';
+ function check(x){
+   if(!Number.isSafeInteger(x.T)||x.T%60000||!Number.isFinite(x.now)||x.now<x.T)return false;
+   if(['skip','stale'].includes(x.status))return true;
+   if(!Paper.valid(x.symbol)||x.historical!==false||![1,-1].includes(x.side)||
+     x.entryAt!==x.T+120000||x.exitAt!==x.T+300000||!Number.isFinite(x.drift)||
+     !Number.isFinite(x.spread)||x.spread<0||x.spread>.05)return false;
+   if(x.status==='planned')return x.entry===undefined;
+   if(x.status==='gap')return true;
+   if(!num(x.entry))return false;
+   if(x.status==='entered')return true;
+   return x.status==='closed'&&num(x.exit)&&[x.gross,x.fees,x.slip,x.net].every(Number.isFinite);
+ }
+ try{
+   raw=localStorage.getItem(key);
+   if(raw!==null){
+     const db=JSON.parse(raw);
+     if(db.v!==1||!Array.isArray(db.log)||!Number.isSafeInteger(db.last)||
+        !db.log.every((x,i)=>check(x)&&x.T<=db.last&&(!i||x.T>db.log[i-1].T)&&
+          (!Paper.open(x)||i===db.log.length-1)))throw Error('damaged');
+     state=db;
+   }
+ }catch{warn='Не удалось прочесть журнал. Предыдущие данные не перезаписываются. Сохраняй JSON.'}
+ const stamp=t=>new Date(t).toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',timeZone:'Europe/Kyiv'})+' '+time(t);
+ const signed=x=>(x>0?'+':'')+fmt(x,3)+'%';
+ function render(){
+   const done=state.log.filter(x=>x.status==='closed');
+   const gaps=state.log.filter(x=>x.status==='gap').length;
+   const skipped=state.log.filter(x=>x.status==='skip'||x.status==='stale').length;
+   const avg=done.length?' · в среднем после расходов '+signed(done.reduce((s,x)=>s+x.net,0)/done.length):'';
+   set('paperTotals','Закрыто '+done.length+avg+' · пропусков '+skipped+' · пробелов '+gaps);
+   set('paperWarn',warn);
+   const x=state.log.at(-1);
+   set('paperStatus',!x?'Ожидание первого прохода · без ордеров':
+     x.status==='skip'?time(x.T)+' · нет пары с движением, направлением и свежим узким спредом':
+     x.status==='stale'?time(x.T)+' · сканирование дольше минуты, пропуск':
+     (x.status==='entered'?'Виртуальная позиция':'План')+' · '+x.symbol+' · ход 15 мин '+signed(x.drift)+
+      ' · спред '+fmt(x.spread,3)+'%'+(state.last>=x.exitAt?' · ждём недостающую свечу':''));
+   $('paperRows').innerHTML=state.log.filter(x=>x.symbol&&Paper.valid(x.symbol)).slice(-5).reverse().map(x=>{
+     const closed=x.status==='closed', px=v=>num(v)?' · '+price(v):'';
+     return '<div class="attempt"><div><b>'+x.symbol+' · '+(x.side===1?'Лонг':'Шорт')+'</b><small>Срез '+stamp(x.T)+'</small></div>'+
+       '<div>Вход '+time(x.entryAt)+px(x.entry)+'<small>Выход '+time(x.exitAt)+px(x.exit)+'</small></div>'+
+       (closed?'<div class="'+(x.net>=0?'yes':'no')+'"><b>Итог '+signed(x.net)+'</b><small>До затрат '+signed(x.gross)+' · расходы '+fmt(x.fees+x.slip,3)+'%</small></div>':
+       '<div class="wake">'+({planned:'План записан',entered:'Ждём выхода',gap:'Нет данных'})[x.status]+'</div>')+'</div>';
+   }).join('');
+ }
+ $('paperFile').onclick=()=>{
+   const url=URL.createObjectURL(new Blob([JSON.stringify(state)],{type:'application/json'}));
+   const link=document.createElement('a');link.href=url;link.download='enot-paper-'+Date.now()+'.json';link.click();
+   setTimeout(()=>URL.revokeObjectURL(url),5000);
+ };
+ render();
+ return {record(snap){
+   const next=Paper.step(state,snap);
+   if(next===state)return;
+   state=next;
+   if(!warn)try{
+     if(localStorage.getItem(key)!==raw)warn='Другая вкладка изменила журнал. Скачай JSON для сохранения этой сессии.';
+     else{const s=JSON.stringify(state);localStorage.setItem(key,s);raw=s;}
+   }catch{warn='Журнал в памяти вкладки. Скачай JSON до закрытия.'}
+   render();
+ }};
+})();
