@@ -76,6 +76,7 @@ class Integrated(unittest.TestCase):
         self.now=T+500;self.update(s);self.card(s)
         c=self.state(s)['cards'][0]
         self.assertIsNone(c['confirmation']);self.assertIsNone(c['prior_feed'])
+        self.assertTrue(c['report']['order_uncertain']);self.assertEqual(c['report']['coverage'],'partial')
     def test_pair_switch_same_pair_reselect(self):
         a=self.select();self.now+=10;b=self.select('TEST-B');self.now+=10;a2=self.select()
         self.assertEqual(len({s['binding']['tab'] for s in (a,b,a2)}),3)
