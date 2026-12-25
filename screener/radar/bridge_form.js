@@ -27,7 +27,7 @@ function cardController(bridge,readBinding,onChange,outbox=null){
 if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=>{
  const panel=document.createElement('section');
  panel.style.cssText='border:1px solid #4e756e;padding:16px;margin:16px;border-radius:12px';
- panel.innerHTML='<h2>Локальная проверка · синтетика</h2><p>Выбери тестовую пару, сгенерируй события М1 и сохрани карточку. Реальных заявок и котировок нет.</p><button id="testA">STRKUSDT</button> <button id="testB">SOLUSDT</button> <button id="testTick">Тестовый тик</button><form id="testCard"><label>Действие <select name="action"><option value="pass">Пропуск</option><option value="idea">Идея</option><option value="unknown">Не знаю</option></select></label> <label>Стиль <select name="style"><option>scalp</option><option>intraday</option></select></label> <label>Причина <input name="reason" maxlength="1000" required></label> <fieldset id="testPlan" hidden><legend>План идеи · только журнал</legend><label>Сторона <select name="side"><option value="">—</option><option value="long">Long</option><option value="short">Short</option></select></label> <label>Условие входа <input name="trigger" maxlength="500"></label> <label>Отмена <input name="cancel" maxlength="500"></label> <label>Цель <input name="target" maxlength="500"></label> <label>Срок, мин <input name="minutes" type="number" min="1" max="1440" step="1" value="15"></label></fieldset><label>Что нужно проверить <input name="needs" maxlength="1000"></label> <button type="submit" id="testSave">Сохранить</button> <button type="button" id="testFresh">Новая карточка</button> <button type="button" id="testCorrect" hidden>Исправить отклонённую</button></form><pre id="testResult" aria-live="polite"></pre><h3>Ожидают подтверждения</h3><div id="testPending"></div><h3>Сохранённые решения</h3><pre id="testHistory"></pre>';
+ panel.innerHTML='<h2>Локальная проверка · синтетика</h2><p>Выбери тестовую пару, сгенерируй события М1 и сохрани карточку. Реальных заявок и котировок нет.</p><button id="testA">STRKUSDT</button> <button id="testB">SOLUSDT</button> <button id="testTick">Тестовый тик</button><form id="testCard"><label>Действие <select name="action"><option value="pass">Пропуск</option><option value="idea">Идея</option><option value="unknown">Не знаю</option></select></label> <label>Стиль <select name="style"><option>scalp</option><option>intraday</option></select></label> <label>Причина <input name="reason" maxlength="1000" required></label> <fieldset id="testPlan" hidden><legend>План идеи · только журнал</legend><label>Сторона <select name="side"><option value="">—</option><option value="long">Long</option><option value="short">Short</option></select></label> <label>Условие входа <input name="trigger" maxlength="500"></label> <label>Отмена <input name="cancel" maxlength="500"></label> <label>Цель <input name="target" maxlength="500"></label> <label>Срок, мин <input name="minutes" type="number" min="1" max="1440" step="1" value="15"></label></fieldset><label>Что нужно проверить <input name="needs" maxlength="1000"></label> <span id="testPair" aria-live="polite">Пара не выбрана</span> <button type="submit" id="testSave">Сохранить</button> <button type="button" id="testFresh">Новая карточка</button> <button type="button" id="testCorrect" hidden>Исправить отклонённую</button></form><pre id="testResult" aria-live="polite"></pre><h3>Ожидают подтверждения</h3><div id="testPending"></div><h3>Сохранённые решения</h3><pre id="testHistory"></pre>';
  document.body.prepend(panel);
  const get=id=>document.getElementById(id),form=get('testCard'),save=get('testSave'),fresh=get('testFresh'),correct=get('testCorrect');
  // Only the actual focused chart and the local card are interactive in this fixture.
@@ -49,7 +49,8 @@ if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=
      }
    }catch(e){box.textContent='Локальные записи недоступны: '+e.message}
  }
- const c=cardController(observer,()=>focusM1.binding()??observer.lastBinding(),s=>{
+ const readBinding=()=>{const b=focusM1.decisionBinding();return b&&b.symbol===sym?b:null};
+ const c=cardController(observer,readBinding,s=>{
    save.disabled=s.busy||s.saved||!!s.rejected;correct.hidden=!s.rejected;fresh.disabled=s.busy||!!s.frozen&&!s.saved;for(const id of ['testA','testB'])get(id).disabled=s.busy||!!s.frozen;
    for(const name of ['action','style','reason','side','trigger','cancel','target','minutes','needs'])form.elements[name].disabled=!!s.frozen;
    save.textContent=s.frozen&&!s.saved?'Повторить ту же запись':'Сохранить';
@@ -60,7 +61,7 @@ if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=
    const t=Date.now();bar=Math.floor(t/60000)*60000;up=false;sym=s;
    const row={T:bar,c:Array(42).fill(100).concat(Array(8).fill(99))};
    snap={T:bar,now:t,local:t,res:[['STRKUSDT',row],['SOLUSDT',row]]};running=true;
-   focusM1.select(s);fixtureSocket?.onopen?.();
+   focusM1.select(s);fixtureSocket?.onopen?.();get('testPair').textContent=readBinding()?'Карточка: '+s:'Выбор '+s+' не подтверждён локально; черновик не отправляется';
  }
  get('testA').onclick=()=>pick('STRKUSDT');get('testB').onclick=()=>pick('SOLUSDT');
  get('testTick').onclick=()=>{if(!sym||!fixtureSocket)return;up=!up;fixtureSocket.onmessage?.({data:JSON.stringify({e:'kline',E:Date.now(),s:sym,k:{t:bar,T:bar+59999,i:'1m',s:sym,x:false,c:up?'112':'98'}})})};
@@ -69,7 +70,7 @@ if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=
    for(const n of ['side','trigger','cancel','target','minutes'])form.elements[n].value=fields?.plan?.[n]??(n==='minutes'?'15':'');
    syncPlan();
  }
- form.onsubmit=e=>{e.preventDefault();const v=n=>form.elements[n].value,action=v('action');
+ form.onsubmit=e=>{e.preventDefault();const b=readBinding();if(b)get('testPair').textContent='Карточка: '+b.symbol+(b.streamStopped?' · поток остановлен':'');const v=n=>form.elements[n].value,action=v('action');
    c.submit({schema:1,action,style:v('style'),reason:v('reason'),needs:v('needs'),plan:action==='idea'?{side:v('side'),trigger:v('trigger'),cancel:v('cancel'),target:v('target'),minutes:v('minutes')}:null});
  };
  correct.onclick=()=>{try{c.correct()}catch(e){get('testResult').textContent=e.message}};
