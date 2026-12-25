@@ -387,3 +387,66 @@ test('motion screen does not display a stagnant volume spike',async()=>{
  d.mode.value='moving';d.mode.oninput();assert.equal(d.rows.innerHTML,'');
  d.mode.value='all';d.mode.oninput();assert.match(d.rows.innerHTML,/ETHUSDT/);
 });
+
+const PaperTest=vm.runInNewContext(read('radar.js')+'\nPaper');
+const ps=(n=0,sign=1,s='ETHUSDT')=>{
+ const t=T+n*60000;
+ return {T:t,now:t+2222,res:[[s,{T:t,c:Array(79).fill(100).concat(trend(sign)),v:Array(95).fill(30000)}]],
+   books:new Map([[s,{bidPrice:99.99,askPrice:100.01,time:t+2220}]])};
+};
+const startPaper=(x=ps())=>PaperTest.step(PaperTest.fresh(),x);
+test('paper plan is fixed before entry, duplicate and older snapshots cannot rewrite it',()=>{
+ const st=startPaper(),x=st.log[0];
+ assert.equal(x.status,'planned');assert.equal(x.entry,undefined);assert.equal(x.side,1);
+ assert.equal(x.entryAt,T+120000);assert.equal(x.exitAt,T+300000);
+ assert.equal(PaperTest.step(st,ps(0,-1)),st);assert.equal(PaperTest.step(st,ps(-1)),st);
+});
+test('paper both directions count fees on both notionals after restart',()=>{
+ for(const sign of [1,-1]){
+   let st=JSON.parse(JSON.stringify(startPaper(ps(0,sign))));
+   const a=ps(2);a.res[0][1].c[94]=100;st=PaperTest.step(st,a);
+   assert.equal(st.log[0].status,'entered');assert.equal(st.log[0].entry,100);
+   const b=ps(5);b.res[0][1].c[94]=100+sign;b.res[0][1].c[91]=111;
+   const row=PaperTest.step(st,b).log[0];
+   assert.equal(row.entry,100);assert.equal(row.status,'closed');
+   assert.ok(Math.abs(row.net-(1-.07*(2+.01*sign)))<1e-9);
+ }
+});
+test('paper refuses stale scan, wide or old quote, BTC and directionless prices',()=>{
+ assert.equal(startPaper({...ps(),now:T+60000}).log[0].status,'stale');
+ for(const x of [ps(0,1,'BTCUSDT'),ps(0,0),{...ps(),books:new Map()}])
+   assert.equal(startPaper(x).log[0].status,'skip');
+ const x=ps(),b=x.books.get('ETHUSDT');b.time-=6000;
+ assert.equal(startPaper(x).log[0].status,'skip');b.time=T;b.askPrice=105;
+ assert.equal(startPaper(x).log[0].status,'skip');
+ assert.equal(PaperTest.step(PaperTest.fresh(),x,true).log[0].historical,true);
+});
+test('paper waits for missing symbol and reconstructs exact closes after pause',()=>{
+ let s=PaperTest.step(startPaper(),ps(6,1,'SOLUSDT'));
+ assert.equal(s.log.length,1);assert.equal(s.log[0].status,'planned');
+ const x=ps(10);x.res[0][1].c[86]=100;x.res[0][1].c[89]=100;
+ s=PaperTest.step(s,x);assert.equal(s.log[0].net,-.14);assert.equal(s.log[0].status,'closed');
+});
+test('paper never substitutes a later close outside the 95-bar window',()=>{
+ const row=PaperTest.step(startPaper(),ps(97)).log[0];assert.equal(row.status,'gap');assert.equal(row.net,undefined);
+});
+test('paper uses deterministic tie break regardless of scan order',()=>{
+ const x=ps(),y=ps(0,1,'AAAUSDT');x.res.push(...y.res);x.books=new Map([...x.books,...y.books]);
+ assert.equal(startPaper(x).log[0].symbol,'AAAUSDT');x.res.reverse();
+ assert.equal(startPaper(x).log[0].symbol,'AAAUSDT');
+});
+test('paper UI writes on scan only, restores and warns on concurrent update',async()=>{
+ const mem=new Map(),storage={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v)};
+ const key='enot-paper-v1',env=simulate(200,storage);assert.equal(mem.has(key),false);
+ await env.run();const raw=mem.get(key);assert.ok(raw);assert.equal(JSON.parse(raw).log.length,1);
+ env.elements.mode.oninput();assert.equal(mem.get(key),raw);
+ assert.equal(simulate(200,storage).elements.paperTotals.textContent,env.elements.paperTotals.textContent);
+ mem.clear();const other=simulate(200,storage);mem.set(key,'conflict');await other.run();
+ assert.match(other.elements.paperWarn.textContent,/вкладка/);assert.equal(mem.get(key),'conflict');
+ const bad=simulate(200,storage);await bad.run();assert.match(bad.elements.paperWarn.textContent,/прочесть/);assert.equal(mem.get(key),'conflict');
+});
+test('paper UI renders stored plan and refuses unsafe symbols',()=>{
+ const storage={getItem:k=>k==='enot-paper-v1'?JSON.stringify(state):null};
+ const state=startPaper();assert.match(simulate(200,storage).elements.paperRows.innerHTML,/ETHUSDT/);
+ state.log[0].symbol='<img>USDT';assert.equal(simulate(200,storage).elements.paperRows.innerHTML,'');
+});
