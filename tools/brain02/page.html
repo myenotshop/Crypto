@@ -6,7 +6,7 @@ header{grid-column:1/-1}h1{font-size:22px;margin:0}small{color:#59645f}.c{displa
 label{display:block;margin:0 0 10px}input,select{font:inherit;padding:7px;border:1px solid #9aa5a0;border-radius:6px;box-sizing:border-box}.w{width:100%}.r{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:8px}
 button.a{font:inherit;padding:9px 14px;border:0;border-radius:6px;background:#1f6b52;color:#fff;cursor:pointer;margin:0 6px 6px 0}button.b{background:#4d5853}pre{white-space:pre-wrap;font:14px/1.5 ui-monospace,monospace}
 @media(max-width:720px){main{grid-template-columns:minmax(0,1fr)}}
-</style><main><header><h1>Карточка идеи</h1><small>Вымышленные монеты. Заявок нет. Записанное не меняется.</small></header>
+</style><main><header><h1>Карточка идеи</h1><small>Вымышленные монеты. Заявок нет. Записанное не меняется.</small><div id="progress" role="status"></div></header>
 <section><div id="list"></div><button class="a b" id="new">Новый срез</button><button class="a b" id="reveal">Открыть продолжение</button></section>
 <section><form id="f"><b id="sym"></b>
 <div><label>Стиль <select name="style"><option value="intraday">интрадей</option><option value="scalp">скальпинг</option></select></label>
@@ -21,7 +21,7 @@ button.a{font:inherit;padding:9px 14px;border:0;border-radius:6px;background:#1f
 <pre id="out" role="status">Выбери монету и запиши решение до открытия продолжения.</pre></section></main>
 <script>
 const $=x=>document.getElementById(x),f=$("f");let snap,sym,done={},t0;
-async function api(p,b){const r=await fetch(p,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});const d=await r.json();if(!r.ok)throw Error(d.error);return d}
+async function api(p,b){const r=await fetch(p,{method:"POST",keepalive:p==="/api/begin",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});const d=await r.json();if(!r.ok)throw Error(d.error);return d}
 function say(s,bad){$("out").textContent=s;$("out").className=bad?"bad":""}
 function clean(){const st=f.elements.style.value;f.reset();f.elements.style.value=st} // числа одной монеты не переносим на другую
 function draw(){const now=snap.at_ms+Math.round(performance.now()-t0),box=$("list");
@@ -30,9 +30,31 @@ function draw(){const now=snap.at_ms+Math.round(performance.now()-t0),box=$("lis
   const x=c.inputs.price,age=x.value===null?null:now-x.event_ms,old=age>snap.limits[f.elements.style.value].price;
   p.textContent=age===null?"цены нет":`цена ${x.value} · ${(age/1000).toFixed(0)} с${old?" · устарела":""}`;p.className=age===null||old?"bad":"ok";d.textContent=done[c.symbol]||"решения нет"});
  $("sym").textContent=sym}
-async function fresh(){try{snap=await api("/api/new",{});t0=performance.now();done={};clean();sym=snap.candidates[0].symbol;$("list").replaceChildren();draw();say("Выбери монету и запиши решение до открытия продолжения.")}catch(e){say(e.message,1)}}
+function progress(p){
+ const names=p.pending.slice(-3).map(x=>x.symbol).join(", ");
+ $("progress").textContent="Решение записано для "+p.decided+" из "+p.total+" карточек"+
+   (names?" · Без решения: "+p.pending.length+" (последние: "+names+"). Текст до отправки не сохраняется.":"");
+}
+let begins=new Map();
+f.addEventListener("input",()=>{
+ if(!snap||!sym||begins.has(sym)||done[sym])return;
+ const s=sym,id=snap.id,cache=begins;
+ cache.set(s,api("/api/begin",{snapshot:id,symbol:s}).then(r=>{
+   if(snap.id!==id||done[s])return;
+   done[s]="начато · без решения";progress(r.progress);draw();
+ }).catch(e=>{
+   cache.delete(s);
+   if(snap.id===id)say("Не удалось отметить начало. "+e.message,1);
+ }));
+});
+async function fresh(){try{snap=await api("/api/new",{});t0=performance.now();done={};begins=new Map();progress(snap.progress);clean();sym=snap.candidates[0].symbol;$("list").replaceChildren();draw();say("Выбери монету и запиши решение до открытия продолжения.")}catch(e){say(e.message,1)}}
 f.onsubmit=async e=>{e.preventDefault();const v=n=>f.elements[n].value,a=e.submitter?e.submitter.value:"idea",s=sym;
- try{const r=await api("/api/card",{snapshot:snap.id,symbol:s,action:a,style:v("style"),side:v("side"),trigger:[v("trigger"),v("triggerN")],cancel:[v("cancel"),v("cancelN")],target:[v("target"),v("targetN")],minutes:v("minutes"),reason:v("reason"),needs:f.elements.oi.checked?["oi"]:[]});
+ const id=snap.id;
+ try{const body={snapshot:id,symbol:s,action:a,style:v("style"),side:v("side"),trigger:[v("trigger"),v("triggerN")],cancel:[v("cancel"),v("cancelN")],target:[v("target"),v("targetN")],minutes:v("minutes"),reason:v("reason"),needs:f.elements.oi.checked?["oi"]:[]};
+ await begins.get(s);
+ const r=await api("/api/card",body);
+ if(snap.id!==id)return;
+ progress(r.progress);
  done[s]="записано: "+{idea:"идея",pass:"пропуск",unknown:"не знаю"}[a]+(r.card.usable_now?"":" · к сравнению не годится");draw();say(r.text)}catch(x){say("Не записано. "+x.message,1)}};
 $("new").onclick=fresh;$("reveal").onclick=async()=>{try{const r=await api("/api/reveal",{snapshot:snap.id});say("Продолжение открыто. Новые карточки по этому срезу будут помечены.\n"+Object.entries(r.future).map(([k,v])=>k+": "+(v.join(" → ")||"цены нет")).join("\n"))}catch(e){say(e.message,1)}};
 fresh();setInterval(()=>snap&&draw(),1000);
