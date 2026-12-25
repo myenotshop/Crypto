@@ -7,7 +7,7 @@ function createTransport(fetcher,{slots=3,timeout=1800,tries=3,pause=100,maxQueu
    for(let n=1;;n++){
      try{
        const r=await fetcher('/api/bridge/'+kind,{method:'POST',headers:{'Content-Type':'application/json'},body,signal:AbortSignal.timeout(timeout)});
-       if(r.status>=400&&r.status<500)throw Object.assign(Error('Запрос отклонён: '+r.status),{permanent:true});
+       if(r.status>=400&&r.status<500){let e={};try{e=await r.json()}catch{}throw Object.assign(Error(typeof e.error==='string'?e.error:'Запрос отклонён: '+r.status),{permanent:true,rejected:e.rejected===true,requestId:e.requestId});}
        if(!r.ok)throw Error('HTTP '+r.status);
        return await r.json();
      }catch(e){if(e.permanent||n>=tries)throw e;await sleep(pause*n)}
