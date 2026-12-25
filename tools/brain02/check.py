@@ -251,6 +251,51 @@ class Cases(unittest.TestCase):
             self.assertEqual(restore().returncode, 0)  # без отдельно сохранённого хеша обрезку не видно
             self.assertNotEqual(restore("--head", head).returncode, 0)
 
+    def test_begin_is_idempotent_and_private(self):
+        j = Journal(":memory:", lambda: fx.T + 600)
+        self.addCleanup(j.close)
+        for row in fx.market("one", fx.T):
+            j.add(row)
+        self.assertEqual(review(j.rows())["progress"]["total"], 0)
+        a = j.begin("one:snap", "TEST-A")
+        j.clock = lambda: fx.T + 700
+        self.assertEqual(j.begin("one:snap", "TEST-A"), a)
+        self.assertEqual(len(j.rows()), 3)
+        self.assertNotIn("reason", j.rows()[-1])
+        self.assertEqual(review(j.rows())["progress"]["pending"],
+                         [dict(snapshot="one:snap", symbol="TEST-A", at_ms=a)])
+        with self.assertRaises(ValueError):
+            j.begin("one:snap", "NOT-IN-LIST")
+        self.assertEqual(len(j.rows()), 3)
+
+    def test_begin_export_and_resume(self):
+        with tempfile.TemporaryDirectory() as d:
+            path, out = Path(d) / "journal.db", Path(d) / "export.jsonl"
+            j = Journal(path, lambda: fx.T + 300)
+            for s in ("a", "b"):
+                for row in fx.market(s, fx.T):
+                    j.add(row)
+                j.begin(s+":snap", "TEST-A")
+            head = j.export(out)
+            j.close()
+            p = review(load(out, head))["progress"]
+            self.assertEqual(len(p["pending"]), 2)
+            j = Journal(path, lambda: fx.T + 900)
+            self.addCleanup(j.close)
+            self.assertEqual(review(j.rows())["progress"], p)
+            j.add(fx.card("a", "TEST-A", fx.T+800, action="pass", **fx.EMPTY))
+            p = review(j.rows())["progress"]
+            self.assertEqual((p["total"], p["decided"], p["pending"][0]["snapshot"]), (2, 1, "b:snap"))
+
+    def test_previous_format_no_inferred_begin(self):
+        self.assertEqual(run(fx.story())["progress"],
+                         dict(total=3, decided=3, pending=[], without_begin=3))
+
+    def test_duplicate_decisions_one_snapshot(self):
+        rows = fx.market("one", fx.T) + [fx.card("one", "TEST-A", fx.T+800, key=k) for k in ("a", "b")]
+        self.assertEqual(run(rows)["progress"]["decided"], 1)
+        self.assertEqual(len(run(rows)["cards"]), 2)
+
     # экран
     def test_http(self):
         with tempfile.TemporaryDirectory() as d:
@@ -268,12 +313,19 @@ class Cases(unittest.TestCase):
                     return e.code, json.loads(e.read())
             try:
                 snap = call("/api/new", {})[1]
+                self.assertEqual(snap["progress"]["total"], 0)
                 self.assertNotIn("future", json.dumps(snap))
+                start = dict(snapshot=snap["id"], symbol="TEST-A")
+                self.assertEqual(call("/api/begin", dict(start, symbol="UNKNOWN"))[0], 400)
+                first = call("/api/begin", start)[1]
+                self.assertEqual(call("/api/begin", start)[1], first)
+                self.assertEqual(len(first["progress"]["pending"]), 1)
                 idea = dict(snapshot=snap["id"], symbol="TEST-A", action="idea", style="intraday", side="long", trigger=["выше", "100,5"],
                             cancel=["минимум", "99"], target=["зона", "104"], minutes="15", reason="возврат", needs=[])
                 self.assertEqual(call("/api/reveal", dict(snapshot=snap["id"]))[0], 400)
                 code, res = call("/api/card", idea)
                 self.assertEqual((code, res["card"]["usable_now"]), (200, True))
+                self.assertEqual(res["progress"], dict(total=1, decided=1, pending=[], without_begin=0))
                 self.assertFalse(call("/api/card", dict(idea, symbol="TEST-B"))[1]["card"]["usable_now"])
                 self.assertEqual(call("/api/card", dict(idea, reason=""))[0], 400)
                 self.assertEqual(call("/api/card", idea, Origin="http://evil.example")[0], 403)
