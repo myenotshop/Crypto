@@ -334,10 +334,21 @@ class Together(Base):
         self.assertEqual((self.dir / "state.json").read_bytes(), before)
         self.w.go(900)
         self.assertEqual(self.w.poll()["ok"], 1)
-        self.assertFalse((self.dir / ".enot-half").exists())
+        self.assertEqual((self.dir / ".enot-half").read_text(), "{")
 
 
 class Disk(Base):
+    def test_unrelated_files_survive_poll_and_corrupt_state(self):
+        foreign = self.dir / ".enot-private"
+        foreign.write_bytes(b"keep me")
+        self.w.poll()
+        self.assertEqual(foreign.read_bytes(), b"keep me")
+        (self.dir / "state.json").write_bytes(b"{")
+        with self.assertRaises(m.Refused):
+            self.w.poll()
+        self.assertEqual(foreign.read_bytes(), b"keep me")
+
+
     def test_reader_blocks_replace(self):
         real, left = os.replace, [2]
 
