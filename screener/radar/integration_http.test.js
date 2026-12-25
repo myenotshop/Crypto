@@ -1,5 +1,6 @@
 'use strict';
 const {test}=require('node:test'),A=require('node:assert/strict'),{spawn}=require('node:child_process'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),vm=require('node:vm'),crypto=require('node:crypto');
+const {createOutbox}=require('./outbox.cjs');
 const {createBridge}=require('./bridge_client.cjs'),{createTransport}=require('./transport.cjs'),{cardController}=require('./bridge_form.js');
 test('generated radar row handler -> real loopback HTTP -> SQLite -> history with frozen card',async t=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'enot-http-'));
@@ -21,4 +22,16 @@ test('generated radar row handler -> real loopback HTTP -> SQLite -> history wit
  now=T+700;const controller=cardController(observer,()=>vm.runInContext('focusM1.binding()',c),()=>{});
  const d=await controller.submit({action:'pass',reason:'fixture'});A.equal(d.coverage,'observed_only');A.equal(d.evidence.length,1);A.equal(d.fields.reason,'fixture');
  await controller.submit({action:'idea'});const history=await(await fetch(url+'/api/bridge/history')).json();A.deepEqual(history,[d]);
+ // Stop after observing an event: the displayed chart may be gone but its identity is still preserved.
+ now=T+800;vm.runInContext('focusM1.stop()',c);
+ await Promise.all(pending);await new Promise(r=>setImmediate(r));
+ now=T+900;
+ const m=new Map(),storage={get length(){return m.size},key:i=>[...m.keys()][i],getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};
+ const box=createOutbox(storage),fields={schema:1,action:'idea',style:'scalp',reason:'synthetic',needs:'test',plan:{side:'long',trigger:'test',cancel:'test',target:'test',minutes:'10'}};
+ const bytes=observer.prepare(observer.lastBinding(),fields);
+ await A.rejects(box.replay(bytes,async raw=>{await observer.submit(raw);throw Error('response lost')}));
+ A.equal(box.list().length,1);
+ const revived=createOutbox(storage),saved=await revived.replay(revived.list()[0].raw,observer.submit);
+ A.equal(saved.coverage,'partial');A.ok(saved.flags.includes('stream_stopped'));A.deepEqual(saved.fields,fields);A.equal(revived.list().length,0);
+ const after=await(await fetch(url+'/api/bridge/history?with_count=1')).json();A.equal(after.total,2);A.deepEqual(after.rows,[saved,d]);
 });
