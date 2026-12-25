@@ -151,7 +151,7 @@ class Ledger:
             if local_id is not None:
                 row=self.db.execute("SELECT selection FROM local_choices WHERE local_id=?",(local_id,)).fetchone()
                 need(row is not None and row[0]==selection,"Чужой ключ выбора")
-            need(identity(binding)==s["label"] and origin==s["origin"] and mono>=s["mono"],
+            need(binding==b and identity(binding)==s["label"] and origin==s["origin"] and mono>=s["mono"],
                  "Чужая вкладка, поток или порядок выбора")
             need(through>=b["through"] and through-b["through"]<=MAX_WINDOW,"Неполное или чрезмерное окно")
             evidence=[];missing=[]
