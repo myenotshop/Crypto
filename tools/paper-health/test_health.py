@@ -77,6 +77,15 @@ class Info(unittest.TestCase):
         self.assertEqual(current['ok'],1)
         self.assertIs(h.keep(base,current),current)
 
+    def test_no_server_clock_same_scan(self):
+        answer=info()
+        answer.pop("now")
+        view=h.build(answer,self.base,T+40)
+        self.assertIn("UNKNOWN",codes(view))
+        self.assertIsNone(view["since_s"])
+        self.assertFalse(view["ok"])
+        self.assertIs(h.keep(self.base,view),self.base)
+
     def test_stuck_boundary(self):
         for gap, stuck in ((149, False), (150, True)):
             s = make(info(now=(T + 20 + gap) * 1000), self.base)
