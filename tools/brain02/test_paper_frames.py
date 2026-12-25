@@ -9,6 +9,9 @@ import unittest
 import paper_frames as frames
 import paper_m1_result as check
 import test_paper_m1_result as data
+import test_attempt_integration as manual
+from integration_app import make
+from attempt_ledger import collect
 
 
 class Frames(unittest.TestCase):
@@ -56,6 +59,71 @@ class Frames(unittest.TestCase):
             self.assertEqual(done["report"]["counts"]["confirmed"],1)
             self.assertEqual(done["report"]["counts"]["no_trade"],1)
             self.assertTrue(all(r["manual_link"] is None for r in done["report"]["items"]))
+
+    def paired(self):
+        plan, entry, end = deepcopy(self.steps)
+        plan["comparison"] = frames.WAIT
+        t = data.T0+3*data.M
+        waiting = dict(entry, previous=entry["last"], last=t, recorded_at=t+3000,
+                       closes=[data.bar(data.Case.L,3)])
+        end["previous"] = t
+        return [plan,entry,waiting,end]
+
+    def test_pair_needs_three_timely_prices_and_a_rule_at_plan_time(self):
+        steps = self.paired()
+        for n in range(1,4):
+            pending = frames.replay("qa",steps[:n])["comparisons"][0]
+            self.assertEqual((pending["status"],pending["delayed"],pending["delta_pp"]),("pending",None,None))
+        self.assertEqual(frames.replay("qa",self.steps)["comparisons"],[])
+        for i in (1,2,3):
+            bad = deepcopy(steps)
+            bad[i]["comparison"] = frames.WAIT
+            with self.assertRaises(check.Bad):
+                frames.replay("qa",bad)
+        for kind in ("late","missing","conflict","wrong_pair"):
+            bad = deepcopy(steps)
+            mark = bad[2]["closes"][0]
+            if kind=="late":bad[2]["recorded_at"]+=data.M
+            if kind=="missing":bad[2]["closes"]=[]
+            if kind=="conflict":bad[2]["closes"].append(dict(mark,close="1"))
+            if kind=="wrong_pair":mark["symbol"]="SOLUSDT"
+            if kind in ("late","missing"):
+                got = frames.replay("qa",bad)
+                self.assertEqual(got["report"]["counts"]["confirmed"],1)
+                self.assertEqual(got["comparisons"][0]["status"],"missing_timely_frame")
+                self.assertIsNone(got["comparisons"][0]["delta_pp"])
+            else:
+                with self.assertRaises(check.Bad):
+                    frames.replay("qa",bad)
+
+    def test_restore_manual_and_paper_together(self):
+        t = manual.JournalSnapshot()
+        t.setUp()
+        self.addCleanup(t.doCleanups)
+        t.linked()
+        original = collect(t.path)
+        steps = self.paired()
+        for step in steps[:3]:
+            self.assertEqual(t.t.post("paper",step)[0],200)
+        t.t.s.shutdown()
+        t.t.s.server_close()
+        t.t.s.ledger.close()
+        server = make(t.path,t.path.parent)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.ledger.close)
+        db = server.ledger.db
+        self.assertEqual(frames.snapshot(db,"qa"),frames.replay("qa",steps[:3]))
+        final = frames.append(db,steps[-1])
+        self.assertEqual(frames.append(db,steps[0]),final)
+        self.assertEqual(collect(t.path),original)
+        self.assertEqual(final["report"]["counts"]["confirmed"],1)
+        self.assertEqual(final["report"]["counts"]["no_trade"],1)
+        self.assertFalse(final["training_eligible"])
+        self.assertEqual(len(final["comparisons"]),1)
+        pair = final["comparisons"][0]
+        self.assertEqual(pair["ref"],steps[-1]["plan_sha256"])
+        self.assertAlmostEqual(pair["delayed"]["net"],(101.93-55-.0007*(101.93+55))*100/55)
+        self.assertAlmostEqual(pair["delta_pp"],pair["delayed"]["net"]-steps[-1]["rows"][0]["net"])
 
     def test_cannot_import_final_as_plan_or_guess_link(self):
         with self.assertRaises(check.Bad):

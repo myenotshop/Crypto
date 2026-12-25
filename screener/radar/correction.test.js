@@ -24,7 +24,7 @@ function scenario(name,run){test(name,async t=>{
    getItem:k=>db.get(k)??null,setItem:(k,v)=>db.set(k,v),removeItem:k=>db.delete(k)};
  let queue=Promise.resolve(),sent=[];
  const locks={request(_,fn){const p=queue.then(fn);queue=p.catch(()=>{});return p}};
- function tab({lose=0,receipt}={}){
+ function tab({lose=0,receipt,attempts}={}){
    const el={},listeners={},events={};
    const get=k=>el[k]??={style:{},children:[],disabled:false,value:'',
     replaceChildren(){this.children=[]},append(b){this.children.push(b)},
@@ -44,6 +44,7 @@ function scenario(name,run){test(name,async t=>{
       A.ok(u.startsWith('/api/bridge/'));
       if(u.endsWith('decide'))sent.push(JSON.parse(o.body));
       const r=await fetch(url+u,o);
+      if(attempts&&u.endsWith('/attempts'))return attempts(r);
       if(u.endsWith('decide')&&r.ok&&lose>0){
         lose--;await r.text();throw Error('lost response');
       }
@@ -55,7 +56,7 @@ function scenario(name,run){test(name,async t=>{
    for(const s of sources)vm.runInContext(s,ctx);
    vm.runInContext(radar,ctx);
    listeners.DOMContentLoaded();
-   return {el,reason,write(s){reason.value=s;events.input()},prompts:()=>confirmations,
+   return {el,reason,storage:listeners.storage,write(s){reason.value=s;events.input()},prompts:()=>confirmations,
     save(){form.onsubmit({preventDefault(){}})},edit(){return el.testPending.children[0].onclick()}};
  }
  const rows=async()=>await (await fetch(url+'/api/bridge/history')).json();
@@ -68,13 +69,24 @@ scenario('paper M1 buttons resume independent long and short with no manual deci
    A.match(await click(),/План сохранён/);
    const initial=await inspect(name);
    A.ok(initial.active);A.equal(initial.state.log[0].status,'planned');
+   A.equal(initial.comparisons[0].ref,initial.active);
+   A.equal(initial.comparisons[0].delayed,null);
    A.match(await click(),/Виртуальный вход/);
+   A.match(await click(),/Срез \+3 мин сохранён/);
+   A.equal((await inspect(name)).comparisons[0].delta_pp,null);
    const done=await click();A.match(done,net);A.match(done,/Новый план пропущен/);
+   A.match(done,/разница с \+2 мин/);
    A.equal(await click(),done);
    const final=await inspect(name);
    A.equal(final.training_eligible,false);A.equal(final.active,null);
    A.deepEqual(final.report.counts,{confirmed:1,no_trade:1,error:0,unprovable:0});
    A.equal(final.report.items.find(x=>x.verdict==='confirmed').ref,initial.active);
+   const [pair]=final.comparisons;
+   A.equal(pair.status,'paired');A.equal(pair.ref,initial.active);
+   const long=name==='long',ratio=long?101.93/101.14:0.08575/0.08597;
+   const expected=(long?100:-100)*(ratio-1)-.07*(1+ratio);
+   A.ok(Math.abs(pair.delayed.net-expected)<1e-10);
+   A.ok(Math.abs(pair.delta_pp-(expected-final.state.log[0].net))<1e-10);
  }
  A.deepEqual(await rows(),[]);
 });
@@ -98,6 +110,24 @@ async function refuse(a){
  a.el.testA.onclick();a.write('  ');a.save();
  await until(()=>a.el.testCorrect.hidden===false);
 }
+scenario('a delayed snapshot cannot certify an earlier state after refusal, correction or storage change',async({tab})=>{
+ let resume;
+ const a=tab({attempts:r=>new Promise(ok=>{resume=()=>ok(r)})});
+ const load=()=>a.el.testAttemptsLoad.onclick(),text=()=>a.el.testAttempts.textContent;
+ const old=load();await until(()=>!!resume);
+ await refuse(a);resume();await old;
+ A.match(text(),/устареть/);
+ async function refresh(){
+   resume=null;const p=load();await until(()=>!!resume);resume();await p;
+   A.match(text(),/Проверенный снимок/);A.match(text(),/Обновляется вручную/);
+ }
+ await refresh();A.match(text(),/отказов 1/);
+ a.el.testCorrect.onclick();a.write('corrected');a.save();
+ await until(()=>!a.el.testFresh.disabled);A.match(text(),/устареть/);
+ await refresh();A.match(text(),/исправлений 1/);
+ a.storage({key:'other'});A.match(text(),/Проверенный снимок/);
+ a.storage({key:'enot.fixture.pending.v1.change'});A.match(text(),/устареть/);
+});
 for(const symbol of ['STRKUSDT','SOLUSDT']){
  scenario('stale direct correction after another tab saved: '+symbol,async({tab,rows,sent,db})=>{
    const a=tab();await refuse(a);

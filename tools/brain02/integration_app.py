@@ -3,7 +3,8 @@ import argparse,json,threading,re
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from mono_gate import Ledger,need,canonical
-from attempt_ledger import collect
+from attempt_ledger import BAD, CATEGORY, collect, stored
+from audit_ledger import audit_record
 import paper_frames
 import sqlite3
 
@@ -22,6 +23,25 @@ def validate_card(fields):
     need(plan["side"] in ("long","short"),"Сторона плана")
     need(all(bounded(plan[k],500,True) for k in ("trigger","cancel","target")),"Условия плана")
     need(isinstance(plan["minutes"],str) and re.fullmatch(r"[0-9]{1,4}",plan["minutes"]) and 1<=int(plan["minutes"])<=1440,"Срок плана")
+
+def read_decisions(db, rid=None):
+    """Quarantine individual rows, even malformed SQLite TEXT, before HTTP encoding."""
+    sql = """SELECT CAST(id AS BLOB),typeof(id),CAST(request AS BLOB),typeof(request),
+                    CAST(result AS BLOB),typeof(result) FROM decisions """
+    rows = (db.execute(sql+"ORDER BY rowid DESC LIMIT 100") if rid is None
+            else db.execute(sql+"WHERE id=?", (rid,)))
+    valid, skipped = [], 0
+    for key, kind, req, req_type, raw, raw_type in rows:
+        try:
+            need(kind=="text","id_format")
+            request, result = stored(req,req_type), stored(raw,raw_type)
+            audit_record(db,key.decode(),request,result,has_links=True,has_rejections=True)
+            canonical(result).encode("utf-8")
+            valid.append(result)
+        except BAD:
+            skipped += 1
+    return valid, skipped
+
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args):pass
@@ -61,9 +81,10 @@ class Handler(BaseHTTPRequestHandler):
         receipt=re.fullmatch(r"/api/bridge/receipt/([A-Za-z0-9_-]{1,80})",self.path)
         if receipt:
             with self.server.ledger.lock:
-                row=self.server.ledger.db.execute("SELECT result FROM decisions WHERE id=?",receipt.groups()).fetchone()
-            if not row:return self.out(404,{"error":"Нет квитанции"})
-            return self.out(200,json.loads(row[0]))
+                rows,skipped=read_decisions(self.server.ledger.db,receipt.group(1))
+            if skipped:return self.out(409,{"error":"Квитанция не прошла проверку"})
+            if not rows:return self.out(404,{"error":"Нет квитанции"})
+            return self.out(200,rows[0])
         if self.path=="/":
             html=(self.server.radar/"Enot-Radar.html").read_text()
             needle="?installFocus():null"
@@ -77,10 +98,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.out(200,(self.server.radar/self.path[1:]).read_bytes(),"text/javascript")
         if self.path in ("/api/bridge/history","/api/bridge/history?with_count=1"):
             with self.server.ledger.lock:
-                rows=self.server.ledger.db.execute("SELECT result FROM decisions ORDER BY rowid DESC LIMIT 100").fetchall()
+                parsed,skipped=read_decisions(self.server.ledger.db)
                 count=self.server.ledger.db.execute("SELECT count(*) FROM decisions").fetchone()[0]
-            parsed=[json.loads(x[0]) for x in rows]
-            return self.out(200,{"rows":parsed,"total":count} if "with_count" in self.path else parsed)
+            return self.out(200,{"rows":parsed,"total":count,"skipped":skipped} if "with_count" in self.path else parsed)
         if self.path=="/api/bridge/history-count":
             with self.server.ledger.lock:
                 count=self.server.ledger.db.execute("SELECT count(*) FROM decisions").fetchone()[0]
@@ -121,10 +141,17 @@ class Handler(BaseHTTPRequestHandler):
         raw=canonical(p)
         cut=ledger.clock()
         with ledger.lock:
-            old=ledger.db.execute("SELECT request,error FROM rejected_decisions WHERE id=?",(rid,)).fetchone()
+            old=ledger.db.execute("""SELECT CAST(request AS BLOB),typeof(request),CAST(error AS BLOB),
+                                     typeof(error) FROM rejected_decisions WHERE id=?""",(rid,)).fetchone()
             if old:
-                if old[0]!=raw:return self.out(409,{"error":"Ключ занят отклонённым запросом"})
-                return self.out(409,{"error":old[1],"rejected":True,"requestId":rid})
+                if old[1]!="text" or old[0]!=raw.encode():return self.out(409,{"error":"Ключ занят отклонённым запросом"})
+                if ledger.db.execute("SELECT 1 FROM decisions WHERE id=?",(rid,)).fetchone():
+                    return self.out(409,{"error":"Конфликт записей"})
+                reason=old[2].decode(errors="replace") if old[3]=="text" else None
+                if reason not in CATEGORY:reason="Причина отказа не подтверждена"
+                return self.out(409,{"error":reason,"rejected":True,"requestId":rid})
+            if read_decisions(ledger.db,rid)[1]:
+                return self.out(409,{"error":"Квитанция не прошла проверку"})
             try:
                 validate_card(p["fields"])
                 if "correctionOf" in p:need(isinstance(p["correctionOf"],str),"Нет исходного отказа")

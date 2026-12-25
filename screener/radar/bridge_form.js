@@ -50,10 +50,12 @@ function attemptText({summary:s,attempts}){
  const reasons={card:'поля карточки',binding:'пара или поток',selection:'выбор пары',
    receipts:'квитанции',transport:'доставка',window:'окно M1',request:'формат запроса',correction:'исправление'};
  const lines=[s.complete?'Проверенный снимок':'Неполный снимок. Есть повреждения или пробелы в истории.',
+   'Получен в '+new Date().toLocaleTimeString('ru-RU')+'. Обновляется вручную.',
    'Уникальных записей '+s.unique_attempts+' · сохранено '+s.saved+' · отказов '+
    (s.rejection_history_known?s.rejected:'неизвестно (видно '+s.rejected+')')+
    ' · подтверждённых пропусков '+s.saved_passes+' · исправлений '+s.linked_corrections,
    'Порядок по идентификатору. Повторы доставки отдельно не считаются.'];
+ if(s.unknown_reasons)lines.push('Отказов с неизвестной причиной — '+s.unknown_reasons);
  for(const x of attempts){
    const status=x.status==='id_conflict'?'Конфликт ID':x.status==='rejected'?'Отказ':'Сохранено';
    const detail=x.issue?'данные не подтверждены':x.status==='rejected'?
@@ -64,12 +66,13 @@ function attemptText({summary:s,attempts}){
  }
  return lines.join('\n');
 }
-// Three deterministic fixture snapshots. Each next scan is computed only from
+// Each next scan is computed only from
 // the committed response of the previous scan and the current synthetic bars.
 function paperFrame(snapshot,side){
  const M=60000,start=1800000000000;
  const {state,journal,active}=snapshot;
- const n=state.last===0?0:state.last===start?2:state.last===start+2*M?5:null;
+ const paired=snapshot.comparisons.some(c=>c.ref===active);
+ const n=state.last===0?0:state.last===start?2:state.last===start+2*M?(paired?3:5):state.last===start+3*M?5:null;
  if(n===null)return null;
  const T=start+n*M,now=T+2000;
  const series=(direction,tail)=>{
@@ -80,7 +83,7 @@ function paperFrame(snapshot,side){
    });
    return {bars,data:Radar.series(bars,T)};
  };
- const market=series(side,side===1?{2:'100.37',5:'101.93'}:{2:'0.08516',5:'0.08575'});
+ const market=series(side,side===1?{2:'100.37',3:'101.14',5:'101.93'}:{2:'0.08516',3:'0.08597',5:'0.08575'});
  const res=[['SOLUSDT',series(0,{}).data],['STRKUSDT',market.data]];
  // The final scan has no eligible quote for a new plan, so Paper records a skip.
  const books=new Map(n===5?[]:res.map(([s])=>[s,{bidPrice:99.99,askPrice:100.01,time:now-2}]));
@@ -91,7 +94,8 @@ function paperFrame(snapshot,side){
    const b=market.bars.at(-1);
    closes.push({symbol:'STRKUSDT',open_time:b[0],close_time:b[6],close:b[4],received_at:now});
  }
- return {journal,previous:state.last,last:T,recorded_at:now+1,plan_sha256:active,rows,closes};
+ return {journal,previous:state.last,last:T,recorded_at:now+1,plan_sha256:active,rows,closes,
+         ...(n===0?{comparison:'wait_one_m1_v1'}:{})};
 }
 
 function setupPaper(get){
@@ -116,8 +120,12 @@ function setupPaper(get){
      const x=stored.state.log[0],proof=stored.report.items.find(i=>i.verdict==='confirmed');
      const title=x.symbol+' · '+(x.side===1?'лонг':'шорт')+' · вход +2 мин · выход +5 мин';
      const lines=[title];
+     const pair=stored.comparisons.find(c=>c.ref===(proof?.ref??stored.active));
+     if(pair)lines.push('Сравнение по тому же плану — вход через 3 минуты, общий выход через 5 минут.');
      if(x.status==='planned')lines.push('План сохранён до входа. Следующий шаг — виртуальный вход.');
-     else if(x.status==='entered')lines.push('Виртуальный вход по '+x.entry+'. Следующий шаг — сверка выхода.');
+     else if(x.status==='entered')lines.push('Виртуальный вход по '+x.entry+'. '+(
+       pair&&stored.state.last===x.entryAt?'Следующий шаг — цена через минуту.':
+       pair?'Срез +3 мин сохранён. Следующий шаг — сверка выхода.':'Следующий шаг — сверка выхода.'));
      else if(proof&&x.status==='closed'){
        const fmt=v=>v.toFixed(5)+'%';
        const p=proof.pnl;
@@ -125,6 +133,12 @@ function setupPaper(get){
          'До расходов '+fmt(p.gross)+' · комиссии '+fmt(p.fees)+' · проскальзывание '+fmt(p.slip),
          'После расходов '+fmt(p.net)+' · расчёт проверен',
          'Новый план пропущен. Нет свежей котировки для следующего входа.');
+       if(pair?.status==='paired'){
+         const d=pair.delayed;
+         lines.push('Вариант +3 мин по '+pair.entry+' · до расходов '+fmt(d.gross)+
+           ' · комиссии '+fmt(d.fees)+' · проскальзывание '+fmt(d.slip),
+           'После расходов '+fmt(d.net)+' · разница с +2 мин '+pair.delta_pp.toFixed(5)+' п.п.');
+       }else if(pair)lines.push('Сравнение недоступно. Нет своевременного среза.');
      }else throw Error();
      output.textContent=lines.join('\n');
    }catch{output.textContent='Подтверждения нет. Повтори шаг для сверки с журналом.'}
@@ -143,14 +157,22 @@ if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=
  const get=id=>document.getElementById(id),form=get('testCard'),save=get('testSave'),fresh=get('testFresh'),correct=get('testCorrect');
  setupPaper(get);
  const loadAttempts=get('testAttemptsLoad'),report=get('testAttempts');
+ let revision=0,requested=false;
+ function invalidate(){
+   revision++;
+   if(requested)report.textContent='Снимок мог устареть. Обнови его после записи.';
+ }
  loadAttempts.onclick=async()=>{
    if(loadAttempts.disabled)return;
+   requested=true;
+   const version=revision;
    loadAttempts.disabled=true;report.textContent='Проверяю записи…';
    try{
      const r=await fetch('/api/bridge/attempts',{signal:AbortSignal.timeout(10000)});
      if(!r.ok)throw Error();
-     report.textContent=attemptText(await r.json());
-   }catch{report.textContent='Снимок недоступен. Обнови его повторно.'}
+     const data=await r.json();
+     if(version===revision)report.textContent=attemptText(data);
+   }catch{if(version===revision)report.textContent='Снимок недоступен. Обнови его повторно.'}
    finally{loadAttempts.disabled=false}
  };
  // Only the actual focused chart and the local card are interactive in this fixture.
@@ -162,7 +184,19 @@ if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=
  const mayReplace=()=>!dirty||confirm('Заменить текущий черновик? Несохранённые изменения будут потеряны.');
  let sym=null,bar=null,up=false,replaying=false;
  const outbox=createOutbox({get length(){return localStorage.length},key:i=>localStorage.key(i),getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v),removeItem:k=>localStorage.removeItem(k)});
- const history=async()=>{try{const r=await fetch('/api/bridge/history?with_count=1');if(!r.ok)throw Error('HTTP '+r.status);const {rows,total}=await r.json();get('testHistory').textContent='Показано '+rows.length+' из '+total+'\n'+rows.map(x=>[x.binding.symbol,x.fields?.action,x.fields?.style,x.fields?.reason,x.coverage,x.id].join(' · ')).join('\n')}catch(e){get('testHistory').textContent=e.message}};
+ let historyVersion=0;
+ async function history(){
+   const version=++historyVersion;
+   try{
+     const r=await fetch('/api/bridge/history?with_count=1');
+     if(!r.ok)throw Error('HTTP '+r.status);
+     const {rows,total,skipped}=await r.json();
+     if(version!==historyVersion)return;
+     const warning=skipped?' · не прошли проверку среди последних 100 — '+skipped:'';
+     get('testHistory').textContent='Показано '+rows.length+' из '+total+warning+'\n'+
+       rows.map(x=>[x.binding.symbol,x.fields?.action,x.fields?.style,x.fields?.reason,x.coverage,x.id].join(' · ')).join('\n');
+   }catch(e){if(version===historyVersion)get('testHistory').textContent=e.message}
+ }
  function pending(){
    const box=get('testPending');box.replaceChildren();
    try{
@@ -177,10 +211,10 @@ if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=
            if(!c.fresh(item)){get('testResult').textContent='Заверши текущую карточку';return}
            restore(item.fields);dirty=true;pick(item.symbol);return;
          }
-         replaying=true;pending();
+         replaying=true;invalidate();pending();
          try{await c.replay(item);await history()}
          catch(e){get('testResult').textContent=e.message}
-         finally{replaying=false;pending()}
+         finally{replaying=false;invalidate();pending()}
        };
        box.append(b);
      }
@@ -188,6 +222,7 @@ if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=
  }
  const readBinding=()=>{const b=focusM1.decisionBinding();return b&&b.symbol===sym?b:null};
  const c=cardController(observer,readBinding,s=>{
+   if(s.busy||s.saved||s.error&&!s.notSent)invalidate();
    save.disabled=s.busy||s.saved||!!s.rejected;correct.hidden=!s.rejected;fresh.disabled=s.busy||!!s.frozen&&!s.saved;for(const id of ['testA','testB'])get(id).disabled=s.busy||!!s.frozen;
    for(const name of ['action','style','reason','side','trigger','cancel','target','minutes','needs'])form.elements[name].disabled=!!s.frozen;
    save.textContent=s.frozen&&!s.saved?'Повторить ту же запись':'Сохранить';
@@ -217,7 +252,10 @@ if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=
  };
  correct.onclick=()=>{try{if(c.correct())dirty=true}catch(e){get('testResult').textContent=e.message}};
  fresh.onclick=()=>{if(mayReplace()&&c.fresh()){form.reset();dirty=false;syncPlan()}};
- history();pending();addEventListener('storage',pending);
+ history();pending();addEventListener('storage',e=>{
+   if(e.key===null||e.key?.startsWith('enot.fixture.pending.v1.'))invalidate();
+   pending();
+ });
 });
 
 if(typeof module!=='undefined')module.exports={cardController};

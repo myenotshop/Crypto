@@ -123,7 +123,10 @@ def collect(path):
             if not source or source["status"]!="rejected" or source["issue"]:
                 x.update(issue="invalid_correction_root",correction_of_ref=None,symbol=None,symbol_state=None,action=None)
         count=lambda f:sum(map(f,attempts))
-        conflicts=count(lambda x:x["status"]=="id_conflict");issues=count(lambda x:x["issue"] is not None)
+        conflicts=count(lambda x:x["status"]=="id_conflict")
+        # A reason can be unreadable even when the saved request proves the link.
+        unknown=count(lambda x:x["rejection_category"]=="unrecognized")
+        issues=count(lambda x:x["issue"] is not None or x["rejection_category"]=="unrecognized")
         if len(attempts)!=sum(t["rows"] or 0 for t in tables.values())-conflicts:raise ValueError("count_mismatch")
         legacy="fixture_rejection_history_gap" in names
         linked=count(lambda x:x["correction_of_ref"] is not None)
@@ -131,7 +134,7 @@ def collect(path):
         summary=dict(version=2,mode="fixture_attempts",tables=tables,support_missing=support,unique_attempts=len(attempts),
             linked_corrections=linked,unverified_links=unverified_links,rejection_history_known=rejections and not legacy,
             saved=count(lambda x:x["status"]=="saved"),rejected=count(lambda x:x["status"]=="rejected"),id_conflicts=conflicts,
-            with_issue=issues,saved_passes=count(lambda x:x["action"]=="pass"),eligible_for_market_training=0,
+            with_issue=issues,unknown_reasons=unknown,saved_passes=count(lambda x:x["action"]=="pass"),eligible_for_market_training=0,
             complete=not issues and not unverified_links and not support and not legacy and all(t["state"]=="ok" for t in tables.values()),
             not_stored=([] if links else ["correction_link"])+["attempt_order","repeat_count","fill","outcome"])
         return dict(summary=summary,attempts=attempts)

@@ -5,6 +5,7 @@ import subprocess
 import sys
 import unittest
 from urllib.request import urlopen
+from urllib.error import HTTPError
 
 import test_attempt_ledger as fixture
 from attempt_ledger import collect
@@ -54,6 +55,52 @@ class JournalSnapshot(unittest.TestCase):
     def test_no_inference_even_with_matching_symbol(self):
         self.t.four()
         self.assertEqual(self.snapshot()["summary"]["linked_corrections"],0)
+
+    def test_unknown_reason_keeps_verified_link_without_certifying_snapshot(self):
+        self.linked()
+        before = self.snapshot()
+        for rid in ("root","another"):
+            old = self.t.db.execute("SELECT error FROM rejected_decisions WHERE id=?",(rid,)).fetchone()[0]
+            for bad in (b"\xff", b"sk-private-unknown"):
+                with self.subTest(rid=rid, bad=bad):
+                    self.t.sql("UPDATE rejected_decisions SET error=CAST(? AS TEXT) WHERE id=?",bad,rid)
+                    report = self.snapshot()
+                    s = report["summary"]
+                    self.assertEqual((s["complete"],s["unknown_reasons"],s["with_issue"]),(False,1,1))
+                    self.assertEqual((s["unique_attempts"],s["linked_corrections"]),(4,1))
+                    self.assertNotIn("sk-private",canonical(report))
+                    opts = {} if rid=="root" else {"correctionOf":"root"}
+                    status, replay = self.t.decide(rid,fixture.BAD,**opts)
+                    self.assertEqual((status,replay["rejected"],replay["error"]),
+                                     (409,True,"Причина отказа не подтверждена"))
+                    self.assertEqual(report,self.snapshot())
+                    self.assertEqual([x["correction_of_ref"] for x in report["attempts"]],
+                                     [x["correction_of_ref"] for x in before["attempts"]])
+            self.t.sql("UPDATE rejected_decisions SET error=? WHERE id=?",old,rid)
+            self.assertEqual(self.snapshot(),before)
+        self.t.sql("UPDATE rejected_decisions SET error='?',request='{' WHERE id='another'")
+        self.assertEqual(self.snapshot()["summary"]["with_issue"],1)
+
+    def test_history_keeps_valid_records_and_receipt_rejects_corruption(self):
+        self.linked()
+        def get(path):
+            with urlopen(f"http://127.0.0.1:{self.t.s.server_port}/api/bridge/{path}",timeout=3) as r:
+                return json.load(r)
+        survivor = get("receipt/fixed")
+        wrong = canonical(get("receipt/skip") | {"id":"sk-private-wrong"}).encode()
+        for cell in (b"\xff", b"{", b"["*20000, wrong):
+            with self.subTest(prefix=cell[:8]):
+                self.t.sql("UPDATE decisions SET result=CAST(? AS TEXT) WHERE id='skip'",cell)
+                self.assertEqual(get("history"),[survivor])
+                self.assertEqual(get("history?with_count=1"),dict(rows=[survivor],total=2,skipped=1))
+                with self.assertRaises(HTTPError) as error:
+                    get("receipt/skip")
+                self.assertEqual(error.exception.code,409)
+                self.assertNotIn(b"sk-private",error.exception.read())
+                status, retry = self.t.decide("skip",fixture.PASS)
+                self.assertEqual(status,409)
+                self.assertNotIn("rejected",retry)
+                self.assertEqual(get("receipt/fixed"),survivor)
 
     def test_bad_bytes_and_depth_do_not_hide_good_decision(self):
         self.linked()
