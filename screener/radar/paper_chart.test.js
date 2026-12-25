@@ -88,11 +88,69 @@ test('assembled shadow canvas: two arrows, revised point suppressed, no stale ma
    return el.focusPaper.textContent;
  }
  assert.match(pick('AAAUSDT'),/Вход · лонг[\s\S]*Выход · лонг/);
- assert.deepEqual(fills,['#ffc36c','#62e1bc','#ff9394']);
+ assert.deepEqual(fills,['#ffc36c','#ffffff','#ff9394']);
  assert.equal(pick('BBBUSDT'),'');
  assert.deepEqual(fills,['#ffc36c']);
  c[46]=101;
  assert.match(pick('AAAUSDT'),/цена отличается/);
  assert.deepEqual(fills,['#ffc36c','#ff9394']);
  el.focusStop.onclick();assert.equal(el.focusPaper.textContent,'');
+});
+
+test('CSS-sized peak, edge arrows and redraw stay aligned across sizes and densities',()=>{
+ const points=Array(51).fill(100),markers=[],frames=[],shapes=[],nodes={};
+ let width=336,socket,resize,transform,path,disconnected=0;
+ const pen={
+   setTransform(a,b,c,d){transform=[a,d]},clearRect(){shapes.length=0},
+   setLineDash(){},beginPath(){path=[]},closePath(){},
+   moveTo(x,y){path.push([x,y])},lineTo(x,y){path.push([x,y])},arc(x,y,r){path.push([x,y,r])},
+   stroke(){shapes.push({path,color:this.strokeStyle,stroke:this.lineWidth})},
+   fill(){shapes.push({path,color:this.fillStyle})}
+ };
+ const plot={getContext:()=>pen,getBoundingClientRect:()=>({width,height:116})};
+ nodes.focusPlot=plot;
+ const now=T+M-1,s='AAAUSDT',snap={T,now,local:now,res:[]};
+ const ctx=vm.createContext({snap,running:true,document:{hidden:false},$:id=>nodes[id]??={},
+   set(id,value){nodes[id]=value},time:String,price:String,fmt:String,valid:()=>true,
+   Date:class extends Date{static now(){return now}},crypto:require('node:crypto'),
+   performance:{timeOrigin:T,now:()=>100},requestAnimationFrame:f=>frames.push(f),setTimeout(){},clearTimeout(){},
+   ResizeObserver:class{constructor(f){resize=f}observe(target){assert.equal(target,plot)}disconnect(){disconnected++}},
+   WebSocket:class{constructor(){socket=this}close(){}},
+   paperUI:{chart:()=>markers,chartLabel:m=>m.kind}
+ });
+ const ui=vm.runInContext(require('node:fs').readFileSync(__dirname+'/focus.js','utf8')+'\ninstallFocus()',ctx);
+ const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,`${a} vs ${b}`);
+ for(const [index,kind,price] of [[46,'entry',101],[0,'entry',99],[50,'exit',101],[49,'exit',100]]){
+   points.fill(100);points[index]=price;
+   markers.length=0;
+   markers.push({kind,index,value:price},{kind:'plan',index});
+   snap.res=[[s,{T,c:points.slice(0,50)}]];
+   ui.select(s);
+   socket.onmessage({data:JSON.stringify({s,e:'kline',E:now,k:{s,t:T,T:now,i:'1m',c:String(points[50]),x:true}})});
+   for(const f of frames.splice(0))f();
+   assert.ok(shapes.length);
+   for(width of [266,336,1173.22]){
+     for(ctx.devicePixelRatio of [1,1.25,2,3,4]){
+       resize();
+       near(transform[0]*width,plot.width);near(transform[1]*116,plot.height);
+       assert.equal(plot.width,Math.round(width*Math.min(3,ctx.devicePixelRatio)));
+       const line=shapes[0],arrow=shapes.at(-1),outline=shapes.at(-2);
+       assert.notEqual(arrow.color,line.color);
+       assert.notEqual(outline.color,line.color);
+       assert.equal(outline.stroke,2);
+       assert.equal(line.path.length,51);assert.deepEqual(arrow.path,outline.path);
+       const [[x,y],[left,base],[right]]=arrow.path;
+       assert.deepEqual([x,y],line.path[index]);
+       near(x,7+index*(width-14)/50);near(y,price===101?12:price===99?104:58);
+       near(right-left,width===266?7.056:9);near(base-y,kind==='entry'?9:-9);
+       for(const [u,v] of arrow.path)assert.ok(u>=1&&u<=width-1&&v>=1&&v<=115);
+       if(index===49)assert.ok(right+1<width-7);
+     }
+   }
+   ui.stop();
+   shapes.length=0;resize();
+   assert.equal(shapes.length,0);
+   assert.equal(plot.hidden,true);
+ }
+ assert.equal(disconnected,4);
 });

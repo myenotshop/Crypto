@@ -50,7 +50,7 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 .pick{margin:6px 0 0;padding-top:4px;overflow-wrap:anywhere}.pick summary{font-size:13px;color:var(--blue)}
 .attempt div{flex:1;min-width:210px}.attempt small{display:block}
 #focusBox{border:1px solid var(--border);padding:14px;margin:12px 0;border-radius:12px;background:var(--panel)}
-#focusPaper{white-space:pre-line;overflow-wrap:anywhere;color:var(--muted);max-height:10rem;overflow:auto}
+#focusPaper{white-space:pre-line;overflow-wrap:anywhere;color:var(--muted);max-height:16rem;overflow:auto}
 #focusPlot{width:100%;height:116px;margin-top:10px}
 #focusLog{white-space:pre-line;overflow-wrap:anywhere}
 [data-focus]{padding:3px 6px;margin-left:6px;font-size:12px;color:var(--blue)}
@@ -706,7 +706,7 @@ function installFocus(mode='shadow',observer=null,makeSocket=()=>new WebSocket('
  }
  function stopFocus(reason='Поток остановлен'){
    const a=current;if(!a)return;
-   current=null;a.meter.cancel();clearTimeout(a.timeout);
+   current=null;a.resize?.disconnect();a.meter.cancel();clearTimeout(a.timeout);
    if(a.ws){
      a.ws.onmessage=a.ws.onerror=a.ws.onclose=a.ws.onopen=null;
      try{a.ws.close()}catch{}
@@ -722,35 +722,56 @@ function installFocus(mode='shadow',observer=null,makeSocket=()=>new WebSocket('
  }
  function drawLine(values,symbol,bar,closed){
    const canvas=$('focusPlot'),ctx=canvas.getContext('2d');
+   canvas.hidden=false;
+   // Draw in CSS pixels. The shadow chart has an explicit CSS width and height.
+   const rect=mode==='shadow'&&canvas.getBoundingClientRect?.();
+   const width=rect?.width||900,height=rect?.height||120;
+   if(rect?.width&&rect.height){
+     const scale=Math.min(3,Math.max(1,globalThis.devicePixelRatio||1));
+     const w=Math.round(width*scale),h=Math.round(height*scale);
+     if(canvas.width!==w)canvas.width=w;
+     if(canvas.height!==h)canvas.height=h;
+     ctx.setTransform(w/width,0,0,h/height,0,0);
+   }
    const low=Math.min(...values),high=Math.max(...values),span=high-low;
-   const y=x=>span?108-96*((x-low)/span):60;
-   ctx.clearRect(0,0,900,120);
-   ctx.beginPath();ctx.strokeStyle='#62e1bc';ctx.lineWidth=2.5;
-   values.forEach((v,i)=>i?ctx.lineTo(i*17.8+5,y(v)):ctx.moveTo(5,y(v)));ctx.stroke();
-   ctx.beginPath();ctx.arc(895,y(values.at(-1)),4,0,2*Math.PI);ctx.fillStyle='#ffc36c';ctx.fill();
-   if(mode==='shadow'&&typeof paperUI!=='undefined'){
-     const marks=paperUI.chart(symbol,bar,values,closed);
-     for(const m of marks){
-       if(m.conflict)continue;
-       const x=5+m.index*17.8;
-       ctx.beginPath();
-       if(m.kind==='plan'){
-         ctx.strokeStyle='#8db6ff';ctx.lineWidth=2;
-         ctx.moveTo(x,2);ctx.lineTo(x,118);ctx.stroke();
-         continue;
-       }
-       const py=y(m.value),entry=m.kind==='entry',d=entry?1:-1;
-       ctx.strokeStyle=entry?'#62e1bc':'#ff9394';
-       ctx.lineWidth=2;ctx.setLineDash([5,4]);
-       ctx.moveTo(x,py);ctx.lineTo(900,py);ctx.stroke();ctx.setLineDash([]);
-       ctx.fillStyle=ctx.strokeStyle;
-       ctx.beginPath();ctx.moveTo(x,py);ctx.lineTo(x-5,py+10*d);
-       ctx.lineTo(x+5,py+10*d);ctx.fill();
+   const step=(width-14)/(values.length-1);
+   const x=i=>7+step*i;
+   // Leave room for the outline before the next minute on narrow screens.
+   const half=Math.min(4.5,step*.7);
+   const y=v=>span?height-12-(height-24)*((v-low)/span):height/2;
+   ctx.clearRect(0,0,width,height);
+   ctx.lineJoin='round';
+   ctx.beginPath();ctx.strokeStyle='#62e1bc';ctx.lineWidth=2;
+   values.forEach((v,i)=>i?ctx.lineTo(x(i),y(v)):ctx.moveTo(x(i),y(v)));ctx.stroke();
+   const marks=mode==='shadow'&&typeof paperUI!=='undefined'?paperUI.chart(symbol,bar,values,closed):[];
+   const arrows=[];
+   // A new plan or another guide can cross a previous arrow. Paint arrows last.
+   for(const m of marks){
+     if(m.conflict)continue;
+     const px=x(m.index);
+     ctx.beginPath();
+     if(m.kind==='plan'){
+       ctx.strokeStyle='#8db6ff';ctx.lineWidth=2;
+       ctx.moveTo(px,2);ctx.lineTo(px,height-2);ctx.stroke();
+       continue;
      }
-     set('focusPaper',marks.length?'Виртуальные события · '+symbol+' · синяя линия — срез плана, ▲ вход, ▼ выход. Время закрытия по Киеву.\n'+
+     const py=y(m.value),entry=m.kind==='entry',color=entry?'#ffffff':'#ff9394';
+     ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.setLineDash([5,4]);
+     ctx.moveTo(px,py);ctx.lineTo(width,py);ctx.stroke();ctx.setLineDash([]);
+     arrows.push({px,py,color,dy:entry?9:-9});
+   }
+   ctx.beginPath();ctx.arc(x(values.length-1),y(values.at(-1)),3,0,2*Math.PI);
+   ctx.fillStyle='#ffc36c';ctx.fill();
+   for(const {px,py,color,dy} of arrows){
+     ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(px-half,py+dy);
+     ctx.lineTo(px+half,py+dy);ctx.closePath();
+     ctx.strokeStyle='#0b1018';ctx.lineWidth=2;ctx.stroke();
+     ctx.fillStyle=color;ctx.fill();
+   }
+   if(mode==='shadow'){
+     set('focusPaper',marks.length?'Виртуальные события · '+symbol+' · синяя линия — срез плана, ▲ белый вход, ▼ красный выход. Время закрытия по Киеву.\n'+
        marks.map(paperUI.chartLabel).join('\n'):'');
    }
-   canvas.hidden=false;
  }
  function select(symbol){
    if(!valid(symbol))return;
@@ -777,6 +798,12 @@ function installFocus(mode='shadow',observer=null,makeSocket=()=>new WebSocket('
        set('focusSpeed','Первое ожидающее обновление → кадр, мс · p95 '+fmt(stats.p95,1)+' · p99 '+fmt(stats.p99,1)+
         ' · кадров '+stats.n+' · пропущено '+stats.discarded+(stats.n<100?' · мало данных':''));
      });
+   if(mode==='shadow'&&typeof ResizeObserver==='function'){
+     a.resize=new ResizeObserver(()=>{
+       if(current===a&&!document.hidden)a.repaint?.();
+     });
+     a.resize.observe($('focusPlot'));
+   }
    arm();
    try{
      const ws=a.ws=makeSocket();
@@ -800,7 +827,8 @@ function installFocus(mode='shadow',observer=null,makeSocket=()=>new WebSocket('
        arm();
        const pending=a.model.pending;
        a.meter.submit(tick,()=>{
-         drawLine(update.points,symbol,update.bar,update.closed);
+         a.repaint=()=>drawLine(update.points,symbol,update.bar,update.closed);
+         a.repaint();
          const state=update.closed?'закрыта':pending?'предварительно '+(pending>0?'↑':'↓'):'формируется';
          set('focusText',symbol+' · '+time(update.bar)+' · '+price(update.price)+' · '+state+
           (update.uncertain?' · неполная минута':''));
