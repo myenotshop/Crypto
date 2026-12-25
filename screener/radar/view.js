@@ -249,6 +249,7 @@ async function scan(signal){
  signal.throwIfAborted();
  if(now()-T>90000)throw Error('Загрузка заняла слишком долго. Данные устарели.');
  snap={T,now:now(),local:Date.now(),res,btc,books,total,attempts,universe,streamed,sent,btcStream:fast.has('BTCUSDT')};
+ paperUI.record(snap);
  draw(true);
  snap.elapsed=now()-T;
  set('speed','До вывода · '+fmt(snap.elapsed/1000,1)+' с от закрытия М1 · поток '+streamed+' · запросы свечей '+sent+' · BTC '+(snap.btcStream?'из потока':'по запросу'));
