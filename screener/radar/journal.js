@@ -252,6 +252,29 @@ function validPaperHistory(db,clock){
      }else if(x.status==='closed'){
        if(!next||end<x.exitAt||!positive(x.exit))return false;
        keys.push('exit');
+       if(Object.hasOwn(x,'exitAudit')){
+         const a=x.exitAudit,c=next.coverage;
+         if(!a||typeof a!=='object'||!exact(a,'review' in a?['source','review']:['source'])||
+            ![null,'rest','stream','carried'].includes(a.source)||
+            (a.source===null&&!a.review)||(a.source==='stream'&&end!==x.exitAt)||
+            (a.source==='carried'&&end===x.exitAt))return false;
+         if(c&&a.source&&(a.source==='rest'?c.usable<=c.streamed:!c.streamed))return false;
+         if('review' in a){
+           const r=a.review;
+           if(!r||!exact(r,['T','now','price'])||!positive(r.price)||
+              !Number.isFinite(Paper.account(x.side,x.entry,r.price).net)||
+              !minute(r.T)||r.T<=end||r.T>db.last||r.T>=x.exitAt+Radar.N*M||
+              !count(r.now)||r.now<r.T||r.now<=next.now||r.now>Math.min(limit,r.T+90000))return false;
+           // An open plan can consume a scan without appending a decision.
+           let j=i+1;
+           while(db.log[j+1]?.T<=r.T)j++;
+           const scan=db.log[j];
+           if(scan.T===r.T){
+             if(scan.now!==r.now||scan.coverage&&scan.coverage.usable<=scan.coverage.streamed)return false;
+           }else if(!scan.symbol)return false;
+         }
+         keys.push('exitAudit');
+       }
        for(const [name,value] of Object.entries(Paper.account(x.side,x.entry,x.exit))){
          if(!Number.isFinite(value)||x[name]!==value)return false;
          keys.push(name);
@@ -399,6 +422,17 @@ const paperUI=(()=>{
    if(quality==='matched')return 'Цена входа при закрытии совпала';
    return end>=x.entryAt+Radar.N*Radar.MIN?'При закрытии вход вне окна':'При закрытии вход повторно не сверен';
  }
+ function exitNote(x){
+   const a=x.exitAudit,r=a?.review;
+   const source={rest:'запрос',stream:'поток',carried:'копия из прошлого ряда'}[a?.source]??'источник неизвестен';
+   const start='Первый выход · '+source+' · ';
+   if(!r)return start+(state.last>=x.exitAt+Radar.N*Radar.MIN?'сверки нет, окно истекло':'повторно не сверен');
+   if(r.price===x.exit)return start+'цена совпала при запросе к '+exactTime(r.now);
+   const estimate=Paper.account(x.side,x.entry,r.price).net;
+   const exact=v=>String(v).replace('.',',');
+   return start+'расхождение к '+exactTime(r.now)+' · '+exact(x.exit)+' → '+exact(r.price)+
+     ' · пересчёт после расходов '+signed(estimate)+(Math.sign(x.net)!==Math.sign(estimate)?' · знак изменился':'');
+ }
  function cohortTable(label,cells){
    const rows={full:'Полный',partial:'Неполный',unknown:'Неизвестен'};
    const times={timely:'До минуты',late:'Минута и более'};
@@ -424,6 +458,19 @@ const paperUI=(()=>{
      unchecked:'Без повторной сверки при закрытии',legacy:'Нет времени первого чтения'};
    const averages=groups.map(([kind,g])=>
      labels[kind]+' — '+g.count+' · среднее после расходов '+signed(g.sum/g.count));
+   const conflicts=[];
+   let matched=0;
+   for(const {row} of attempts){
+     const review=row.exitAudit?.review;
+     if(!review)continue;
+     if(review.price===row.exit)matched++;
+     else conflicts.push(row);
+   }
+   set('exitCounts','Повторная сверка выхода · совпало '+matched+' · расхождений '+conflicts.length+
+     ' · без сверки '+(closedCount-matched-conflicts.length));
+   $('exitDetails').hidden=!conflicts.length;
+   $('exitList').innerHTML=conflicts.slice().reverse().map(row=>
+     '<li>'+row.symbol+' · '+stamp(row.exitAt)+' · исходный итог '+signed(row.net)+' · '+exitNote(row)+'</li>').join('');
    $('paperCohorts').hidden=!closedCount;
    $('cohortTables').innerHTML=groups.map(([kind,g])=>cohortTable(labels[kind],g.cells)).join('');
    $('paperOriginal').hidden=!unreadable||raw===null;
@@ -438,7 +485,8 @@ const paperUI=(()=>{
    set('paperTotals',(unreadable?'Только новая сессия · ':'')+'Закрыто '+closedCount+' · пропусков '+skipped+' · пробелов '+gaps+
      (averages.length?' · '+averages.join(' · '):''));
    const disputed=attempts.filter(({row,end})=>entryQuality(row,end)==='changed').length;
-   set('paperWarn',[warn,disputed?'Расхождений цены входа — '+disputed+'. Итоги рассчитаны по первой записи и показаны отдельно.':''].filter(Boolean).join(' '));
+   set('paperWarn',[warn,conflicts.length?'Расхождений цены выхода — '+conflicts.length+
+     '. В сводке сохранены первые результаты. Пересчёт показан отдельно.':'',disputed?'Расхождений цены входа — '+disputed+'. Итоги рассчитаны по первой записи и показаны отдельно.':''].filter(Boolean).join(' '));
    const x=state.log.at(-1);
    const issues=x?.seriesConflicts||x?.quoteConflicts?
      ' · при выборе исключены пары с конфликтами или ошибками рядов — '+x.seriesConflicts+
@@ -461,7 +509,7 @@ const paperUI=(()=>{
        '<div>'+leg('Вход',x.entryAt,x.entry,x.entryAudit?.first?.now,gap)+
        '<div>'+leg('Выход',x.exitAt,x.exit,seen,gap)+'</div>'+
        '<small>'+(gap?'Пробел обнаружен к '+exactTime(seen):closed?'Между закрытиями 3 мин':'По плану 3 мин')+'</small>'+
-       (note?'<small>'+note+'</small>':'')+'</div>'+
+       (note?'<small>'+note+'</small>':'')+(closed?'<small>'+exitNote(x)+'</small>':'')+'</div>'+
        (closed?'<div class="'+(x.net>=0?'yes':'no')+'"><b>Итог '+signed(x.net)+'</b><small>До затрат '+signed(x.gross)+' · расходы '+fmt(x.fees+x.slip,3)+'%</small></div>':
        '<div class="wake">'+({planned:'План записан',entered:'Ждём выхода',gap:'Нет данных'})[x.status]+'</div>')+'</div>';
    }).join('');

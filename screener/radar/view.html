@@ -80,6 +80,10 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <div class="wake" id="selectionWarning" role="status"></div>
 <div id="paperTotals"></div>
 <div id="paperCohorts" hidden>
+<div id="exitCounts"></div>
+<details id="exitDetails" hidden><summary class="wake">Расхождения при повторном чтении выхода</summary>
+<small>Сравниваем ту же свечу в новом запросе. Какая цена верна, установить по двум чтениям нельзя. Пересчёт не входит в среднее.</small>
+<ul id="exitList"></ul></details>
 <div class="sub">Охват при выборе и задержка чтения выхода · среднее после расходов · n = число закрытых попыток</div>
 <div id="cohortTables"></div>
 <small>Полный охват означает, что у всех пар из списка были данные M1 и свежая котировка. Задержку считаем от закрытия свечи выхода до конца прохода. Саму цену могли получить раньше. Прочерк означает, что попыток нет.</small>

@@ -209,12 +209,33 @@ const Paper=(()=>{
    if(T<x.exitAt)return {...x,entry,status:'entered'};
    const exit=close(x.exitAt);
    if(!good(exit))return {...x,entry,status:T>=x.exitAt+95*M?'gap':'entered'};
-   return {...x,entry,exit,...account(x.side,entry,exit),status:'closed'};
+   const closed={...x,entry,exit,...account(x.side,entry,exit),status:'closed'};
+   // The following decision already holds the settlement scan's T and now.
+   if(snap.streamSymbols){
+     const source=snap.streamSymbols.has(x.symbol)?(T===x.exitAt?'stream':'carried'):'rest';
+     closed.exitAudit={source};
+   }
+   return closed;
+ }
+ function reviewExits(log,{T,now,streamSymbols},rows){
+   if(!streamSymbols)return;
+   // Only earlier settlements. Stop at the left edge of the 95-close window.
+   for(let i=log.length-2;i>=0;i--){
+     const x=log[i];
+     if(x.T+5*M+Radar.N*M<=T)break;
+     if(x.status!=='closed'||streamSymbols.has(x.symbol)||now<=log[i+1].now)continue;
+     const audit=x.exitAudit??{source:null};
+     if(audit.review&&audit.review.price!==x.exit)continue;
+     const price=rows.get(x.symbol)?.c[Radar.N-1-(T-x.exitAt)/M];
+     if(!Number.isFinite(price)||price<=0||!Number.isFinite(account(x.side,x.entry,price).net))continue;
+     log[i]={...x,exitAudit:{...audit,review:{T,now,price}}};
+   }
  }
  function step(state,snap,historical=false,report){
    const {T,now}=snap;
    if(!Number.isSafeInteger(T)||T%M||T<=state.last||!Number.isFinite(now)||now<T)return state;
    const log=state.log.slice(),current=currentRows(snap.res,T);
+   if(!historical)reviewExits(log,snap,current.rows);
    if(open(log.at(-1)))log[log.length-1]=settle(log.at(-1),snap,current.rows);
    if(!open(log.at(-1))){
      if(now>=T+M)log.push({T,now,status:'stale'});
