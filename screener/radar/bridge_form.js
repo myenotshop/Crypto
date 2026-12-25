@@ -124,6 +124,104 @@ function paperFrame(snapshot,side){
          ...(n===0?{comparison:'wait_one_m1_v1'}:{})};
 }
 
+// Compare a local JSON download with an independently audited receipt. The file
+// cannot fill gaps in SQLite or prove what the user saw. No data leaves the page.
+function matchFixtureEvents(doc,row){
+ const need=(ok,why)=>{if(!ok)throw Error(why)};
+ const b=row?.binding,events=doc?.events,integer=Number.isSafeInteger;
+ need(b?.mode==='fixture'&&b.source==='binance-usdm-focus-m1'&&typeof b.tab==='string'&&
+      integer(b.stream)&&b.stream>0&&integer(b.through)&&b.through>=0&&integer(row.through)&&
+      row.through>b.through&&Number.isFinite(row.browser_decision)&&
+      row.coverage==='observed_only'&&row.flags?.length===0&&row.missing?.length===0&&
+      !row.untracked&&Array.isArray(row.evidence)&&row.evidence.length===row.through-b.through,
+      'Для карточки нет полного набора квитанций до клика.');
+ need(doc?.v===2&&doc.source===b.source&&doc.mode==='fixture'&&doc.synthetic===true&&
+      doc.training_eligible===false&&doc.tab===b.tab,'Проверь режим и вкладку выгрузки.');
+ need(integer(doc.through)&&doc.through>=row.through&&Array.isArray(events)&&
+      events.length===Math.min(doc.through,500),'Файл старее карточки или в нём пропущены события.');
+ const dropped=doc.through-events.length;
+ // Older v2 files lack both fields. Derive the boundary from their sequence.
+ if(Object.hasOwn(doc,'firstSeq')||Object.hasOwn(doc,'evicted')){
+   need(doc.firstSeq===dropped+1&&doc.evicted===dropped,'Неверная граница выгрузки.');
+ }
+ need(dropped<=b.through,'Начало выбора уже вытеснено из файла. Нужна более ранняя выгрузка.');
+ const equal=(a,b)=>a===b||!!a&&!!b&&typeof a==='object'&&typeof b==='object'&&
+   Array.isArray(a)===Array.isArray(b)&&Object.keys(a).length===Object.keys(b).length&&
+   Object.keys(a).every(k=>Object.hasOwn(b,k)&&equal(a[k],b[k]));
+ const origin=row.evidence[0].event.tick.origin,chosen=[];
+ let stream=0,symbol,last=-1;
+ for(const [i,e] of events.entries()){
+   const tick=e?.tick;
+   need(e?.seq===dropped+i+1&&e.tab===b.tab&&e.source===b.source&&e.mode===b.mode&&
+        e.interval==='1m'&&integer(e.stream)&&e.stream>=stream&&e.stream>0&&
+        (stream!==e.stream||symbol===e.symbol)&&typeof e.symbol==='string'&&
+        (e.stream!==b.stream||e.symbol===b.symbol)&&
+        (e.seq<=b.through?e.stream<b.stream:e.stream>=b.stream)&&
+        Number.isFinite(origin)&&tick?.origin===origin&&Number.isFinite(tick.received)&&
+        tick.received>=0&&tick.received>=last,'Нарушен порядок событий, часов или пар.');
+   last=tick.received;stream=e.stream;symbol=e.symbol;
+   if(e.seq<=b.through)continue;
+   if(e.seq>row.through){
+     need(last>=row.browser_decision,'После границы есть событие с более ранним временем.');
+     continue;
+   }
+   const proof=row.evidence[chosen.length];
+   const {domMs,frame,frameMs,...observed}=tick;
+   need(e.stream===b.stream&&last<row.browser_decision&&proof.seq===e.seq&&
+        proof.browser_received===last&&equal({...e,tick:observed},proof.event),
+        'Событие до клика расходится с локальной записью.');
+   // Frame timing is unverified client metadata. Exclude it from the evidence.
+   const timed=Number.isFinite(frame)&&Number.isFinite(frameMs)&&Number.isFinite(domMs)&&
+     domMs>=0&&domMs<=frameMs&&frame>=last&&Math.abs(frame-last-frameMs)<1e-6;
+   chosen.push({seq:e.seq,status:proof.event.status,
+     frame:!timed?'unknown':frame<row.browser_decision?'before':'not_before'});
+ }
+ need(chosen.length===row.evidence.length,'Не хватает событий карточки.');
+ return {events:chosen,evicted:dropped,synthetic:true,training_eligible:false};
+}
+
+function setupFixtureCheck(get){
+ const select=get('fixtureChoice'),input=get('fixtureFile'),button=get('fixtureCompare'),out=get('fixtureMatch');
+ let revision=0;
+ const reset=()=>{revision++;out.textContent=''};
+ select.onchange=input.onchange=reset;
+ button.onclick=async()=>{
+   const id=select.value,file=input.files?.[0],version=++revision;
+   if(!/^[A-Za-z0-9_-]{1,80}$/.test(id)||!file||file.size>1024*1024){
+     out.textContent='Выбери карточку и файл учебных событий JSON до 1 МБ.';return;
+   }
+   button.disabled=true;out.textContent='Сверяю события…';
+   try{
+     const doc=JSON.parse(await file.text());
+     const r=await fetch('/api/bridge/receipt/'+id,{signal:AbortSignal.timeout(5000)});
+     if(!r.ok)throw Error();
+     const row=await r.json();
+     if(version!==revision)return;
+     if(row.id!==id)throw Error();
+     let match;
+     try{match=matchFixtureEvents(doc,row)}
+     catch(e){out.textContent='Совпадение не подтверждено. '+e.message;return}
+     const a=match.events,count=k=>a.filter(x=>x.frame===k).length;
+     out.textContent=[
+       row.binding.symbol+' · '+id+' · синтетика',
+       'С журналом совпало событий до клика — '+a.length+' (№ '+a[0].seq+'–'+a.at(-1).seq+').',
+       'Оценка по файлу. Кадр до клика — '+count('before')+', в момент клика или позже — '+count('not_before')+', неизвестно — '+count('unknown')+'.',
+       a.some(x=>x.status==='partial'||x.status==='unknown')?'В выбранном отрезке есть неполная минута или разрыв.':'',
+       'Доставка не доказывает просмотр или полноту минуты. Обучение отключено.',
+       match.evicted?'Из начала вкладки вытеснено событий — '+match.evicted+'. Выбранное окно сохранено.':''
+     ].filter(Boolean).join('\n');
+   }catch{if(version===revision)out.textContent='Не удалось прочитать файл или проверенную квитанцию.'}
+   finally{button.disabled=false}
+ };
+ return rows=>{
+   const old=select.value;reset();select.replaceChildren();
+   const add=(id,label)=>{const option=document.createElement('option');option.value=id;option.textContent=label;select.append(option)};
+   add('','Выбери решение');
+   for(const x of rows)add(x.id,[x.binding.symbol,x.fields?.action,x.id].join(' · '));
+   select.value=rows.some(x=>x.id===old)?old:'';
+ };
+}
+
 function setupPaper(get){
  const output=get('fixturePaperReport'),buttons=['fixtureLong','fixtureShort','readLong','readShort',
    'legacyLong','legacyShort','resumeLong','resumeShort'].map(get);
@@ -215,6 +313,11 @@ if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=
  const panel=document.createElement('section');
  panel.style.cssText='border:1px solid #4e756e;padding:16px;margin:16px;border-radius:12px';
  panel.innerHTML='<h2>Локальная проверка · синтетика</h2><p>Выбери тестовую пару, сгенерируй события М1 и сохрани карточку. Реальных заявок и котировок нет.</p><button id="testA">STRKUSDT</button> <button id="testB">SOLUSDT</button> <button id="testTick">Тестовый тик</button><form id="testCard"><label>Действие <select name="action"><option value="pass">Пропуск</option><option value="idea">Идея</option><option value="unknown">Не знаю</option></select></label> <label>Стиль <select name="style"><option>scalp</option><option>intraday</option></select></label> <label>Причина <input name="reason" maxlength="1000" required></label> <fieldset id="testPlan" hidden><legend>План идеи · только журнал</legend><label>Сторона <select name="side"><option value="">—</option><option value="long">Long</option><option value="short">Short</option></select></label> <label>Условие входа <input name="trigger" maxlength="500"></label> <label>Отмена <input name="cancel" maxlength="500"></label> <label>Цель <input name="target" maxlength="500"></label> <label>Срок, мин <input name="minutes" type="number" min="1" max="1440" step="1" value="15"></label></fieldset><label>Что нужно проверить <input name="needs" maxlength="1000"></label> <span id="testPair" aria-live="polite">Пара не выбрана</span> <button type="submit" id="testSave">Сохранить</button> <button type="button" id="testFresh">Новая карточка</button> <button type="button" id="testCorrect" hidden>Исправить отклонённую</button></form><pre id="testResult" aria-live="polite"></pre><h3>Ожидают подтверждения</h3><div id="testPending"></div><h3>Сохранённые решения</h3><pre id="testHistory"></pre>';
+ panel.innerHTML+='<h3>События M1 до решения</h3>'+
+   '<p>Выбери сохранённое решение и выгрузку этой вкладки после клика. Файл читается только на этой странице.</p>'+
+   '<label>Карточка из истории <select id="fixtureChoice"></select></label>'+
+   '<label>Учебные события <input id="fixtureFile" type="file" accept=".json,application/json"></label>'+
+   '<button type="button" id="fixtureCompare">Сверить с журналом</button><pre role="status" id="fixtureMatch"></pre>';
  panel.innerHTML+='<h3>Журнал попыток · синтетика</h3><button type="button" id="testAttemptsLoad">Обновить снимок</button><pre aria-live="polite" id="testAttempts" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:24rem;overflow:auto">Снимок ещё не запрошен</pre>';
  panel.innerHTML+='<h3>Бумажная проверка M1 · синтетика</h3><p>План, виртуальный вход и итог сохраняются отдельно от ручных карточек. Реальных сделок нет.</p>'+
    '<p><button type="button" id="readLong">Открыть сохранённый лонг</button> <button type="button" id="readShort">Открыть сохранённый шорт</button></p>'+
@@ -225,6 +328,9 @@ if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=
    '<pre style="white-space:pre-wrap" aria-live="polite" id="fixturePaperReport"></pre>';
  root.prepend(panel);
  const get=id=>document.getElementById(id),form=get('testCard'),save=get('testSave'),fresh=get('testFresh'),correct=get('testCorrect');
+ // Move the existing chart before the form without recreating its event handlers.
+ form.before?.(get('focusBox'));
+ const choices=setupFixtureCheck(get);
  setupPaper(get);
  const loadAttempts=get('testAttemptsLoad'),report=get('testAttempts');
  let revision=0,requested=false;
@@ -260,10 +366,11 @@ if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=
      if(!r.ok)throw Error('HTTP '+r.status);
      const {rows,total,skipped}=await r.json();
      if(version!==historyVersion)return;
+     choices(rows);
      const warning=skipped?' · не прошли проверку среди последних 100 — '+skipped:'';
      get('testHistory').textContent='Показано '+rows.length+' из '+total+warning+'\n'+
        rows.map(x=>[x.binding.symbol,x.fields?.action,x.fields?.style,x.fields?.reason,x.coverage,x.id].join(' · ')).join('\n');
-   }catch(e){if(version===historyVersion)get('testHistory').textContent=e.message}
+   }catch(e){if(version===historyVersion){choices([]);get('testHistory').textContent=e.message}}
  }
  function pending(){
    const box=get('testPending');box.replaceChildren();
@@ -306,10 +413,14 @@ if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=
    const t=Date.now();bar=Math.floor(t/60000)*60000;up=false;sym=s;
    const row={T:bar,c:Array(42).fill(100).concat(Array(8).fill(99))};
    snap={T:bar,now:t,local:t,res:[['STRKUSDT',row],['SOLUSDT',row]]};running=true;
+   get('fixtureStatus').textContent='Локальные примеры. Связи с биржей нет.';
    focusM1.select(s);fixtureSocket?.onopen?.();get('testPair').textContent=readBinding()?'Карточка: '+s:'Выбор '+s+' не подтверждён локально; черновик не отправляется';
  }
  get('testA').onclick=()=>pick('STRKUSDT');get('testB').onclick=()=>pick('SOLUSDT');
- get('testTick').onclick=()=>{if(!sym||!fixtureSocket)return;up=!up;fixtureSocket.onmessage?.({data:JSON.stringify({e:'kline',E:Date.now(),s:sym,k:{t:bar,T:bar+59999,i:'1m',s:sym,x:false,c:up?'112':'98'}})})};
+ get('testTick').onclick=()=>{if(!sym||!fixtureSocket?.onmessage){
+   get('testPair').textContent='Нет активного потока. Выбери тестовую пару заново.';
+   get('fixtureStatus').textContent='Тик не добавлен. Выбери пару заново.';return;
+ }up=!up;fixtureSocket.onmessage?.({data:JSON.stringify({e:'kline',E:Date.now(),s:sym,k:{t:bar,T:bar+59999,i:'1m',s:sym,x:false,c:up?'112':'98'}})})};
  function restore(fields){
    for(const n of ['action','style','reason','needs'])form.elements[n].value=fields?.[n]??(n==='action'?'pass':n==='style'?'scalp':'');
    for(const n of ['side','trigger','cancel','target','minutes'])form.elements[n].value=fields?.plan?.[n]??(n==='minutes'?'15':'');
@@ -329,4 +440,4 @@ if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=
  root.hidden=false;
 });
 
-if(typeof module!=='undefined')module.exports={cardController};
+if(typeof module!=='undefined')module.exports={cardController,matchFixtureEvents};

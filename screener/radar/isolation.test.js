@@ -107,3 +107,131 @@ test('real local page, synthetic feed, labelled export, card and paper plan shar
  A.ok(p.reads.every(k=>k.startsWith('enot.fixture.')));
  A.deepEqual(p.external,[]);
 });
+
+async function decisionScenario(t){
+ const {url,scripts}=await fixture(t);
+ let now=1000,acks=0,selected=0;
+ const T=1800000000000,raf=[];
+ const pause=()=>new Promise(r=>setTimeout(r,5));
+ async function until(check){
+   for(let i=0;i<400;i++){if(check())return;await pause()}
+   throw Error('local fixture timeout');
+ }
+ class Clock extends Date{static now(){return T+now}}
+ const local=async(u,o={})=>{
+   A.match(u,/^\/api\/bridge\//);
+   const r=await fetch(url+u,{...o,redirect:'error'});
+   return {ok:r.ok,status:r.status,json:async()=>{
+     const result=await r.json();
+     if(r.ok&&u.endsWith('/observe'))acks++;
+     if(r.ok&&u.endsWith('/select'))selected++;
+     return result;
+   }};
+ };
+ const p=loadPage(scripts,[],{fetch:local,navigator:{locks:{request:(_,fn)=>fn()}},Date:Clock,
+   performance:{now:()=>now,timeOrigin:T},requestAnimationFrame:fn=>raf.push(fn)});
+ A.deepEqual(p.errors,[]);
+ const g=p.get,click=k=>{now+=10;g(k).onclick()};
+ const paint=()=>{for(let i=0;i<2;i++){now+=10;for(const f of raf.splice(0))f()}};
+ click('testA');await until(()=>selected===1);
+ click('testTick');paint();click('testTick');
+ await until(()=>acks===2);await pause();
+ g('action').value='pass';g('style').value='scalp';g('reason').value='fixture';
+ now+=10;g('testCard').onsubmit({preventDefault(){}});
+ await until(()=>g('testResult').textContent?.includes('"id"'));
+ const [row]=await (await local('/api/bridge/history')).json();
+ A.equal(row.coverage,'observed_only');A.equal(row.through,2);A.equal(row.evidence.length,2);
+ A.match(g('focusLog').textContent,/Предварительно/);
+ A.doesNotMatch(g('focusLog').textContent,/Отменено/);
+ paint();A.match(g('focusLog').textContent,/Отменено/);
+ click('testB');await until(()=>selected===2);click('testTick');paint();
+ await until(()=>acks===4);click('focusExport');
+ const file=JSON.parse(await p.files[0].text());
+ A.deepEqual(file.events.map(e=>e.status),['early','cancelled','unknown','early']);
+ A.ok(file.events[1].tick.frame>row.browser_decision);
+ A.equal(file.events[3].symbol,'SOLUSDT');
+ A.deepEqual(file.events.filter(e=>e.stream===row.binding.stream).map(e=>e.seq),[1,2,3]);
+ A.deepEqual(row.evidence.map(e=>e.seq),[1,2]);
+ return {p,file,row,g,paint,click,until};
+}
+async function rolling(t){
+ const {scripts}=await fixture(t);
+ const T=1800000000000;let now=1000;
+ class Clock extends Date{static now(){return T+now}}
+ const p=loadPage(scripts,[],{Date:Clock,performance:{now:()=>now,timeOrigin:T}});
+ // No transport needed to test the client-side rolling buffer.
+ const run=s=>vm.runInContext(s,p.ctx);
+ run("const probe=installFocus('fixture',null,fixtureFeed);snap={T:1800000000000,now:Date.now(),local:Date.now(),res:[['STRKUSDT',{T:1800000000000,c:Array(42).fill(100).concat(Array(8).fill(99))}]]};running=true;probe.select('STRKUSDT')");
+ const out=[];
+ for(let i=1;i<=502;i++){
+   now+=3;
+   run("fixtureSocket.onmessage({data:JSON.stringify({e:'kline',E:Date.now(),s:'STRKUSDT',k:{t:snap.T,T:snap.T+59999,i:'1m',s:'STRKUSDT',x:false,c:'"+(i%2?112:98)+"'}})})");
+   if(i>=500){
+     p.get('focusExport').onclick();
+     const d=JSON.parse(await p.files.at(-2).text());
+     A.equal(d.through,i);A.equal(d.events.length,500);A.equal(d.events[0].seq,i-499);out.push(d);
+   }
+ }
+ return out;
+}
+
+const {matchFixtureEvents}=require('./bridge_form.js');
+test('local export checks exact events before decision, not future ticks or frame delivery',async t=>{
+ const {p,file,row,g,click,until}=await decisionScenario(t);
+ const matched=matchFixtureEvents(file,row);
+ A.deepEqual(matched.events,[{seq:1,status:'early',frame:'before'},{seq:2,status:'cancelled',frame:'not_before'}]);
+ A.equal(matched.training_eligible,false);
+ const guessed=structuredClone(file);guessed.events[1].tick.frame=row.browser_decision-1;
+ A.equal(matchFixtureEvents(guessed,row).events[1].frame,'unknown');
+ const legacy=structuredClone(file);delete legacy.firstSeq;delete legacy.evicted;
+ A.deepEqual(matchFixtureEvents(legacy,row),matched);
+ for(const edit of [
+   f=>f.events.splice(1,1),f=>f.events.reverse(),f=>f.events[1].seq=1,f=>f.events[0].tick.origin++,
+   f=>f.events[1].tick.price=101,f=>f.events[0].tick.received=row.browser_decision,
+   f=>f.events[0].status='confirmed',f=>f.events[1].stream++,f=>f.events[2].symbol='SOLUSDT',
+   f=>f.events[3].tab='other',f=>f.mode='shadow',f=>f.synthetic=false,f=>f.training_eligible=true,
+   f=>f.tab=crypto.randomUUID(),f=>f.through++,f=>f.firstSeq++,f=>f.evicted++,f=>delete f.evicted,
+   f=>f.events[0].tick.extra=1,f=>f.events[2].tick.received=row.browser_decision-1,
+ ]){
+   const broken=structuredClone(file);edit(broken);
+   A.throws(()=>matchFixtureEvents(broken,row));
+ }
+ for(const patch of [{coverage:'partial'},{flags:['stream_stopped']},{browser_decision:row.evidence[1].browser_received},
+    {through:3},{evidence:row.evidence.slice(1)},{binding:{...row.binding,stream:2}}])
+   A.throws(()=>matchFixtureEvents(file,{...row,...patch}));
+ await until(()=>g('fixtureChoice').children.some(x=>x.value===row.id));
+ const input=g('fixtureFile'),out=g('fixtureMatch'),btn=g('fixtureCompare');
+ g('fixtureChoice').value=row.id;input.files=[p.files[0]];
+ await btn.onclick();A.match(out.textContent,/совпало событий до клика — 2/);
+ A.match(out.textContent,/или позже — 1/);A.match(out.textContent,/не доказывает просмотр/);
+ let release;input.files=[{size:1,text:()=>new Promise(ok=>{release=ok})}];
+ const pending=btn.onclick();input.onchange();release(JSON.stringify(file));await pending;
+ A.equal(out.textContent,'');A.equal(btn.disabled,false);
+ input.files=[new Blob([JSON.stringify({...file,tab:'other'})])];await btn.onclick();
+ A.match(out.textContent,/не подтверждено/);
+ click('focusStop');click('testTick');A.match(g('fixtureStatus').textContent,/Тик не добавлен/);
+ click('testA');A.doesNotMatch(g('fixtureStatus').textContent,/Тик не добавлен/);
+ A.deepEqual(p.external,[]);
+});
+test('500, 501, 502 events show eviction and reject a missing prefix, retain later complete choices',async t=>{
+ const docs=await rolling(t);
+ const first=docs[0],event=first.events[0];
+ const receipt=(doc,beg,end)=>{
+   const e=doc.events.find(x=>x.seq===beg+1);
+   const binding={tab:doc.tab,source:doc.source,mode:'fixture',stream:e.stream,symbol:e.symbol,through:beg};
+   return {binding,through:end,browser_decision:doc.events.find(x=>x.seq===end).tick.received+1,
+     coverage:'observed_only',missing:[],flags:[],evidence:doc.events.filter(x=>x.seq>beg&&x.seq<=end).map(x=>{
+       const {frame,frameMs,domMs,...tick}=x.tick;return {seq:x.seq,event:{...x,tick},browser_received:tick.received};
+     })};
+ };
+ const early=receipt(first,0,2);
+ for(const [i,doc] of docs.entries()){
+   A.equal(doc.evicted,i);A.equal(doc.firstSeq,i+1);
+   if(!i)A.equal(matchFixtureEvents(doc,early).events.length,2);
+   else A.throws(()=>matchFixtureEvents(doc,early),/вытеснено/);
+ }
+ const later=structuredClone(docs[2]);
+ for(const e of later.events)if(e.seq>498)e.stream=event.stream+2;
+ const returned=receipt(later,498,500);
+ A.deepEqual(matchFixtureEvents(later,returned).events.map(x=>x.seq),[499,500]);
+});

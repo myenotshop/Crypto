@@ -24,7 +24,13 @@ button:hover:not(:disabled){border-color:#62e1bc}
 button:disabled{opacity:.55;cursor:default}
 #testSave{background:#62e1bc;color:#092124;font-weight:650}
 pre,#focusLog{white-space:pre-wrap;overflow-wrap:anywhere;max-height:22rem;overflow:auto}
-canvas{max-width:100%}
+canvas{width:100%;max-width:900px;height:120px}
+#focusBox{margin:8px 0;padding:10px}
+#focusBox h2{margin-top:0}
+#focusLog{max-height:8rem}
+#fixtureRange{color:#ffc36c;overflow-wrap:anywhere}
+#fixtureChoice{width:100%}
+@media(max-width:480px){#focusBox{font-size:14px}#focusBox button{padding:.45rem}}
 </style>
 </head>
 <body>
@@ -35,6 +41,7 @@ canvas{max-width:100%}
 <h2>Активная пара · M1 · синтетика</h2>
 <button id="focusExport" disabled>Учебные события JSON</button>
 <button id="focusStop" disabled>Отключить пару</button>
+<div id="fixtureRange" role="status"></div>
 <div id="focusText"></div>
 <canvas hidden width="900" height="120" id="focusPlot" aria-label="Синтетические закрытия M1 и тестовая цена"></canvas>
 <div class="sub" id="focusSpeed"></div><div id="focusLog"></div>

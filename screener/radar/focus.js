@@ -162,7 +162,7 @@ function installFocus(mode='shadow',observer=null,makeSocket=()=>new WebSocket('
    stoppedBinding=null;
    const base=snap?.res.find(([s])=>s===symbol)?.[1];
    $('focusBox').hidden=false;
-   $('focusBox').scrollIntoView?.({block:'nearest'});
+   if(mode!=='fixture')$('focusBox').scrollIntoView?.({block:'nearest'});
    set('focusSpeed','Для оценки задержки нужны новые кадры.');
    const exchangeNow=()=>snap.now+(Date.now()-snap.local);
    if(!running||document.hidden||!base||base.T!==snap.T||Math.floor(exchangeNow()/60000)*60000!==base.T)
@@ -215,7 +215,12 @@ function installFocus(mode='shadow',observer=null,makeSocket=()=>new WebSocket('
  $('focusStop').onclick=()=>stopFocus();
  $('focusExport').onclick=()=>{
    const payload={v:2,source,mode,tab,through:sequence,events:history};
-   if(mode==='fixture')Object.assign(payload,{synthetic:true,training_eligible:false});
+   if(mode==='fixture'){
+     const evicted=sequence-history.length;
+     Object.assign(payload,{synthetic:true,training_eligible:false,firstSeq:history[0]?.seq??null,evicted});
+     set('fixtureRange',evicted?'В файле события № '+(evicted+1)+'–'+sequence+'. Из начала вкладки вытеснено — '+evicted+'.':
+       'Выгружено событий с начала вкладки — '+sequence+'.');
+   }
    const url=URL.createObjectURL(new Blob([JSON.stringify(payload)],{type:'application/json'}));
    const link=document.createElement('a');link.href=url;
    link.download=mode==='fixture'?'enot-fixture-m1-events.json':'enot-m1-events.json';link.click();
