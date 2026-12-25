@@ -67,11 +67,32 @@ def app_version():
     return h.hexdigest()[:12]
 
 
+def with_confirmation(card, observations):
+    """Select from an already received stream. Do not join a later verification."""
+    need(card['kind']=='card' and 'confirmation' not in card, "Нужна исходная карточка")
+    selected=None
+    at=card['at_ms']
+    for q in observations:
+        if (not isinstance(q,dict) or q.get('symbol')!=card['symbol'] or
+            not word(q.get('source')) or not pos(q.get('value')) or
+            not stamp(q.get('event_ms')) or not stamp(q.get('available_ms')) or
+            not q['event_ms']<=q['available_ms']<=at):
+            continue
+        # When several feed updates arrive together the list keeps arrival order.
+        if selected and (q['event_ms'],q['available_ms'])<(selected['event_ms'],selected['available_ms']):
+            continue
+        selected={k:q[k] for k in ('symbol','source','value','event_ms','available_ms')}
+        v=q.get('verified_ms')
+        selected['verified_ms']=v if stamp(v) and q['available_ms']<=v<=at else None
+    return dict(card,confirmation=selected)
+
+
 def check(r):
     """Только форма записи. Смысловые нарушения не отбрасываем, их покажет разбор."""
     need(isinstance(r, dict) and r.get("kind") in FIELDS, "Неизвестный вид записи")
     k = r["kind"]
-    exact(r, COMMON + " " + FIELDS[k], k)
+    extended = k == "card" and "confirmation" in r
+    exact(r, COMMON + " " + FIELDS[k] + (" confirmation" if extended else ""), k)
     need(all(word(r[x]) for x in ("id", "session")) and r["mode"] in MODES and stamp(r["at_ms"]), "Общие поля")
     if k == "roster":
         s = r["symbols"]
@@ -97,6 +118,14 @@ def check(r):
     elif k == "begin":
         need(word(r["symbol"]), "Нужна монета")
     elif k == "card":
+        if extended and r["confirmation"] is not None:
+            quote=r["confirmation"]
+            exact(quote, "symbol source value event_ms available_ms verified_ms", "Цена решения")
+            need(quote["symbol"]==r["symbol"] and word(quote["source"]) and pos(quote["value"]) and
+                 stamp(quote["event_ms"]) and stamp(quote["available_ms"]) and
+                 quote["event_ms"]<=quote["available_ms"]<=r["at_ms"], "Цена решения недоступна")
+            v=quote["verified_ms"]
+            need(v is None or stamp(v) and quote["available_ms"]<=v<=r["at_ms"], "Проверка из будущего")
         need(word(r["actor"]) and word(r["reason"]) and r["action"] in ("idea", "pass", "unknown"), "Автор, причина, решение")
         need(r["style"] in LIMITS and r["side"] in ("long", "short", None), "Стиль или сторона")
         for f in ("trigger", "cancel", "target"):
