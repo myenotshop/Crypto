@@ -29,6 +29,33 @@ def canonical(obj):
     return json.dumps(obj,sort_keys=True,ensure_ascii=False,allow_nan=False,separators=(",",":"))
 
 
+def window_end(start,through):
+    """Last number that may be proven. Everything after it is one range, never a list."""
+    return min(through,start+MAX_WINDOW)
+
+
+def window_tail(start,through):
+    end=window_end(start,through)
+    return None if through==end else {"from":end+1,"to":through}
+
+
+def check_window(start,through,seqs,missing,flags,untracked):
+    """Shared by audit and archive. Every number is proven, missing with a reason, or in the untracked tail."""
+    need(type(start) is int and type(through) is int and 0<=start<=through<2**53,"window")
+    end=window_end(start,through);tail=window_tail(start,through)
+    need(untracked==tail and ("window_overflow" in flags)==(tail is not None),"window_overflow_mismatch")
+    allowed={"stream_stopped","window_overflow","server_restart","selection_unknown","transport_incomplete"}
+    need(all(isinstance(f,str) and f in allowed for f in flags) and len(set(flags))==len(flags),"window_flags")
+    need(not seqs or not {"server_restart","selection_unknown"}.intersection(flags),"window_unavailable")
+    need(all(type(m["seq"]) is int and start<m["seq"]<=start+MAX_WINDOW for m in missing),"window_missing_bounds")
+    need(all(m["reason"]!="server_restart" or "server_restart" in flags for m in missing),"window_restart")
+    inside=[e["seq"] for e in missing if e["seq"]<=through]
+    numbers=seqs+[e["seq"] for e in missing]
+    need(all(type(n) is int for n in numbers) and len(set(numbers))==len(numbers) and
+         len(seqs)+len(inside)==end-start and set(seqs+inside)==set(range(start+1,end+1)),"window_not_partitioned")
+    need(all((e["seq"]>through)==(e["reason"]=="cursor_conflict") for e in missing),"unexpected_missing")
+
+
 class Ledger:
     """Separate test DB. No trade, no market data import. Server stamps are never client parameters."""
     def __init__(self,path,clock=None,*,require_client_ack=True):
@@ -87,6 +114,7 @@ class Ledger:
             need(integer(seq) and b["through"]<seq<2**53 and isinstance(tick,dict) and
                  tick.get("origin")==s["origin"] and browser_time(tick.get("received"))
                  and tick["received"]>=s["mono"],"Событие раньше выбора или другой отсчёт")
+            need(seq<=b["through"]+MAX_WINDOW,"Событие за пределом окна")
             body=canonical(event)
             row=self.db.execute("SELECT body FROM observations WHERE selection=? AND seq=?",(selection,seq)).fetchone()
             if row:
@@ -140,11 +168,19 @@ class Ledger:
             if old:
                 need(old[0]==request,"Ключ занят другим решением")
                 return json.loads(old[1])
+            start=binding["through"];need(start<=through,"Неполное окно")
+            end=window_end(start,through);tail=window_tail(start,through)
+            need(all(start<n<=end for n in [*failed,*map(int,acks)]) and len({*failed,*map(int,acks)})==len(failed)+len(acks),
+                 "Номера квитанций или пропусков вне окна, повторены или противоречат")
             if selection is None:
                 need(local_id is not None and transport in ("pending","failed","degraded"),"Нет сохранённого выбора")
                 need(not acks,"Квитанции без выбора")
-                need(integer(binding["through"]) and binding["through"]<=through and through-binding["through"]<=MAX_WINDOW,"Неполное или чрезмерное окно")
-                result=dict(id=decision_id,selection=None,server_epoch=self.epoch,server_decision=cut,browser_decision=mono,through=through,coverage="partial",evidence=[],missing=[dict(seq=i,reason="selection_unknown") for i in range(binding["through"]+1,through+1)],flags=["selection_unknown"]+(["stream_stopped"] if stream_stopped else []),fields=fields,transport=transport,failed_sequences=failed,binding=binding,local_id=local_id)
+                known=self.db.execute("SELECT request FROM local_choices WHERE local_id=?",(local_id,)).fetchone()
+                if known:
+                    k=json.loads(known[0])
+                    need(k["binding"]==binding and k["origin"]==origin and k["mono"]<=mono,"Ключ выбора принадлежит другой привязке")
+                result=dict(id=decision_id,selection=None,server_epoch=self.epoch,server_decision=cut,browser_decision=mono,through=through,coverage="partial",evidence=[],missing=[dict(seq=i,reason="selection_unknown") for i in range(start+1,end+1)],flags=["selection_unknown"]+(["stream_stopped"] if stream_stopped else [])+(["window_overflow"] if tail else []),fields=fields,transport=transport,failed_sequences=failed,binding=binding,local_id=local_id)
+                if tail:result["untracked"]=tail
                 with self.db:self.db.execute("INSERT INTO decisions VALUES(?,?,?)",(decision_id,request,canonical(result)))
                 return result
             s=self._selection(selection);b=s["binding"]
@@ -153,9 +189,8 @@ class Ledger:
                 need(row is not None and row[0]==selection,"Чужой ключ выбора")
             need(binding==b and identity(binding)==s["label"] and origin==s["origin"] and mono>=s["mono"],
                  "Чужая вкладка, поток или порядок выбора")
-            need(through>=b["through"] and through-b["through"]<=MAX_WINDOW,"Неполное или чрезмерное окно")
             evidence=[];missing=[]
-            for seq in range(b["through"]+1,through+1):
+            for seq in range(start+1,end+1):
                 row=self.db.execute("""SELECT o.body,r.epoch,r.committed,a.token FROM observations o
                        LEFT JOIN receipts r ON r.selection=o.selection AND r.seq=o.seq
                        LEFT JOIN ack_tokens a ON a.selection=o.selection AND a.seq=o.seq
@@ -181,10 +216,12 @@ class Ledger:
             flags=["stream_stopped"] if stream_stopped else []
             if s["epoch"]!=self.epoch:flags.append("server_restart")
             if transport in ("failed","degraded") or failed:flags.append("transport_incomplete")
+            if tail:flags.append("window_overflow")
             result=dict(id=decision_id,selection=selection,server_epoch=self.epoch,server_decision=cut,
                         browser_decision=mono,through=through,
                         coverage="partial" if missing or flags else "observed_only" if evidence else "empty",
                         evidence=evidence,missing=missing,flags=flags,fields=fields,transport=transport,failed_sequences=failed,binding=binding,local_id=local_id)
+            if tail:result["untracked"]=tail
             with self.db:
                 self.db.execute("INSERT INTO decisions VALUES(?,?,?)",(decision_id,request,canonical(result)))
             return result

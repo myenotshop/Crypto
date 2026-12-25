@@ -52,14 +52,15 @@ test('failed selection acknowledgement cannot become eligible evidence',async()=
  b.event({...mark.binding,seq:2});await b.decision({...mark.binding,through:2},{action:'pass'});
  A.deepEqual(calls.map(x=>x.kind),['select','decide']);A.equal(calls[1].payload.transport,'failed');A.equal(calls[1].payload.selection,null);
 });
-test('overflow closes pending evidence instead of silently dropping queue entries',async()=>{
+test('overflow keeps first 500 and moves only the cursor, late ack still delivers them',async()=>{
  const calls=[];let ack;const mark={binding:{source:'x',mode:'fixture',tab:'t',stream:1,symbol:'SOLUSDT',through:0},origin:T,mono:1};
  const b=createBridge((kind,payload)=>{calls.push({kind,payload});if(kind==='select')return new Promise(r=>ack=r);return {}},()=>({origin:T,mono:10}),()=>crypto.randomUUID());
  b.select(mark);
  for(let i=1;i<=500;i++)b.event({...mark.binding,seq:i});
- A.throws(()=>b.event({...mark.binding,seq:501}),/Переполнение/);
- ack({selection:'late'});await flush();await b.decision({...mark.binding,through:501},{action:'pass'});
- A.deepEqual(calls.map(x=>x.kind),['select','decide']);A.equal(calls[1].payload.transport,'failed');A.equal(calls[1].payload.selection,null);
+ for(let i=501;i<=5000;i++)b.event({...mark.binding,seq:i});
+ ack({selection:'late'});await flush();await b.decision({...mark.binding,through:1},{action:'pass'});
+ const seqs=calls.filter(x=>x.kind==='observe').map(x=>x.payload.event.seq),d=calls.at(-1).payload;
+ A.equal(seqs.length,500);A.equal(seqs.at(-1),500);A.equal(d.selection,'late');A.equal(d.through,5000);
 });
 test('click contains only receipts already returned, never an ack received while HTTP decision waits',async()=>{
  const calls=[],acks=[];const mark={binding:{source:'x',mode:'fixture',tab:'t',stream:1,symbol:'SOLUSDT',through:0},origin:T,mono:1};

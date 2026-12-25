@@ -33,11 +33,12 @@ function createBridge(send,clock,uuid){
    if(e.seq!==s.last+1)throw Error('Нарушен порядок событий');
    s.last=e.seq;
    if(s.status==='failed')return;
-   if(++s.count>500){s.status='failed';s.queued.length=0;throw Error('Переполнение окна наблюдений')}
+   // Keep the first 500 provable. Later events only move the cursor, the server marks window_overflow.
+   if(s.count>=500)return;
+   s.count++;
    const copy=clone(e);
    if(s.status==='acknowledged'||s.status==='degraded')deliver(s,copy);
-   else if(s.queued.length<500)s.queued.push(copy);
-   else{s.status='failed';s.queued.length=0;throw Error('Переполнение очереди выбора')}
+   else s.queued.push(copy);
  }
  function prepare(binding,fields){
    // Freeze the click in the same monotonic domain before requesting anything.

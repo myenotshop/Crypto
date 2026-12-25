@@ -117,7 +117,9 @@ class Test(unittest.TestCase):
         self.assertEqual(r["missing"],[dict(seq=2,reason="cursor_conflict")])
     def test_empty_and_window_bound(self):
         self.assertEqual(self.decide(0,80,400)['coverage'],'empty')
-        with self.assertRaises(ValueError):self.decide(501,80,400,'d2')
+        r=self.decide(501,80,400,'d2')
+        self.assertEqual((r['coverage'],r['flags'],r['untracked'],len(r['missing'])),('partial',['window_overflow'],{'from':501,'to':501},500))
+        with self.assertRaises(ValueError):self.decide(-1,80,400,'d3')
     def test_clock_regression_not_repaired_by_retry(self):
         stamps=iter([300,200]);self.l.clock=lambda:next(stamps)
         with self.assertRaises(ValueError):self.l.observe(self.sid,event(1,20))

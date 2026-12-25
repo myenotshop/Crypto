@@ -3,7 +3,7 @@ python -B audit_ledger.py PATH.sqlite [--export]
 """
 import argparse,hashlib,json,sqlite3
 from pathlib import Path
-from mono_gate import MAX_WINDOW,canonical
+from mono_gate import canonical,check_window,window_end
 
 def require(ok,why):
     if not ok:raise ValueError(why)
@@ -14,19 +14,21 @@ def audit_record(db,rid,q,r):
     require(all(k in r and r[k]==v for k,v in expected.items()),"frozen_request_mismatch")
     b=q["binding"];require(b["mode"]=="fixture","non_fixture")
     start,end=b["through"],q["through"]
-    require(type(start) is int and type(end) is int and 0<=start<=end and end-start<=MAX_WINDOW,"window")
     flags,ev,missing=r["flags"],r["evidence"],r["missing"]
     require(isinstance(flags,list) and isinstance(ev,list) and isinstance(missing,list),"coverage_format")
-    seqs=[e["seq"] for e in ev];miss=[e["seq"] for e in missing if e["seq"]<=end]
-    require(all(type(n) is int for n in seqs+miss) and len(set(seqs+miss))==len(seqs+miss) and set(seqs+miss)==set(range(start+1,end+1)),"window_not_partitioned")
-    require(len({e["seq"] for e in missing})==len(missing),"duplicate_missing")
-    require(all(e["seq"]>end and e["reason"]=="cursor_conflict" or e["seq"]<=end for e in missing),"unexpected_missing")
+    check_window(start,end,[e["seq"] for e in ev],missing,flags,r.get("untracked"))
+    failed,acked=q["failed_sequences"],[int(k) for k in q["client_acks"]]
+    require(all(type(n) is int and start<n<=window_end(start,end) for n in failed+acked) and len(set(failed+acked))==len(failed+acked),"transport_numbers")
     require(r["coverage"]==("partial" if flags or missing else "observed_only" if ev else "empty"),"coverage_inconsistent")
     require(not q.get("stream_stopped") or "stream_stopped" in flags,"stopped_flag_missing")
     require(q["selection"] is None or not (q["transport"] in ("failed","degraded") or q["failed_sequences"]) or "transport_incomplete" in flags,"transport_flag_missing")
     require(q["require_client_ack"] is True,"legacy_without_client_ack")
     if q["selection"] is None:
         require(not ev and "selection_unknown" in flags and all(e["reason"]=="selection_unknown" for e in missing),"unknown_selection_evidence")
+        # The choice may be saved after this decision. A contradiction is quarantined, never repaired.
+        local=db.execute("SELECT request FROM local_choices WHERE local_id=?",(q["local_id"],)).fetchone()
+        if local:
+            k=json.loads(local[0]);require(k["binding"]==b and k["origin"]==q["origin"] and k["mono"]<=q["mono"],"local_choice_mismatch")
     else:
         row=db.execute("SELECT body FROM selections WHERE id=?",(q["selection"],)).fetchone()
         require(row is not None,"missing_selection")
@@ -49,7 +51,8 @@ def audit_record(db,rid,q,r):
             require(tick["origin"]==q["origin"] and s["mono"]<=tick["received"]<q["mono"] and o["received"]<=row[2]<r["server_decision"],"evidence_order")
             require(isinstance(row[3],str) and q["client_acks"].get(str(seq))==row[3],"receipt_mismatch")
     # No raw request or tokens. No later observations, no P&L or label derived from future.
-    return {"decision_id":rid,"source_mode":"fixture","training_eligible":False,"outcome":None,"coverage":r["coverage"],"fields":r["fields"],"binding":b,"decision_mono":q["mono"],"through":end,"flags":flags,"missing":missing,"observations":[e["event"] for e in ev]}
+    out={"decision_id":rid,"source_mode":"fixture","training_eligible":False,"outcome":None,"coverage":r["coverage"],"fields":r["fields"],"binding":b,"decision_mono":q["mono"],"through":end,"flags":flags,"missing":missing,"observations":[e["event"] for e in ev]}
+    return out|({"untracked":r["untracked"]} if "untracked" in r else {})
 
 def audit(path):
     uri=Path(path).resolve().as_uri()+"?mode=ro"

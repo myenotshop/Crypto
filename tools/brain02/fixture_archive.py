@@ -3,7 +3,7 @@ python -B fixture_archive.py verified-export.json qa-only.sqlite
 """
 import argparse,hashlib,json,sqlite3
 from pathlib import Path
-from mono_gate import canonical
+from mono_gate import canonical,check_window
 
 MAX_BYTES=16*1024*1024
 MAX_RECORDS=10000
@@ -22,12 +22,13 @@ def validate(package):
     need(isinstance(rows,list) and len(rows)<=MAX_RECORDS and s.get("verified")==len(rows) and s.get("decisions")==len(rows),"count")
     ids=set();counts={"empty":0,"partial":0,"observed_only":0}
     for r in rows:
-        need(isinstance(r,dict) and set(r)=={"decision_id","source_mode","training_eligible","outcome","coverage","fields","binding","decision_mono","through","flags","missing","observations"},"record structure")
+        need(isinstance(r,dict) and set(r)-{"untracked"}=={"decision_id","source_mode","training_eligible","outcome","coverage","fields","binding","decision_mono","through","flags","missing","observations"},"record structure")
         need(r["source_mode"]=="fixture" and r["training_eligible"] is False and r["outcome"] is None and r["binding"].get("mode")=="fixture","non-fixture or learning enabled")
         rid=r["decision_id"];need(isinstance(rid,str) and 0<len(rid)<=80 and rid not in ids,"decision id");ids.add(rid)
         need(r["coverage"] in counts,"coverage");counts[r["coverage"]]+=1
         need(all(isinstance(r[x],list) for x in ("flags","missing","observations")),"record arrays")
         need(r["coverage"]==("partial" if r["flags"] or r["missing"] else "observed_only" if r["observations"] else "empty"),"coverage contradiction")
+        check_window(r["binding"].get("through"),r["through"],[e["seq"] for e in r["observations"]],r["missing"],r["flags"],r.get("untracked"))
     need(s.get("coverage")==counts,"coverage count")
     return digest,rows
 

@@ -1,8 +1,8 @@
 'use strict';
 const {test}=require('node:test'),A=require('node:assert/strict'),{createOutbox}=require('./outbox.cjs'),{cardController}=require('./bridge_form.js');
 function memory(){const m=new Map();return {get length(){return m.size},key:i=>[...m.keys()][i],getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)}}
-const raw=JSON.stringify({requestId:'d',binding:{mode:'fixture',symbol:'SOLUSDT'},fields:{action:'pass'},mono:12,through:0,selection:null,localId:'l',transport:'pending'});
-const receipt={id:'d',binding:JSON.parse(raw).binding,fields:{action:'pass'},browser_decision:12,through:0,selection:null,local_id:'l',transport:'pending',coverage:'partial',flags:['selection_unknown'],evidence:[],missing:[]};
+const raw=JSON.stringify({requestId:'d',binding:{mode:'fixture',symbol:'SOLUSDT',through:0},fields:{action:'pass'},client_acks:{},failedSequences:[],origin:1,mono:12,through:0,selection:null,localId:'l',transport:'pending'});
+const receipt={id:'d',binding:JSON.parse(raw).binding,fields:{action:'pass'},browser_decision:12,through:0,selection:null,local_id:'l',transport:'pending',coverage:'partial',flags:['selection_unknown'],evidence:[],missing:[],failed_sequences:[]};
 test('pending is persisted before any send; failed response survives reload then replay sends exact bytes',async()=>{
  const storage=memory(),first=createOutbox(storage);
  await A.rejects(first.replay(raw,async body=>{A.equal(first.list()[0].raw,raw);A.equal(body,raw);throw Error('lost')}));
