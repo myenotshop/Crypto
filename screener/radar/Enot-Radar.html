@@ -42,6 +42,7 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 #paper{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px 18px;margin:18px 0}
 #paperTotals{font-weight:600;margin:7px 0}#paper details{margin-bottom:0}
 .attempt{display:flex;gap:6px 18px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--border);margin-top:9px}
+.pick{margin:6px 0 0;padding-top:4px;overflow-wrap:anywhere}.pick summary{font-size:13px;color:var(--blue)}
 .attempt div{flex:1;min-width:210px}.attempt small{display:block}
 #focusBox{border:1px solid var(--border);padding:14px;margin:12px 0;border-radius:12px;background:var(--panel)}
 #focusPlot{width:100%;height:116px;margin-top:10px}
@@ -68,7 +69,9 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <small>Пересечения SMA9 и SMA50 · Киев. Оценка кадра по двум вызовам браузера. Последние 500 событий вкладки. Только наблюдение.</small>
 </article>
 <article id="paper">
-<div class="line"><strong>ВИРТУАЛЬНЫЕ СДЕЛКИ · М1</strong><button id="paperFile">Скачать журнал JSON</button></div>
+<div class="line"><strong>ВИРТУАЛЬНЫЕ СДЕЛКИ · М1</strong><button id="paperFile">Скачать журнал JSON</button><button id="selectionFile" disabled>Скачать выбор JSON</button></div>
+<div class="sub">План выбирает по баллу среди растущих и падающих пар со свежим спредом до 0,05%. Сортировка и фильтры таблицы на план не влияют. Отдельно сохраняем до 256 объяснений выбора.</div>
+<div class="wake" id="selectionWarning" role="status"></div>
 <div id="paperTotals"></div>
 <div id="paperStatus" class="blue"></div>
 <div id="paperWarn" class="wake" role="status"></div>
@@ -287,7 +290,9 @@ const Paper=(()=>{
    }
    return {rows,conflicts};
  }
- function plan({T,now,books},{rows,conflicts},historical){
+ const selectionRule='paper01-direction-spread005-score-symbol-v1';
+ const ranking=(a,b)=>b.score-a.score||(a.symbol<b.symbol?-1:a.symbol>b.symbol?1:0);
+ function plan({T,now,books},{rows,conflicts},historical,report){
   const pool=[];
   let quoteConflicts=0;
   for(const [symbol,a] of rows){
@@ -298,10 +303,15 @@ const Paper=(()=>{
    if(!historical&&(spread===null||spread>.05))continue;
    pool.push({symbol,spread,side:f.regime==='up'?1:-1,score:f.score,band:f.band,drift:f.drift,q15:f.q15});
   }
-  pool.sort((a,b)=>b.score-a.score||(a.symbol<b.symbol?-1:a.symbol>b.symbol?1:0));
+  pool.sort(ranking);
   const base={T,now,historical,checked:rows.size,eligible:pool.length};
   if(conflicts.size||quoteConflicts)Object.assign(base,{seriesConflicts:conflicts.size,quoteConflicts});
   if(!pool.length)return {...base,status:'skip'};
+  // Snapshot the actual pool before entry. Keep v1 ledger and fixture packets unchanged.
+  if(!historical&&typeof report==='function'){
+    const top=pool.slice(0,3).map(({symbol,score,side,spread})=>({symbol,score,side,spread}));
+    report({T,now,eligible:pool.length,ties:pool.filter(x=>x.score===pool[0].score).length,top});
+  }
   return {...base,...pool[0],entryAt:T+2*M,exitAt:T+5*M,status:'planned'};
  }
  // Browser scans carry per-symbol provenance. Appending one stream candle
@@ -331,20 +341,20 @@ const Paper=(()=>{
    if(!good(exit))return {...x,entry,status:T>=x.exitAt+95*M?'gap':'entered'};
    return {...x,entry,exit,...account(x.side,entry,exit),status:'closed'};
  }
- function step(state,snap,historical=false){
+ function step(state,snap,historical=false,report){
    const {T,now}=snap;
    if(!Number.isSafeInteger(T)||T%M||T<=state.last||!Number.isFinite(now)||now<T)return state;
    const log=state.log.slice(),current=currentRows(snap.res,T);
    if(open(log.at(-1)))log[log.length-1]=settle(log.at(-1),snap,current.rows);
    if(!open(log.at(-1))){
      if(now>=T+M)log.push({T,now,status:'stale'});
-     else log.push(plan(snap,current,historical));
+     else log.push(plan(snap,current,historical,report));
    }
    const next={v:1,last:T,log},last=log.at(-1);
    if(open(last)&&last.T<T&&current.conflicts.has(last.symbol))next.disputed=true;
    return next;
  }
- return {step,fresh,open,valid,costRule,account};
+ return {step,fresh,open,valid,costRule,account,selectionRule,ranking};
 })();
 
 'use strict';
@@ -906,7 +916,7 @@ function draw(capture=false){
  data=res.map(([symbol,a])=>{
   const spread=R.quote(books.get(symbol),now);
   const m=R.analyze(a,btc,p);
-  return {...m,...R.movement(a),thresholds:p,symbol,spread,ok:spread!==null&&spread<=p.sp,live:['wake','active'].includes(m.phase)};
+  return {...m,...R.movement(a),thresholds:p,tableSpreadLimit:p.sp,paperRule:Paper.selectionRule,symbol,spread,ok:spread!==null&&spread<=p.sp,live:['wake','active'].includes(m.phase)};
  });
  if(capture===true)historyUI.record(snap,data,p,!!$('weak').checked,!!$('liquid').checked);
  watch();
@@ -954,7 +964,7 @@ function age(){
 }
 function download(){
  if(!data.length||!snap)return;
- const keys=['symbol','phase','wave','ago','close','q','r1','q5','r5','fast','hour','lag','weak','delta','spread','ok','quiet','thin','hourBand','band','recent','drift','busy','q15','regime','score','reason','burst','moving','weakSensitive'];
+ const keys=['symbol','phase','wave','ago','close','q','r1','q5','r5','fast','hour','lag','weak','delta','spread','ok','quiet','thin','hourBand','band','recent','drift','busy','q15','regime','score','reason','burst','moving','weakSensitive','tableSpreadLimit','paperRule'];
  const lines=[['end_utc','book_check_utc',...keys],...data.map(x=>[new Date(snap.T).toISOString(),new Date(snap.now).toISOString(),...keys.map(k=>x[k])])];
  const url=URL.createObjectURL(new Blob([lines.map(row=>row.join(',')).join('\r\n')],{type:'text/csv'}));
  const a=document.createElement('a');a.href=url;a.download='enot-'+snap.T+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
@@ -1370,6 +1380,80 @@ function validPaperHistory(db,clock){
  return true;
 }
 
+// Separate from the strict paper v1 format. A missing explanation never implies
+// there was no tie. Only a matching, persisted decision can own a saved summary.
+function paperChoices(state,allowStorage){
+ const key='enot-paper-selection-v1',limit=256;
+ let raw=null,warning='';
+ const items=new Map();
+ const keys=(x,names)=>x&&typeof x==='object'&&Object.keys(x).length===names.length&&names.every(k=>Object.hasOwn(x,k));
+ function valid(row,item){
+   if(!row?.symbol||!keys(item,['T','now','eligible','ties','top'])||
+      row.T!==item.T||row.now!==item.now||row.eligible!==item.eligible||
+      !Number.isSafeInteger(item.ties)||item.ties<1||item.ties>row.eligible||
+      !Array.isArray(item.top)||item.top.length!==Math.min(3,row.eligible))return false;
+   const symbols=new Set();
+   for(const [i,x] of item.top.entries()){
+     if(!keys(x,['symbol','side','score','spread'])||!Paper.valid(x.symbol)||symbols.has(x.symbol)||
+        ![1,-1].includes(x.side)||!Number.isFinite(x.score)||x.score<=0||x.score>7.5||
+        !Number.isFinite(x.spread)||x.spread<0||x.spread>.05||
+        (i>0&&Paper.ranking(item.top[i-1],x)>=0)||
+        (i<item.ties)!==(x.score===row.score))return false;
+     symbols.add(x.symbol);
+   }
+   return ['symbol','side','score','spread'].every(k=>row[k]===item.top[0][k]);
+ }
+ const dump=()=>JSON.stringify({rule:Paper.selectionRule,training_eligible:false,records:[...items.values()]});
+ if(allowStorage)try{
+   raw=localStorage.getItem(key);
+   if(raw!==null){
+     const d=JSON.parse(raw),rows=new Map(state.log.map(x=>[x.T,x]));
+     if(!keys(d,['rule','training_eligible','records'])||d.rule!==Paper.selectionRule||
+        d.training_eligible!==false||!Array.isArray(d.records)||d.records.length>limit)throw Error();
+     let last=0;
+     for(const item of d.records){
+       if(!valid(rows.get(item.T),item)||item.T<=last)throw Error();
+       items.set(item.T,item);
+       last=item.T;
+     }
+   }
+ }catch{
+   items.clear();
+   warning='Не удалось сверить объяснения с журналом. Старые данные не изменены.';
+ }
+ function show(){
+   $('selectionFile').disabled=items.size===0;
+   set('selectionWarning',warning);
+ }
+ show();
+ return {dump,add(row,item,saved){
+   if(!valid(row,item))return;
+   items.set(item.T,item);
+   if(items.size>limit)items.delete(items.keys().next().value);
+   if(!saved||!allowStorage||warning){
+     warning=warning||'Новые объяснения доступны только в этой вкладке.';
+   }else try{
+     if(localStorage.getItem(key)!==raw)throw Error();
+     const next=dump();
+     localStorage.setItem(key,next);
+     raw=next;
+   }catch{warning='Объяснения не сохранены. Скачай их до закрытия вкладки.'}
+   show();
+ },describe(row){
+   // The original ledger alone proves this case.
+   if(row.eligible===1)return '<small>Единственный кандидат · балл '+fmt(row.score,4)+' · спред '+fmt(row.spread,3)+'%</small>';
+   const item=items.get(row.T);
+   if(!item)return '<small>Состав отбора не сохранён</small>';
+   const why=item.ties>1?'Равных лидеров '+item.ties+' · выбран по тикеру':
+     'Выше остальных по баллу';
+   const ranking=item.top.map((x,i)=>(i+1)+'. '+x.symbol+' · '+(x.side===1?'рост':'снижение')+
+     ' · '+fmt(x.score,4)+' · спред '+fmt(x.spread,3)+'%').join('<br>');
+   return '<details class="pick"><summary>'+why+' · из '+item.eligible+'</summary>'+
+     '<small>Первые '+item.top.length+' по баллу<br>'+ranking+
+     '<br>Сравниваем до округления. При равенстве сортируем по тикеру по возрастанию.</small></details>';
+ }};
+}
+
 const paperUI=(()=>{
  const key='enot-paper-v1', num=x=>Number.isFinite(x)&&x>0;
  let state=Paper.fresh(),raw=null,warn='',unreadable=false;
@@ -1384,6 +1468,7 @@ const paperUI=(()=>{
    unreadable=true;
    warn='Не удалось прочесть журнал. Старые данные не перезаписываются. Новые записи хранятся только в этой вкладке до её закрытия или перезагрузки.';
  }
+ const choices=paperChoices(state,!unreadable);
  const stamp=t=>new Date(t).toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',timeZone:'Europe/Kyiv'})+' '+time(t);
  const signed=x=>(x>0?'+':'')+fmt(x,3)+'%';
  function entryNote(x,end){
@@ -1444,7 +1529,7 @@ const paperUI=(()=>{
    $('paperRows').innerHTML=attempts.slice(-5).reverse().map(({row:x,end})=>{
      const closed=x.status==='closed', px=v=>num(v)?' · '+price(v):'';
      const note=entryNote(x,end);
-     return '<div class="attempt"><div><b>'+x.symbol+' · '+(x.side===1?'Лонг':'Шорт')+'</b><small>Срез '+stamp(x.T)+' · '+coverageText(x.coverage)+'</small></div>'+
+     return '<div class="attempt"><div><b>'+x.symbol+' · '+(x.side===1?'Лонг':'Шорт')+'</b><small>Срез '+stamp(x.T)+' · '+coverageText(x.coverage)+'</small>'+choices.describe(x)+'</div>'+
        '<div>Вход '+time(x.entryAt)+px(x.entry)+'<small>Выход '+time(x.exitAt)+px(x.exit)+'</small>'+
        (note?'<small>'+note+'</small>':'')+'</div>'+
        (closed?'<div class="'+(x.net>=0?'yes':'no')+'"><b>Итог '+signed(x.net)+'</b><small>До затрат '+signed(x.gross)+' · расходы '+fmt(x.fees+x.slip,3)+'%</small></div>':
@@ -1456,6 +1541,7 @@ const paperUI=(()=>{
    const link=document.createElement('a');link.href=url;link.download=prefix+Date.now()+suffix;link.click();
    setTimeout(()=>URL.revokeObjectURL(url),5000);
  }
+ $('selectionFile').onclick=()=>download(choices.dump(),'enot-selection-','.json','application/json');
  $('paperOriginal').onclick=()=>{
    if(unreadable&&raw!==null)download(raw,'enot-paper-original-','.txt','text/plain;charset=utf-8');
  };
@@ -1464,7 +1550,8 @@ const paperUI=(()=>{
  };
  render();
  return {record(snap){
-   const next=Paper.step(state,snap);
+   let choice;
+   const next=Paper.step(state,snap,false,item=>{choice=item});
    if(next===state)return false;
    // Only a new decision owns this scan. Never replace plan evidence at entry or exit.
    const decision=next.log.at(-1);
@@ -1474,6 +1561,7 @@ const paperUI=(()=>{
      if(localStorage.getItem(key)!==raw)warn='Другая вкладка изменила журнал. Скачай JSON для сохранения этой сессии.';
      else{const s=JSON.stringify(state);localStorage.setItem(key,s);raw=s;}
    }catch{warn='Журнал в памяти вкладки. Скачай JSON до закрытия.'}
+   if(choice)choices.add(decision,choice,!warn);
    render();
    return true;
  }};

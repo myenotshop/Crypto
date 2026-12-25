@@ -160,7 +160,9 @@ const Paper=(()=>{
    }
    return {rows,conflicts};
  }
- function plan({T,now,books},{rows,conflicts},historical){
+ const selectionRule='paper01-direction-spread005-score-symbol-v1';
+ const ranking=(a,b)=>b.score-a.score||(a.symbol<b.symbol?-1:a.symbol>b.symbol?1:0);
+ function plan({T,now,books},{rows,conflicts},historical,report){
   const pool=[];
   let quoteConflicts=0;
   for(const [symbol,a] of rows){
@@ -171,10 +173,15 @@ const Paper=(()=>{
    if(!historical&&(spread===null||spread>.05))continue;
    pool.push({symbol,spread,side:f.regime==='up'?1:-1,score:f.score,band:f.band,drift:f.drift,q15:f.q15});
   }
-  pool.sort((a,b)=>b.score-a.score||(a.symbol<b.symbol?-1:a.symbol>b.symbol?1:0));
+  pool.sort(ranking);
   const base={T,now,historical,checked:rows.size,eligible:pool.length};
   if(conflicts.size||quoteConflicts)Object.assign(base,{seriesConflicts:conflicts.size,quoteConflicts});
   if(!pool.length)return {...base,status:'skip'};
+  // Snapshot the actual pool before entry. Keep v1 ledger and fixture packets unchanged.
+  if(!historical&&typeof report==='function'){
+    const top=pool.slice(0,3).map(({symbol,score,side,spread})=>({symbol,score,side,spread}));
+    report({T,now,eligible:pool.length,ties:pool.filter(x=>x.score===pool[0].score).length,top});
+  }
   return {...base,...pool[0],entryAt:T+2*M,exitAt:T+5*M,status:'planned'};
  }
  // Browser scans carry per-symbol provenance. Appending one stream candle
@@ -204,18 +211,18 @@ const Paper=(()=>{
    if(!good(exit))return {...x,entry,status:T>=x.exitAt+95*M?'gap':'entered'};
    return {...x,entry,exit,...account(x.side,entry,exit),status:'closed'};
  }
- function step(state,snap,historical=false){
+ function step(state,snap,historical=false,report){
    const {T,now}=snap;
    if(!Number.isSafeInteger(T)||T%M||T<=state.last||!Number.isFinite(now)||now<T)return state;
    const log=state.log.slice(),current=currentRows(snap.res,T);
    if(open(log.at(-1)))log[log.length-1]=settle(log.at(-1),snap,current.rows);
    if(!open(log.at(-1))){
      if(now>=T+M)log.push({T,now,status:'stale'});
-     else log.push(plan(snap,current,historical));
+     else log.push(plan(snap,current,historical,report));
    }
    const next={v:1,last:T,log},last=log.at(-1);
    if(open(last)&&last.T<T&&current.conflicts.has(last.symbol))next.disputed=true;
    return next;
  }
- return {step,fresh,open,valid,costRule,account};
+ return {step,fresh,open,valid,costRule,account,selectionRule,ranking};
 })();

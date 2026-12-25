@@ -120,7 +120,7 @@ function draw(capture=false){
  data=res.map(([symbol,a])=>{
   const spread=R.quote(books.get(symbol),now);
   const m=R.analyze(a,btc,p);
-  return {...m,...R.movement(a),thresholds:p,symbol,spread,ok:spread!==null&&spread<=p.sp,live:['wake','active'].includes(m.phase)};
+  return {...m,...R.movement(a),thresholds:p,tableSpreadLimit:p.sp,paperRule:Paper.selectionRule,symbol,spread,ok:spread!==null&&spread<=p.sp,live:['wake','active'].includes(m.phase)};
  });
  if(capture===true)historyUI.record(snap,data,p,!!$('weak').checked,!!$('liquid').checked);
  watch();
@@ -168,7 +168,7 @@ function age(){
 }
 function download(){
  if(!data.length||!snap)return;
- const keys=['symbol','phase','wave','ago','close','q','r1','q5','r5','fast','hour','lag','weak','delta','spread','ok','quiet','thin','hourBand','band','recent','drift','busy','q15','regime','score','reason','burst','moving','weakSensitive'];
+ const keys=['symbol','phase','wave','ago','close','q','r1','q5','r5','fast','hour','lag','weak','delta','spread','ok','quiet','thin','hourBand','band','recent','drift','busy','q15','regime','score','reason','burst','moving','weakSensitive','tableSpreadLimit','paperRule'];
  const lines=[['end_utc','book_check_utc',...keys],...data.map(x=>[new Date(snap.T).toISOString(),new Date(snap.now).toISOString(),...keys.map(k=>x[k])])];
  const url=URL.createObjectURL(new Blob([lines.map(row=>row.join(',')).join('\r\n')],{type:'text/csv'}));
  const a=document.createElement('a');a.href=url;a.download='enot-'+snap.T+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
