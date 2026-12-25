@@ -5,47 +5,55 @@ if(typeof window!=='undefined')globalThis.WebSocket=class{constructor(){fixtureS
 const observer=typeof window==='undefined'?null:createBridge(createTransport((...a)=>fetch(...a)),()=>({origin:performance.timeOrigin,mono:performance.now()}),()=>crypto.randomUUID());
 // Standalone card lifecycle: retry the exact frozen click; explicit new card clears it.
 function cardController(bridge,readBinding,onChange,outbox=null){
- let frozen=null,busy=false,saved=false;
+ let frozen=null,busy=false,saved=false,rejected=false;
  async function submit(fields){
-   if(busy||saved)return;
+   if(busy||saved||rejected)return;
    busy=true;onChange({busy,saved,frozen});
    try{
      if(!frozen)frozen=bridge.prepare(readBinding(),fields);
      onChange({busy,saved,frozen});
      let result=await (outbox?outbox.replay(frozen,bridge.submit):bridge.submit(frozen));saved=true;onChange({busy:false,saved,frozen,result});
      return result;
-   }catch(e){onChange({busy:false,saved,frozen,error:e.message});}
+   }catch(e){rejected=e.canCorrect===true;onChange({busy:false,saved,frozen,rejected,error:e.message});}
    finally{busy=false}
  }
  function fresh(){if(busy||frozen&&!saved)return false;frozen=null;saved=false;onChange({busy,saved,frozen});return true}
- return {submit,fresh};
+ function correct(){
+   if(busy||!frozen||!rejected||!outbox)return false;
+   outbox.archive(frozen);frozen=null;rejected=false;saved=false;onChange({busy,saved,frozen});return true;
+ }
+ return {submit,fresh,correct};
 }
 if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=>{
  const panel=document.createElement('section');
  panel.style.cssText='border:1px solid #4e756e;padding:16px;margin:16px;border-radius:12px';
- panel.innerHTML='<h2>Локальная проверка · синтетика</h2><p>Выбери тестовую пару, сгенерируй события М1 и сохрани карточку. Реальных заявок и котировок нет.</p><button id="testA">STRKUSDT</button> <button id="testB">SOLUSDT</button> <button id="testTick">Тестовый тик</button><form id="testCard"><label>Действие <select name="action"><option value="pass">Пропуск</option><option value="idea">Идея</option><option value="unknown">Не знаю</option></select></label> <label>Стиль <select name="style"><option>scalp</option><option>intraday</option></select></label> <label>Причина <input name="reason" required></label> <button type="submit" id="testSave">Сохранить</button> <button type="button" id="testFresh">Новая карточка</button></form><pre id="testResult" aria-live="polite"></pre><h3>Ожидают подтверждения</h3><div id="testPending"></div><h3>Сохранённые решения</h3><pre id="testHistory"></pre>';
+ panel.innerHTML='<h2>Локальная проверка · синтетика</h2><p>Выбери тестовую пару, сгенерируй события М1 и сохрани карточку. Реальных заявок и котировок нет.</p><button id="testA">STRKUSDT</button> <button id="testB">SOLUSDT</button> <button id="testTick">Тестовый тик</button><form id="testCard"><label>Действие <select name="action"><option value="pass">Пропуск</option><option value="idea">Идея</option><option value="unknown">Не знаю</option></select></label> <label>Стиль <select name="style"><option>scalp</option><option>intraday</option></select></label> <label>Причина <input name="reason" maxlength="1000" required></label> <fieldset id="testPlan" hidden><legend>План идеи · только журнал</legend><label>Сторона <select name="side"><option value="">—</option><option value="long">Long</option><option value="short">Short</option></select></label> <label>Условие входа <input name="trigger" maxlength="500"></label> <label>Отмена <input name="cancel" maxlength="500"></label> <label>Цель <input name="target" maxlength="500"></label> <label>Срок, мин <input name="minutes" type="number" min="1" max="1440" step="1" value="15"></label></fieldset><label>Что нужно проверить <input name="needs" maxlength="1000"></label> <button type="submit" id="testSave">Сохранить</button> <button type="button" id="testFresh">Новая карточка</button> <button type="button" id="testCorrect" hidden>Исправить отклонённую</button></form><pre id="testResult" aria-live="polite"></pre><h3>Ожидают подтверждения</h3><div id="testPending"></div><h3>Сохранённые решения</h3><pre id="testHistory"></pre>';
  document.body.prepend(panel);
- const get=id=>document.getElementById(id),form=get('testCard'),save=get('testSave'),fresh=get('testFresh');
+ const get=id=>document.getElementById(id),form=get('testCard'),save=get('testSave'),fresh=get('testFresh'),correct=get('testCorrect');
+ // Only the actual focused chart and the local card are interactive in this fixture.
+ for(const el of document.querySelectorAll('main > *'))if(el.id!=='focusBox'){el.hidden=true;el.style.display='none';el.inert=true}
+ const plan=get('testPlan'),syncPlan=()=>{plan.hidden=form.elements.action.value!=='idea';for(const name of ['side','trigger','cancel','target','minutes'])form.elements[name].required=!plan.hidden};
+ form.elements.action.onchange=syncPlan;syncPlan();
  let sym=null,bar=null,up=false,replaying=false;
  const outbox=createOutbox({get length(){return localStorage.length},key:i=>localStorage.key(i),getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v),removeItem:k=>localStorage.removeItem(k)});
- const history=async()=>{try{const r=await fetch('/api/bridge/history');if(!r.ok)throw Error('HTTP '+r.status);const rows=await r.json();get('testHistory').textContent=rows.map(x=>[x.binding.symbol,x.fields?.action,x.fields?.reason,x.coverage,x.id].join(' · ')).join('\n')}catch(e){get('testHistory').textContent=e.message}};
+ const history=async()=>{try{const r=await fetch('/api/bridge/history?with_count=1');if(!r.ok)throw Error('HTTP '+r.status);const {rows,total}=await r.json();get('testHistory').textContent='Показано '+rows.length+' из '+total+'\n'+rows.map(x=>[x.binding.symbol,x.fields?.action,x.fields?.style,x.fields?.reason,x.coverage,x.id].join(' · ')).join('\n')}catch(e){get('testHistory').textContent=e.message}};
  function pending(){
    const box=get('testPending');box.replaceChildren();
    try{
      const items=outbox.list();
      if(!items.length)box.textContent='Нет ожидающих записей';
      for(const item of items){
-       const b=document.createElement('button');b.type='button';b.textContent='Повторить '+item.symbol+' · '+item.fields?.action+' · '+item.id.slice(0,8);b.disabled=replaying;
-       b.onclick=async()=>{if(replaying)return;replaying=true;pending();try{await outbox.replay(item.raw,observer.submit);await history()}catch(e){get('testResult').textContent=e.message}finally{replaying=false;pending()}};
+       const b=document.createElement('button');b.type='button';b.textContent=(item.rejection?'Отклонено · исправить ':'Повторить ')+item.symbol+' · '+item.fields?.action+' · '+item.id.slice(0,8);b.disabled=replaying;
+       b.onclick=async()=>{if(replaying)return;if(item.rejection){if(!c.fresh()){get('testResult').textContent='Заверши текущую карточку';return}try{restore(item.fields);pick(item.symbol);outbox.archive(item.raw);pending()}catch(e){get('testResult').textContent=e.message}return;}replaying=true;pending();try{await outbox.replay(item.raw,observer.submit);await history()}catch(e){get('testResult').textContent=e.message}finally{replaying=false;pending()}};
        box.append(b);
      }
    }catch(e){box.textContent='Локальные записи недоступны: '+e.message}
  }
- const c=cardController(observer,()=>focusM1.binding(),s=>{
-   save.disabled=s.busy||s.saved;fresh.disabled=s.busy||!!s.frozen&&!s.saved;for(const id of ['testA','testB'])get(id).disabled=s.busy||!!s.frozen;
-   for(const e of [form.elements.action,form.elements.style,form.elements.reason])e.disabled=!!s.frozen;
+ const c=cardController(observer,()=>focusM1.binding()??observer.lastBinding(),s=>{
+   save.disabled=s.busy||s.saved||!!s.rejected;correct.hidden=!s.rejected;fresh.disabled=s.busy||!!s.frozen&&!s.saved;for(const id of ['testA','testB'])get(id).disabled=s.busy||!!s.frozen;
+   for(const name of ['action','style','reason','side','trigger','cancel','target','minutes','needs'])form.elements[name].disabled=!!s.frozen;
    save.textContent=s.frozen&&!s.saved?'Повторить ту же запись':'Сохранить';
-   get('testResult').textContent=s.error?'Запись не подтверждена: '+s.error:s.result?JSON.stringify(s.result,null,2):s.busy?'Сохраняю…':'';
+   get('testResult').textContent=s.error?(s.rejected?'Окончательно отклонено: ':'Запись не подтверждена, возможно уже сохранена: ')+s.error:s.result?JSON.stringify(s.result,null,2):s.busy?'Сохраняю…':'';
    if(s.saved)history();pending();
  },outbox);
  function pick(s){
@@ -56,8 +64,16 @@ if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=
  }
  get('testA').onclick=()=>pick('STRKUSDT');get('testB').onclick=()=>pick('SOLUSDT');
  get('testTick').onclick=()=>{if(!sym||!fixtureSocket)return;up=!up;fixtureSocket.onmessage?.({data:JSON.stringify({e:'kline',E:Date.now(),s:sym,k:{t:bar,T:bar+59999,i:'1m',s:sym,x:false,c:up?'112':'98'}})})};
- form.onsubmit=e=>{e.preventDefault();c.submit({action:form.elements.action.value,style:form.elements.style.value,reason:form.elements.reason.value})};
- fresh.onclick=()=>{if(c.fresh())form.reset()};
+ function restore(fields){
+   for(const n of ['action','style','reason','needs'])form.elements[n].value=fields?.[n]??(n==='action'?'pass':n==='style'?'scalp':'');
+   for(const n of ['side','trigger','cancel','target','minutes'])form.elements[n].value=fields?.plan?.[n]??(n==='minutes'?'15':'');
+   syncPlan();
+ }
+ form.onsubmit=e=>{e.preventDefault();const v=n=>form.elements[n].value,action=v('action');
+   c.submit({schema:1,action,style:v('style'),reason:v('reason'),needs:v('needs'),plan:action==='idea'?{side:v('side'),trigger:v('trigger'),cancel:v('cancel'),target:v('target'),minutes:v('minutes')}:null});
+ };
+ correct.onclick=()=>{try{c.correct()}catch(e){get('testResult').textContent=e.message}};
+ fresh.onclick=()=>{if(c.fresh()){form.reset();syncPlan()}};
  history();pending();addEventListener('storage',pending);
 });
 
