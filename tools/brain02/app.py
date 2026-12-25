@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import fixture as fx
-from journal import LIMITS, Journal, need
+from journal import LIMITS, Journal, need, with_confirmation
 from review import progress, visible_candidates, card_view, explain, review, show
 
 FUTURE = {"TEST-A": [100.2, 100.6, 101.0, 99.4, 102.0, 104.1], "TEST-B": [], "TEST-C": [50.4, 49.0]}
@@ -89,7 +89,16 @@ class Handler(BaseHTTPRequestHandler):
         plan = dict(side=q["side"] or None, expires_ms=now + int(float(minutes) * 60000) if minutes else None,
                     **{k: level(q[k]) for k in ("trigger", "cancel", "target")}) if idea else fx.EMPTY
         key = "card-" + uuid.uuid4().hex[:8]
-        j.add(fx.card(s, q["symbol"], now, key=key, action=q["action"], style=q["style"], reason=q["reason"], needs=q["needs"], **plan))
+        card=fx.card(s,q["symbol"],now,key=key,action=q["action"],style=q["style"],reason=q["reason"],needs=q["needs"],**plan)
+        # Local fixture only. Never trust values supplied by the form.
+        snap=next((r for r in j.rows() if r["id"]==q["snapshot"] and r["kind"]=="snapshot"),None)
+        need(snap is not None,"Нет среза")
+        try:
+            row=with_confirmation(card,self.server.observations(snap,q["symbol"],now))
+        except (OSError, TimeoutError):
+            # Connection loss must not discard the user's decision.
+            row=with_confirmation(card,())
+        j.add(row)
         rows = j.rows()
         view = card_view(next(r for r in rows if r["id"] == f"{s}:{key}"), rows)
         # Показываем то, что прочитано из журнала, а не то, что пришло из формы.
@@ -107,8 +116,17 @@ class Handler(BaseHTTPRequestHandler):
         return dict(future=FUTURE)
 
 
-def make(path, port):
+def fixture_quotes(snap,symbol,at):
+    # The demo has no streaming feed. Carry over only the last known price,
+    # preserving the original timestamp instead of manufacturing a new tick.
+    for candidate in snap["candidates"]:
+        if candidate["symbol"]==symbol and "price" in candidate["inputs"]:
+            yield dict(candidate["inputs"]["price"],symbol=symbol)
+
+
+def make(path, port, observations=fixture_quotes):
     srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    srv.observations=observations
     srv.journal, srv.lock = Journal(path), threading.Lock()
     return srv
 
