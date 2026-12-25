@@ -15,7 +15,7 @@ from pathlib import Path
 import app
 import fixture as fx
 from journal import Journal, load
-from review import review
+from review import review, visible_candidates
 
 HERE = Path(__file__).resolve().parent
 
@@ -85,6 +85,36 @@ class Cases(unittest.TestCase):
     def test_future_price(self):
         self.by["snap"]["candidates"][0]["inputs"]["price"] = fx.obs(100.0, fx.T + 750)
         self.assertIn(("price_from_future", "demo:card-TEST-A"), self.new())
+
+    def test_snapshot_boundary(self):
+        for offset in (-1, 0, 1, 70, 800, 801):
+            with self.subTest(offset=offset):
+                rows = fx.market("boundary", fx.T)
+                x = fx.obs(100.0, fx.T - 50, delay=50 + offset, verified=1000)
+                rows[1]["candidates"][0]["inputs"]["price"] = x
+                view = visible_candidates(rows[1])[0]["inputs"]["price"]
+                self.assertEqual(view["value"], 100.0 if offset <= 0 else None)
+                self.assertIsNone(view["verified_ms"])
+                c = run(rows + [fx.card("boundary", "TEST-A", fx.T + 800)])["cards"][0]
+                self.assertEqual(c["usable_now"], offset <= 0)
+                self.assertEqual(c["original"]["inputs"]["price"]["value"], 100.0)
+                if offset > 0:
+                    self.assertEqual(c["blocked"], ["price_from_future" if offset > 800 else "price_after_snapshot"])
+
+    def test_late_price_confirmed_before_decision(self):
+        rows = fx.market("confirmed", fx.T)
+        rows[1]["candidates"][0]["inputs"]["price"] = fx.obs(100., fx.T - 50)
+        c = run(rows + [fx.card("confirmed", "TEST-A", fx.T + 800)])["cards"][0]
+        self.assertFalse(c["usable_then"] or c["usable_now"])
+        self.assertEqual(c["blocked"], ["price_after_snapshot"])
+
+    def test_late_optional_input(self):
+        rows = fx.market("oi", fx.T)
+        rows[1]["candidates"][0]["inputs"]["oi"] = fx.obs(5000., fx.T - 50)
+        for needs in ([], ["oi"]):
+            c = run(rows + [fx.card("oi", "TEST-A", fx.T + 800, needs=needs)])["cards"][0]
+            self.assertEqual(c["usable_now"], not needs)
+            self.assertIn("oi_after_snapshot", c["blocked" if needs else "warnings"])
 
     def test_oi_required_only_when_named(self):
         self.by["snap"]["candidates"][0]["inputs"]["oi"] = fx.obs(None, 0)
