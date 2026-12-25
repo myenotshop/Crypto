@@ -56,6 +56,34 @@ const Radar=(()=>{
     const score=Math.min(band,4)+Math.min(recent,2)+Math.min(path-Math.max(...size),3)*.5;
     return {hourBand,band,recent,drift,busy,q15,regime,score,reason,burst,moving:!reason};
   }
+  // The 0.05% boundary is inclusive. Compare the stored decimal prices exactly
+  // near equality, including after a JSON round trip. Fast path for normal moves.
+  function quietStep(prev,next){
+    const scaled=Math.abs(next-prev)*2000;
+    if(Math.abs(scaled-prev)>5000*Number.EPSILON*prev)return scaled<prev;
+    function decimal(x){
+      const [mantissa,exp='0']=String(x).split('e');
+      const [whole,fraction='']=mantissa.split('.');
+      return [BigInt(whole+fraction),Number(exp)-fraction.length];
+    }
+    const [a,i]=decimal(prev),[b,j]=decimal(next),base=Math.min(i,j);
+    const start=a*10n**BigInt(i-base),end=b*10n**BigInt(j-base);
+    return (end>start?end-start:start-end)*2000n<start;
+  }
+  function relation(a,b,p,cut){
+    // Keep each left edge fixed. Lag pairs alt[t] with BTC[t-1].
+    const end=N-1-cut, short=a.r.slice(-15,end), long=a.r.slice(-60,end);
+    const hour=corr(long,b.r.slice(-60,end)),fast=corr(short,b.r.slice(-15,end));
+    const lag=corr(long,b.r.slice(-61,end-1));
+    let quiet=true;
+    for(let i=N-60;i<=end;i++){
+      if(!quietStep(b.c[i-1],b.c[i])){quiet=false;break}
+    }
+    const thin=short.filter(x=>x!==0).length<8;
+    const weak=!quiet&&!thin&&[hour,fast,lag].every(Number.isFinite)&&
+      Math.abs(hour)<p.h && Math.abs(fast)<p.f && Math.abs(lag)<0.45;
+    return {hour,fast,lag,weak,thin,quiet};
+  }
   function analyze(a,b,p){
     if(!a||!b||a.T!==b.T)return null;
     const s=signal(a.v,N,p);
@@ -71,14 +99,9 @@ const Radar=(()=>{
     s.ago=ago;
     s.wave=live?(!ready?'unknown':ago===null?'first':ago<=5?'ongoing':'repeat'):
       (possible&&ready&&ago===null&&prev.r1>=1.5?'build':'');
-    const hour=corr(a.r.slice(-60),b.r.slice(-60)), fast=corr(a.r.slice(-15),b.r.slice(-15));
-    const lag=corr(a.r.slice(-60),b.r.slice(-61,-1));
-    const quiet=Math.max(...b.r.slice(-60).map(Math.abs))<0.0005;
-    const thin=a.r.slice(-15).filter(x=>x!==0).length<8;
-    const weak=!quiet&&!thin&&hour!==null&&fast!==null&&lag!==null&&
-      Math.abs(hour)<p.h && Math.abs(fast)<p.f && Math.abs(lag)<0.45;
+    const full=relation(a,b,p,0), withoutLast=relation(a,b,p,1);
     const delta=(a.c.at(-1)/a.c.at(-6)-1)*100;
-    return {...s,close:a.c.at(-1),hour,fast,lag,weak,thin,quiet,delta,history:a.v.slice(-20)};
+    return {...s,close:a.c.at(-1),...full,withoutLast,weakSensitive:full.weak!==withoutLast.weak,delta,history:a.v.slice(-20)};
   }
   function quote(b,now){
     if(!b||!(+b.bidPrice>0&&+b.askPrice>=+b.bidPrice)||!Number.isFinite(+b.askPrice)||

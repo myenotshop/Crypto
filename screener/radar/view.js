@@ -45,12 +45,31 @@ function measured(symbol,x){
  return '<small>'+price(a)+' → '+price(b)+'</small><div class="blue">50% · '+price(m.mid)+'</div>'+
  (m.depth===null?'':'<small>'+(m.depth<0?'Новый экстремум':m.depth>100?'За стартом импульса':'Откат '+fmt(m.depth,1)+'%')+'</small>');
 }
+function incomplete(x){
+ return x.quiet||x.thin||![x.fast,x.hour,x.lag].every(Number.isFinite);
+}
+function btcReason(x,p){
+ if(x.quiet)return 'BTC тихий';
+ if(x.thin)return 'Редкие тики монеты';
+ if(incomplete(x))return 'BTC · оценка недоступна';
+ if(Math.abs(x.lag)>=.45)return 'Лаг 1 мин · '+fmt(x.lag);
+ if(x.weak)return 'Слабая связь с BTC';
+ const signs=[];
+ if(Math.abs(x.fast)>=p.f)signs.push(Math.sign(x.fast));
+ if(Math.abs(x.hour)>=p.h)signs.push(Math.sign(x.hour));
+ if(signs.length===2&&signs[0]!==signs[1])return 'BTC · разные знаки';
+ return signs[0]<0?'Обратная связь с BTC':'Прямая связь с BTC';
+}
+function btcNote(x,p){
+ const warning=x.weakSensitive?'<br>Отбор зависит от последней минуты<br>Без неё · '+btcReason(x.withoutLast,p):'';
+ return '<small class="btcNote'+(warning?' wake':'')+'">'+btcReason(x,p)+warning+'</small>';
+}
 function watch(){
  $('watch').innerHTML=[...pins].map(symbol=>{
    const x=data.find(a=>a.symbol===symbol);
    const label=!snap?'Ждёт сканирования':!snap.universe.includes(symbol)?'Нет пары в списке Binance':'Нет свежего ряда свечей';
    return '<div class="pin"><div class="line"><a target="_blank" rel="noopener noreferrer" href="https://digash.live/app/coins-view/BINANCE_FUTURES/'+encodeURIComponent(symbol)+'">'+symbol.slice(0,-4)+' ↗</a><button class="icon" aria-label="Убрать '+symbol+'" data-pin="'+symbol+'">×</button></div>'+
-    measured(symbol,x)+(x?'<small>Закрытие М1 · '+price(x.close)+'</small><div class="'+x.phase+'">'+waveLabel(x)+' · '+(x.delta>0?'+':'')+fmt(x.delta)+'% за 5м</div><small>1м '+turnover(x.q)+' · '+fmt(x.r1,1)+'×</small><small>5м '+turnover(x.q5)+' · '+fmt(x.r5,1)+'×</small><small>BTC 15м / 1ч · '+fmt(x.fast)+' / '+fmt(x.hour)+'</small><small>Спред '+(x.spread===null?'—':fmt(x.spread,3)+'%')+'</small>':'<small>'+label+'</small>')+'</div>';
+    measured(symbol,x)+(x?'<small>Закрытие М1 · '+price(x.close)+'</small><div class="'+x.phase+'">'+waveLabel(x)+' · '+(x.delta>0?'+':'')+fmt(x.delta)+'% за 5м</div><small>1м '+turnover(x.q)+' · '+fmt(x.r1,1)+'×</small><small>5м '+turnover(x.q5)+' · '+fmt(x.r5,1)+'×</small><small>BTC 15м / 1ч / лаг · '+fmt(x.fast)+' / '+fmt(x.hour)+' / '+fmt(x.lag)+'</small>'+btcNote(x,x.thresholds)+'<small>Спред '+(x.spread===null?'—':fmt(x.spread,3)+'%')+'</small>':'<small>'+label+'</small>')+'</div>';
  }).join('');
 }
 $('edit').onsubmit=e=>{
@@ -101,7 +120,7 @@ function draw(capture=false){
  data=res.map(([symbol,a])=>{
   const spread=R.quote(books.get(symbol),now);
   const m=R.analyze(a,btc,p);
-  return {...m,...R.movement(a),symbol,spread,ok:spread!==null&&spread<=p.sp,live:['wake','active'].includes(m.phase)};
+  return {...m,...R.movement(a),thresholds:p,symbol,spread,ok:spread!==null&&spread<=p.sp,live:['wake','active'].includes(m.phase)};
  });
  if(capture===true)historyUI.record(snap,data,p,!!$('weak').checked,!!$('liquid').checked);
  watch();
@@ -125,12 +144,11 @@ function draw(capture=false){
  list.sort((a,b)=>rank(a)-rank(b)||score(b)-score(a)||b.q5-a.q5);
  $('rows').innerHTML=list.map(x=>{
    const movement={up:'рост',down:'снижение',swing:'колебания'}[x.regime];
-   const extra=x.quiet?'BTC тихий':x.thin?'редкие тики':x.lag!=null&&Math.abs(x.lag)>=.45?'есть лаг':x.weak?'слабая связь':'';
    const ratio=(v,r)=>'<td>'+(r===null?'—':fmt(r,1)+'×')+'<small>'+turnover(v)+'</small></td>';
-   const cc=(r,limit)=>'<td class="'+(r===null?'fade':Math.abs(r)<limit?'yes':'no')+'">'+fmt(r)+'</td>';
-   return '<tr><td><button class="icon" aria-label="Избранное '+x.symbol+'" data-pin="'+x.symbol+'">'+(pins.has(x.symbol)?'★':'☆')+'</button><a target="_blank" rel="noopener noreferrer" href="https://digash.live/app/coins-view/BINANCE_FUTURES/'+encodeURIComponent(x.symbol)+'">'+x.symbol.slice(0,-4)+' ↗</a><button data-focus="'+x.symbol+'" aria-label="Поток М1 '+x.symbol+'">М1</button></td>'+
+   const cc=(r,limit)=>'<td class="'+(incomplete(x)||x.weakSensitive?'fade':Math.abs(r)<limit?'yes':'no')+'">'+fmt(r)+'</td>';
+   return '<tr><td><button class="icon" aria-label="Избранное '+x.symbol+'" data-pin="'+x.symbol+'">'+(pins.has(x.symbol)?'★':'☆')+'</button><a target="_blank" rel="noopener noreferrer" href="https://digash.live/app/coins-view/BINANCE_FUTURES/'+encodeURIComponent(x.symbol)+'">'+x.symbol.slice(0,-4)+' ↗</a><button data-focus="'+x.symbol+'" aria-label="Поток М1 '+x.symbol+'">М1</button>'+btcNote(x,p)+'</td>'+
     '<td>'+fmt(x.band)+'% / '+fmt(x.recent)+'%<small>'+(x.moving?movement:'вне отбора')+'</small></td>'+
-    '<td class="'+x.phase+'">'+waveLabel(x)+'<small>'+extra+'</small></td>'+ratio(x.q,x.r1)+ratio(x.q5,x.r5)+
+    '<td class="'+x.phase+'">'+waveLabel(x)+'</td>'+ratio(x.q,x.r1)+ratio(x.q5,x.r5)+
     '<td>'+bars(x.history)+'</td><td class="'+(x.delta>0?'yes':x.delta<0?'no':'fade')+'">'+(x.delta>0?'+':'')+fmt(x.delta)+'%</td>'+
     cc(x.fast,p.f)+cc(x.hour,p.h)+cc(x.lag,.45)+'<td class="'+(x.ok?'':'fade')+'">'+(x.spread===null?'—':fmt(x.spread,3)+'%')+'</td></tr>';
  }).join('');
@@ -150,7 +168,7 @@ function age(){
 }
 function download(){
  if(!data.length||!snap)return;
- const keys=['symbol','phase','wave','ago','close','q','r1','q5','r5','fast','hour','lag','weak','delta','spread','ok','quiet','thin','hourBand','band','recent','drift','busy','q15','regime','score','reason','burst','moving'];
+ const keys=['symbol','phase','wave','ago','close','q','r1','q5','r5','fast','hour','lag','weak','delta','spread','ok','quiet','thin','hourBand','band','recent','drift','busy','q15','regime','score','reason','burst','moving','weakSensitive'];
  const lines=[['end_utc','book_check_utc',...keys],...data.map(x=>[new Date(snap.T).toISOString(),new Date(snap.now).toISOString(),...keys.map(k=>x[k])])];
  const url=URL.createObjectURL(new Blob([lines.map(row=>row.join(',')).join('\r\n')],{type:'text/csv'}));
  const a=document.createElement('a');a.href=url;a.download='enot-'+snap.T+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);

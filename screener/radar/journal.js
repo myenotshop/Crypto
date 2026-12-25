@@ -45,9 +45,9 @@ const historyUI=(()=>{
    $('eventInfo').innerHTML='<div class="eventGrid"><div><div class="line">'+link+'<span>'+waveLabel(m)+'</span></div>'+
     '<div class="sub">'+stamp(r.T)+' · Киев</div><div>Проверка в '+time(r.seen)+' · прошло '+fmt((r.seen-r.T)/1000,1)+' с</div>'+
     '<p>Закрытие '+price(m.close)+' USDT<br>1м · '+turnover(m.q)+' USDT · '+fmt(m.r1,1)+'×<br>5м · '+turnover(m.q5)+' USDT · '+fmt(m.r5,1)+'×</p>'+
-    '<p>Связь с BTC · 15м / 1ч / лаг<br>'+[m.fast,m.hour,m.lag].map(v=>fmt(v)).join(' / ')+'<br>Спред при проверке · '+(r.spread===null?'—':fmt(r.spread,3)+'%')+'</p>'+
+    '<p>Связь с BTC · 15м / 1ч / лаг<br>'+[m.fast,m.hour,m.lag].map(v=>fmt(v)).join(' / ')+btcNote(m,r.p)+'<br>Спред при проверке · '+(r.spread===null?'—':fmt(r.spread,3)+'%')+'</p>'+
     '<div class="sub">Пороги М1 и М5 · '+turnover(r.p.q)+' / '+fmt(r.p.m,1)+'× · '+turnover(r.p.q5)+' / '+fmt(r.p.m5,1)+'×</div>'+
-    '<div class="sub">'+(r.weakOnly?'BTC &lt; '+fmt(r.p.f)+' / '+fmt(r.p.h):'Без отбора BTC')+' · '+(r.liquidOnly?'Спред ≤ '+fmt(r.p.sp,3)+'%':'Без отбора спреда')+'</div>'+
+    '<div class="sub">'+(r.weakOnly?'|BTC| &lt; '+fmt(r.p.f)+' / '+fmt(r.p.h):'Без отбора BTC')+' · '+(r.liquidOnly?'Спред ≤ '+fmt(r.p.sp,3)+'%':'Без отбора спреда')+'</div>'+
     '<b>'+status(r,m)+'</b><div class="sub">'+info+'</div></div>'+
     '<div><div><span class="yes">'+symbol+'</span> · <span class="blue">BTC</span> · <span class="wake">│ Проверка</span></div>'+
     plot(r,m)+'<div>'+when+' · '+end+'</div><small>Обе линии в процентах от своего закрытия на срезе. Столбики показывают оборот монеты. До жёлтой линии данные ещё загружались.</small></div></div>';
