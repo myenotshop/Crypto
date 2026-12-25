@@ -63,7 +63,7 @@ test('market universe without BTC, tradfi, expired or malformed contracts',()=>{
  const symbols=[item,...[{symbol:'BTCUSDT'},{symbol:'<USDT'},{status:'BREAK'},{underlyingType:'EQUITY'},{quoteAsset:'USDC'},{contractType:'CURRENT_QUARTER'}].map(x=>({...item,...x}))];
  assert.deepEqual([...R.coins({symbols})],['ETHUSDT']);
 });
-function simulate(status=200,localStorage){
+function simulate(status=200,localStorage,quotes){
  const elements={}, doc={hidden:false,addEventListener(){},getElementById(id){return elements[id]??={value:'',checkValidity(){return true},classList:{toggle(){},add(){},remove(){}}}}};
  const now=T+2600;
  class FakeDate extends Date{static now(){return now}}
@@ -72,10 +72,13 @@ function simulate(status=200,localStorage){
   const u=new URL(url);let value;
   if(u.pathname.endsWith('/time'))value={serverTime:now};
   else if(u.pathname.endsWith('exchangeInfo'))value={symbols:[item]};
-  else if(u.pathname.endsWith('bookTicker'))value=[{symbol:'ETHUSDT',time:now,bidPrice:'99.99',askPrice:'100.01'}];
+  else if(u.pathname.endsWith('bookTicker'))value=quotes??[{symbol:'ETHUSDT',time:now,bidPrice:'99.99',askPrice:'100.01'}];
   else if(u.pathname.endsWith('klines')){
    assert.equal(u.searchParams.get('endTime'),String(T-1));
    value=u.searchParams.get('symbol')==='BTCUSDT'?ks(b):ks(a,[60000,30000]);
+   if(quotes&&u.searchParams.get('symbol')==='ETHUSDT'){
+     value.forEach((bar,i)=>{bar[4]=String(100+.14*Math.max(0,i-79));bar[7]='30000'});
+   }
   }else throw Error('unexpected path');
   return {ok:status===200,status,json:async()=>value,headers:{get:()=>null}};
  };
@@ -89,6 +92,26 @@ test('public scan to rendered candidate with a simulated exchange',async()=>{
  assert.equal(d.ng.textContent,1);assert.match(d.rows.innerHTML,/ETHUSDT/);assert.match(d.rows.innerHTML,/Активна/);
  d.sp.value=.001;d.sp.oninput();assert.equal(d.rows.innerHTML,'');
  d.liquid.checked=false;d.liquid.oninput();assert.match(d.rows.innerHTML,/ETHUSDT/);
+});
+test('one quote per coin: conflicting quotes cannot reverse the scan decision',async()=>{
+ const good={symbol:'ETHUSDT',time:T+2500,bidPrice:'99.99',askPrice:'100.01'};
+ const wide={...good,askPrice:'110'};
+ const run=async quotes=>{
+   const data=new Map();
+   const env=simulate(200,{getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)},quotes);
+   await env.run();
+   return [JSON.parse(data.get('enot-paper-v1')).log[0],env.elements.paperStatus.textContent];
+ };
+ const [one]=await run([good]);
+ assert.equal(one.status,'planned');
+ assert.deepEqual((await run([good,{...good}]))[0],one);
+ const outcomes=[];
+ for(const q of [[good,wide],[wide,good],[good,wide,good]])outcomes.push(await run(q));
+ assert.deepEqual(outcomes.map(([x])=>x.status),['skip','skip','skip']);
+ for(const [x,msg] of outcomes){
+   assert.equal(x.checked,1);assert.equal(x.eligible,0);
+   assert.match(msg,/конфликт/i);
+ }
 });
 test('rate limit and location errors are fatal',async()=>{
  for(const code of [418,429,451])await assert.rejects(simulate(code).run(),e=>e.fatal);

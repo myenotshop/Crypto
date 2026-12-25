@@ -14,6 +14,7 @@ FIXED = PLAN - {'status'}
 PNL = ('gross', 'fees', 'slip', 'net')
 FIELDS = {'planned': PLAN, 'entered': PLAN | {'entry'}, 'closed': PLAN | {'entry', 'exit', *PNL}}
 SKIP = {'T', 'now', 'historical', 'checked', 'eligible', 'status'}
+EXCLUSIONS = {'seriesConflicts', 'quoteConflicts'}
 ID = re.compile(r'[A-Za-z0-9._-]{1,64}')
 PRICE = re.compile(r'[0-9]{1,20}(\.[0-9]{1,20})?')
 
@@ -51,11 +52,21 @@ def digest(row):
                                      separators=(',', ':'), allow_nan=False).encode()).hexdigest()
 
 
+def valid_counts(row):
+    if not EXCLUSIONS.intersection(row):
+        return True  # Original plans retain their exact schema and digest.
+    return (all(type(row.get(k)) is int and 0 <= row[k] < 2**53
+                for k in ('checked','eligible',*EXCLUSIONS)) and
+            row['quoteConflicts'] <= row['checked'] - row['eligible'] and
+            (not row.get('historical') or row['quoteConflicts'] == 0))
+
+
 def check_plan(p):
     need(type(p) is dict and set(p) == {'journal', 'saved_at', 'row'}, 'plan_envelope')
     need(type(p['journal']) is str and ID.fullmatch(p['journal']), 'plan_journal')
     r = p['row']
-    need(type(r) is dict and set(r) == PLAN and r['status'] == 'planned', 'plan_fields')
+    need(type(r) is dict and set(r)-EXCLUSIONS == PLAN and valid_counts(r)
+         and r['status'] == 'planned', 'plan_fields')
     need(ms(r['T']) and r['T'] % M == 0 and ms(p['saved_at']) and num(r['now']), 'plan_time')
     need(r['T'] <= r['now'] < r['T'] + M, 'plan_time')
     need(p['saved_at'] >= r['now'], 'plan_saved_before_scan')
@@ -111,7 +122,8 @@ def pnl_errors(row, want):
 
 def no_trade(r):
     row, st = r['row'], r['row']['status']
-    if set(row) != ({'T', 'now', 'status'} if st == 'stale' else SKIP):
+    if not (set(row) == {'T','now','status'} if st == 'stale' else
+            set(row)-EXCLUSIONS == SKIP and valid_counts(row)):
         return ['no_trade_with_trade_fields']
     now = row['now']
     if not num(now) or now > r['recorded_at'] or not (now >= row['T'] + M if st == 'stale' else row['T'] <= now < row['T'] + M):
@@ -129,7 +141,9 @@ def judge(plan, closes, r):
     if st in ('skip', 'stale'):
         return ['status_contradicts_plan'], gap, None
     err += ['plan_changed_' + k for k in sorted(FIXED) if k not in row or not same(row[k], p[k])]
-    names = set(row)
+    if not valid_counts(row) or any(row.get(k) != p.get(k) for k in EXCLUSIONS):
+        err.append('plan_changed_exclusions')
+    names = set(row)-EXCLUSIONS
     if not (names == FIELDS[st] if st != 'gap' else names - {'entry'} == PLAN):
         err.append('result_fields')
     if p['historical']:

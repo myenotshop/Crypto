@@ -163,6 +163,30 @@ class Case(unittest.TestCase):
         self.r['row']['symbol'] = 'SOLUSDT'
         self.expect(self.one(), 'error', 'plan_changed_symbol')
 
+    def test_exclusions_from_real_paper_are_frozen_through_close(self):
+        rows = [('ETHUSDT', self.L), ('SOLUSDT', self.S), ('SOLUSDT', self.L)]
+        states, = paper([snap(0,rows),snap(2,rows[:1]),snap(5,rows[:1])])
+        p = plan(states[0])
+        self.assertEqual((p['row']['symbol'],p['row']['seriesConflicts'],p['row']['checked']),
+                         ('ETHUSDT',1,1))
+        r = result(states[-1],p)
+        self.expect(self.one([p],r=[r]),'confirmed')
+        for field in ('seriesConflicts','quoteConflicts'):
+            wrong = copy.deepcopy(r)
+            wrong['row'][field] += 1
+            self.expect(self.one([p],r=[wrong]),'error','plan_changed_exclusions')
+        for change in ({'quoteConflicts':1},{'seriesConflicts':True},{'seriesConflicts':-1}):
+            with self.assertRaises(A.Bad):
+                A.check_plan(dict(p,row=p['row']|change))
+
+    def test_disputed_only_is_skip_not_hidden_or_a_trade(self):
+        states, = paper([snap(0,[('ETHUSDT',self.L),('ETHUSDT',self.S)])])
+        r = result(states[0],None)
+        self.assertEqual((r['row']['checked'],r['row']['seriesConflicts']),(0,1))
+        self.expect(self.one([],[],[r]),'no_trade','skip')
+        del r['row']['quoteConflicts']
+        self.assertEqual(self.one([],[],[r])['verdict'],'error')
+
     def test_changed_target_or_schedule(self):
         for k, v in (('exitAt', T0 + 6 * M), ('entryAt', T0 + 3 * M), ('side', -1), ('score', 1),
                      ('now', T0 + 1), ('historical', True), ('eligible', True)):

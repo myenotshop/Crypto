@@ -247,7 +247,7 @@ async function scan(signal){
  offset=sent>=queue.length?0:universe.indexOf(queue[sent]);
  set('msg','Проверяю спред · '+time(T)+' Киев');
  const quotes=await get('ticker/bookTicker',signal);
- const books=new Map(quotes.map(b=>[b.symbol,b]));
+ const books=R.bookIndex(quotes);
  signal.throwIfAborted();
  if(now()-T>90000)throw Error('Загрузка заняла слишком долго. Данные устарели.');
  snap={T,now:now(),local:Date.now(),res,btc,books,total,attempts,universe,streamed,sent,btcStream:fast.has('BTCUSDT')};

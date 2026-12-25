@@ -110,6 +110,11 @@ const paperUI=(()=>{
  let state=Paper.fresh(),raw=null,warn='';
  function check(x){
    if(!Number.isSafeInteger(x.T)||x.T%60000||!Number.isFinite(x.now)||x.now<x.T)return false;
+   if('seriesConflicts' in x||'quoteConflicts' in x){
+     if(![x.seriesConflicts,x.quoteConflicts].every(n=>Number.isSafeInteger(n)&&n>=0)||
+        !Number.isSafeInteger(x.checked)||!Number.isSafeInteger(x.eligible)||
+        x.quoteConflicts>x.checked-x.eligible||x.status==='stale')return false;
+   }
    if(['skip','stale'].includes(x.status))return true;
    if(!Paper.valid(x.symbol)||x.historical!==false||![1,-1].includes(x.side)||
      x.entryAt!==x.T+120000||x.exitAt!==x.T+300000||!Number.isFinite(x.drift)||
@@ -140,11 +145,15 @@ const paperUI=(()=>{
    set('paperTotals','Закрыто '+done.length+avg+' · пропусков '+skipped+' · пробелов '+gaps);
    set('paperWarn',warn);
    const x=state.log.at(-1);
-   set('paperStatus',!x?'Ожидание первого прохода · без ордеров':
+   const issues=x?.seriesConflicts||x?.quoteConflicts?
+     ' · при выборе исключены пары с конфликтами или ошибками рядов — '+x.seriesConflicts+
+     ', с конфликтами котировок — '+x.quoteConflicts:'';
+   const waiting=state.disputed?' · конфликт свечей, ждём однозначных данных':'';
+   set('paperStatus',(!x?'Ожидание первого прохода · без ордеров':
      x.status==='skip'?time(x.T)+' · нет пары с движением, направлением и свежим узким спредом':
      x.status==='stale'?time(x.T)+' · сканирование дольше минуты, пропуск':
      (x.status==='entered'?'Виртуальная позиция':'План')+' · '+x.symbol+' · ход 15 мин '+signed(x.drift)+
-      ' · спред '+fmt(x.spread,3)+'%'+(state.last>=x.exitAt?' · ждём недостающую свечу':''));
+      ' · спред '+fmt(x.spread,3)+'%'+(state.last>=x.exitAt?' · ждём недостающую свечу':''))+issues+waiting);
    $('paperRows').innerHTML=state.log.filter(x=>x.symbol&&Paper.valid(x.symbol)).slice(-5).reverse().map(x=>{
      const closed=x.status==='closed', px=v=>num(v)?' · '+price(v):'';
      return '<div class="attempt"><div><b>'+x.symbol+' · '+(x.side===1?'Лонг':'Шорт')+'</b><small>Срез '+stamp(x.T)+'</small></div>'+

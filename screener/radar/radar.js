@@ -85,6 +85,18 @@ const Radar=(()=>{
        !Number.isFinite(b.time)||b.time>now+1000||now-b.time>5000)return null;
     return 200*(b.askPrice-b.bidPrice)/(+b.askPrice + +b.bidPrice);
   }
+  function bookIndex(quotes){
+    // A disputed quote stays unavailable even if another copy arrives later in the batch.
+    const books=new Map();
+    for(const b of quotes){
+      if(typeof b?.symbol!=='string')continue;
+      const old=books.get(b.symbol);
+      if(old===undefined)books.set(b.symbol,b);
+      else if(old!==null&&(old.time!==b.time||old.bidPrice!==b.bidPrice||old.askPrice!==b.askPrice))
+        books.set(b.symbol,null);
+    }
+    return books;
+  }
   function coins(info){
     return [...new Set(info.symbols.filter(x=>x.status==='TRADING' && x.contractType==='PERPETUAL' &&
       x.quoteAsset==='USDT'&& x.underlyingType==='COIN' && x.symbol!=='BTCUSDT' &&
@@ -94,7 +106,7 @@ const Radar=(()=>{
     if(![start,end].every(x=>Number.isFinite(x)&&x>0)||start===end)return null;
     return {mid:start+(end-start)/2,depth:Number.isFinite(price)?100*(end-price)/(end-start):null};
   }
-  return {MIN,N,movement,series,analyze,quote,coins,corr,signal,impulse};
+  return {MIN,N,movement,series,analyze,quote,bookIndex,coins,corr,signal,impulse};
 })();
 
 // PAPER-01. Reference returns only. Separate immutable rule and journal from SCR-008.
@@ -103,10 +115,28 @@ const Paper=(()=>{
  const valid=s=>typeof s==='string'&&/^[\p{L}0-9_]+USDT$/u.test(s)&&s!=='BTCUSDT';
  const fresh=()=>({v:1,last:0,log:[]});
  const open=x=>x&&(x.status==='planned'||x.status==='entered');
- function plan({T,now,res,books},historical=false){
+ function currentRows(res,T){
+   const rows=new Map(),conflicts=new Set();
+   for(const item of res){
+     if(!Array.isArray(item))continue;
+     const [symbol,a]=item;
+     if(!valid(symbol)||a?.T!==T||conflicts.has(symbol))continue;
+     const old=rows.get(symbol);
+     let usable=Array.isArray(a.c)&&Array.isArray(a.v)&&a.c.length===Radar.N&&a.v.length===Radar.N;
+     for(let i=0;usable&&i<Radar.N;i++){
+       usable=Number.isFinite(a.c[i])&&a.c[i]>0&&Number.isFinite(a.v[i])&&a.v[i]>=0&&
+         (!old||(a.c[i]===old.c[i]&&a.v[i]===old.v[i]));
+     }
+     if(!usable){rows.delete(symbol);conflicts.add(symbol)}
+     else if(!old)rows.set(symbol,a);
+   }
+   return {rows,conflicts};
+ }
+ function plan({T,now,books},{rows,conflicts},historical){
   const pool=[];
-  for(const [symbol,a] of res){
-   if(!valid(symbol)||a?.T!==T)continue;
+  let quoteConflicts=0;
+  for(const [symbol,a] of rows){
+   if(!historical&&books.get(symbol)===null){quoteConflicts++;continue}
    const f=Radar.movement(a);
    if(!f?.moving||!['up','down'].includes(f.regime))continue;
    const spread=historical?null:Radar.quote(books.get(symbol),now);
@@ -114,13 +144,14 @@ const Paper=(()=>{
    pool.push({symbol,spread,side:f.regime==='up'?1:-1,score:f.score,band:f.band,drift:f.drift,q15:f.q15});
   }
   pool.sort((a,b)=>b.score-a.score||(a.symbol<b.symbol?-1:a.symbol>b.symbol?1:0));
-  const base={T,now,historical,checked:res.length,eligible:pool.length};
+  const base={T,now,historical,checked:rows.size,eligible:pool.length};
+  if(conflicts.size||quoteConflicts)Object.assign(base,{seriesConflicts:conflicts.size,quoteConflicts});
   if(!pool.length)return {...base,status:'skip'};
   return {...base,...pool[0],entryAt:T+2*M,exitAt:T+5*M,status:'planned'};
  }
- function settle(x,{T,res}){
+ function settle(x,T,rows){
    if(T<x.entryAt)return x;
-   const a=res.find(([s])=>s===x.symbol)?.[1];
+   const a=rows.get(x.symbol);
    const close=t=>a?.T===T&&a.c.length===95?a.c[94-(T-t)/M]:null;
    const good=p=>Number.isFinite(p)&&p>0;
    const entry=x.entry??close(x.entryAt);
@@ -135,13 +166,15 @@ const Paper=(()=>{
  function step(state,snap,historical=false){
    const {T,now}=snap;
    if(!Number.isSafeInteger(T)||T%M||T<=state.last||!Number.isFinite(now)||now<T)return state;
-   const log=state.log.slice();
-   if(open(log.at(-1)))log[log.length-1]=settle(log.at(-1),snap);
+   const log=state.log.slice(),current=currentRows(snap.res,T);
+   if(open(log.at(-1)))log[log.length-1]=settle(log.at(-1),T,current.rows);
    if(!open(log.at(-1))){
      if(now>=T+M)log.push({T,now,status:'stale'});
-     else log.push(plan(snap,historical));
+     else log.push(plan(snap,current,historical));
    }
-   return {v:1,last:T,log};
+   const next={v:1,last:T,log},last=log.at(-1);
+   if(open(last)&&last.T<T&&current.conflicts.has(last.symbol))next.disputed=true;
+   return next;
  }
  return {step,fresh,open,valid};
 })();
