@@ -4,7 +4,7 @@ const scope=panel?.shadowRoot||document;
 const $=id=>scope.getElementById(id), R=Radar;
 const fields={q:['1 мин · USDT',25000,1,1e10,1],m:['1 мин · ×',3,1,1000,.1],
  q5:['5 мин · USDT',100000,1,1e11,1],m5:['5 мин · ×',2,1,1000,.1],
- f:['|BTC 15 мин| <',.50,.01,1,.01],h:['|BTC 1 ч| <',.35,.01,1,.01],sp:['Спред ≤ %',.10,.001,2,.001]};
+ f:['|BTC 15 мин| <',.50,.01,1,.01],h:['|BTC 1 ч| <',.35,.01,1,.01],sp:['Спред ≤ %',.05,.001,2,.001]};
 const names={wake:'Просыпается',active:'Активна',fade:'Всплеск стих',rest:'Без всплеска'};
 const waves={first:'Первый',repeat:'Повтор',ongoing:'Продолжение',build:'Ранний рост',unknown:'Нет базы'};
 const waveLabel=x=>x.wave?(waves[x.wave]+(x.wave==='build'?'':' · '+names[x.phase])):names[x.phase];
@@ -99,7 +99,7 @@ function draw(capture=false){
  data=res.map(([symbol,a])=>{
   const spread=R.quote(books.get(symbol),now);
   const m=R.analyze(a,btc,p);
-  return {...m,symbol,spread,ok:spread!==null&&spread<=p.sp,live:['wake','active'].includes(m.phase)};
+  return {...m,...R.movement(a),symbol,spread,ok:spread!==null&&spread<=p.sp,live:['wake','active'].includes(m.phase)};
  });
  if(capture===true)historyUI.record(snap,data,p,!!$('weak').checked,!!$('liquid').checked);
  watch();
@@ -115,15 +115,19 @@ function draw(capture=false){
   set(k,pool.filter(x=>x.wave===k).length);
   $('go-'+k).classList.toggle('selected',mode===k);
  }
- const list=pool.filter(x=>mode==='all'||(mode==='now'?x.live:x.phase===mode||x.wave===mode));
- const score=x=>$('sort').value==='move'?Math.abs(x.delta):$('sort').value==='cash'?x.q5:Math.max(x.r1||0,x.r5||0);
+ const motion=['moving','up','down','swing'].includes(mode);
+ const list=pool.filter(x=>motion ? x.moving&&(mode==='moving'||x.regime===mode)
+   : mode==='all'||(mode==='now'?x.live:x.phase===mode||x.wave===mode));
+ const score=x=>$('sort').value==='swingScore'?x.score:$('sort').value==='move'?Math.abs(x.delta):$('sort').value==='cash'?x.q5:Math.max(x.r1||0,x.r5||0);
  const rank=x=>$('sort').value==='new'?({first:0,repeat:1,ongoing:2,unknown:3,build:4}[x.wave]??5):0;
  list.sort((a,b)=>rank(a)-rank(b)||score(b)-score(a)||b.q5-a.q5);
  $('rows').innerHTML=list.map(x=>{
+   const movement={up:'рост',down:'снижение',swing:'колебания'}[x.regime];
    const extra=x.quiet?'BTC тихий':x.thin?'редкие тики':x.lag!=null&&Math.abs(x.lag)>=.45?'есть лаг':x.weak?'слабая связь':'';
    const ratio=(v,r)=>'<td>'+(r===null?'—':fmt(r,1)+'×')+'<small>'+turnover(v)+'</small></td>';
    const cc=(r,limit)=>'<td class="'+(r===null?'fade':Math.abs(r)<limit?'yes':'no')+'">'+fmt(r)+'</td>';
    return '<tr><td><button class="icon" aria-label="Избранное '+x.symbol+'" data-pin="'+x.symbol+'">'+(pins.has(x.symbol)?'★':'☆')+'</button><a target="_blank" rel="noopener noreferrer" href="https://digash.live/app/coins-view/BINANCE_FUTURES/'+encodeURIComponent(x.symbol)+'">'+x.symbol.slice(0,-4)+' ↗</a></td>'+
+    '<td>'+fmt(x.band)+'% / '+fmt(x.recent)+'%<small>'+(x.moving?movement:'вне отбора')+'</small></td>'+
     '<td class="'+x.phase+'">'+waveLabel(x)+'<small>'+extra+'</small></td>'+ratio(x.q,x.r1)+ratio(x.q5,x.r5)+
     '<td>'+bars(x.history)+'</td><td class="'+(x.delta>0?'yes':x.delta<0?'no':'fade')+'">'+(x.delta>0?'+':'')+fmt(x.delta)+'%</td>'+
     cc(x.fast,p.f)+cc(x.hour,p.h)+cc(x.lag,.45)+'<td class="'+(x.ok?'':'fade')+'">'+(x.spread===null?'—':fmt(x.spread,3)+'%')+'</td></tr>';
@@ -142,7 +146,7 @@ function age(){
 }
 function download(){
  if(!data.length||!snap)return;
- const keys=['symbol','phase','wave','ago','close','q','r1','q5','r5','fast','hour','lag','weak','delta','spread','ok','quiet','thin'];
+ const keys=['symbol','phase','wave','ago','close','q','r1','q5','r5','fast','hour','lag','weak','delta','spread','ok','quiet','thin','hourBand','band','recent','drift','busy','q15','regime','score','reason','burst','moving'];
  const lines=[['end_utc','book_check_utc',...keys],...data.map(x=>[new Date(snap.T).toISOString(),new Date(snap.now).toISOString(),...keys.map(k=>x[k])])];
  const url=URL.createObjectURL(new Blob([lines.map(row=>row.join(',')).join('\r\n')],{type:'text/csv'}));
  const a=document.createElement('a');a.href=url;a.download='enot-'+snap.T+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
