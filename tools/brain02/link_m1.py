@@ -22,8 +22,64 @@ def frame_before(tick, cutoff):
     return at if at < cutoff else None
 
 
+def binding_source(binding, symbol, mode):
+    """Capture this label at selection, never infer a binding from a later export."""
+    from uuid import UUID
+    need(isinstance(binding,dict) and binding.get("source")==SOURCE and
+         binding.get("mode")==mode and mode in ("fixture","replay","shadow") and
+         binding.get("symbol")==symbol, "Источник, пара или режим не совпали")
+    tab=binding.get("tab")
+    need(isinstance(tab,str) and str(UUID(tab))==tab and UUID(tab).version==4, "Нет ID вкладки")
+    stream, start=binding.get("stream"),binding.get("through")
+    need(stamp(stream) and type(start) is int and 0<=start<2**53, "Нет номера потока")
+    return f"{SOURCE}/v2/{mode}/{tab}/{stream}/{start}/{symbol}"
+
+
+def select_v2(export, snap, card):
+    """Validate transport continuity separately from the price timeline."""
+    parts=snap["source"].split("/")
+    need(len(parts)==7, "В срезе нет предварительной привязки")
+    symbol=card["symbol"]
+    binding=dict(source=export.get("source"),mode=export.get("mode"),tab=export.get("tab"),
+                 stream=int(parts[4]),through=int(parts[5]),symbol=symbol)
+    need(binding_source(binding,symbol,card["mode"])==snap["source"],"Чужая вкладка или поток")
+    through=export.get("through")
+    need(type(through) is int and binding["through"]<=through<2**53,"Экспорт старее выбора")
+    chosen, unique, streams=[], {}, {}
+    last_seq=last_stream=0
+    origin=received=None
+    gap=False
+    for e in export["events"]:
+        need(isinstance(e,dict) and all(e.get(k)==binding[k] for k in ("source","mode","tab")),
+             "Смешаны источники или вкладки")
+        seq, stream=e.get("seq"),e.get("stream")
+        need(stamp(seq) and seq<=through and stamp(stream),"Нет номера события")
+        if seq in unique:
+            need(unique[seq]==e,"Разные данные одного события")
+            continue
+        unique[seq]=e
+        need(seq>last_seq and stream>=last_stream,"Нарушена последовательность")
+        if seq>last_seq+1 and seq>binding["through"]+1:
+            gap=True
+        last_seq,last_stream=seq,stream
+        need(streams.setdefault(stream,e.get("symbol"))==e.get("symbol"),"Смена пары внутри потока")
+        tick=e.get("tick")
+        need(isinstance(tick,dict) and num(tick.get("origin")) and num(tick.get("received")) and
+             tick["received"]>=0 and stamp(tick.get("local")) and
+             abs(tick["origin"]+tick["received"]-tick["local"])<=3, "Не согласованы часы")
+        need(origin is None or (origin==tick["origin"] and received<=tick["received"]),
+             "Смена отсчёта времени внутри вкладки")
+        origin,received=tick["origin"],tick["received"]
+        if stream==binding["stream"]:
+            need(e["symbol"]==symbol, "Поток другой пары")
+            if seq>binding["through"]:
+                chosen.append(e)
+    need(last_seq==through, "Отсутствует конец экспорта")
+    return chosen,gap
+
+
 def inspect(rows, export, card_id, minute):
-    need(isinstance(export, dict) and type(export.get("v")) is int and export["v"] == 1, "Неизвестная версия")
+    need(isinstance(export, dict) and type(export.get("v")) is int and export["v"] in (1, 2), "Неизвестная версия")
     events = export.get("events")
     need(isinstance(events, list) and len(events) <= 500, "Нужна одна выгрузка М1")
     need(stamp(minute) and minute % 60000 == 0, "Нужна граница М1")
@@ -32,16 +88,22 @@ def inspect(rows, export, card_id, minute):
     card = index.get(card_id)
     need(card and card["kind"] == "card", "Нет карточки")
     snap = index.get(card["snapshot"])
-    need(snap and snap["kind"] == "snapshot" and snap["source"] == SOURCE and
+    need(snap and snap["kind"] == "snapshot" and isinstance(snap["source"],str) and
          snap["session"] == card["session"] and snap["mode"] == card["mode"] and
          snap["at_ms"] <= card["at_ms"] and
          any(c["symbol"] == card["symbol"] for c in snap["candidates"]), "Не совпали источник, сеанс или пара")
+    lost=False
+    if export["v"]==2:
+        events,lost=select_v2(export,snap,card)
+    else:
+        need(snap["source"]==SOURCE,"Нельзя понизить версию привязки")
     cutoff = card["at_ms"]
     need(minute <= cutoff < minute + 120000, "Допустимы минута решения и предыдущая минута")
     revoked = any(r["kind"] == "recheck" and r["card"] == card_id and
                   r["input"] == "confirmation" and r["verdict"] == "gap" for r in rows)
     result = dict(card=card_id, symbol=card["symbol"], market=SOURCE, minute=minute,
                   mode=card["mode"], decision_ms=cutoff, action=card["action"],
+                  bound_session=export["v"]==2, sequence_gap=lost, external_demand=None,
                   viewed_by_user=None, confirmation_at_decision=confirmed_price(card)["state"],
                   confirmation_revoked_later=revoked, limited=True, timeline=[])
     last = None
@@ -95,6 +157,8 @@ def inspect(rows, export, card_id, minute):
         result["timeline"].append(dict(status=status, direction=direction, received_ms=local,
                                       exchange_ms=exchange, frame_estimate_ms=frame_before(tick, cutoff)))
     result["coverage"] = "empty" if not seen else "partial" if partial else "observed_only"
+    if lost:
+        result["coverage"]="partial"
     return result
 
 
