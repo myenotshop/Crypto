@@ -41,6 +41,11 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 @media(max-width:720px){.eventGrid{grid-template-columns:1fr;gap:14px}#logBox{padding:10px}#logBox button{font-size:13px}}
 #paper{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px 18px;margin:18px 0}
 #paperTotals{font-weight:600;margin:7px 0}#paper details{margin-bottom:0}
+#cohortTables{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px;margin:8px 0;align-items:start}
+#cohortTables table{table-layout:fixed;white-space:normal;overflow-wrap:anywhere}
+#cohortTables caption{text-align:left;font-weight:600;padding:6px 0}
+#cohortTables th,#cohortTables td{position:static;text-align:right;padding:6px 4px;font-size:13px}
+#cohortTables th:first-child{text-align:left}
 .attempt{display:flex;gap:6px 18px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--border);margin-top:9px}
 .pick{margin:6px 0 0;padding-top:4px;overflow-wrap:anywhere}.pick summary{font-size:13px;color:var(--blue)}
 .attempt div{flex:1;min-width:210px}.attempt small{display:block}
@@ -74,6 +79,11 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <div class="sub">План выбирает по баллу среди растущих и падающих пар со свежим спредом до 0,05%. Сортировка и фильтры таблицы на план не влияют. Отдельно сохраняем до 256 объяснений выбора.</div>
 <div class="wake" id="selectionWarning" role="status"></div>
 <div id="paperTotals"></div>
+<div id="paperCohorts" hidden>
+<div class="sub">Охват при выборе и задержка чтения выхода · среднее после расходов · n = число закрытых попыток</div>
+<div id="cohortTables"></div>
+<small>Полный охват означает, что у всех пар из списка были данные M1 и свежая котировка. Задержку считаем от закрытия свечи выхода до конца прохода. Саму цену могли получить раньше. Прочерк означает, что попыток нет.</small>
+</div>
 <div id="paperStatus" class="blue"></div>
 <div id="paperWarn" class="wake" role="status"></div>
 <button id="paperOriginal" hidden>Скачать исходную строку без изменений (.txt)</button>

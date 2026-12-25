@@ -154,6 +154,24 @@ function entryQuality(x,end){
  if(a.review?.T===end)return 'matched';
  return 'unchecked';
 }
+// Use the coverage of the original decision. Settlement and the next decision
+// share a scan, whose end time is an upper bound on when we knew the exit.
+function paperCohorts(log){
+ const groups={matched:null,changed:null,late:null,unchecked:null,legacy:null};
+ for(const [i,row] of log.entries()){
+   if(row.status!=='closed')continue;
+   const next=log[i+1],kind=entryQuality(row,next?.T);
+   const group=groups[kind]??={count:0,sum:0,cells:{}};
+   const c=row.coverage;
+   const coverage=!c?'unknown':c.quoted===c.total?'full':'partial';
+   const timing=!Number.isFinite(next?.now)?'unknown':next.now<row.exitAt+Radar.MIN?'timely':'late';
+   const line=group.cells[coverage]??={};
+   const cell=line[timing]??={count:0,sum:0};
+   cell.count++;cell.sum+=row.net;
+   group.count++;group.sum+=row.net;
+ }
+ return Object.entries(groups).filter(([,group])=>group);
+}
 function validPaperHistory(db,clock){
  const M=60000,limit=clock+90000;
  const count=x=>Number.isSafeInteger(x)&&x>=0;
@@ -381,23 +399,33 @@ const paperUI=(()=>{
    if(quality==='matched')return 'Цена входа при закрытии совпала';
    return end>=x.entryAt+Radar.N*Radar.MIN?'При закрытии вход вне окна':'При закрытии вход повторно не сверен';
  }
+ function cohortTable(label,cells){
+   const rows={full:'Полный',partial:'Неполный',unknown:'Неизвестен'};
+   const times={timely:'До минуты',late:'Минута и более'};
+   if(Object.values(cells).some(line=>line.unknown))times.unknown='Нет времени';
+   const value=cell=>cell?signed(cell.sum/cell.count)+' <small>n = '+cell.count+'</small>':'—';
+   return '<table><caption>'+label+'</caption><thead><tr><th scope="col">Охват</th>'+
+     Object.values(times).map(t=>'<th scope="col">'+t+'</th>').join('')+'</tr></thead><tbody>'+
+     Object.entries(rows).filter(([key])=>cells[key]).map(([key,name])=>
+       '<tr><th scope="row">'+name+'</th>'+Object.keys(times).map(t=>
+         '<td>'+value(cells[key][t])+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+ }
  function render(){
-   const groups={matched:[],changed:[],late:[],unchecked:[],legacy:[]};
+   const groups=paperCohorts(state.log);
    const attempts=[];
-   let closedCount=0;
+   const closedCount=groups.reduce((n,[,g])=>n+g.count,0);
    for(const [i,row] of state.log.entries()){
      const end=state.log[i+1]?.T??state.last;
      if(row.symbol&&Paper.valid(row.symbol))attempts.push({row,end,seen:state.log[i+1]?.now});
-     if(row.status!=='closed')continue;
-     groups[entryQuality(row,end)].push(row);
-     closedCount++;
    }
    const gaps=state.log.filter(x=>x.status==='gap').length;
    const skipped=state.log.filter(x=>x.status==='skip'||x.status==='stale').length;
    const labels={matched:'Вход совпал при закрытии',changed:'Расхождение входа',late:'Позднее чтение',
      unchecked:'Без повторной сверки при закрытии',legacy:'Нет времени первого чтения'};
-   const averages=Object.entries(groups).filter(([,rows])=>rows.length).map(([kind,rows])=>
-     labels[kind]+' — '+rows.length+' · среднее после расходов '+signed(rows.reduce((s,x)=>s+x.net,0)/rows.length));
+   const averages=groups.map(([kind,g])=>
+     labels[kind]+' — '+g.count+' · среднее после расходов '+signed(g.sum/g.count));
+   $('paperCohorts').hidden=!closedCount;
+   $('cohortTables').innerHTML=groups.map(([kind,g])=>cohortTable(labels[kind],g.cells)).join('');
    $('paperOriginal').hidden=!unreadable||raw===null;
    $('paperFile').disabled=unreadable&&!state.log.length;
    $('paperFile').textContent=unreadable?'Скачать только новую сессию JSON':'Скачать журнал JSON';
