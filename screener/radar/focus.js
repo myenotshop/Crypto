@@ -16,6 +16,7 @@ const FocusM1=(()=>{
    if(!base||!Number.isSafeInteger(base.T)||base.T%M||!Array.isArray(base.c)||
       base.c.length<50||!base.c.every(validPrice))throw Error('Неполный ряд М1');
    let values=base.c.slice(-50),bar=base.T,prev=side(values),pending=0,lastE=-1,last=null;
+   let hi=null,lo=null;
    let uncertain=false,ended=false,observed=false;
    function gap(){
      if(ended)return [];
@@ -29,7 +30,7 @@ const FocusM1=(()=>{
         !Number.isSafeInteger(d.E)||d.E<k.t||!Number.isFinite(now)||d.E>now+2000||
         !/^\d+(\.\d+)?$/.test(k.c)||!validPrice(+k.c))return {events:gap(),bad:true};
      if(k.t<bar){
-       if(k.x&&k.t===bar-M&&+k.c!==values.at(-1))return {events:gap(),bad:true};
+       if(k.x&&k.t===bar-M&&+k.c!==values.at(-1))return {events:[{status:'unknown',dir:0,bar:k.t},...gap()],bad:true};
        return null;
      }
      if(k.t!==bar||now-d.E>10000||d.E-k.t> M+10000||
@@ -47,6 +48,16 @@ const FocusM1=(()=>{
      observed=true;lastE=d.E;last=v;
      const next=values.slice(1).concat(v),dir=side(next);
      const candidate=dir&&dir!==prev?dir:0;
+     // A new cumulative extreme can disprove continuity, but its absence cannot prove it.
+     const h=Number(k.h),l=Number(k.l);
+     if(validPrice(h)&&validPrice(l)&&h>=v&&l<=v&&h>=l){
+       const edge=pending>0?l:h;
+       const fresh=pending>0?lo!==null&&l<lo:hi!==null&&h>hi;
+       if(pending&&candidate===pending&&fresh&&side(values.slice(1).concat(edge))!==pending){
+         events.push({status:'unknown',dir:pending,bar});pending=0;uncertain=true;
+       }
+       hi=h;lo=l;
+     }
      if(pending&&candidate!==pending){
        events.push({status:'cancelled',dir:pending,bar});
        pending=0;
@@ -57,7 +68,7 @@ const FocusM1=(()=>{
      }
      const result={events,points:values.concat(v),bar,price:v,closed:k.x,uncertain};
      if(k.x){
-       values=next;bar+=M;prev=dir;pending=0;last=null;uncertain=false;observed=false;
+       values=next;bar+=M;prev=dir;pending=0;last=null;hi=lo=null;uncertain=false;observed=false;
      }
      return result;
    }
@@ -66,10 +77,10 @@ const FocusM1=(()=>{
  // Measure only an actual rendered revision. Hidden, superseded and stopped frames are excluded.
  function meter(raf,clock,visible,done){
    const samples=[];
-   let revision=0,discarded=0;
+   let revision=0,discarded=0,oldest=null;
    function submit(tick,render){
-     const id=++revision;
-     const skip=()=>{tick.frame=null;discarded++};
+     const id=++revision;oldest??=tick.received;
+     const skip=()=>{tick.frame=null;discarded++;if(revision===id&&!visible())oldest=null};
      raf(()=>{
        if(revision!==id||!visible())return skip();
        render();tick.domMs=clock()-tick.received;
@@ -77,12 +88,12 @@ const FocusM1=(()=>{
          if(revision!==id||!visible())return skip();
          const t=clock();
          tick.frame=t;tick.frameMs=t-tick.received;
-         samples.push(tick.frameMs);if(samples.length>500)samples.shift();
+         samples.push(t-(oldest??tick.received));oldest=null;if(samples.length>500)samples.shift();
          done({n:samples.length,p95:quantile(samples,.95),p99:quantile(samples,.99),discarded});
        });
      });
    }
-   return {submit,cancel(){revision++},samples};
+   return {submit,cancel(){revision++;oldest=null},samples};
  }
  return {model,meter,quantile,side};
 })();
@@ -98,7 +109,7 @@ function installFocus(mode='shadow'){
    if(!tab)tab=crypto.randomUUID();
    return {source,mode,tab,stream:++stream};
  }
- const label={early:'Предварительно',confirmed:'Подтверждено закрытием',cancelled:'Отменено',
+ const label={early:'Предварительно',confirmed:'Пересечение видно на закрытии',cancelled:'Отменено',
    closeOnly:'Пересечение на закрытии',partial:'Неполная минута',unknown:'Разрыв · исход неизвестен'};
  let current=null;
  const history=[];
@@ -118,8 +129,8 @@ function installFocus(mode='shadow'){
      a.ws.onmessage=a.ws.onerror=a.ws.onclose=a.ws.onopen=null;
      try{a.ws.close()}catch{}
    }
-   if(a.model.seen||a.model.pending||a.failed){
-     for(const event of a.model.gap())record(a,event,{exchange:null,local:Date.now(),received:performance.now(),origin:performance.timeOrigin,reason});
+   if(a.lastE!==undefined||a.failed){
+     for(const event of a.model.gap())record(a,event,{exchange:null,lastExchange:a.lastE??null,local:Date.now(),received:performance.now(),origin:performance.timeOrigin,reason});
    }
    $('focusStop').disabled=true;
    $('focusPlot').hidden=true;
@@ -154,7 +165,7 @@ function installFocus(mode='shadow'){
    const arm=()=>{clearTimeout(a.timeout);a.timeout=setTimeout(die,12000)};
    a.meter=FocusM1.meter(fn=>requestAnimationFrame(fn),()=>performance.now(),
      ()=>current===a&&!document.hidden,stats=>{
-       set('focusSpeed','Приём → кадр, мс · p95 '+fmt(stats.p95,1)+' · p99 '+fmt(stats.p99,1)+
+       set('focusSpeed','Первое ожидающее обновление → кадр, мс · p95 '+fmt(stats.p95,1)+' · p99 '+fmt(stats.p99,1)+
         ' · кадров '+stats.n+' · пропущено '+stats.discarded+(stats.n<100?' · мало данных':''));
      });
    arm();
@@ -173,6 +184,8 @@ function installFocus(mode='shadow'){
        const update=a.model.ingest(d,exchangeNow());
        if(!update)return;
        tick.exchange=d.E;tick.price=update.price;
+       if(!update.bad)a.lastE=d.E;
+       tick.lastExchange=a.lastE??null;
        for(const event of update.events)record(a,event,tick);
        if(update.bad)return die();
        arm();
