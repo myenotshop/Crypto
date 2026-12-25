@@ -154,13 +154,28 @@ const Paper=(()=>{
   if(!pool.length)return {...base,status:'skip'};
   return {...base,...pool[0],entryAt:T+2*M,exitAt:T+5*M,status:'planned'};
  }
- function settle(x,T,rows){
+ // Browser scans carry per-symbol provenance. Appending one stream candle
+ // cannot independently confirm the older candles copied from the prior row.
+ function auditEntry(x,{T,now,streamSymbols},observed){
+   if(!streamSymbols||!Number.isFinite(observed))return x;
+   const streamed=streamSymbols.has(x.symbol);
+   if(x.entry===undefined){
+     const source=streamed?(T===x.entryAt?'stream':'carried'):'rest';
+     return {...x,entryAudit:{first:{T,now,source}}};
+   }
+   const audit=x.entryAudit??{first:null}; // resumed pre-audit entry
+   if(streamed||audit.review&&audit.review.price!==x.entry)return x;
+   return {...x,entryAudit:{...audit,review:{T,now,price:observed}}};
+ }
+ function settle(x,snap,rows){
+   const {T}=snap;
    if(T<x.entryAt)return x;
    const a=rows.get(x.symbol);
    const close=t=>a?.T===T&&a.c.length===95?a.c[94-(T-t)/M]:null;
    const good=p=>Number.isFinite(p)&&p>0;
-   const entry=x.entry??close(x.entryAt);
+   const observed=close(x.entryAt),entry=x.entry??observed;
    if(!good(entry))return T>=x.entryAt+95*M?{...x,status:'gap'}:x;
+   x=auditEntry(x,snap,observed);
    if(T<x.exitAt)return {...x,entry,status:'entered'};
    const exit=close(x.exitAt);
    if(!good(exit))return {...x,entry,status:T>=x.exitAt+95*M?'gap':'entered'};
@@ -170,7 +185,7 @@ const Paper=(()=>{
    const {T,now}=snap;
    if(!Number.isSafeInteger(T)||T%M||T<=state.last||!Number.isFinite(now)||now<T)return state;
    const log=state.log.slice(),current=currentRows(snap.res,T);
-   if(open(log.at(-1)))log[log.length-1]=settle(log.at(-1),T,current.rows);
+   if(open(log.at(-1)))log[log.length-1]=settle(log.at(-1),snap,current.rows);
    if(!open(log.at(-1))){
      if(now>=T+M)log.push({T,now,status:'stale'});
      else log.push(plan(snap,current,historical));

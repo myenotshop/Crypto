@@ -121,6 +121,14 @@ function coverageText(c){
  if(quoted<usable)parts.push('без свежей котировки '+(usable-quoted));
  return parts.join(' · ');
 }
+function entryQuality(x,end){
+ const a=x.entryAudit;
+ if(a?.review&&a.review.price!==x.entry)return 'changed';
+ if(!a?.first)return 'legacy';
+ if(a.first.T!==x.entryAt||a.first.now>=x.entryAt+Radar.MIN)return 'late';
+ if(a.review?.T===end)return 'matched';
+ return 'unchecked';
+}
 function validPaperHistory(db,clock){
  const M=60000,limit=clock+90000;
  const count=x=>Number.isSafeInteger(x)&&x>=0;
@@ -167,6 +175,25 @@ function validPaperHistory(db,clock){
       !Number.isFinite(x.drift)||x.drift*x.side<=0||![x.score,x.band,x.q15].every(positive)||
       !Number.isFinite(x.spread)||x.spread<0||x.spread>.05||
       x.entryAt!==x.T+2*M||x.exitAt!==x.T+5*M)return false;
+   if(Object.hasOwn(x,'entryAudit')){
+     const a=x.entryAudit;
+     const inWindow=s=>minute(s.T)&&s.T>=x.entryAt&&s.T<x.entryAt+Radar.N*M&&s.T<=end&&
+       count(s.now)&&s.now>=s.T&&s.now<=Math.min(limit,s.T+90000);
+     if(!positive(x.entry)||!a||typeof a!=='object'||
+        !exact(a,'review' in a?['first','review']:['first']))return false;
+     const f=a.first,r=a.review;
+     if(f===null){
+       if(!r)return false;
+     }else if(!f||!exact(f,['T','now','source'])||!inWindow(f)||
+       !['rest','stream','carried'].includes(f.source)||
+       f.source==='stream'&&f.T!==x.entryAt||f.source==='carried'&&f.T===x.entryAt)return false;
+     if('review' in a&&(!r||!exact(r,['T','now','price'])||!positive(r.price)||
+        !inWindow(r)||r.T<=(f?.T??x.entryAt)))return false;
+     // Any usable in-window row at or after exit would settle the attempt immediately.
+     const last=(r??f).T;
+     if(last>=x.exitAt&&(x.status!=='closed'||last!==end||(r??f).now!==next?.now))return false;
+     keys.push('entryAudit');
+   }
    // A finished attempt and its next decision are always written in one scan.
    if(x.status==='planned'){
      if(next||end>=x.entryAt+95*M)return false;
@@ -209,11 +236,33 @@ const paperUI=(()=>{
  }
  const stamp=t=>new Date(t).toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',timeZone:'Europe/Kyiv'})+' '+time(t);
  const signed=x=>(x>0?'+':'')+fmt(x,3)+'%';
+ function entryNote(x,end){
+   if(!x.entry)return '';
+   const quality=entryQuality(x,end),audit=x.entryAudit;
+   if(quality==='changed')return 'Расхождение входа · сохранено '+price(x.entry)+' · при повторе '+price(audit.review.price);
+   if(quality==='legacy')return 'Время первого чтения входа неизвестно';
+   if(quality==='late')return 'Вход прочитан с опозданием';
+   if(x.status!=='closed')return '';
+   if(quality==='matched')return 'Цена входа при закрытии совпала';
+   return end>=x.entryAt+Radar.N*Radar.MIN?'При закрытии вход вне окна':'При закрытии вход повторно не сверен';
+ }
  function render(){
-   const done=state.log.filter(x=>x.status==='closed');
+   const groups={matched:[],changed:[],late:[],unchecked:[],legacy:[]};
+   const attempts=[];
+   let closedCount=0;
+   for(const [i,row] of state.log.entries()){
+     const end=state.log[i+1]?.T??state.last;
+     if(row.symbol&&Paper.valid(row.symbol))attempts.push({row,end});
+     if(row.status!=='closed')continue;
+     groups[entryQuality(row,end)].push(row);
+     closedCount++;
+   }
    const gaps=state.log.filter(x=>x.status==='gap').length;
    const skipped=state.log.filter(x=>x.status==='skip'||x.status==='stale').length;
-   const avg=done.length?' · в среднем после расходов '+signed(done.reduce((s,x)=>s+x.net,0)/done.length):'';
+   const labels={matched:'Вход совпал при закрытии',changed:'Расхождение входа',late:'Позднее чтение',
+     unchecked:'Без повторной сверки при закрытии',legacy:'Нет времени первого чтения'};
+   const averages=Object.entries(groups).filter(([,rows])=>rows.length).map(([kind,rows])=>
+     labels[kind]+' — '+rows.length+' · среднее после расходов '+signed(rows.reduce((s,x)=>s+x.net,0)/rows.length));
    $('paperOriginal').hidden=!unreadable||raw===null;
    $('paperFile').disabled=unreadable&&!state.log.length;
    $('paperFile').textContent=unreadable?'Скачать только новую сессию JSON':'Скачать журнал JSON';
@@ -223,8 +272,10 @@ const paperUI=(()=>{
      $('paperRows').innerHTML='';
      return;
    }
-   set('paperTotals',(unreadable?'Только новая сессия · ':'')+'Закрыто '+done.length+avg+' · пропусков '+skipped+' · пробелов '+gaps);
-   set('paperWarn',warn);
+   set('paperTotals',(unreadable?'Только новая сессия · ':'')+'Закрыто '+closedCount+' · пропусков '+skipped+' · пробелов '+gaps+
+     (averages.length?' · '+averages.join(' · '):''));
+   const disputed=attempts.filter(({row,end})=>entryQuality(row,end)==='changed').length;
+   set('paperWarn',[warn,disputed?'Расхождений цены входа — '+disputed+'. Итоги рассчитаны по первой записи и показаны отдельно.':''].filter(Boolean).join(' '));
    const x=state.log.at(-1);
    const issues=x?.seriesConflicts||x?.quoteConflicts?
      ' · при выборе исключены пары с конфликтами или ошибками рядов — '+x.seriesConflicts+
@@ -240,10 +291,12 @@ const paperUI=(()=>{
      (x.status==='entered'?'Виртуальная позиция':'План')+' · '+x.symbol+' · ход 15 мин '+signed(x.drift)+
       ' · спред '+fmt(x.spread,3)+'%'+(state.last>=x.exitAt?' · ждём недостающую свечу':''))+issues+waiting+
       (x?' · '+coverageText(x.coverage):''));
-   $('paperRows').innerHTML=state.log.filter(x=>x.symbol&&Paper.valid(x.symbol)).slice(-5).reverse().map(x=>{
+   $('paperRows').innerHTML=attempts.slice(-5).reverse().map(({row:x,end})=>{
      const closed=x.status==='closed', px=v=>num(v)?' · '+price(v):'';
+     const note=entryNote(x,end);
      return '<div class="attempt"><div><b>'+x.symbol+' · '+(x.side===1?'Лонг':'Шорт')+'</b><small>Срез '+stamp(x.T)+' · '+coverageText(x.coverage)+'</small></div>'+
-       '<div>Вход '+time(x.entryAt)+px(x.entry)+'<small>Выход '+time(x.exitAt)+px(x.exit)+'</small></div>'+
+       '<div>Вход '+time(x.entryAt)+px(x.entry)+'<small>Выход '+time(x.exitAt)+px(x.exit)+'</small>'+
+       (note?'<small>'+note+'</small>':'')+'</div>'+
        (closed?'<div class="'+(x.net>=0?'yes':'no')+'"><b>Итог '+signed(x.net)+'</b><small>До затрат '+signed(x.gross)+' · расходы '+fmt(x.fees+x.slip,3)+'%</small></div>':
        '<div class="wake">'+({planned:'План записан',entered:'Ждём выхода',gap:'Нет данных'})[x.status]+'</div>')+'</div>';
    }).join('');

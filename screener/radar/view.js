@@ -252,7 +252,8 @@ async function scan(signal){
  const books=R.bookIndex(quotes);
  signal.throwIfAborted();
  if(now()-T>90000)throw Error('Загрузка заняла слишком долго. Данные устарели.');
- snap={T,now:now(),local:Date.now(),res,btc,books,total,attempts,errors,universe,streamed,sent,btcStream:fast.has('BTCUSDT')};
+ snap={T,now:now(),local:Date.now(),res,btc,books,total,attempts,errors,universe,streamed,sent,
+   streamSymbols:new Set(fast.keys()),btcStream:fast.has('BTCUSDT')};
  paperUI.record(snap);
  draw(true);
  snap.elapsed=now()-T;
