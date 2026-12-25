@@ -1,31 +1,50 @@
 """Read-only audit of frozen fixture decisions. Never labels them trade outcomes or training samples.
 python -B audit_ledger.py PATH.sqlite [--export]
 """
-import argparse,hashlib,json,sqlite3
+import argparse,hashlib,json,re,sqlite3
 from pathlib import Path
 from mono_gate import canonical,check_window,window_end
 
+class AuditIssue(ValueError):
+    """Only fixed, non-payload diagnostic codes may leave the audit."""
+
 def require(ok,why):
-    if not ok:raise ValueError(why)
+    if not ok:raise AuditIssue(why)
+
+def decode_cell(raw):
+    text=raw.decode("utf-8")
+    data=json.loads(text)
+    require(isinstance(data,dict) and canonical(data)==text,"invalid_encoding")
+    return data
 
 def audit_record(db,rid,q,r,*,has_links=False,has_rejections=False):
     require(isinstance(q,dict) and isinstance(r,dict),"format")
     expected={"id":rid,"selection":q["selection"],"binding":q["binding"],"browser_decision":q["mono"],"through":q["through"],"fields":q["fields"],"local_id":q["local_id"],"transport":q["transport"],"failed_sequences":q["failed_sequences"]}
     require(all(k in r and r[k]==v for k,v in expected.items()),"frozen_request_mismatch")
     b=q["binding"];require(b["mode"]=="fixture","non_fixture")
+    fields=r["fields"]
+    require(fields is None or isinstance(fields,dict) and fields.get("action") in ("idea","pass","unknown"),"invalid_action")
+    if has_rejections:
+        require(not db.execute("SELECT 1 FROM rejected_decisions WHERE id=?",(rid,)).fetchone(),"id_in_both_tables")
     link=db.execute("SELECT root FROM decision_corrections WHERE decision=?",(rid,)).fetchone() if has_links else None
     if link or "correction_of" in q or "correction_of" in r:
         root=q.get("correction_of")
         require(isinstance(root,str) and root and root!=rid and link==(root,) and r.get("correction_of")==root,"correction_link_mismatch")
         require(has_rejections,"missing_rejection_table")
-        row=db.execute("SELECT request FROM rejected_decisions WHERE id=?",(root,)).fetchone()
+        require(not db.execute("SELECT 1 FROM decisions WHERE id=?",(root,)).fetchone(),"correction_root_conflict")
+        row=db.execute("SELECT CAST(request AS BLOB) FROM rejected_decisions WHERE id=? AND typeof(request)='text'",(root,)).fetchone()
         require(row is not None,"missing_rejection")
-        original=json.loads(row[0])
+        original=decode_cell(row[0])
         require(isinstance(original,dict) and "correctionOf" not in original and original["requestId"]==root and original["binding"]["symbol"]==b["symbol"],"correction_source_mismatch")
     start,end=b["through"],q["through"]
     flags,ev,missing=r["flags"],r["evidence"],r["missing"]
     require(isinstance(flags,list) and isinstance(ev,list) and isinstance(missing,list),"coverage_format")
-    check_window(start,end,[e["seq"] for e in ev],missing,flags,r.get("untracked"))
+    try:
+        check_window(start,end,[e["seq"] for e in ev],missing,flags,r.get("untracked"))
+    except ValueError as exc:
+        known={"window","window_overflow_mismatch","window_flags","window_unavailable",
+               "window_missing_bounds","window_restart","window_not_partitioned","unexpected_missing"}
+        raise AuditIssue(str(exc) if str(exc) in known else "invalid_window") from None
     failed,acked=q["failed_sequences"],[int(k) for k in q["client_acks"]]
     require(all(type(n) is int and start<n<=window_end(start,end) for n in failed+acked) and len(set(failed+acked))==len(failed+acked),"transport_numbers")
     require(r["coverage"]==("partial" if flags or missing else "observed_only" if ev else "empty"),"coverage_inconsistent")
@@ -73,10 +92,24 @@ def audit(path):
         tables={row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         links="decision_corrections" in tables
         exists="rejected_decisions" in tables
-        for rid,request,result in db.execute("SELECT id,request,result FROM decisions ORDER BY rowid"):
-            try:records.append(audit_record(db,rid,json.loads(request),json.loads(result),has_links=links,has_rejections=exists))
-            except (ValueError,TypeError,KeyError,OverflowError,IndexError) as e:errors.append({"id":rid,"reason":str(e)})
-        rejected=db.execute("SELECT count(*) FROM rejected_decisions").fetchone()[0] if exists else 0
+        # Decode within the per-record boundary. sqlite3's normal TEXT conversion
+        # would abort the cursor before a malformed record can be quarantined.
+        sql="""SELECT rowid,CAST(id AS BLOB),CAST(request AS BLOB),CAST(result AS BLOB),
+               typeof(id)='text' AND typeof(request)='text' AND typeof(result)='text'
+               FROM decisions ORDER BY rowid"""
+        for index,raw,request,result,typed in db.execute(sql):
+            try:
+                require(typed,"invalid_cell_type")
+                rid=raw.decode()
+                require(re.fullmatch(r"[A-Za-z0-9_-]{1,80}",rid) and not re.fullmatch(r"[a-fA-F0-9]{64}",rid),"invalid_id")
+                item=audit_record(db,rid,decode_cell(request),decode_cell(result),has_links=links,has_rejections=exists)
+                canonical(item).encode()
+                records.append(item)
+            except (ValueError,TypeError,KeyError,OverflowError,IndexError,AttributeError,RecursionError,sqlite3.OperationalError) as e:
+                errors.append({"row":index,"reason":str(e) if isinstance(e,AuditIssue) else "unreadable"})
+        known=exists and "fixture_rejection_history_gap" not in tables and [
+            c[1] for c in db.execute("PRAGMA table_info(rejected_decisions)")]==["id","request","error"]
+        rejected=db.execute("SELECT count(*) FROM rejected_decisions").fetchone()[0] if known else None
         counts={c:sum(x["coverage"]==c for x in records) for c in ("empty","partial","observed_only")}
         summary={"version":1,"mode":"fixture_audit","decisions":len(records)+len(errors),"verified":len(records),"quarantined":len(errors),"rejected_attempts":rejected,"coverage":counts,"eligible_for_market_training":0,"errors":errors}
         payload={"summary":summary,"records":records}
@@ -87,6 +120,7 @@ if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("database");p.add_argument("--export",action="store_true");a=p.parse_args()
     report=audit(a.database)
     # Export fails closed: even verified records are not emitted if any record is quarantined.
-    if a.export and not report["summary"]["quarantined"]:print(canonical(report))
+    blocked=bool(report["summary"]["quarantined"]) or report["summary"]["rejected_attempts"] is None
+    if a.export and not blocked:print(canonical(report))
     else:print(canonical(report["summary"]))
-    raise SystemExit(2 if report["summary"]["quarantined"] else 0)
+    raise SystemExit(2 if blocked else 0)

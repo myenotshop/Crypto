@@ -124,6 +124,12 @@ scenario('second refusal still refers to the first rejected id after reload',asy
  A.equal(sent[1].correctionOf,sent[0].requestId);
  A.equal(sent[2].correctionOf,sent[0].requestId);
  A.deepEqual((await rows()).map(x=>x.correction_of),[sent[0].requestId]);
+ await b.el.testAttemptsLoad.onclick();
+ const report=b.el.testAttempts.textContent;
+ A.match(report,/Уникальных записей 3 · сохранено 1 · отказов 2 · подтверждённых пропусков 1 · исправлений 1/);
+ const root=report.match(/исправление отказа ([0-9a-f]{16})/)[1];
+ A.ok(report.includes(root+' · Отказ'));
+ A.ok(!report.includes('third')&&!report.includes(sent[0].requestId));
 });
 scenario('replaying an unrelated queue entry leaves a different draft untouched',async({tab,sent,rows})=>{
  await lost(tab);const b=tab();b.el.testB.onclick();b.write('keep me');

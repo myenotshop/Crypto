@@ -65,6 +65,9 @@ class Ledger:
         self.lock=threading.RLock()
         self.db=sqlite3.connect(path,check_same_thread=False)
         self.db.execute("PRAGMA synchronous=FULL")
+        # New fixture ledgers distinguish known zero from missing legacy history.
+        if not self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table'").fetchone():
+            self.db.execute("CREATE TABLE IF NOT EXISTS rejected_decisions(id TEXT PRIMARY KEY,request TEXT NOT NULL,error TEXT NOT NULL)")
         self.db.executescript("""
         CREATE TABLE IF NOT EXISTS selections(id TEXT PRIMARY KEY,body TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS observations(selection TEXT, seq INTEGER,body TEXT NOT NULL, PRIMARY KEY(selection,seq));

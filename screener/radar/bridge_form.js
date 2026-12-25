@@ -45,12 +45,43 @@ function cardController(bridge,readBinding,onChange,outbox=null,lookup=null){
  }
  return {submit,fresh,correct,replay};
 }
+function attemptText({summary:s,attempts}){
+ const action={idea:'идея',pass:'пропуск',unknown:'не знаю'};
+ const reasons={card:'поля карточки',binding:'пара или поток',selection:'выбор пары',
+   receipts:'квитанции',transport:'доставка',window:'окно M1',request:'формат запроса',correction:'исправление'};
+ const lines=[s.complete?'Проверенный снимок':'Неполный снимок. Есть повреждения или пробелы в истории.',
+   'Уникальных записей '+s.unique_attempts+' · сохранено '+s.saved+' · отказов '+
+   (s.rejection_history_known?s.rejected:'неизвестно (видно '+s.rejected+')')+
+   ' · подтверждённых пропусков '+s.saved_passes+' · исправлений '+s.linked_corrections,
+   'Порядок по идентификатору. Повторы доставки отдельно не считаются.'];
+ for(const x of attempts){
+   const status=x.status==='id_conflict'?'Конфликт ID':x.status==='rejected'?'Отказ':'Сохранено';
+   const detail=x.issue?'данные не подтверждены':x.status==='rejected'?
+     (reasons[x.rejection_category]||'причина неизвестна'):(action[x.action]||'действие неизвестно');
+   const symbol=x.symbol?(x.symbol_state==='recorded'?x.symbol+' (без подтверждения выбора)':x.symbol):'пара не подтверждена';
+   const link=x.correction_of_ref?' · исправление отказа '+x.correction_of_ref:'';
+   lines.push([x.ref,status,symbol,detail].join(' · ')+link);
+ }
+ return lines.join('\n');
+}
 if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=>{
  const panel=document.createElement('section');
  panel.style.cssText='border:1px solid #4e756e;padding:16px;margin:16px;border-radius:12px';
  panel.innerHTML='<h2>Локальная проверка · синтетика</h2><p>Выбери тестовую пару, сгенерируй события М1 и сохрани карточку. Реальных заявок и котировок нет.</p><button id="testA">STRKUSDT</button> <button id="testB">SOLUSDT</button> <button id="testTick">Тестовый тик</button><form id="testCard"><label>Действие <select name="action"><option value="pass">Пропуск</option><option value="idea">Идея</option><option value="unknown">Не знаю</option></select></label> <label>Стиль <select name="style"><option>scalp</option><option>intraday</option></select></label> <label>Причина <input name="reason" maxlength="1000" required></label> <fieldset id="testPlan" hidden><legend>План идеи · только журнал</legend><label>Сторона <select name="side"><option value="">—</option><option value="long">Long</option><option value="short">Short</option></select></label> <label>Условие входа <input name="trigger" maxlength="500"></label> <label>Отмена <input name="cancel" maxlength="500"></label> <label>Цель <input name="target" maxlength="500"></label> <label>Срок, мин <input name="minutes" type="number" min="1" max="1440" step="1" value="15"></label></fieldset><label>Что нужно проверить <input name="needs" maxlength="1000"></label> <span id="testPair" aria-live="polite">Пара не выбрана</span> <button type="submit" id="testSave">Сохранить</button> <button type="button" id="testFresh">Новая карточка</button> <button type="button" id="testCorrect" hidden>Исправить отклонённую</button></form><pre id="testResult" aria-live="polite"></pre><h3>Ожидают подтверждения</h3><div id="testPending"></div><h3>Сохранённые решения</h3><pre id="testHistory"></pre>';
+ panel.innerHTML+='<h3>Журнал попыток · синтетика</h3><button type="button" id="testAttemptsLoad">Обновить снимок</button><pre aria-live="polite" id="testAttempts" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:24rem;overflow:auto">Снимок ещё не запрошен</pre>';
  document.body.prepend(panel);
  const get=id=>document.getElementById(id),form=get('testCard'),save=get('testSave'),fresh=get('testFresh'),correct=get('testCorrect');
+ const loadAttempts=get('testAttemptsLoad'),report=get('testAttempts');
+ loadAttempts.onclick=async()=>{
+   if(loadAttempts.disabled)return;
+   loadAttempts.disabled=true;report.textContent='Проверяю записи…';
+   try{
+     const r=await fetch('/api/bridge/attempts',{signal:AbortSignal.timeout(10000)});
+     if(!r.ok)throw Error();
+     report.textContent=attemptText(await r.json());
+   }catch{report.textContent='Снимок недоступен. Обнови его повторно.'}
+   finally{loadAttempts.disabled=false}
+ };
  // Only the actual focused chart and the local card are interactive in this fixture.
  for(const el of document.querySelectorAll('main > *'))if(el.id!=='focusBox'){el.hidden=true;el.style.display='none';el.inert=true}
  const plan=get('testPlan'),syncPlan=()=>{plan.hidden=form.elements.action.value!=='idea';for(const name of ['side','trigger','cancel','target','minutes'])form.elements[name].required=!plan.hidden};

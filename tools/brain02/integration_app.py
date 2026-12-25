@@ -3,6 +3,8 @@ import argparse,json,threading,re
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from mono_gate import Ledger,need,canonical
+from attempt_ledger import collect
+import sqlite3
 
 def validate_card(fields):
     # Legacy fixture requests are retained; the new form opts into a versioned contract.
@@ -39,6 +41,14 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError,ConnectionResetError):pass
     def do_GET(self):
         if not self.local():return self.out(403,{"error":"Только локально"})
+        if self.path=="/api/bridge/attempts":
+            try:
+                report=collect(self.server.fixture_path)
+            except (ValueError,OSError,sqlite3.Error):
+                return self.out(503,{"error":"Не удалось проверить журнал попыток"})
+            for item in report["attempts"]:
+                item.pop("id",None)
+            return self.out(200,report)
         receipt=re.fullmatch(r"/api/bridge/receipt/([A-Za-z0-9_-]{1,80})",self.path)
         if receipt:
             with self.server.ledger.lock:
@@ -114,7 +124,13 @@ class Handler(BaseHTTPRequestHandler):
 def make(db,radar,port=0):
     server=ThreadingHTTPServer(("127.0.0.1",port),Handler)
     server.radar=Path(radar);server.ledger=Ledger(db)
-    with server.ledger.db:server.ledger.db.execute("CREATE TABLE IF NOT EXISTS rejected_decisions(id TEXT PRIMARY KEY,request TEXT NOT NULL,error TEXT NOT NULL)")
+    server.fixture_path=Path(db).resolve()
+    conn=server.ledger.db
+    if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='rejected_decisions'").fetchone():
+        # Preserve the pre-upgrade gap across restarts, even after the first new refusal.
+        with conn:
+            conn.execute("CREATE TABLE IF NOT EXISTS fixture_rejection_history_gap(marker INTEGER)")
+            conn.execute("CREATE TABLE IF NOT EXISTS rejected_decisions(id TEXT PRIMARY KEY,request TEXT NOT NULL,error TEXT NOT NULL)")
     return server
 if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("database");p.add_argument("radar");p.add_argument("--port",type=int,default=8047);a=p.parse_args()
