@@ -14,7 +14,17 @@ const RadarHistory=(()=>{
    for(let i=1;i<=Math.min(3,r.after.length);i++){
      if(Radar.signal(vols,N+i,r.p).phase!=='rest'){burst=i;break}
    }
-   return {...m,burst,move:r.after.map(y=>({coin:pct(y.close,r.c.at(-1)),btc:pct(y.btc,r.b.at(-1))}))};
+   // A negative result needs the whole three-minute window. Later samples
+   // cannot move an already determined result forward in time.
+   const n=burst||(r.after.length>=3?3:0);
+   const points=r.after.map((a,i)=>{
+     const closeAt=r.T+(i+1)*MIN;
+     return {closeAt,seen:a.seen,passT:a.passT??null,late:a.seen-closeAt>=MIN};
+   });
+   const seen=n?Math.max(r.seen,...points.slice(0,n).map(a=>a.seen)):null;
+   const closeAt=r.T+n*MIN;
+   const outcome=n?{closeAt,seen,late:seen-closeAt>=MIN}:null;
+   return {...m,burst,points,outcome,move:r.after.map(y=>({coin:pct(y.close,r.c.at(-1)),btc:pct(y.btc,r.b.at(-1))}))};
  }
  const positive=x=>Number.isFinite(x)&&x>0&&x<=1e25;
  const volume=x=>Number.isFinite(x)&&x>=0&&x<=1e25;
@@ -30,6 +40,18 @@ const RadarHistory=(()=>{
       !(r.spread===null||volume(r.spread))||typeof r.weakOnly!=='boolean'||typeof r.liquidOnly!=='boolean'||
       !['','gap','revised'].includes(r.issue)||!Array.isArray(r.after)||r.after.length>5||
       !r.after.every((a,i)=>a&&positive(a.close)&&positive(a.btc)&&volume(a.volume)&&utc(a.seen)&&a.seen>=r.T+(i+1)*MIN))return false;
+   let previous=r.T,received=r.seen;
+   for(const [i,a] of r.after.entries()){
+     if(Object.hasOwn(a,'passT')){
+       if(!utc(a.passT)||a.passT%MIN||a.passT<r.T+(i+1)*MIN||a.passT<previous||
+          a.passT>r.T+(i+N-1)*MIN||a.seen<a.passT||a.seen>a.passT+90000||
+          (previous===a.passT&&received!==a.seen))return false;
+       previous=a.passT;
+       received=a.seen;
+     }
+   }
+   if(Object.hasOwn(r,'issueSeen')&&(!r.issue||!utc(r.issueSeen)||
+      r.issueSeen<r.T+(r.after.length+1)*MIN))return false;
    const m=facts(r);
    return !!m.wave&&(!r.weakOnly||m.weak)&&(!r.liquidOnly||(r.spread!==null&&r.spread<=r.p.sp));
  }
@@ -37,17 +59,17 @@ const RadarHistory=(()=>{
    const elapsed=(T-r.T)/MIN;
    if(r.issue||r.after.length===5||elapsed<=r.after.length)return;
    const offset=N-1-elapsed;
-   if(offset+r.after.length<0){r.issue='gap';return}
+   if(offset+r.after.length<0){r.issue='gap';r.issueSeen=seen;return}
    if(!a||!b||a.T!==T||b.T!==T)return;
    // Check the overlap with both frozen paths before appending exact minute offsets.
    for(let i=Math.max(0,-offset);i<=r.after.length;i++){
      const point=r.after[i-1],j=offset+i;
      if(a.c[j] !== (point?.close??r.c[N-1])||b.c[j] !== (point?.btc??r.b[N-1])||
-        a.v[j] !== (point?.volume??r.v[N-1])){r.issue='revised';return}
+        a.v[j] !== (point?.volume??r.v[N-1])){r.issue='revised';r.issueSeen=seen;return}
    }
    for(let i=r.after.length+1;i<=Math.min(5,elapsed);i++){
      const j=offset+i;
-     r.after.push({close:a.c[j],volume:a.v[j],btc:b.c[j],seen});
+     r.after.push({close:a.c[j],volume:a.v[j],btc:b.c[j],seen,passT:T});
    }
  }
  // A pass also contains symbols suppressed as continuations, including those
@@ -63,6 +85,8 @@ const RadarHistory=(()=>{
      active.set(pair[0],pair[1]);
    }
    for(const row of rows){
+     if(row.after.some(a=>a.passT>pass.T||(a.passT===pass.T&&a.seen!==pass.seen))||
+        row.issueSeen>pass.T+90000)throw Error('pass precedes follow-up');
      if(row.T===pass.T&&(row.seen!==pass.seen||active.get(row.symbol)!==facts(row).wave))
        throw Error('pass conflicts with observation');
    }

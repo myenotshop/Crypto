@@ -9,7 +9,28 @@ const historyUI=(()=>{
  const signed=v=>(v>0?'+':'')+fmt(v)+'%';
  const dayFmt=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',year:'2-digit'});
  const stamp=t=>dayFmt.format(t)+' · '+time(t);
- const status=(r,m)=>m.burst?(m.wave==='build'?'Всплеск на +':'Активность на +')+m.burst+'м':r.after.length>=3?'В следующие 3м без всплеска':r.issue?'Недостаточно данных':'Ждём 3 минуты';
+ const resultLabel=(r,m)=>m.burst?(m.wave==='build'?'Всплеск на +':'Активность на +')+m.burst+'м':r.after.length>=3?'В следующие 3м без всплеска':r.issue?'Недостаточно данных':'Ждём 3 минуты';
+ const status=(r,m)=>resultLabel(r,m)+(m.outcome?.late?' · задним числом':'')+
+   (r.issue==='revised'?' · пересмотр свечей':'');
+ const precise=t=>stamp(t)+(t%1000?','+String(t%1000).padStart(3,'0'):'');
+ function delay(point){
+   const ms=point.seen-point.closeAt;
+   return (ms>=60000?Math.floor(ms/60000)+' мин ':'')+String(ms%60000/1000).replace('.',',')+' с';
+ }
+ function availability(m){
+   const point=m.outcome;
+   if(!point)return '';
+   return '<div class="'+(point.late?'wake':'sub')+'">Исход известен к '+precise(point.seen)+
+     ' · через '+delay(point)+' после закрытия</div>';
+ }
+ function timeline(m){
+   if(!m.points.length)return '';
+   return '<ol class="receipts">'+m.points.map((a,i)=>
+     '<li><span>+'+(i+1)+'м · '+stamp(a.closeAt)+'</span><span class="'+(a.late?'wake':'sub')+'">'+
+     (a.late?'Поздно · ':'')+'через '+delay(a)+'</span>'+
+     '<small>'+(a.passT===null?'Срез прохода неизвестен':'Срез прохода '+stamp(a.passT))+
+     ' · проверено к '+precise(a.seen)+'</small></li>').join('')+'</ol>';
+ }
  function plot(r,m){
    const series=(a,k)=>a.slice(-16).map(x=>H.pct(x,a.at(-1))).concat(m.move.map(x=>x[k]));
    const coin=series(r.c,'coin'),btc=series(r.b,'btc');
@@ -17,6 +38,9 @@ const historyUI=(()=>{
    const x=i=>12+24*i,y=v=>92-v/top*76;
    const path=(values,color)=>'<polyline fill="none" stroke="'+color+'" stroke-width="2.5" stroke-linejoin="round" points="'+values.map((v,i)=>x(i)+','+y(v)).join(' ')+'"/>';
    const ready=x(15+(r.seen-r.T)/60000);
+   const markers=m.points.map((a,i)=>a.late?
+     '<circle cx="'+x(16+i)+'" cy="'+y(coin[16+i])+'" r="4" fill="#ffc36c" stroke="#111924">'+
+     '<title>+'+(i+1)+'м · проверено к '+precise(a.seen)+'</title></circle>':'').join('');
    const vol=r.v.slice(-16).concat(r.after.map(y=>y.volume)),max=Math.max(...vol,1);
    const columns=vol.map((v,i)=>{
      const h=40*v/max;
@@ -26,7 +50,7 @@ const historyUI=(()=>{
     '<rect x="372" y="5" width="120" height="228" fill="#162839"/>'+
     '<path d="M12 92H492M372 5V178" stroke="#72839a" stroke-dasharray="4 4"/>'+
     '<path d="M'+ready+' 5V178" stroke="#ffc36c"/>'+
-    path(btc,'#8db6ff')+path(coin,'#62e1bc')+columns+
+    path(btc,'#8db6ff')+path(coin,'#62e1bc')+columns+markers+
     '<g fill="#b3c1d5" font-size="12"><text x="490" y="14" text-anchor="end">+'+fmt(top,3)+'%</text><text x="490" y="181" text-anchor="end">−'+fmt(top,3)+'%</text></g>'+
     '<g fill="#b3c1d5" font-size="13"><text x="12" y="251">−15м</text><text x="372" y="251" text-anchor="middle">Срез</text><text x="492" y="251" text-anchor="end">+5м</text></g></svg>';
  }
@@ -37,7 +61,7 @@ const historyUI=(()=>{
    if(!r)return;
    const m=H.facts(r),symbol=r.symbol.slice(0,-4);
    const tail=m.move.at(-1);
-   const info=r.issue==='gap'?'Пауза слишком длинная, наблюдение неполное.':r.issue==='revised'?'Свечи изменились, сравнение остановлено.':r.after.length<5?'Продолжение появится при следующих проходах.':'Пять минут собраны.';
+   const info=r.issue==='gap'?'В окне нет общей свечи. Наблюдение неполное.':r.issue==='revised'?'Свечи изменились, сравнение остановлено.':r.after.length<5?'Продолжение появится при следующих проходах.':'Пять минут собраны.';
    const when=r.after.length?'+'+r.after.length+'м':'Срез';
    const diff=tail?tail.coin-tail.btc:0;
    const end=tail?'<span class="yes">'+symbol+' '+signed(tail.coin)+'</span> · <span class="blue">BTC '+signed(tail.btc)+'</span> · разница '+(diff>0?'+':'')+fmt(diff)+' п.п.':'Пока нет новых свечей';
@@ -48,9 +72,10 @@ const historyUI=(()=>{
     '<p>Связь с BTC · 15м / 1ч / лаг<br>'+[m.fast,m.hour,m.lag].map(v=>fmt(v)).join(' / ')+btcNote(m,r.p)+'<br>Спред при проверке · '+(r.spread===null?'—':fmt(r.spread,3)+'%')+'</p>'+
     '<div class="sub">Пороги М1 и М5 · '+turnover(r.p.q)+' / '+fmt(r.p.m,1)+'× · '+turnover(r.p.q5)+' / '+fmt(r.p.m5,1)+'×</div>'+
     '<div class="sub">'+(r.weakOnly?'|BTC| &lt; '+fmt(r.p.f)+' / '+fmt(r.p.h):'Без отбора BTC')+' · '+(r.liquidOnly?'Спред ≤ '+fmt(r.p.sp,3)+'%':'Без отбора спреда')+'</div>'+
-    '<b>'+status(r,m)+'</b><div class="sub">'+info+'</div></div>'+
-    '<div><div><span class="yes">'+symbol+'</span> · <span class="blue">BTC</span> · <span class="wake">│ Проверка</span></div>'+
-    plot(r,m)+'<div>'+when+' · '+end+'</div><small>Обе линии в процентах от своего закрытия на срезе. Столбики показывают оборот монеты. До жёлтой линии данные ещё загружались.</small></div></div>';
+    '<b>'+status(r,m)+'</b>'+availability(m)+'<div class="sub">'+info+
+      (r.issue?(r.issueSeen?' Обнаружено к '+precise(r.issueSeen):' Время обнаружения неизвестно.'):'')+'</div></div>'+
+    '<div><div><span class="yes">'+symbol+'</span> · <span class="blue">BTC</span> · <span class="wake">│ Проверка среза</span> <span class="wake">● Поздняя точка</span></div>'+
+    plot(r,m)+'<div>'+when+' · '+end+'</div><small>Обе линии в процентах от своего закрытия на срезе. Столбики показывают оборот монеты. Отмечаем задержку от минуты после закрытия свечи. Время проверки — конец прохода, отдельная пара могла прийти раньше.</small>'+timeline(m)+'</div></div>';
  }
  function render(){
    const rows=(archive||journal).rows;

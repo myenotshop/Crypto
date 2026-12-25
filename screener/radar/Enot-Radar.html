@@ -34,6 +34,9 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 #logBox nav{gap:8px}#logBox [hidden]{display:none}#events{max-width:100%;min-width:0;flex:1 1 330px}
 .eventGrid{display:grid;grid-template-columns:minmax(220px,1fr) minmax(300px,2fr);gap:24px;padding:14px 0;border-top:1px solid var(--border)}
 .eventGrid svg{width:100%;display:block;max-height:255px;margin:6px 0}
+.receipts{padding:0;margin:10px 0;list-style:none;font-size:13px}
+.receipts li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;padding:5px 0;border-top:1px solid var(--border)}
+.receipts small{flex-basis:100%;overflow-wrap:anywhere}
 .eventGrid p{margin:10px 0}
 @media(max-width:720px){.eventGrid{grid-template-columns:1fr;gap:14px}#logBox{padding:10px}#logBox button{font-size:13px}}
 #paper{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px 18px;margin:18px 0}
@@ -360,7 +363,17 @@ const RadarHistory=(()=>{
    for(let i=1;i<=Math.min(3,r.after.length);i++){
      if(Radar.signal(vols,N+i,r.p).phase!=='rest'){burst=i;break}
    }
-   return {...m,burst,move:r.after.map(y=>({coin:pct(y.close,r.c.at(-1)),btc:pct(y.btc,r.b.at(-1))}))};
+   // A negative result needs the whole three-minute window. Later samples
+   // cannot move an already determined result forward in time.
+   const n=burst||(r.after.length>=3?3:0);
+   const points=r.after.map((a,i)=>{
+     const closeAt=r.T+(i+1)*MIN;
+     return {closeAt,seen:a.seen,passT:a.passT??null,late:a.seen-closeAt>=MIN};
+   });
+   const seen=n?Math.max(r.seen,...points.slice(0,n).map(a=>a.seen)):null;
+   const closeAt=r.T+n*MIN;
+   const outcome=n?{closeAt,seen,late:seen-closeAt>=MIN}:null;
+   return {...m,burst,points,outcome,move:r.after.map(y=>({coin:pct(y.close,r.c.at(-1)),btc:pct(y.btc,r.b.at(-1))}))};
  }
  const positive=x=>Number.isFinite(x)&&x>0&&x<=1e25;
  const volume=x=>Number.isFinite(x)&&x>=0&&x<=1e25;
@@ -376,6 +389,18 @@ const RadarHistory=(()=>{
       !(r.spread===null||volume(r.spread))||typeof r.weakOnly!=='boolean'||typeof r.liquidOnly!=='boolean'||
       !['','gap','revised'].includes(r.issue)||!Array.isArray(r.after)||r.after.length>5||
       !r.after.every((a,i)=>a&&positive(a.close)&&positive(a.btc)&&volume(a.volume)&&utc(a.seen)&&a.seen>=r.T+(i+1)*MIN))return false;
+   let previous=r.T,received=r.seen;
+   for(const [i,a] of r.after.entries()){
+     if(Object.hasOwn(a,'passT')){
+       if(!utc(a.passT)||a.passT%MIN||a.passT<r.T+(i+1)*MIN||a.passT<previous||
+          a.passT>r.T+(i+N-1)*MIN||a.seen<a.passT||a.seen>a.passT+90000||
+          (previous===a.passT&&received!==a.seen))return false;
+       previous=a.passT;
+       received=a.seen;
+     }
+   }
+   if(Object.hasOwn(r,'issueSeen')&&(!r.issue||!utc(r.issueSeen)||
+      r.issueSeen<r.T+(r.after.length+1)*MIN))return false;
    const m=facts(r);
    return !!m.wave&&(!r.weakOnly||m.weak)&&(!r.liquidOnly||(r.spread!==null&&r.spread<=r.p.sp));
  }
@@ -383,17 +408,17 @@ const RadarHistory=(()=>{
    const elapsed=(T-r.T)/MIN;
    if(r.issue||r.after.length===5||elapsed<=r.after.length)return;
    const offset=N-1-elapsed;
-   if(offset+r.after.length<0){r.issue='gap';return}
+   if(offset+r.after.length<0){r.issue='gap';r.issueSeen=seen;return}
    if(!a||!b||a.T!==T||b.T!==T)return;
    // Check the overlap with both frozen paths before appending exact minute offsets.
    for(let i=Math.max(0,-offset);i<=r.after.length;i++){
      const point=r.after[i-1],j=offset+i;
      if(a.c[j] !== (point?.close??r.c[N-1])||b.c[j] !== (point?.btc??r.b[N-1])||
-        a.v[j] !== (point?.volume??r.v[N-1])){r.issue='revised';return}
+        a.v[j] !== (point?.volume??r.v[N-1])){r.issue='revised';r.issueSeen=seen;return}
    }
    for(let i=r.after.length+1;i<=Math.min(5,elapsed);i++){
      const j=offset+i;
-     r.after.push({close:a.c[j],volume:a.v[j],btc:b.c[j],seen});
+     r.after.push({close:a.c[j],volume:a.v[j],btc:b.c[j],seen,passT:T});
    }
  }
  // A pass also contains symbols suppressed as continuations, including those
@@ -409,6 +434,8 @@ const RadarHistory=(()=>{
      active.set(pair[0],pair[1]);
    }
    for(const row of rows){
+     if(row.after.some(a=>a.passT>pass.T||(a.passT===pass.T&&a.seen!==pass.seen))||
+        row.issueSeen>pass.T+90000)throw Error('pass precedes follow-up');
      if(row.T===pass.T&&(row.seen!==pass.seen||active.get(row.symbol)!==facts(row).wave))
        throw Error('pass conflicts with observation');
    }
@@ -1107,7 +1134,28 @@ const historyUI=(()=>{
  const signed=v=>(v>0?'+':'')+fmt(v)+'%';
  const dayFmt=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',year:'2-digit'});
  const stamp=t=>dayFmt.format(t)+' · '+time(t);
- const status=(r,m)=>m.burst?(m.wave==='build'?'Всплеск на +':'Активность на +')+m.burst+'м':r.after.length>=3?'В следующие 3м без всплеска':r.issue?'Недостаточно данных':'Ждём 3 минуты';
+ const resultLabel=(r,m)=>m.burst?(m.wave==='build'?'Всплеск на +':'Активность на +')+m.burst+'м':r.after.length>=3?'В следующие 3м без всплеска':r.issue?'Недостаточно данных':'Ждём 3 минуты';
+ const status=(r,m)=>resultLabel(r,m)+(m.outcome?.late?' · задним числом':'')+
+   (r.issue==='revised'?' · пересмотр свечей':'');
+ const precise=t=>stamp(t)+(t%1000?','+String(t%1000).padStart(3,'0'):'');
+ function delay(point){
+   const ms=point.seen-point.closeAt;
+   return (ms>=60000?Math.floor(ms/60000)+' мин ':'')+String(ms%60000/1000).replace('.',',')+' с';
+ }
+ function availability(m){
+   const point=m.outcome;
+   if(!point)return '';
+   return '<div class="'+(point.late?'wake':'sub')+'">Исход известен к '+precise(point.seen)+
+     ' · через '+delay(point)+' после закрытия</div>';
+ }
+ function timeline(m){
+   if(!m.points.length)return '';
+   return '<ol class="receipts">'+m.points.map((a,i)=>
+     '<li><span>+'+(i+1)+'м · '+stamp(a.closeAt)+'</span><span class="'+(a.late?'wake':'sub')+'">'+
+     (a.late?'Поздно · ':'')+'через '+delay(a)+'</span>'+
+     '<small>'+(a.passT===null?'Срез прохода неизвестен':'Срез прохода '+stamp(a.passT))+
+     ' · проверено к '+precise(a.seen)+'</small></li>').join('')+'</ol>';
+ }
  function plot(r,m){
    const series=(a,k)=>a.slice(-16).map(x=>H.pct(x,a.at(-1))).concat(m.move.map(x=>x[k]));
    const coin=series(r.c,'coin'),btc=series(r.b,'btc');
@@ -1115,6 +1163,9 @@ const historyUI=(()=>{
    const x=i=>12+24*i,y=v=>92-v/top*76;
    const path=(values,color)=>'<polyline fill="none" stroke="'+color+'" stroke-width="2.5" stroke-linejoin="round" points="'+values.map((v,i)=>x(i)+','+y(v)).join(' ')+'"/>';
    const ready=x(15+(r.seen-r.T)/60000);
+   const markers=m.points.map((a,i)=>a.late?
+     '<circle cx="'+x(16+i)+'" cy="'+y(coin[16+i])+'" r="4" fill="#ffc36c" stroke="#111924">'+
+     '<title>+'+(i+1)+'м · проверено к '+precise(a.seen)+'</title></circle>':'').join('');
    const vol=r.v.slice(-16).concat(r.after.map(y=>y.volume)),max=Math.max(...vol,1);
    const columns=vol.map((v,i)=>{
      const h=40*v/max;
@@ -1124,7 +1175,7 @@ const historyUI=(()=>{
     '<rect x="372" y="5" width="120" height="228" fill="#162839"/>'+
     '<path d="M12 92H492M372 5V178" stroke="#72839a" stroke-dasharray="4 4"/>'+
     '<path d="M'+ready+' 5V178" stroke="#ffc36c"/>'+
-    path(btc,'#8db6ff')+path(coin,'#62e1bc')+columns+
+    path(btc,'#8db6ff')+path(coin,'#62e1bc')+columns+markers+
     '<g fill="#b3c1d5" font-size="12"><text x="490" y="14" text-anchor="end">+'+fmt(top,3)+'%</text><text x="490" y="181" text-anchor="end">−'+fmt(top,3)+'%</text></g>'+
     '<g fill="#b3c1d5" font-size="13"><text x="12" y="251">−15м</text><text x="372" y="251" text-anchor="middle">Срез</text><text x="492" y="251" text-anchor="end">+5м</text></g></svg>';
  }
@@ -1135,7 +1186,7 @@ const historyUI=(()=>{
    if(!r)return;
    const m=H.facts(r),symbol=r.symbol.slice(0,-4);
    const tail=m.move.at(-1);
-   const info=r.issue==='gap'?'Пауза слишком длинная, наблюдение неполное.':r.issue==='revised'?'Свечи изменились, сравнение остановлено.':r.after.length<5?'Продолжение появится при следующих проходах.':'Пять минут собраны.';
+   const info=r.issue==='gap'?'В окне нет общей свечи. Наблюдение неполное.':r.issue==='revised'?'Свечи изменились, сравнение остановлено.':r.after.length<5?'Продолжение появится при следующих проходах.':'Пять минут собраны.';
    const when=r.after.length?'+'+r.after.length+'м':'Срез';
    const diff=tail?tail.coin-tail.btc:0;
    const end=tail?'<span class="yes">'+symbol+' '+signed(tail.coin)+'</span> · <span class="blue">BTC '+signed(tail.btc)+'</span> · разница '+(diff>0?'+':'')+fmt(diff)+' п.п.':'Пока нет новых свечей';
@@ -1146,9 +1197,10 @@ const historyUI=(()=>{
     '<p>Связь с BTC · 15м / 1ч / лаг<br>'+[m.fast,m.hour,m.lag].map(v=>fmt(v)).join(' / ')+btcNote(m,r.p)+'<br>Спред при проверке · '+(r.spread===null?'—':fmt(r.spread,3)+'%')+'</p>'+
     '<div class="sub">Пороги М1 и М5 · '+turnover(r.p.q)+' / '+fmt(r.p.m,1)+'× · '+turnover(r.p.q5)+' / '+fmt(r.p.m5,1)+'×</div>'+
     '<div class="sub">'+(r.weakOnly?'|BTC| &lt; '+fmt(r.p.f)+' / '+fmt(r.p.h):'Без отбора BTC')+' · '+(r.liquidOnly?'Спред ≤ '+fmt(r.p.sp,3)+'%':'Без отбора спреда')+'</div>'+
-    '<b>'+status(r,m)+'</b><div class="sub">'+info+'</div></div>'+
-    '<div><div><span class="yes">'+symbol+'</span> · <span class="blue">BTC</span> · <span class="wake">│ Проверка</span></div>'+
-    plot(r,m)+'<div>'+when+' · '+end+'</div><small>Обе линии в процентах от своего закрытия на срезе. Столбики показывают оборот монеты. До жёлтой линии данные ещё загружались.</small></div></div>';
+    '<b>'+status(r,m)+'</b>'+availability(m)+'<div class="sub">'+info+
+      (r.issue?(r.issueSeen?' Обнаружено к '+precise(r.issueSeen):' Время обнаружения неизвестно.'):'')+'</div></div>'+
+    '<div><div><span class="yes">'+symbol+'</span> · <span class="blue">BTC</span> · <span class="wake">│ Проверка среза</span> <span class="wake">● Поздняя точка</span></div>'+
+    plot(r,m)+'<div>'+when+' · '+end+'</div><small>Обе линии в процентах от своего закрытия на срезе. Столбики показывают оборот монеты. Отмечаем задержку от минуты после закрытия свечи. Время проверки — конец прохода, отдельная пара могла прийти раньше.</small>'+timeline(m)+'</div></div>';
  }
  function render(){
    const rows=(archive||journal).rows;

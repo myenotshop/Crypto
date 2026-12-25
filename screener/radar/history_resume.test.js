@@ -166,7 +166,7 @@ test('every partition of a six-minute run preserves all frozen facts',()=>{
   const m=H.facts(row);
   assert.deepEqual([m.fast,m.hour,m.lag].map(x=>x.toFixed(2)),['0.02','0.03','-0.24']);
   assert.deepEqual(row.after,seq.slice(1).map(d=>({
-    close:coin[94+d],btc:reference[94+d],volume:40000,seen:T+d*M+3000
+    close:coin[94+d],btc:reference[94+d],volume:40000,seen:T+d*M+3000,passT:T+d*M
   })));
   for(let mask=0;mask<32;mask++)
     assert.equal(replay(seq,seq.slice(1).filter(i=>mask&(1<<(i-1))),options).raw,whole.raw);
