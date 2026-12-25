@@ -13,6 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import fixture as fx
+import focus_session as focus
 from journal import LIMITS, Journal, need, with_confirmation
 from review import progress, visible_candidates, card_view, explain, review, show
 
@@ -52,6 +53,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(403, dict(error="Только локально"))
         if self.path == "/":
             return self.send(200, (Path(__file__).parent / "page.html").read_bytes(), "text/html")
+        if self.path == "/focus":
+            return self.send(200, (Path(__file__).parent / "focus_page.html").read_bytes(), "text/html")
         self.send(404, dict(error="Нет такой страницы"))
 
     def do_POST(self):
@@ -59,7 +62,9 @@ class Handler(BaseHTTPRequestHandler):
         raw = self.rfile.read(min(size, 100001))
         if not self.local() or self.headers.get("Content-Type") != "application/json" or size > 100000:
             return self.send(403, dict(error="Только локально"))
-        act = {"/api/begin": self.begin, "/api/new": self.new, "/api/card": self.card, "/api/reveal": self.reveal}.get(self.path)
+        act = {"/api/begin": self.begin, "/api/new": self.new, "/api/card": self.card, "/api/reveal": self.reveal,
+               "/api/focus/select": self.focus_select, "/api/focus/advance": self.focus_advance,
+               "/api/focus/state": self.focus_state, "/api/focus/sessions": self.focus_sessions}.get(self.path)
         if not act:
             return self.send(404, dict(error="Нет такого действия"))
         self.pressed = self.server.journal.clock()  # до очереди на блокировку
@@ -69,6 +74,18 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, result)
         except (ValueError, KeyError, TypeError) as e:
             self.send(400, dict(error=str(e) or "Проверь поля"))
+
+    def focus_select(self,q):
+        return focus.select(self.server.journal,q["symbol"],self.pressed)
+
+    def focus_advance(self,q):
+        return focus.advance(self.server.journal,q["snapshot"],self.pressed)
+
+    def focus_state(self,q):
+        return focus.state(self.server.journal,q["snapshot"])
+
+    def focus_sessions(self,_):
+        return focus.sessions(self.server.journal)
 
     def new(self, _):
         j, s = self.server.journal, "ui-" + uuid.uuid4().hex[:8]
@@ -109,7 +126,8 @@ class Handler(BaseHTTPRequestHandler):
         need(snap is not None,"Нет среза")
         try:
             # Capture errors from both the provider and its iterator. A partial batch is not reliable.
-            observations = tuple(self.server.observations(snap, q["symbol"], now))
+            selected = focus.quotes(j,snap,q["symbol"],now)
+            observations = tuple(self.server.observations(snap, q["symbol"], now) if selected is None else selected)
         except Exception:
             observations = ()
         row = with_confirmation(card, observations)
@@ -128,6 +146,7 @@ class Handler(BaseHTTPRequestHandler):
         rows = j.rows()
         snap = next((r for r in rows if r["id"] == q["snapshot"] and r["kind"] == "snapshot"), None)
         need(snap, "Нет среза")
+        need(not snap["source"].startswith(focus.SOURCE+"/v2/fixture/"), "Для тестового М1 исходы не подключены")
         left = {c["symbol"] for c in snap["candidates"]} - {r["symbol"] for r in rows if r["kind"] == "card" and r["snapshot"] == snap["id"]}
         need(not left, "Сначала решение по каждой монете: " + ", ".join(sorted(left)))
         j.add(fx.base(snap["session"], "reveal", "reveal", j.clock(), snapshot=snap["id"]))
