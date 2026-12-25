@@ -20,6 +20,23 @@ class Health(unittest.TestCase):
         self.src.write_text(json.dumps(self.data))
         os.utime(self.src,(self.now-age,self.now-age))
         return e.publish(self.src,self.dest)
+    def test_windows_git(self):
+        from unittest.mock import patch, Mock
+        run = subprocess.run
+        calls = []
+        def runner(*args, **kwargs):
+            if args[0][0] == "git" and "-c" in args[0]:
+                calls.append(kwargs.pop("creationflags", None))
+            return run(*args, **kwargs)
+        win = Mock(wraps=os)
+        win.name = "nt"
+        win.environ = os.environ
+        with patch.object(e, "os", win), patch.object(subprocess, "CREATE_NO_WINDOW", 0x08000000, create=True), patch.object(subprocess, "run", runner):
+            self.send()
+            self.assertTrue(calls and all(c==0x08000000 for c in calls))
+            calls.clear()
+            self.send(30)
+            self.assertEqual(calls,[0x08000000]*11)
     def test_minimal(self):
         self.assertIn("OK",self.send())
         self.assertEqual(self.git("ls-tree","--name-only",e.REF),"summary.json")

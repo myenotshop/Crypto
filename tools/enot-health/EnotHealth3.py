@@ -136,7 +136,7 @@ def publish(source, remote=REMOTE):
             r = subprocess.run(["git", "-c", "core.hooksPath=" + str(Path(tmp)/"no-hooks"),
                                 "-c", "user.name=Enot Monitor", "-c", "user.email=monitor@example.invalid",
                                 "-c", "commit.gpgsign=false", *args], input=raw if raw is not None else b"",
-                               cwd=tmp, env=env, capture_output=True, timeout=75)
+                               cwd=tmp, env=env, capture_output=True, timeout=75, creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
             if r.returncode and not (optional and r.returncode==2):
                 raise Refused("Git failed. Check Git for Windows and existing GitHub sign-in.")
             return r.stdout.strip()
