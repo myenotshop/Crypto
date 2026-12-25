@@ -99,7 +99,7 @@ def reasons(s):
     alarm("PARTIAL", s["refused"] == 1 or s["total"] is not None and (not s["total"] or s["checked"] * 5 < s["total"] * 4))
     alarm("THIN", s["total"] is not None and s["total"] < MIN_PAIRS)
     alarm("ROLLBACK", any(s[k] is not None and s[k] < 0 for k in CHANGES))
-    alarm("STUCK", s["minutes_new"] == 0 and s["since_s"] >= FRESH)
+    alarm("STUCK", s["minutes_new"] == 0 and s["since_s"] is not None and s["since_s"] >= FRESH)
     alarm("NEW_GAP", s["gaps_new"] is not None and s["gaps_new"] > 0)
     if s["since_s"] is None:
         wait.append("FIRST")
