@@ -39,6 +39,10 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 #paperTotals{font-weight:600;margin:7px 0}#paper details{margin-bottom:0}
 .attempt{display:flex;gap:6px 18px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--border);margin-top:9px}
 .attempt div{flex:1;min-width:210px}.attempt small{display:block}
+#focusBox{border:1px solid var(--border);padding:14px;margin:12px 0;border-radius:12px;background:var(--panel)}
+#focusPlot{width:100%;height:116px;margin-top:10px}
+#focusLog{white-space:pre-line;overflow-wrap:anywhere}
+[data-focus]{padding:3px 6px;margin-left:6px;font-size:12px;color:var(--blue)}
 </style></head><body><main>
 <header><button hidden id="back">← Штаб</button><div><strong>ЕНОТ</strong> &nbsp; / &nbsp; Binance Futures <small> · USDT · бессрочные</small></div><button id="run">Запустить радар</button></header>
 <div class="line"><h1>Радар объёма</h1><div id="clock">Киев · ожидание запуска</div></div>
@@ -53,6 +57,12 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <div id="msg" role="status">Нажми «Запустить радар». Данные запрашиваются напрямую у Binance без ключей.</div>
 <div class="blue" id="speed">Первый проход загружает историю. Затем ждём закрытые минуты из потока Binance.</div>
 <div class="sub" id="note"></div>
+<article id="focusBox" hidden>
+<div class="line"><strong>АКТИВНАЯ ПАРА · М1</strong><div><button id="focusExport" disabled>События JSON</button> <button id="focusStop" disabled>Отключить пару</button></div></div>
+<div id="focusText"></div><canvas hidden width="900" height="120" id="focusPlot" aria-label="50 закрытий М1 и обновляемая цена"></canvas>
+<div class="sub" id="focusSpeed"></div><div id="focusLog"></div>
+<small>Пересечения SMA9 и SMA50 · Киев. Оценка кадра по двум вызовам браузера. Последние 500 событий вкладки. Только наблюдение.</small>
+</article>
 <article id="paper">
 <div class="line"><strong>ВИРТУАЛЬНЫЕ СДЕЛКИ · М1</strong><button id="paperFile">Скачать журнал JSON</button></div>
 <div id="paperTotals"></div>
@@ -106,6 +116,7 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 /* ENGINE */
 /* HISTORY */
 /* FEED */
+/* FOCUS */
 </script><script>
 /* VIEW */
 /* JOURNAL */
