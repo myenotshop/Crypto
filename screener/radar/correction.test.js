@@ -57,14 +57,14 @@ function scenario(name,run){test(name,async t=>{
    for(const s of sources)vm.runInContext(s,ctx);
    vm.runInContext(radar,ctx);
    listeners.DOMContentLoaded();
-   return {el,reason,storage:listeners.storage,write(s){reason.value=s;events.input()},prompts:()=>confirmations,
+   return {el,reason,paperFrame:vm.runInContext('paperFrame',ctx),storage:listeners.storage,write(s){reason.value=s;events.input()},prompts:()=>confirmations,
     save(){form.onsubmit({preventDefault(){}})},edit(){return el.testPending.children[0].onclick()}};
  }
  const rows=async()=>await (await fetch(url+'/api/bridge/history')).json();
  await run({tab,db,sent,rows,url,dir});
 })}
 scenario('paper M1 buttons resume independent long and short with no manual decisions',async({tab,url,rows})=>{
- const inspect=name=>fetch(url+'/api/bridge/paper/fixture-'+name+'-v1').then(r=>r.json());
+ const inspect=name=>fetch(url+'/api/bridge/paper/fixture-'+name+'-v2').then(r=>r.json());
  for(const [key,name,net] of [['fixtureLong','long',/1\.41316%/],['fixtureShort','short',/-0\.83330%/]]){
    const click=async()=>{const {el}=tab();await el[key].onclick();return el.fixturePaperReport.textContent};
    A.match(await click(),/План сохранён/);
@@ -105,30 +105,57 @@ scenario('read after a lost paper response does not advance state or create a se
    await b.readLong.onclick();A.match(b.fixturePaperReport.textContent,/План сохранён/);
  }
  A.equal(writes,1);
- const state=await (await fetch(url+'/api/bridge/paper/fixture-long-v1')).json();
+ const state=await (await fetch(url+'/api/bridge/paper/fixture-long-v2')).json();
  A.match(state.checkpoint,/^1:/);A.equal(state.state.log[0].status,'planned');
 });
-scenario('a modified wait price hides the difference but keeps the original outcome',async({tab})=>{
- const {el}=tab({paperPost:(u,o)=>{
+scenario('a modified wait price hides the difference but keeps the original outcome in v1',async({tab,url})=>{
+ const {el,paperFrame}=tab({paperPost:(u,o)=>{
    const packet=JSON.parse(o.body);
    if(packet.last===1800000000000+3*60000)packet.closes[0].close='1';
    return fetch(u,{...o,body:JSON.stringify(packet)});
  }});
- for(let i=0;i<4;i++)await el.fixtureLong.onclick();
+ const read=async v=>(await fetch(url+'/api/bridge/paper/fixture-long-v'+v)).json();
+ await el.resumeLong.onclick();
+ const initial=await read(1);
+ A.equal(initial.state.log.length,0);
+ const post=await fetch(url+'/api/bridge/paper',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(paperFrame(initial,1))});
+ A.equal(post.status,200);
+ for(let i=0;i<3;i++)await el.resumeLong.onclick();
  const output=el.fixturePaperReport.textContent;
  A.match(output,/1\.41316%/);A.match(output,/изменилась/);
  A.doesNotMatch(output,/разница с/);
- await el.readLong.onclick();A.equal(el.fixturePaperReport.textContent,output);
+ A.match(output,/Архив v1/);
+ await el.legacyLong.onclick();A.equal(el.fixturePaperReport.textContent,output);
+ A.equal((await read(2)).state.log.length,0);
+});
+scenario('changed +2 in the final v2 window leaves the prefix resumable',async({tab,url})=>{
+ const read=async()=>(await fetch(url+'/api/bridge/paper/fixture-short-v2')).json();
+ const {el}=tab({paperPost:async(u,o)=>{
+   const p=JSON.parse(o.body);p.window[1].c[91]=100;
+   const r=await fetch(u,{...o,body:JSON.stringify(p)});
+   return r;
+ }});
+ const fresh=tab().el;
+ for(let i=0;i<3;i++)await fresh.fixtureShort.onclick();
+ const before=await read();
+ A.match(before.checkpoint,/^3:/);
+ await el.fixtureShort.onclick();
+ A.match(el.fixturePaperReport.textContent,/не прошли проверку/);
+ A.deepEqual(await read(),before);
+ await fresh.fixtureShort.onclick();
+ A.match(fresh.fixturePaperReport.textContent,/Синтетика v2/);
+ A.match((await read()).checkpoint,/^4:/);
 });
 scenario('an external checkpoint prevents treating a rolled-back journal as new',async({tab,db,url})=>{
- const key='enot.fixture.checkpoint.fixture-long-v1';
+ const key='enot.fixture.checkpoint.fixture-long-v2';
  const page=tab();await page.el.fixtureLong.onclick();
  const real=db.get(key);A.match(real,/^1:[0-9a-f]{64}$/);
  const newer='2:'+real.split(':')[1];db.set(key,newer);
  const reloaded=tab();await reloaded.el.fixtureLong.onclick();
  A.match(reloaded.el.fixturePaperReport.textContent,/не прошли проверку/);
  A.equal(db.get(key),newer);
- const state=await (await fetch(url+'/api/bridge/paper/fixture-long-v1')).json();
+ const state=await (await fetch(url+'/api/bridge/paper/fixture-long-v2')).json();
  A.equal(state.checkpoint,real);A.equal(state.state.log[0].status,'planned');
 });
 scenario('rejected card: reload, dirty form, concurrent corrections, one stored decision',async({tab,db,sent,url})=>{

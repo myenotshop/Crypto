@@ -67,6 +67,20 @@ function attemptText({summary:s,attempts}){
  }
  return lines.join('\n');
 }
+// V2 synthetic closes in 1/100000 units. Only the prefix available at this step is emitted.
+function fixtureSeries(side,n,T){
+ const bars=Array.from({length:95},(_,i)=>{
+   const j=n-94+i,at=T-(94-i)*60000;
+   const ramp=Math.max(0,15+j);
+   const ticks=side===0?10000000:j<=0?
+     (side===1?9810000+14000*ramp:8710-12*ramp):
+     (side===1?[10028000,10037000,10114000,10155000,10193000]:[8523,8516,8597,8586,8575])[j-1];
+   if(!Number.isSafeInteger(ticks)||ticks<=0)throw Error('missing synthetic close');
+   // Only close and quote turnover are modelled. No invented OHLC or base volume.
+   return [at-60000,null,null,null,(ticks/100000).toFixed(side===-1?5:2),null,at-1,'30000'];
+ });
+ return {bars,data:Radar.series(bars,T)};
+}
 // Each next scan is computed only from
 // the committed response of the previous scan and the current synthetic bars.
 function paperFrame(snapshot,side){
@@ -76,7 +90,11 @@ function paperFrame(snapshot,side){
  const n=state.last===0?0:state.last===start?2:state.last===start+2*M?(paired?3:5):state.last===start+3*M?5:null;
  if(n===null)return null;
  const T=start+n*M,now=T+2000;
- const series=(direction,tail)=>{
+ const label=side===1?'fixture-long-':'fixture-short-';
+ const v2=journal===label+'v2';
+ if(![1,-1].includes(side)||!v2&&journal!==label+'v1')throw Error('wrong fixture');
+ // Existing packets must be resumed with the exact v1 generator.
+ const legacySeries=(direction,tail)=>{
    const bars=Array.from({length:95},(_,i)=>{
      const at=T-(94-i)*M,j=n-94+i;
      const value=j<=0?(100+direction*.14*Math.max(0,15+j)).toFixed(2):(tail[j]||'100');
@@ -84,10 +102,13 @@ function paperFrame(snapshot,side){
    });
    return {bars,data:Radar.series(bars,T)};
  };
- const market=series(side,side===1?{2:'100.37',3:'101.14',5:'101.93'}:{2:'0.08516',3:'0.08597',5:'0.08575'});
- const res=[['SOLUSDT',series(0,{}).data],['STRKUSDT',market.data]];
+ const market=v2?fixtureSeries(side,n,T):legacySeries(side,side===1?{2:'100.37',3:'101.14',5:'101.93'}:{2:'0.08516',3:'0.08597',5:'0.08575'});
+ const res=[['SOLUSDT',(v2?fixtureSeries(0,n,T):legacySeries(0,{})).data],['STRKUSDT',market.data]];
  // The final scan has no eligible quote for a new plan, so Paper records a skip.
- const books=new Map(n===5?[]:res.map(([s])=>[s,{bidPrice:99.99,askPrice:100.01,time:now-2}]));
+ const books=new Map(n===5?[]:res.map(([s,a])=>{
+   const mid=v2?Math.round(a.c.at(-1)*100000):10000000,half=mid<100000?1:1000;
+   return [s,{bidPrice:(mid-half)/100000,askPrice:(mid+half)/100000,time:now-2}];
+ }));
  const next=Paper.step(state,{T,now,res,books});
  const rows=next.log.slice(state.log.length-(active?1:0));
  const closes=[];
@@ -99,18 +120,20 @@ function paperFrame(snapshot,side){
    }
  }
  return {journal,previous:state.last,last:T,recorded_at:now+1,plan_sha256:active,rows,closes,
+         ...(v2?{window:res.map(([symbol,a])=>({symbol,T:a.T,c:a.c,v:a.v,quote:books.get(symbol)??null}))}:{}),
          ...(n===0?{comparison:'wait_one_m1_v1'}:{})};
 }
 
 function setupPaper(get){
- const output=get('fixturePaperReport'),buttons=['fixtureLong','fixtureShort','readLong','readShort'].map(get);
+ const output=get('fixturePaperReport'),buttons=['fixtureLong','fixtureShort','readLong','readShort',
+   'legacyLong','legacyShort','resumeLong','resumeShort'].map(get);
  let busy=false;
- async function show(side,advance){
+ async function show(side,advance,version=2){
    if(busy)return;
    busy=true;for(const b of buttons)b.disabled=true;
    output.textContent='Сверяю сохранённый план…';
    try{
-     const journal=side===1?'fixture-long-v1':'fixture-short-v1';
+     const journal=(side===1?'fixture-long-v':'fixture-short-v')+version;
      const key='enot.fixture.checkpoint.'+journal;
      const call=async(path,opts={})=>{
        const seen=localStorage.getItem(key);
@@ -132,7 +155,7 @@ function setupPaper(get){
        return x;
      };
      let stored=await call('/'+journal);
-     const packet=advance&&paperFrame(stored,side);
+     const packet=advance&&(version===2||stored.active)&&paperFrame(stored,side);
      if(packet)stored=await call('',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(packet)});
      if(!stored.state.log.length){
        output.textContent=(side===1?'Лонг':'Шорт')+' · сохранённых шагов нет.';
@@ -140,7 +163,8 @@ function setupPaper(get){
      }
      const x=stored.state.log[0],proof=stored.report.items.find(i=>i.verdict==='confirmed');
      const title=x.symbol+' · '+(x.side===1?'лонг':'шорт')+' · вход +2 мин · выход +5 мин';
-     const lines=[title];
+     const lines=[title,version===1?'Архив v1 · целостность ряда неизвестна. В шорте менялся масштаб цены.':
+       'Синтетика v2 · закрытия, обороты и котировки сверены с образцом.'];
      if(stored.legacy_frames)lines.push('До начала контроля сохранено срезов — '+stored.legacy_frames+
        '. Их исходная целостность неизвестна.');
      const pair=stored.comparisons.find(c=>c.ref===(proof?.ref??stored.active));
@@ -179,6 +203,8 @@ function setupPaper(get){
  }
  buttons[0].onclick=()=>show(1,true);buttons[1].onclick=()=>show(-1,true);
  buttons[2].onclick=()=>show(1,false);buttons[3].onclick=()=>show(-1,false);
+ buttons[4].onclick=()=>show(1,false,1);buttons[5].onclick=()=>show(-1,false,1);
+ buttons[6].onclick=()=>show(1,true,1);buttons[7].onclick=()=>show(-1,true,1);
 }
 
 if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=>{
@@ -192,7 +218,11 @@ if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=
  panel.innerHTML+='<h3>Журнал попыток · синтетика</h3><button type="button" id="testAttemptsLoad">Обновить снимок</button><pre aria-live="polite" id="testAttempts" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:24rem;overflow:auto">Снимок ещё не запрошен</pre>';
  panel.innerHTML+='<h3>Бумажная проверка M1 · синтетика</h3><p>План, виртуальный вход и итог сохраняются отдельно от ручных карточек. Реальных сделок нет.</p>'+
    '<p><button type="button" id="readLong">Открыть сохранённый лонг</button> <button type="button" id="readShort">Открыть сохранённый шорт</button></p>'+
-   '<button type="button" id="fixtureLong">Лонг · следующий шаг</button> <button type="button" id="fixtureShort">Шорт · следующий шаг</button><pre style="white-space:pre-wrap" aria-live="polite" id="fixturePaperReport"></pre>';
+   '<button type="button" id="fixtureLong">Лонг · следующий шаг</button> <button type="button" id="fixtureShort">Шорт · следующий шаг</button>'+
+   '<details><summary>Архив v1 · старый масштаб цен</summary><p>Только чтение и завершение ранее начатых примеров.</p>'+
+   '<button type="button" id="legacyLong">Открыть лонг v1</button> <button type="button" id="legacyShort">Открыть шорт v1</button> '+
+   '<button type="button" id="resumeLong">Продолжить лонг v1</button> <button type="button" id="resumeShort">Продолжить шорт v1</button></details>'+
+   '<pre style="white-space:pre-wrap" aria-live="polite" id="fixturePaperReport"></pre>';
  root.prepend(panel);
  const get=id=>document.getElementById(id),form=get('testCard'),save=get('testSave'),fresh=get('testFresh'),correct=get('testCorrect');
  setupPaper(get);

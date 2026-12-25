@@ -3,9 +3,59 @@ import hashlib
 import json
 from fractions import Fraction
 from mono_gate import canonical
-from paper_m1_result import ID, M, check_close, check_plan, money, ms, need, reconcile
+from paper_m1_result import ID, M, check_close, check_plan, money, ms, need, num, reconcile
 
 WAIT = "wait_one_m1_v1"
+WINDOW_JOURNALS = {"fixture-long-v2": 1, "fixture-short-v2": -1}
+
+
+def check_fixture_window(packet, side, index):
+    """Independent reference for these two fixed examples only, never a market-data filter."""
+    offsets = (0, 2, 3, 5)
+    need(index < len(offsets), "fixture_finished")
+    n = offsets[index]
+    t = 1800000000000 + n*M
+    need(packet["last"] == t and packet["recorded_at"] == t+2001, "fixture_time")
+    # -94..-15 flat, -14..0 ramp, +1..+5 explicit. Both legs in a single unit.
+    start, step, tail = ((9810000, 14000, [10028000,10037000,10114000,10155000,10193000])
+                         if side == 1 else (8710, -12, [8523,8516,8597,8586,8575]))
+    tape = [start]*80 + [start+i*step for i in range(1,16)] + tail
+    window = packet["window"]
+    need(type(window) is list and len(window) == 2, "fixture_window")
+    market_half = 1000 if side == 1 else 1
+    for row, symbol, ticks, half in zip(window, ("SOLUSDT","STRKUSDT"),
+            ([10000000]*95,tape[n:n+95]), (1000,market_half)):
+        need(type(row) is dict and set(row)=={"symbol","T","c","v","quote"}
+             and row["symbol"] == symbol and row["T"] == t, "fixture_series")
+        need(row["c"] == [v/100000 for v in ticks] and row["v"] == [30000]*95, "fixture_values")
+        expected = None if n==5 else dict(bidPrice=(ticks[-1]-half)/100000,
+                                          askPrice=(ticks[-1]+half)/100000,time=t+1998)
+        need(row["quote"] == expected, "fixture_quote")
+    expected_marks = [] if not n else ([5,3] if n==5 else [n])
+    need(len(packet["closes"]) == len(expected_marks), "fixture_marks")
+    for mark, minute in zip(packet["closes"],expected_marks):
+        symbol, boundary = check_close(mark)
+        need(symbol=="STRKUSDT" and boundary==1800000000000+minute*M and
+             Fraction(mark["close"])==Fraction(tape[94+minute],100000) and
+             mark["received_at"]==t+2000, "fixture_mark")
+    first = packet["rows"][0]
+    need(first.get("symbol")=="STRKUSDT" and first.get("side")==side and
+         first.get("status")==("planned","entered","entered","closed")[index], "fixture_step")
+    if not n:
+        need(packet.get("comparison")==WAIT and first.get("checked")==2 and
+             type(first.get("eligible")) is int and first["eligible"]==1 and first.get("q15")==450000 and
+             first.get("now")==t+2000, "fixture_plan")
+        c=window[1]["c"][-16:]
+        span=lambda a:100*(max(a)/min(a)-1)
+        moves=[abs(100*(b/a-1)) for a,b in zip(c,c[1:])]
+        score=min(span(c),4)+min(span(c[-6:]),2)+min(sum(moves)-max(moves),3)*.5
+        for key,value in dict(band=span(c),drift=100*(c[-1]/c[0]-1),score=score,
+                              spread=200*market_half/tape[94]).items():
+            need(num(first.get(key)) and abs(first[key]-value)<1e-9,"fixture_metric")
+    if n==5:
+        need(packet["rows"][-1].get("historical") is False and
+             type(packet["rows"][-1].get("eligible")) is int and packet["rows"][-1]==dict(T=t,now=t+2000,historical=False,checked=2,
+                                      eligible=0,status="skip"),"fixture_final_choice")
 
 
 def compare(item, evidence):
@@ -74,10 +124,12 @@ def replay(journal, frames):
     last = recorded = 0
     active = None
     comparisons = {}
-    for packet in frames:
-        need(isinstance(packet, dict) and set(packet)-{"comparison"} == {
-            "journal","previous","last","recorded_at","plan_sha256","rows","closes"
-        }, "packet_fields")
+    side = WINDOW_JOURNALS.get(journal)
+    fields = {"journal","previous","last","recorded_at","plan_sha256","rows","closes"}
+    if side:
+        fields.add("window")
+    for index, packet in enumerate(frames):
+        need(isinstance(packet, dict) and set(packet)-{"comparison"} == fields, "packet_fields")
         t, at = packet["last"], packet["recorded_at"]
         need(packet["journal"] == journal and type(packet["previous"]) is int and
              packet["previous"] == last, "stale_snapshot")
@@ -91,6 +143,8 @@ def replay(journal, frames):
             need(packet["comparison"] == WAIT and rows[-1]["status"] == "planned"
                  and rows[-1]["T"] == t, "comparison_requires_new_plan")
         need(isinstance(marks,list) and len(marks) <= 2, "frame_closes")
+        if side:
+            check_fixture_window(packet,side,index)
         if active is not None:
             row = rows[0]
             source = plans[-1]["row"]
