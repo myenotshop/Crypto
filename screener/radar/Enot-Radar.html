@@ -39,6 +39,10 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 #paperTotals{font-weight:600;margin:7px 0}#paper details{margin-bottom:0}
 .attempt{display:flex;gap:6px 18px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--border);margin-top:9px}
 .attempt div{flex:1;min-width:210px}.attempt small{display:block}
+#focusBox{border:1px solid var(--border);padding:14px;margin:12px 0;border-radius:12px;background:var(--panel)}
+#focusPlot{width:100%;height:116px;margin-top:10px}
+#focusLog{white-space:pre-line;overflow-wrap:anywhere}
+[data-focus]{padding:3px 6px;margin-left:6px;font-size:12px;color:var(--blue)}
 </style></head><body><main>
 <header><button hidden id="back">← Штаб</button><div><strong>ЕНОТ</strong> &nbsp; / &nbsp; Binance Futures <small> · USDT · бессрочные</small></div><button id="run">Запустить радар</button></header>
 <div class="line"><h1>Радар объёма</h1><div id="clock">Киев · ожидание запуска</div></div>
@@ -53,6 +57,12 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <div id="msg" role="status">Нажми «Запустить радар». Данные запрашиваются напрямую у Binance без ключей.</div>
 <div class="blue" id="speed">Первый проход загружает историю. Затем ждём закрытые минуты из потока Binance.</div>
 <div class="sub" id="note"></div>
+<article id="focusBox" hidden>
+<div class="line"><strong>АКТИВНАЯ ПАРА · М1</strong><div><button id="focusExport" disabled>События JSON</button> <button id="focusStop" disabled>Отключить пару</button></div></div>
+<div id="focusText"></div><canvas hidden width="900" height="120" id="focusPlot" aria-label="50 закрытий М1 и обновляемая цена"></canvas>
+<div class="sub" id="focusSpeed"></div><div id="focusLog"></div>
+<small>Пересечения SMA9 и SMA50 · Киев. Оценка кадра по двум вызовам браузера. Последние 500 событий вкладки. Только наблюдение.</small>
+</article>
 <article id="paper">
 <div class="line"><strong>ВИРТУАЛЬНЫЕ СДЕЛКИ · М1</strong><button id="paperFile">Скачать журнал JSON</button></div>
 <div id="paperTotals"></div>
@@ -396,6 +406,191 @@ const MinuteFeed=(()=>{
  return {make,append};
 })();
 
+'use strict';
+// One selected pair. Nothing in this module writes to the trading or paper ledger.
+const FocusM1=(()=>{
+ const M=60000;
+ const validPrice=p=>Number.isFinite(p)&&p>0;
+ function side(c){
+   const mean=n=>c.slice(-n).reduce((a,b)=>a+b,0)/n;
+   const fast=mean(9),slow=mean(50),diff=fast-slow;
+   return Math.abs(diff)<=Number.EPSILON*64*Math.max(fast,slow)?0:Math.sign(diff);
+ }
+ function quantile(a,p){
+   if(!a.length)return null;
+   return a.slice().sort((x,y)=>x-y)[Math.ceil(p*a.length)-1];
+ }
+ function model(symbol,base){
+   if(!base||!Number.isSafeInteger(base.T)||base.T%M||!Array.isArray(base.c)||
+      base.c.length<50||!base.c.every(validPrice))throw Error('Неполный ряд М1');
+   let values=base.c.slice(-50),bar=base.T,prev=side(values),pending=0,lastE=-1,last=null;
+   let uncertain=false,ended=false,observed=false;
+   function gap(){
+     if(ended)return [];
+     ended=true;
+     return [{status:'unknown',dir:pending,bar}];
+   }
+   function ingest(d,now){
+     const k=d?.k;
+     if(ended||d?.e!=='kline'||d.s!==symbol||k?.s!==symbol||k.i!=='1m')return null;
+     if(!Number.isSafeInteger(k.t)||k.t%M||k.T!==k.t+M-1||typeof k.x!=='boolean'||
+        !Number.isSafeInteger(d.E)||d.E<k.t||!Number.isFinite(now)||d.E>now+2000||
+        !/^\d+(\.\d+)?$/.test(k.c)||!validPrice(+k.c))return {events:gap(),bad:true};
+     if(k.t<bar){
+       if(k.x&&k.t===bar-M&&+k.c!==values.at(-1))return {events:gap(),bad:true};
+       return null;
+     }
+     if(k.t!==bar||now-d.E>10000||d.E-k.t> M+10000||
+        (k.x&&d.E<k.T))return {events:gap(),bad:true};
+     const v=+k.c,events=[];
+     if(lastE===d.E&&last===v&&!k.x)return null;
+     if(d.E<lastE||(last!==null&&d.E===lastE&&last!==v&&!k.x))return {events:gap(),bad:true};
+     if((lastE<0?d.E-bar:d.E-lastE)>10000&&!uncertain){
+       uncertain=true;
+       events.push({status:'partial',bar,dir:pending});
+     }
+     observed=true;lastE=d.E;last=v;
+     const next=values.slice(1).concat(v),dir=side(next);
+     const candidate=dir&&dir!==prev?dir:0;
+     if(pending&&candidate!==pending){
+       events.push({status:uncertain?'unknown':'cancelled',dir:pending,bar});
+       pending=0;
+     }
+     if(candidate){
+       if(k.x)events.push({status:pending?'confirmed':'closeOnly',dir:candidate,bar});
+       else if(!pending){pending=candidate;events.push({status:'early',dir:pending,bar})}
+     }
+     const result={events,points:values.concat(v),bar,price:v,closed:k.x,uncertain};
+     if(k.x){
+       values=next;bar+=M;prev=dir;pending=0;last=null;uncertain=false;observed=false;
+     }
+     return result;
+   }
+   return {ingest,gap,get pending(){return pending},get bar(){return bar},get seen(){return observed}};
+ }
+ // Measure only an actual rendered revision. Hidden, superseded and stopped frames are excluded.
+ function meter(raf,clock,visible,done){
+   const samples=[];
+   let revision=0,discarded=0;
+   function submit(tick,render){
+     const id=++revision;
+     const skip=()=>{tick.frame=null;discarded++};
+     raf(()=>{
+       if(revision!==id||!visible())return skip();
+       render();tick.domMs=clock()-tick.received;
+       raf(()=>{
+         if(revision!==id||!visible())return skip();
+         const t=clock();
+         tick.frame=t;tick.frameMs=t-tick.received;
+         samples.push(tick.frameMs);if(samples.length>500)samples.shift();
+         done({n:samples.length,p95:quantile(samples,.95),p99:quantile(samples,.99),discarded});
+       });
+     });
+   }
+   return {submit,cancel(){revision++},samples};
+ }
+ return {model,meter,quantile,side};
+})();
+if(typeof module!=='undefined')module.exports=FocusM1;
+
+// A separate public socket, selected explicitly from an already checked row.
+function installFocus(){
+ const label={early:'Предварительно',confirmed:'Подтверждено закрытием',cancelled:'Отменено',
+   closeOnly:'Пересечение на закрытии',partial:'Неполная минута',unknown:'Разрыв · исход неизвестен'};
+ let current=null;
+ const history=[];
+ function record(symbol,event,tick){
+   history.push({symbol,interval:'1m',...event,tick});
+   if(history.length>500)history.shift();
+   $('focusExport').disabled=false;
+ }
+ function list(){
+   set('focusLog',history.slice(-5).reverse().map(x=>time(x.bar)+'  '+x.symbol+'  '+label[x.status]+
+     (x.dir>0?' ↑':x.dir<0?' ↓':'')).join('\n'));
+ }
+ function stopFocus(reason='Поток остановлен'){
+   const a=current;if(!a)return;
+   current=null;a.meter.cancel();clearTimeout(a.timeout);
+   if(a.ws){
+     a.ws.onmessage=a.ws.onerror=a.ws.onclose=a.ws.onopen=null;
+     try{a.ws.close()}catch{}
+   }
+   if(a.model.seen||a.model.pending||a.failed){
+     for(const event of a.model.gap())record(a.symbol,event,{exchange:null,local:Date.now(),reason});
+   }
+   $('focusStop').disabled=true;
+   $('focusPlot').hidden=true;
+   set('focusText',a.symbol+' · '+reason);list();
+ }
+ function drawLine(values){
+   const canvas=$('focusPlot'),ctx=canvas.getContext('2d');
+   const low=Math.min(...values),high=Math.max(...values),span=high-low;
+   const y=x=>span?108-96*((x-low)/span):60;
+   ctx.clearRect(0,0,900,120);
+   ctx.beginPath();ctx.strokeStyle='#62e1bc';ctx.lineWidth=2.5;
+   values.forEach((v,i)=>i?ctx.lineTo(i*17.8+5,y(v)):ctx.moveTo(5,y(v)));ctx.stroke();
+   ctx.beginPath();ctx.arc(895,y(values.at(-1)),4,0,2*Math.PI);ctx.fillStyle='#ffc36c';ctx.fill();
+   canvas.hidden=false;
+ }
+ function select(symbol){
+   if(!valid(symbol))return;
+   stopFocus('Пара сменена');
+   const base=snap?.res.find(([s])=>s===symbol)?.[1];
+   $('focusBox').hidden=false;
+   $('focusBox').scrollIntoView?.({block:'nearest'});
+   set('focusSpeed','Для оценки задержки нужны новые кадры.');
+   const exchangeNow=()=>snap.now+(Date.now()-snap.local);
+   if(!running||document.hidden||!base||base.T!==snap.T||Math.floor(exchangeNow()/60000)*60000!==base.T)
+     return set('focusText',symbol+' · дождись свежего ряда М1 и выбери пару снова.');
+   const a=current={symbol,model:FocusM1.model(symbol,base)};
+   set('focusText',symbol+' · жду обновление М1');
+   $('focusStop').disabled=false;
+   const die=()=>{if(current===a){a.failed=true;stopFocus('Нет свежих данных · выбери пару заново')}};
+   const arm=()=>{clearTimeout(a.timeout);a.timeout=setTimeout(die,12000)};
+   a.meter=FocusM1.meter(fn=>requestAnimationFrame(fn),()=>performance.now(),
+     ()=>current===a&&!document.hidden,stats=>{
+       set('focusSpeed','Приём → кадр, мс · p95 '+fmt(stats.p95,1)+' · p99 '+fmt(stats.p99,1)+
+        ' · кадров '+stats.n+' · пропущено '+stats.discarded+(stats.n<100?' · мало данных':''));
+     });
+   arm();
+   try{
+     const ws=a.ws=new WebSocket('wss://fstream.binance.com/market/ws');
+     ws.onerror=ws.onclose=die;
+     ws.onopen=()=>{
+       if(current!==a)return;
+       try{ws.send(JSON.stringify({method:'SUBSCRIBE',params:[symbol.toLowerCase()+'@kline_1m'],id:1}))}catch{die()}
+     };
+     ws.onmessage=e=>{
+       if(current!==a)return;
+       const tick={received:performance.now(),local:Date.now(),origin:performance.timeOrigin};
+       let d;try{d=JSON.parse(e.data)}catch{return die()}
+       if(!d||d.code!==undefined)return die();
+       const update=a.model.ingest(d,exchangeNow());
+       if(!update)return;
+       tick.exchange=d.E;tick.price=update.price;
+       for(const event of update.events)record(symbol,event,tick);
+       if(update.bad)return die();
+       arm();
+       const pending=a.model.pending;
+       a.meter.submit(tick,()=>{
+         drawLine(update.points);
+         const state=update.closed?'закрыта':pending?'предварительно '+(pending>0?'↑':'↓'):'формируется';
+         set('focusText',symbol+' · '+time(update.bar)+' · '+price(update.price)+' · '+state+
+          (update.uncertain?' · неполная минута':''));
+         list();
+       });
+     };
+   }catch{die()}
+ }
+ $('focusStop').onclick=()=>stopFocus();
+ $('focusExport').onclick=()=>{
+   const url=URL.createObjectURL(new Blob([JSON.stringify({v:1,events:history})],{type:'application/json'}));
+   const link=document.createElement('a');link.href=url;link.download='enot-m1-events.json';link.click();
+   setTimeout(()=>URL.revokeObjectURL(url),5000);
+ };
+ return {select,stop:stopFocus};
+}
+
 </script><script>
 'use strict';
 const panel=typeof enotHost==='undefined'?null:enotHost;
@@ -464,7 +659,9 @@ $('edit').onsubmit=e=>{
  $('add').value='';persist();
  if(rejected)set('watchmsg','Пропущено '+rejected+' · проверь тикеры. BTC служит ориентиром.');
 };
+const focusM1=typeof installFocus==='function'?installFocus():null;
 function togglePin(e){
+ if(e.target.dataset.focus)return focusM1?.select(e.target.dataset.focus);
  const k=e.target.dataset.pin;
  if(!valid(k))return;
  if(pins.has(k))pins.delete(k);else pins.add(k);
@@ -525,7 +722,7 @@ function draw(capture=false){
    const extra=x.quiet?'BTC тихий':x.thin?'редкие тики':x.lag!=null&&Math.abs(x.lag)>=.45?'есть лаг':x.weak?'слабая связь':'';
    const ratio=(v,r)=>'<td>'+(r===null?'—':fmt(r,1)+'×')+'<small>'+turnover(v)+'</small></td>';
    const cc=(r,limit)=>'<td class="'+(r===null?'fade':Math.abs(r)<limit?'yes':'no')+'">'+fmt(r)+'</td>';
-   return '<tr><td><button class="icon" aria-label="Избранное '+x.symbol+'" data-pin="'+x.symbol+'">'+(pins.has(x.symbol)?'★':'☆')+'</button><a target="_blank" rel="noopener noreferrer" href="https://digash.live/app/coins-view/BINANCE_FUTURES/'+encodeURIComponent(x.symbol)+'">'+x.symbol.slice(0,-4)+' ↗</a></td>'+
+   return '<tr><td><button class="icon" aria-label="Избранное '+x.symbol+'" data-pin="'+x.symbol+'">'+(pins.has(x.symbol)?'★':'☆')+'</button><a target="_blank" rel="noopener noreferrer" href="https://digash.live/app/coins-view/BINANCE_FUTURES/'+encodeURIComponent(x.symbol)+'">'+x.symbol.slice(0,-4)+' ↗</a><button data-focus="'+x.symbol+'" aria-label="Поток М1 '+x.symbol+'">М1</button></td>'+
     '<td>'+fmt(x.band)+'% / '+fmt(x.recent)+'%<small>'+(x.moving?movement:'вне отбора')+'</small></td>'+
     '<td class="'+x.phase+'">'+waveLabel(x)+'<small>'+extra+'</small></td>'+ratio(x.q,x.r1)+ratio(x.q5,x.r5)+
     '<td>'+bars(x.history)+'</td><td class="'+(x.delta>0?'yes':x.delta<0?'no':'fade')+'">'+(x.delta>0?'+':'')+fmt(x.delta)+'%</td>'+
@@ -656,6 +853,7 @@ async function scan(signal){
  return Math.max(1000,T+R.MIN+1650-now());
 }
 function stop(reason){
+ focusM1?.stop();
  running=false;clearTimeout(timer);ctrl?.abort();feed.close();set('run','Запустить радар');$('run').classList.remove('stop');
  set('msg',reason);age();
 }
