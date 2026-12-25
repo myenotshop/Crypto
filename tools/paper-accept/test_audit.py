@@ -487,6 +487,19 @@ class Synthetic(Base):
             self.assertEqual((r["ok"], r["withheld"], r["counts"]["trades"]), (True, [name], 0))
             self.withheld(r)
 
+    def test_previous_wal_doubt_withholds_current_aggregate(self):
+        current = self.killed(True, wal=True)
+        raw = Path(f"{current}-wal").read_bytes()
+        for name, wal in (("WAL_ABSENT", None), ("WAL_TORN", raw[:-100])):
+            with self.subTest(name=name):
+                prior = self.path()
+                shutil.copyfile(current, prior)
+                if wal:
+                    Path(f"{prior}-wal").write_bytes(wal)
+                result = A.audit(current, previous=prior)
+                self.assertIn("PREVIOUS_" + name, result["withheld"])
+                self.withheld(result)
+
     def cli(self, *a):
         p = subprocess.run([sys.executable, "-I", str(Path(A.__file__).resolve()), *map(str, a)],
                            capture_output=True, text=True)
