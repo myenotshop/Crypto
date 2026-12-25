@@ -89,13 +89,21 @@ const FocusM1=(()=>{
 if(typeof module!=='undefined')module.exports=FocusM1;
 
 // A separate public socket, selected explicitly from an already checked row.
-function installFocus(){
+function installFocus(mode='shadow'){
+ if(!['fixture','shadow','replay'].includes(mode))throw Error('Недопустимый режим');
+ const source='binance-usdm-focus-m1';
+ // Allocate on first selection. A reload or cloned tab must start a fresh identity.
+ let tab=null,stream=0,sequence=0;
+ function session(){
+   if(!tab)tab=crypto.randomUUID();
+   return {source,mode,tab,stream:++stream};
+ }
  const label={early:'Предварительно',confirmed:'Подтверждено закрытием',cancelled:'Отменено',
    closeOnly:'Пересечение на закрытии',partial:'Неполная минута',unknown:'Разрыв · исход неизвестен'};
  let current=null;
  const history=[];
- function record(symbol,event,tick){
-   history.push({symbol,interval:'1m',...event,tick});
+ function record(a,event,tick){
+   history.push({...a.identity,seq:++sequence,symbol:a.symbol,interval:'1m',...event,tick});
    if(history.length>500)history.shift();
    $('focusExport').disabled=false;
  }
@@ -111,7 +119,7 @@ function installFocus(){
      try{a.ws.close()}catch{}
    }
    if(a.model.seen||a.model.pending||a.failed){
-     for(const event of a.model.gap())record(a.symbol,event,{exchange:null,local:Date.now(),reason});
+     for(const event of a.model.gap())record(a,event,{exchange:null,local:Date.now(),received:performance.now(),origin:performance.timeOrigin,reason});
    }
    $('focusStop').disabled=true;
    $('focusPlot').hidden=true;
@@ -137,7 +145,9 @@ function installFocus(){
    const exchangeNow=()=>snap.now+(Date.now()-snap.local);
    if(!running||document.hidden||!base||base.T!==snap.T||Math.floor(exchangeNow()/60000)*60000!==base.T)
      return set('focusText',symbol+' · дождись свежего ряда М1 и выбери пару снова.');
-   const a=current={symbol,model:FocusM1.model(symbol,base)};
+   let identity;
+   try{identity=session()}catch{return set('focusText','Нет идентификатора вкладки. Выбери защищённый локальный контекст.')}
+   const a=current={symbol,identity,model:FocusM1.model(symbol,base)};
    set('focusText',symbol+' · жду обновление М1');
    $('focusStop').disabled=false;
    const die=()=>{if(current===a){a.failed=true;stopFocus('Нет свежих данных · выбери пару заново')}};
@@ -163,7 +173,7 @@ function installFocus(){
        const update=a.model.ingest(d,exchangeNow());
        if(!update)return;
        tick.exchange=d.E;tick.price=update.price;
-       for(const event of update.events)record(symbol,event,tick);
+       for(const event of update.events)record(a,event,tick);
        if(update.bad)return die();
        arm();
        const pending=a.model.pending;
@@ -179,9 +189,9 @@ function installFocus(){
  }
  $('focusStop').onclick=()=>stopFocus();
  $('focusExport').onclick=()=>{
-   const url=URL.createObjectURL(new Blob([JSON.stringify({v:1,events:history})],{type:'application/json'}));
+   const url=URL.createObjectURL(new Blob([JSON.stringify({v:2,source,mode,tab,through:sequence,events:history})],{type:'application/json'}));
    const link=document.createElement('a');link.href=url;link.download='enot-m1-events.json';link.click();
    setTimeout(()=>URL.revokeObjectURL(url),5000);
  };
- return {select,stop:stopFocus};
+ return {select,stop:stopFocus,binding:()=>current?{...current.identity,symbol:current.symbol,through:sequence}:null};
 }
