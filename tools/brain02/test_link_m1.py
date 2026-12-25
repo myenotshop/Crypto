@@ -55,7 +55,11 @@ class Link(unittest.TestCase):
     def test_late_received_old_exchange_and_same_millisecond(self):
         a,b=event(ms=60101),event(ms=60100)
         a['tick']['exchange']=b['tick']['exchange']=T+100
-        self.assertEqual(self.link(a,b),self.link())
+        r=self.link(a,b)
+        self.assertEqual(r["timeline"],[])
+        self.assertTrue(r["order_uncertain"])
+        self.assertEqual(r["coverage"],"partial")
+        self.assertEqual(self.link(a),self.link())
 
     def test_frames_after_cutoff_are_unknown(self):
         for how in (None, 60100, 60300):
