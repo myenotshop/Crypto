@@ -35,7 +35,7 @@ function progress(p){
  $("progress").textContent="Решение записано для "+p.decided+" из "+p.total+" карточек"+
    (names?" · Без решения: "+p.pending.length+" (последние: "+names+"). Текст до отправки не сохраняется.":"");
 }
-let begins=new Map();
+let begins=new Map(),decisionKeys=new Map();
 f.addEventListener("input",()=>{
  if(!snap||!sym||begins.has(sym)||done[sym])return;
  const s=sym,id=snap.id,cache=begins;
@@ -47,13 +47,16 @@ f.addEventListener("input",()=>{
    if(snap.id===id)say("Не удалось отметить начало. "+e.message,1);
  }));
 });
-async function fresh(){try{snap=await api("/api/new",{});t0=performance.now();done={};begins=new Map();progress(snap.progress);clean();sym=snap.candidates[0].symbol;$("list").replaceChildren();draw();say("Выбери монету и запиши решение до открытия продолжения.")}catch(e){say(e.message,1)}}
+async function fresh(){try{snap=await api("/api/new",{});t0=performance.now();done={};begins=new Map();decisionKeys.clear();progress(snap.progress);clean();sym=snap.candidates[0].symbol;$("list").replaceChildren();draw();say("Выбери монету и запиши решение до открытия продолжения.")}catch(e){say(e.message,1)}}
 f.onsubmit=async e=>{e.preventDefault();const v=n=>f.elements[n].value,a=e.submitter?e.submitter.value:"idea",s=sym;
  const id=snap.id;
  try{const body={snapshot:id,symbol:s,action:a,style:v("style"),side:v("side"),trigger:[v("trigger"),v("triggerN")],cancel:[v("cancel"),v("cancelN")],target:[v("target"),v("targetN")],minutes:v("minutes"),reason:v("reason"),needs:f.elements.oi.checked?["oi"]:[]};
- await begins.get(s);
+ // Never wait for the separate begin request before sending a decision.
+ const raw=JSON.stringify(body),prior=decisionKeys.get(s);
+ const key=prior?.raw===raw?prior.key:crypto.randomUUID();
+ decisionKeys.set(s,{raw,key});body.key=key;
  const r=await api("/api/card",body);
- if(snap.id!==id)return;
+ if(snap.id!==id||decisionKeys.get(s)?.key!==key)return;
  progress(r.progress);
  done[s]="записано: "+{idea:"идея",pass:"пропуск",unknown:"не знаю"}[a]+(r.card.usable_now?"":" · к сравнению не годится");draw();say(r.text)}catch(x){say("Не записано. "+x.message,1)}};
 $("new").onclick=fresh;$("reveal").onclick=async()=>{try{const r=await api("/api/reveal",{snapshot:snap.id});say("Продолжение открыто. Новые карточки по этому срезу будут помечены.\n"+Object.entries(r.future).map(([k,v])=>k+": "+(v.join(" → ")||"цены нет")).join("\n"))}catch(e){say(e.message,1)}};
