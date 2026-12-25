@@ -32,7 +32,7 @@ function result(s,i){
  return {hit:Math.max(up,down)>=1.5,up,down};
 }
 const trials=[];
-for(let i=120;i<=420;i+=60){
+for(let i=119;i<=419;i+=60){
  const universe=at(i), moved=universe.filter(x=>x.moving).sort(by('score')), pick=moved.slice(0,5), n=pick.length;
  const outcomes=new Map(universe.map(x=>[x.symbol,result(x.symbol,i)]));
  const count=all=>all.filter(x=>outcomes.get(x.symbol).hit).length;
