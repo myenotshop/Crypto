@@ -1,8 +1,24 @@
 """HQ-LINK-05 local fixture only. No orders, external connections, or live data."""
-import argparse,json,threading
+import argparse,json,threading,re
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
-from mono_gate import Ledger,need
+from mono_gate import Ledger,need,canonical
+
+def validate_card(fields):
+    # Legacy fixture requests are retained; the new form opts into a versioned contract.
+    if "schema" not in fields:return
+    need(type(fields["schema"]) is int and fields["schema"]==1,"Неизвестная схема карточки")
+    need(set(fields)=={"schema","action","style","reason","needs","plan"},"Поля карточки")
+    need(fields["action"] in ("idea","pass","unknown") and fields["style"] in ("scalp","intraday"),"Действие или стиль")
+    def bounded(x,n,required=False):
+        return isinstance(x,str) and len(x)<=n and (not required or bool(x.strip()))
+    need(bounded(fields["reason"],1000,True) and bounded(fields["needs"],1000),"Причина или вопрос")
+    plan=fields["plan"]
+    if fields["action"]!="idea":need(plan is None,"Для пропуска нет плана");return
+    need(isinstance(plan,dict) and set(plan)=={"side","trigger","cancel","target","minutes"},"Нет полного плана")
+    need(plan["side"] in ("long","short"),"Сторона плана")
+    need(all(bounded(plan[k],500,True) for k in ("trigger","cancel","target")),"Условия плана")
+    need(isinstance(plan["minutes"],str) and re.fullmatch(r"[0-9]{1,4}",plan["minutes"]) and 1<=int(plan["minutes"])<=1440,"Срок плана")
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args):pass
@@ -28,14 +44,22 @@ class Handler(BaseHTTPRequestHandler):
             needle="?installFocus():null"
             need(html.count(needle)==1,"Неизвестная сборка")
             html=html.replace(needle,"?installFocus('fixture',observer):null")
+            # Remove external anchor href in the source template (including future dynamic rows).
+            html=html.replace('href="https://digash.live/app/coins-view/BINANCE_FUTURES/', 'data-fixture-ticker="')
             html=html.replace("<script>",'<script src="/bridge_client.cjs"></script><script src="/transport.cjs"></script><script src="/outbox.cjs"></script><script src="/bridge_form.js"></script><script>',1)
             return self.out(200,html.encode(),"text/html")
         if self.path in ("/bridge_client.cjs","/transport.cjs","/outbox.cjs","/bridge_form.js"):
             return self.out(200,(self.server.radar/self.path[1:]).read_bytes(),"text/javascript")
-        if self.path=="/api/bridge/history":
+        if self.path in ("/api/bridge/history","/api/bridge/history?with_count=1"):
             with self.server.ledger.lock:
                 rows=self.server.ledger.db.execute("SELECT result FROM decisions ORDER BY rowid DESC LIMIT 100").fetchall()
-            return self.out(200,[json.loads(x[0]) for x in rows])
+                count=self.server.ledger.db.execute("SELECT count(*) FROM decisions").fetchone()[0]
+            parsed=[json.loads(x[0]) for x in rows]
+            return self.out(200,{"rows":parsed,"total":count} if "with_count" in self.path else parsed)
+        if self.path=="/api/bridge/history-count":
+            with self.server.ledger.lock:
+                count=self.server.ledger.db.execute("SELECT count(*) FROM decisions").fetchone()[0]
+            return self.out(200,{"total":count})
         return self.out(404,{"error":"Не найдено"})
     def do_POST(self):
         if not self.local() or self.headers.get("Content-Type")!="application/json":return self.out(403,{"error":"Только локально"})
@@ -56,13 +80,34 @@ class Handler(BaseHTTPRequestHandler):
             elif kind=="/api/bridge/decide":
                 need(p["binding"]["mode"]=="fixture","Только тест")
                 need(isinstance(p["fields"],dict),"Нет карточки")
-                result=ledger.decide(p["requestId"],p["selection"],p["binding"],p["origin"],p["mono"],p["through"],p["client_acks"],fields=p["fields"],local_id=p["localId"],transport=p["transport"],failed_sequences=p["failedSequences"])
+                return self.decide(ledger,p)
             else:return self.out(404,{"error":"Не найдено"})
             self.out(200,result)
         except (ValueError,TypeError,KeyError,OverflowError) as e:self.out(409,{"error":str(e)})
+    def decide(self,ledger,p):
+        rid=p.get("requestId")
+        need(isinstance(rid,str) and re.fullmatch(r"[A-Za-z0-9_-]{1,80}",rid),"Некорректный ID")
+        raw=canonical(p)
+        cut=ledger.clock()
+        with ledger.lock:
+            old=ledger.db.execute("SELECT request,error FROM rejected_decisions WHERE id=?",(rid,)).fetchone()
+            if old:
+                if old[0]!=raw:return self.out(409,{"error":"Ключ занят отклонённым запросом"})
+                return self.out(409,{"error":old[1],"rejected":True,"requestId":rid})
+            try:
+                validate_card(p["fields"])
+                result=ledger.decide(rid,p["selection"],p["binding"],p["origin"],p["mono"],p["through"],p["client_acks"],fields=p["fields"],local_id=p["localId"],transport=p["transport"],failed_sequences=p["failedSequences"],stream_stopped=p.get("streamStopped"),decision_ingress=cut)
+            except (ValueError,TypeError,KeyError,OverflowError) as e:
+                if ledger.db.execute("SELECT 1 FROM decisions WHERE id=?",(rid,)).fetchone():
+                    return self.out(409,{"error":str(e)})
+                with ledger.db:ledger.db.execute("INSERT INTO rejected_decisions VALUES(?,?,?)",(rid,raw,str(e)))
+                return self.out(409,{"error":str(e),"rejected":True,"requestId":rid})
+        return self.out(200,result)
+
 def make(db,radar,port=0):
     server=ThreadingHTTPServer(("127.0.0.1",port),Handler)
     server.radar=Path(radar);server.ledger=Ledger(db)
+    with server.ledger.db:server.ledger.db.execute("CREATE TABLE IF NOT EXISTS rejected_decisions(id TEXT PRIMARY KEY,request TEXT NOT NULL,error TEXT NOT NULL)")
     return server
 if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("database");p.add_argument("radar");p.add_argument("--port",type=int,default=8047);a=p.parse_args()
