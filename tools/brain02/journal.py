@@ -18,6 +18,7 @@ MODES = ("fixture", "replay", "shadow")
 COMMON = "id session mode kind at_ms"
 FIELDS = {
     "begin": "snapshot symbol",
+    "focus_feed": "snapshot packet ticks quote",
     "roster": "source symbols",
     "snapshot": "roster source candidates rejected",
     "card": "snapshot symbol actor action style side trigger cancel target expires_ms reason needs limits versions",
@@ -29,7 +30,7 @@ FIELDS = {
     "recheck": "card input verdict evidence_ref",
     "reveal": "snapshot",
 }
-PARENT = {"begin": "snapshot", "snapshot": "roster", "card": "snapshot", "change": "card", "attempt": "card", "fact": "attempt",
+PARENT = {"focus_feed": "snapshot", "begin": "snapshot", "snapshot": "roster", "card": "snapshot", "change": "card", "attempt": "card", "fact": "attempt",
           "protection": "attempt", "model": "card", "recheck": "card", "reveal": "snapshot"}
 FACTS = ("submitted", "fill_in", "fill_out", "cancelled", "rejected", "unconfirmed")
 
@@ -115,6 +116,16 @@ def check(r):
                          "Время проверки полноты")
         names = [c["symbol"] for c in r["candidates"]]
         need(len(set(names)) == len(names) and not set(names) & set(r["rejected"]), "Монета указана дважды")
+    elif k == "focus_feed":
+        need(r["mode"] == "fixture" and word(r["snapshot"]) and isinstance(r["packet"],dict)
+             and r["packet"].get("v")==2 and isinstance(r["packet"].get("events"),list)
+             and isinstance(r["ticks"],list) and 1<=len(r["ticks"])<=3
+             and all(isinstance(t,dict) and stamp(t.get("local")) and stamp(t.get("exchange"))
+                     and t["exchange"]<=t["local"]<=r["at_ms"] and pos(t.get("price")) for t in r["ticks"]),
+             "Неполный тестовый пакет")
+        q=r["quote"]
+        need(q is None or isinstance(q,dict) and word(q.get("symbol")) and pos(q.get("value"))
+             and stamp(q.get("available_ms")) and q["available_ms"]<=r["at_ms"], "Неверная котировка")
     elif k == "begin":
         need(word(r["symbol"]), "Нужна монета")
     elif k == "card":
@@ -224,6 +235,37 @@ class Journal:
             p = self._get(key) if word(key) else None
             need(p and p["kind"] == expected, f"Нет исходной записи {expected}")
             need((p["session"], p["mode"]) == (r["session"], r["mode"]) and p["at_ms"] <= r["at_ms"], "Чужой сеанс или время раньше исходного")
+            if kind == "focus_feed":
+                from focus_session import binding
+                from link_m1 import select_v2
+                b=binding(p); packet=r["packet"]
+                need(all(packet.get(k)==b[k] for k in ("mode","source","tab")), "Чужой поток")
+                need(all(e.get("stream")==b["stream"] and e.get("symbol")==b["symbol"] and e.get("tab")==b["tab"]
+                         for e in packet["events"]), "Чужое событие")
+                need(r["quote"] is None or r["quote"]["symbol"]==b["symbol"], "Чужая котировка")
+                ticks=r["ticks"]; events=packet["events"]
+                need(all(p["at_ms"]<t["local"]<=r["at_ms"] for t in ticks)
+                     and all(a["local"]<z["local"] for a,z in zip(ticks,ticks[1:]))
+                     and ticks[-1]["local"]==r["at_ms"], "Нарушено время наблюдения")
+                selected,lost=select_v2(packet,p,{"symbol":b["symbol"],"mode":"fixture"})
+                need(not lost and len(selected)==len(events)
+                     and all(p["at_ms"]<e["tick"]["local"]<=r["at_ms"]
+                             and stamp(e["tick"].get("exchange")) and e["tick"]["exchange"]<=e["tick"]["local"]
+                             for e in events), "Пропуск или позднее событие")
+                prior=[x for x in self.rows() if x["kind"]=="focus_feed" and x["snapshot"]==p["id"]]
+                if prior:
+                    old=prior[-1]
+                    need(ticks[:-1]==old["ticks"] and events[:len(old["packet"]["events"])]==old["packet"]["events"],
+                         "Нельзя переписать известный префикс")
+                else:
+                    need(len(ticks)==1,"Нет начального обновления")
+                q=r["quote"]
+                if q:
+                    exact(q,"symbol source value event_ms available_ms verified_ms","Котировка тестового потока")
+                    t=ticks[-1]
+                    need(q["source"]=="synthetic-focus-observation" and q["value"]==t["price"]
+                         and q["event_ms"]==t["exchange"] and q["available_ms"]==t["local"]
+                         and q["verified_ms"] is None,"Котировка не соответствует обновлению")
             if kind in ("begin", "card"):
                 need(r["symbol"] in [c["symbol"] for c in p["candidates"]], "Монеты нет среди кандидатов среза")
             if kind == "change" and expected == "attempt":
