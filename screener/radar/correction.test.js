@@ -8,7 +8,7 @@ async function until(ok){
  for(let i=0;i<150;i++){if(ok())return;await wait(20)}
  throw Error('fixture timeout');
 }
-test('rejected card: reload, dirty form, concurrent corrections, one stored decision',async t=>{
+function scenario(name,run){test(name,async t=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'enot-correction-'));
  const proc=spawn('python3',['-B',path.resolve(__dirname,'../../tools/brain02/integration_app.py'),
    path.join(dir,'ledger.sqlite'),__dirname,'--port','0'],{stdio:['ignore','pipe','inherit']});
@@ -21,7 +21,7 @@ test('rejected card: reload, dirty form, concurrent corrections, one stored deci
    getItem:k=>db.get(k)??null,setItem:(k,v)=>db.set(k,v),removeItem:k=>db.delete(k)};
  let queue=Promise.resolve(),sent=[];
  const locks={request(_,fn){const p=queue.then(fn);queue=p.catch(()=>{});return p}};
- function tab(){
+ function tab({lose=0,receipt}={}){
    const el={},listeners={},events={};
    const get=k=>el[k]??={style:{},children:[],disabled:false,value:'',
     replaceChildren(){this.children=[]},append(b){this.children.push(b)},
@@ -37,7 +37,16 @@ test('rejected card: reload, dirty form, concurrent corrections, one stored deci
       binding={symbol,mode:'fixture',tab:crypto.randomUUID(),source:'binance-usdm-focus-m1',stream:++choices,through:0};
       vm.runInContext('observer',ctx).select({binding,origin:performance.timeOrigin,mono:performance.now()});
     }},
-    fetch:(u,o)=>{A.ok(u.startsWith('/api/bridge/'));if(u.endsWith('decide'))sent.push(JSON.parse(o.body));return fetch(url+u,o)}
+    fetch:async(u,o)=>{
+      A.ok(u.startsWith('/api/bridge/'));
+      if(u.endsWith('decide'))sent.push(JSON.parse(o.body));
+      const r=await fetch(url+u,o);
+      if(u.endsWith('decide')&&r.ok&&lose>0){
+        lose--;await r.text();throw Error('lost response');
+      }
+      if(receipt&&u.startsWith('/api/bridge/receipt/'))return receipt(r);
+      return r;
+    }
    });
    ctx.window=ctx;
    for(const s of sources)vm.runInContext(s,ctx);
@@ -45,6 +54,10 @@ test('rejected card: reload, dirty form, concurrent corrections, one stored deci
    return {el,reason,write(s){reason.value=s;events.input()},prompts:()=>confirmations,
     save(){form.onsubmit({preventDefault(){}})},edit(){return el.testPending.children[0].onclick()}};
  }
+ const rows=async()=>await (await fetch(url+'/api/bridge/history')).json();
+ await run({tab,db,sent,rows,url,dir});
+})}
+scenario('rejected card: reload, dirty form, concurrent corrections, one stored decision',async({tab,db,sent,url})=>{
  const a=tab();a.el.testA.onclick();a.write('  ');a.save();
  await until(()=>a.el.testCorrect.hidden===false);
  A.equal(sent.length,1);a.el.testCorrect.onclick();A.equal(a.reason.disabled,false);
@@ -58,4 +71,82 @@ test('rejected card: reload, dirty form, concurrent corrections, one stored deci
  A.equal(db.size,0);
  const history=await (await fetch(url+'/api/bridge/history')).json();
  A.equal(history.length,1);A.equal(history[0].fields.reason,'fixed');A.equal(history[0].binding.symbol,'STRKUSDT');
+});
+
+async function refuse(a){
+ a.el.testA.onclick();a.write('  ');a.save();
+ await until(()=>a.el.testCorrect.hidden===false);
+}
+for(const symbol of ['STRKUSDT','SOLUSDT']){
+ scenario('stale direct correction after another tab saved: '+symbol,async({tab,rows,sent,db})=>{
+   const a=tab();await refuse(a);
+   const b=tab();await b.edit();b.write('winner');b.save();
+   await until(()=>b.el.testFresh.disabled===false);
+   a.el.testCorrect.onclick();a.write('stale');
+   if(symbol==='SOLUSDT')a.el.testB.onclick();
+   a.save();await until(()=>!a.el.testFresh.disabled);
+   const result=(await rows()).map(x=>[x.binding.symbol,x.fields.reason]);
+   A.deepEqual(result,[['STRKUSDT','winner']]);
+   A.equal(sent.length,2);A.equal(db.size,0);
+   A.equal(a.reason.value,'stale');A.match(a.el.testResult.textContent,/вкладке/);
+ });
+}
+async function lost(tab,receipt){
+ const a=tab({lose:3,receipt});await refuse(a);a.el.testCorrect.onclick();
+ a.write('committed');a.save();
+ await until(()=>/не подтверждена/.test(a.el.testResult.textContent));
+ return a;
+}
+scenario('queue receipt settles the same form after three dropped responses',async({tab,db,sent,rows})=>{
+ const a=await lost(tab);await a.edit();
+ A.equal(db.size,0);A.equal((await rows()).length,1);
+ if(!a.el.testSave.disabled)a.save();
+ await until(()=>!a.el.testFresh.disabled);
+ A.match(a.el.testResult.textContent,/"coverage"/);
+ A.equal(a.el.testSave.disabled,true);A.equal(sent.length,5);
+ A.equal(new Set(sent.slice(1).map(JSON.stringify)).size,1);
+});
+
+scenario('another tab verified the receipt: read back without a second decision POST',async({tab,sent,rows,db})=>{
+ const a=await lost(tab), b=tab();
+ await b.edit();A.equal(db.size,0);
+ a.save();await until(()=>!a.el.testFresh.disabled);
+ A.match(a.el.testResult.textContent,/"coverage"/);
+ A.equal(sent.length,5);A.equal((await rows()).length,1);
+ A.equal(sent[1].correctionOf,sent[0].requestId);
+});
+scenario('second refusal still refers to the first rejected id after reload',async({tab,sent,rows,db})=>{
+ const a=tab();await refuse(a);a.el.testCorrect.onclick();a.write('   ');a.save();
+ await until(()=>a.el.testCorrect.hidden===false);
+ const b=tab();await b.edit();b.write('third');b.save();
+ await until(()=>!b.el.testFresh.disabled);
+ A.equal(db.size,0);A.equal(sent.length,3);
+ A.equal(sent[1].correctionOf,sent[0].requestId);
+ A.equal(sent[2].correctionOf,sent[0].requestId);
+ A.deepEqual((await rows()).map(x=>x.correction_of),[sent[0].requestId]);
+});
+scenario('replaying an unrelated queue entry leaves a different draft untouched',async({tab,sent,rows})=>{
+ await lost(tab);const b=tab();b.el.testB.onclick();b.write('keep me');
+ await b.edit();A.equal(b.reason.value,'keep me');A.equal(b.reason.disabled,false);
+ A.match(b.el.testPair.textContent,/SOLUSDT/);A.equal(sent.length,5);
+ A.equal((await rows()).length,1);
+});
+scenario('wrong root and missing receipt never unlock the frozen card or claim success',async({tab,sent,rows})=>{
+ let reads=0;
+ const a=await lost(tab,async r=>{
+   reads++;
+   if(reads===1)return Response.json({...await r.json(),correction_of:'other'});
+   if(reads===2){await r.text();return new Response(null,{status:404})}
+   return r;
+ });
+ await tab().edit();
+ for(let i=1;i<=2;i++){
+   a.save();
+   await until(()=>reads===i&&!a.el.testSave.disabled);
+   A.match(a.el.testResult.textContent,/не подтверждена/);
+   A.equal(a.reason.disabled,true);A.equal(a.el.testFresh.disabled,true);
+ }
+ a.save();await until(()=>!a.el.testFresh.disabled);
+ A.equal(reads,3);A.equal(sent.length,5);
+ A.equal((await rows()).length,1);
 });

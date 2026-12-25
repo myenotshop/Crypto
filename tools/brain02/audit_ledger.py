@@ -8,11 +8,20 @@ from mono_gate import canonical,check_window,window_end
 def require(ok,why):
     if not ok:raise ValueError(why)
 
-def audit_record(db,rid,q,r):
+def audit_record(db,rid,q,r,*,has_links=False,has_rejections=False):
     require(isinstance(q,dict) and isinstance(r,dict),"format")
     expected={"id":rid,"selection":q["selection"],"binding":q["binding"],"browser_decision":q["mono"],"through":q["through"],"fields":q["fields"],"local_id":q["local_id"],"transport":q["transport"],"failed_sequences":q["failed_sequences"]}
     require(all(k in r and r[k]==v for k,v in expected.items()),"frozen_request_mismatch")
     b=q["binding"];require(b["mode"]=="fixture","non_fixture")
+    link=db.execute("SELECT root FROM decision_corrections WHERE decision=?",(rid,)).fetchone() if has_links else None
+    if link or "correction_of" in q or "correction_of" in r:
+        root=q.get("correction_of")
+        require(isinstance(root,str) and root and root!=rid and link==(root,) and r.get("correction_of")==root,"correction_link_mismatch")
+        require(has_rejections,"missing_rejection_table")
+        row=db.execute("SELECT request FROM rejected_decisions WHERE id=?",(root,)).fetchone()
+        require(row is not None,"missing_rejection")
+        original=json.loads(row[0])
+        require(isinstance(original,dict) and "correctionOf" not in original and original["requestId"]==root and original["binding"]["symbol"]==b["symbol"],"correction_source_mismatch")
     start,end=b["through"],q["through"]
     flags,ev,missing=r["flags"],r["evidence"],r["missing"]
     require(isinstance(flags,list) and isinstance(ev,list) and isinstance(missing,list),"coverage_format")
@@ -61,10 +70,12 @@ def audit(path):
         db.execute("PRAGMA query_only=ON");db.execute("BEGIN")
         require(db.execute("PRAGMA quick_check").fetchall()==[("ok",)],"database_integrity")
         records=[];errors=[]
+        tables={row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        links="decision_corrections" in tables
+        exists="rejected_decisions" in tables
         for rid,request,result in db.execute("SELECT id,request,result FROM decisions ORDER BY rowid"):
-            try:records.append(audit_record(db,rid,json.loads(request),json.loads(result)))
+            try:records.append(audit_record(db,rid,json.loads(request),json.loads(result),has_links=links,has_rejections=exists))
             except (ValueError,TypeError,KeyError,OverflowError,IndexError) as e:errors.append({"id":rid,"reason":str(e)})
-        exists=db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='rejected_decisions'").fetchone()
         rejected=db.execute("SELECT count(*) FROM rejected_decisions").fetchone()[0] if exists else 0
         counts={c:sum(x["coverage"]==c for x in records) for c in ("empty","partial","observed_only")}
         summary={"version":1,"mode":"fixture_audit","decisions":len(records)+len(errors),"verified":len(records),"quarantined":len(errors),"rejected_attempts":rejected,"coverage":counts,"eligible_for_market_training":0,"errors":errors}

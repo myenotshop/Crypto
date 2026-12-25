@@ -72,6 +72,7 @@ class Ledger:
         CREATE TABLE IF NOT EXISTS ack_tokens(selection TEXT,seq INTEGER,token TEXT NOT NULL,PRIMARY KEY(selection,seq));
         CREATE TABLE IF NOT EXISTS local_choices(local_id TEXT PRIMARY KEY,selection TEXT NOT NULL,request TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS decisions(id TEXT PRIMARY KEY,request TEXT NOT NULL,result TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS decision_corrections(root TEXT PRIMARY KEY NOT NULL,decision TEXT UNIQUE NOT NULL);
         """)
 
     def close(self):
@@ -142,7 +143,17 @@ class Ledger:
                     self.db.execute("INSERT INTO ack_tokens VALUES(?,?,?)",(selection,seq,token))
             return dict(seq=seq,received=received,committed=None if lose_receipt else committed,token=token,duplicate=False)
 
-    def decide(self,decision_id,selection,binding,origin,mono,through,client_acks=None,*,fields=None,local_id=None,transport=None,failed_sequences=None,stream_stopped=None,decision_ingress=None):
+    def _store_decision(self,decision_id,request,result,root):
+        # The root claim and the accepted decision must commit or roll back together.
+        with self.db:
+            if root is not None:
+                result["correction_of"]=root
+                claim=self.db.execute("INSERT OR IGNORE INTO decision_corrections VALUES(?,?)",(root,decision_id))
+                need(claim.rowcount==1,"Исправление уже сохранено. Проверь историю.")
+            self.db.execute("INSERT INTO decisions VALUES(?,?,?)",(decision_id,request,canonical(result)))
+        return result
+
+    def decide(self,decision_id,selection,binding,origin,mono,through,client_acks=None,*,fields=None,local_id=None,transport=None,failed_sequences=None,stream_stopped=None,decision_ingress=None,correction_of=None):
         """Capture decision ingress before lock. Browser and server clocks are never subtracted."""
         cut=self.clock() if decision_ingress is None else decision_ingress
         need(isinstance(decision_id,str) and decision_id and integer(cut) and browser_time(mono)
@@ -162,12 +173,21 @@ class Ledger:
         identity(binding)
         request_data=dict(selection=selection,binding=binding,origin=origin,mono=mono,through=through,client_acks=acks,require_client_ack=self.require_client_ack,fields=fields,local_id=local_id,transport=transport,failed_sequences=failed)
         if stream_stopped is not None:request_data["stream_stopped"]=stream_stopped
+        if correction_of is not None:
+            need(isinstance(correction_of,str) and 0<len(correction_of)<=80 and correction_of!=decision_id,"Неверный ID отказа")
+            request_data["correction_of"]=correction_of
         request=canonical(request_data)
         with self.lock:
             old=self.db.execute("SELECT request,result FROM decisions WHERE id=?",(decision_id,)).fetchone()
             if old:
                 need(old[0]==request,"Ключ занят другим решением")
                 return json.loads(old[1])
+            if correction_of is not None:
+                row=self.db.execute("SELECT request FROM rejected_decisions WHERE id=?",(correction_of,)).fetchone()
+                need(row is not None,"Нет исходного отказа")
+                original=json.loads(row[0])
+                need("correctionOf" not in original and original["requestId"]==correction_of,"Требуется исходный отказ")
+                need(original["binding"]["symbol"]==binding["symbol"],"Пара исправления не совпадает с исходной")
             start=binding["through"];need(start<=through,"Неполное окно")
             end=window_end(start,through);tail=window_tail(start,through)
             need(all(start<n<=end for n in [*failed,*map(int,acks)]) and len({*failed,*map(int,acks)})==len(failed)+len(acks),
@@ -181,8 +201,7 @@ class Ledger:
                     need(k["binding"]==binding and k["origin"]==origin and k["mono"]<=mono,"Ключ выбора принадлежит другой привязке")
                 result=dict(id=decision_id,selection=None,server_epoch=self.epoch,server_decision=cut,browser_decision=mono,through=through,coverage="partial",evidence=[],missing=[dict(seq=i,reason="selection_unknown") for i in range(start+1,end+1)],flags=["selection_unknown"]+(["stream_stopped"] if stream_stopped else [])+(["window_overflow"] if tail else []),fields=fields,transport=transport,failed_sequences=failed,binding=binding,local_id=local_id)
                 if tail:result["untracked"]=tail
-                with self.db:self.db.execute("INSERT INTO decisions VALUES(?,?,?)",(decision_id,request,canonical(result)))
-                return result
+                return self._store_decision(decision_id,request,result,correction_of)
             s=self._selection(selection);b=s["binding"]
             if local_id is not None:
                 row=self.db.execute("SELECT selection FROM local_choices WHERE local_id=?",(local_id,)).fetchone()
@@ -222,6 +241,4 @@ class Ledger:
                         coverage="partial" if missing or flags else "observed_only" if evidence else "empty",
                         evidence=evidence,missing=missing,flags=flags,fields=fields,transport=transport,failed_sequences=failed,binding=binding,local_id=local_id)
             if tail:result["untracked"]=tail
-            with self.db:
-                self.db.execute("INSERT INTO decisions VALUES(?,?,?)",(decision_id,request,canonical(result)))
-            return result
+            return self._store_decision(decision_id,request,result,correction_of)

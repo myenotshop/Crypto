@@ -7,6 +7,7 @@ function verifyReceipt(raw,r){
  const normalized=v=>Array.isArray(v)?v.map(normalized):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,normalized(v[k])])):v;
  const equal=(a,b)=>JSON.stringify(normalized(a))===JSON.stringify(normalized(b));
  if(!r||r.id!==p.requestId||!equal(r.binding,p.binding)||!equal(r.fields,p.fields)||r.through!==p.through||r.browser_decision!==p.mono||r.selection!==p.selection||r.local_id!==p.localId||r.transport!==p.transport||!['partial','observed_only','empty'].includes(r.coverage)||!Array.isArray(r.flags)||!Array.isArray(r.evidence)||!Array.isArray(r.missing)||(p.streamStopped===true&&(!r.flags.includes('stream_stopped')||r.coverage!=='partial')))throw Error('Ответ не совпадает с замороженной карточкой');
+ if(r.correction_of!==p.correctionOf)throw Error('Не совпадает исходная карточка');
  if(!equal(r.failed_sequences,p.failedSequences)||!windowMatches(p,r))throw Error('Ответ противоречит замороженному окну');
  return r;
 }
@@ -73,6 +74,7 @@ function createOutbox(storage,{prefix='enot.fixture.pending.v1.',limit=100}={}){
  }
  function stage(raw,source){
    const p=parse(raw);
+   if(p.correctionOf!==undefined&&p.correctionOf!==source?.slot)throw Error('Не совпадает исходная карточка');
    if(!source)return put(raw);
    const current=read(source.slot);
    if(current?.raw===raw)return source.slot; // exact retry, including after reload

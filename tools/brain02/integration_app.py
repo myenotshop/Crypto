@@ -39,6 +39,12 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError,ConnectionResetError):pass
     def do_GET(self):
         if not self.local():return self.out(403,{"error":"Только локально"})
+        receipt=re.fullmatch(r"/api/bridge/receipt/([A-Za-z0-9_-]{1,80})",self.path)
+        if receipt:
+            with self.server.ledger.lock:
+                row=self.server.ledger.db.execute("SELECT result FROM decisions WHERE id=?",receipt.groups()).fetchone()
+            if not row:return self.out(404,{"error":"Нет квитанции"})
+            return self.out(200,json.loads(row[0]))
         if self.path=="/":
             html=(self.server.radar/"Enot-Radar.html").read_text()
             needle="?installFocus():null"
@@ -96,7 +102,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.out(409,{"error":old[1],"rejected":True,"requestId":rid})
             try:
                 validate_card(p["fields"])
-                result=ledger.decide(rid,p["selection"],p["binding"],p["origin"],p["mono"],p["through"],p["client_acks"],fields=p["fields"],local_id=p["localId"],transport=p["transport"],failed_sequences=p["failedSequences"],stream_stopped=p.get("streamStopped"),decision_ingress=cut)
+                if "correctionOf" in p:need(isinstance(p["correctionOf"],str),"Нет исходного отказа")
+                result=ledger.decide(rid,p["selection"],p["binding"],p["origin"],p["mono"],p["through"],p["client_acks"],fields=p["fields"],local_id=p["localId"],transport=p["transport"],failed_sequences=p["failedSequences"],stream_stopped=p.get("streamStopped"),decision_ingress=cut,correction_of=p.get("correctionOf"))
             except (ValueError,TypeError,KeyError,OverflowError) as e:
                 if ledger.db.execute("SELECT 1 FROM decisions WHERE id=?",(rid,)).fetchone():
                     return self.out(409,{"error":str(e)})

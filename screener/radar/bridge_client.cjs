@@ -40,7 +40,7 @@ function createBridge(send,clock,uuid){
    if(s.status==='acknowledged'||s.status==='degraded')deliver(s,copy);
    else s.queued.push(copy);
  }
- function prepare(binding,fields){
+ function prepare(binding,fields,correctionOf){
    // Freeze the click in the same monotonic domain before requesting anything.
    const mark=clock(),s=binding&&states.get(key(binding));
    if(!s)throw Error('Нет активной зафиксированной пары');
@@ -50,6 +50,7 @@ function createBridge(send,clock,uuid){
      transport:s.status,client_acks:Object.fromEntries([...s.acks].filter(([seq])=>seq<=s.last)),failedSequences:s.failures.slice(),fields:clone(fields),requestId:uuid()};
    // Do not await selection acknowledgement or queued packets. The server decides eligibility.
    if(binding.streamStopped===true)payload.streamStopped=true;
+   if(correctionOf!==undefined)payload.correctionOf=correctionOf;
    return JSON.stringify(payload);
  }
  function submit(frozen){return sendNow('decide',JSON.parse(frozen))}

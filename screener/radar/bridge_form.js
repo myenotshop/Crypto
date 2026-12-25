@@ -4,19 +4,29 @@ let fixtureSocket;
 if(typeof window!=='undefined')globalThis.WebSocket=class{constructor(){fixtureSocket=this}send(){}close(){}};
 const observer=typeof window==='undefined'?null:createBridge(createTransport((...a)=>fetch(...a)),()=>({origin:performance.timeOrigin,mono:performance.now()}),()=>crypto.randomUUID());
 // Standalone card lifecycle: retry the exact frozen click; explicit new card clears it.
-function cardController(bridge,readBinding,onChange,outbox=null){
+function cardController(bridge,readBinding,onChange,outbox=null,lookup=null){
  let source=null,frozen=null,busy=false,saved=false,rejected=false;
  async function submit(fields){
    if(busy||saved||rejected)return;
+   const retry=!!frozen;
    busy=true;onChange({busy,saved,frozen});
    try{
-     if(!frozen)frozen=bridge.prepare(readBinding(),fields);
+     if(source?.stale)throw Error('Отказ уже обработан в другой вкладке. Для отдельной записи выбери «Новая карточка».');
+     if(!frozen)frozen=bridge.prepare(readBinding(),fields,source?.slot);
      onChange({busy,saved,frozen});
-     let result=await (outbox?outbox.replay(frozen,bridge.submit,source):bridge.submit(frozen));saved=true;source=null;onChange({busy:false,saved,frozen,result});
+     let result;
+     try{
+       result=await (outbox?outbox.replay(frozen,bridge.submit,source):bridge.submit(frozen));
+     }catch(e){
+       // A different tab may already have verified the receipt and removed the slot.
+       if(!retry||!e.notSent||!lookup)throw e;
+       result=await lookup(frozen);
+     }
+     saved=true;source=null;onChange({busy:false,saved,frozen,result});
      return result;
    }catch(e){
      rejected=e.canCorrect===true;
-     if(e.notSent)frozen=null;
+     if(e.notSent&&!retry)frozen=null;
      onChange({busy:false,saved,frozen,rejected,notSent:!frozen,error:e.message});
    }
    finally{busy=false}
@@ -24,12 +34,16 @@ function cardController(bridge,readBinding,onChange,outbox=null){
  function fresh(item=null){if(busy||frozen&&!saved)return false;source=item;frozen=null;saved=false;onChange({busy,saved,frozen});return true}
  function correct(){
    if(busy||!frozen||!rejected||!outbox)return false;
-   source=outbox.list().find(item=>item.raw===frozen&&item.rejection)||null;
+   source=outbox.list().find(item=>item.raw===frozen&&item.rejection)||{stale:true};
    frozen=null;rejected=false;saved=false;
-   onChange({busy,saved,frozen,notSent:true,error:source?null:'Отказ уже обработан в другой вкладке. Текст оставлен в форме, проверь историю.'});
+   onChange({busy,saved,frozen,notSent:true,error:source.stale?'Отказ уже обработан в другой вкладке. Текст оставлен в форме, проверь историю.':null});
    return true;
  }
- return {submit,fresh,correct};
+ async function replay(item){
+   if(item.raw===frozen)return submit();
+   return outbox.replay(item.raw,bridge.submit,item);
+ }
+ return {submit,fresh,correct,replay};
 }
 if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=>{
  const panel=document.createElement('section');
@@ -62,7 +76,7 @@ if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=
            restore(item.fields);dirty=true;pick(item.symbol);return;
          }
          replaying=true;pending();
-         try{await outbox.replay(item.raw,observer.submit,item);await history()}
+         try{await c.replay(item);await history()}
          catch(e){get('testResult').textContent=e.message}
          finally{replaying=false;pending()}
        };
@@ -77,7 +91,12 @@ if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=
    save.textContent=s.frozen&&!s.saved?'Повторить ту же запись':'Сохранить';
    get('testResult').textContent=s.error?(s.notSent?'Не отправлено: ':s.rejected?'Окончательно отклонено: ':'Запись не подтверждена, возможно уже сохранена: ')+s.error:s.result?JSON.stringify(s.result,null,2):s.busy?'Сохраняю…':'';
    if(s.saved){dirty=false;history()}pending();
- },outbox);
+ },outbox,async raw=>{
+   const id=JSON.parse(raw).requestId;
+   const r=await fetch('/api/bridge/receipt/'+encodeURIComponent(id),{signal:AbortSignal.timeout(1800)});
+   if(!r.ok)throw Error('Нет подтверждённой квитанции. Проверь историю и очередь.');
+   return verifyReceipt(raw,await r.json());
+ });
  function pick(s){
    const t=Date.now();bar=Math.floor(t/60000)*60000;up=false;sym=s;
    const row={T:bar,c:Array(42).fill(100).concat(Array(8).fill(99))};
