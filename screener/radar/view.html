@@ -45,6 +45,7 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 .pick{margin:6px 0 0;padding-top:4px;overflow-wrap:anywhere}.pick summary{font-size:13px;color:var(--blue)}
 .attempt div{flex:1;min-width:210px}.attempt small{display:block}
 #focusBox{border:1px solid var(--border);padding:14px;margin:12px 0;border-radius:12px;background:var(--panel)}
+#focusPaper{white-space:pre-line;overflow-wrap:anywhere;color:var(--muted);max-height:10rem;overflow:auto}
 #focusPlot{width:100%;height:116px;margin-top:10px}
 #focusLog{white-space:pre-line;overflow-wrap:anywhere}
 [data-focus]{padding:3px 6px;margin-left:6px;font-size:12px;color:var(--blue)}
@@ -65,7 +66,7 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <article id="focusBox" hidden>
 <div class="line"><strong>АКТИВНАЯ ПАРА · М1</strong><div><button id="focusExport" disabled>События JSON</button> <button id="focusStop" disabled>Отключить пару</button></div></div>
 <div id="focusText"></div><canvas hidden width="900" height="120" id="focusPlot" aria-label="50 закрытий М1 и обновляемая цена"></canvas>
-<div class="sub" id="focusSpeed"></div><div id="focusLog"></div>
+<div id="focusPaper"></div><div class="sub" id="focusSpeed"></div><div id="focusLog"></div>
 <small>Пересечения SMA9 и SMA50 · Киев. Оценка кадра по двум вызовам браузера. Последние 500 событий вкладки. Только наблюдение.</small>
 </article>
 <article id="paper">
@@ -83,7 +84,7 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <pre id="runRecent" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
 <button type="button" id="runExport">Скачать историю проходов JSON</button></details>
 <details><summary>Как Енот считает пробный вход</summary>
-<p>Запусти радар и оставь вкладку открытой. Одна виртуальная позиция. Среди проверенных подвижных альткоинов с направлением вверх или вниз и свежим спредом до 0,05% берём лидера по движению. Флет остаётся на радаре. Фильтры таблицы не меняют эксперимент.</p>
+<p>Запусти радар и оставь вкладку открытой. Одна виртуальная позиция. Цены входа и выхода — закрытия М1. Время проверки соответствует завершению прохода. Среди проверенных подвижных альткоинов с направлением вверх или вниз и свежим спредом до 0,05% берём лидера по движению. Флет остаётся на радаре. Фильтры таблицы не меняют эксперимент.</p>
 <p>План пишется сразу. Вход по закрытию через две минуты от среза, выход ещё через три. Направление по движению последних 15 минут. Для каждой стороны условно вычитаем 0,05% комиссии и 0,02% потерь исполнения. Показаны проценты от суммы входа без плеча. Кешбэк и финансирование не учтены. Пропущенные закрытия восстанавливаются из окна 95 свечей, дальше отмечается пробел.</p>
 <p>Вход сохраняется по первой прочитанной цене. Если повторная загрузка до закрытия показывает другую цену, обе остаются в журнале. Средние по таким попыткам, поздним входам и входам без повторной сверки показаны отдельно. Поток дописывает только новую свечу. Старые цены он не подтверждает. Время чтения отмечается по готовности среза.</p>
 <p>Заявок нет. Модель не проверяет глубину на входе, не ставит стопы и не оценивает риск внутри минуты. Это замер движения цены. Хранение в этом браузере. Для сохранения копии скачай журнал. Время киевское.</p></details>

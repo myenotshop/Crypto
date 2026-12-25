@@ -143,9 +143,10 @@ function installFocus(mode='shadow',observer=null,makeSocket=()=>new WebSocket('
    stoppedBinding=a.observerFailed?null:{...a.identity,symbol:a.symbol,through:sequence,streamStopped:true};
    $('focusStop').disabled=true;
    $('focusPlot').hidden=true;
+   if(mode==='shadow')set('focusPaper','');
    set('focusText',a.symbol+' · '+reason);list();
  }
- function drawLine(values){
+ function drawLine(values,symbol,bar,closed){
    const canvas=$('focusPlot'),ctx=canvas.getContext('2d');
    const low=Math.min(...values),high=Math.max(...values),span=high-low;
    const y=x=>span?108-96*((x-low)/span):60;
@@ -153,6 +154,28 @@ function installFocus(mode='shadow',observer=null,makeSocket=()=>new WebSocket('
    ctx.beginPath();ctx.strokeStyle='#62e1bc';ctx.lineWidth=2.5;
    values.forEach((v,i)=>i?ctx.lineTo(i*17.8+5,y(v)):ctx.moveTo(5,y(v)));ctx.stroke();
    ctx.beginPath();ctx.arc(895,y(values.at(-1)),4,0,2*Math.PI);ctx.fillStyle='#ffc36c';ctx.fill();
+   if(mode==='shadow'&&typeof paperUI!=='undefined'){
+     const marks=paperUI.chart(symbol,bar,values,closed);
+     for(const m of marks){
+       if(m.conflict)continue;
+       const x=5+m.index*17.8;
+       ctx.beginPath();
+       if(m.kind==='plan'){
+         ctx.strokeStyle='#8db6ff';ctx.lineWidth=2;
+         ctx.moveTo(x,2);ctx.lineTo(x,118);ctx.stroke();
+         continue;
+       }
+       const py=y(m.value),entry=m.kind==='entry',d=entry?1:-1;
+       ctx.strokeStyle=entry?'#62e1bc':'#ff9394';
+       ctx.lineWidth=2;ctx.setLineDash([5,4]);
+       ctx.moveTo(x,py);ctx.lineTo(900,py);ctx.stroke();ctx.setLineDash([]);
+       ctx.fillStyle=ctx.strokeStyle;
+       ctx.beginPath();ctx.moveTo(x,py);ctx.lineTo(x-5,py+10*d);
+       ctx.lineTo(x+5,py+10*d);ctx.fill();
+     }
+     set('focusPaper',marks.length?'Виртуальные события · '+symbol+' · синяя линия — срез плана, ▲ вход, ▼ выход. Время закрытия по Киеву.\n'+
+       marks.map(paperUI.chartLabel).join('\n'):'');
+   }
    canvas.hidden=false;
  }
  function select(symbol){
@@ -203,7 +226,7 @@ function installFocus(mode='shadow',observer=null,makeSocket=()=>new WebSocket('
        arm();
        const pending=a.model.pending;
        a.meter.submit(tick,()=>{
-         drawLine(update.points);
+         drawLine(update.points,symbol,update.bar,update.closed);
          const state=update.closed?'закрыта':pending?'предварительно '+(pending>0?'↑':'↓'):'формируется';
          set('focusText',symbol+' · '+time(update.bar)+' · '+price(update.price)+' · '+state+
           (update.uncertain?' · неполная минута':''));

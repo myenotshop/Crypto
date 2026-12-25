@@ -336,6 +336,41 @@ const paperUI=(()=>{
  const choices=paperChoices(state,!unreadable);
  const stamp=t=>new Date(t).toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',timeZone:'Europe/Kyiv'})+' '+time(t);
  const signed=x=>(x>0?'+':'')+fmt(x,3)+'%';
+ // Chart x coordinates are candle opens. A recorded close belongs to the
+ // preceding candle, never to the running candle at that same timestamp.
+ function chart(symbol,bar,values,closed){
+   const marks=[];
+   const add=(kind,t,seen,value,side)=>{
+     const index=49+(t-bar)/Radar.MIN;
+     if(!Number.isInteger(index)||index<0||index>(closed?50:49))return;
+     const conflict=kind!=='plan'&&values[index]!==value;
+     marks.push({kind,t,seen,value,index,side,conflict});
+   };
+   for(let i=state.log.length-1;i>=0;i--){
+     const r=state.log[i];
+     if(r.T+5*Radar.MIN<bar-49*Radar.MIN)break;
+     if(r.symbol!==symbol)continue;
+     add('plan',r.T,r.now,null,r.side);
+     if(num(r.entry))add('entry',r.entryAt,r.entryAudit?.first?.now??null,r.entry,r.side);
+     if(r.status==='closed'&&num(r.exit))add('exit',r.exitAt,state.log[i+1]?.now??null,r.exit,r.side);
+   }
+   return marks.sort((a,b)=>a.t-b.t);
+ }
+ const exactTime=t=>stamp(t)+(t%1000?','+String(t%1000).padStart(3,'0'):'');
+ function known(at,seen){
+   if(seen==null)return 'время чтения неизвестно';
+   return 'известно к '+exactTime(seen)+(seen-at>=Radar.MIN?' · позднее чтение':'');
+ }
+ function leg(label,at,value,seen,gap){
+   if(!num(value))return gap?label+' · нет данных':label+' по плану · '+stamp(at);
+   return label+' · закрытие '+stamp(at)+' · '+price(value)+'<small>'+known(at,seen)+'</small>';
+ }
+ function chartLabel(m){
+   const direction=m.side===1?'лонг':'шорт';
+   const label=m.kind==='plan'?'План':m.kind==='entry'?'Вход':'Выход';
+   return label+' · '+direction+' · '+stamp(m.t)+(m.value===null?'':' · '+price(m.value))+
+     ' · '+known(m.t,m.seen)+(m.conflict?' · цена отличается, метка скрыта':'');
+ }
  function entryNote(x,end){
    if(!x.entry)return '';
    const quality=entryQuality(x,end),audit=x.entryAudit;
@@ -352,7 +387,7 @@ const paperUI=(()=>{
    let closedCount=0;
    for(const [i,row] of state.log.entries()){
      const end=state.log[i+1]?.T??state.last;
-     if(row.symbol&&Paper.valid(row.symbol))attempts.push({row,end});
+     if(row.symbol&&Paper.valid(row.symbol))attempts.push({row,end,seen:state.log[i+1]?.now});
      if(row.status!=='closed')continue;
      groups[entryQuality(row,end)].push(row);
      closedCount++;
@@ -391,11 +426,13 @@ const paperUI=(()=>{
      (x.status==='entered'?'Виртуальная позиция':'План')+' · '+x.symbol+' · ход 15 мин '+signed(x.drift)+
       ' · спред '+fmt(x.spread,3)+'%'+(state.last>=x.exitAt?' · ждём недостающую свечу':''))+issues+waiting+
       (x?' · '+coverageText(x.coverage):''));
-   $('paperRows').innerHTML=attempts.slice(-5).reverse().map(({row:x,end})=>{
-     const closed=x.status==='closed', px=v=>num(v)?' · '+price(v):'';
+   $('paperRows').innerHTML=attempts.slice(-5).reverse().map(({row:x,end,seen})=>{
+     const closed=x.status==='closed',gap=x.status==='gap';
      const note=entryNote(x,end);
-     return '<div class="attempt"><div><b>'+x.symbol+' · '+(x.side===1?'Лонг':'Шорт')+'</b><small>Срез '+stamp(x.T)+' · '+coverageText(x.coverage)+'</small>'+choices.describe(x)+'</div>'+
-       '<div>Вход '+time(x.entryAt)+px(x.entry)+'<small>Выход '+time(x.exitAt)+px(x.exit)+'</small>'+
+     return '<div class="attempt"><div><b>'+x.symbol+' · '+(x.side===1?'Лонг':'Шорт')+'</b><small>Срез '+stamp(x.T)+' · план к '+exactTime(x.now)+' · '+coverageText(x.coverage)+'</small>'+choices.describe(x)+'</div>'+
+       '<div>'+leg('Вход',x.entryAt,x.entry,x.entryAudit?.first?.now,gap)+
+       '<div>'+leg('Выход',x.exitAt,x.exit,seen,gap)+'</div>'+
+       '<small>'+(gap?'Пробел обнаружен к '+exactTime(seen):closed?'Между закрытиями 3 мин':'По плану 3 мин')+'</small>'+
        (note?'<small>'+note+'</small>':'')+'</div>'+
        (closed?'<div class="'+(x.net>=0?'yes':'no')+'"><b>Итог '+signed(x.net)+'</b><small>До затрат '+signed(x.gross)+' · расходы '+fmt(x.fees+x.slip,3)+'%</small></div>':
        '<div class="wake">'+({planned:'План записан',entered:'Ждём выхода',gap:'Нет данных'})[x.status]+'</div>')+'</div>';
@@ -414,7 +451,7 @@ const paperUI=(()=>{
    if(!unreadable||state.log.length)download(JSON.stringify(state),unreadable?'enot-paper-session-':'enot-paper-','.json','application/json');
  };
  render();
- return {record(snap){
+ return {chart,chartLabel,record(snap){
    let choice;
    const next=Paper.step(state,snap,false,item=>{choice=item});
    if(next===state)return false;
