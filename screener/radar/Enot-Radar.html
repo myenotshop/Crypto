@@ -70,6 +70,11 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <div id="paperWarn" class="wake" role="status"></div>
 <button id="paperOriginal" hidden>Скачать исходную строку без изменений (.txt)</button>
 <div id="paperRows"></div>
+<details><summary>История проходов · <span id="runCounts"></span></summary>
+<small>Последние 256 событий в этом браузере. Пауза между проходами не считается прерыванием. Старые сделки без истории проходов не проверены.</small>
+<div id="runWarning" class="wake" role="status"></div>
+<pre id="runRecent" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+<button type="button" id="runExport">Скачать историю проходов JSON</button></details>
 <details><summary>Как Енот считает пробный вход</summary>
 <p>Запусти радар и оставь вкладку открытой. Одна виртуальная позиция. Среди проверенных подвижных альткоинов с направлением вверх или вниз и свежим спредом до 0,05% берём лидера по движению. Флет остаётся на радаре. Фильтры таблицы не меняют эксперимент.</p>
 <p>План пишется сразу. Вход по закрытию через две минуты от среза, выход ещё через три. Направление по движению последних 15 минут. Для каждой стороны условно вычитаем 0,05% комиссии и 0,02% потерь исполнения. Показаны проценты от суммы входа без плеча. Кешбэк и финансирование не учтены. Пропущенные закрытия восстанавливаются из окна 95 свечей, дальше отмечается пробел.</p>
@@ -850,15 +855,15 @@ async function get(path,signal){
    if([418,429].includes(r.status)){
     const sec=Math.max(120,Number(r.headers.get('Retry-After'))||0);
     cooldown=Date.now()+sec*1000;
-    throw Object.assign(Error('Лимит Binance. Повтори после '+time(cooldown)+' по Киеву.'),{fatal:true});
+    throw Object.assign(Error('Лимит Binance. Повтори после '+time(cooldown)+' по Киеву.'),{fatal:true,http:r.status});
    }
-   if(!r.ok)throw Object.assign(Error('Binance · HTTP '+r.status),{fatal:[401,403,451].includes(r.status)});
+   if(!r.ok)throw Object.assign(Error('Binance · HTTP '+r.status),{fatal:[401,403,451].includes(r.status),http:r.status});
    return await r.json();
  }finally{clearTimeout(t);signal.removeEventListener('abort',abort)}
 }
 const sleep=ms=>new Promise(ok=>setTimeout(ok,ms));
 const feed=MinuteFeed.make();
-async function scan(signal){
+async function scan(signal,trace=null){
  set('msg','Сверяю часы и список контрактов…');
  const clock=async()=>{
    const {serverTime}=await get('time',signal),local=Date.now();
@@ -875,6 +880,7 @@ async function scan(signal){
  if(ageMs>32000)T+=R.MIN;
  if(snap&&T<=snap.T)T=snap.T+R.MIN;
  if(T-now()>R.MIN)throw Error('Нарушен порядок времени биржи. Срез пропущен.');
+ trace?.progress('wait',T);
  if(now()<T+1500){
    set('msg','Жду закрытия ближайшей минуты по часам Binance…');
    while(now()<T+1500){signal.throwIfAborted();await sleep(Math.min(300,T+1500-now()))}
@@ -899,8 +905,10 @@ async function scan(signal){
    if(a)fast.set(s,a);
  }
  const series=async symbol=>R.series(await get('klines?symbol='+encodeURIComponent(symbol)+'&interval=1m&limit='+R.N+'&endTime='+(T-1),signal),T);
+ trace?.progress('btc',T);
  const btc=fast.get('BTCUSDT')||await series('BTCUSDT');
- if(!btc)throw Error('Нет полных свечей BTC. Срез пропущен.');
+ if(!btc)throw Object.assign(Error('Нет полных свечей BTC. Срез пропущен.'),{issue:'btc_short'});
+ trace?.progress('alts',T);
  offset%=total;
  const rotation=universe.slice(offset).concat(universe.slice(0,offset));
  const priority=rotation.filter(s=>pins.has(s)).slice(0,25), first=new Set(priority);
@@ -923,7 +931,7 @@ async function scan(signal){
      if(a)res.push([symbol,a]);
     }catch(e){
      if(e.fatal||signal.aborted){halt=true;throw e}
-     if(++errors>=12&&errors>sent/3){halt=true;throw Error('Много ошибок загрузки минутных свечей. Проход остановлен.')}
+     if(++errors>=12&&errors>sent/3){halt=true;throw Object.assign(Error('Много ошибок загрузки минутных свечей. Проход остановлен.'),{http:e.http})}
     }
     bar.value=++done;
     if(done%5===0||done===1)set('msg',(streamed?'Догружаю пропуски · ':'Загружаю историю · ')+done+' / '+total+' · '+time(T)+' Киев');
@@ -934,33 +942,41 @@ async function scan(signal){
  const attempts=sent+streamed;
  offset=sent>=queue.length?0:universe.indexOf(queue[sent]);
  set('msg','Проверяю спред · '+time(T)+' Киев');
+ trace?.progress('quotes',T);
  const quotes=await get('ticker/bookTicker',signal);
  const books=R.bookIndex(quotes);
  signal.throwIfAborted();
- if(now()-T>90000)throw Error('Загрузка заняла слишком долго. Данные устарели.');
+ if(now()-T>90000)throw Object.assign(Error('Загрузка заняла слишком долго. Данные устарели.'),{issue:'expired'});
  snap={T,now:now(),local:Date.now(),res,btc,books,total,attempts,errors,universe,streamed,sent,
    streamSymbols:new Set(fast.keys()),btcStream:fast.has('BTCUSDT')};
- paperUI.record(snap);
+ trace?.progress('paper',T);
+ const accepted=paperUI.record(snap);
+ trace?.finish(accepted?'accepted':'ignored');
  draw(true);
  snap.elapsed=now()-T;
  set('speed','До вывода · '+fmt(snap.elapsed/1000,1)+' с от закрытия М1 · поток '+streamed+' · запросы свечей '+sent+' · BTC '+(snap.btcStream?'из потока':'по запросу'));
  set('msg',(attempts<total?'Частичный проход. ':'')+(feed.connected?'Поток подключён. ':'Резервный опрос. ')+'Следующий проход после закрытия минуты.');
  return Math.max(1000,T+R.MIN+1650-now());
 }
-function stop(reason){
+function stop(reason,cause='user',http=null){
+ if(running)runHistory.stop(cause,http);
  focusM1?.stop();
  running=false;clearTimeout(timer);ctrl?.abort();feed.close();set('run','Запустить радар');$('run').classList.remove('stop');
  set('msg',reason);age();
 }
 async function cycle(){
  if(!running||busy)return;
- if(document.hidden)return stop('Вкладка скрыта. Для обновления снова запусти радар.');
+ if(document.hidden)return stop('Вкладка скрыта. Для обновления снова запусти радар.','hidden');
  busy=true;ctrl=new AbortController();lastStart=Date.now();
  try{
-  const delay=await scan(ctrl.signal);
+  runHistory.start();
+  const delay=await scan(ctrl.signal,runHistory);
   if(running)timer=setTimeout(cycle,delay);
  }catch(e){
-  if(running)stop(e instanceof TypeError||e.name==='AbortError'?'Не удалось получить данные Binance. Проверь интернет и доступ к fapi.binance.com.':e.message);
+  if(running){
+    const cause=[418,429].includes(e.http)?'limit':e.issue??'error';
+    stop(e instanceof TypeError||e.name==='AbortError'?'Не удалось получить данные Binance. Проверь интернет и доступ к fapi.binance.com.':e.message,cause,e.http);
+  }
  }finally{busy=false}
 }
 function toggle(){
@@ -973,7 +989,7 @@ function toggle(){
  timer=setTimeout(cycle,delay);
 }
 $('run').onclick=toggle;$('save').onclick=download;$('reset').onclick=init;
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&running)stop('Вкладка скрыта. Для обновления снова запусти радар.')});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&running)stop('Вкладка скрыта. Для обновления снова запусти радар.','hidden')});
 for(const k of ['first','repeat','ongoing','build']){
  $('go-'+k).onclick=()=>{$('mode').value=$('mode').value===k?'now':k;draw()};
 }
@@ -990,7 +1006,7 @@ if(panel){
    if(valid(symbol))fire('enot-chart',symbol);
  });
 
- panel.addEventListener('enot-pause',()=>{if(running)stop('Сканирование на паузе. Для обновления нажми «Запустить радар».')});
+ panel.addEventListener('enot-pause',()=>{if(running)stop('Сканирование на паузе. Для обновления нажми «Запустить радар».','panel')});
 }
 setInterval(age,1000);init();
 
@@ -1311,7 +1327,7 @@ const paperUI=(()=>{
  render();
  return {record(snap){
    const next=Paper.step(state,snap);
-   if(next===state)return;
+   if(next===state)return false;
    // Only a new decision owns this scan. Never replace plan evidence at entry or exit.
    const decision=next.log.at(-1);
    if(decision?.T===snap.T&&snap.total!==undefined)decision.coverage=decisionCoverage(snap);
@@ -1321,7 +1337,100 @@ const paperUI=(()=>{
      else{const s=JSON.stringify(state);localStorage.setItem(key,s);raw=s;}
    }catch{warn='Журнал в памяти вкладки. Скачай JSON до закрытия.'}
    render();
+   return true;
  }};
+})();
+
+// Local diagnostics only. Paper.step never consumes these records.
+const runHistory=(()=>{
+ const key='enot-paper-runs-v1',cap=256;
+ const stages={idle:'между проходами',setup:'часы и контракты',wait:'ожидание M1',
+   btc:'свечи BTC',alts:'свечи альтов',quotes:'котировки',paper:'журнал'};
+ const labels={pending:'нет отметки завершения',accepted:'срез обработан',ignored:'срез не принят',
+   user:'остановка вручную',hidden:'вкладка скрыта',panel:'пауза в Штабе',error:'ошибка',
+   limit:'лимит запросов',btc_short:'нет полного ряда BTC',expired:'данные устарели'};
+ const pauses=['user','hidden','panel'];
+ const okTime=n=>Number.isSafeInteger(n)&&n>0&&n<=8640000000000000;
+ const valid=e=>{
+   if(!e||Object.keys(e).length!==7||!okTime(e.started)||!okTime(e.id)||
+      typeof e.stage!=='string'||!Object.hasOwn(stages,e.stage)||
+      typeof e.outcome!=='string'||!Object.hasOwn(labels,e.outcome))return false;
+   if(e.outcome==='pending'?e.ended!==null:!okTime(e.ended))return false;
+   if(['setup','idle'].includes(e.stage)?e.T!==null:!okTime(e.T)||e.T%Radar.MIN)return false;
+   if(e.http!==null&&(!Number.isInteger(e.http)||e.http<100||e.http>599||
+      !['error','limit'].includes(e.outcome)))return false;
+   if((e.outcome==='limit')!==[418,429].includes(e.http))return false;
+   if(e.stage==='idle'&&(!pauses.includes(e.outcome)||e.started!==e.ended))return false;
+   if(['accepted','ignored'].includes(e.outcome)&&e.stage!=='paper')return false;
+   if(e.outcome==='btc_short'&&e.stage!=='btc'||e.outcome==='expired'&&e.stage!=='quotes')return false;
+   return true;
+ };
+ let raw=null,warning='',active=null;
+ let db={v:1,training_eligible:false,through:0,events:[]};
+ try{
+   raw=localStorage.getItem(key);
+   if(raw!==null){
+     const d=JSON.parse(raw);
+     if(!d||d.v!==1||d.training_eligible!==false||Object.keys(d).length!==4||!okTime(d.through)||
+        !Array.isArray(d.events)||d.events.length!==Math.min(cap,d.through)||
+        !d.events.every((e,i)=>valid(e)&&e.id===d.through-d.events.length+i+1))throw Error();
+     db=d;
+   }
+ }catch{warning='История проходов недоступна. Старые записи не меняются.'}
+ function render(){
+   const rows=db.events;
+   const paused=rows.filter(e=>e.stage==='idle').length;
+   const unknown=rows.filter(e=>e.outcome==='pending'&&e!==active).length;
+   const failed=rows.filter(e=>e.stage!=='idle'&&!['pending','accepted','ignored'].includes(e.outcome)).length;
+   set('runCounts',!rows.length?'нет записей':'прервано '+failed+' · пауз '+paused+
+     ' · без завершения '+unknown+(active?' · идёт проход':''));
+   set('runWarning',warning?warning+' Новые события только в этой вкладке.':'');
+   $('runExport').disabled=!rows.length;
+   const last=rows.slice(-8).reverse();
+   const issue=rows.slice().reverse().find(e=>e!==active&&!['accepted','ignored'].includes(e.outcome));
+   if(issue&&!last.includes(issue))last.push(issue);
+   set('runRecent',last.map(e=>'№'+e.id+' · '+new Date(e.started).toLocaleString('ru-RU',{timeZone:'Europe/Kyiv'})+
+     (e.T?' · M1 '+time(e.T):'')+' · '+stages[e.stage]+' · '+(e===active?'идёт проход':labels[e.outcome])+
+     (e.http?' · HTTP '+e.http:'')).join('\n'));
+ }
+ function save(refresh=true){
+   if(!warning)try{
+     if(localStorage.getItem(key)!==raw)warning='История проходов изменилась в другой вкладке.';
+     else{
+       const s=JSON.stringify(db);
+       localStorage.setItem(key,s);raw=s;
+     }
+   }catch{warning='Не удалось записать историю проходов.'}
+   if(refresh)render();
+ }
+ function add(stage,outcome){
+   const started=Date.now();
+   const e={id:++db.through,started,stage,T:null,outcome,http:null,ended:stage==='idle'?started:null};
+   db.events.push(e);
+   if(db.events.length>cap)db.events.shift();
+   return e;
+ }
+ function finish(outcome,http=null){
+   if(!active)return;
+   Object.assign(active,{outcome,http,ended:Date.now()});
+   active=null;save();
+ }
+ $('runExport').onclick=()=>{
+   if(!db.events.length)return;
+   const url=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));
+   const link=document.createElement('a');link.href=url;link.download='enot-paper-runs-'+Date.now()+'.json';link.click();
+   setTimeout(()=>URL.revokeObjectURL(url),5000);
+ };
+ render();
+ return {
+   start(){active=add('setup','pending');save()},
+   progress(stage,T){if(active){Object.assign(active,{stage,T});save(false)}},
+   finish,
+   stop(cause,http){
+     if(active)finish(cause,http);
+     else if(pauses.includes(cause)){add('idle',cause);save()}
+   }
+ };
 })();
 
 </script></body></html>

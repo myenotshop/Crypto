@@ -315,7 +315,7 @@ const paperUI=(()=>{
  render();
  return {record(snap){
    const next=Paper.step(state,snap);
-   if(next===state)return;
+   if(next===state)return false;
    // Only a new decision owns this scan. Never replace plan evidence at entry or exit.
    const decision=next.log.at(-1);
    if(decision?.T===snap.T&&snap.total!==undefined)decision.coverage=decisionCoverage(snap);
@@ -325,5 +325,98 @@ const paperUI=(()=>{
      else{const s=JSON.stringify(state);localStorage.setItem(key,s);raw=s;}
    }catch{warn='Журнал в памяти вкладки. Скачай JSON до закрытия.'}
    render();
+   return true;
  }};
+})();
+
+// Local diagnostics only. Paper.step never consumes these records.
+const runHistory=(()=>{
+ const key='enot-paper-runs-v1',cap=256;
+ const stages={idle:'между проходами',setup:'часы и контракты',wait:'ожидание M1',
+   btc:'свечи BTC',alts:'свечи альтов',quotes:'котировки',paper:'журнал'};
+ const labels={pending:'нет отметки завершения',accepted:'срез обработан',ignored:'срез не принят',
+   user:'остановка вручную',hidden:'вкладка скрыта',panel:'пауза в Штабе',error:'ошибка',
+   limit:'лимит запросов',btc_short:'нет полного ряда BTC',expired:'данные устарели'};
+ const pauses=['user','hidden','panel'];
+ const okTime=n=>Number.isSafeInteger(n)&&n>0&&n<=8640000000000000;
+ const valid=e=>{
+   if(!e||Object.keys(e).length!==7||!okTime(e.started)||!okTime(e.id)||
+      typeof e.stage!=='string'||!Object.hasOwn(stages,e.stage)||
+      typeof e.outcome!=='string'||!Object.hasOwn(labels,e.outcome))return false;
+   if(e.outcome==='pending'?e.ended!==null:!okTime(e.ended))return false;
+   if(['setup','idle'].includes(e.stage)?e.T!==null:!okTime(e.T)||e.T%Radar.MIN)return false;
+   if(e.http!==null&&(!Number.isInteger(e.http)||e.http<100||e.http>599||
+      !['error','limit'].includes(e.outcome)))return false;
+   if((e.outcome==='limit')!==[418,429].includes(e.http))return false;
+   if(e.stage==='idle'&&(!pauses.includes(e.outcome)||e.started!==e.ended))return false;
+   if(['accepted','ignored'].includes(e.outcome)&&e.stage!=='paper')return false;
+   if(e.outcome==='btc_short'&&e.stage!=='btc'||e.outcome==='expired'&&e.stage!=='quotes')return false;
+   return true;
+ };
+ let raw=null,warning='',active=null;
+ let db={v:1,training_eligible:false,through:0,events:[]};
+ try{
+   raw=localStorage.getItem(key);
+   if(raw!==null){
+     const d=JSON.parse(raw);
+     if(!d||d.v!==1||d.training_eligible!==false||Object.keys(d).length!==4||!okTime(d.through)||
+        !Array.isArray(d.events)||d.events.length!==Math.min(cap,d.through)||
+        !d.events.every((e,i)=>valid(e)&&e.id===d.through-d.events.length+i+1))throw Error();
+     db=d;
+   }
+ }catch{warning='История проходов недоступна. Старые записи не меняются.'}
+ function render(){
+   const rows=db.events;
+   const paused=rows.filter(e=>e.stage==='idle').length;
+   const unknown=rows.filter(e=>e.outcome==='pending'&&e!==active).length;
+   const failed=rows.filter(e=>e.stage!=='idle'&&!['pending','accepted','ignored'].includes(e.outcome)).length;
+   set('runCounts',!rows.length?'нет записей':'прервано '+failed+' · пауз '+paused+
+     ' · без завершения '+unknown+(active?' · идёт проход':''));
+   set('runWarning',warning?warning+' Новые события только в этой вкладке.':'');
+   $('runExport').disabled=!rows.length;
+   const last=rows.slice(-8).reverse();
+   const issue=rows.slice().reverse().find(e=>e!==active&&!['accepted','ignored'].includes(e.outcome));
+   if(issue&&!last.includes(issue))last.push(issue);
+   set('runRecent',last.map(e=>'№'+e.id+' · '+new Date(e.started).toLocaleString('ru-RU',{timeZone:'Europe/Kyiv'})+
+     (e.T?' · M1 '+time(e.T):'')+' · '+stages[e.stage]+' · '+(e===active?'идёт проход':labels[e.outcome])+
+     (e.http?' · HTTP '+e.http:'')).join('\n'));
+ }
+ function save(refresh=true){
+   if(!warning)try{
+     if(localStorage.getItem(key)!==raw)warning='История проходов изменилась в другой вкладке.';
+     else{
+       const s=JSON.stringify(db);
+       localStorage.setItem(key,s);raw=s;
+     }
+   }catch{warning='Не удалось записать историю проходов.'}
+   if(refresh)render();
+ }
+ function add(stage,outcome){
+   const started=Date.now();
+   const e={id:++db.through,started,stage,T:null,outcome,http:null,ended:stage==='idle'?started:null};
+   db.events.push(e);
+   if(db.events.length>cap)db.events.shift();
+   return e;
+ }
+ function finish(outcome,http=null){
+   if(!active)return;
+   Object.assign(active,{outcome,http,ended:Date.now()});
+   active=null;save();
+ }
+ $('runExport').onclick=()=>{
+   if(!db.events.length)return;
+   const url=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));
+   const link=document.createElement('a');link.href=url;link.download='enot-paper-runs-'+Date.now()+'.json';link.click();
+   setTimeout(()=>URL.revokeObjectURL(url),5000);
+ };
+ render();
+ return {
+   start(){active=add('setup','pending');save()},
+   progress(stage,T){if(active){Object.assign(active,{stage,T});save(false)}},
+   finish,
+   stop(cause,http){
+     if(active)finish(cause,http);
+     else if(pauses.includes(cause)){add('idle',cause);save()}
+   }
+ };
 })();

@@ -164,15 +164,15 @@ async function get(path,signal){
    if([418,429].includes(r.status)){
     const sec=Math.max(120,Number(r.headers.get('Retry-After'))||0);
     cooldown=Date.now()+sec*1000;
-    throw Object.assign(Error('Лимит Binance. Повтори после '+time(cooldown)+' по Киеву.'),{fatal:true});
+    throw Object.assign(Error('Лимит Binance. Повтори после '+time(cooldown)+' по Киеву.'),{fatal:true,http:r.status});
    }
-   if(!r.ok)throw Object.assign(Error('Binance · HTTP '+r.status),{fatal:[401,403,451].includes(r.status)});
+   if(!r.ok)throw Object.assign(Error('Binance · HTTP '+r.status),{fatal:[401,403,451].includes(r.status),http:r.status});
    return await r.json();
  }finally{clearTimeout(t);signal.removeEventListener('abort',abort)}
 }
 const sleep=ms=>new Promise(ok=>setTimeout(ok,ms));
 const feed=MinuteFeed.make();
-async function scan(signal){
+async function scan(signal,trace=null){
  set('msg','Сверяю часы и список контрактов…');
  const clock=async()=>{
    const {serverTime}=await get('time',signal),local=Date.now();
@@ -189,6 +189,7 @@ async function scan(signal){
  if(ageMs>32000)T+=R.MIN;
  if(snap&&T<=snap.T)T=snap.T+R.MIN;
  if(T-now()>R.MIN)throw Error('Нарушен порядок времени биржи. Срез пропущен.');
+ trace?.progress('wait',T);
  if(now()<T+1500){
    set('msg','Жду закрытия ближайшей минуты по часам Binance…');
    while(now()<T+1500){signal.throwIfAborted();await sleep(Math.min(300,T+1500-now()))}
@@ -213,8 +214,10 @@ async function scan(signal){
    if(a)fast.set(s,a);
  }
  const series=async symbol=>R.series(await get('klines?symbol='+encodeURIComponent(symbol)+'&interval=1m&limit='+R.N+'&endTime='+(T-1),signal),T);
+ trace?.progress('btc',T);
  const btc=fast.get('BTCUSDT')||await series('BTCUSDT');
- if(!btc)throw Error('Нет полных свечей BTC. Срез пропущен.');
+ if(!btc)throw Object.assign(Error('Нет полных свечей BTC. Срез пропущен.'),{issue:'btc_short'});
+ trace?.progress('alts',T);
  offset%=total;
  const rotation=universe.slice(offset).concat(universe.slice(0,offset));
  const priority=rotation.filter(s=>pins.has(s)).slice(0,25), first=new Set(priority);
@@ -237,7 +240,7 @@ async function scan(signal){
      if(a)res.push([symbol,a]);
     }catch(e){
      if(e.fatal||signal.aborted){halt=true;throw e}
-     if(++errors>=12&&errors>sent/3){halt=true;throw Error('Много ошибок загрузки минутных свечей. Проход остановлен.')}
+     if(++errors>=12&&errors>sent/3){halt=true;throw Object.assign(Error('Много ошибок загрузки минутных свечей. Проход остановлен.'),{http:e.http})}
     }
     bar.value=++done;
     if(done%5===0||done===1)set('msg',(streamed?'Догружаю пропуски · ':'Загружаю историю · ')+done+' / '+total+' · '+time(T)+' Киев');
@@ -248,33 +251,41 @@ async function scan(signal){
  const attempts=sent+streamed;
  offset=sent>=queue.length?0:universe.indexOf(queue[sent]);
  set('msg','Проверяю спред · '+time(T)+' Киев');
+ trace?.progress('quotes',T);
  const quotes=await get('ticker/bookTicker',signal);
  const books=R.bookIndex(quotes);
  signal.throwIfAborted();
- if(now()-T>90000)throw Error('Загрузка заняла слишком долго. Данные устарели.');
+ if(now()-T>90000)throw Object.assign(Error('Загрузка заняла слишком долго. Данные устарели.'),{issue:'expired'});
  snap={T,now:now(),local:Date.now(),res,btc,books,total,attempts,errors,universe,streamed,sent,
    streamSymbols:new Set(fast.keys()),btcStream:fast.has('BTCUSDT')};
- paperUI.record(snap);
+ trace?.progress('paper',T);
+ const accepted=paperUI.record(snap);
+ trace?.finish(accepted?'accepted':'ignored');
  draw(true);
  snap.elapsed=now()-T;
  set('speed','До вывода · '+fmt(snap.elapsed/1000,1)+' с от закрытия М1 · поток '+streamed+' · запросы свечей '+sent+' · BTC '+(snap.btcStream?'из потока':'по запросу'));
  set('msg',(attempts<total?'Частичный проход. ':'')+(feed.connected?'Поток подключён. ':'Резервный опрос. ')+'Следующий проход после закрытия минуты.');
  return Math.max(1000,T+R.MIN+1650-now());
 }
-function stop(reason){
+function stop(reason,cause='user',http=null){
+ if(running)runHistory.stop(cause,http);
  focusM1?.stop();
  running=false;clearTimeout(timer);ctrl?.abort();feed.close();set('run','Запустить радар');$('run').classList.remove('stop');
  set('msg',reason);age();
 }
 async function cycle(){
  if(!running||busy)return;
- if(document.hidden)return stop('Вкладка скрыта. Для обновления снова запусти радар.');
+ if(document.hidden)return stop('Вкладка скрыта. Для обновления снова запусти радар.','hidden');
  busy=true;ctrl=new AbortController();lastStart=Date.now();
  try{
-  const delay=await scan(ctrl.signal);
+  runHistory.start();
+  const delay=await scan(ctrl.signal,runHistory);
   if(running)timer=setTimeout(cycle,delay);
  }catch(e){
-  if(running)stop(e instanceof TypeError||e.name==='AbortError'?'Не удалось получить данные Binance. Проверь интернет и доступ к fapi.binance.com.':e.message);
+  if(running){
+    const cause=[418,429].includes(e.http)?'limit':e.issue??'error';
+    stop(e instanceof TypeError||e.name==='AbortError'?'Не удалось получить данные Binance. Проверь интернет и доступ к fapi.binance.com.':e.message,cause,e.http);
+  }
  }finally{busy=false}
 }
 function toggle(){
@@ -287,7 +298,7 @@ function toggle(){
  timer=setTimeout(cycle,delay);
 }
 $('run').onclick=toggle;$('save').onclick=download;$('reset').onclick=init;
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&running)stop('Вкладка скрыта. Для обновления снова запусти радар.')});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&running)stop('Вкладка скрыта. Для обновления снова запусти радар.','hidden')});
 for(const k of ['first','repeat','ongoing','build']){
  $('go-'+k).onclick=()=>{$('mode').value=$('mode').value===k?'now':k;draw()};
 }
@@ -304,6 +315,6 @@ if(panel){
    if(valid(symbol))fire('enot-chart',symbol);
  });
 
- panel.addEventListener('enot-pause',()=>{if(running)stop('Сканирование на паузе. Для обновления нажми «Запустить радар».')});
+ panel.addEventListener('enot-pause',()=>{if(running)stop('Сканирование на паузе. Для обновления нажми «Запустить радар».','panel')});
 }
 setInterval(age,1000);init();

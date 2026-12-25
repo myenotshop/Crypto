@@ -3,10 +3,12 @@ const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const code=['radar.js','history.js','feed.js','view.js','journal.js']
  .map(name=>fs.readFileSync(path.join(__dirname,name),'utf8')).join('\n');
 const T=1700000040000,M=60000,key='enot-paper-v1';
-function page(raw=null,at=T){
+function page(raw=null,at=T,storage=null){
  let now=at+2600,settings;
- const data=new Map([[key,raw]]),els={},requested=[];
- const document={hidden:false,addEventListener(){},getElementById(id){
+ const data=storage??new Map([[key,raw]]),els={},requested=[];
+ const listeners={};
+ const document={hidden:false,addEventListener(name,fn){(listeners[name]??=[]).push(fn)},
+   dispatchEvent(e){for(const f of listeners[e.type]??[])f(e)},getElementById(id){
    return els[id]??={value:'',checkValidity:()=>true,classList:{toggle(){},add(){},remove(){}}};
  }};
  const localStorage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
@@ -35,10 +37,13 @@ function page(raw=null,at=T){
    return {ok:status===200,status,json:async()=>value};
  }
  const ctx=vm.createContext({document,localStorage,fetch,Date:class extends Date{static now(){return now}},
-   setTimeout(fn,ms){if(ms<=100){now+=ms;fn()}},setInterval(){},clearTimeout(){},URL,AbortController});
+   setTimeout(fn,ms){if(ms>0&&ms<=100){now+=ms;fn()}},setInterval(){},clearTimeout(){},URL,AbortController});
  vm.runInContext(code+"\nfor(const id of Object.keys(fields))$(id).value=fields[id][1];$('mode').value='now';",ctx);
- return {els,requested,data,ctx,async scan(pairs,options={},time=at){
+ function configure(pairs,options={},time=at){
    settings={pairs,...options};now=time+2600;requested.length=0;
+ }
+ return {els,requested,data,ctx,configure,async scan(pairs,options={},time=at){
+   configure(pairs,options,time);
    await vm.runInContext('scan(new AbortController().signal)',ctx);
    return JSON.parse(data.get(key)).log.at(-1);
  }};
