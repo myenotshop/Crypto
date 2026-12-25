@@ -33,3 +33,9 @@ test('permanent rejection never retries',async()=>{
  let n=0;const t=createTransport(async()=>{n++;return {ok:false,status:409}},{pause:1});
  await A.rejects(t('decide',{}));A.equal(n,1);
 });
+test('last binding retained after stopping, no stale cursor',async()=>{
+ const sent=[];const b=createBridge((k,p)=>{sent.push([k,p]);return k==='select'?{selection:'s'}:k==='observe'?{seq:p.event.seq,token:'a'.repeat(64)}:{}},()=>({origin:1,mono:100}),()=>String(sent.length));
+ b.select({binding:base,origin:1,mono:1});await wait();b.event({...base,seq:1});await wait();
+ const stopped=b.lastBinding();A.equal(stopped.through,1);A.equal(stopped.streamStopped,true);
+ const p=JSON.parse(b.prepare(stopped,{action:'pass'}));A.equal(p.streamStopped,true);A.equal(p.through,1);A.equal(p.binding.streamStopped,undefined);
+});
