@@ -145,7 +145,7 @@ class Deploy(unittest.TestCase):
             if args[1]=='disable':
                 self.timer=False
             return NS(stdout='not-found',returncode=0)
-        self.state=lambda:dict(timer=self.timer,enabled=self.timer,flow=True,latest=dict(last=[T,int(r.time.time()*1000),'skip']))
+        self.state=lambda:dict(timer=self.timer,enabled=self.timer,flow=True,latest=dict(last=[int(r.time.time()//60)*60000,int(r.time.time()*1000),'skip']))
         ns={'__name__':'test'}
         exec(build.build(),ns)
         self.files=ns['BUNDLE']
@@ -170,6 +170,11 @@ class Deploy(unittest.TestCase):
             self.assertFalse(r.install(self.files,'stop')['timer'])
         self.assertFalse(any(r.FLOW in c for c in self.calls))
         self.assertTrue((r.APP/'paper.py').exists())
+    def test_wait_journal(self):
+        ok=self.state()
+        states=iter([dict(latest=None),ok,dict(ok,timer=True,enabled=True)])
+        self.state=lambda:next(states)
+        self.assertTrue(r.install(self.files,'start')['enabled'])
     def test_rollback(self):
         self.fail=True
         with self.assertRaises(RuntimeError):
