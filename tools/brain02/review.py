@@ -32,6 +32,15 @@ def visible_candidates(snapshot):
             for c in snapshot["candidates"]]
 
 
+def confirmed_price(card):
+    q=card.get('confirmation')
+    if q is None:
+        return dict(state='missing' if 'confirmation' in card else 'legacy')
+    age=card['at_ms']-q['event_ms']
+    state='stale' if age>card['limits']['price'] else 'unverified' if q['verified_ms'] is None else 'ok'
+    return dict(q,state=state,age_ms=age)
+
+
 def card_view(card, rows):
     """Исходная мысль и отдельно всё, что появилось позже."""
     snap = next(r for r in rows if r["id"] == card["snapshot"])
@@ -96,6 +105,7 @@ def card_view(card, rows):
         later.append("attempt_without_valid_idea")
     return dict(
         id=card["id"], session=card["session"], mode=card["mode"], symbol=card["symbol"], actor=card["actor"],
+        confirmation=confirmed_price(card),
         original=dict(action=card["action"], style=card["style"], side=card["side"], trigger=card["trigger"],
                       cancel=card["cancel"], target=card["target"], expires_ms=card["expires_ms"], reason=card["reason"],
                       at_ms=at, recorded_ms=card["_recorded_ms"], clock=card["_clock"], versions=card["versions"],
@@ -228,6 +238,11 @@ def show(res):
         out += ["", f"=== {c['symbol']} · {name} · {c['id']} · {c['mode']}", "ИСХОДНАЯ МЫСЛЬ",
                 f"  решено {clock_text(o['at_ms'])}, записано через {o['recorded_ms'] - o['at_ms']} мс, часы {o['clock']}",
                 f"  попала в список: {o['picked_because']}", f"  причина: {o['reason']}"]
+        q=c["confirmation"]
+        labels={"legacy":"старая запись без отдельной цены", "missing":"неизвестна", "ok":"актуальна",
+                "stale":"устарела","unverified":"полнота не проверена"}
+        shown=(str(q["value"])+" · "+q["source"]+" · "+str(q["age_ms"])+" мс · ") if "value" in q else ""
+        out.append("  цена при решении · "+shown+labels[q["state"]])
         if o["action"] == "idea":
             out.append(f"  сторона {o['side'] or 'НЕ УКАЗАНА'}, стиль {o['style']}")
             for f, label in (("trigger", "условие"), ("cancel", "отмена"), ("target", "цель")):
