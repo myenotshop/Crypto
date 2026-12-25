@@ -29,6 +29,42 @@ test('same id, wrong payload is not success; queue survives',async()=>{
 test('terminal server refusal permits correction only after matching persisted reject id',async()=>{
  const box=createOutbox(memory());let attempts=0;
  const c=cardController({prepare:(_b,f)=>JSON.stringify({...JSON.parse(raw),requestId:f.action==='pass'?'d':'new',fields:f}),submit:async()=>{attempts++;throw Object.assign(Error('bad field'),{rejected:true,requestId:attempts===1?'d':'wrong'})}},()=>({}),()=>{},box);
- await c.submit({action:'pass'});A.equal(box.list()[0].rejection,'bad field');A.equal(c.correct(),true);A.equal(box.list().length,0);
+ await c.submit({action:'pass'});A.equal(box.list()[0].rejection,'bad field');A.equal(c.correct(),true);A.equal(box.list()[0].raw,raw);
  await c.submit({action:'idea'});A.equal(c.correct(),false);A.equal(box.list()[0].id,'new');
+});
+
+async function rejectedBox(){
+ const store=memory(),box=createOutbox(store,{limit:1});
+ await A.rejects(box.replay(raw,async()=>{throw Object.assign(Error('bad'),{rejected:true,requestId:'d'})}));
+ const next=JSON.stringify({...JSON.parse(raw),requestId:'next'});
+ return {store,box,next,source:box.list()[0]};
+}
+test('correction survives reload and lost response, keeps previous until verified',async()=>{
+ const {store,box,next,source}=await rejectedBox();
+ await A.rejects(box.replay(next,async()=>receipt,source));
+ const after=createOutbox(store),item=after.list()[0];
+ A.equal(item.raw,next);A.equal(item.rejection,null);
+ A.equal(JSON.parse(store.getItem(store.key(0))).previous,raw);
+ await after.replay(item.raw,async body=>{A.equal(body,next);return {...receipt,id:'next'}},item);
+ A.equal(store.length,0);
+});
+test('other tab cannot replace or revive a correction after another submit',async()=>{
+ const {store,box,next,source}=await rejectedBox();
+ const other=createOutbox(store);
+ let finish,calls=0;
+ const first=box.replay(next,()=>new Promise(resolve=>{finish=resolve}),source);
+ const second=()=>other.replay(next.replace('next','other'),()=>calls++,source);
+ await A.rejects(second(),{notSent:true});finish({...receipt,id:'next'});await first;
+ await A.rejects(second(),{notSent:true});A.equal(calls,0);A.equal(store.length,0);
+});
+test('quota failure preserves rejected original and never sends',async()=>{
+ const {store,box,next,source}=await rejectedBox();let sent=false;
+ store.setItem=()=>{throw Error('quota')};
+ await A.rejects(box.replay(next,()=>{sent=true},source),{notSent:true});
+ A.equal(sent,false);A.deepEqual(box.list(),[source]);
+});
+test('correction cannot silently switch pairs',async()=>{
+ const {box,next,source}=await rejectedBox();
+ await A.rejects(box.replay(next.replace('SOLUSDT','STRKUSDT'),()=>{},source),/другой пары/);
+ A.deepEqual(box.list(),[source]);
 });

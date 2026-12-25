@@ -5,22 +5,29 @@ if(typeof window!=='undefined')globalThis.WebSocket=class{constructor(){fixtureS
 const observer=typeof window==='undefined'?null:createBridge(createTransport((...a)=>fetch(...a)),()=>({origin:performance.timeOrigin,mono:performance.now()}),()=>crypto.randomUUID());
 // Standalone card lifecycle: retry the exact frozen click; explicit new card clears it.
 function cardController(bridge,readBinding,onChange,outbox=null){
- let frozen=null,busy=false,saved=false,rejected=false;
+ let source=null,frozen=null,busy=false,saved=false,rejected=false;
  async function submit(fields){
    if(busy||saved||rejected)return;
    busy=true;onChange({busy,saved,frozen});
    try{
      if(!frozen)frozen=bridge.prepare(readBinding(),fields);
      onChange({busy,saved,frozen});
-     let result=await (outbox?outbox.replay(frozen,bridge.submit):bridge.submit(frozen));saved=true;onChange({busy:false,saved,frozen,result});
+     let result=await (outbox?outbox.replay(frozen,bridge.submit,source):bridge.submit(frozen));saved=true;source=null;onChange({busy:false,saved,frozen,result});
      return result;
-   }catch(e){rejected=e.canCorrect===true;onChange({busy:false,saved,frozen,rejected,error:e.message});}
+   }catch(e){
+     rejected=e.canCorrect===true;
+     if(e.notSent)frozen=null;
+     onChange({busy:false,saved,frozen,rejected,notSent:!frozen,error:e.message});
+   }
    finally{busy=false}
  }
- function fresh(){if(busy||frozen&&!saved)return false;frozen=null;saved=false;onChange({busy,saved,frozen});return true}
+ function fresh(item=null){if(busy||frozen&&!saved)return false;source=item;frozen=null;saved=false;onChange({busy,saved,frozen});return true}
  function correct(){
    if(busy||!frozen||!rejected||!outbox)return false;
-   outbox.archive(frozen);frozen=null;rejected=false;saved=false;onChange({busy,saved,frozen});return true;
+   source=outbox.list().find(item=>item.raw===frozen&&item.rejection)||null;
+   frozen=null;rejected=false;saved=false;
+   onChange({busy,saved,frozen,notSent:true,error:source?null:'Отказ уже обработан в другой вкладке. Текст оставлен в форме, проверь историю.'});
+   return true;
  }
  return {submit,fresh,correct};
 }
@@ -34,6 +41,9 @@ if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=
  for(const el of document.querySelectorAll('main > *'))if(el.id!=='focusBox'){el.hidden=true;el.style.display='none';el.inert=true}
  const plan=get('testPlan'),syncPlan=()=>{plan.hidden=form.elements.action.value!=='idea';for(const name of ['side','trigger','cancel','target','minutes'])form.elements[name].required=!plan.hidden};
  form.elements.action.onchange=syncPlan;syncPlan();
+ let dirty=false;
+ form.addEventListener('input',()=>{dirty=true});
+ const mayReplace=()=>!dirty||confirm('Заменить текущий черновик? Несохранённые изменения будут потеряны.');
  let sym=null,bar=null,up=false,replaying=false;
  const outbox=createOutbox({get length(){return localStorage.length},key:i=>localStorage.key(i),getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v),removeItem:k=>localStorage.removeItem(k)});
  const history=async()=>{try{const r=await fetch('/api/bridge/history?with_count=1');if(!r.ok)throw Error('HTTP '+r.status);const {rows,total}=await r.json();get('testHistory').textContent='Показано '+rows.length+' из '+total+'\n'+rows.map(x=>[x.binding.symbol,x.fields?.action,x.fields?.style,x.fields?.reason,x.coverage,x.id].join(' · ')).join('\n')}catch(e){get('testHistory').textContent=e.message}};
@@ -44,7 +54,18 @@ if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=
      if(!items.length)box.textContent='Нет ожидающих записей';
      for(const item of items){
        const b=document.createElement('button');b.type='button';b.textContent=(item.rejection?'Отклонено · исправить ':'Повторить ')+item.symbol+' · '+item.fields?.action+' · '+item.id.slice(0,8);b.disabled=replaying;
-       b.onclick=async()=>{if(replaying)return;if(item.rejection){if(!c.fresh()){get('testResult').textContent='Заверши текущую карточку';return}try{restore(item.fields);pick(item.symbol);outbox.archive(item.raw);pending()}catch(e){get('testResult').textContent=e.message}return;}replaying=true;pending();try{await outbox.replay(item.raw,observer.submit);await history()}catch(e){get('testResult').textContent=e.message}finally{replaying=false;pending()}};
+       b.onclick=async()=>{
+         if(replaying)return;
+         if(item.rejection){
+           if(!mayReplace())return;
+           if(!c.fresh(item)){get('testResult').textContent='Заверши текущую карточку';return}
+           restore(item.fields);dirty=true;pick(item.symbol);return;
+         }
+         replaying=true;pending();
+         try{await outbox.replay(item.raw,observer.submit,item);await history()}
+         catch(e){get('testResult').textContent=e.message}
+         finally{replaying=false;pending()}
+       };
        box.append(b);
      }
    }catch(e){box.textContent='Локальные записи недоступны: '+e.message}
@@ -54,8 +75,8 @@ if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=
    save.disabled=s.busy||s.saved||!!s.rejected;correct.hidden=!s.rejected;fresh.disabled=s.busy||!!s.frozen&&!s.saved;for(const id of ['testA','testB'])get(id).disabled=s.busy||!!s.frozen;
    for(const name of ['action','style','reason','side','trigger','cancel','target','minutes','needs'])form.elements[name].disabled=!!s.frozen;
    save.textContent=s.frozen&&!s.saved?'Повторить ту же запись':'Сохранить';
-   get('testResult').textContent=s.error?(s.rejected?'Окончательно отклонено: ':'Запись не подтверждена, возможно уже сохранена: ')+s.error:s.result?JSON.stringify(s.result,null,2):s.busy?'Сохраняю…':'';
-   if(s.saved)history();pending();
+   get('testResult').textContent=s.error?(s.notSent?'Не отправлено: ':s.rejected?'Окончательно отклонено: ':'Запись не подтверждена, возможно уже сохранена: ')+s.error:s.result?JSON.stringify(s.result,null,2):s.busy?'Сохраняю…':'';
+   if(s.saved){dirty=false;history()}pending();
  },outbox);
  function pick(s){
    const t=Date.now();bar=Math.floor(t/60000)*60000;up=false;sym=s;
@@ -73,8 +94,8 @@ if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=
  form.onsubmit=e=>{e.preventDefault();const b=readBinding();if(b)get('testPair').textContent='Карточка: '+b.symbol+(b.streamStopped?' · поток остановлен':'');const v=n=>form.elements[n].value,action=v('action');
    c.submit({schema:1,action,style:v('style'),reason:v('reason'),needs:v('needs'),plan:action==='idea'?{side:v('side'),trigger:v('trigger'),cancel:v('cancel'),target:v('target'),minutes:v('minutes')}:null});
  };
- correct.onclick=()=>{try{c.correct()}catch(e){get('testResult').textContent=e.message}};
- fresh.onclick=()=>{if(c.fresh()){form.reset();syncPlan()}};
+ correct.onclick=()=>{try{if(c.correct())dirty=true}catch(e){get('testResult').textContent=e.message}};
+ fresh.onclick=()=>{if(mayReplace()&&c.fresh()){form.reset();dirty=false;syncPlan()}};
  history();pending();addEventListener('storage',pending);
 });
 

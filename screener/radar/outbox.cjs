@@ -43,14 +43,26 @@ function windowMatches(p,r){
 function createOutbox(storage,{prefix='enot.fixture.pending.v1.',limit=100}={}){
  const parse=raw=>{const p=JSON.parse(raw);if(!p||typeof p.requestId!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(p.requestId)||p.binding?.mode!=='fixture')throw Error('Неверная карточка');return p};
  const rejectedPrefix=prefix+"rejected.";
- const list=()=>{
+ // A rejected card and its replacement share one slot. Replace it atomically
+ // before sending. Keep the previous rejected body until the receipt is verified.
+ function read(slot){
+   const value=storage.getItem(prefix+slot);
+   if(value===null)return null;
+   const entry=JSON.parse(value), wrapped=entry.version===2&&entry.slot===slot;
+   const raw=wrapped?entry.raw:value,p=parse(raw);
+   if(!wrapped&&slot!==p.requestId)throw Error('Неверный ключ карточки');
+   return {slot,id:p.requestId,raw,fields:p.fields,symbol:p.binding.symbol,
+           rejection:storage.getItem(rejectedPrefix+p.requestId)};
+ }
+ function list(){
    const found=[];
-   for(let i=0;i<storage.length;i++){const key=storage.key(i);if(typeof key!=='string'||!key.startsWith(prefix)||key.startsWith(rejectedPrefix))continue;
-     const raw=storage.getItem(key);if(raw===null)continue;
-     try{const p=parse(raw);if(key===prefix+p.requestId)found.push({id:p.requestId,raw,fields:p.fields,symbol:p.binding.symbol,rejection:storage.getItem(rejectedPrefix+p.requestId)})}catch{}
+   for(let i=0;i<storage.length;i++){
+     const key=storage.key(i);
+     if(typeof key!=='string'||!key.startsWith(prefix)||key.startsWith(rejectedPrefix))continue;
+     try{const item=read(key.slice(prefix.length));if(item)found.push(item)}catch{}
    }
    return found;
- };
+ }
  function put(raw){
    if(typeof raw!=='string'||raw.length>128000)throw Error('Слишком большая запись');
    const p=parse(raw),key=prefix+p.requestId,old=storage.getItem(key);
@@ -59,29 +71,52 @@ function createOutbox(storage,{prefix='enot.fixture.pending.v1.',limit=100}={}){
    if(storage.getItem(key)!==raw)throw Error('Не удалось подтвердить локальную запись');
    return p.requestId;
  }
- function remove(raw){
-   const p=parse(raw),key=prefix+p.requestId;
-   if(storage.getItem(key)===raw)storage.removeItem(key);
+ function stage(raw,source){
+   const p=parse(raw);
+   if(!source)return put(raw);
+   const current=read(source.slot);
+   if(current?.raw===raw)return source.slot; // exact retry, including after reload
+   if(!current||current.raw!==source.raw||!current.rejection||current.id===p.requestId)
+     throw Error('Карточка уже изменена в другой вкладке. Проверь историю и очередь.');
+   if(current.symbol!==p.binding.symbol)throw Error('Для другой пары создай новую карточку');
+   if(raw.length>128000)throw Error('Слишком большая запись');
+   const value=JSON.stringify({version:2,slot:source.slot,raw,previous:current.raw});
+   storage.setItem(prefix+source.slot,value);
+   if(storage.getItem(prefix+source.slot)!==value)throw Error('Не удалось сохранить исправление');
+   storage.removeItem(rejectedPrefix+current.id);
+   return source.slot;
  }
- async function replay(raw,submit){
-   const id=put(raw);
+ // Serialize only local transitions. Network delays must not hold the lock.
+ function locked(fn){
+   if(typeof window==='undefined')return fn();
+   if(!navigator.locks)throw Error('Браузер не поддерживает защиту записи между вкладками');
+   return navigator.locks.request(prefix+'write',fn);
+ }
+ async function replay(raw,submit,source=null){
+   const id=parse(raw).requestId;
+   let slot;
+   try{slot=await locked(()=>stage(raw,source))}
+   catch(e){throw Object.assign(Error(e.message),{notSent:true})}
    try{
-     const r=verifyReceipt(raw,await submit(raw));remove(raw);return r;
+     const r=verifyReceipt(raw,await submit(raw));
+     await locked(()=>{
+       if(read(slot)?.raw!==raw)return;
+       storage.removeItem(prefix+slot);
+       storage.removeItem(rejectedPrefix+id);
+     });
+     return r;
    }catch(e){
      if(e.rejected===true&&e.requestId===id){
-       storage.setItem(rejectedPrefix+id,e.message);
-       if(storage.getItem(rejectedPrefix+id)!==e.message)throw Error("Нет подтверждения локального отказа");
+       await locked(()=>{
+         if(read(slot)?.raw!==raw)return;
+         storage.setItem(rejectedPrefix+id,e.message);
+         if(storage.getItem(rejectedPrefix+id)!==e.message)throw Error('Нет подтверждения локального отказа');
+       });
        e.canCorrect=true;
      }
      throw e;
    }
  }
- function archive(raw){
-   const p=parse(raw);
-   if(storage.getItem(rejectedPrefix+p.requestId)===null)throw Error("Нет окончательного отказа");
-   // The original frozen request remains in the server rejection journal; local copy can be removed only explicitly.
-   remove(raw);storage.removeItem(rejectedPrefix+p.requestId);
- }
- return {put,remove,list,replay,archive};
+ return {put,list,replay};
 }
 if(typeof module!=='undefined')module.exports={createOutbox,verifyReceipt};
