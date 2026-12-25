@@ -1,0 +1,12 @@
+[Unit]
+Description=Enot paper observation after each M1 close
+
+[Timer]
+OnCalendar=*-*-* *:*:03 UTC
+AccuracySec=1s
+RandomizedDelaySec=0
+Persistent=false
+Unit=enot-paper.service
+
+[Install]
+WantedBy=timers.target
