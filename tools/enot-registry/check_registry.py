@@ -137,6 +137,15 @@ class Archive(unittest.TestCase):
         self.assertEqual((r["problems"], r["holes"]), ([], []))
         self.assertEqual((len(r["trades"]), len(r["oi"])), (14, 7))
 
+    def test_gap_straddling_composition_change(self):
+        self.con.execute("DELETE FROM oi WHERE k=6 AND received>? AND received<?", (T1-MIN, T1+MIN))
+        r = R.check(self.con, self.reg, T0, END)
+        self.assertEqual(r["holes"], [["oi", 6, T1-MIN, T1+MIN]])
+
+    def test_planned_pause_is_not_an_oi_hole(self):
+        r = R.check(self.con, self.reg, T2-MIN, T3+MIN)
+        self.assertEqual(r["holes"], [])
+
     def test_same_count_other_code(self):
         self.con.execute("UPDATE trades SET k=12 WHERE k=11 AND t<?", (T1,))
         n, = self.con.execute("SELECT count(DISTINCT k) FROM trades WHERE t<?", (T1,)).fetchone()
