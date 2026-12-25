@@ -3,7 +3,7 @@ import argparse
 import json
 from pathlib import Path
 from journal import load, need, num, stamp, pos
-from review import confirmed_price
+from review import confirmed_price, LATE_MS
 
 SOURCE = "binance-usdm-focus-m1"
 STATUSES = {"partial", "early", "cancelled", "unknown", "confirmed", "closeOnly"}
@@ -35,7 +35,7 @@ def binding_source(binding, symbol, mode):
     return f"{SOURCE}/v2/{mode}/{tab}/{stream}/{start}/{symbol}"
 
 
-def select_v2(export, snap, card):
+def select_v2(export, snap, card, minute):
     """Validate transport continuity separately from the price timeline."""
     parts=snap["source"].split("/")
     need(len(parts)==7, "В срезе нет предварительной привязки")
@@ -48,7 +48,8 @@ def select_v2(export, snap, card):
     chosen, unique, streams=[], {}, {}
     last_seq=last_stream=0
     origin=received=None
-    gap=False
+    gap=hidden=False
+    seen_local=None
     for e in export["events"]:
         need(isinstance(e,dict) and all(e.get(k)==binding[k] for k in ("source","mode","tab")),
              "Смешаны источники или вкладки")
@@ -59,7 +60,7 @@ def select_v2(export, snap, card):
             continue
         unique[seq]=e
         need(seq>last_seq and stream>=last_stream,"Нарушена последовательность")
-        if seq>last_seq+1 and seq>binding["through"]+1:
+        if seq>last_seq+1 and seq>binding["through"]+1 and (seen_local is None or seen_local<card["at_ms"]):
             gap=True
         last_seq,last_stream=seq,stream
         need(streams.setdefault(stream,e.get("symbol"))==e.get("symbol"),"Смена пары внутри потока")
@@ -69,13 +70,18 @@ def select_v2(export, snap, card):
              abs(tick["origin"]+tick["received"]-tick["local"])<=3, "Не согласованы часы")
         need(origin is None or (origin==tick["origin"] and received<=tick["received"]),
              "Смена отсчёта времени внутри вкладки")
-        origin,received=tick["origin"],tick["received"]
+        origin,received,seen_local=tick["origin"],tick["received"],tick["local"]
+        need(stream<=binding["stream"] if seq<=binding["through"] else stream>=binding["stream"],
+             "Номер потока противоречит точке выбора")
         if stream==binding["stream"]:
             need(e["symbol"]==symbol, "Поток другой пары")
+            need(stamp(e.get("bar")) and e["bar"]%60000==0,"Повреждена минута события")
             if seq>binding["through"]:
                 chosen.append(e)
+            elif e["bar"]==minute and tick["local"]<card["at_ms"]:
+                hidden=True  # Привязка снята позже начала потока, часть минуты скрыта.
     need(last_seq==through, "Отсутствует конец экспорта")
-    return chosen,gap
+    return chosen,gap,hidden
 
 
 def inspect(rows, export, card_id, minute):
@@ -92,9 +98,9 @@ def inspect(rows, export, card_id, minute):
          snap["session"] == card["session"] and snap["mode"] == card["mode"] and
          snap["at_ms"] <= card["at_ms"] and
          any(c["symbol"] == card["symbol"] for c in snap["candidates"]), "Не совпали источник, сеанс или пара")
-    lost=False
+    lost=hidden=False
     if export["v"]==2:
-        events,lost=select_v2(export,snap,card)
+        events,lost,hidden=select_v2(export,snap,card,minute)
     else:
         need(snap["source"]==SOURCE,"Нельзя понизить версию привязки")
     cutoff = card["at_ms"]
@@ -105,7 +111,9 @@ def inspect(rows, export, card_id, minute):
                   mode=card["mode"], decision_ms=cutoff, action=card["action"],
                   bound_session=export["v"]==2, sequence_gap=lost, external_demand=None,
                   viewed_by_user=None, confirmation_at_decision=confirmed_price(card)["state"],
-                  confirmation_revoked_later=revoked, limited=True, timeline=[])
+                  confirmation_revoked_later=revoked, limited=True, timeline=[],
+                  recorded_late=card["_recorded_ms"]-cutoff > LATE_MS, minute_disputed_later=False,
+                  order_uncertain=False)
     last = None
     seen, origins = {}, set()
     pending, partial = 0, False
@@ -116,18 +124,26 @@ def inspect(rows, export, card_id, minute):
         tick = event.get("tick")
         need(isinstance(tick, dict) and stamp(tick.get("local")), "Нет времени приёма")
         local = tick["local"]
+        status, direction = event.get("status"), event.get("dir")
+        exchange = tick.get("exchange")
         # Equality at millisecond precision does not prove order.
         if local >= cutoff:
+            if local==cutoff:
+                result["order_uncertain"]=True
+                partial=True
+            if local>cutoff and status == "unknown" and stamp(exchange) and exchange >= minute+60000:
+                result["minute_disputed_later"] = True
             continue
-        status, direction = event.get("status"), event.get("dir")
-        need(event.get("interval") == "1m" and status in STATUSES and type(direction) is int and
+        need(isinstance(status, str) and event.get("interval") == "1m" and status in STATUSES and type(direction) is int and
              direction in (-1, 0, 1), "Повреждена разметка М1")
-        exchange = tick.get("exchange")
+        if status == "unknown" and not (stamp(exchange) and exchange < cutoff):
+            exchange = None  # Разрыв доказан местным приёмом, метка биржи для него не нужна.
         if status not in ("partial", "unknown"):
             need(direction and pos(tick.get("price")), "Нет цены или направления")
         if status != "unknown" or exchange is not None:
             need(stamp(exchange), "Нет времени события")
             if exchange >= cutoff:
+                partial = True  # Получено до решения, но метки противоречат. Молча не терять.
                 continue
             if status != "unknown":
                 need(minute <= exchange <= minute + 70000, "Метка вне минуты")
@@ -147,17 +163,21 @@ def inspect(rows, export, card_id, minute):
             partial = True
             pending = 0
         elif status == "early":
+            if pending:
+                partial = True
             pending = direction
         elif status in ("confirmed", "cancelled"):
             if pending != direction:
                 partial = True
             pending = 0
         else:
+            if pending:
+                partial = True
             pending = 0
         result["timeline"].append(dict(status=status, direction=direction, received_ms=local,
                                       exchange_ms=exchange, frame_estimate_ms=frame_before(tick, cutoff)))
-    result["coverage"] = "empty" if not seen else "partial" if partial else "observed_only"
-    if lost:
+    result["coverage"] = "partial" if partial else "empty" if not seen else "observed_only"
+    if lost or hidden:
         result["coverage"]="partial"
     return result
 
