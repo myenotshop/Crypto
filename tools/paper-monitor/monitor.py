@@ -7,7 +7,7 @@
 бросает ConnectionError (связи нет), TimeoutError, RemoteError (удалённая команда упала). Остальное: LOCAL_ERROR.
 
 Код 0: подтверждено. 1: тревога. 2: принять или записать нельзя. 3: подтверждения пока нет. 4: другой опрос ещё идёт.
-В ПАПКЕ только state.json (сводка, база и числа опроса одной атомарной записью) и пустой poll.lock.
+Для монитора выделить отдельную ПАПКУ. Он ведёт state.json (сводка, база и числа опроса одной атомарной записью) и пустой poll.lock.
 Ответ сервера живёт в памяти. Тикеры, цены и решение среза отсекаются ещё на сервере.
 Рядом нужны ../paper-health/health.py, ../paper-vps/remote.py и window.py, либо PAPER_TOOLS с путём к tools.
 """
@@ -282,9 +282,7 @@ def report(state, now):
 def poll(folder, transport, clock=time.time, timer=time.monotonic, sleep=time.sleep):
     use()
     with single(folder):
-        for left in Path(folder).glob(".enot-*"):       # остаток оборванной записи, писатель сейчас только один
-            with contextlib.suppress(OSError):
-                left.unlink()
+        # health.write удаляет только собственный временный файл. После обрыва не угадываем владельца по префиксу.
         old = read(folder)              # испорченное состояние останавливает опрос до обращения к серверу
         cause, info = ask(transport, clock, timer)
         now = int(clock())
