@@ -67,16 +67,17 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <button id="go-ongoing">Продолжение <b id="ongoing">—</b></button>
 <button id="go-build">Ранний рост <b id="build">—</b></button>
 </div>
-<nav><select id="mode"  aria-label="Фаза"><option value="now">Просыпаются и активны</option><option value="first">Первый всплеск</option><option value="repeat">Повтор</option><option value="ongoing">Продолжение</option><option value="build">Ранний рост</option><option value="wake">Просыпаются</option><option value="active">Активны</option><option value="fade">Всплеск стих</option><option value="all">Все проверенные</option></select>
-<select id="sort" aria-label="Порядок"><option value="new">Сначала новые</option><option value="burst">По всплеску</option><option value="move">По движению за 5 мин</option><option value="cash">По обороту за 5 мин</option></select>
+<nav><select id="mode"  aria-label="Фаза"><option value="moving">Движение · все</option><option value="up">Движение · рост</option><option value="down">Движение · падение</option><option value="swing">Движение · колебания</option><option value="now">Просыпаются и активны</option><option value="first">Первый всплеск</option><option value="repeat">Повтор</option><option value="ongoing">Продолжение</option><option value="build">Ранний рост</option><option value="wake">Просыпаются</option><option value="active">Активны</option><option value="fade">Всплеск стих</option><option value="all">Все проверенные</option></select>
+<select id="sort" aria-label="Порядок"><option value="swingScore">По активности цены</option><option value="new">Сначала новые</option><option value="burst">По всплеску</option><option value="move">По движению за 5 мин</option><option value="cash">По обороту за 5 мин</option></select>
 <input id="find" placeholder="Тикер" aria-label="Поиск монеты" maxlength="32">
-<label><input id="weak" type="checkbox" checked>Слабая связь с BTC</label>
+<label><input id="weak" type="checkbox">Слабая связь с BTC</label>
 <label><input id="liquid" type="checkbox" checked>Узкий спред на срезе</label>
 <button id="save" disabled>Срез CSV</button></nav>
-<div class="frame"><table><thead><tr><th>Монета</th><th>Фаза объёма</th><th>1 мин</th><th>5 мин</th><th>Оборот · 20 мин</th><th>Цена · 5 мин</th><th>BTC · 15 мин</th><th>BTC · 1 ч</th><th>Лаг 1 мин</th><th>Спред</th></tr></thead><tbody id="rows"></tbody></table>
+<div class="frame"><table><thead><tr><th>Монета</th><th>Размах 15 / 5 мин</th><th>Фаза объёма</th><th>1 мин</th><th>5 мин</th><th>Оборот · 20 мин</th><th>Цена · 5 мин</th><th>BTC · 15 мин</th><th>BTC · 1 ч</th><th>Лаг 1 мин</th><th>Спред</th></tr></thead><tbody id="rows"></tbody></table>
 <div id="empty">Здесь появятся монеты, прошедшие фильтры. Примеров с вымышленными ценами нет.</div></div>
 <footer id="count">Сканирование работает только при открытой видимой вкладке. Ордера не размещаются.</footer>
 <details><summary>Настроить пороги</summary><nav id="settings"></nav><button id="reset">Исходные значения</button>
+<p>«Движение» требует повторных движений и оборота. Считаем размах закрытий, без фитилей. За 15 минут минимум 0,8% и 300 тыс. USDT, за 5 минут минимум 0,25%, за час от 1,5% или ускорение. Колебания — повод проверить границы диапазона. Спред до 0,05% по умолчанию, глубину надо проверять отдельно. Отбор исследовательский. Журнал всплесков ведётся по прежним правилам и не равен этому списку.</p>
 <p>Изменения сразу пересчитывают последний срез. Для «Просыпается» нужны оба порога за минуту. Для «Активна» нужны оба порога за пять минут и хотя бы две из трёх последних минут с оборотом от 1,5 обычного. После потери условий монета ещё пять минут видна в списке «Всплеск стих».</p></details>
 <details><summary>Как читать радар</summary>
 <p>Первый всплеск появляется после 30 минут без всплесков. Повтор означает, что прошлый был 6–30 минут назад. Продолжение означает интервал в 1–5 минут. Кнопки над таблицей учитывают фильтры. Повторный клик возвращает активный список.</p>
