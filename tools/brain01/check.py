@@ -76,3 +76,20 @@ def check():
 if __name__=="__main__":
     check()
     Path("example.jsonl").write_text("".join(json.dumps(r,ensure_ascii=False)+"\n" for r in events),encoding="utf-8")
+
+def check_audit():
+    from session import audit
+    def run(data):
+        db=connect(":memory:")
+        for r in data: append(db,r)
+        a=audit(db,"demo-01","fixture",2)
+        db.close()
+        return set(a["flags"])
+    assert run(events)=={"coverage_manual","review_missing"}
+    assert {"attempt_gap","attempt_count_mismatch"}<=run([r for r in events if r["attempt"]!=1])
+    assert "no_decision" in run([r for r in events if r["id"]!="b"])
+    assert "stop_qty" in run([r for r in events if r["id"]!="sl2"])
+    assert "position_open" in run([r for r in events if r["id"]!="x2"])
+    assert "order_remainder" in run([r for r in events if r["id"]!="cancel2"])
+    print("6 session checks passed")
+if __name__=="__main__": check_audit()
