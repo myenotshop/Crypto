@@ -1,4 +1,5 @@
 """Append-only synthetic PAPER-01 scans. No writes to manual decisions or learning."""
+import hashlib
 import json
 from fractions import Fraction
 from mono_gate import canonical
@@ -29,6 +30,34 @@ def install(db):
     db.execute("""CREATE TABLE IF NOT EXISTS fixture_paper_frames(
         journal TEXT NOT NULL, minute INTEGER NOT NULL, packet TEXT NOT NULL,
         PRIMARY KEY(journal,minute))""")
+    # Do not silently re-seal a journal if only its control row disappears.
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='fixture_paper_heads'").fetchone():
+        return
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='fixture_paper_heads'").fetchone():
+            db.execute("""CREATE TABLE fixture_paper_heads(
+                journal TEXT PRIMARY KEY, n INTEGER NOT NULL, tip TEXT NOT NULL,
+                legacy INTEGER NOT NULL)""")
+            for name, in db.execute("SELECT DISTINCT journal FROM fixture_paper_frames"):
+                try:
+                    frames = read_frames(db,name)
+                    tip = chain(name,frames)
+                except (ValueError,KeyError,TypeError,OverflowError,RecursionError):
+                    continue  # no head: reject damaged legacy rows on read or append
+                db.execute("INSERT INTO fixture_paper_heads VALUES(?,?,?,?)",
+                           (name,len(frames),tip,len(frames)))
+
+
+def chain(journal, frames, witness=None):
+    """Bind exact canonical packets to an ordered journal, including optional rules."""
+    tip = hashlib.sha256(("fixture-m1-v1:"+journal).encode()).hexdigest()
+    matched = witness is None or witness == "0:"+tip
+    for n, frame in enumerate(frames,1):
+        tip = hashlib.sha256(bytes.fromhex(tip)+canonical(frame).encode()).hexdigest()
+        matched |= witness == f"{n}:{tip}"
+    need(matched,"paper_checkpoint_mismatch")
+    return tip
 
 
 def replay(journal, frames):
@@ -120,22 +149,50 @@ def read_frames(db, journal):
     return frames
 
 
-def snapshot(db, journal):
-    return replay(journal, read_frames(db,journal))
+def check_storage(db,journal,witness):
+    frames = read_frames(db,journal)
+    tip = chain(journal,frames,witness)
+    head = db.execute("SELECT n,tip,legacy FROM fixture_paper_heads WHERE journal=?",(journal,)).fetchone()
+    if head is None:
+        need(not frames,"missing_head")
+        return frames,tip,0
+    n,stored,legacy = head
+    need(n == len(frames) and tip == stored and type(legacy) is int and 0 <= legacy <= n,
+         "damaged_chain")
+    return frames,tip,legacy
 
 
-def append(db, packet):
+def checked(journal,frames,tip,legacy):
+    return dict(replay(journal,frames),checkpoint=f"{len(frames)}:{tip}",legacy_frames=legacy)
+
+
+def snapshot(db, journal, witness=None):
+    # A second connection may append between the two SELECTs.
+    db.execute("SAVEPOINT paper_view")
+    try:
+        frames,tip,legacy = check_storage(db,journal,witness)
+    finally:
+        db.execute("RELEASE paper_view")
+    return checked(journal,frames,tip,legacy)
+
+
+def append(db, packet, witness=None):
     """Caller serializes use of this connection. SQLite serializes separate writers."""
     journal = packet["journal"]
     need(isinstance(journal,str) and ID.fullmatch(journal), "journal")
     raw = canonical(packet)
     with db:
         db.execute("BEGIN IMMEDIATE")
-        frames = read_frames(db,journal)
+        frames,tip,legacy = check_storage(db,journal,witness)
         previous = next((f for f in frames if f["last"] == packet["last"]), None)
         if previous is not None:
             need(canonical(previous) == raw, "conflicting_frame")
-            return replay(journal,frames)
-        result = replay(journal, frames+[packet])
+            return checked(journal,frames,tip,legacy)
+        frames.append(packet)
+        tip = chain(journal,frames)
+        result = checked(journal,frames,tip,legacy)
         db.execute("INSERT INTO fixture_paper_frames VALUES(?,?,?)",(journal,packet["last"],raw))
+        db.execute("""INSERT INTO fixture_paper_heads VALUES(?,?,?,?)
+            ON CONFLICT(journal) DO UPDATE SET n=excluded.n,tip=excluded.tip""",
+            (journal,len(frames),tip,legacy))
         return result

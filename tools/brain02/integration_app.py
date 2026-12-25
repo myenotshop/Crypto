@@ -45,6 +45,10 @@ def read_decisions(db, rid=None):
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args):pass
+    def paper_error(self,e):
+        if getattr(e,"sqlite_errorcode",0) & 255 in (sqlite3.SQLITE_BUSY,sqlite3.SQLITE_LOCKED):
+            return self.out(503,{"error":"Журнал занят. Повтори шаг позже."})
+        return self.out(409,{"error":"Срез M1 или сохранённая история не прошли проверку"})
     def local(self):
         hosts={f"127.0.0.1:{self.server.server_port}",f"localhost:{self.server.server_port}"}
         return self.headers.get("Host") in hosts and self.headers.get("Origin") in {None,*("http://"+h for h in hosts)}
@@ -66,9 +70,9 @@ class Handler(BaseHTTPRequestHandler):
         if paper:
             try:
                 with self.server.ledger.lock:
-                    report=paper_frames.snapshot(self.server.ledger.db,paper.group(1))
-            except (ValueError,KeyError,TypeError,RecursionError,sqlite3.Error):
-                return self.out(409,{"error":"Снимок M1 не прошёл проверку"})
+                    report=paper_frames.snapshot(self.server.ledger.db,paper.group(1),self.headers.get("X-Fixture-Checkpoint"))
+            except (ValueError,KeyError,TypeError,OverflowError,RecursionError,sqlite3.Error) as e:
+                return self.paper_error(e)
             return self.out(200,report)
         if self.path=="/api/bridge/attempts":
             try:
@@ -116,9 +120,9 @@ class Handler(BaseHTTPRequestHandler):
             if kind=="/api/bridge/paper":
                 try:
                     with ledger.lock:
-                        result=paper_frames.append(ledger.db,p)
-                except (ValueError,KeyError,TypeError,OverflowError,RecursionError,sqlite3.Error):
-                    return self.out(409,{"error":"Срез M1 не принят. Проверь исходный план и время."})
+                        result=paper_frames.append(ledger.db,p,self.headers.get("X-Fixture-Checkpoint"))
+                except (ValueError,KeyError,TypeError,OverflowError,RecursionError,sqlite3.Error) as e:
+                    return self.paper_error(e)
             elif kind=="/api/bridge/select":
                 need(p["binding"]["mode"]=="fixture","Только тест")
                 result={"selection":ledger.select(p["binding"],p["origin"],p["mono"],p["localId"])}

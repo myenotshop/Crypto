@@ -107,11 +107,24 @@ function setupPaper(get){
    output.textContent='Сверяю сохранённый план…';
    try{
      const journal=side===1?'fixture-long-v1':'fixture-short-v1';
+     const key='enot.fixture.checkpoint.'+journal;
      const call=async(path,opts={})=>{
-       const r=await fetch('/api/bridge/paper'+path,{...opts,signal:AbortSignal.timeout(4000)});
+       const seen=localStorage.getItem(key);
+       const headers={...opts.headers};
+       if(seen!==null)headers['X-Fixture-Checkpoint']=seen;
+       const r=await fetch('/api/bridge/paper'+path,{...opts,headers,signal:AbortSignal.timeout(7000)});
+       if(r.status===503)throw Error('busy');
+       if(r.status===409)throw Error('conflict');
        if(!r.ok)throw Error();
        const x=await r.json();
        if(x.mode!=='fixture_paper'||x.training_eligible!==false||x.journal!==journal)throw Error();
+       if(!/^\d+:[0-9a-f]{64}$/.test(x.checkpoint))throw Error();
+       await navigator.locks.request(key,()=>{
+         const current=localStorage.getItem(key);
+         if(current!==seen&&current!==x.checkpoint)throw Error('changed');
+         localStorage.setItem(key,x.checkpoint);
+         if(localStorage.getItem(key)!==x.checkpoint)throw Error('changed');
+       });
        return x;
      };
      let stored=await call('/'+journal);
@@ -120,6 +133,8 @@ function setupPaper(get){
      const x=stored.state.log[0],proof=stored.report.items.find(i=>i.verdict==='confirmed');
      const title=x.symbol+' · '+(x.side===1?'лонг':'шорт')+' · вход +2 мин · выход +5 мин';
      const lines=[title];
+     if(stored.legacy_frames)lines.push('До начала контроля сохранено срезов — '+stored.legacy_frames+
+       '. Их исходная целостность неизвестна.');
      const pair=stored.comparisons.find(c=>c.ref===(proof?.ref??stored.active));
      if(pair)lines.push('Сравнение по тому же плану — вход через 3 минуты, общий выход через 5 минут.');
      if(x.status==='planned')lines.push('План сохранён до входа. Следующий шаг — виртуальный вход.');
@@ -141,7 +156,11 @@ function setupPaper(get){
        }else if(pair)lines.push('Сравнение недоступно. Нет своевременного среза.');
      }else throw Error();
      output.textContent=lines.join('\n');
-   }catch{output.textContent='Подтверждения нет. Повтори шаг для сверки с журналом.'}
+   }catch(e){
+     output.textContent=e.message==='conflict'?'Срез или история не прошли проверку. Сверь журнал с копией.':
+       e.message==='busy'?'Журнал занят. Повтори шаг позже.':
+       'Подтверждения нет. Повтори шаг для сверки с журналом.';
+   }
    finally{busy=false;for(const b of buttons)b.disabled=false}
  }
  buttons[0].onclick=()=>show(1);buttons[1].onclick=()=>show(-1);

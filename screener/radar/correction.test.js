@@ -90,6 +90,17 @@ scenario('paper M1 buttons resume independent long and short with no manual deci
  }
  A.deepEqual(await rows(),[]);
 });
+scenario('an external checkpoint prevents treating a rolled-back journal as new',async({tab,db,url})=>{
+ const key='enot.fixture.checkpoint.fixture-long-v1';
+ const page=tab();await page.el.fixtureLong.onclick();
+ const real=db.get(key);A.match(real,/^1:[0-9a-f]{64}$/);
+ const newer='2:'+real.split(':')[1];db.set(key,newer);
+ const reloaded=tab();await reloaded.el.fixtureLong.onclick();
+ A.match(reloaded.el.fixturePaperReport.textContent,/не прошли проверку/);
+ A.equal(db.get(key),newer);
+ const state=await (await fetch(url+'/api/bridge/paper/fixture-long-v1')).json();
+ A.equal(state.checkpoint,real);A.equal(state.state.log[0].status,'planned');
+});
 scenario('rejected card: reload, dirty form, concurrent corrections, one stored decision',async({tab,db,sent,url})=>{
  const a=tab();a.el.testA.onclick();a.write('  ');a.save();
  await until(()=>a.el.testCorrect.hidden===false);

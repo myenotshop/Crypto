@@ -112,7 +112,9 @@ class Frames(unittest.TestCase):
         self.addCleanup(server.server_close)
         self.addCleanup(server.ledger.close)
         db = server.ledger.db
-        self.assertEqual(frames.snapshot(db,"qa"),frames.replay("qa",steps[:3]))
+        restored = frames.snapshot(db,"qa")
+        self.assertEqual(restored["state"],frames.replay("qa",steps[:3])["state"])
+        self.assertEqual(restored["checkpoint"],"3:"+frames.chain("qa",steps[:3]))
         final = frames.append(db,steps[-1])
         self.assertEqual(frames.append(db,steps[0]),final)
         self.assertEqual(collect(t.path),original)
