@@ -28,10 +28,20 @@ test('generated radar row handler -> real loopback HTTP -> SQLite -> history wit
  now=T+900;
  const m=new Map(),storage={get length(){return m.size},key:i=>[...m.keys()][i],getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};
  const box=createOutbox(storage),fields={schema:1,action:'idea',style:'scalp',reason:'synthetic',needs:'test',plan:{side:'long',trigger:'test',cancel:'test',target:'test',minutes:'10'}};
- const bytes=observer.prepare(observer.lastBinding(),fields);
+ const bytes=observer.prepare(vm.runInContext("focusM1.decisionBinding()",c),fields);
  await A.rejects(box.replay(bytes,async raw=>{await observer.submit(raw);throw Error('response lost')}));
  A.equal(box.list().length,1);
  const revived=createOutbox(storage),saved=await revived.replay(revived.list()[0].raw,observer.submit);
  A.equal(saved.coverage,'partial');A.ok(saved.flags.includes('stream_stopped'));A.deepEqual(saved.fields,fields);A.equal(revived.list().length,0);
  const after=await(await fetch(url+'/api/bridge/history?with_count=1')).json();A.equal(after.total,2);A.deepEqual(after.rows,[saved,d]);
+ // Invalid new selection must invalidate the old stopped binding even when its stream had valid evidence.
+ vm.runInContext("focusM1.select('SOLUSDT')",c);A.equal(vm.runInContext('focusM1.decisionBinding()',c),null);
+ A.throws(()=>observer.prepare(vm.runInContext('focusM1.decisionBinding()',c),fields),/Нет активной/);
+ A.equal((await(await fetch(url+'/api/bridge/history?with_count=1')).json()).total,2);
+ // Valid selection followed by observer failure (simulates exhausted per-session limit).
+ c.input={T,now,local:now,res:[['SOLUSDT',{T,c:Array(42).fill(100).concat(Array(8).fill(99))}]]};vm.runInContext('snap=input;running=true',c);
+ observer.select=()=>{throw Error('limit')};
+ vm.runInContext("focusM1.select('SOLUSDT')",c);
+ A.equal(vm.runInContext('focusM1.decisionBinding()',c),null);
+ vm.runInContext('focusM1.stop()',c);A.equal(vm.runInContext('focusM1.decisionBinding()',c),null);
 });
