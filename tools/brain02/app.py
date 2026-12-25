@@ -13,7 +13,7 @@ from pathlib import Path
 
 import fixture as fx
 from journal import LIMITS, Journal, need
-from review import visible_candidates, card_view, explain, review, show
+from review import progress, visible_candidates, card_view, explain, review, show
 
 FUTURE = {"TEST-A": [100.2, 100.6, 101.0, 99.4, 102.0, 104.1], "TEST-B": [], "TEST-C": [50.4, 49.0]}
 
@@ -58,7 +58,7 @@ class Handler(BaseHTTPRequestHandler):
         raw = self.rfile.read(min(size, 100001))
         if not self.local() or self.headers.get("Content-Type") != "application/json" or size > 100000:
             return self.send(403, dict(error="Только локально"))
-        act = {"/api/new": self.new, "/api/card": self.card, "/api/reveal": self.reveal}.get(self.path)
+        act = {"/api/begin": self.begin, "/api/new": self.new, "/api/card": self.card, "/api/reveal": self.reveal}.get(self.path)
         if not act:
             return self.send(404, dict(error="Нет такого действия"))
         try:
@@ -72,11 +72,17 @@ class Handler(BaseHTTPRequestHandler):
         rows = fx.market(s, j.clock())
         for r in rows:
             j.add(r)
-        return dict(id=rows[1]["id"], at_ms=rows[1]["at_ms"], limits=LIMITS, candidates=visible_candidates(rows[1]), rejected=rows[1]["rejected"])
+        return dict(progress=progress(j.rows()), id=rows[1]["id"], at_ms=rows[1]["at_ms"], limits=LIMITS, candidates=visible_candidates(rows[1]), rejected=rows[1]["rejected"])
+
+    def begin(self, q):
+        j = self.server.journal
+        at = j.begin(q["snapshot"], q["symbol"])
+        return dict(at_ms=at, progress=progress(j.rows()))
 
     def card(self, q):
         j = self.server.journal
         need(q["snapshot"].endswith(":snap"), "Нет среза")
+        j.begin(q["snapshot"], q["symbol"])
         now, s = j.clock(), q["snapshot"][:-5]
         minutes = str(q["minutes"]).strip().replace(",", ".")
         idea = q["action"] == "idea"
@@ -88,7 +94,7 @@ class Handler(BaseHTTPRequestHandler):
         view = card_view(next(r for r in rows if r["id"] == f"{s}:{key}"), rows)
         # Показываем то, что прочитано из журнала, а не то, что пришло из формы.
         text = show(dict(cards=[view], flags=[])).split("\n\nПРОВЕРКА ЗАПИСИ")[0].strip()
-        return dict(card=view, why=[explain(x) for x in view["blocked"]], text=text)
+        return dict(progress=progress(rows), card=view, why=[explain(x) for x in view["blocked"]], text=text)
 
     def reveal(self, q):
         j = self.server.journal
