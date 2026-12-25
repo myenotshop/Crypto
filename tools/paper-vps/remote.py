@@ -82,11 +82,16 @@ def install(bundle,mode):
         sec=time.time()%60
         if sec>17 or sec<3:
             time.sleep((63-sec)%60)
-        before=int(time.time()*1000)
+        before=int(time.time()//60)*60000
         run('systemctl','start',JOB)
-        state=info()
-        x=state['latest']
-        if not x or x['last'][1]<before-1500 or x['last'][2] in ('partial','stale') or not state['flow']:
+        for retry in range(5):
+            state=info()
+            x=state['latest']
+            if x and x['last'][0]>=before:
+                break
+            if retry<4:
+                time.sleep(1)
+        if not x or x['last'][0]<before or x['last'][2] in ('partial','stale') or not state['flow']:
             raise RuntimeError('first_scan')
         run('systemctl','enable','--now',TIMER)
         status=info()
