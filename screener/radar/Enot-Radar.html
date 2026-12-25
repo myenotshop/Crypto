@@ -1,0 +1,745 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>Енот · Радар объёма</title>
+<style>
+:root{color-scheme:dark;--ink:#eef3fb;--muted:#a2b0c7;--bg:#0b1018;--panel:#111924;--border:#263345;--mint:#62e1bc;--blue:#8db6ff;--amber:#ffc36c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1440px;padding:26px 3%;margin:auto}header,nav,.line,section{display:flex;gap:12px;align-items:center;flex-wrap:wrap}header,.line{justify-content:space-between}h1{font-size:clamp(24px,3.2vw,36px);margin:14px 0 4px;letter-spacing:-.04em}
+small,.sub,footer,label,summary,th{color:var(--muted);font-size:13px}strong{color:var(--mint);letter-spacing:.14em}header{border-bottom:1px solid var(--border);padding-bottom:14px}
+button,input,select{font:inherit;background:var(--panel);border:1px solid var(--border);color:var(--ink);padding:9px 13px;border-radius:8px}button,select,summary{cursor:pointer}button:hover,input:focus,select:hover{border-color:var(--mint)}button:disabled{opacity:.5;cursor:wait}
+#run{background:var(--mint);color:#09221e;font-weight:700;border:0;padding:11px 21px}#run.stop{background:var(--amber)}
+section{margin:22px 0 16px;gap:10px}section div{flex:1;min-width:130px;border:1px solid var(--border);border-radius:12px;background:var(--panel);padding:12px 17px}section b{display:block;font-size:25px}
+.wake{color:var(--amber)}.active,.yes{color:var(--mint)}.fade{color:var(--muted)}.blue,a{color:var(--blue)}.no{color:#ff9394}
+nav{margin:16px 0}nav input{width:138px}nav label{display:flex;align-items:center;gap:6px;cursor:pointer}input[type=checkbox]{accent-color:var(--mint);width:16px;height:16px}input[type=number]{display:block;width:102px;margin-top:5px}
+details{margin:16px 0;border-top:1px solid var(--border);padding-top:12px}summary{color:var(--ink);font-weight:600}p{max-width:94ch;color:var(--muted)}
+.frame{overflow:auto;border:1px solid var(--border);border-radius:12px;background:var(--panel)}table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:right}td,th{padding:13px 12px;border-bottom:1px solid var(--border)}th{font-weight:500;background:#182233}td:first-child,th:first-child{position:sticky;left:0;background:var(--panel);text-align:left}td:nth-child(2),th:nth-child(2){text-align:left}td small{display:block;font-size:12px}td a{text-decoration:none;font-weight:700;font-size:15px}tr:hover td{background:#1c293b}
+#empty{text-align:center;padding:44px 16px;color:var(--muted)}#msg{color:var(--amber);margin:5px 0}#clock{font-size:13px;color:var(--blue)}.dim{opacity:.52}#bar{display:block;width:100%;height:4px;accent-color:var(--mint);margin:10px 0}footer{margin:12px 0}
+@media(max-width:640px){main{padding:16px 12px}section div{min-width:42%;padding:10px}nav{gap:8px}td,th{padding:10px 8px}#run{padding:10px 14px}header small{display:none}}
+#watch{display:flex;gap:10px;overflow-x:auto;padding:0 0 6px}
+.pin{background:#131e2e;border:1px solid var(--border);border-radius:10px;min-width:208px;padding:11px 13px}
+.pin a{font-weight:700;text-decoration:none}.pin small{display:block}.icon{border:0;background:transparent;color:var(--amber);font-size:17px;padding:0 6px}
+#edit{display:flex;gap:6px;align-items:center}#add{width:140px}#watchhead{margin:18px 0 10px}#watchmsg{font-size:12px;color:var(--muted)}
+#tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+#tabs b{margin-left:8px;color:var(--mint)}
+#tabs .selected{border-color:var(--mint);background:#18352f}
+#tabs button:last-child b{color:var(--amber)}
+#watch{max-height:225px}#watch .pin{flex-shrink:0}
+.frame{max-height:66vh}th{position:sticky;top:0;z-index:2}th:first-child{z-index:3}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0}
+main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
+@media(max-width:705px){header>div:first-child{display:none}#tabs button{padding:8px;font-size:13px}nav select{max-width:100%}#tabs{display:grid;grid-template-columns:1fr 1fr}#back,#run{padding:10px 9px}}
+#logBox{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:13px 16px}
+#logBox summary span{color:var(--mint);margin-left:8px}
+#logBox a{font-weight:700;font-size:18px}
+#logBox nav{gap:8px}#logBox [hidden]{display:none}#events{max-width:100%;min-width:0;flex:1 1 330px}
+.eventGrid{display:grid;grid-template-columns:minmax(220px,1fr) minmax(300px,2fr);gap:24px;padding:14px 0;border-top:1px solid var(--border)}
+.eventGrid svg{width:100%;display:block;max-height:255px;margin:6px 0}
+.eventGrid p{margin:10px 0}
+@media(max-width:720px){.eventGrid{grid-template-columns:1fr;gap:14px}#logBox{padding:10px}#logBox button{font-size:13px}}
+</style></head><body><main>
+<header><button hidden id="back">← Штаб</button><div><strong>ЕНОТ</strong> &nbsp; / &nbsp; Binance Futures <small> · USDT · бессрочные</small></div><button id="run">Запустить радар</button></header>
+<div class="line"><h1>Радар объёма</h1><div id="clock">Киев · ожидание запуска</div></div>
+<div class="sub" id="intro">Закрытые минуты · оборот в USDT · криптомонеты · экспериментальные фильтры</div>
+<section>
+<div><small>Проверено / доступно</small><b id="total">—</b></div>
+<div><small>Просыпаются</small><b class="wake" id="nw">—</b></div>
+<div><small>Активны</small><b class="active" id="na">—</b></div>
+<div><small>Слабая связь + спред</small><b class="blue" id="ng">—</b></div>
+</section>
+<progress id="bar" value="0" max="1"></progress>
+<div id="msg" role="status">Нажми «Запустить радар». Данные запрашиваются напрямую у Binance без ключей.</div>
+<div class="blue" id="speed">Первый проход загружает историю. Затем ждём закрытые минуты из потока Binance.</div>
+<div class="sub" id="note"></div>
+<details id="logBox"><summary><b id="logSource">История радара</b> <span id="eventCount">0</span> · монета и BTC</summary>
+<nav><select id="events" aria-label="Выбор наблюдения"></select><button id="newest">К последнему</button><button id="jsonLog">Скачать JSON</button><button id="readLog">Открыть JSON</button><button id="ownLog" hidden>К своей истории</button><input type="file" id="logFile" accept=".json,application/json" hidden></nav>
+<div class="wake" role="status" id="loadNote"></div>
+<div id="eventInfo"></div>
+<div class="sub" id="storageNote"></div>
+<p>Фиксируем появление раннего роста или всплеска по фильтрам BTC и спреда при завершении прохода. Поиск по тикеру и вкладки влияют только на показ. При смене порогов старые записи сохраняют свои условия. После перерыва возможно повторное наблюдение. Активность означает, что на одной из следующих трёх минут выполнялось хотя бы одно условие всплеска, в том числе по обороту за 5 минут. Сравнение идёт по закрытым минутам и не учитывает исполнение сделки.</p>
+</details>
+<div id="watchhead"  class="line"><b>Мои монеты</b><form id="edit"><input id="add" type="text" aria-label="Добавить тикер" maxlength="250" placeholder="STRK, SOL, …"><button type="submit">+ Добавить</button></form></div>
+<div id="watch"></div><div id="watchmsg">Здесь видны все фазы. Звезда добавляет монету, крестик убирает её из списка.</div>
+<details id="anchors"><summary>Откат от импульса · задать две цены</summary>
+<form id="measure"><nav><label>Монета<input id="ticker" maxlength="30" value="STRK" required></label><label>Старт<input id="start" inputmode="decimal" placeholder="0,05519" required></label><label>Конец<input id="end" inputmode="decimal" placeholder="0,05881" required></label><button type="submit">Отметить</button><button type="button" id="clear">Убрать замер</button></nav></form>
+<div id="hint" class="sub">Укажи начало и конец одного движения. Радар покажет середину и глубину отката по последнему закрытию М1. Замер остаётся до закрытия страницы. Подсказка в полях — пример STRK 24.12.2026, 10:00–10:35 по Киеву.</div></details>
+<div id="tabs" aria-label="Отбор с учётом фильтров">
+<button id="go-first">Первый всплеск <b id="first">—</b></button>
+<button id="go-repeat">Повтор <b id="repeat">—</b></button>
+<button id="go-ongoing">Продолжение <b id="ongoing">—</b></button>
+<button id="go-build">Ранний рост <b id="build">—</b></button>
+</div>
+<nav><select id="mode"  aria-label="Фаза"><option value="moving">Движение · все</option><option value="up">Движение · рост</option><option value="down">Движение · падение</option><option value="swing">Движение · колебания</option><option value="now">Просыпаются и активны</option><option value="first">Первый всплеск</option><option value="repeat">Повтор</option><option value="ongoing">Продолжение</option><option value="build">Ранний рост</option><option value="wake">Просыпаются</option><option value="active">Активны</option><option value="fade">Всплеск стих</option><option value="all">Все проверенные</option></select>
+<select id="sort" aria-label="Порядок"><option value="swingScore">По активности цены</option><option value="new">Сначала новые</option><option value="burst">По всплеску</option><option value="move">По движению за 5 мин</option><option value="cash">По обороту за 5 мин</option></select>
+<input id="find" placeholder="Тикер" aria-label="Поиск монеты" maxlength="32">
+<label><input id="weak" type="checkbox">Слабая связь с BTC</label>
+<label><input id="liquid" type="checkbox" checked>Узкий спред на срезе</label>
+<button id="save" disabled>Срез CSV</button></nav>
+<div class="frame"><table><thead><tr><th>Монета</th><th>Размах 15 / 5 мин</th><th>Фаза объёма</th><th>1 мин</th><th>5 мин</th><th>Оборот · 20 мин</th><th>Цена · 5 мин</th><th>BTC · 15 мин</th><th>BTC · 1 ч</th><th>Лаг 1 мин</th><th>Спред</th></tr></thead><tbody id="rows"></tbody></table>
+<div id="empty">Здесь появятся монеты, прошедшие фильтры. Примеров с вымышленными ценами нет.</div></div>
+<footer id="count">Сканирование работает только при открытой видимой вкладке. Ордера не размещаются.</footer>
+<details><summary>Настроить пороги</summary><nav id="settings"></nav><button id="reset">Исходные значения</button>
+<p>«Движение» требует повторных движений и оборота. Считаем размах закрытий, без фитилей. За 15 минут минимум 0,8% и 300 тыс. USDT, за 5 минут минимум 0,25%, за час от 1,5% или ускорение. Колебания — повод проверить границы диапазона. Спред до 0,05% по умолчанию, глубину надо проверять отдельно. Отбор исследовательский. Журнал всплесков ведётся по прежним правилам и не равен этому списку.</p>
+<p>Изменения сразу пересчитывают последний срез. Для «Просыпается» нужны оба порога за минуту. Для «Активна» нужны оба порога за пять минут и хотя бы две из трёх последних минут с оборотом от 1,5 обычного. После потери условий монета ещё пять минут видна в списке «Всплеск стих».</p></details>
+<details><summary>Как читать радар</summary>
+<p>Первый всплеск появляется после 30 минут без всплесков. Повтор означает, что прошлый был 6–30 минут назад. Продолжение означает интервал в 1–5 минут. Кнопки над таблицей учитывают фильтры. Повторный клик возвращает активный список.</p>
+<p>Ранний рост показываем отдельно. За 30 минут и сейчас всплесков нет, две последние минуты дают от 1,5 своей нормы и оборот растёт до 15 тыс. USDT или выше. Отметка видна, пока условие выполняется. На изученном октябре 2025 среди пар со слабой связью с BTC только 17,3% начал таких серий перешли во всплеск за три минуты. Это наблюдение при исходных порогах без фильтра спреда. Оно не оценивает прибыль или направление.</p>
+<p>Множитель за минуту сравнивает оборот с медианой 60 предыдущих минут. Для пяти минут берём медиану 12 предыдущих непересекающихся пятиминуток. Текущий блок в базу не входит. Сортировка по движению учитывает величину изменения цены за пять минут в любую сторону. Сортировка по всплеску берёт больший из двух множителей. Даже большой множитель не показывает направление цены.</p>
+<p>Связь с BTC измеряется по минутным изменениям цены. −0,9 означает сильную обратную связь. В столбце «Лаг» сравниваем изменения монеты с движением BTC минутой раньше за последний час. Для слабой связи нужны оба порога по модулю и |лаг| &lt; 0,45. Когда за час BTC ни разу не изменился хотя бы на 0,05% за минуту или у монеты меньше восьми изменений за 15 минут, оценку не используем для отбора.</p>
+<p>Спред измеряется в конце прохода, принимаются котировки возрастом до 5 секунд. Это снимок, перед сделкой проверь стакан заново. Глубина, комиссии и проскальзывание здесь не учтены. Значок «—» означает недостаток данных. Ссылка на тикере открывает график. Фаза объёма ничего не говорит о том, был ли ретест наклонной. Замер по заданным ценам показывает только положение цены внутри импульса.</p>
+<p>Первый проход загружает по 95 минут. Оставь радар открытым. Для следующих срезов он собирает закрытые свечи через WebSocket и отдельно запрашивает пропуски. При разрыве доступен обычный опрос. Показанное время — от закрытия свечи до формирования таблицы, с учётом расчёта спреда и фильтров. Время до отрисовки браузером может быть больше. После ухода со страницы поток останавливается.</p>
+<p>Проходы начинаются после закрытия минуты. При медленном соединении часть пар пропускается, следующий проход продолжается с очереди. Счётчики сверху относятся ко всему проверенному срезу, CSV содержит все проверенные пары. Собственная формула радара может отличаться от Digash.</p></details>
+</main><script>
+'use strict';
+const Radar=(()=>{
+  const MIN=60000, N=95, sum=a=>a.reduce((x,y)=>x+y,0);
+  function median(a) {
+    const s=a.slice().sort((x,y)=>x-y);
+    return (s[s.length/2]+s[s.length/2-1])/2;
+  }
+  function series(k,T){
+    if(T%MIN || !Array.isArray(k) || k.length!==N) return null;
+    const c=[],v=[],r=[];
+    for(const [i,b] of k.entries()){
+      const t=T-(N-i)*MIN;
+      if(!Array.isArray(b)||b[0]!==t||b[6]!==t+MIN-1||
+        !(+b[4]>0)||!Number.isFinite(+b[4])||!/^\d+(\.\d+)?$/.test(b[7])||!Number.isFinite(+b[7]))return null;
+      if(i) r.push(b[4]/c.at(-1)-1);
+      c.push(+b[4]);v.push(+b[7]);
+    }
+    return {c,v,r,T};
+  }
+  function corr(a,b) {
+    const n=a.length, x=sum(a)/n,y=sum(b)/n;
+    let xx=0,yy=0,xy=0;
+    for(let i=0;i<n;i++){
+      const u=a[i]-x,v=b[i]-y;
+      xx+=u*u; yy+=v*v; xy+=u*v;
+    }
+    return xx<1e-18||yy<1e-18?null:Math.min(1,Math.max(-1,xy/Math.sqrt(xx*yy)));
+  }
+  function signal(v,n,p) {
+    const base=median(v.slice(n-61,n-1)), q=v[n-1], q5=sum(v.slice(n-5,n));
+    const blocks=Array.from({length:12},(_,i)=>sum(v.slice(n-65+5*i,n-60+5*i)));
+    const base5=median(blocks), r1=base>0?q/base:null, r5=base5>0?q5/base5:null;
+    const wake=q>=p.q && r1!==null && r1>=p.m;
+    const sustained=base>0 && v.slice(n-3,n).filter(x=>x>=base*1.5).length>=2;
+    const active=sustained && q5>=p.q5 && r5!==null && r5>=p.m5;
+    return {q,q5,r1,r5,phase:active?'active':wake?'wake':'rest'};
+  }
+  // SCR-009. Price movement from completed M1 closes, never the size of one wick.
+  function movement(a){
+    if(!a||a.c.length!==N||a.v.length!==N||
+       !a.c.every(x=>Number.isFinite(x)&&x>0)||!a.v.every(x=>Number.isFinite(x)&&x>=0))return null;
+    const span=x=>100*(Math.max(...x)/Math.min(...x)-1);
+    const c=a.c.slice(-16), hourBand=span(a.c.slice(-61)), band=span(c), recent=span(c.slice(-6));
+    const steps=c.slice(1).map((x,i)=>100*(x/c[i]-1));
+    const drift=100*(c.at(-1)/c[0]-1), size=steps.map(Math.abs), path=sum(size);
+    const busy=size.filter(x=>x>=.05).length, q15=sum(a.v.slice(-15));
+    const persistent=steps.slice(-5).filter(x=>Math.abs(x)>=.05).length>=2;
+    const old=q15<300000?'low_cash':busy<5||!persistent?'isolated':
+       recent<.25?'cooled':band<.8?'quiet':'';
+    // Secondary lane for new activity. Volume alone cannot admit a candidate.
+    const burst=recent>=.8&&sum(a.v.slice(-5))>=200000&&
+      sum(a.v.slice(-5))>=2*sum(a.v.slice(-65,-5))/12;
+    const reason=old||(hourBand<1.5&&!burst?'short_history':'');
+    const trend=drift/Math.max(band,1e-9);
+    const regime=trend>=.6?'up':trend<=-.6?'down':'swing';
+    const score=Math.min(band,4)+Math.min(recent,2)+Math.min(path-Math.max(...size),3)*.5;
+    return {hourBand,band,recent,drift,busy,q15,regime,score,reason,burst,moving:!reason};
+  }
+  function analyze(a,b,p){
+    if(!a||!b||a.T!==b.T)return null;
+    const s=signal(a.v,N,p);
+    const live=s.phase!=='rest', possible=!live&&s.q>=15000&&s.q>a.v[N-2]&&s.r1>=1.5;
+    let ready=s.r1!==null&&s.r5!==null, prev=null, ago=null;
+    for(let i=1;i<=((live||possible)?30:5);i++){
+      const z=signal(a.v,N-i,p);
+      if(i===1)prev=z;
+      if(z.r1===null||z.r5===null)ready=false;
+      if(ago===null&&z.phase!=='rest')ago=i;
+    }
+    if(!live&&ago!==null&&ago<=5)s.phase='fade';
+    s.ago=ago;
+    s.wave=live?(!ready?'unknown':ago===null?'first':ago<=5?'ongoing':'repeat'):
+      (possible&&ready&&ago===null&&prev.r1>=1.5?'build':'');
+    const hour=corr(a.r.slice(-60),b.r.slice(-60)), fast=corr(a.r.slice(-15),b.r.slice(-15));
+    const lag=corr(a.r.slice(-60),b.r.slice(-61,-1));
+    const quiet=Math.max(...b.r.slice(-60).map(Math.abs))<0.0005;
+    const thin=a.r.slice(-15).filter(x=>x!==0).length<8;
+    const weak=!quiet&&!thin&&hour!==null&&fast!==null&&lag!==null&&
+      Math.abs(hour)<p.h && Math.abs(fast)<p.f && Math.abs(lag)<0.45;
+    const delta=(a.c.at(-1)/a.c.at(-6)-1)*100;
+    return {...s,close:a.c.at(-1),hour,fast,lag,weak,thin,quiet,delta,history:a.v.slice(-20)};
+  }
+  function quote(b,now){
+    if(!b||!(+b.bidPrice>0&&+b.askPrice>=+b.bidPrice)||!Number.isFinite(+b.askPrice)||
+       !Number.isFinite(b.time)||b.time>now+1000||now-b.time>5000)return null;
+    return 200*(b.askPrice-b.bidPrice)/(+b.askPrice + +b.bidPrice);
+  }
+  function coins(info){
+    return [...new Set(info.symbols.filter(x=>x.status==='TRADING' && x.contractType==='PERPETUAL' &&
+      x.quoteAsset==='USDT'&& x.underlyingType==='COIN' && x.symbol!=='BTCUSDT' &&
+      /^[\p{L}0-9_]+USDT$/u.test(x.symbol)).map(x=>x.symbol))];
+  }
+  function impulse(start,end,price){
+    if(![start,end].every(x=>Number.isFinite(x)&&x>0)||start===end)return null;
+    return {mid:start+(end-start)/2,depth:Number.isFinite(price)?100*(end-price)/(end-start):null};
+  }
+  return {MIN,N,movement,series,analyze,quote,coins,corr,signal,impulse};
+})();
+
+'use strict';
+// One observation time for the asset and BTC. Later closes never replace the original series.
+const RadarHistory=(()=>{
+ const {N,MIN}=Radar, limit=120, format='enot-radar-history-1';
+ const key=r=>r.T+'-'+r.symbol;
+ const pct=(x,y)=>100*(x/y-1);
+ function aligned(c,v,T){
+   return {T,c,v,r:c.slice(1).map((x,i)=>x/c[i]-1)};
+ }
+ function facts(r){
+   const m=Radar.analyze(aligned(r.c,r.v,r.T),aligned(r.b,[],r.T),r.p);
+   const vols=r.v.concat(r.after.map(y=>y.volume));
+   let burst=0;
+   for(let i=1;i<=Math.min(3,r.after.length);i++){
+     if(Radar.signal(vols,N+i,r.p).phase!=='rest'){burst=i;break}
+   }
+   return {...m,burst,move:r.after.map(y=>({coin:pct(y.close,r.c.at(-1)),btc:pct(y.btc,r.b.at(-1))}))};
+ }
+ const positive=x=>Number.isFinite(x)&&x>0&&x<=1e25;
+ const volume=x=>Number.isFinite(x)&&x>=0&&x<=1e25;
+ const utc=x=>Number.isSafeInteger(x)&&x>0&&x<4102444800000;
+ const series=(a,fn)=>Array.isArray(a)&&a.length===N&&a.every(fn);
+ function valid(r){
+   if(!r||typeof r.symbol!=='string'||!/^([\p{L}0-9_]){1,48}USDT$/u.test(r.symbol)||r.symbol==='BTCUSDT'||
+      !utc(r.T)||r.T%MIN||!utc(r.seen)||r.seen<r.T||r.seen>r.T+90000||
+      !r.p||!['q','m','q5','m5','f','h','sp'].every(k=>positive(r.p[k]))||
+      !series(r.c,positive)||!series(r.b,positive)||!series(r.v,volume)||
+      !(r.spread===null||volume(r.spread))||typeof r.weakOnly!=='boolean'||typeof r.liquidOnly!=='boolean'||
+      !['','gap','revised'].includes(r.issue)||!Array.isArray(r.after)||r.after.length>5||
+      !r.after.every((a,i)=>a&&positive(a.close)&&positive(a.btc)&&volume(a.volume)&&utc(a.seen)&&a.seen>=r.T+(i+1)*MIN))return false;
+   const m=facts(r);
+   return !!m.wave&&(!r.weakOnly||m.weak)&&(!r.liquidOnly||(r.spread!==null&&r.spread<=r.p.sp));
+ }
+ function follow(r,T,seen,a,b){
+   const elapsed=(T-r.T)/MIN;
+   if(r.issue||r.after.length===5||elapsed<=r.after.length)return;
+   const offset=N-1-elapsed;
+   if(offset+r.after.length<0){r.issue='gap';return}
+   if(!a||!b||a.T!==T||b.T!==T)return;
+   // Check the overlap with both frozen paths before appending exact minute offsets.
+   for(let i=Math.max(0,-offset);i<=r.after.length;i++){
+     const point=r.after[i-1],j=offset+i;
+     if(a.c[j] !== (point?.close??r.c[N-1])||b.c[j] !== (point?.btc??r.b[N-1])||
+        a.v[j] !== (point?.volume??r.v[N-1])){r.issue='revised';return}
+   }
+   for(let i=r.after.length+1;i<=Math.min(5,elapsed);i++){
+     const j=offset+i;
+     r.after.push({close:a.c[j],volume:a.v[j],btc:b.c[j],seen});
+   }
+ }
+ function make(raw=null){
+   let rows=[],last=0,prev=new Map();
+   if(raw!==null){
+     if(typeof raw!=='string'||raw.length>2000000)throw Error('size');
+     const pack=JSON.parse(raw);
+     if(pack?.format!==format||!Array.isArray(pack.rows)||pack.rows.length>limit||
+       !pack.rows.every(valid)||new Set(pack.rows.map(key)).size!==pack.rows.length)throw Error('invalid');
+     rows=pack.rows;
+     last=Math.max(0,...rows.map(r=>r.T));
+     for(const r of rows)if(r.T===last)prev.set(r.symbol,facts(r).wave);
+   }
+   function take(snap,data,p,weakOnly,liquidOnly){
+     const {T,now,btc,res}=snap;
+     if(!utc(T)||T%MIN||T<=last||!utc(now)||now<T||now-T>90000||btc?.T!==T)return false;
+     const source=new Map(res);
+     for(const r of rows)follow(r,T,now,source.get(r.symbol),btc);
+     const additions=[],next=new Map();
+     for(const x of data){
+       if(!x.wave||weakOnly&&!x.weak||liquidOnly&&!x.ok||next.has(x.symbol))continue;
+       const a=source.get(x.symbol);
+       if(!a||a.T!==T)continue;
+       next.set(x.symbol,x.wave);
+       const old=prev.get(x.symbol);
+       // Do not repeat a running episode each minute or label it as a new burst.
+       if(last===T-MIN && old && ((x.wave==='ongoing'&&old!=='build')||x.wave===old))continue;
+       additions.push({symbol:x.symbol,T,seen:now,p:{...p},weakOnly,liquidOnly,
+         spread:x.spread,c:a.c.slice(),v:a.v.slice(),b:btc.c.slice(),after:[],issue:''});
+     }
+     rows=additions.sort((a,b)=>b.v.at(-1)-a.v.at(-1)).concat(rows).slice(0,limit);
+     last=T;prev=next;
+     return true;
+   }
+   return {take,get rows(){return rows},json:()=>JSON.stringify({format,rows})};
+ }
+ return {make,key,facts,pct,limit};
+})();
+
+'use strict';
+// Only final USD-M candles. No private channels. Missing or disputed closes go to REST.
+const MinuteFeed=(()=>{
+ const {N,MIN}=Radar;
+ function append(prev,k,T){
+   if(prev?.T!==T-MIN||prev.c.length!==N||prev.v.length!==N||!k||k.t!==T-MIN||
+      k.T!==T-1||k.x!==true||k.i!=='1m'||!/^\d+(\.\d+)?$/.test(k.c)||!/^\d+(\.\d+)?$/.test(k.q)||
+      !(+k.c>0)||!Number.isFinite(+k.c)||!Number.isFinite(+k.q))return null;
+   return {T,c:prev.c.slice(1).concat(+k.c),v:prev.v.slice(1).concat(+k.q),
+     r:prev.r.slice(1).concat(+k.c/prev.c.at(-1)-1)};
+ }
+ function make(){
+   let socket=null,signature='',symbols=new Set(),buckets=new Map(),next=0;
+   function close(){
+     const old=socket;socket=null;signature='';buckets.clear();symbols.clear();
+     if(old){old.onopen=old.onclose=old.onerror=old.onmessage=null;try{old.close()}catch{}}
+   }
+   function start(list){
+     if(typeof WebSocket==='undefined')return;
+     const wanted=list.slice(0,900),key=wanted.join('|');
+     if(socket&&signature===key&&socket.readyState<2||Date.now()<next)return;
+     close();signature=key;symbols=new Set(wanted);
+     try{
+       const s=socket=new WebSocket('wss://fstream.binance.com/market/ws');
+       const fail=()=>{if(socket===s){close();next=Date.now()+15000}};
+       s.onerror=s.onclose=fail;
+       s.onopen=()=>{
+         if(socket!==s)return;
+         try{
+           for(let i=0;i<wanted.length;i+=180){
+             s.send(JSON.stringify({method:'SUBSCRIBE',params:wanted.slice(i,i+180).map(x=>x.toLowerCase()+'@kline_1m'),id:i+1}));
+           }
+         }catch{fail()}
+       };
+       s.onmessage=e=>{
+         if(socket!==s)return;
+         let d;try{d=JSON.parse(e.data)}catch{return}
+         if(d?.code!==undefined){fail();return}
+         const k=d?.k;
+         if(d?.e!=='kline'||!k||k.s!==d.s||!symbols.has(k.s)||k.x!==true||k.i!=='1m'||
+           !Number.isSafeInteger(k.t)||k.t%MIN||k.T!==k.t+MIN-1||Math.abs(Date.now()-k.T)>3*MIN)return;
+         const T=k.T+1;
+         if(!buckets.has(T))buckets.set(T,new Map());
+         while(buckets.size>3)buckets.delete(Math.min(...buckets.keys()));
+         const bin=buckets.get(T);if(!bin)return;
+         const first=bin.get(k.s);
+         if(!bin.has(k.s))bin.set(k.s,k);
+         else if(first&&(first.q!==k.q||first.c!==k.c))bin.set(k.s,null);
+       };
+     }catch{close();next=Date.now()+15000}
+   }
+   return {start,close,get connected(){return socket?.readyState===1},
+     count:T=>buckets.get(T)?.size||0,
+     read:(s,T,prev)=>append(prev,buckets.get(T)?.get(s),T)};
+ }
+ return {make,append};
+})();
+
+</script><script>
+'use strict';
+const panel=typeof enotHost==='undefined'?null:enotHost;
+const scope=panel?.shadowRoot||document;
+const $=id=>scope.getElementById(id), R=Radar;
+const fields={q:['1 мин · USDT',25000,1,1e10,1],m:['1 мин · ×',3,1,1000,.1],
+ q5:['5 мин · USDT',100000,1,1e11,1],m5:['5 мин · ×',2,1,1000,.1],
+ f:['|BTC 15 мин| <',.50,.01,1,.01],h:['|BTC 1 ч| <',.35,.01,1,.01],sp:['Спред ≤ %',.05,.001,2,.001]};
+const names={wake:'Просыпается',active:'Активна',fade:'Всплеск стих',rest:'Без всплеска'};
+const waves={first:'Первый',repeat:'Повтор',ongoing:'Продолжение',build:'Ранний рост',unknown:'Нет базы'};
+const waveLabel=x=>x.wave?(waves[x.wave]+(x.wave==='build'?'':' · '+names[x.phase])):names[x.phase];
+const time=t=>new Date(t).toLocaleTimeString('ru-RU',{timeZone:'Europe/Kyiv',hour12:false});
+const fmt=(x,d=2)=>x==null?'—':x.toFixed(d).replace('.',',');
+const turnover=x=>x>=1e6?fmt(x/1e6,2)+' млн':x>=1e3?fmt(x/1e3,1)+' тыс.':fmt(x,0);
+const set=(id,value)=>$(id).textContent=value;
+let snap=null, running=false, ctrl=null, timer, offset=0, lastStart=0, cooldown=0, data=[], busy=false;
+const storeKey='enot-radar-watch-v1';
+const valid=s=>typeof s==='string'&&/^[\p{L}0-9_]+USDT$/u.test(s)&&s!=='BTCUSDT';
+let pins=new Set(['STRKUSDT']);
+try{
+ const saved=JSON.parse(localStorage.getItem(storeKey));
+ if(Array.isArray(saved))pins=new Set(saved.filter(valid));
+}catch{}
+function persist(){
+ try{localStorage.setItem(storeKey,JSON.stringify([...pins]));set('watchmsg','Список сохранён в этом браузере. Здесь видны все фазы.')}
+ catch{set('watchmsg','Список сохранится только до закрытия страницы.')}
+ draw();watch();
+}
+const marks=new Map(), price=v=>Number(v.toPrecision(11)).toString().replace('.',',');
+function currentKey(){
+ const x=$('ticker').value.trim().toUpperCase().replace(/\.P$/,'').replace('/','');
+ return x.endsWith('USDT')?x:x+'USDT';
+}
+$('measure').onsubmit=e=>{
+ e.preventDefault();const key=currentKey(),val=id=>Number($(id).value.trim().replace(',','.'));
+ const a=val('start'),b=val('end'),m=R.impulse(a,b);
+ if(!valid(key)||!m||snap&&!snap.universe.includes(key))return set('hint','Проверь тикер и две разные положительные цены.');
+ marks.set(key,[a,b]);pins.add(key);persist();
+ set('hint',key+' · 50% уровня импульса = '+price(m.mid)+' · замер сохраняется до закрытия страницы.');
+};
+$('clear').onclick=()=>{const id=currentKey();marks.delete(id);watch();set('hint','Замер убран. Для нового замера введи две цены.');};
+function measured(symbol,x){
+ const pair=marks.get(symbol);
+ if(!pair)return '';
+ const [a,b]=pair,m=R.impulse(a,b,x?.close);
+ return '<small>'+price(a)+' → '+price(b)+'</small><div class="blue">50% · '+price(m.mid)+'</div>'+
+ (m.depth===null?'':'<small>'+(m.depth<0?'Новый экстремум':m.depth>100?'За стартом импульса':'Откат '+fmt(m.depth,1)+'%')+'</small>');
+}
+function watch(){
+ $('watch').innerHTML=[...pins].map(symbol=>{
+   const x=data.find(a=>a.symbol===symbol);
+   const label=!snap?'Ждёт сканирования':!snap.universe.includes(symbol)?'Нет пары в списке Binance':'Нет свежего ряда свечей';
+   return '<div class="pin"><div class="line"><a target="_blank" rel="noopener noreferrer" href="https://digash.live/app/coins-view/BINANCE_FUTURES/'+encodeURIComponent(symbol)+'">'+symbol.slice(0,-4)+' ↗</a><button class="icon" aria-label="Убрать '+symbol+'" data-pin="'+symbol+'">×</button></div>'+
+    measured(symbol,x)+(x?'<small>Закрытие М1 · '+price(x.close)+'</small><div class="'+x.phase+'">'+waveLabel(x)+' · '+(x.delta>0?'+':'')+fmt(x.delta)+'% за 5м</div><small>1м '+turnover(x.q)+' · '+fmt(x.r1,1)+'×</small><small>5м '+turnover(x.q5)+' · '+fmt(x.r5,1)+'×</small><small>BTC 15м / 1ч · '+fmt(x.fast)+' / '+fmt(x.hour)+'</small><small>Спред '+(x.spread===null?'—':fmt(x.spread,3)+'%')+'</small>':'<small>'+label+'</small>')+'</div>';
+ }).join('');
+}
+$('edit').onsubmit=e=>{
+ e.preventDefault();
+ const words=$('add').value.toUpperCase().split(/[\s,;]+/).filter(Boolean);
+ let rejected=0;
+ for(const raw of words){
+  const s=raw.replace(/\.P$/,'').replace('/','');
+  const key=s.endsWith('USDT')?s:s+'USDT';
+  if(valid(key)&&(!snap||snap.universe.includes(key)))pins.add(key);else rejected++;
+ }
+ $('add').value='';persist();
+ if(rejected)set('watchmsg','Пропущено '+rejected+' · проверь тикеры. BTC служит ориентиром.');
+};
+function togglePin(e){
+ const k=e.target.dataset.pin;
+ if(!valid(k))return;
+ if(pins.has(k))pins.delete(k);else pins.add(k);
+ persist();
+}
+$('watch').onclick=togglePin;$('rows').onclick=togglePin;
+function init(){
+ $('settings').innerHTML=Object.entries(fields).map(([id,[label,value,min,max,step]])=>
+  '<label>'+label+'<input type="number" id="'+id+'" value="'+value+'" min="'+min+'" max="'+max+'" step="'+step+'"></label>').join('');
+ for(const id of [...Object.keys(fields),'mode','sort','weak','liquid','find'])$(id).oninput=draw;
+ draw();watch();
+}
+function bars(a){
+ const top=Math.max(1,...a);
+ return '<svg width="100" height="30" viewBox="0 0 100 30" aria-label="Оборот по минутам">'+a.map((v,i)=>{
+ const h=30*v/top;
+ return '<rect x="'+(5*i)+'" y="'+(30-h)+'" width="3.6" height="'+h+'" fill="'+(i<15?'#556780':'#65dec2')+'"/>';
+ }).join('')+'</svg>';
+}
+function draw(capture=false){
+ if(!snap)return;
+ const p={};
+ for(const id of Object.keys(fields)){
+   if(!$(id).value || !$(id).checkValidity()){
+     data=[];watch();set('empty','Проверь значение «'+fields[id][0]+'».');$('empty').hidden=false;$('rows').innerHTML='';$('save').disabled=true;
+     for(const n of ['nw','na','ng','first','repeat','ongoing','build'])set(n,'—');return;
+   }
+   p[id]=+$(id).value;
+ }
+ const {res,btc,books,now,T,total,attempts}=snap;
+ data=res.map(([symbol,a])=>{
+  const spread=R.quote(books.get(symbol),now);
+  const m=R.analyze(a,btc,p);
+  return {...m,...R.movement(a),symbol,spread,ok:spread!==null&&spread<=p.sp,live:['wake','active'].includes(m.phase)};
+ });
+ if(capture===true)historyUI.record(snap,data,p,!!$('weak').checked,!!$('liquid').checked);
+ watch();
+ const n=fn=>data.filter(fn).length;
+ set('total',data.length+' / '+total);set('nw',n(x=>x.phase==='wake'));set('na',n(x=>x.phase==='active'));
+ set('ng',n(x=>x.live&&x.weak&&x.ok));
+ set('note','Без подходящих свечей или с ошибкой '+(attempts-data.length)+' · вне прохода '+(total-attempts)+
+  ' · без свежей котировки '+n(x=>x.spread===null)+' · спред на '+time(now)+(data[0]?.quiet?' · BTC слишком тихий для оценки':''));
+ const mode=$('mode').value, q=$('find').value.trim().toUpperCase();
+ const pool=data.filter(x=>(!$('weak').checked||x.weak)&&
+  (!$('liquid').checked||x.ok)&&x.symbol.includes(q));
+ for(const k of ['first','repeat','ongoing','build']){
+  set(k,pool.filter(x=>x.wave===k).length);
+  $('go-'+k).classList.toggle('selected',mode===k);
+ }
+ const motion=['moving','up','down','swing'].includes(mode);
+ const list=pool.filter(x=>motion ? x.moving&&(mode==='moving'||x.regime===mode)
+   : mode==='all'||(mode==='now'?x.live:x.phase===mode||x.wave===mode));
+ const score=x=>$('sort').value==='swingScore'?x.score:$('sort').value==='move'?Math.abs(x.delta):$('sort').value==='cash'?x.q5:Math.max(x.r1||0,x.r5||0);
+ const rank=x=>$('sort').value==='new'?({first:0,repeat:1,ongoing:2,unknown:3,build:4}[x.wave]??5):0;
+ list.sort((a,b)=>rank(a)-rank(b)||score(b)-score(a)||b.q5-a.q5);
+ $('rows').innerHTML=list.map(x=>{
+   const movement={up:'рост',down:'снижение',swing:'колебания'}[x.regime];
+   const extra=x.quiet?'BTC тихий':x.thin?'редкие тики':x.lag!=null&&Math.abs(x.lag)>=.45?'есть лаг':x.weak?'слабая связь':'';
+   const ratio=(v,r)=>'<td>'+(r===null?'—':fmt(r,1)+'×')+'<small>'+turnover(v)+'</small></td>';
+   const cc=(r,limit)=>'<td class="'+(r===null?'fade':Math.abs(r)<limit?'yes':'no')+'">'+fmt(r)+'</td>';
+   return '<tr><td><button class="icon" aria-label="Избранное '+x.symbol+'" data-pin="'+x.symbol+'">'+(pins.has(x.symbol)?'★':'☆')+'</button><a target="_blank" rel="noopener noreferrer" href="https://digash.live/app/coins-view/BINANCE_FUTURES/'+encodeURIComponent(x.symbol)+'">'+x.symbol.slice(0,-4)+' ↗</a></td>'+
+    '<td>'+fmt(x.band)+'% / '+fmt(x.recent)+'%<small>'+(x.moving?movement:'вне отбора')+'</small></td>'+
+    '<td class="'+x.phase+'">'+waveLabel(x)+'<small>'+extra+'</small></td>'+ratio(x.q,x.r1)+ratio(x.q5,x.r5)+
+    '<td>'+bars(x.history)+'</td><td class="'+(x.delta>0?'yes':x.delta<0?'no':'fade')+'">'+(x.delta>0?'+':'')+fmt(x.delta)+'%</td>'+
+    cc(x.fast,p.f)+cc(x.hour,p.h)+cc(x.lag,.45)+'<td class="'+(x.ok?'':'fade')+'">'+(x.spread===null?'—':fmt(x.spread,3)+'%')+'</td></tr>';
+ }).join('');
+ $('empty').hidden=!!list.length;
+ set('empty',!data.length?'Нет пригодных минутных рядов. Проверь доступ к Binance.':'Совпадений нет. Для проверки остальных монет выбери «Все проверенные» и сними фильтры.');
+ $('save').disabled=!data.length;
+ set('count','Показано '+list.length+' · срез по закрытию в '+time(T)+' Киев · спред мог измениться · для сканирования оставь вкладку видимой.');
+ age();
+}
+function age(){
+ if(!snap)return;
+ const stale=Date.now()-snap.local+snap.now-snap.T>90000;
+ for(const id of ['watch','rows'])$(id).classList.toggle('dim',stale||!running);
+ set('clock',(stale?'Устарело · ':running?'Срез · ':'Остановлено · ')+time(snap.T)+' Киев');
+}
+function download(){
+ if(!data.length||!snap)return;
+ const keys=['symbol','phase','wave','ago','close','q','r1','q5','r5','fast','hour','lag','weak','delta','spread','ok','quiet','thin','hourBand','band','recent','drift','busy','q15','regime','score','reason','burst','moving'];
+ const lines=[['end_utc','book_check_utc',...keys],...data.map(x=>[new Date(snap.T).toISOString(),new Date(snap.now).toISOString(),...keys.map(k=>x[k])])];
+ const url=URL.createObjectURL(new Blob([lines.map(row=>row.join(',')).join('\r\n')],{type:'text/csv'}));
+ const a=document.createElement('a');a.href=url;a.download='enot-'+snap.T+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
+}
+async function get(path,signal){
+ signal.throwIfAborted();
+ const req=new AbortController(), abort=()=>req.abort(), t=setTimeout(abort,7000);
+ signal.addEventListener('abort',abort,{once:true});
+ try{
+   const r=await fetch('https://fapi.binance.com/fapi/v1/'+path,{cache:'no-store',credentials:'omit',signal:req.signal});
+   if([418,429].includes(r.status)){
+    const sec=Math.max(120,Number(r.headers.get('Retry-After'))||0);
+    cooldown=Date.now()+sec*1000;
+    throw Object.assign(Error('Лимит Binance. Повтори после '+time(cooldown)+' по Киеву.'),{fatal:true});
+   }
+   if(!r.ok)throw Object.assign(Error('Binance · HTTP '+r.status),{fatal:[401,403,451].includes(r.status)});
+   return await r.json();
+ }finally{clearTimeout(t);signal.removeEventListener('abort',abort)}
+}
+const sleep=ms=>new Promise(ok=>setTimeout(ok,ms));
+const feed=MinuteFeed.make();
+async function scan(signal){
+ set('msg','Сверяю часы и список контрактов…');
+ const clock=async()=>{
+   const {serverTime}=await get('time',signal),local=Date.now();
+   if(!Number.isSafeInteger(serverTime)||Math.abs(serverTime-local)>90000)throw Error('Время Binance расходится с часами компьютера. Срез пропущен.');
+   return ()=>serverTime+Date.now()-local;
+ };
+ const [info,now]=await Promise.all([get('exchangeInfo',signal),clock()]);
+ signal.throwIfAborted();
+ const universe=R.coins(info),total=universe.length,all=['BTCUSDT',...universe];
+ if(!total)throw Error('Нет списка криптопар. Срез пропущен.');
+ feed.start(all);
+ const ts=now(),ageMs=ts%R.MIN;
+ let T=ts-ageMs;
+ if(ageMs>32000)T+=R.MIN;
+ if(snap&&T<=snap.T)T=snap.T+R.MIN;
+ if(T-now()>R.MIN)throw Error('Нарушен порядок времени биржи. Срез пропущен.');
+ if(now()<T+1500){
+   set('msg','Жду закрытия ближайшей минуты по часам Binance…');
+   while(now()<T+1500){signal.throwIfAborted();await sleep(Math.min(300,T+1500-now()))}
+ }
+ signal.throwIfAborted();
+ const start=Date.now();
+ const prev=snap?.T===T-R.MIN?new Map(snap.res):new Map();
+ if(prev.size)prev.set('BTCUSDT',snap.btc);
+ const bar=$('bar');bar.max=total;bar.value=0;
+ if(prev.size&&feed.connected){
+   while(feed.connected&&feed.count(T)<Math.min(all.length,900)&&now()<T+3900){
+     signal.throwIfAborted();
+     const n=feed.count(T);
+     bar.value=Math.min(total,n);set('msg','Закрытые свечи из потока · '+n+' / '+all.length+' с BTC');
+     await sleep(60);
+   }
+ }
+ signal.throwIfAborted();
+ const fast=new Map();
+ for(const s of all){
+   const a=feed.read(s,T,prev.get(s));
+   if(a)fast.set(s,a);
+ }
+ const series=async symbol=>R.series(await get('klines?symbol='+encodeURIComponent(symbol)+'&interval=1m&limit='+R.N+'&endTime='+(T-1),signal),T);
+ const btc=fast.get('BTCUSDT')||await series('BTCUSDT');
+ if(!btc)throw Error('Нет полных свечей BTC. Срез пропущен.');
+ offset%=total;
+ const rotation=universe.slice(offset).concat(universe.slice(0,offset));
+ const priority=rotation.filter(s=>pins.has(s)).slice(0,25), first=new Set(priority);
+ const order=priority.concat(rotation.filter(s=>!first.has(s)));
+ const res=order.filter(s=>fast.has(s)).map(s=>[s,fast.get(s)]);
+ const queue=order.filter(s=>!fast.has(s)),streamed=res.length;
+ let sent=0,next=0,done=streamed,errors=0,halt=false;
+ const budget=info.rateLimits?.find(x=>x.rateLimitType==='REQUEST_WEIGHT'&&x.interval==='MINUTE'&&x.intervalNum===1)?.limit||1200;
+ const cap=Math.min(queue.length,Math.max(0,Math.floor(budget*.65)-15));
+ const gap=Math.max(22,Math.ceil(12000/Math.max(1,budget*.65-15)));
+ bar.value=done;
+ async function worker(){
+  while(!halt&&!signal.aborted&&sent<cap&&Date.now()-start<49500){
+    const delay=next-Date.now();
+    if(delay>0){await sleep(Math.min(delay,100));continue}
+    next=Date.now()+gap;
+    const symbol=queue[sent++];
+    try{
+     const a=await series(symbol);
+     if(a)res.push([symbol,a]);
+    }catch(e){
+     if(e.fatal||signal.aborted){halt=true;throw e}
+     if(++errors>=12&&errors>sent/3){halt=true;throw Error('Много ошибок загрузки минутных свечей. Проход остановлен.')}
+    }
+    bar.value=++done;
+    if(done%5===0||done===1)set('msg',(streamed?'Догружаю пропуски · ':'Загружаю историю · ')+done+' / '+total+' · '+time(T)+' Киев');
+  }
+ }
+ await Promise.all(Array.from({length:Math.min(cap,14)},worker));
+ signal.throwIfAborted();
+ const attempts=sent+streamed;
+ offset=sent>=queue.length?0:universe.indexOf(queue[sent]);
+ set('msg','Проверяю спред · '+time(T)+' Киев');
+ const quotes=await get('ticker/bookTicker',signal);
+ const books=new Map(quotes.map(b=>[b.symbol,b]));
+ signal.throwIfAborted();
+ if(now()-T>90000)throw Error('Загрузка заняла слишком долго. Данные устарели.');
+ snap={T,now:now(),local:Date.now(),res,btc,books,total,attempts,universe,streamed,sent,btcStream:fast.has('BTCUSDT')};
+ draw(true);
+ snap.elapsed=now()-T;
+ set('speed','До вывода · '+fmt(snap.elapsed/1000,1)+' с от закрытия М1 · поток '+streamed+' · запросы свечей '+sent+' · BTC '+(snap.btcStream?'из потока':'по запросу'));
+ set('msg',(attempts<total?'Частичный проход. ':'')+(feed.connected?'Поток подключён. ':'Резервный опрос. ')+'Следующий проход после закрытия минуты.');
+ return Math.max(1000,T+R.MIN+1650-now());
+}
+function stop(reason){
+ running=false;clearTimeout(timer);ctrl?.abort();feed.close();set('run','Запустить радар');$('run').classList.remove('stop');
+ set('msg',reason);age();
+}
+async function cycle(){
+ if(!running||busy)return;
+ if(document.hidden)return stop('Вкладка скрыта. Для обновления снова запусти радар.');
+ busy=true;ctrl=new AbortController();lastStart=Date.now();
+ try{
+  const delay=await scan(ctrl.signal);
+  if(running)timer=setTimeout(cycle,delay);
+ }catch(e){
+  if(running)stop(e instanceof TypeError||e.name==='AbortError'?'Не удалось получить данные Binance. Проверь интернет и доступ к fapi.binance.com.':e.message);
+ }finally{busy=false}
+}
+function toggle(){
+ if(running)return stop('Сканирование остановлено. На экране последний полученный срез.');
+ if(busy)return;
+ if(Date.now()<cooldown)return set('msg','Пауза до '+time(cooldown)+' Киев.');
+ running=true;set('run','Остановить');$('run').classList.add('stop');
+ const delay=Math.max(0,lastStart+55000-Date.now());
+ if(delay)set('msg','Пауза между проходами · '+Math.ceil(delay/1000)+' с');
+ timer=setTimeout(cycle,delay);
+}
+$('run').onclick=toggle;$('save').onclick=download;$('reset').onclick=init;
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&running)stop('Вкладка скрыта. Для обновления снова запусти радар.')});
+for(const k of ['first','repeat','ongoing','build']){
+ $('go-'+k).onclick=()=>{$('mode').value=$('mode').value===k?'now':k;draw()};
+}
+if(panel){
+ const fire=(type,symbol)=>panel.dispatchEvent(new CustomEvent(type,{detail:{symbol}}));
+ $('back').hidden=false;
+ $('back').onclick=()=>fire('enot-close');
+ set('intro','Нажми на тикер для перехода на график М1 в Штабе. При выходе радар остановится.');
+ scope.addEventListener('click',e=>{
+   const link=e.target.closest('a');
+   if(!link||e.ctrlKey||e.metaKey||e.shiftKey)return;
+   e.preventDefault();
+   const symbol=decodeURIComponent(link.href.split('/').pop());
+   if(valid(symbol))fire('enot-chart',symbol);
+ });
+
+ panel.addEventListener('enot-pause',()=>{if(running)stop('Сканирование на паузе. Для обновления нажми «Запустить радар».')});
+}
+setInterval(age,1000);init();
+
+// Event history is separate from the manual trading plan and the current, editable screen.
+const historyUI=(()=>{
+ const H=RadarHistory, storageKey='enot-radar-history-1';
+ let journal=H.make(),raw=null,warning='',focusKey='',archive=null;
+ try{
+   raw=localStorage.getItem(storageKey);
+   if(raw!==null)journal=H.make(raw);
+ }catch{warning='Нет доступа или не удалось проверить старую историю. Новые записи только в этой вкладке.'}
+ const signed=v=>(v>0?'+':'')+fmt(v)+'%';
+ const dayFmt=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',year:'2-digit'});
+ const stamp=t=>dayFmt.format(t)+' · '+time(t);
+ const status=(r,m)=>m.burst?(m.wave==='build'?'Всплеск на +':'Активность на +')+m.burst+'м':r.after.length>=3?'В следующие 3м без всплеска':r.issue?'Недостаточно данных':'Ждём 3 минуты';
+ function plot(r,m){
+   const series=(a,k)=>a.slice(-16).map(x=>H.pct(x,a.at(-1))).concat(m.move.map(x=>x[k]));
+   const coin=series(r.c,'coin'),btc=series(r.b,'btc');
+   const top=Math.max(.01,...coin.map(Math.abs),...btc.map(Math.abs));
+   const x=i=>12+24*i,y=v=>92-v/top*76;
+   const path=(values,color)=>'<polyline fill="none" stroke="'+color+'" stroke-width="2.5" stroke-linejoin="round" points="'+values.map((v,i)=>x(i)+','+y(v)).join(' ')+'"/>';
+   const ready=x(15+(r.seen-r.T)/60000);
+   const vol=r.v.slice(-16).concat(r.after.map(y=>y.volume)),max=Math.max(...vol,1);
+   const columns=vol.map((v,i)=>{
+     const h=40*v/max;
+     return '<rect x="'+(x(i)-7)+'" y="'+(229-h)+'" width="14" height="'+h+'" fill="'+(i===15?'#62e1bc':i<15?'#526684':'#608bbb')+'"><title>'+turnover(v)+' USDT</title></rect>';
+   }).join('');
+   return '<svg viewBox="0 0 504 260" role="img" aria-label="Изменения цены монеты и BTC относительно закрытия выбранной минуты">'+
+    '<rect x="372" y="5" width="120" height="228" fill="#162839"/>'+
+    '<path d="M12 92H492M372 5V178" stroke="#72839a" stroke-dasharray="4 4"/>'+
+    '<path d="M'+ready+' 5V178" stroke="#ffc36c"/>'+
+    path(btc,'#8db6ff')+path(coin,'#62e1bc')+columns+
+    '<g fill="#b3c1d5" font-size="12"><text x="490" y="14" text-anchor="end">+'+fmt(top,3)+'%</text><text x="490" y="181" text-anchor="end">−'+fmt(top,3)+'%</text></g>'+
+    '<g fill="#b3c1d5" font-size="13"><text x="12" y="251">−15м</text><text x="372" y="251" text-anchor="middle">Срез</text><text x="492" y="251" text-anchor="end">+5м</text></g></svg>';
+ }
+ function show(){
+   const rows=(archive||journal).rows;
+   const r=rows.find(row=>H.key(row)===focusKey)||rows[0];
+   $('eventInfo').innerHTML='';
+   if(!r)return;
+   const m=H.facts(r),symbol=r.symbol.slice(0,-4);
+   const tail=m.move.at(-1);
+   const info=r.issue==='gap'?'Пауза слишком длинная, наблюдение неполное.':r.issue==='revised'?'Свечи изменились, сравнение остановлено.':r.after.length<5?'Продолжение появится при следующих проходах.':'Пять минут собраны.';
+   const when=r.after.length?'+'+r.after.length+'м':'Срез';
+   const diff=tail?tail.coin-tail.btc:0;
+   const end=tail?'<span class="yes">'+symbol+' '+signed(tail.coin)+'</span> · <span class="blue">BTC '+signed(tail.btc)+'</span> · разница '+(diff>0?'+':'')+fmt(diff)+' п.п.':'Пока нет новых свечей';
+   const link='<a target="_blank" rel="noopener noreferrer" href="https://digash.live/app/coins-view/BINANCE_FUTURES/'+encodeURIComponent(r.symbol)+'">'+symbol+' ↗</a>';
+   $('eventInfo').innerHTML='<div class="eventGrid"><div><div class="line">'+link+'<span>'+waveLabel(m)+'</span></div>'+
+    '<div class="sub">'+stamp(r.T)+' · Киев</div><div>Проверка в '+time(r.seen)+' · прошло '+fmt((r.seen-r.T)/1000,1)+' с</div>'+
+    '<p>Закрытие '+price(m.close)+' USDT<br>1м · '+turnover(m.q)+' USDT · '+fmt(m.r1,1)+'×<br>5м · '+turnover(m.q5)+' USDT · '+fmt(m.r5,1)+'×</p>'+
+    '<p>Связь с BTC · 15м / 1ч / лаг<br>'+[m.fast,m.hour,m.lag].map(v=>fmt(v)).join(' / ')+'<br>Спред при проверке · '+(r.spread===null?'—':fmt(r.spread,3)+'%')+'</p>'+
+    '<div class="sub">Пороги М1 и М5 · '+turnover(r.p.q)+' / '+fmt(r.p.m,1)+'× · '+turnover(r.p.q5)+' / '+fmt(r.p.m5,1)+'×</div>'+
+    '<div class="sub">'+(r.weakOnly?'BTC &lt; '+fmt(r.p.f)+' / '+fmt(r.p.h):'Без отбора BTC')+' · '+(r.liquidOnly?'Спред ≤ '+fmt(r.p.sp,3)+'%':'Без отбора спреда')+'</div>'+
+    '<b>'+status(r,m)+'</b><div class="sub">'+info+'</div></div>'+
+    '<div><div><span class="yes">'+symbol+'</span> · <span class="blue">BTC</span> · <span class="wake">│ Проверка</span></div>'+
+    plot(r,m)+'<div>'+when+' · '+end+'</div><small>Обе линии в процентах от своего закрытия на срезе. Столбики показывают оборот монеты. До жёлтой линии данные ещё загружались.</small></div></div>';
+ }
+ function render(){
+   const rows=(archive||journal).rows;
+   set('eventCount',rows.length);
+   set('storageNote',archive?'Открыта копия JSON. Новые наблюдения остаются в основной истории.':warning||'Последние 120 наблюдений в этом браузере. Для переноса скачай JSON.');
+   $('ownLog').hidden=!archive;
+   set('logSource',archive?'Архив JSON':'История радара');
+   $('jsonLog').disabled=!!archive||!rows.length;
+   $('events').disabled=!rows.length;
+   if(focusKey&&!rows.some(x=>H.key(x)===focusKey))focusKey='';
+   $('events').innerHTML=rows.length?rows.map(r=>{
+     const m=H.facts(r);
+     return '<option value="'+H.key(r)+'">'+stamp(r.T)+' · '+r.symbol.slice(0,-4)+' · '+waves[m.wave]+' · '+status(r,m)+'</option>';
+   }).join(''):'<option>Пока нет наблюдений</option>';
+   if(focusKey)$('events').value=focusKey;
+   show();
+ }
+ $('readLog').onclick=()=>$('logFile').click();
+ $('ownLog').onclick=()=>{archive=null;focusKey='';set('loadNote','');render()};
+ $('logFile').onchange=async e=>{
+   const file=e.target.files[0];e.target.value='';
+   if(!file)return;
+   try{
+     if(file.size>2000000)throw Error('size');
+     const temp=H.make(await file.text());
+     if(!temp.rows.length)throw Error('empty');
+     archive=temp;focusKey='';set('loadNote','');render();
+   }catch{set('loadNote','Копия не открыта. Проверь формат, целостность и размер файла до 2 МБ.')}
+ };
+ $('events').onchange=()=>{focusKey=$('events').value;show()};
+ $('newest').onclick=()=>{focusKey='';render()};
+ $('jsonLog').onclick=()=>{
+   const url=URL.createObjectURL(new Blob([journal.json()],{type:'application/json'}));
+   const link=document.createElement('a');link.href=url;link.download='enot-history-'+Date.now()+'.json';link.click();
+   setTimeout(()=>URL.revokeObjectURL(url),5000);
+ };
+ render();
+ return {journal,record(snap,data,p,weakOnly,liquidOnly){
+   if(!journal.take(snap,data,p,weakOnly,liquidOnly))return;
+   if(!warning){
+     try{
+       const next=journal.json();
+       if(localStorage.getItem(storageKey)!==raw){
+         warning='История изменилась в другой вкладке. Скачай JSON этой вкладки, чтобы сохранить её наблюдения.';
+       }else if(next!==raw){
+         localStorage.setItem(storageKey,next);raw=next;
+       }
+     }catch{warning='Запись в браузер недоступна. Для сохранения скачай JSON.'}
+   }
+   if(!archive)render();
+ }};
+})();
+
+</script></body></html>
