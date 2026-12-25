@@ -43,20 +43,29 @@ class Ledger:
         CREATE TABLE IF NOT EXISTS observations(selection TEXT, seq INTEGER,body TEXT NOT NULL, PRIMARY KEY(selection,seq));
         CREATE TABLE IF NOT EXISTS receipts(selection TEXT,seq INTEGER,epoch TEXT,committed INTEGER,PRIMARY KEY(selection,seq));
         CREATE TABLE IF NOT EXISTS ack_tokens(selection TEXT,seq INTEGER,token TEXT NOT NULL,PRIMARY KEY(selection,seq));
+        CREATE TABLE IF NOT EXISTS local_choices(local_id TEXT PRIMARY KEY,selection TEXT NOT NULL,request TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS decisions(id TEXT PRIMARY KEY,request TEXT NOT NULL,result TEXT NOT NULL);
         """)
 
     def close(self):
         self.db.close()
 
-    def select(self,binding,origin,mono):
+    def select(self,binding,origin,mono,local_id=None):
         """Called on actual selection handler, before any subsequent event."""
         need(browser_time(origin) and browser_time(mono),"Нет монотонной метки вкладки")
         label=identity(binding)
         selection=str(uuid.uuid4())
         data=dict(binding=dict(binding),label=label,origin=origin,mono=mono,epoch=self.epoch)
+        request=canonical(dict(binding=binding,origin=origin,mono=mono))
+        need(local_id is None or isinstance(local_id,str) and 0<len(local_id)<=80,"Некорректный ключ выбора")
         with self.lock,self.db:
+            if local_id is not None:
+                old=self.db.execute("SELECT selection,request FROM local_choices WHERE local_id=?",(local_id,)).fetchone()
+                if old:
+                    need(old[1]==request,"Ключ выбора занят")
+                    return old[0]
             self.db.execute("INSERT INTO selections VALUES(?,?)",(selection,canonical(data)))
+            if local_id is not None:self.db.execute("INSERT INTO local_choices VALUES(?,?,?)",(local_id,selection,request))
         return selection
 
     def _selection(self,selection):
@@ -105,7 +114,7 @@ class Ledger:
                     self.db.execute("INSERT INTO ack_tokens VALUES(?,?,?)",(selection,seq,token))
             return dict(seq=seq,received=received,committed=None if lose_receipt else committed,token=token,duplicate=False)
 
-    def decide(self,decision_id,selection,binding,origin,mono,through,client_acks=None):
+    def decide(self,decision_id,selection,binding,origin,mono,through,client_acks=None,*,fields=None,local_id=None,transport=None,failed_sequences=None):
         """Capture decision ingress before lock. Browser and server clocks are never subtracted."""
         cut=self.clock()
         need(isinstance(decision_id,str) and decision_id and integer(cut) and browser_time(mono)
@@ -115,13 +124,30 @@ class Ledger:
             type(k) is str and k.isascii() and k.isdecimal() and len(k)<=16 and str(int(k))==k
             and 0<int(k)<=through and type(v) is str and len(v)==64 and all(c in "0123456789abcdef" for c in v)
             for k,v in acks.items()),"Некорректные квитанции вкладки")
-        request=canonical(dict(selection=selection,binding=binding,origin=origin,mono=mono,through=through,client_acks=acks,require_client_ack=self.require_client_ack))
+        need(fields is None or isinstance(fields,dict) and fields.get("action") in ("idea","pass","unknown") and len(canonical(fields))<=10000,"Некорректные поля решения")
+        need(local_id is None or isinstance(local_id,str) and 0<len(local_id)<=80,"Некорректный ключ выбора")
+        need(transport in (None,"pending","failed","acknowledged","degraded"),"Некорректный транспорт")
+        failed=[] if failed_sequences is None else failed_sequences
+        need(isinstance(failed,list) and len(failed)<=MAX_WINDOW and all(integer(x) and x<=through for x in failed),"Некорректные пропуски транспорта")
+        need(isinstance(binding,dict),"Нет привязки")
+        identity(binding)
+        request=canonical(dict(selection=selection,binding=binding,origin=origin,mono=mono,through=through,client_acks=acks,require_client_ack=self.require_client_ack,fields=fields,local_id=local_id,transport=transport,failed_sequences=failed))
         with self.lock:
             old=self.db.execute("SELECT request,result FROM decisions WHERE id=?",(decision_id,)).fetchone()
             if old:
                 need(old[0]==request,"Ключ занят другим решением")
                 return json.loads(old[1])
+            if selection is None:
+                need(local_id is not None and transport in ("pending","failed","degraded"),"Нет сохранённого выбора")
+                need(not acks,"Квитанции без выбора")
+                need(integer(binding["through"]) and binding["through"]<=through and through-binding["through"]<=MAX_WINDOW,"Неполное или чрезмерное окно")
+                result=dict(id=decision_id,selection=None,server_epoch=self.epoch,server_decision=cut,browser_decision=mono,through=through,coverage="partial",evidence=[],missing=[],flags=["selection_unknown"],fields=fields,transport=transport,failed_sequences=failed,binding=binding,local_id=local_id)
+                with self.db:self.db.execute("INSERT INTO decisions VALUES(?,?,?)",(decision_id,request,canonical(result)))
+                return result
             s=self._selection(selection);b=s["binding"]
+            if local_id is not None:
+                row=self.db.execute("SELECT selection FROM local_choices WHERE local_id=?",(local_id,)).fetchone()
+                need(row is not None and row[0]==selection,"Чужой ключ выбора")
             need(identity(binding)==s["label"] and origin==s["origin"] and mono>=s["mono"],
                  "Чужая вкладка, поток или порядок выбора")
             need(through>=b["through"] and through-b["through"]<=MAX_WINDOW,"Неполное или чрезмерное окно")
@@ -149,10 +175,13 @@ class Ledger:
                 x=json.loads(raw)
                 if x["epoch"]==self.epoch and x["received"]<cut and x["event"]["tick"]["received"]<=mono:
                     missing.append(dict(seq=seq,reason="cursor_conflict"))
+            flags=[]
+            if s["epoch"]!=self.epoch:flags.append("server_restart")
+            if transport in ("failed","degraded") or failed:flags.append("transport_incomplete")
             result=dict(id=decision_id,selection=selection,server_epoch=self.epoch,server_decision=cut,
                         browser_decision=mono,through=through,
-                        coverage="partial" if missing else "observed_only" if evidence else "empty",
-                        evidence=evidence,missing=missing)
+                        coverage="partial" if missing or flags else "observed_only" if evidence else "empty",
+                        evidence=evidence,missing=missing,flags=flags,fields=fields,transport=transport,failed_sequences=failed,binding=binding,local_id=local_id)
             with self.db:
                 self.db.execute("INSERT INTO decisions VALUES(?,?,?)",(decision_id,request,canonical(result)))
             return result
