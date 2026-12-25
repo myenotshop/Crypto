@@ -61,3 +61,13 @@ test('overflow closes pending evidence instead of silently dropping queue entrie
  ack({selection:'late'});await flush();await b.decision({...mark.binding,through:501},{action:'pass'});
  A.deepEqual(calls.map(x=>x.kind),['select','decide']);A.equal(calls[1].payload.transport,'failed');A.equal(calls[1].payload.selection,null);
 });
+test('click contains only receipts already returned, never an ack received while HTTP decision waits',async()=>{
+ const calls=[],acks=[];const mark={binding:{source:'x',mode:'fixture',tab:'t',stream:1,symbol:'SOLUSDT',through:0},origin:T,mono:1};
+ const b=createBridge((kind,payload)=>{calls.push({kind,payload});if(kind==='select')return {selection:'s'};if(kind==='observe')return new Promise(r=>acks.push(()=>r({seq:payload.event.seq,token:String(payload.event.seq).repeat(64)})));return {}},()=>({origin:T,mono:10}),()=>crypto.randomUUID());
+ b.select(mark);await flush();b.event({...mark.binding,seq:1});b.event({...mark.binding,seq:2});
+ acks[0]();await flush();await b.decision({...mark.binding,through:2},{action:'pass'});
+ acks[1]();await flush();await b.decision({...mark.binding,through:2},{action:'pass'});
+ const [first,second]=calls.filter(c=>c.kind==='decide');
+ A.deepEqual(first.payload.client_acks,{'1':'1'.repeat(64)});
+ A.deepEqual(second.payload.client_acks,{'1':'1'.repeat(64),'2':'2'.repeat(64)});
+});
