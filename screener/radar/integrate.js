@@ -25,7 +25,7 @@ function integrate(base){
  const content='<style>'+css+'</style><main>'+source.split('<main>')[1].split('</main>')[0]+'</main>';
  const dialog='<dialog id="radarDesk" aria-label="Радар объёма"><div id="radarPanel"></div></dialog>';
  const fn='('+bridge.toString()+')($,()=>activity.scanning(),selected=>{leaveFrame();mode="market";symbol=selected;tf="1m";pinned=false;$("find").value="";tab(false);load(true)});';
- const app='<script>\n((enotHost)=>{\n"use strict";\nenotHost.attachShadow({mode:"open"}).innerHTML='+JSON.stringify(content)+';\n'+read('radar.js')+'\n'+read('history.js')+'\n'+read('feed.js')+'\n'+read('view.js')+'\n'+read('journal.js')+'\n})(document.getElementById("radarPanel"));\n</script>';
+ const app='<script>\n((enotHost)=>{\n"use strict";\nenotHost.attachShadow({mode:"open"}).innerHTML='+JSON.stringify(content)+';\n'+read('radar.js')+'\n'+read('history.js')+'\n'+read('feed.js')+'\n'+read('focus.js')+'\n'+read('view.js')+'\n'+read('journal.js')+'\n})(document.getElementById("radarPanel"));\n</script>';
  const style=`
 #radarOpen{color:#d7d0ff;background:#332c55;border:1px solid #615599;font-weight:600;flex-shrink:0}
 #radarOpen:hover{background:#463b71}
