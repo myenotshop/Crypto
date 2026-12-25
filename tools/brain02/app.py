@@ -4,6 +4,7 @@ python app.py [ЖУРНАЛ.sqlite] [--port 8042] [--demo]
 Слушает только 127.0.0.1. Наружу не ходит, заявок не отправляет.
 """
 import argparse
+import re
 import json
 import sys
 import threading
@@ -61,9 +62,11 @@ class Handler(BaseHTTPRequestHandler):
         act = {"/api/begin": self.begin, "/api/new": self.new, "/api/card": self.card, "/api/reveal": self.reveal}.get(self.path)
         if not act:
             return self.send(404, dict(error="Нет такого действия"))
+        self.pressed = self.server.journal.clock()  # до очереди на блокировку
         try:
             with self.server.lock:
-                self.send(200, act(json.loads(raw)))
+                result = act(json.loads(raw))
+            self.send(200, result)
         except (ValueError, KeyError, TypeError) as e:
             self.send(400, dict(error=str(e) or "Проверь поля"))
 
@@ -76,31 +79,46 @@ class Handler(BaseHTTPRequestHandler):
 
     def begin(self, q):
         j = self.server.journal
-        at = j.begin(q["snapshot"], q["symbol"])
+        at = j.begin(q["snapshot"], q["symbol"], self.pressed)
         return dict(at_ms=at, progress=progress(j.rows()))
 
     def card(self, q):
         j = self.server.journal
         need(q["snapshot"].endswith(":snap"), "Нет среза")
-        j.begin(q["snapshot"], q["symbol"])
-        now, s = j.clock(), q["snapshot"][:-5]
+        now, s = getattr(self, "pressed", None) or j.clock(), q["snapshot"][:-5]
+        token = q.get("key", uuid.uuid4().hex)
+        need(isinstance(token, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,80}", token), "Некорректный ключ решения")
         minutes = str(q["minutes"]).strip().replace(",", ".")
         idea = q["action"] == "idea"
         plan = dict(side=q["side"] or None, expires_ms=now + int(float(minutes) * 60000) if minutes else None,
                     **{k: level(q[k]) for k in ("trigger", "cancel", "target")}) if idea else fx.EMPTY
-        key = "card-" + uuid.uuid4().hex[:8]
+        key = "card-" + token
+        old = j._get(f"{s}:{key}")
+        if old:  # повтор того же нажатия: вернуть записанное, цену не выбирать заново
+            same = dict(symbol=q["symbol"], action=q["action"], style=q["style"], reason=q["reason"], needs=q["needs"], **{k: v for k, v in plan.items() if k != "expires_ms"})
+            if plan["expires_ms"] is not None:
+                same["expires_ms"] = old["at_ms"] + (plan["expires_ms"] - now)
+            else:
+                same["expires_ms"] = None
+            need(all(old[k] == v for k, v in same.items()), "Ключ уже занят другим решением")
+            return Handler.shown(self, old["id"])
+        j.begin(q["snapshot"], q["symbol"], now)
         card=fx.card(s,q["symbol"],now,key=key,action=q["action"],style=q["style"],reason=q["reason"],needs=q["needs"],**plan)
         # Local fixture only. Never trust values supplied by the form.
         snap=next((r for r in j.rows() if r["id"]==q["snapshot"] and r["kind"]=="snapshot"),None)
         need(snap is not None,"Нет среза")
         try:
-            row=with_confirmation(card,self.server.observations(snap,q["symbol"],now))
-        except (OSError, TimeoutError):
-            # Connection loss must not discard the user's decision.
-            row=with_confirmation(card,())
+            # Capture errors from both the provider and its iterator. A partial batch is not reliable.
+            observations = tuple(self.server.observations(snap, q["symbol"], now))
+        except Exception:
+            observations = ()
+        row = with_confirmation(card, observations)
         j.add(row)
-        rows = j.rows()
-        view = card_view(next(r for r in rows if r["id"] == f"{s}:{key}"), rows)
+        return Handler.shown(self, row["id"])
+
+    def shown(self, cid):
+        rows = self.server.journal.rows()
+        view = card_view(next(r for r in rows if r["id"] == cid), rows)
         # Показываем то, что прочитано из журнала, а не то, что пришло из формы.
         text = show(dict(cards=[view], flags=[])).split("\n\nПРОВЕРКА ЗАПИСИ")[0].strip()
         return dict(progress=progress(rows), card=view, why=[explain(x) for x in view["blocked"]], text=text)
