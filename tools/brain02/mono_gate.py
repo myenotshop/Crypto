@@ -114,9 +114,9 @@ class Ledger:
                     self.db.execute("INSERT INTO ack_tokens VALUES(?,?,?)",(selection,seq,token))
             return dict(seq=seq,received=received,committed=None if lose_receipt else committed,token=token,duplicate=False)
 
-    def decide(self,decision_id,selection,binding,origin,mono,through,client_acks=None,*,fields=None,local_id=None,transport=None,failed_sequences=None):
+    def decide(self,decision_id,selection,binding,origin,mono,through,client_acks=None,*,fields=None,local_id=None,transport=None,failed_sequences=None,stream_stopped=None,decision_ingress=None):
         """Capture decision ingress before lock. Browser and server clocks are never subtracted."""
-        cut=self.clock()
+        cut=self.clock() if decision_ingress is None else decision_ingress
         need(isinstance(decision_id,str) and decision_id and integer(cut) and browser_time(mono)
              and browser_time(origin) and integer(through) and through<2**53,"Некорректное решение")
         acks={} if client_acks is None else client_acks
@@ -129,9 +129,12 @@ class Ledger:
         need(transport in (None,"pending","failed","acknowledged","degraded"),"Некорректный транспорт")
         failed=[] if failed_sequences is None else failed_sequences
         need(isinstance(failed,list) and len(failed)<=MAX_WINDOW and all(integer(x) and x<=through for x in failed),"Некорректные пропуски транспорта")
+        need(stream_stopped is None or type(stream_stopped) is bool,"Некорректный поток")
         need(isinstance(binding,dict),"Нет привязки")
         identity(binding)
-        request=canonical(dict(selection=selection,binding=binding,origin=origin,mono=mono,through=through,client_acks=acks,require_client_ack=self.require_client_ack,fields=fields,local_id=local_id,transport=transport,failed_sequences=failed))
+        request_data=dict(selection=selection,binding=binding,origin=origin,mono=mono,through=through,client_acks=acks,require_client_ack=self.require_client_ack,fields=fields,local_id=local_id,transport=transport,failed_sequences=failed)
+        if stream_stopped is not None:request_data["stream_stopped"]=stream_stopped
+        request=canonical(request_data)
         with self.lock:
             old=self.db.execute("SELECT request,result FROM decisions WHERE id=?",(decision_id,)).fetchone()
             if old:
@@ -141,7 +144,7 @@ class Ledger:
                 need(local_id is not None and transport in ("pending","failed","degraded"),"Нет сохранённого выбора")
                 need(not acks,"Квитанции без выбора")
                 need(integer(binding["through"]) and binding["through"]<=through and through-binding["through"]<=MAX_WINDOW,"Неполное или чрезмерное окно")
-                result=dict(id=decision_id,selection=None,server_epoch=self.epoch,server_decision=cut,browser_decision=mono,through=through,coverage="partial",evidence=[],missing=[],flags=["selection_unknown"],fields=fields,transport=transport,failed_sequences=failed,binding=binding,local_id=local_id)
+                result=dict(id=decision_id,selection=None,server_epoch=self.epoch,server_decision=cut,browser_decision=mono,through=through,coverage="partial",evidence=[],missing=[dict(seq=i,reason="selection_unknown") for i in range(binding["through"]+1,through+1)],flags=["selection_unknown"]+(["stream_stopped"] if stream_stopped else []),fields=fields,transport=transport,failed_sequences=failed,binding=binding,local_id=local_id)
                 with self.db:self.db.execute("INSERT INTO decisions VALUES(?,?,?)",(decision_id,request,canonical(result)))
                 return result
             s=self._selection(selection);b=s["binding"]
@@ -175,7 +178,7 @@ class Ledger:
                 x=json.loads(raw)
                 if x["epoch"]==self.epoch and x["received"]<cut and x["event"]["tick"]["received"]<=mono:
                     missing.append(dict(seq=seq,reason="cursor_conflict"))
-            flags=[]
+            flags=["stream_stopped"] if stream_stopped else []
             if s["epoch"]!=self.epoch:flags.append("server_restart")
             if transport in ("failed","degraded") or failed:flags.append("transport_incomplete")
             result=dict(id=decision_id,selection=selection,server_epoch=self.epoch,server_decision=cut,
