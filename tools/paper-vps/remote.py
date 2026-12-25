@@ -14,7 +14,9 @@ def run(*argv,check=True,timeout=70):
 def active(unit):
     return run('systemctl','is-active','--quiet',unit,check=False).returncode==0
 def info():
-    lines=run('journalctl','--no-pager','-o','cat','-n','50','-u',JOB).stdout
+    # Filter by MESSAGE before applying the count. A long traceback can span 50+ lines.
+    q=run('journalctl','--no-pager','-o','cat','-u',JOB,'--grep=^ENOT24 ','-n','1',check=False)
+    lines=q.stdout if q.returncode==0 else ''
     latest=next((json.loads(l[7:]) for l in reversed(lines.splitlines()) if l.startswith('ENOT24 ')),None)
     result=run('systemctl','show',JOB,'-p','Result','--value',check=False).stdout.strip()
     return dict(timer=active(TIMER),flow=active(FLOW),latest=latest,result=result,
