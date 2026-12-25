@@ -89,7 +89,7 @@ function harness(){
      getContext:()=>({clearRect(){frames++},beginPath(){},moveTo(){},lineTo(){},stroke(){},arc(){},fill(){}})};
  }};
  class Clock extends Date{static now(){return now}}
- const ctx=vm.createContext({document:doc,WebSocket:WS,Date:Clock,URL,AbortController,
+ const ctx=vm.createContext({crypto:require("node:crypto"),document:doc,WebSocket:WS,Date:Clock,URL,AbortController,
    requestAnimationFrame:f=>queue.push(f),performance:{now:()=>now-T,timeOrigin:T},
    setInterval(){},setTimeout(f){timeouts.set(++id,f);return id},clearTimeout(k){timeouts.delete(k)}});
  const html=fs.readFileSync(path.join(__dirname,'Enot-Radar.html'),'utf8');
@@ -143,4 +143,16 @@ test('late selection preserves a subsequent observed cancellation',()=>{
 test('a hole between matching prices cannot prove the same signal survived',()=>{
  const m=make();send(m,112);
  assert.deepEqual(states(send(m,112,60000,true)),['partial','unknown','closeOnly']);
+});
+test('new tab, reload and repeated selection have separate identities',()=>{
+ const a=harness(),b=harness();a.pick();b.pick();
+ const active=h=>h.run('focusM1.binding()');
+ const first=active(a);
+ assert.equal(first.mode,'shadow');assert.equal(first.stream,1);assert.equal(first.through,0);
+ assert.notEqual(active(b).tab,first.tab);
+ a.connections[0].onmessage({data:JSON.stringify(msg(112))});
+ assert.equal(active(a).through,1);
+ a.pick();assert.equal(active(a).tab,first.tab);assert.equal(active(a).stream,2);
+ assert.equal(active(a).through,2);
+ a.run("focusM1.stop()");assert.equal(active(a),null);
 });
