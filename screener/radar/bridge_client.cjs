@@ -1,7 +1,7 @@
 'use strict';
 // Transport is explicitly injected. No default network requests or installation.
 function createBridge(send,clock,uuid){
- const states=new Map();
+ const states=new Map();let lastState=null;
  const key=b=>JSON.stringify([b.source,b.mode,b.tab,b.stream,b.symbol]);
  const clone=v=>JSON.parse(JSON.stringify(v));
  function sendNow(kind,payload){
@@ -11,7 +11,7 @@ function createBridge(send,clock,uuid){
    const id=uuid(),k=key(mark.binding),s={id,mark:clone(mark),status:'pending',queued:[],failures:[],acks:new Map(),count:0,last:mark.binding.through};
    if(states.has(k))throw Error('Повторная идентичность выбора');
    if(states.size>=500)throw Error('Лимит пробного сеанса, перезапусти адаптер');
-   states.set(k,s);
+   states.set(k,s);lastState=s;
    s.ready=sendNow('select',{localId:id,...s.mark}).then(r=>{
      if(s.status==='failed')return false;
      if(!r||typeof r.selection!=='string'||!r.selection)throw Error('Нет сохранённого выбора');
@@ -48,10 +48,11 @@ function createBridge(send,clock,uuid){
      through:s.last,origin:mark.origin,mono:mark.mono,
      transport:s.status,client_acks:Object.fromEntries([...s.acks].filter(([seq])=>seq<=s.last)),failedSequences:s.failures.slice(),fields:clone(fields),requestId:uuid()};
    // Do not await selection acknowledgement or queued packets. The server decides eligibility.
+   if(binding.streamStopped===true)payload.streamStopped=true;
    return JSON.stringify(payload);
  }
  function submit(frozen){return sendNow('decide',JSON.parse(frozen))}
  function decision(binding,fields){return submit(prepare(binding,fields))}
- return {select,event,decision,prepare,submit};
+ return {select,event,decision,prepare,submit,lastBinding:()=>lastState?{...clone(lastState.mark.binding),through:lastState.last,streamStopped:true}:null};
 }
 if(typeof module!=='undefined')module.exports={createBridge};
