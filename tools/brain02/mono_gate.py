@@ -1,6 +1,7 @@
 """HQ-LINK-04 experiment. Durable receipt and separate monotonic orders, no market or app writes."""
 import json
 import math
+import secrets
 import sqlite3
 import threading
 import time
@@ -30,7 +31,8 @@ def canonical(obj):
 
 class Ledger:
     """Separate test DB. No trade, no market data import. Server stamps are never client parameters."""
-    def __init__(self,path,clock=None):
+    def __init__(self,path,clock=None,*,require_client_ack=True):
+        self.require_client_ack=require_client_ack
         self.clock=clock or time.monotonic_ns
         self.epoch=str(uuid.uuid4())  # refuse comparing timestamps across process epochs
         self.lock=threading.RLock()
@@ -40,6 +42,7 @@ class Ledger:
         CREATE TABLE IF NOT EXISTS selections(id TEXT PRIMARY KEY,body TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS observations(selection TEXT, seq INTEGER,body TEXT NOT NULL, PRIMARY KEY(selection,seq));
         CREATE TABLE IF NOT EXISTS receipts(selection TEXT,seq INTEGER,epoch TEXT,committed INTEGER,PRIMARY KEY(selection,seq));
+        CREATE TABLE IF NOT EXISTS ack_tokens(selection TEXT,seq INTEGER,token TEXT NOT NULL,PRIMARY KEY(selection,seq));
         CREATE TABLE IF NOT EXISTS decisions(id TEXT PRIMARY KEY,request TEXT NOT NULL,result TEXT NOT NULL);
         """)
 
@@ -81,7 +84,8 @@ class Ledger:
                 old=json.loads(row[0])
                 need(old["event"]==event,"Конфликт повтора")
                 ack=self.db.execute("SELECT epoch,committed FROM receipts WHERE selection=? AND seq=?",(selection,seq)).fetchone()
-                return dict(seq=seq,received=old["received"],committed=ack[1] if ack else None,duplicate=True)
+                token=self.db.execute("SELECT token FROM ack_tokens WHERE selection=? AND seq=?",(selection,seq)).fetchone()
+                return dict(seq=seq,received=old["received"],committed=ack[1] if ack else None,token=token[0] if token else None,duplicate=True)
             need(integer(received),"Некорректные часы сервера")
             # Transport may reorder packets; sequence and within-tab monotonic order may not conflict.
             for other_seq,raw in self.db.execute("SELECT seq,body FROM observations WHERE selection=?",(selection,)):
@@ -93,17 +97,25 @@ class Ledger:
                     (selection,seq,canonical(dict(event=event,received=received,epoch=self.epoch))))
             committed=self.clock()  # after durable payload commit; not a timestamp before write
             need(integer(committed) and committed>=received,"Нарушен отсчёт сервера")
+            token=None
             if not lose_receipt:
+                token=secrets.token_hex(32)
                 with self.db:
                     self.db.execute("INSERT INTO receipts VALUES(?,?,?,?)",(selection,seq,self.epoch,committed))
-            return dict(seq=seq,received=received,committed=None if lose_receipt else committed,duplicate=False)
+                    self.db.execute("INSERT INTO ack_tokens VALUES(?,?,?)",(selection,seq,token))
+            return dict(seq=seq,received=received,committed=None if lose_receipt else committed,token=token,duplicate=False)
 
-    def decide(self,decision_id,selection,binding,origin,mono,through):
+    def decide(self,decision_id,selection,binding,origin,mono,through,client_acks=None):
         """Capture decision ingress before lock. Browser and server clocks are never subtracted."""
         cut=self.clock()
         need(isinstance(decision_id,str) and decision_id and integer(cut) and browser_time(mono)
              and browser_time(origin) and integer(through) and through<2**53,"Некорректное решение")
-        request=canonical(dict(selection=selection,binding=binding,origin=origin,mono=mono,through=through))
+        acks={} if client_acks is None else client_acks
+        need(isinstance(acks,dict) and len(acks)<=MAX_WINDOW and all(
+            type(k) is str and k.isascii() and k.isdecimal() and len(k)<=16 and str(int(k))==k
+            and 0<int(k)<=through and type(v) is str and len(v)==64 and all(c in "0123456789abcdef" for c in v)
+            for k,v in acks.items()),"Некорректные квитанции вкладки")
+        request=canonical(dict(selection=selection,binding=binding,origin=origin,mono=mono,through=through,client_acks=acks,require_client_ack=self.require_client_ack))
         with self.lock:
             old=self.db.execute("SELECT request,result FROM decisions WHERE id=?",(decision_id,)).fetchone()
             if old:
@@ -115,8 +127,9 @@ class Ledger:
             need(through>=b["through"] and through-b["through"]<=MAX_WINDOW,"Неполное или чрезмерное окно")
             evidence=[];missing=[]
             for seq in range(b["through"]+1,through+1):
-                row=self.db.execute("""SELECT o.body,r.epoch,r.committed FROM observations o
+                row=self.db.execute("""SELECT o.body,r.epoch,r.committed,a.token FROM observations o
                        LEFT JOIN receipts r ON r.selection=o.selection AND r.seq=o.seq
+                       LEFT JOIN ack_tokens a ON a.selection=o.selection AND a.seq=o.seq
                        WHERE o.selection=? AND o.seq=?""",(selection,seq)).fetchone()
                 if row is None: missing.append(dict(seq=seq,reason="missing"));continue
                 x=json.loads(row[0]);t=x["event"]["tick"]["received"]
@@ -125,6 +138,8 @@ class Ledger:
                 elif row[2] is None:reason="durability_unknown"
                 elif t==mono or x["received"]==cut or row[2]==cut:reason="equal_time"
                 elif t>mono or x["received"]>cut or row[2]>cut:reason="late"
+                elif self.require_client_ack and (row[3] is None or str(seq) not in acks):reason="client_ack_unknown"
+                elif self.require_client_ack and not secrets.compare_digest(row[3],acks[str(seq)]):reason="client_ack_invalid"
                 if reason: missing.append(dict(seq=seq,reason=reason))
                 else: evidence.append(dict(seq=seq,event=x["event"],browser_received=t,server_received=x["received"],server_committed=row[2]))
             # A cursor lower than already observed pre-decision events is itself incomplete.
