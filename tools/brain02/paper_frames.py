@@ -16,8 +16,15 @@ def compare(item, evidence):
         if item["status"] == "gap":
             result["status"] = "gap"
         return result
-    if set(evidence) != {2,3,5}:
-        return dict(result,status="missing_timely_frame")
+    missing = [n for n in (2,3,5) if n not in evidence]
+    if missing:
+        return dict(result,status="missing_timely_frame",missing_minutes=missing)
+    # A second view of the same M1 close at exit may corroborate the +3
+    # observation. It can never replace a missing decision or original mark.
+    if "reread" not in evidence:
+        return dict(result,status="missing_wait_check")
+    if evidence[3] != evidence["reread"]:
+        return dict(result,status="conflicting_wait_close")
     first, later, exit_price = (evidence[n] for n in (2,3,5))
     baseline = money(item["side"],first,exit_price)
     delayed = money(item["side"],later,exit_price)
@@ -92,16 +99,23 @@ def replay(journal, frames):
                 pair, boundary = check_close(c)
                 need(pair == source["symbol"] and boundary <= t and c["received_at"] <= at, "unrelated_close")
                 offset = (boundary-source["T"])//M
-                if active in comparisons and boundary == t and at < t+M:
-                    prices = comparisons[active]
-                    price = Fraction(c["close"])
-                    need(prices.setdefault(offset,price) == price, "conflicting_pair_price")
+                prices = comparisons.get(active)
+                price = Fraction(c["close"])
                 if offset == 3:
-                    need(active in comparisons and boundary == t and row["status"] == "entered",
-                         "unexpected_wait_close")
+                    need(prices is not None, "unexpected_wait_close")
+                    if t == source["exitAt"] and row["status"] == "closed":
+                        need(t <= c["received_at"] and "reread" not in prices,"invalid_wait_check")
+                        prices["reread"] = price
+                        continue
+                    need(boundary == t and row["status"] == "entered","unexpected_wait_close")
+                else:
+                    need(offset in (2,5), "unrelated_close")
+                    closes.append(c)
+                if prices is None or boundary != t or at >= t+M:
                     continue
-                need(offset in (2,5), "unrelated_close")
-                closes.append(c)
+                expected = "closed" if offset == 5 else "entered"
+                if row["status"] == expected:
+                    need(prices.setdefault(offset,price) == price, "conflicting_pair_price")
             results.append(dict(journal=journal, plan_sha256=active, last=t, recorded_at=at, row=row))
             log[-1] = row
             if row["status"] in ("closed","gap"):

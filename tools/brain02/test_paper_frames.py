@@ -67,6 +67,7 @@ class Frames(unittest.TestCase):
         waiting = dict(entry, previous=entry["last"], last=t, recorded_at=t+3000,
                        closes=[data.bar(data.Case.L,3)])
         end["previous"] = t
+        end["closes"].append(dict(data.bar(data.Case.L,3),received_at=end["last"]+1000))
         return [plan,entry,waiting,end]
 
     def test_pair_needs_three_timely_prices_and_a_rule_at_plan_time(self):

@@ -24,7 +24,7 @@ function scenario(name,run){test(name,async t=>{
    getItem:k=>db.get(k)??null,setItem:(k,v)=>db.set(k,v),removeItem:k=>db.delete(k)};
  let queue=Promise.resolve(),sent=[];
  const locks={request(_,fn){const p=queue.then(fn);queue=p.catch(()=>{});return p}};
- function tab({lose=0,receipt,attempts}={}){
+ function tab({lose=0,receipt,attempts,paperPost}={}){
    const el={},listeners={},events={};
    const get=k=>el[k]??={style:{},children:[],disabled:false,value:'',
     replaceChildren(){this.children=[]},append(b){this.children.push(b)},
@@ -43,6 +43,7 @@ function scenario(name,run){test(name,async t=>{
     fetch:async(u,o)=>{
       A.ok(u.startsWith('/api/bridge/'));
       if(u.endsWith('decide'))sent.push(JSON.parse(o.body));
+      if(paperPost&&u.endsWith('/paper')&&o.method==='POST')return paperPost(url+u,o);
       const r=await fetch(url+u,o);
       if(attempts&&u.endsWith('/attempts'))return attempts(r);
       if(u.endsWith('decide')&&r.ok&&lose>0){
@@ -89,6 +90,35 @@ scenario('paper M1 buttons resume independent long and short with no manual deci
    A.ok(Math.abs(pair.delta_pp-(expected-final.state.log[0].net))<1e-10);
  }
  A.deepEqual(await rows(),[]);
+});
+scenario('read after a lost paper response does not advance state or create a second journal',async({tab,url})=>{
+ let writes=0;
+ const paperPost=async(u,o)=>{
+   writes++;
+   const r=await fetch(u,o);await r.text();throw Error('lost after commit');
+ };
+ const a=tab({paperPost}).el;
+ await a.readShort.onclick();A.match(a.fixturePaperReport.textContent,/сохранённых шагов нет/);
+ await a.fixtureLong.onclick();A.match(a.fixturePaperReport.textContent,/Подтверждения нет/);
+ const b=tab({paperPost}).el;
+ for(let i=0;i<2;i++){
+   await b.readLong.onclick();A.match(b.fixturePaperReport.textContent,/План сохранён/);
+ }
+ A.equal(writes,1);
+ const state=await (await fetch(url+'/api/bridge/paper/fixture-long-v1')).json();
+ A.match(state.checkpoint,/^1:/);A.equal(state.state.log[0].status,'planned');
+});
+scenario('a modified wait price hides the difference but keeps the original outcome',async({tab})=>{
+ const {el}=tab({paperPost:(u,o)=>{
+   const packet=JSON.parse(o.body);
+   if(packet.last===1800000000000+3*60000)packet.closes[0].close='1';
+   return fetch(u,{...o,body:JSON.stringify(packet)});
+ }});
+ for(let i=0;i<4;i++)await el.fixtureLong.onclick();
+ const output=el.fixturePaperReport.textContent;
+ A.match(output,/1\.41316%/);A.match(output,/изменилась/);
+ A.doesNotMatch(output,/разница с/);
+ await el.readLong.onclick();A.equal(el.fixturePaperReport.textContent,output);
 });
 scenario('an external checkpoint prevents treating a rolled-back journal as new',async({tab,db,url})=>{
  const key='enot.fixture.checkpoint.fixture-long-v1';

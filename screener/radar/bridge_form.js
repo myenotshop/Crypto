@@ -91,17 +91,20 @@ function paperFrame(snapshot,side){
  const rows=next.log.slice(state.log.length-(active?1:0));
  const closes=[];
  if(active){
-   const b=market.bars.at(-1);
-   closes.push({symbol:'STRKUSDT',open_time:b[0],close_time:b[6],close:b[4],received_at:now});
+   // At exit read the +3 candle again from this scan, never from the saved comparison.
+   for(const index of paired&&n===5?[-1,-3]:[-1]){
+     const b=market.bars.at(index);
+     closes.push({symbol:'STRKUSDT',open_time:b[0],close_time:b[6],close:b[4],received_at:now});
+   }
  }
  return {journal,previous:state.last,last:T,recorded_at:now+1,plan_sha256:active,rows,closes,
          ...(n===0?{comparison:'wait_one_m1_v1'}:{})};
 }
 
 function setupPaper(get){
- const output=get('fixturePaperReport'),buttons=[get('fixtureLong'),get('fixtureShort')];
+ const output=get('fixturePaperReport'),buttons=['fixtureLong','fixtureShort','readLong','readShort'].map(get);
  let busy=false;
- async function show(side){
+ async function show(side,advance){
    if(busy)return;
    busy=true;for(const b of buttons)b.disabled=true;
    output.textContent='Сверяю сохранённый план…';
@@ -128,8 +131,12 @@ function setupPaper(get){
        return x;
      };
      let stored=await call('/'+journal);
-     const packet=paperFrame(stored,side);
+     const packet=advance&&paperFrame(stored,side);
      if(packet)stored=await call('',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(packet)});
+     if(!stored.state.log.length){
+       output.textContent=(side===1?'Лонг':'Шорт')+' · сохранённых шагов нет.';
+       return;
+     }
      const x=stored.state.log[0],proof=stored.report.items.find(i=>i.verdict==='confirmed');
      const title=x.symbol+' · '+(x.side===1?'лонг':'шорт')+' · вход +2 мин · выход +5 мин';
      const lines=[title];
@@ -153,17 +160,24 @@ function setupPaper(get){
          lines.push('Вариант +3 мин по '+pair.entry+' · до расходов '+fmt(d.gross)+
            ' · комиссии '+fmt(d.fees)+' · проскальзывание '+fmt(d.slip),
            'После расходов '+fmt(d.net)+' · разница с +2 мин '+pair.delta_pp.toFixed(5)+' п.п.');
-       }else if(pair)lines.push('Сравнение недоступно. Нет своевременного среза.');
+       }else if(pair){
+         const reason=pair.status==='missing_timely_frame'?
+           'Нет своевременной записи на минуте '+pair.missing_minutes.map(n=>'+'+n).join(', '):
+           pair.status==='conflicting_wait_close'?'Цена +3 мин изменилась при повторном чтении':
+           'Нет повторной сверки цены +3 мин';
+         lines.push('Сравнение недоступно. '+reason+'.');
+       }
      }else throw Error();
      output.textContent=lines.join('\n');
    }catch(e){
      output.textContent=e.message==='conflict'?'Срез или история не прошли проверку. Сверь журнал с копией.':
        e.message==='busy'?'Журнал занят. Повтори шаг позже.':
-       'Подтверждения нет. Повтори шаг для сверки с журналом.';
+       'Подтверждения нет. Сначала открой сохранённый пример без перехода к следующему шагу.';
    }
    finally{busy=false;for(const b of buttons)b.disabled=false}
  }
- buttons[0].onclick=()=>show(1);buttons[1].onclick=()=>show(-1);
+ buttons[0].onclick=()=>show(1,true);buttons[1].onclick=()=>show(-1,true);
+ buttons[2].onclick=()=>show(1,false);buttons[3].onclick=()=>show(-1,false);
 }
 
 if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=>{
@@ -171,7 +185,9 @@ if(typeof addEventListener!=='undefined')addEventListener('DOMContentLoaded',()=
  panel.style.cssText='border:1px solid #4e756e;padding:16px;margin:16px;border-radius:12px';
  panel.innerHTML='<h2>Локальная проверка · синтетика</h2><p>Выбери тестовую пару, сгенерируй события М1 и сохрани карточку. Реальных заявок и котировок нет.</p><button id="testA">STRKUSDT</button> <button id="testB">SOLUSDT</button> <button id="testTick">Тестовый тик</button><form id="testCard"><label>Действие <select name="action"><option value="pass">Пропуск</option><option value="idea">Идея</option><option value="unknown">Не знаю</option></select></label> <label>Стиль <select name="style"><option>scalp</option><option>intraday</option></select></label> <label>Причина <input name="reason" maxlength="1000" required></label> <fieldset id="testPlan" hidden><legend>План идеи · только журнал</legend><label>Сторона <select name="side"><option value="">—</option><option value="long">Long</option><option value="short">Short</option></select></label> <label>Условие входа <input name="trigger" maxlength="500"></label> <label>Отмена <input name="cancel" maxlength="500"></label> <label>Цель <input name="target" maxlength="500"></label> <label>Срок, мин <input name="minutes" type="number" min="1" max="1440" step="1" value="15"></label></fieldset><label>Что нужно проверить <input name="needs" maxlength="1000"></label> <span id="testPair" aria-live="polite">Пара не выбрана</span> <button type="submit" id="testSave">Сохранить</button> <button type="button" id="testFresh">Новая карточка</button> <button type="button" id="testCorrect" hidden>Исправить отклонённую</button></form><pre id="testResult" aria-live="polite"></pre><h3>Ожидают подтверждения</h3><div id="testPending"></div><h3>Сохранённые решения</h3><pre id="testHistory"></pre>';
  panel.innerHTML+='<h3>Журнал попыток · синтетика</h3><button type="button" id="testAttemptsLoad">Обновить снимок</button><pre aria-live="polite" id="testAttempts" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:24rem;overflow:auto">Снимок ещё не запрошен</pre>';
- panel.innerHTML+='<h3>Бумажная проверка M1 · синтетика</h3><p>Один клик продвигает выбранный пример на шаг. План, виртуальный вход и итог сохраняются отдельно от ручных карточек. Реальных сделок нет.</p><button type="button" id="fixtureLong">Лонг · следующий шаг</button> <button type="button" id="fixtureShort">Шорт · следующий шаг</button><pre style="white-space:pre-wrap" aria-live="polite" id="fixturePaperReport"></pre>';
+ panel.innerHTML+='<h3>Бумажная проверка M1 · синтетика</h3><p>План, виртуальный вход и итог сохраняются отдельно от ручных карточек. Реальных сделок нет.</p>'+
+   '<p><button type="button" id="readLong">Открыть сохранённый лонг</button> <button type="button" id="readShort">Открыть сохранённый шорт</button></p>'+
+   '<button type="button" id="fixtureLong">Лонг · следующий шаг</button> <button type="button" id="fixtureShort">Шорт · следующий шаг</button><pre style="white-space:pre-wrap" aria-live="polite" id="fixturePaperReport"></pre>';
  document.body.prepend(panel);
  const get=id=>document.getElementById(id),form=get('testCard'),save=get('testSave'),fresh=get('testFresh'),correct=get('testCorrect');
  setupPaper(get);
