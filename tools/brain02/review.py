@@ -16,6 +16,8 @@ TEXT = {
     "expired": "срок уже прошёл", "levels_order": "отмена, условие и цель стоят не по порядку",
     "target_passed": "цель уже пройдена", "cancel_passed": "отмена уже пройдена",
     "after_reveal": "записано после открытия продолжения", "recorded_late": "внесено задним числом",
+    "confirmation_target_passed": "при решении цель уже пройдена", "confirmation_cancel_passed": "при решении отмена уже пройдена",
+    "confirmation_revoked": "в цене решения позднее обнаружен разрыв",
     "data_revoked": "позже в данных нашли разрыв",
 }
 
@@ -98,6 +100,16 @@ def card_view(card, rows):
     revoked = [r["input"] for r in mine if r["kind"] == "recheck" and r["verdict"] == "gap"]
     now_block = block + (["data_revoked"] if any(n == "price" or n in card["needs"] for n in revoked) else [])
     attempts = [attempt_view(r, rows) for r in mine if r["kind"] == "attempt"]
+    quote = confirmed_price(card)
+    if "confirmation" in revoked:
+        quote["state"] = "revoked"
+        warn.append("confirmation_revoked")
+    if quote["state"] == "ok" and card["action"] == "idea" and card["side"] and None not in lv.values():
+        p, z = quote["value"], 1 if card["side"] == "long" else -1
+        if z * p >= z * lv["target"]:
+            warn.append("confirmation_target_passed")
+        if z * p <= z * lv["cancel"]:
+            warn.append("confirmation_cancel_passed")
     later = []
     if [a["n"] for a in attempts] != list(range(1, len(attempts) + 1)):
         later.append("attempt_gap")
@@ -105,7 +117,7 @@ def card_view(card, rows):
         later.append("attempt_without_valid_idea")
     return dict(
         id=card["id"], session=card["session"], mode=card["mode"], symbol=card["symbol"], actor=card["actor"],
-        confirmation=confirmed_price(card),
+        confirmation=quote,
         original=dict(action=card["action"], style=card["style"], side=card["side"], trigger=card["trigger"],
                       cancel=card["cancel"], target=card["target"], expires_ms=card["expires_ms"], reason=card["reason"],
                       at_ms=at, recorded_ms=card["_recorded_ms"], clock=card["_clock"], versions=card["versions"],
@@ -240,7 +252,7 @@ def show(res):
                 f"  попала в список: {o['picked_because']}", f"  причина: {o['reason']}"]
         q=c["confirmation"]
         labels={"legacy":"старая запись без отдельной цены", "missing":"неизвестна", "ok":"актуальна",
-                "stale":"устарела","unverified":"полнота не проверена"}
+                "stale":"устарела","unverified":"полнота не проверена", "revoked":"позже найден разрыв"}
         shown=(str(q["value"])+" · "+q["source"]+" · "+str(q["age_ms"])+" мс · ") if "value" in q else ""
         out.append("  цена при решении · "+shown+labels[q["state"]])
         if o["action"] == "idea":
