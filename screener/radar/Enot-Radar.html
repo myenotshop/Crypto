@@ -445,15 +445,18 @@ const FocusM1=(()=>{
      const v=+k.c,events=[];
      if(lastE===d.E&&last===v&&!k.x)return null;
      if(d.E<lastE||(last!==null&&d.E===lastE&&last!==v&&!k.x))return {events:gap(),bad:true};
-     if((lastE<0?d.E-bar:d.E-lastE)>10000&&!uncertain){
+     if((lastE<0?d.E-bar:d.E-lastE)>10000){
+       if(!uncertain)events.push({status:'partial',bar,dir:pending});
        uncertain=true;
-       events.push({status:'partial',bar,dir:pending});
+       // A missing prefix does not erase a later observed cancellation.
+       // A gap across an active signal breaks its continuity, even if the price returns.
+       if(pending){events.push({status:'unknown',dir:pending,bar});pending=0}
      }
      observed=true;lastE=d.E;last=v;
      const next=values.slice(1).concat(v),dir=side(next);
      const candidate=dir&&dir!==prev?dir:0;
      if(pending&&candidate!==pending){
-       events.push({status:uncertain?'unknown':'cancelled',dir:pending,bar});
+       events.push({status:'cancelled',dir:pending,bar});
        pending=0;
      }
      if(candidate){
