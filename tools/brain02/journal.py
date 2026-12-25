@@ -1,0 +1,211 @@
+"""BRAIN-02. Журнал идей: только дозапись. Без сети, ключей и торговых команд.
+
+Кривая по форме запись не принимается, но её текст остаётся в таблице rejected.
+Запись с плохими данными (нет цены, устарела, из будущего) СОХРАНЯЕТСЯ,
+а непригодность к сравнению вычисляет review.py.
+"""
+import hashlib
+import json
+import math
+import sqlite3
+import time
+from pathlib import Path
+
+RULES = "brain02-r1"
+# Допуски возраста данных, мс. Предварительные, на рынке не проверены.
+LIMITS = {"scalp": {"price": 2000, "oi": 15000}, "intraday": {"price": 60000, "oi": 600000}}
+MODES = ("fixture", "replay", "shadow")
+COMMON = "id session mode kind at_ms"
+FIELDS = {
+    "roster": "source symbols",
+    "snapshot": "roster source candidates rejected",
+    "card": "snapshot symbol actor action style side trigger cancel target expires_ms reason needs limits versions",
+    "change": "card attempt field value reason",
+    "attempt": "card n entry stop qty reason",
+    "fact": "attempt event qty price fee manual reason evidence_ref",
+    "protection": "attempt stop qty evidence_ref",
+    "model": "card model_ref through_ms result",
+    "recheck": "card input verdict evidence_ref",
+    "reveal": "snapshot",
+}
+PARENT = {"snapshot": "roster", "card": "snapshot", "change": "card", "attempt": "card", "fact": "attempt",
+          "protection": "attempt", "model": "card", "recheck": "card", "reveal": "snapshot"}
+FACTS = ("submitted", "fill_in", "fill_out", "cancelled", "rejected", "unconfirmed")
+
+
+def need(ok, msg):
+    if not ok:
+        raise ValueError(msg)
+
+
+def exact(v, keys, where):
+    need(isinstance(v, dict) and set(v) == set(keys.split()), f"{where}: нужны поля {keys}")
+
+
+def word(v):
+    return isinstance(v, str) and bool(v.strip())
+
+
+def num(v):
+    return type(v) in (int, float) and math.isfinite(v)
+
+
+def pos(v):
+    return num(v) and v > 0
+
+
+def stamp(v):
+    return type(v) is int and 0 < v < 2**63
+
+
+def app_version():
+    """Отпечаток кода, которым сделана запись."""
+    h = hashlib.sha256()
+    for name in ("journal.py", "review.py"):
+        h.update((Path(__file__).parent / name).read_bytes().replace(b"\r\n", b"\n"))
+    return h.hexdigest()[:12]
+
+
+def check(r):
+    """Только форма записи. Смысловые нарушения не отбрасываем, их покажет разбор."""
+    need(isinstance(r, dict) and r.get("kind") in FIELDS, "Неизвестный вид записи")
+    k = r["kind"]
+    exact(r, COMMON + " " + FIELDS[k], k)
+    need(all(word(r[x]) for x in ("id", "session")) and r["mode"] in MODES and stamp(r["at_ms"]), "Общие поля")
+    if k == "roster":
+        s = r["symbols"]
+        need(word(r["source"]) and isinstance(s, list) and s and all(map(word, s)) and len(set(s)) == len(s), "Состав рынка")
+    elif k == "snapshot":
+        need(word(r["source"]) and isinstance(r["candidates"], list) and isinstance(r["rejected"], dict), "Срез")
+        need(all(word(a) and word(b) for a, b in r["rejected"].items()), "Причина отсева")
+        for c in r["candidates"]:
+            exact(c, "symbol reason inputs", "кандидат")
+            need(word(c["symbol"]) and word(c["reason"]) and isinstance(c["inputs"], dict), "Кандидат")
+            for x in c["inputs"].values():
+                exact(x, "source value event_ms available_ms verified_ms", "наблюдение")
+                need(word(x["source"]), "Источник наблюдения")
+                if x["value"] is None:
+                    need(x["event_ms"] is x["available_ms"] is x["verified_ms"] is None, "У пропуска не бывает времени")
+                else:
+                    need(num(x["value"]) and stamp(x["event_ms"]) and stamp(x["available_ms"])
+                         and x["event_ms"] <= x["available_ms"], "Значение или время наблюдения")
+                    need(x["verified_ms"] is None or (stamp(x["verified_ms"]) and x["verified_ms"] >= x["available_ms"]),
+                         "Время проверки полноты")
+        names = [c["symbol"] for c in r["candidates"]]
+        need(len(set(names)) == len(names) and not set(names) & set(r["rejected"]), "Монета указана дважды")
+    elif k == "card":
+        need(word(r["actor"]) and word(r["reason"]) and r["action"] in ("idea", "pass", "unknown"), "Автор, причина, решение")
+        need(r["style"] in LIMITS and r["side"] in ("long", "short", None), "Стиль или сторона")
+        for f in ("trigger", "cancel", "target"):
+            exact(r[f], "text level", f)
+            need(isinstance(r[f]["text"], str) and (r[f]["level"] is None or pos(r[f]["level"])), f)
+        need(r["expires_ms"] is None or stamp(r["expires_ms"]), "Срок")
+        need(isinstance(r["needs"], list) and all(map(word, r["needs"])), "Нужные данные")
+        need(isinstance(r["limits"], dict) and all(map(pos, r["limits"].values()))
+             and {"price", *r["needs"]} <= set(r["limits"]), "Допуски возраста")
+        exact(r["versions"], "app rules", "версии")
+        need(all(map(word, r["versions"].values())), "Версии")
+    elif k == "change":
+        need(r["field"] in ("trigger", "cancel", "target", "expires_ms", "stop") and word(r["reason"]), "Изменение")
+        need(stamp(r["value"]) if r["field"] == "expires_ms" else pos(r["value"]), "Новое значение")
+        need((r["field"] == "stop") == word(r["attempt"]), "Стоп меняется у попытки, остальное у карточки")
+        need(word(r["attempt"]) or r["attempt"] is None, "Попытка")
+    elif k == "attempt":
+        need(type(r["n"]) is int and r["n"] > 0 and all(pos(r[x]) for x in ("entry", "stop", "qty")) and word(r["reason"]), "Попытка")
+    elif k == "fact":
+        need(r["event"] in FACTS and type(r["manual"]) is bool and word(r["evidence_ref"]), "Факт и свидетельство")
+        need(all(r[x] is None or pos(r[x]) for x in ("qty", "price")) and (r["fee"] is None or num(r["fee"])), "Числа факта")
+        need(r["reason"] is None or word(r["reason"]), "Причина")
+    elif k == "protection":
+        need(all(r[x] is None or pos(r[x]) for x in ("stop", "qty")) and word(r["evidence_ref"]), "Защита")
+    elif k == "model":
+        need(word(r["model_ref"]) and stamp(r["through_ms"]) and word(r["result"]), "Модель")
+    elif k == "recheck":
+        need(word(r["input"]) and r["verdict"] in ("complete", "gap") and word(r["evidence_ref"]), "Перепроверка")
+
+
+def digest(prev, recorded, clock, body):
+    return hashlib.sha256(f"{prev}\n{recorded}\n{clock}\n{body}".encode()).hexdigest()
+
+
+class Journal:
+    def __init__(self, path, clock=None):
+        """clock подменяют только тесты; в записи это видно по отметке injected."""
+        self.clock, self.label = clock or (lambda: time.time_ns() // 1000000), "injected" if clock else "system"
+        self.db = sqlite3.connect(path, check_same_thread=False)
+        self.db.executescript(
+            "CREATE TABLE IF NOT EXISTS log(seq INTEGER PRIMARY KEY,id TEXT UNIQUE,recorded_ms INT,clock TEXT,body TEXT,hash TEXT);"
+            "CREATE TABLE IF NOT EXISTS rejected(seq INTEGER PRIMARY KEY,recorded_ms INT,why TEXT,body TEXT);"
+            "CREATE TRIGGER IF NOT EXISTS no_update BEFORE UPDATE ON log BEGIN SELECT RAISE(ABORT,'append only');END;"
+            "CREATE TRIGGER IF NOT EXISTS no_delete BEFORE DELETE ON log BEGIN SELECT RAISE(ABORT,'append only');END;")
+
+    def close(self):
+        self.db.close()
+
+    def add(self, row):
+        """True — записано, False — точный повтор. Иначе ValueError и копия в rejected."""
+        try:
+            check(row)
+            body = json.dumps(row, ensure_ascii=False, allow_nan=False, sort_keys=True)
+            with self.db:
+                self.db.execute("BEGIN IMMEDIATE")
+                old = self._get(row["id"])
+                if old is not None:
+                    need(old == row, "Записанное не меняется, добавь новую запись")
+                    return False
+                self._links(row)
+                last = self.db.execute("SELECT hash FROM log ORDER BY seq DESC LIMIT 1").fetchone()
+                now = self.clock()
+                self.db.execute("INSERT INTO log(id,recorded_ms,clock,body,hash) VALUES(?,?,?,?,?)",
+                                (row["id"], now, self.label, body, digest(last[0] if last else "", now, self.label, body)))
+            return True
+        except ValueError as e:
+            with self.db:
+                self.db.execute("INSERT INTO rejected(recorded_ms,why,body) VALUES(?,?,?)",
+                                (self.clock(), str(e), json.dumps(row, ensure_ascii=False, default=str)))
+            raise
+
+    def _get(self, key):
+        hit = self.db.execute("SELECT body FROM log WHERE id=?", (key,)).fetchone()
+        return json.loads(hit[0]) if hit else None
+
+    def _links(self, r):
+        kind = r["kind"]
+        refs = [(r[PARENT[kind]], PARENT[kind])] if kind in PARENT else []
+        if kind == "change" and r["attempt"]:
+            refs.append((r["attempt"], "attempt"))
+        for key, expected in refs:
+            p = self._get(key) if word(key) else None
+            need(p and p["kind"] == expected, f"Нет исходной записи {expected}")
+            need((p["session"], p["mode"]) == (r["session"], r["mode"]) and p["at_ms"] <= r["at_ms"], "Чужой сеанс или время раньше исходного")
+            if kind == "card":
+                need(r["symbol"] in [c["symbol"] for c in p["candidates"]], "Монеты нет среди кандидатов среза")
+            if kind == "change" and expected == "attempt":
+                need(p["card"] == r["card"], "Попытка от другой карточки")
+            if kind == "recheck":
+                snap = self._get(p["snapshot"])
+                need(any(c["symbol"] == p["symbol"] and r["input"] in c["inputs"] for c in snap["candidates"]), "Нет такого наблюдения")
+
+    def export(self, path):
+        """Переносимый файл. Последний хеш храни отдельно: без него не видно обрезанного хвоста."""
+        head = ""
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            for rec, clock, body, head in self.db.execute("SELECT recorded_ms,clock,body,hash FROM log ORDER BY seq"):
+                f.write(json.dumps(dict(recorded_ms=rec, clock=clock, body=body, hash=head), ensure_ascii=False) + "\n")
+        return head
+
+    def rows(self):
+        return [dict(json.loads(b), _seq=s, _recorded_ms=t, _clock=c)
+                for s, t, c, b in self.db.execute("SELECT seq,recorded_ms,clock,body FROM log ORDER BY seq")]
+
+
+def load(path, head=None):
+    """Читает экспорт и сверяет цепочку. Ни база, ни чат для этого не нужны."""
+    rows, prev = [], ""
+    for i, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
+        x = json.loads(line)
+        need(digest(prev, x["recorded_ms"], x["clock"], x["body"]) == x["hash"], f"Строка {i}: цепочка нарушена")
+        prev = x["hash"]
+        rows.append(dict(json.loads(x["body"]), _seq=i, _recorded_ms=x["recorded_ms"], _clock=x["clock"]))
+    need(head is None or head == prev, "Последний хеш не совпал: файл обрезан или заменён")
+    return rows

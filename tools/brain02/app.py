@@ -1,0 +1,148 @@
+"""Локальный экран карточки на синтетике.
+
+python app.py [ЖУРНАЛ.sqlite] [--port 8042] [--demo]
+Слушает только 127.0.0.1. Наружу не ходит, заявок не отправляет.
+"""
+import argparse
+import json
+import sys
+import threading
+import uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import fixture as fx
+from journal import LIMITS, Journal, need
+from review import card_view, explain, review, show
+
+FUTURE = {"TEST-A": [100.2, 100.6, 101.0, 99.4, 102.0, 104.1], "TEST-B": [], "TEST-C": [50.4, 49.0]}
+
+
+def level(pair):
+    text, raw = pair
+    raw = str(raw).strip().replace(",", ".")
+    try:
+        return dict(text=str(text).strip(), level=float(raw) if raw else None)
+    except ValueError:
+        raise ValueError(f"Не число: {raw}")
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def send(self, code, data, kind="application/json"):
+        body = data if isinstance(data, bytes) else json.dumps(data, ensure_ascii=False).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", kind + "; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def local(self):
+        """Чужая страница в браузере не должна писать в журнал."""
+        ok = {f"{h}:{self.server.server_port}" for h in ("127.0.0.1", "localhost")}
+        origin = self.headers.get("Origin")
+        return self.headers.get("Host") in ok and (origin is None or origin.replace("http://", "", 1) in ok)
+
+    def do_GET(self):
+        if not self.local():
+            return self.send(403, dict(error="Только локально"))
+        if self.path == "/":
+            return self.send(200, (Path(__file__).parent / "page.html").read_bytes(), "text/html")
+        self.send(404, dict(error="Нет такой страницы"))
+
+    def do_POST(self):
+        size = int(self.headers.get("Content-Length") or 0)
+        raw = self.rfile.read(min(size, 100001))
+        if not self.local() or self.headers.get("Content-Type") != "application/json" or size > 100000:
+            return self.send(403, dict(error="Только локально"))
+        act = {"/api/new": self.new, "/api/card": self.card, "/api/reveal": self.reveal}.get(self.path)
+        if not act:
+            return self.send(404, dict(error="Нет такого действия"))
+        try:
+            with self.server.lock:
+                self.send(200, act(json.loads(raw)))
+        except (ValueError, KeyError, TypeError) as e:
+            self.send(400, dict(error=str(e) or "Проверь поля"))
+
+    def new(self, _):
+        j, s = self.server.journal, "ui-" + uuid.uuid4().hex[:8]
+        rows = fx.market(s, j.clock())
+        for r in rows:
+            j.add(r)
+        return dict(id=rows[1]["id"], at_ms=rows[1]["at_ms"], limits=LIMITS, candidates=rows[1]["candidates"], rejected=rows[1]["rejected"])
+
+    def card(self, q):
+        j = self.server.journal
+        need(q["snapshot"].endswith(":snap"), "Нет среза")
+        now, s = j.clock(), q["snapshot"][:-5]
+        minutes = str(q["minutes"]).strip().replace(",", ".")
+        idea = q["action"] == "idea"
+        plan = dict(side=q["side"] or None, expires_ms=now + int(float(minutes) * 60000) if minutes else None,
+                    **{k: level(q[k]) for k in ("trigger", "cancel", "target")}) if idea else fx.EMPTY
+        key = "card-" + uuid.uuid4().hex[:8]
+        j.add(fx.card(s, q["symbol"], now, key=key, action=q["action"], style=q["style"], reason=q["reason"], needs=q["needs"], **plan))
+        rows = j.rows()
+        view = card_view(next(r for r in rows if r["id"] == f"{s}:{key}"), rows)
+        # Показываем то, что прочитано из журнала, а не то, что пришло из формы.
+        text = show(dict(cards=[view], flags=[])).split("\n\nПРОВЕРКА ЗАПИСИ")[0].strip()
+        return dict(card=view, why=[explain(x) for x in view["blocked"]], text=text)
+
+    def reveal(self, q):
+        j = self.server.journal
+        rows = j.rows()
+        snap = next((r for r in rows if r["id"] == q["snapshot"] and r["kind"] == "snapshot"), None)
+        need(snap, "Нет среза")
+        left = {c["symbol"] for c in snap["candidates"]} - {r["symbol"] for r in rows if r["kind"] == "card" and r["snapshot"] == snap["id"]}
+        need(not left, "Сначала решение по каждой монете: " + ", ".join(sorted(left)))
+        j.add(fx.base(snap["session"], "reveal", "reveal", j.clock(), snapshot=snap["id"]))
+        return dict(future=FUTURE)
+
+
+def make(path, port):
+    srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    srv.journal, srv.lock = Journal(path), threading.Lock()
+    return srv
+
+
+def demo(path):
+    """Пример без браузера. Часы искусственные, это видно в записи."""
+    now = [0]
+    j = Journal(path, lambda: now[0])
+    for r in fx.story():
+        now[0] = r["at_ms"] + 5
+        j.add(r)
+    out = str(path) + ".jsonl"
+    head = j.export(out)
+    print(show(review(j.rows())))
+    j.close()
+    print(f"\nЭкспорт: {out}\nПоследний хеш: {head}")
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    ap = argparse.ArgumentParser()
+    ap.add_argument("path", nargs="?", default="brain02.sqlite")
+    ap.add_argument("--port", type=int, default=8042)
+    ap.add_argument("--demo", action="store_true")
+    ap.add_argument("--export", action="store_true", help="сохранить журнал в .jsonl и выйти")
+    a = ap.parse_args()
+    if a.demo:
+        need(not Path(a.path).exists(), "Для примера укажи новый файл")
+        demo(a.path)
+    elif a.export:
+        need(Path(a.path).exists(), "Нет такого журнала")
+        j = Journal(a.path)
+        print(f"Экспорт: {a.path}.jsonl\nПоследний хеш: {j.export(a.path + '.jsonl')}")
+        j.close()
+    else:
+        srv = make(a.path, a.port)
+        print(f"Открой http://127.0.0.1:{srv.server_port} · журнал {a.path} · выход Ctrl+C", flush=True)
+        try:
+            srv.serve_forever()
+        except KeyboardInterrupt:
+            pass
+        srv.server_close()
+        srv.journal.close()
