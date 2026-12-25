@@ -35,6 +35,27 @@ const Radar=(()=>{
     const active=sustained && q5>=p.q5 && r5!==null && r5>=p.m5;
     return {q,q5,r1,r5,phase:active?'active':wake?'wake':'rest'};
   }
+  // SCR-009. Price movement from completed M1 closes, never the size of one wick.
+  function movement(a){
+    if(!a||a.c.length!==N||a.v.length!==N||
+       !a.c.every(x=>Number.isFinite(x)&&x>0)||!a.v.every(x=>Number.isFinite(x)&&x>=0))return null;
+    const span=x=>100*(Math.max(...x)/Math.min(...x)-1);
+    const c=a.c.slice(-16), hourBand=span(a.c.slice(-61)), band=span(c), recent=span(c.slice(-6));
+    const steps=c.slice(1).map((x,i)=>100*(x/c[i]-1));
+    const drift=100*(c.at(-1)/c[0]-1), size=steps.map(Math.abs), path=sum(size);
+    const busy=size.filter(x=>x>=.05).length, q15=sum(a.v.slice(-15));
+    const persistent=steps.slice(-5).filter(x=>Math.abs(x)>=.05).length>=2;
+    const old=q15<300000?'low_cash':busy<5||!persistent?'isolated':
+       recent<.25?'cooled':band<.8?'quiet':'';
+    // Secondary lane for new activity. Volume alone cannot admit a candidate.
+    const burst=recent>=.8&&sum(a.v.slice(-5))>=200000&&
+      sum(a.v.slice(-5))>=2*sum(a.v.slice(-65,-5))/12;
+    const reason=old||(hourBand<1.5&&!burst?'short_history':'');
+    const trend=drift/Math.max(band,1e-9);
+    const regime=trend>=.6?'up':trend<=-.6?'down':'swing';
+    const score=Math.min(band,4)+Math.min(recent,2)+Math.min(path-Math.max(...size),3)*.5;
+    return {hourBand,band,recent,drift,busy,q15,regime,score,reason,burst,moving:!reason};
+  }
   function analyze(a,b,p){
     if(!a||!b||a.T!==b.T)return null;
     const s=signal(a.v,N,p);
@@ -73,5 +94,5 @@ const Radar=(()=>{
     if(![start,end].every(x=>Number.isFinite(x)&&x>0)||start===end)return null;
     return {mid:start+(end-start)/2,depth:Number.isFinite(price)?100*(end-price)/(end-start):null};
   }
-  return {MIN,N,series,analyze,quote,coins,corr,signal,impulse};
+  return {MIN,N,movement,series,analyze,quote,coins,corr,signal,impulse};
 })();
