@@ -247,7 +247,7 @@ class Journal:
                 need(all(p["at_ms"]<t["local"]<=r["at_ms"] for t in ticks)
                      and all(a["local"]<z["local"] for a,z in zip(ticks,ticks[1:]))
                      and ticks[-1]["local"]==r["at_ms"], "Нарушено время наблюдения")
-                selected,lost=select_v2(packet,p,{"symbol":b["symbol"],"mode":"fixture"})
+                selected,lost,hidden=select_v2(packet,p,{"symbol":b["symbol"],"mode":"fixture","at_ms":r["at_ms"]+1},p["at_ms"]//60000*60000)
                 need(not lost and len(selected)==len(events)
                      and all(p["at_ms"]<e["tick"]["local"]<=r["at_ms"]
                              and stamp(e["tick"].get("exchange")) and e["tick"]["exchange"]<=e["tick"]["local"]
