@@ -96,3 +96,52 @@ const Radar=(()=>{
   }
   return {MIN,N,movement,series,analyze,quote,coins,corr,signal,impulse};
 })();
+
+// PAPER-01. Reference returns only. Separate immutable rule and journal from SCR-008.
+const Paper=(()=>{
+ const M=60000,fee=.0005,friction=.0002;
+ const valid=s=>typeof s==='string'&&/^[\p{L}0-9_]+USDT$/u.test(s)&&s!=='BTCUSDT';
+ const fresh=()=>({v:1,last:0,log:[]});
+ const open=x=>x&&(x.status==='planned'||x.status==='entered');
+ function plan({T,now,res,books},historical=false){
+  const pool=[];
+  for(const [symbol,a] of res){
+   if(!valid(symbol)||a?.T!==T)continue;
+   const f=Radar.movement(a);
+   if(!f?.moving||!['up','down'].includes(f.regime))continue;
+   const spread=historical?null:Radar.quote(books.get(symbol),now);
+   if(!historical&&(spread===null||spread>.05))continue;
+   pool.push({symbol,spread,side:f.regime==='up'?1:-1,score:f.score,band:f.band,drift:f.drift,q15:f.q15});
+  }
+  pool.sort((a,b)=>b.score-a.score||(a.symbol<b.symbol?-1:a.symbol>b.symbol?1:0));
+  const base={T,now,historical,checked:res.length,eligible:pool.length};
+  if(!pool.length)return {...base,status:'skip'};
+  return {...base,...pool[0],entryAt:T+2*M,exitAt:T+5*M,status:'planned'};
+ }
+ function settle(x,{T,res}){
+   if(T<x.entryAt)return x;
+   const a=res.find(([s])=>s===x.symbol)?.[1];
+   const close=t=>a?.T===T&&a.c.length===95?a.c[94-(T-t)/M]:null;
+   const good=p=>Number.isFinite(p)&&p>0;
+   const entry=x.entry??close(x.entryAt);
+   if(!good(entry))return T>=x.entryAt+95*M?{...x,status:'gap'}:x;
+   if(T<x.exitAt)return {...x,entry,status:'entered'};
+   const exit=close(x.exitAt);
+   if(!good(exit))return {...x,entry,status:T>=x.exitAt+95*M?'gap':'entered'};
+   const ratio=exit/entry, gross=100*x.side*(ratio-1);
+   const fees=100*fee*(1+ratio), slip=100*friction*(1+ratio);
+   return {...x,entry,exit,gross,fees,slip,net:gross-fees-slip,status:'closed'};
+ }
+ function step(state,snap,historical=false){
+   const {T,now}=snap;
+   if(!Number.isSafeInteger(T)||T%M||T<=state.last||!Number.isFinite(now)||now<T)return state;
+   const log=state.log.slice();
+   if(open(log.at(-1)))log[log.length-1]=settle(log.at(-1),snap);
+   if(!open(log.at(-1))){
+     if(now>=T+M)log.push({T,now,status:'stale'});
+     else log.push(plan(snap,historical));
+   }
+   return {v:1,last:T,log};
+ }
+ return {step,fresh,open,valid};
+})();
