@@ -136,3 +136,11 @@ test('boundary exchange event time may be shared by adjacent bars',()=>{
  const m=make();send(m,112,60000,true);
  const first=send(m,100,0,false,T+60000);assert.equal(first.bar,T+60000);assert.ok(!first.bad);
 });
+test('late selection preserves a subsequent observed cancellation',()=>{
+ const m=make();assert.deepEqual(states(send(m,112,54000)),['partial','early']);
+ assert.deepEqual(states(send(m,98,60000,true)),['cancelled']);
+});
+test('a hole between matching prices cannot prove the same signal survived',()=>{
+ const m=make();send(m,112);
+ assert.deepEqual(states(send(m,112,60000,true)),['partial','unknown','closeOnly']);
+});
