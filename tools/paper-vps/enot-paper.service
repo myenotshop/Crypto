@@ -1,0 +1,32 @@
+[Unit]
+Description=Enot paper trading on public data only, M1
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+User=enot-paper
+StateDirectory=enot-paper
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/enot-paper
+ExecStart=/usr/bin/python3 -I -B /opt/enot-paper/paper.py
+TimeoutStartSec=55
+TimeoutStopSec=4
+CPUQuota=35%
+MemoryMax=192M
+TasksMax=16
+Nice=12
+IOWeight=15
+UMask=0077
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+LimitCORE=0
