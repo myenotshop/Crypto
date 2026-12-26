@@ -297,7 +297,7 @@ def compare_three(refs, frozen, receipts, *, denied=frozenset()):
     return dict(frozen=frozen, roles=roles, accounts=accounts, **comparison)
 
 
-def _account(role,sessions,*,denied=frozenset()):
+def _account(role,sessions,*,denied=frozenset(),blocked_exits=frozenset()):
     decisions, known, gaps = [], set(), []
     intents = {"idea": "now", "wait": "wait", "unspecified": None}
     counts = dict.fromkeys(("now", "excluded", "wait", "pass", "unspecified", "unknown"), 0)
@@ -360,7 +360,17 @@ def _account(role,sessions,*,denied=frozenset()):
         if record["key"] in known and record["key"] in denied:
             record["denied"] = True
     known.difference_update(denied)
-    ledger, partial = partial_results.calculate(sessions, known, gaps, INITIAL, FEE)
+    if blocked_exits:
+        require(not gaps and blocked_exits <= expected_keys, "Incomplete entry or wrong exit key")
+        # An intentionally absent posting is distinct from an unpriced sale.
+        # A missing price of a different, potentially executed sale remains unknown.
+        ledger = partial_results._compare(sessions,known,INITIAL,FEE,blocked_exits=blocked_exits)
+        partial = None
+        if ledger:
+            require(all(set(run["open_keys"]) <= blocked_exits for run in ledger["runs"]),
+                    "Missing unrelated exit price")
+    else:
+        ledger, partial = partial_results.calculate(sessions, known, gaps, INITIAL, FEE)
     status = "incomplete" if partial else ledger["status"] if ledger else "no_entry"
     return dict(outcome_source=sessions[0][0]["outcome_source"],
                 decisions=decisions, diagnostic=ledger, status=status, counts=counts, partial=partial)
