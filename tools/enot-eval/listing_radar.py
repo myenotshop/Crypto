@@ -12,6 +12,7 @@ import re
 
 import audit_schedule as audit
 import m1_turnover
+import entry_eligibility as entry
 import radar_rehearsal as radar
 import trial
 from costs import require
@@ -34,6 +35,7 @@ class Plan:
     source: str
     initial: tuple[str, ...]
     moments: tuple[Moment, ...]
+    check_entries: bool = True  # False preserves roster-only experiments
 
 
 @dataclass(frozen=True)
@@ -55,7 +57,7 @@ def _window(plan, moment, names):
 
 
 def pin(plan):
-    require(type(plan) is Plan and type(plan.initial) is tuple and plan.initial
+    require(type(plan) is Plan and type(plan.check_entries) is bool and type(plan.initial) is tuple and plan.initial
             and len(set(map(_ticker, plan.initial))) == len(plan.initial)
             and tuple(sorted(plan.initial)) == plan.initial
             and type(plan.moments) is tuple and plan.moments, "Bad initial roster")
@@ -63,13 +65,16 @@ def pin(plan):
         require(type(m) is Moment and all(trial.j.stamp(x) for x in
                 (m.at_ms, m.deadline_ms, m.decision_ms))
                 and type(m.open_ms) is int and m.open_ms < m.at_ms <= m.decision_ms
-                and m.at_ms <= m.deadline_ms and type(m.rule) is m1_turnover.Minute
+                and m.at_ms <= m.deadline_ms
+                and (not plan.check_entries or m.decision_ms <= m.deadline_ms < m.decision_ms+60000)
+                and type(m.rule) is m1_turnover.Minute
                 and m.rule.end_ms <= m.at_ms < m.rule.end_ms + m1_turnover.MINUTE,
                 "Bad listing schedule")
     # Validate and pin the engine and windows with the initial names only.
     seed = audit.Schedule(plan.experiment,tuple(_window(plan,m,plan.initial)
                                                for m in plan.moments))
-    return trial.digest(as_bytes(["fixture-listing-v1",asdict(plan),radar.pin(seed),
+    return trial.digest(as_bytes(["fixture-listing-v2",asdict(plan),radar.pin(seed),
+                                  trial.digest(Path(entry.__file__).read_bytes()),
                                   trial.digest(Path(__file__).read_bytes())]))
 
 
@@ -93,7 +98,9 @@ def _read(plan, messages, cut):
             marks.append((r["through_ms"],r["last"]))
         else:
             require(set(r) == common | {"seq","uid","effective_ms"}
-                    and r["kind"] in ("list","delist") and trial.j.stamp(r["seq"])
+                    and (r["kind"] in ("list","delist") or
+                         (plan.check_entries and r["kind"] in ("stop","go")))
+                    and trial.j.stamp(r["seq"])
                     and trial.j.stamp(r["effective_ms"]), "Bad change")
             _ticker(r["uid"])
             event = (r["effective_ms"], r["seq"], r["kind"], r["uid"])
@@ -103,6 +110,11 @@ def _read(plan, messages, cut):
         require(not any(e[0] <= w and e[1] > n for e in events.values()), "Broken mark")
     listed = list(plan.initial) + [e[3] for e in events.values() if e[2] == "list"]
     require(len(set(listed)) == len(listed), "Reused listing identity")
+    terminal = {}
+    for at,n,kind,uid in sorted(events.values()):
+        require(uid not in terminal, "Change after final exclusion")
+        if kind == "delist":
+            terminal[uid] = at
     return events, marks, prefix
 
 
@@ -111,6 +123,8 @@ def _members(initial, events, at, strict):
     for effective, _, kind, uid in sorted(events.values()):
         if effective > at:
             break
+        if kind in ("stop","go"):
+            continue
         ticker = _ticker(uid)
         if kind == "list":
             require(not strict or ticker not in live, "Overlapping listings")
@@ -183,25 +197,51 @@ def _bind(plan, expected, evidence, scans):
     for m, r in zip(plan.moments,observed,strict=True):
         require(r["at_ms"] == m.at_ms and r.get("roster_at_ms") == m.at_ms
                 and r.get("roster_recorded_ms") == m.at_ms, "Wrong roster capture time")
-    digest = trial.digest(as_bytes([expected,evidence.head,rows,key]))
-    return schedule,key,digest,rows
+    requests = []
+    if plan.check_entries:
+        raw = Path(evidence.path).read_bytes()
+        require(trial.digest(raw) == evidence.head, "Listing journal changed")
+        requests = entry.decisions(plan,json.loads(raw),observed,_read)
+        if any(x["status"] == "unproven" for x in requests):
+            _,_,group,refs = radar._checked(schedule,key,scans)
+            entry.check_budget(requests,audit.joint_capacity(group,audit.pin(group),refs))
+    digest = trial.digest(as_bytes([expected,evidence.head,rows,key,requests]))
+    return schedule,key,digest,rows,requests
 
 
 def freeze(plan, expected, evidence, scans, assignments):
-    schedule,key,digest,_ = _bind(plan,expected,evidence,scans)
-    return digest,radar.freeze(schedule,key,scans,assignments)
+    schedule,key,digest,_,requests = _bind(plan,expected,evidence,scans)
+    frozen = radar.freeze(schedule,key,scans,assignments)
+    return (digest,frozen,requests) if plan.check_entries else (digest,frozen)
+
+
+def _validate(plan,receipt,digest,requests):
+    require(receipt[0] == digest, "Listing receipt changed")
+    if plan.check_entries:
+        require(len(receipt) == 3 and as_bytes(receipt[2]) == as_bytes(requests),
+                "Attempt journal changed")
 
 
 def release_next(plan, expected, evidence, scans, receipt, outcomes, loader):
-    schedule,key,digest,_ = _bind(plan,expected,evidence,scans)
-    require(receipt[0] == digest, "Listing receipt changed")
+    schedule,key,digest,_,requests = _bind(plan,expected,evidence,scans)
+    _validate(plan,receipt,digest,requests)
     return radar.release_next(schedule,key,scans,receipt[1],outcomes,loader)
 
 
 def compare(plan, expected, evidence, scans, receipt, outcomes):
-    schedule,key,digest,rows = _bind(plan,expected,evidence,scans)
-    require(receipt[0] == digest, "Listing receipt changed")
-    report = radar.compare(schedule,key,scans,receipt[1],outcomes)
+    schedule,key,digest,rows,requests = _bind(plan,expected,evidence,scans)
+    _validate(plan,receipt,digest,requests)
+    outcomes = list(outcomes)
+    scenarios = []
+    for denied in entry.scenarios(requests):
+        report = radar._compare(schedule,key,scans,receipt[1],outcomes,denied)
+        scenarios.append(dict(denied=sorted(denied), status=report["status"],
+                              shared=report["shared"], separate=report["separate"]))
+    if len(scenarios) > 1:
+        report.update(status="unproven_entry",shared=None,separate=None,
+                      conditional_envelope=scenarios)
+    report["entry_checks"] = plan.check_entries
+    report["attempts"] = requests if plan.check_entries else None
     report["listings"] = rows
     report["actual_pairs"] = sum(len(r["actual"]) for r in rows)
     require(report["actual_pairs"] == report["counts"]["pairs"]["planned"],
