@@ -99,7 +99,7 @@ def _ratio(value, n):
 def _measure(run, decisions, groups, observations):
     # Do not infer the number of trades from the number of decisions.
     eligible = {k for k, d in decisions.items() if d["status"] == "idea"
-                and d["entry"] == "now" and not d.get("excluded")}
+                and d["entry"] == "now" and not d.get("excluded") and not d.get("denied")}
     attempts, held, closed, totals, skipped = set(), {}, [], {}, []
     overlaps = []
     cash, gross, fees, last = linked.INITIAL, 0, 0, 0
@@ -154,12 +154,12 @@ def _measure(run, decisions, groups, observations):
                 net_per_idea=None if overlaps else _ratio(net,len(totals)), net_per_candidate=_ratio(net,len(groups)))
 
 
-def report(refs, frozen, pin, receipts):
+def report(refs, frozen, pin, receipts, *, denied=frozenset()):
     """Every row is a possible path of one actor, never a paired comparison."""
     refs = list(refs)
     require(refs, "Empty group")
     groups, _ = verify(refs, frozen, pin)
-    accounts = linked.evaluate(refs, frozen, receipts)
+    accounts = linked.evaluate(refs, frozen, receipts, denied=denied)
     _, sessions = linked._restore(refs, frozen, receipts)
     observations = {}
     for source, result, _ in sessions:
@@ -179,7 +179,7 @@ def report(refs, frozen, pin, receipts):
             item["reason"] = a["partial"]["reason"] or "conditional_only"
             continue
         if a["status"] == "no_entry":
-            require(all(d["status"] in ("wait", "pass") for d in ds.values()), "Unknown entry")
+            require(all(d["status"] in ("wait", "pass") or d.get("denied") for d in ds.values()), "Unknown entry")
             runs = [dict(ledger=[], cash=linked.INITIAL, gross_closed=0, net=0, fees=0, open_keys=[])]
         else:
             require(a["status"] in ("order_sensitive","same_in_all_runs"), "Unknown status")
