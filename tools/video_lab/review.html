@@ -48,13 +48,16 @@ a{color:#95e4d8}figure{margin:0}img{display:block}figcaption{color:#b5cbdc}[hidd
 <div id="origin"></div>
 <input id="filter" type="search" placeholder="Поиск по словам" aria-label="Поиск по словам">
 <div id="cues"></div>
-<p id="selected"></p>
+<p id="selected"></p><p id="quote"></p>
 <div id="wav" hidden><h2>Звук отдельно</h2><audio id="audio" controls preload="metadata"></audio><small id="audioNote"></small></div>
-<details><summary>Интервалы без покрытия метками и предупреждения</summary><pre id="gaps"></pre></details>
+<details><summary>Интервалы без покрытия метками и предупреждения</summary><p id="holes"></p><pre id="gaps"></pre></details>
 </aside>
 </main>
 <details><summary>Журнал проверки и возврат к метке</summary>
-<p>Это личные отметки по интервалам. Скопируйте журнал в свой текстовый файл вне A и B до закрытия страницы. Для возврата введите последнюю метку PTS выше. Автосохранения нет.</p>
+<p id="side"></p>
+<p>Сохраняется выбранная метка, а не позиция плеера. Для спорной реплики нажмите её строку. Сохраните JSON в личной локальной папке вне A и B. После перерыва откройте эту же копию и загрузите файл.</p>
+<button id="save">Сохранить точку и журнал</button>
+<label>Восстановить <input type="file" id="load" accept=".json"></label><br>
 <label>От PTS <input id="begin" type="number" step="any" required></label>
 <label>До PTS <input id="finish" type="number" step="any" required></label>
 <button id="markVideo">Проверил экран</button> <button id="markAudio">Проверил звук</button>
@@ -89,7 +92,22 @@ const labels={no_audio:"нет дорожки",model_missing:"нет модел�
 put("state",s.sound?"не проверен":"нет дорожки");
 put("sound",(labels[s.asr]||s.asr)+" · реплик "+cues.length+". Проверить речь и паузы отдельно.");
 put("screen",f.length+" кадров · без пары "+d.missing+" · порог "+d.threshold+". Изменение пикселей может быть шумом.");
-put("gaps",JSON.stringify({интервалы:s.review_by_track,риски:m.flags,изменения_по_ячейкам:d.counts},null,2));
+const holes=[];
+if(f.some(row=>row[5]===null))
+ holes.push("Экран · есть кадры без длительности. По расстоянию между метками нельзя доказать разрыв.");
+if(s.sound?.gap_fill_requested)
+ el("sound").textContent+=" Есть разрыв. Тишина в WAV могла быть добавлена при обработке.";
+for(const stream of m.streams||[]){
+ const track=stream.kind==="audio"?"Звук":"Экран";
+ for(const gap of stream.intervals||[])
+  holes.push(track+" · "+(words[gap.kind]||gap.kind)+" "+gap.from_s+"–"+gap.to_s+" с");
+ for(const gap of s.review_by_track?.[stream.kind]||[])
+  holes.push(track+" · "+({tail:"хвост без меток",tail_unknown:"хвост неизвестен",
+   between_starts:"между началами",no_caption:"нет меток"}[gap.kind]||gap.kind)+
+   " "+gap.from_pts_s+"–"+(gap.to_pts_s??"?")+" с");
+}
+put("holes",holes.slice(0,50).join(" · ")+(holes.length>50?" · Полный список ниже.":""));
+put("gaps",JSON.stringify({дорожки:m.streams,интервалы:s.review_by_track,риски:m.flags,изменения_по_ячейкам:d.counts},null,2));
 put("origin",s.captions?"Ноль меток PTS "+s.captions.origin_pts_s+" с · поправка "+s.captions.offset_ms+" мс":"Привязанных реплик нет");
 let current=0, target=f[0][0], stop=null;
 v.onerror=()=>put("problem","Плеер не открыл оригинал. Проверьте формат и файл в папке.");
@@ -160,8 +178,10 @@ v.ontimeupdate=()=>{
  limitClip();
 };
 v.onended=()=>{stop=null};
+let chosenCue=null;
 function show(t,chosen=null){
  if(!Number.isFinite(t))return;
+ chosenCue=chosen;
  target=t; el("time").value=t;
  let lo=0,hi=f.length;
  while(lo<hi){let mid=(lo+hi)>>1;if(f[mid][0]<=t)lo=mid+1;else hi=mid}
@@ -189,8 +209,14 @@ function show(t,chosen=null){
   const r=cues[+b.dataset.n],on=r.start_pts_s<=t&&(r.end_pts_s===null?r.start_pts_s===t:r.end_pts_s>t);
   b.classList.toggle("active",on);if(on)active.push("№"+r.number+" "+r.flags.map(k=>words[k]||k).join(", "));
  }
- const focus=el("cues").querySelector(".active:not([hidden])");
+ put("quote",chosen?"Выбрано №"+chosen.number+" · "+chosen.text:"");
+ if(row&&!visible&&row[5]===null&&f[current+1])
+  el("note").textContent+=" · Конец кадра неизвестен между PTS "+row[0]+" и "+f[current+1][0]+" с.";
+ if(visible&&["gap","overlap","unknown"].includes(row[4]))
+  el("note").textContent+=" · Соседство кадров не подтверждено.";
+ const focus=chosen?el("cues").children[cues.indexOf(chosen)]:el("cues").querySelector(".active:not([hidden])");
  if(focus)el("cues").scrollTop=focus.offsetTop-el("cues").offsetTop;
+ try{el("journal").value=snapshot()}catch{el("journal").value=""}
  put("selected",active.length?"В этой точке "+active.join(" · "):"В этой точке нет метки. Возможна речь.");
 }
 cues.forEach((r,i)=>{
@@ -214,19 +240,93 @@ el("clip").onclick=async()=>{
  v.currentTime=Math.max(0,zero-origin,target-origin-2);stop=Math.min(v.duration,clipEnd-origin+2);
  try{const serial=++clipSerial;await v.play();monitor(serial)}catch{stop=null;put("problem","Фрагмент недоступен в этом браузере")}
 };
-el("journal").value="SHA256 "+m.sha256+"\nДорожка\tОт PTS\tДо PTS\n";
-function mark(kind){
- const start=el("begin").valueAsNumber,end=el("finish").valueAsNumber;
- const stream=m.streams?.find(r=>r.kind===kind);
- if(!stream||![start,end,stream.first_pts_s,stream.last_end_s].every(Number.isFinite)
-    ||start>=end||start<stream.first_pts_s||end>stream.last_end_s){
-  put("markStatus","Укажите интервал в пределах дорожки с известными границами.");return;
- }
- el("journal").value+=(kind==="audio"?"Звук":"Экран")+"\t"+start+"\t"+end+"\n";
- put("markStatus","Добавлена ручная отметка. Скопируйте журнал до выхода.");
+const side=typeof location==="undefined"?"test":location.pathname.split("/").at(-2);
+const binding=[1,d.reviewId,side,m.sha256,s.caption_sha256??null,
+ s.caption_clock??null,s.captions?.origin_pts_s??null,s.captions?.offset_ms??null];
+const uncertain="Экран · только точка, конец кадра неизвестен";
+const tracks={"Экран":"video","Звук":"audio",[uncertain]:"video"};
+const frameAt=new Map(f.map(row=>[row[0],row]));
+const uncertainFrames=f.filter(row=>row[5]===null);
+function unknownWithin(start,end){
+ return uncertainFrames.some(row=>row[0]<end&&row[0]>=start)||
+  (uncertainFrames.length&&!frameAt.has(start)&&f.findLast(row=>row[0]<=start)?.[5]===null);
 }
-el("markVideo").onclick=()=>mark("video");
+const limit=10000;
+let marks=[];
+function validMark(entry){
+ if(!Array.isArray(entry)||entry.length!==3)return false;
+ const [label,start,end]=entry;
+ if(typeof label!=="string"||!Object.hasOwn(tracks,label))return false;
+ if(label===uncertain)return Number.isFinite(start)&&frameAt.get(start)?.[5]===null&&end===null;
+ const stream=m.streams?.find(r=>r.kind===tracks[label]);
+ return !!stream&&[start,end,stream.first_pts_s,stream.last_end_s].every(Number.isFinite)
+   &&start<end&&start>=stream.first_pts_s&&end<=stream.last_end_s
+   &&(label!=="Экран"||!unknownWithin(start,end))
+   &&!(stream.intervals||[]).some(g=>start<g.to_s&&end>g.from_s);
+}
+function validPoint(t){
+ const last=f.at(-1);
+ return Number.isFinite(t)&&t>=f[0][0]&&(last[5]==null?t<=last[0]:t<last[5]);
+}
+function snapshot(){
+ if(!validPoint(target)&&!chosenCue)throw Error("Выберите точку записи или исходную реплику.");
+ return JSON.stringify({binding,pts:target,cue:chosenCue?.number??null,marks});
+}
+function restore(raw){
+ if(typeof raw!=="string"||raw.length>2000000)throw Error("Слишком большой журнал.");
+ let item;
+ try{item=JSON.parse(raw)}catch{throw Error("Неверный формат журнала.")}
+ if(!d.reviewId||!m.sha256||!item||JSON.stringify(item.binding)!==JSON.stringify(binding))
+  throw Error("Другая запись, подготовка, разметка или копия.");
+ const cue=item.cue===null?null:cues.find(c=>c.number===item.cue);
+ if((item.cue!==null&&(!cue||cue.start_pts_s!==item.pts))||
+    (!cue&&!validPoint(item.pts))||!Array.isArray(item.marks)||
+    item.marks.length>limit||!item.marks.every(validMark))
+  throw Error("Недопустимая точка или интервал журнала.");
+ if(marks.length)throw Error("Есть отметки. Сохраните их и откройте чистую вкладку.");
+ marks=item.marks;
+ el("filter").value="";
+ for(const b of el("cues").children)b.hidden=false;
+ show(item.pts,cue);
+ put("markStatus","Восстановлено отметок — "+marks.length+". Сверьте выбранную точку.");
+}
+function mark(label){
+ const start=el("begin").valueAsNumber,end=el("finish").valueAsNumber;
+ let entry=[label,start,end];
+ // Preserve the observation at one known frame without attesting the interval.
+ if(label==="Экран"&&frameAt.get(start)?.[5]===null&&Number.isFinite(end)&&
+    f[f.indexOf(frameAt.get(start))+1]?.[0]===end)entry=[uncertain,start,null];
+ if(!validMark(entry)||marks.length>=limit||(!validPoint(target)&&!chosenCue)){
+  put("markStatus","Проверьте точку и границы дорожки. Разрывы и наложения отмечать нельзя. Предел — 10 000 строк.");return;
+ }
+ marks.push(entry);
+ el("journal").value=snapshot();
+ put("markStatus",entry[0]===uncertain?"Сохранена только точка. Интервал не засчитан, конец кадра неизвестен.":
+  "Добавлена отметка. Сохраните журнал перед выходом.");
+}
+el("markVideo").onclick=()=>mark("Экран");
 el("markAudio").disabled=!s.sound;
-el("markAudio").onclick=()=>mark("audio");
+el("markAudio").onclick=()=>mark("Звук");
+el("save").onclick=()=>{
+ try{
+  const raw=snapshot();
+  el("journal").value=raw;
+  const url=URL.createObjectURL(new Blob([raw],{type:"application/json"}));
+  const link=document.createElement("a");
+  link.href=url;link.download="journal-"+m.sha256.slice(0,12)+"-"+d.reviewId.slice(0,8)+"-"+side+".json";
+  link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  put("markStatus","Проверьте сохранение файла вне A и B. Можно скопировать JSON из поля ниже.");
+ }catch(e){put("markStatus",e.message)}
+};
+el("load").onchange=async event=>{
+ const field=event.target,file=field.files[0];
+ if(!file)return;
+ field.value="";
+ try{
+  if(file.size>2000000)throw Error("Слишком большой журнал.");
+  restore(await file.text());
+ }catch(e){put("markStatus",e.message)}
+};
+put("side","Копия "+side+" · отметок другой стороны здесь быть не должно.");
 show(target);
 </script></html>

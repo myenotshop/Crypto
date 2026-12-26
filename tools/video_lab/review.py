@@ -7,6 +7,7 @@ import shutil
 import tempfile
 import time
 import wave
+import uuid
 
 from media import IntakeError, fingerprint, local_path
 from screen import analyse
@@ -30,7 +31,7 @@ def page(folder, speech, screen):
                            r.get("boundary"), r["to_s"]])
     if len(frames) != screen["frames"]:
         raise IntakeError("frame_count")
-    data = dict(frames=frames, speech=speech, base=screen["time_base"],
+    data = dict(reviewId=uuid.uuid4().hex, frames=frames, speech=speech, base=screen["time_base"],
                 missing=screen["incomplete_pairs"], counts=screen["cell_candidates"],
                 threshold=screen["threshold"])
     # Data is not executable. Never splice unescaped captions into markup.
