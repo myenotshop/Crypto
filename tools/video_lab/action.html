@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src 'self' file:; img-src 'self' file:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Енот · Отдельное действие</title>
+<style>
+body{background:#101923;color:#edf3fb;max-width:980px;margin:auto;padding:2vw;font:16px/1.45 system-ui}
+h1{font-size:1.5rem;color:#92e4cd}img{width:100%;object-fit:contain;max-height:52vh;background:#071018}
+button,input,textarea{font:inherit;padding:.5em;background:#21374a;color:inherit;border:1px solid #548078;border-radius:6px}
+button{cursor:pointer}button:focus,button:hover{border-color:#92e4cd}input,textarea{box-sizing:border-box;width:100%}
+#rows button{display:block;width:100%;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere}
+#warning,#pos{color:#ffce8a}#rows{max-height:13rem;overflow:auto}#words{white-space:pre-wrap}
+</style>
+<h1>Енот · Отдельное действие</h1>
+<p id="scope"></p>
+<img id="picture" alt="Кадр"><audio id="sound" preload="auto"></audio>
+<p id="warning" role="alert"></p>
+<input type="range" id="seek" step="any" min="0" aria-label="Время в окне">
+<button id="play">▶ Пуск</button> <button id="prev">← Кадр</button> <button id="next">Кадр →</button>
+<button id="focus">К действию</button>
+<p id="pos"></p><p id="words"></p>
+<label>Поиск по репликам окна<input type="search" id="query" autocomplete="off"></label>
+<div id="rows"></div>
+<p>Включены только целые реплики с известными границами. Текст может быть неполным.
+Проверьте быстрые изменения покадрово. Это упражнение не меняет журнал полного урока.</p>
+<label>Мой вывод · сохраните отдельно до открытия продолжения
+<textarea id="answer" rows="4" autocomplete="off" spellcheck="false"></textarea></label>
+<button id="save">Скачать ответ</button> <span id="status"></span>
+<script id="data" type="application/json">@@DATA@@</script>
+<script>
+"use strict";
+const el=id=>document.getElementById(id), d=JSON.parse(el("data").textContent);
+const a=el("sound"), img=el("picture"), bar=el("seek"), [left,right]=d.action;
+let t=0, frame=-1, running=false, epoch=0, serial=0, sounding=false;
+bar.max=d.end;
+el("scope").textContent="Контекст 0–"+d.end+" мс · действие "+left+"–"+right+" мс · "+
+ (d.sound?"звук "+d.sound.join("–")+" мс":"звук недоступен")+
+ (d.times[0]>0?" · до "+d.times[0]+" мс нет нового кадра":"");
+function pause(){
+ running=false;serial++;a.pause();sounding=false;el("play").textContent="▶ Пуск";
+}
+function fail(){pause();el("warning").textContent="Ошибка воспроизведения. Проверьте копию и плеер."}
+img.onerror=a.onerror=fail;
+if(d.sound)a.src="track.wav";
+function paint(ms){
+ t=Math.max(0,Math.min(ms,d.end));bar.value=t;
+ const i=t===d.end?-1:d.times.findLastIndex(x=>x<=t);
+ if(i!==frame){frame=i;if(i>=0)img.src=i+".png";else img.removeAttribute("src")}
+ img.hidden=i<0;
+ el("pos").textContent=t.toFixed(3)+" мс · "+(t===d.end?"Конец окна":t>=left&&t<right?"Действие":"Контекст")+
+   (i<0?"":" · кадр "+(i+1)+" из "+d.times.length);
+ el("words").textContent=d.rows.filter(([l,r])=>l<=t&&t<r).map(row=>row[2]).join("\n");
+}
+function jump(ms){pause();paint(ms)}
+function tick(id){
+ if(!running||id!==serial)return;
+ let now=performance.now()-epoch;
+ if(sounding){
+   now=d.sound[0]+a.currentTime*1000;
+   if(a.ended){sounding=false;now=d.sound[1];epoch=performance.now()-now}
+ }else if(d.sound&&now>=d.sound[0]&&now<d.sound[1]){
+   sounding=true;a.currentTime=(now-d.sound[0])/1000;
+   a.play().catch(()=>{if(id===serial)fail()});
+ }
+ paint(now);
+ if(t>=d.end)pause();else requestAnimationFrame(()=>tick(id));
+}
+el("play").onclick=()=>{
+ if(running)return pause();
+ if(t>=d.end)paint(0);
+ running=true;el("play").textContent="Пауза";epoch=performance.now()-t;tick(++serial);
+};
+bar.oninput=()=>jump(Number(bar.value));
+el("focus").onclick=()=>jump(left);
+el("prev").onclick=()=>jump(d.times.findLast(x=>x<t)??0);
+el("next").onclick=()=>jump(d.times.find(x=>x>t)??d.end);
+el("query").oninput=()=>{
+ const rows=el("rows");rows.replaceChildren();
+ for(const [l,r,text] of d.rows){
+  if(!text.toLowerCase().includes(el("query").value.toLowerCase()))continue;
+  const b=document.createElement("button");b.textContent=l+"–"+r+" мс · "+text;
+  b.onclick=()=>jump(l);rows.append(b);
+ }
+};
+el("save").onclick=()=>{
+ const text=el("answer").value;
+ if(!text.trim()){el("status").textContent="Запишите вывод.";return}
+ const link=document.createElement("a");
+ link.href=URL.createObjectURL(new Blob([JSON.stringify({purpose:"action",windowMs:d.end,
+   actionMs:d.action,pointMs:t,text})],{type:"application/json"}));
+ link.download="action-"+crypto.randomUUID()+".json";link.click();
+ setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+ el("status").textContent="Проверьте файл в личной папке загрузок.";
+};
+el("query").oninput();paint(0);
+</script></html>

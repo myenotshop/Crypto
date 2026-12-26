@@ -28,6 +28,12 @@ a{color:#95e4d8}figure{margin:0}img{display:block}figcaption{color:#b5cbdc}[hidd
 </nav>
 <main>
 <section>
+<h2>Весь урок · от начала до конца</h2>
+<p id="route"></p>
+<button id="firstPart">К началу</button> <button id="backPart">← Участок</button>
+<button id="nextPart">Участок →</button>
+<p><small>Участки по минуте служат для переходов. Видео идёт непрерывно.
+Сверяйте пропуски каждого прохода ниже. Для отдельного задания используйте только изолированное окно single.</small></p>
 <video controls preload="auto" id="movie"></video>
 <p id="orientation"></p><p id="problem" role="alert"></p>
 <label>Время PTS, с <input id="time" type="number" step="any" required></label>
@@ -77,7 +83,7 @@ a{color:#95e4d8}figure{margin:0}img{display:block}figcaption{color:#b5cbdc}[hidd
 К первому пропуску
 <button id="toScreen">Экран</button> <button id="toSound">Звук</button>
 <button id="toText">Текст</button> <button id="toCross">Сверка</button>
-<details><summary>Все проходы этой участницы вместе</summary><pre id="overall"></pre></details>
+<details><summary>Все проходы этой участницы вместе · объединение не доказывает непрерывный просмотр</summary><pre id="overall"></pre></details>
 <small>Браузер сообщает о выводе кадров и ходе WAV. Внимание, слышимость и понимание этим не подтверждаются.
 Сохраните файл перед выходом. Время в секундах PTS, интервалы без правого края.</small>
 </section>
@@ -254,6 +260,9 @@ function show(t,chosen=null){
  put("anchor","Выбрано PTS "+t+(chosen?" · строка №"+chosen.number:"")+" · при перемотке метка остаётся на месте.");
  chosenCue=chosen;
  target=t; el("time").value=t;
+ const part=routePart(t), l=startPTS+60*part;
+ put("route","Участок "+(part+1)+" из "+parts+" · PTS "+l+"–"+Math.min(endPTS,l+60)+
+     " с · весь маршрут "+startPTS+"–"+endPTS+" с по известным меткам.");
  let lo=0,hi=f.length;
  while(lo<hi){let mid=(lo+hi)>>1;if(f[mid][0]<=t)lo=mid+1;else hi=mid}
  current=lo-1;
@@ -380,6 +389,8 @@ const finite=Number.isFinite, streams=m.streams||[];
 const videoTrack=streams.find(x=>x.kind==="video"),audioTrack=streams.find(x=>x.kind==="audio");
 const startPTS=Math.min(f[0][0],...[zero,...streams.map(t=>t.first_pts_s)].filter(finite));
 const endPTS=Math.max(f.at(-1)[0],...[f.at(-1)[5],...streams.flatMap(t=>[t.last_end_s,t.last_pts_s])].filter(finite));
+const parts=Math.max(1,Math.ceil((endPTS-startPTS)/60));
+const routePart=t=>Math.min(parts-1,Math.max(0,Math.floor((t-startPTS)/60)));
 const domain=startPTS<endPTS?[[startPTS,endPTS]]:[];
 const numbers=n=>n?[[0,n]]:[];
 const breaks=t=>(t?.intervals||[]).map(g=>[g.from_s,g.to_s]);
@@ -529,6 +540,14 @@ function action(id,fn){
  };
 }
 el("who").onchange=()=>{el("who").value=person};
+for(const [id,step] of [["firstPart",0],["backPart",-1],["nextPart",1]]){
+ action(id,()=>{
+  const index=step?routePart(target)+step:0;
+  if(index<0||index>=parts)return "Граница маршрута. Проверьте пропуски.";
+  show(startPTS+index*60);
+  return "Выбрана точка маршрута. Переход не подтверждает просмотр.";
+ });
+}
 action("switchRound",()=>{
  const n=el("round").valueAsNumber;
  if(!Number.isInteger(n)||n<1||n>9999)return "Укажите проход от 1 до 9999.";
