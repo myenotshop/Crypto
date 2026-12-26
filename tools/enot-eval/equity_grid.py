@@ -3,7 +3,7 @@
 Each account is conditional on its verified ledger (including sale permissions).
 Deadlines apply to price evidence. First bound unknown marks as independent
 nonnegative integers, positive before the horizon. Tighten the lower bound
-for proven adjacent pairs. Other dependencies may still make it conservative.
+for proven chains of adjacent pairs. Other dependencies may still make it conservative.
 """
 from dataclasses import dataclass
 from functools import cache
@@ -96,7 +96,7 @@ def _same_trade(rows, left, right, cut1, cut2):
 
 
 def _shared_bounds(nodes, read, wait):
-    """Pairwise constraints on the *same* account. Do not infer a full path."""
+    """Link consecutive proofs on one account. Never fill a missing price."""
     suffix = [None] * len(nodes)
     minimum = None
     for i in range(len(nodes)-1, -1, -1):
@@ -107,22 +107,36 @@ def _shared_bounds(nodes, read, wait):
 
     peak = linked.INITIAL
     evidence = []
+    chain = None
     for i, (a, b) in enumerate(zip(nodes, nodes[1:])):
         gaps = a["missing"]
         if len(gaps) == 1 and gaps[0]["reason"] == "gap" and b["missing"] == gaps:
             key = gaps[0]["key"]
             proof = read.shared(key, a["at_ms"], b["at_ms"], wait)
             if proof is not None:
-                # If values are u+x, v+x, their drop is u-v. The two drops
-                # peak-(u+x) and (v+x)-suffix_min sum to peak+v-u-suffix_min.
-                # Neither can exceed drawdown, even when one is negative.
-                delta = b["known"] - a["known"]
-                lower = max(0, -delta)
+                # Each pair proves equality of its unknowns. Transitivity
+                # requires an overlapping node with the same key and seq.
+                identity = key, proof["seq"]
+                if chain != (i, identity):
+                    start, prior = a["at_ms"], peak
+                    smallest = largest = a["known"]
+                    drop = proven = 0
+                chain = i+1, identity
+                proven = max(proven, proof["proof_ms"])
+                value = b["known"]
+                drop = max(drop, largest-value)
+                smallest = min(smallest, value)
+                largest = max(largest, value)
+                # For common price x, two drops are at least prior-min-x
+                # and max+x-end. Their sum cancels x. Within the chain
+                # the worst ordered drop is also independent of x.
+                lower = drop
                 end = suffix[i+1]
                 if end is not None:
-                    lower = max(lower, (peak+delta-end+1)//2)
-                evidence.append(dict(key=key, left_ms=a["at_ms"], right_ms=b["at_ms"],
-                                     peak_floor=peak, later_min=end, lower=lower, **proof))
+                    lower = max(lower, (prior+largest-smallest-end+1)//2)
+                evidence.append(dict(key=key, seq=proof["seq"], proof_ms=proven,
+                                     left_ms=start, right_ms=b["at_ms"], peak_floor=prior,
+                                     later_min=end, lower=lower))
         peak = max(peak, a["floor"])
     return evidence
 
