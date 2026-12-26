@@ -1,4 +1,5 @@
 """Failure and counterfactual tests on the same synthetic journal."""
+import json
 from pathlib import Path
 from subprocess import run
 import sys
@@ -76,10 +77,10 @@ class Recovery(TestCase):
         reader.assert_not_called()
         self.assertTrue((folder/"brain.jsonl").exists())
         code = ("from test_trial import future; import trial,sys; from pathlib import Path; "
-                "r=trial.release(Path(sys.argv[1]),sys.argv[2],future); print(r['head'])")
-        head = run([sys.executable,"-B","-c",code,str(folder),pin], cwd=Path(__file__).parent,
+                "r=trial.release(Path(sys.argv[1]),sys.argv[2],future); import json; print(json.dumps(r['receipt']))")
+        saved_receipt = run([sys.executable,"-B","-c",code,str(folder),pin], cwd=Path(__file__).parent,
                    check=True,capture_output=True,text=True).stdout.strip()
-        result = trial.release(folder,pin,reader,expected_head=head)
+        result = trial.release(folder,pin,reader,expected_receipt=json.loads(saved_receipt))
         reader.assert_not_called()
         self.assertEqual(result["cards"][0]["status"],"idea")
         self.assertEqual((folder/"local.json").read_bytes(),saved)
@@ -91,8 +92,10 @@ class Recovery(TestCase):
             trial.release(folder,pin,Mock(side_effect=OSError("offline")))
         with self.assertRaises(ValueError):
             trial.run(folder,pin,"local",lambda _:choice("pass"))
-        result = trial.release(folder,pin,future)
-        self.assertEqual(result["cards"][0]["status"],"idea")
+        reader = Mock(side_effect=future)
+        with self.assertRaisesRegex(ValueError, "Unacknowledged"):
+            trial.release(folder,pin,reader)
+        reader.assert_not_called()
 
     def test_legacy_packet_cannot_skip_decision_time(self):
         snap = fx.market("sample",T)[1]
