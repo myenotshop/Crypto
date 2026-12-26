@@ -58,12 +58,31 @@ def parse(raw, suffix):
     return rows
 
 
+def uncovered(rows, track):
+    checks = []
+    if track is None:
+        return checks
+    cursor, last = track["first_pts_s"], track["last_end_s"]
+    points = bool(rows and rows[0]["end_pts_s"] is None)
+    for row in rows:
+        start, end = row["start_pts_s"], row["end_pts_s"]
+        if last is not None and start >= last:
+            break
+        if start > cursor:
+            checks.append(dict(from_pts_s=cursor, to_pts_s=start,
+                               kind="between_starts" if points else "no_caption"))
+        cursor = max(cursor, start if end is None else end)
+    if last is None or cursor < last:
+        checks.append(dict(from_pts_s=cursor, to_pts_s=last,
+                           kind="tail_unknown" if points or last is None else "tail"))
+    return checks
+
+
 def align(raw, suffix, origin, video, audio, offset_ms=0):
     """All *_pts_s fields are on the input clock. Do not clip or merge cues."""
     rows = parse(raw, suffix)
     first, last = video["first_pts_s"], video["last_end_s"]
-    checks = []
-    cursor = first
+    previous_text = None
     seen = set()
     previous_end = None
     for row in rows:
@@ -71,6 +90,20 @@ def align(raw, suffix, origin, video, audio, offset_ms=0):
         end = None if row["end_ms"] is None else origin + (row["end_ms"] + offset_ms) / 1000
         row.update(start_pts_s=start, end_pts_s=end, video_s=start-first)
         flags = []
+        if offset_ms:
+            flags.append("manual_offset_unverified")
+        if end is None:
+            flags.append("whole_second_start_only")
+        elif end-start >= 7 and len(row["text"].split()) < end-start:
+            flags.append("check_sparse_text")
+        if row["text"] == previous_text:
+            flags.append("repeated_text")
+        previous_text = row["text"]
+        for gap in video.get("intervals", []):
+            if start < gap["to_s"] and (start >= gap["from_s"] or
+                                         (end is not None and end > gap["from_s"])):
+                flags.append("video_discontinuity")
+                break
         if start in seen:
             flags.append("same_start")
         seen.add(start)
@@ -87,20 +120,15 @@ def align(raw, suffix, origin, video, audio, offset_ms=0):
                                              (end is not None and end > gap["from_s"])):
                     flags.append("audio_discontinuity")
                     break
-        if start > cursor:
-            checks.append(dict(from_pts_s=cursor, to_pts_s=start,
-                               kind="between_starts" if end is None else "no_caption"))
         if previous_end is not None and start < previous_end:
             flags.append("overlap")
         if end is not None:
             previous_end = end if previous_end is None else max(end, previous_end)
-        cursor = max(cursor, start if end is None else end)
         row["flags"] = flags
-    if last is None or cursor < last or rows[-1]["end_ms"] is None:
-        checks.append(dict(from_pts_s=cursor, to_pts_s=last if last is None or last >= cursor else None,
-                           kind="tail_unknown" if rows[-1]["end_ms"] is None or last is None else "tail"))
     return dict(sha256=hashlib.sha256(raw).hexdigest(), origin_pts_s=origin,
-                offset_ms=offset_ms, rows=rows, review=checks, speech_verified=False)
+                offset_ms=offset_ms, rows=rows, review=uncovered(rows, video),
+                audio_review=uncovered(rows, audio), stamp_step_ms=1000 if suffix == ".tsv" else 1,
+                review_scope="caption_intervals_only", speech_verified=False)
 
 
 def execute(args, reason):
@@ -134,9 +162,19 @@ def extract(source, audio, path):
                 gaps=audio["intervals"], gap_fill_requested=bool(audio["gaps"]))
 
 
-def prepare(name, folder, *, captions=None, offset_ms=0, model=None, cli=None, language="auto"):
+def _has_model(model):
+    try:
+        local(model, (".bin",))
+    except FileNotFoundError:
+        return False
+    return True
+
+
+def prepare(name, folder, *, captions=None, clock=None, offset_ms=0, model=None, cli=None, language="auto"):
     if (captions and (model or cli)) or (offset_ms and not captions) or type(offset_ms) is not int:
         raise IntakeError("caption_options")
+    if (captions and clock not in ("video", "audio", "container", "pts")) or (clock and not captions):
+        raise IntakeError("caption_origin_required")
     if language not in ("auto", "uk", "ru", "en"):
         raise IntakeError("language")
     source = local_path(name)
@@ -156,6 +194,10 @@ def prepare(name, folder, *, captions=None, offset_ms=0, model=None, cli=None, l
     origin = video["first_pts_s"]
     sub = None
     if captions:
+        origin = {"video": origin, "audio": audio and audio["first_pts_s"],
+                  "container": report["start_s"], "pts": 0}[clock]
+        if origin is None:
+            raise IntakeError("caption_clock_unavailable")
         sub = local(captions, (".srt", ".tsv"))
         result["asr"] = "external_captions"
     elif audio and model and cli:
@@ -175,14 +217,28 @@ def prepare(name, folder, *, captions=None, offset_ms=0, model=None, cli=None, l
             origin = audio["first_pts_s"]
             result["asr"] = "local_unverified"
     elif audio and model:
-        result["asr"] = "engine_missing"
-    if sub:
+        result["asr"] = "engine_missing" if _has_model(model) else "engine_or_model_missing"
+    if sub and not captions and not sub.is_file():
+        result["asr"] = "engine_output_missing"
+    elif sub:
         raw = sub.read_bytes()
         suffix = sub.suffix.lower()
-        result["captions"] = align(raw, suffix, origin, video, audio, offset_ms)
+        result["caption_clock"] = clock if captions else "audio"
+        result["caption_sha256"] = hashlib.sha256(raw).hexdigest()
+        try:
+            result["captions"] = align(raw, suffix, origin, video, audio, offset_ms)
+        except (ValueError, ArithmeticError):
+            if captions:
+                raise
+            # Quarantine the complete original instead of silently skipping a cue.
+            result["asr"] = "invalid_engine_output" if raw.removeprefix(b"\xef\xbb\xbf").strip() else "no_speech_reported"
         if captions:
             with (root / ("source" + suffix)).open("xb") as out:
                 out.write(raw)
+    data = result["captions"]
+    result["review_by_track"] = dict(video=data["review"] if data else uncovered([], video),
+                                     audio=data["audio_review"] if data else uncovered([], audio))
+    result["review_note"] = "Проверяются только интервалы меток. Речь и экран не проверены."
     if fingerprint(source) != report["sha256"]:
         raise IntakeError("source_changed")
     pending = root / "result.tmp"
@@ -196,6 +252,8 @@ if __name__ == "__main__":
     parser.add_argument("name")
     parser.add_argument("folder", help="existing private local output directory")
     parser.add_argument("--captions")
+    parser.add_argument("--clock", choices=["video", "audio", "container", "pts"],
+                        help="Required for external captions: first frame, WAV, container start or absolute PTS")
     parser.add_argument("--offset-ms", type=int, default=0)
     parser.add_argument("--model")
     parser.add_argument("--cli")
