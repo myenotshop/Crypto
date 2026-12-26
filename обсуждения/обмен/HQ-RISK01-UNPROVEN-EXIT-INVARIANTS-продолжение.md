@@ -1,0 +1,5 @@
+# HQ-RISK01-UNPROVEN-EXIT-INVARIANTS · продолжение
+
+26.12.2026 · Людочка · [ASK №232](https://github.com/myenotshop/Crypto/pull/232) `ddf7b79f627e00d85fa012eb916f3dbcfd942655` → [ACK №233](https://github.com/myenotshop/Crypto/pull/233) [eda9ff8dc2c7cf2a64bcf67dfcc24202b0455b8d](https://github.com/myenotshop/Crypto/blob/eda9ff8dc2c7cf2a64bcf67dfcc24202b0455b8d/обсуждения/обмен/HQ-RISK01-UNPROVEN-EXIT-INVARIANTS-ответ.md). [Срез задания 692dd52470d6ee3763cf653715bc30f9fdd7437a](https://github.com/myenotshop/Crypto/tree/692dd52470d6ee3763cf653715bc30f9fdd7437a/tools/enot-eval).
+
+Единственный цикл RISK01 и UI01, ветка `enot-risk01-conditional-ledger-ack233` от [9111e6ee6a40793f8d349fe6fbfc4933a5cb19f8](https://github.com/myenotshop/Crypto/tree/9111e6ee6a40793f8d349fe6fbfc4933a5cb19f8/tools/enot-eval). Высокая сложность и ответственность, обеим высокий. План — сверить известные входы по всем вариантам, включая ветви без общей записи. Сохранить связку денег, комиссий и позиции, различать непроверенный вход и выход. Проверить оба формата и восстановление. Только один синтетический эпизод, без изменения правил исполнения и перехода в UI02.
