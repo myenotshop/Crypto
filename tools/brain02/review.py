@@ -126,12 +126,14 @@ def card_view(card, rows):
     later = []
     if [a["n"] for a in attempts] != list(range(1, len(attempts) + 1)):
         later.append("attempt_gap")
+    if attempts and card.get("entry") == "wait":
+        later.append("attempt_while_waiting")
     if attempts and (card["action"] != "idea" or block):
         later.append("attempt_without_valid_idea")
     return dict(
         id=card["id"], session=card["session"], mode=card["mode"], symbol=card["symbol"], actor=card["actor"],
         confirmation=quote,
-        original=dict(action=card["action"], style=card["style"], side=card["side"], trigger=card["trigger"],
+        original=dict(action=card["action"], entry=card.get("entry"), style=card["style"], side=card["side"], trigger=card["trigger"],
                       cancel=card["cancel"], target=card["target"], expires_ms=card["expires_ms"], reason=card["reason"],
                       at_ms=at, recorded_ms=card["_recorded_ms"], clock=card["_clock"], versions=card["versions"],
                       picked_because=cand["reason"], needs=card["needs"], inputs=seen),
@@ -269,6 +271,8 @@ def show(res):
         shown=(str(q["value"])+" · "+q["source"]+" · "+str(q["age_ms"])+" мс · ") if "value" in q else ""
         out.append("  цена при решении · "+shown+labels[q["state"]])
         if o["action"] == "idea":
+            intent = {"now": "допуск сейчас при выполнении проверок", "wait": "наблюдение, вход запрещён"}
+            out.append("  намерение · " + intent.get(o.get("entry"), "не указано, допуска нет"))
             out.append(f"  сторона {o['side'] or 'НЕ УКАЗАНА'}, стиль {o['style']}")
             for f, label in (("trigger", "условие"), ("cancel", "отмена"), ("target", "цель")):
                 out.append(f"  {label}: {o[f]['text'] or '—'} [{o[f]['level'] if o[f]['level'] is not None else 'без числа'}]")
