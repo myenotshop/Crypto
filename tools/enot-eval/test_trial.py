@@ -96,7 +96,7 @@ class Trial(TestCase):
         self.assertIsInstance(packets[0], bytes)
         result = trial.release(directory, pin, reader)
         self.assertEqual(before, [dict(done=9, total=9, revealed=True)])
-        restored = trial.release(directory, pin, reader, expected_head=result["head"])
+        restored = trial.release(directory, pin, reader, expected_receipt=result["receipt"])
         self.assertEqual(restored, result)
         reader.assert_called_once_with()
         rows = load(directory/"brain.jsonl", result["head"])
@@ -189,13 +189,13 @@ class Trial(TestCase):
                 trial.run(directory, pin, "local", lambda _:choice("pass"))
                 result = trial.release(directory, pin, future)
                 with self.assertRaises(ValueError):
-                    trial.release(directory, pin, None, expected_head="another journal")
+                    trial.release(directory, pin, None, expected_head="another journal", expected_receipt=result["receipt"])
                 path = directory / filename
                 raw = path.read_bytes()
                 self.assertIn(b"TEST-A", raw)
                 path.write_bytes(raw.replace(b"TEST-A", b"TEST-X"))
                 with self.assertRaises(ValueError):
-                    trial.release(directory, pin, None, expected_head=result["head"])
+                    trial.release(directory, pin, None, expected_receipt=result["receipt"])
 
     def test_missing_late_or_unverified_confirmation(self):
         for quotes in ([], [quote(B)], [dict(quote(), verified_ms=None)],
@@ -261,15 +261,17 @@ class Trial(TestCase):
         self.assertEqual(cards[A]["confirmation"]["value"], 100.1)
 
     def test_wrong_outcome_cannot_be_saved(self):
-        directory, pin = self.start()
-        trial.run(directory, pin, "local", lambda _:choice("pass"))
         wrong = [None, dict(future(), snapshot="other"), dict(future(), through_ms=D),
                  dict(future(), prices={A:100,B:None}), dict(future(), prices=list(SYMBOLS))]
         for value in (False, -1, 0, float("inf"), float("nan"), 10**400):
             wrong.append(dict(future(), prices={A:value,B:None,C:49}))
         for bad in wrong:
             with self.subTest(outcome=bad):
+                directory, pin = self.start()
+                trial.run(directory, pin, "local", lambda _:choice("pass"))
                 with self.assertRaises(ValueError):
                     trial.release(directory, pin, lambda:bad)
                 self.assertFalse((directory/"outcome.json").exists())
+        directory, pin = self.start()
+        trial.run(directory, pin, "local", lambda _:choice("pass"))
         self.assertEqual(trial.release(directory, pin, future)["future"], future())
