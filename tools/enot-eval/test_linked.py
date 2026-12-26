@@ -78,6 +78,10 @@ class Integration(TestCase):
         r=linked.evaluate(*args)
         self.assertEqual(r,linked.evaluate(*args))
         self.assertEqual(r["local"]["status"],"order_sensitive")
+        scenarios = r["local"]["diagnostic"]["scenarios"]
+        self.assertEqual([x["net"] for x in scenarios], [8,-4,9])
+        self.assertEqual(scenarios[1]["entered"], [("one:snap", A), ("two:snap", C)])
+        self.assertEqual(scenarios[1]["fees"],4)
         self.assertEqual(r["A"]["diagnostic"]["entry_first"]["net"],-12)
         self.assertEqual(r["B"]["status"],"no_entry")
         self.assertTrue(all(len(a["decisions"])==6 for a in r.values()))
@@ -105,6 +109,7 @@ class Integration(TestCase):
     def test_missing_exit(self):
         r=linked.evaluate(*self.prepare(final=None))
         self.assertEqual(r["A"]["status"],"incomplete")
+        self.assertEqual(r["local"]["status"],"incomplete")
 
 
 if __name__=="__main__":
