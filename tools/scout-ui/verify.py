@@ -34,6 +34,7 @@ elif step=='result':
     assert [v['net'] for v in (report['single_case']['values'][k] for k in ('local','A','B'))]==[6,-7,0]
     other=store.new()
     assert other!=name and store.read(other)[1] is None
+    (root/'other').write_text(other)
     (store.paths(name)[0]/'outcome'/'screen'/'after.html').write_text('broken')
 elif step=='failure':
     name,pin=(root/'first').read_text().split()
@@ -45,6 +46,32 @@ elif step=='failure':
         raise AssertionError('damaged result accepted')
     other,=set(store.names())-{name}
     assert store.read(other)[1] is None
+elif step=='loss':
+    # Only operate on the disposable smoke-test profile.
+    name=(root/'other').read_text()
+    store.reveal(name)
+    assert store.read(name)[1]
+    control=store.new()
+    (root/'control').write_text(control)
+    folder,anchors=store.paths(name)
+    # Simulate loss without deleting anything.
+    (folder/'outcome').rename(root/'saved-stage')
+    (anchors/'outcome').rename(root/'saved-receipt')
+elif step=='restart':
+    name=(root/'other').read_text()
+    control=(root/'control').read_text()
+    assert name in store.names()
+    for action in (store.read,store.reveal):
+        with patch.object(app.case,'reveal',side_effect=AssertionError('future reopened')):
+            try:
+                action(name)
+            except ValueError as error:
+                assert str(error)=='Lost disclosure', str(error)
+            else:
+                raise AssertionError('double loss silently accepted')
+    assert store.read(control)[1] is None
+    store.reveal(control)
+    assert store.read(control)[1]
 else:
     raise ValueError(step)
 print(step,'OK')
