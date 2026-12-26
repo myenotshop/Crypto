@@ -81,7 +81,8 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <small>Пересечения SMA9 и SMA50 · Киев. Оценка кадра по двум вызовам браузера. Последние 500 событий вкладки. Только наблюдение.</small>
 </article>
 <article id="paper">
-<div class="line"><strong>ВИРТУАЛЬНЫЕ СДЕЛКИ · М1</strong><button id="paperFile">Скачать журнал JSON</button><button id="selectionFile" disabled>Скачать выбор JSON</button><button id="planSourcesFile" disabled>Источники M1 при выборе · JSON</button></div>
+<div class="line"><strong>ВИРТУАЛЬНЫЕ СДЕЛКИ · М1</strong><button id="paperPortable" disabled>Копия «Без обучения» · JSON</button><button id="paperFile">Скачать журнал JSON</button><button id="selectionFile" disabled>Скачать выбор JSON</button><button id="planSourcesFile" disabled>Источники M1 при выборе · JSON</button></div>
+<div class="sub">Для передачи используй копию «Без обучения». «Скачать журнал JSON» сохраняет прежний формат v1 без отметки. Обе копии не подтверждают происхождение и полноту данных и не дают допуска к обучению.</div>
 <div class="sub">План выбирает по баллу среди растущих и падающих пар со свежим спредом до 0,05%. Сортировка и фильтры таблицы на план не влияют. Отдельно сохраняем до 256 объяснений выбора.</div>
 <div class="sub">Источники последней закрытой минуты для первых двух кандидатов · до 128 планов. Предыдущие свечи могли прийти другим путём.</div>
 <div class="wake" id="planSourcesWarning" role="status"></div>
@@ -100,7 +101,7 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <small id="paperStorage"></small>
 <button type="button" id="paperRetry" hidden>Повторить сохранение основного журнала</button>
 <details id="paperCompare"><summary>Сравнить две копии журнала</summary>
-<p>Выбери два исходных файла «Скачать журнал JSON» до 16 МиБ каждый. Проверка идёт в этой вкладке. Файлы не загружаются на сервер, рабочий журнал не меняется.</p>
+<p>Выбери две выгрузки журнала до 16 МиБ каждая. Можно сравнивать копии «Без обучения» и прежние файлы v1 между собой. Проверка идёт в этой вкладке. Файлы не загружаются на сервер, рабочий журнал не меняется.</p>
 <div class="line">
 <label>Копия A<input type="file" id="paperCopyA" accept=".json,application/json"></label>
 <label>Копия B<input type="file" id="paperCopyB" accept=".json,application/json"></label>

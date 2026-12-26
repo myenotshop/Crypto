@@ -387,6 +387,26 @@ function comparePaperCopies(a,b){
  return {kind:untimed?'unknown':'compatible',lead};
 }
 
+// Transport metadata belongs to the copy only. Never unwrap localStorage.
+function portablePaper(journal,scope,gap_warning){
+ return {kind:'enot-paper-copy',v:1,training_eligible:false,origin:'unverified',
+   completeness:'unverified',scope,gap_warning,journal};
+}
+function readPaperCopy(raw,clock){
+ const value=JSON.parse(raw);
+ // Native compact exports only. Reject ambiguous duplicate JSON keys.
+ if(JSON.stringify(value)!==raw)throw Error();
+ if(validPaperHistory(value,clock))return {db:value,note:'v1 без отметки · допуска к обучению нет'};
+ const {journal,scope,gap_warning}=value;
+ const scopes={journal:'журнал',session:'только новая сессия',unsaved:'есть несохранённые записи',conflict:'конфликт вкладок'};
+ if(typeof scope!=='string'||!Object.hasOwn(scopes,scope)||typeof gap_warning!=='boolean'||
+    !validPaperHistory(journal,clock))throw Error();
+ const expected=portablePaper(journal,scope,gap_warning);
+ if(Object.keys(value).length!==Object.keys(expected).length||
+    Object.keys(expected).some(k=>!Object.hasOwn(value,k)||value[k]!==expected[k]))throw Error();
+ return {db:journal,note:'Без обучения · '+scopes[scope]+(gap_warning?' · возможны пропуски':'')};
+}
+
 (()=>{
  const inputs=[$('paperCopyA'),$('paperCopyB')],show=text=>set('paperComparison',text);
  let revision=0;
@@ -394,17 +414,16 @@ function comparePaperCopies(a,b){
    const id=++revision,files=inputs.map(el=>el.files?.[0]);
    if(files.some(f=>!f))return show('Выбери обе выгрузки.');
    show('Проверяю файлы…');
-   const copies=[],clock=Date.now();
+   const copies=[],notes=[],clock=Date.now();
    for(const [i,file] of files.entries()){
      const name=i?'B':'A';
      if(file.size>16*1024*1024)return show('Файл '+name+' больше 16 МиБ. Сравнение отменено.');
      try{
        const raw=(await file.text()).trim();
        if(id!==revision)return;
-       const db=JSON.parse(raw);
-       // Accept the native compact export. Reject ambiguous duplicate JSON keys.
-       if(!validPaperHistory(db,clock)||JSON.stringify(db)!==raw)throw Error();
+       const {db,note}=readPaperCopy(raw,clock);
        copies.push(db);
+       notes.push(note);
      }catch{
        if(id===revision)show('Файл '+name+' не прошёл проверку. Нужна исходная выгрузка журнала JSON.');
        return;
@@ -413,7 +432,7 @@ function comparePaperCopies(a,b){
    const result=comparePaperCopies(...copies);
    const counts=copies.map((d,i)=>(i?'B':'A')+' · записей '+d.log.length+
      ' · закрыто '+d.log.filter(r=>r.status==='closed').length+
-     (d.last?' · последний срез '+kyivStamp(d.last):' · пусто'));
+     (d.last?' · последний срез '+kyivStamp(d.last):' · пусто')+' · '+notes[i]);
    let message;
    if(result.kind==='equal')message='Записи совпадают.';
    if(result.kind==='compatible')message='В '+result.lead+' более поздний срез. Сохранённые решения совместимы. Происхождение и полнота не доказаны.';
@@ -424,7 +443,7 @@ function comparePaperCopies(a,b){
      if(i!==undefined)message+='\nЗапись №'+(i+1)+' · '+copies.map((d,k)=>
        (k?'B':'A')+' '+(d.log[i]?kyivStamp(d.log[i].T):'нет записи')).join(' · ');
    }
-   show([message,...counts].join('\n'));
+   show([message,...counts,'Файлы не подтверждают происхождение и полноту данных.'].join('\n'));
  }
  for(const input of inputs)input.onchange=compare;
  $('paperClear').onclick=()=>{
@@ -1505,7 +1524,7 @@ const paperUI=(()=>{
    $('paperCohorts').hidden=!closedCount;
    $('cohortTables').innerHTML=groups.map(([kind,g])=>cohortTable(labels[kind],g.cells)).join('');
    $('paperOriginal').hidden=!unreadable||raw===null;
-   $('paperFile').disabled=unreadable&&!state.log.length;
+   $('paperPortable').disabled=$('paperFile').disabled=unreadable&&!state.log.length;
    $('paperFile').textContent=unreadable?'Скачать только новую сессию JSON':'Скачать журнал JSON';
    const notice=storageStatus();
    const unavailable=unreadable&&!state.log.length;
@@ -1580,6 +1599,12 @@ const paperUI=(()=>{
  $('selectionFile').onclick=()=>download(choices.dump(),'enot-selection-','.json','application/json');
  $('paperOriginal').onclick=()=>{
    if(unreadable&&raw!==null)download(raw,'enot-paper-original-','.txt','text/plain;charset=utf-8');
+ };
+ $('paperPortable').onclick=()=>{
+   if(unreadable&&!state.log.length)return;
+   const scope=unreadable?'session':conflict?'conflict':retry?'unsaved':'journal';
+   const copy=portablePaper(state,scope,uncertain||flagError);
+   download(JSON.stringify(copy),'enot-paper-no-training-','.json','application/json');
  };
  $('paperFile').onclick=()=>{
    if(!unreadable||state.log.length)download(JSON.stringify(state),unreadable?'enot-paper-session-':uncertain?'enot-paper-incomplete-':'enot-paper-','.json','application/json');
