@@ -400,26 +400,20 @@ def _account(role,sessions,*,denied=frozenset(),blocked_exits=frozenset()):
         ledger = partial_results._compare(sessions,known,INITIAL,FEE,blocked_exits=blocked_exits)
         partial = None
         if ledger and any(set(run["open_keys"])-blocked_exits for run in ledger["runs"]):
-            if len(sessions) > 1:
-                # Never turn a withheld exit into a priced sale when computing
-                # the prefix for a different, missing price. Stop before the
-                # first possible missing credit, including same-ms decisions.
-                eligible = known - blocked_exits
-                missing = [result["future"]["through_ms"]
-                           for p, result, _ in sessions
-                           for symbol, price in result["future"]["prices"].items()
-                           if price is None and (p["source"][1]["id"], symbol) in eligible]
-                require(missing, "Unexpected open sale without a missing quote")
-                cutoff = min(missing)
-                prefix = partial_results._compare(sessions, known, INITIAL, FEE,
-                                                  before=cutoff, blocked_exits=blocked_exits)
-                partial = partial_results._summarize(partial_results._runs(prefix), cutoff, "missing_exit")
-                ledger = None
-            else:
-                # Single-snapshot summaries assume no mixed open position.
-                require(all(not (set(run["open_keys"]) & blocked_exits) for run in ledger["runs"]),
-                        "Missing unrelated exit price")
-                ledger, partial = partial_results.calculate(sessions, known, [], INITIAL, FEE)
+            # Never turn a withheld exit into a priced sale when computing
+            # the prefix for a different, missing price. Stop before the
+            # first possible missing credit, including same-ms decisions.
+            eligible = known - blocked_exits
+            missing = [result["future"]["through_ms"]
+                       for p, result, _ in sessions
+                       for symbol, price in result["future"]["prices"].items()
+                       if price is None and (p["source"][1]["id"], symbol) in eligible]
+            require(missing, "Unexpected open sale without a missing quote")
+            cutoff = min(missing)
+            prefix = partial_results._compare(sessions, known, INITIAL, FEE,
+                                              before=cutoff, blocked_exits=blocked_exits)
+            partial = partial_results._summarize(partial_results._runs(prefix), cutoff, "missing_exit")
+            ledger = None
             require(partial and partial["reason"]=="missing_exit","Expected missing sale")
     else:
         ledger, partial = partial_results.calculate(sessions, known, gaps, INITIAL, FEE)
