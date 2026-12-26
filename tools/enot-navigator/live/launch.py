@@ -14,6 +14,8 @@ import webbrowser
 from live.sync import Monitor, read_json, write_json
 
 PAGE = Path(__file__).with_name("page.html").read_text(encoding="utf-8")
+APP_VERSION = "v2"
+PING = ("EnotLive" + APP_VERSION.upper()).encode("ascii")
 
 class ViewHandler(BaseHTTPRequestHandler):
     def log_message(self,*args):
@@ -34,7 +36,7 @@ class ViewHandler(BaseHTTPRequestHandler):
         if mode not in ("","ping") and self.headers.get("X-Enot-View")!="1": return self.send_error(403)
         s.seen=time.monotonic()
         nonce=secrets.token_hex(16)
-        if mode=="ping": body=b"EnotLiveV1"
+        if mode=="ping": body=PING
         elif mode=="": body=PAGE.replace("%%NONCE%%",nonce).encode()
         else:
             try:
@@ -80,20 +82,24 @@ def resume(active):
     try:
         conn.request("GET",key+"ping")
         response=conn.getresponse()
-        if response.status!=200 or response.read(32)!=b"EnotLiveV1": return False
+        if response.status!=200 or response.read(32)!=PING: return False
     except (OSError,http.client.HTTPException): return False
     finally: conn.close()
     launch_url("http://127.0.0.1:"+str(port)+key)
     return True
 
 def run():
-    folder=Path(os.getenv("LOCALAPPDATA") or Path.home()/".cache")/"EnotNavigator"
+    root=Path(os.getenv("LOCALAPPDATA") or Path.home()/".cache")/"EnotNavigator"
+    # An older tab can keep polling. Give this release its own session and Git cache.
+    folder=root/APP_VERSION
     folder.mkdir(parents=True,exist_ok=True,mode=0o700)
     os.chdir(folder)
     if os.name=="nt": os.environ["NoDefaultCurrentDirectoryInExePath"]="1"
-    active=folder/"session-v1.json"
+    active=folder/"session.json"
     if resume(active): return
     with LocalPage(folder) as s:
+        if s.monitor.data is None:
+            s.monitor.data=Monitor(root).data  # Read only the validated v1 snapshot.
         write_json(active,dict(port=s.server_port,key=s.key))
         try:
             launch_url("http://"+s.host+s.key)
