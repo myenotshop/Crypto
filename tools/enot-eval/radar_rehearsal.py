@@ -237,17 +237,21 @@ def release_next(plan, expected, scans, receipt, outcomes, loader):
 
 
 def compare(plan, expected, scans, receipt, outcomes):
+    return _compare(plan,expected,scans,receipt,outcomes,frozenset())
+
+
+def _compare(plan, expected, scans, receipt, outcomes, denied):
     rows, group, refs = _restore(plan, expected, scans, receipt)
     outcomes = list(outcomes)
     if not refs:
         require(not outcomes, "Unexpected outcomes")
         return dict(status="empty", coverage=rows, counts=_counts(rows), shared=None, separate=None)
-    report = audit.compare(group, audit.pin(group), refs, receipt[1], outcomes)
+    report = audit.compare(group, audit.pin(group), refs, receipt[1], outcomes, denied=denied)
     report["coverage"] = rows
     report["counts"] = _counts(rows)
     if report["status"] in ("complete", "partial_ideas"):
         # Bind the ledger by the same path index; never reconstruct it by P&L.
-        accounts = linked.evaluate(refs, receipt[1][1], outcomes)
+        accounts = linked.evaluate(refs, receipt[1][1], outcomes, denied=denied)
         for mode in ("shared", "separate"):
             for witness in report[mode]:
                 for role, idx, value in zip(report["roles"], witness["indices"],
@@ -258,7 +262,10 @@ def compare(plan, expected, scans, receipt, outcomes):
                                  ledger=run["ledger"] if run else [])
                     requested = report["counts"]["roles"][role]["requested"]
                     skips = sum(event["action"] == "skip" for event in value["ledger"])
-                    require(requested == skips + value["trades"], "Unbalanced attempts")
+                    refused = [dict(key=list(d["key"]), card=d["card"], action="denied", fee=0)
+                               for d in accounts[role]["decisions"] if d.get("denied")]
+                    value.update(entry_denials=refused, denied_count=len(refused))
+                    require(requested == skips + value["trades"] + len(refused), "Unbalanced attempts")
                     if value["idea_status"] == "overlap":
                         require(value["ideas"] is None and value["net_per_idea"] is None
                                 and value["overlaps"], "Ambiguous idea silently counted")
