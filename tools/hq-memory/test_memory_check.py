@@ -1,5 +1,6 @@
 """Run from the root of a Crypto snapshot: python3 path/to/test_memory_check.py"""
 import unittest
+import re
 from pathlib import Path
 from memory_check import inspect, read
 
@@ -7,6 +8,9 @@ class MemoryChecks(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.base = read(Path("."))
+        # Keep the historical mutations reproducible on newer course snapshots.
+        cls.base["rev"] = "### R22 · a\n### R23 · b\n"
+        cls.base["reg"] = re.sub(r"^\*\*R\d+\b", "**R23", cls.base["reg"], count=1, flags=re.M)
         cls.base["tasks"] = "Лаборатория при сверке — R23\n"+cls.base["tasks"]
         cls.base["plan"] = cls.base["plan"].replace("Далее лекции 8, 9, 10.1, 10.2","Архив")
 
@@ -26,6 +30,16 @@ class MemoryChecks(unittest.TestCase):
 
     def test_registry_drift(self):
         self.assertTrue(self.changed("reg","**R23","**R22")["check"])
+
+    def test_newer_h2_and_h3(self):
+        for h in ("##", "###"):
+            d = dict(self.base, rev="### R25 · 1\n## R26 · 2\n"+h+" R38 · 3\n#### R42 · sub\n",
+                     reg=self.base["reg"].replace("**R23","**R38",1),
+                     tasks=self.base["tasks"].replace("при сверке — R23","при сверке — R38",1))
+            r = inspect(d)
+            self.assertEqual((r["stage"], r["check"]), (38, []))
+            self.assertTrue(inspect(dict(d, rev=d["rev"]+"## R37 · back\n"))["check"])
+            self.assertTrue(inspect(dict(d, rev=d["rev"]+"## R39 · more\n"))["check"])
 
     def test_wrong_chat(self):
         self.assertTrue(self.changed("tasks","[SCR-005]","[SCR-004]")["check"])

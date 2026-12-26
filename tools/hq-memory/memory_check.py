@@ -26,7 +26,7 @@ def inspect(d):
     issues, review = [], []
     for key in FILES:
         require(d.get(key, "").strip(), "Нет документа "+key)
-    stages = re.findall(r"^### R(\d+)\b", d["rev"], re.M)
+    stages = re.findall(r"^#{2,3}[ \t]+R(\d+)\b", d["rev"], re.M)
     registry = re.search(r"^\*\*R(\d+)\b", d["reg"], re.M)
     require(stages and registry, "Не найден этап ревизии или реестра")
     stage = int(stages[-1])
