@@ -1,6 +1,6 @@
 """HQ-AUDIT-METHOD-26. External coverage check for nonempty synthetic snapshots.
 
-Only tests whether the submitted group matches a previously pinned schedule.
+Checks the pinned schedule and bounds before releasing outcomes.
 The caller must keep the pin and the later receipt outside the run directory.
 This cannot attest how the schedule was derived or when it was pinned.
 """
@@ -116,14 +116,13 @@ def _verify(plan, expected, refs, receipt):
     coverage = _admit(plan, expected, refs)
     registered, frozen, grouping = receipt
     require(registered == expected, "Wrong schedule receipt")
-    require(trial.digest((refs[0][0]/"efficiency.json").read_bytes()) == grouping,
-            "Grouping changed")
-    return coverage, frozen, grouping
+    _, warnings = efficiency.verify(refs, frozen, grouping)
+    return coverage, frozen, grouping, warnings
 
 
 def release_next(plan, expected, refs, receipt, outcomes, loader):
     refs = list(refs)
-    _, frozen, _ = _verify(plan, expected, refs, receipt)
+    _, frozen, _, _ = _verify(plan, expected, refs, receipt)
     return linked.release_next(refs, frozen, list(outcomes), loader)
 
 
@@ -135,9 +134,10 @@ def compare(plan, expected, refs, receipt, outcomes):
     only after retaining the full receipt outside the run directory.
     """
     refs, outcomes = list(refs), list(outcomes)
-    coverage, frozen, grouping = _verify(plan, expected, refs, receipt)
+    coverage, frozen, grouping, warnings = _verify(plan, expected, refs, receipt)
     joint = linked.compare_three(refs, frozen, outcomes)
     result = dict(status=joint["status"], roles=joint["roles"], coverage=coverage,
+                  idea_policy=efficiency.POLICY, overlap_warnings=warnings,
                   shared=None, separate=None)
     if joint["status"] != "complete":
         return result
@@ -160,7 +160,11 @@ def compare(plan, expected, refs, receipt, outcomes):
                             and (m["net"], m["fees"]) == (run["net"], run["fees"]),
                             "Divergent account replays")
                 values.append({k: m[k] for k in ("net", "fees", "trades", "ideas",
-                                                  "net_per_trade", "net_per_idea")})
-            rows.append(dict(indices=ids, accounts=tuple(values)))
+                                                  "net_per_trade", "net_per_idea",
+                                                  "idea_status", "overlaps")})
+            usable = all(m["idea_status"] == "ok" for m in values)
+            if not usable:
+                result["status"] = "partial_ideas"
+            rows.append(dict(indices=ids, accounts=tuple(values), idea_counts_valid=usable))
         result[mode] = rows
     return result
