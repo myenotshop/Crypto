@@ -2,6 +2,7 @@
 
 One unit, integer minor units, fixed fee on each side. Entry at D is simulated
 only for an explicit long idea with quote == trigger == observed price.
+Cash becomes available on receipt of each synthetic exit price.
 Separate accounts for separate actors. No inferred stop/target path.
 """
 from pathlib import Path
@@ -76,9 +77,7 @@ def _restore(refs, frozen, receipts):
     sessions = []
     for (folder, pin, plan), receipt in zip(inputs, receipts):
         require(isinstance(receipt, dict), "Need external outcome receipt")
-        result = trial._release(folder, pin, None, frozen, receipt)
-        require(result["future"]["through_ms"] == plan["input"]["decision_ms"] + HORIZON,
-                "Wrong horizon")
+        result = trial._release(folder, pin, None, frozen, receipt, horizon_ms=HORIZON)
         log = trial.j.load(folder/"brain.jsonl", result["head"])
         sessions.append((plan, result, log))
     return inputs, sessions
@@ -88,10 +87,8 @@ def release_next(refs, frozen, receipts, loader):
     """Persist the returned receipt externally before asking for another outcome."""
     inputs, _ = _restore(refs, frozen, receipts)
     require(len(receipts) < len(inputs), "Group already complete")
-    folder, pin, plan = inputs[len(receipts)]
-    result = trial._release(folder, pin, loader, frozen, None)
-    require(result["future"]["through_ms"] == plan["input"]["decision_ms"] + HORIZON,
-            "Wrong horizon")
+    folder, pin, _ = inputs[len(receipts)]
+    result = trial._release(folder, pin, loader, frozen, None, horizon_ms=HORIZON)
     return result["receipt"]
 
 
