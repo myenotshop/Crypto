@@ -181,6 +181,7 @@ def replay(initial, batches, exits, *, release_first):
     return account.result()
 
 
+MAX_TIES = 8
 MAX_PATHS = 4096
 
 
@@ -195,8 +196,8 @@ def compare(initial, batches, exits):
     for t, rows, exits_at_t in _timeline(batches, exits):
         if rows and exits_at_t:
             ties.append(t)
-            if len(ties) > 8:
-                raise ValueError("More than 8 potential ties: supply finer execution times")
+            if len(ties) > MAX_TIES:
+                raise ValueError(f"More than {MAX_TIES} potential ties: supply finer execution times")
         following = []
         for account in frontier:
             sales = [x for x in exits_at_t if x.key in account.held]
