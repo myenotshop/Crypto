@@ -5,6 +5,7 @@ The public entry point is case_screen.view, which checks the receipt chain.
 """
 from itertools import combinations
 import linked
+import equity_grid
 from costs import require
 
 ROLES = ("local","A","B")
@@ -76,7 +77,23 @@ def _differences(values):
     return result
 
 
-def summarize(report, sessions):
+def _value_role(grid, value, read, due):
+    """One verified decision, at most one unit and no dependent later orders."""
+    rows = value["ledger"]
+    cash = rows[-1]["after"] if rows else linked.INITIAL
+    curve = equity_grid._curve(grid,dict(ledger=rows,cash=cash),read,due)
+    for node in curve["nodes"]:
+        for gap in node["missing"]:
+            if gap["reason"]=="exit_withheld":
+                require(gap["key"]==value["key"] and value["state"] in ("withheld","missing_exit"),
+                        "Missing price without a pending unit")
+                # The general grid only knows that there was no posting.
+                if value["state"]=="missing_exit":
+                    gap["reason"] = "missing_exit"
+    return curve
+
+
+def summarize(report, sessions, grid):
     (plan,_,_), = sessions
     sid = plan["source"][1]["id"]
     row, = report["coverage"]
@@ -92,6 +109,9 @@ def summarize(report, sessions):
     held = denied(report["planned_exits"])
     values = {role:_single(linked._account(role,sessions,denied=refused,blocked_exits=held))
               for role in ROLES}
+    read,due = equity_grid._reader(sessions)
+    for value in values.values():
+        value["valuation"] = _value_role(grid,value,read,due)
     if report["shared"] is not None:
         witness, = report["shared"]
         require(report["shared"]==report["separate"],"Ambiguous posting order")
@@ -99,4 +119,5 @@ def summarize(report, sessions):
             value = values[role]
             require(value["ledger"]==account["ledger"] and value["net"]==account["net"]
                     and value["fees"]==account["fees"],"Divergent ledger")
+            require(value["valuation"]==account["valuation"],"Divergent valuation")
     return dict(leader=leader,values=values,pairs=_differences(values))
