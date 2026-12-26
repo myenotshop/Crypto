@@ -51,7 +51,7 @@ for(const t of streams){
 assert.equal(marks.length,2);click("confirmSound");click("confirmScreen");
 assert.deepEqual(gaps(page()).sound,[[3,5]]);assert.deepEqual(gaps(page()).screen,[[3,5]]);
 assert.match(el("coverage").textContent,/3–3.125, 4.625–5/);
-const old=JSON.parse(snapshot());delete old.log;delete old.format;
+const old=JSON.parse(snapshot());delete old.log;delete old.format;delete old.scale;delete old.notes;delete old.crc32;
 console.log(JSON.stringify(old));
 """)
         self.run_page("""
@@ -93,7 +93,9 @@ click("toSound");assert.equal(target,3);assert.throws(()=>restore(saved));
         self.run_page('assert.throws(()=>restore(saved));', saved=raw, side="B")
         self.run_page('assert.throws(()=>restore(saved));', saved=raw, shift=250)
         self.run_page("""
-el("who").value="Светочка";el("who").onchange();assert.throws(()=>restore(saved),/участница/);
+el("who").value="Светочка";el("who").onchange();assert.equal(person,"Людочка");assert.ok(el("who").disabled);
+const {crc32,...data}=JSON.parse(saved);data.log.person="Светочка";
+assert.throws(()=>restore(seal(data)),/участница/);
 """, saved=raw)
 
     def test_edges(self):

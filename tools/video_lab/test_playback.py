@@ -32,15 +32,21 @@ class Playback(unittest.TestCase):
                             self.assertEqual(len(json.loads(data)["frames"]), 240)
                             js = DOM + "document.getElementById('data').textContent=" + json.dumps(data) + ";\n"
                             js += page.split("<script>")[1].split("</script>")[0] + CHECKS
-                            subprocess.run(["node", "-"], input=js.encode(), timeout=10, check=True)
+                            # Origin is established once per loaded page. Later frame
+                            # callbacks track playback, not a second first frame.
+                            for origin in sorted({0, json.loads(data)["speech"]["media"]["start_s"]}):
+                                with self.subTest(origin=origin):
+                                    case = "const origin=" + json.dumps(origin) + ";\n" + js
+                                    subprocess.run(["node", "-"], input=case.encode(), timeout=10, check=True)
 
 
 CHECKS = """
-for(const origin of new Set([0, m.start_s])){
+{
  v.frame(0,{presentedFrames:1,mediaTime:f[0][0]-origin});
  v.duration=f.at(-1)[5]-origin;
  v.seekable={length:1,start:()=>m.start_s-origin,end:()=>v.duration};
  v.onloadedmetadata();
+ assert.ok(Math.abs(playerOrigin()-origin)<.0005 && playerOrigin()!==null);
  el("cues").children[0].onclick();
  assert.ok(Math.abs(v.currentTime+origin-target)<0.04, 'wrong second');
  el("clip").onclick();
