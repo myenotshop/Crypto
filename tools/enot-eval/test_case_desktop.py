@@ -202,3 +202,149 @@ class Desktop(TestCase):
         cards = desktop.content(*self.store.read(self.name)[2:])[0]
         for card,price in zip(cards[:2],(60,70),strict=True):
             self.assertEqual(card[3][1:4],[f"Вход {price}",f"Отмена {price-20}",f"Цель {price+20}"])
+
+
+    def test_double_loss_does_not_reopen_future(self):
+        other = self.store.new()
+        self.store.reveal(self.name)
+        shutil.rmtree(self.folder / "outcome")
+        (self.seals / "outcome").unlink()
+        fresh = desktop.Episodes(self.home)
+        self.assertIn(self.name, fresh.names())
+        with patch.object(desktop.case,"reveal") as future:
+            for op in (fresh.read, fresh.reveal):
+                with self.assertRaises(ValueError):
+                    op(self.name)
+            future.assert_not_called()
+        self.assertIsNone(fresh.read(other)[1])
+        fresh.reveal(other)
+        self.assertTrue(fresh.read(other)[1])
+        shutil.rmtree(self.folder)
+        shutil.rmtree(self.seals)
+        self.assertIn(self.name, fresh.names())
+
+    def test_claim_before_any_outcome_file(self):
+        original = Path.mkdir
+        def interrupt(path,*args,**kwargs):
+            if path == self.folder / "outcome":
+                raise OSError("stop before copy")
+            return original(path,*args,**kwargs)
+        with patch.object(Path,"mkdir",interrupt), patch.object(desktop.case,"reveal") as future:
+            with self.assertRaises(OSError):
+                self.store.reveal(self.name)
+            future.assert_not_called()
+        self.assertFalse((self.folder / "outcome").exists())
+        for action in (self.store.read, self.store.reveal):
+            with self.assertRaises(ValueError):
+                action(self.name)
+
+    def test_incomplete_or_damaged_confirmation(self):
+        publish = desktop.persist
+        def interrupt(path,raw):
+            if path.name == "complete":
+                raise OSError("stop before confirmation")
+            publish(path,raw)
+        with patch.object(desktop,"persist",interrupt):
+            with self.assertRaises(OSError):
+                self.store.reveal(self.name)
+        claim = self.store.disclosures / self.name
+        raw = (self.seals / "outcome").read_bytes()
+        for value in (None,b"",raw+b"x",(self.seals / "plan").read_bytes()):
+            if value is not None:
+                (claim/"complete").write_bytes(value)
+            with self.assertRaises(ValueError):
+                self.store.read(self.name)
+            with self.assertRaises(ValueError):
+                self.store.reveal(self.name)
+        (claim/"complete").write_bytes(raw)
+        self.assertTrue(self.store.read(self.name)[1])
+        shutil.rmtree(claim)
+        with self.assertRaises(ValueError):
+            self.store.read(self.name)
+
+    def test_other_name_cannot_inherit_an_intact_copy(self):
+        self.store.reveal(self.name)
+        new = self.name[:-1]+("0" if self.name[-1]!="0" else "1")
+        for parent in (self.store.sessions,self.store.receipts,self.store.disclosures):
+            shutil.copytree(parent/self.name,parent/new)
+        with self.assertRaises(ValueError):
+            self.store.read(new)
+        self.assertTrue(self.store.read(self.name)[1])
+
+    def test_original_receipts_read_only_and_upgrade_on_reveal(self):
+        import json
+        def original(path):
+            fields = json.loads(path.read_bytes())
+            path.write_bytes(desktop.as_bytes(fields[:3]))
+        original(self.seals/"plan")
+        first = (self.seals/"plan").read_bytes()
+        self.assertIsNone(self.store.read(self.name)[1])
+        self.store.reveal(self.name)
+        verified = self.store.read(self.name)
+        self.assertEqual(first,(self.seals/"plan").read_bytes())
+        original(self.seals/"outcome")
+        with self.assertRaises(ValueError):
+            self.store.read(self.name)
+        shutil.rmtree(self.store.disclosures)
+        before = desktop.inventory(self.home)
+        self.assertEqual(verified,desktop.Episodes(self.home).read(self.name))
+        self.assertEqual(before,desktop.inventory(self.home))
+        with self.assertRaises(ValueError):
+            self.store.reveal(self.name)
+
+
+class Navigation(TestCase):
+    def test_page_arrows_and_edges_do_not_consume_picker_events(self):
+        root, canvas, picker = Mock(), Mock(), Mock()
+        root.tk.call.return_value = "x11"
+        desktop.bind_navigation(root,canvas,picker)
+        keys = {call.args[0]:call.args[1] for call in root.bind.call_args_list}
+        self.assertEqual(set(keys),{"<Home>","<End>","<Up>","<Down>","<Prior>","<Next>",
+                                    "<MouseWheel>","<Button-4>","<Button-5>"})
+        for handler in keys.values():
+            self.assertIsNone(handler(Mock(widget=picker,delta=-120)))
+        self.assertFalse(canvas.mock_calls)
+        event = Mock(widget=Mock(), delta=-120)
+        for key,n,step in (("Next",1,"pages"),("Prior",-1,"pages"),("Down",1,"units"),
+                           ("Up",-1,"units"),("Button-4",-1,"units"),("Button-5",1,"units"),
+                           ("MouseWheel",1,"units")):
+            self.assertEqual(keys["<"+key+">"](event),"break")
+            canvas.yview_scroll.assert_called_once_with(n,step)
+            canvas.reset_mock()
+        for key,x in (("Home",0),("End",1)):
+            self.assertEqual(keys["<"+key+">"](event),"break")
+            canvas.yview_moveto.assert_called_once_with(x)
+            canvas.reset_mock()
+
+    def test_windows_no_x11_button_binding(self):
+        root = Mock()
+        root.tk.call.return_value = "win32"
+        desktop.bind_navigation(root,Mock(),Mock())
+        self.assertFalse(any("Button-" in call.args[0] for call in root.bind.call_args_list))
+
+    def test_glyph_box_fits_at_both_edges(self):
+        for width in (180,204,205,320):
+            for line in range(12,39):
+                for text in (14,24,32,40):
+                    xs,center,h = desktop.chart_geometry(width,line,text,4)
+                    self.assertGreaterEqual(xs[0]-text/2,4)
+                    self.assertLessEqual(xs[-1]+text/2,width-4)
+                    self.assertGreaterEqual(center-line/2,35)
+                    self.assertLessEqual(center+line/2,h-3)
+                    self.assertGreater(min(b-a for a,b in zip(xs,xs[1:])),text)
+
+    def test_keyboard_hooks_installed_during_initial_layout(self):
+        import tkinter as tk
+        from tkinter import ttk
+        from unittest.mock import MagicMock
+        with TemporaryDirectory() as folder, patch.multiple(tk,**{
+                k:MagicMock() for k in ("Canvas","Button","Label","Frame")}), patch.multiple(
+                ttk,Combobox=MagicMock(),Scrollbar=MagicMock()):
+            root = MagicMock()
+            w = desktop.Window(root, desktop.Episodes(Path(folder)/"empty"))
+            keys = {call.args[0]:call.args[1] for call in root.bind.call_args_list}
+            self.assertEqual(keys["<End>"](Mock(widget=w.new_button)), "break")
+            w.canvas.yview_moveto.assert_called_once_with(1)
+            events = {c.args[0] for c in w.picker.bind.call_args_list}
+            self.assertTrue({"<FocusIn>","<FocusOut>","<<ComboboxSelected>>"} <= events)
+            self.assertIn("<Return>", {c.args[0] for c in w.open_button.bind.call_args_list})
