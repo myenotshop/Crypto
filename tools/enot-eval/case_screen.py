@@ -167,10 +167,52 @@ def reveal(root,digest,name):
     return trial.digest(raw)
 
 
+def _proof_times(evidence, selected):
+    """Called only after _restore verified the registered roster and minute."""
+    require(set(selected)==set(PLAN.initial),"Missing instrument clock")
+    turnover = max(item["available_ms"] for item in selected.values())
+    require(T<=turnover<=M.at_ms,"Turnover outside snapshot")
+    raw = Path(evidence.path).read_bytes()
+    require(trial.digest(raw)==evidence.head,"Listing journal changed")
+    messages = json.loads(raw)
+    # A covering mark can arrive before the events it certifies.
+    # Track the contiguous prefix, ignoring repeated sequence numbers.
+    received = set()
+    through = 0
+    need = None
+    for event in messages:
+        got = event["got_ms"]
+        if got>M.deadline_ms:
+            break
+        if event["kind"]=="mark":
+            if event["through_ms"]>=M.at_ms:
+                need = event["last"] if need is None else min(need,event["last"])
+        else:
+            received.add(event["seq"])
+            while through+1 in received:
+                through += 1
+        if need is not None and through>=need:
+            return turnover,got
+    raise ValueError("No complete listing proof")
+
+
+def _timing(before):
+    turnover,roster = before["proof_times"]
+    first = f"Оборот всех трёх подтверждён за {D-turnover} мс до решения."
+    if roster>D:
+        when = f"через {roster-D} мс после решения"
+    elif roster<D:
+        when = f"за {D-roster} мс до решения"
+    else:
+        when = "в момент решения"
+    return first+" Полнота списка подтверждена "+when+"."
+
+
 def view(root,digest,disclosure=None):
     args,row,snap,msgs = _restore(root,digest)
     minutes = chart.series(M.rule,M.at_ms,row["selection"]["selected"],msgs)
-    before = dict(row=row,snapshot=snap,minutes=minutes)
+    before = dict(row=row,snapshot=snap,minutes=minutes,
+                  proof_times=_proof_times(args[2],row["selection"]["selected"]))
     if disclosure is None:
         return before,None
     raw = (root/"released").read_bytes()
@@ -342,7 +384,7 @@ def _html(before,report,digest,disclosure):
 <p>Оборот от {M.rule.reject_below} за минуту. Енот проверяет оба входа по убыванию открытого интереса (OI).
 Простое правило берёт лидера оборота. Третий вариант пропускает оба входа.</p>
 <small>Цена и секунды от начала M1, совпадения по номеру · своя шкала у каждого графика · конец M1 за 1500 мс до решения.
-Оборот подтверждён за {D-row["selection"]["selected"][A]["available_ms"]} мс до решения.</small></section>
+<br>{_timing(before)}</small></section>
 <div class="grid">{"".join(cards)}</div>
 <section><h2>Один счёт на вариант · старт {linked.INITIAL}</h2>
 <p>Покупка одной единицы. Комиссия {linked.FEE} за сторону. Если купить A, останется {linked.INITIAL-cost[A]}, на B нужно {cost[B]}.
@@ -365,7 +407,7 @@ def _svg(before,report,digest,disclosure):
     inputs = {c["symbol"]:c["inputs"] for c in before["snapshot"]["candidates"]}
     navy,muted,teal = "#152f49","#466077","#007566"
     extra = max(chart.height(v) for v in before["minutes"].values())-92
-    total = 744+extra+(60 if report else 0)
+    total = 773+extra+(60 if report else 0)
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="{total}" viewBox="0 0 1080 {total}">',
            f'<rect width="1080" height="{total}" fill="#eff4f8"/>']
 
@@ -385,6 +427,8 @@ def _svg(before,report,digest,disclosure):
     if disclosure:
         label(745,90,"Исход     "+disclosure[:12],14,"white")
     label(28,130,f"Оборот от {M.rule.reject_below} за минуту. Цена и секунды от начала M1. При равном времени — по номеру.",17)
+    label(28,156,_timing(before),15,navy,True)
+    out.append('<g transform="translate(0 29)">')
     for i,s in enumerate(PLAN.initial):
         x = 22+i*350
         rect(x,148,336,210+extra)
@@ -427,7 +471,7 @@ def _svg(before,report,digest,disclosure):
     label(28,654,"Статическая копия. Открытие файла не проверяет журнал. Сверьте квитанции через read --check.",15,navy,True)
     label(28,681,"Срез   "+digest,14,muted)
     label(28,705,"Исход   "+disclosure if disclosure else "Исход не раскрыт",14,muted)
-    return "".join(out)+"</g></g></svg>\n"
+    return "".join(out)+"</g></g></g></svg>\n"
 
 
 def export(root,digest,disclosure=None,check=None):
