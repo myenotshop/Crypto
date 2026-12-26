@@ -335,7 +335,7 @@ class Desktop(TestCase):
     def test_incomplete_plan_stays_blocked_and_visible(self):
         w = self.controller()
         w.open()
-        with patch.object(desktop, "_publish_plan", side_effect=OSError("disk full")):
+        with patch.object(desktop, "_publish_receipt", side_effect=OSError("disk full")):
             w.new()
         name, = set(self.store.names()) - {self.name}
         before = desktop.inventory(self.home)
@@ -359,13 +359,13 @@ class Desktop(TestCase):
     def test_short_staging_write_and_no_overwrite(self):
         raw = (self.seals/"plan").read_bytes()
         with self.assertRaises(FileExistsError):
-            desktop._publish_plan(self.seals, b"replacement")
+            desktop._publish_receipt(self.seals / "plan", b"replacement")
         self.assertEqual((self.seals/"plan").read_bytes(), raw)
         def short(path, data):
             path.write_bytes(data[:40])
         with patch.object(desktop,"persist",short):
-            with self.assertRaisesRegex(ValueError,"Incomplete plan receipt"):
-                desktop._publish_plan(self.seals,raw)
+            with self.assertRaisesRegex(ValueError,"Incomplete receipt"):
+                desktop._publish_receipt(self.seals / "plan",raw)
         self.assertEqual((self.seals/"plan").read_bytes(),raw)
 
     def test_old_extra_folder_not_silently_removed(self):
@@ -566,13 +566,79 @@ class Desktop(TestCase):
             with self.assertRaises(ValueError):
                 action(self.name)
 
+    def test_complete_visible_before_cleanup_and_lost_response(self):
+        w = self.controller()
+        w.picker.set(self.name)
+        w.open()
+        link = desktop.os.link
+        claim = self.store.disclosures / self.name
+        seen = []
+        def publish(source, target):
+            link(source, target)
+            if target == claim / "complete":
+                self.assertEqual(Path(source).parent.parent, self.store.disclosures)
+                self.assertEqual(set(claim.iterdir()), {target})
+                self.assertEqual(target.read_bytes(), (self.seals / "outcome").read_bytes())
+                result = desktop.Episodes(self.home).read(self.name)[1]
+                self.assertTrue(result)
+                seen.append(result)
+                raise OSError("lost response")
+        with patch.object(desktop.os, "link", publish):
+            w.reveal()
+        self.assertEqual(len(seen), 1)
+        self.assertIsNone(w.active)
+        w.show_button.configure.assert_called_with(state="disabled")
+        with patch.object(desktop.case, "_world") as future:
+            w.open()
+            self.assertEqual(w.active, self.name)
+            self.assertEqual(w.draw.call_args.args[1], seen[0])
+            w.show_button.configure.assert_called_with(state="disabled")
+            with self.assertRaises(ValueError):
+                self.store.reveal(self.name)
+            future.assert_not_called()
+
+    def test_existing_seals_are_not_replaced_or_repaired(self):
+        self.store.reveal(self.name)
+        claim = self.store.disclosures / self.name
+        for path in (self.seals / "outcome", claim / "complete"):
+            original = path.read_bytes()
+            with self.assertRaises(FileExistsError):
+                desktop._publish_receipt(path, b"wrong")
+            self.assertEqual(original, path.read_bytes())
+            extra = path.parent / "tmp-old"
+            extra.mkdir()
+            with self.assertRaises(ValueError):
+                self.store.read(self.name)
+            self.assertTrue(extra.is_dir())
+            extra.rmdir()
+        self.assertTrue(self.store.read(self.name)[1])
+
+    def test_short_outcome_or_final_seal_blocks_replay(self):
+        for step in ("outcome", "complete"):
+            name = self.store.new()
+            target = (self.store.receipts if step == "outcome" else self.store.disclosures) / name / step
+            original = desktop.persist
+            def short(path, data):
+                if path.name == "receipt" and path.parent.parent == target.parent.parent:
+                    data = data[:40]
+                original(path, data)
+            with patch.object(desktop, "persist", short):
+                with self.assertRaisesRegex(ValueError, "Incomplete receipt"):
+                    self.store.reveal(name)
+            self.assertFalse(target.exists())
+            with patch.object(desktop.case, "_world") as future:
+                for op in (self.store.read, self.store.reveal):
+                    with self.assertRaises(ValueError):
+                        op(name)
+                future.assert_not_called()
+
     def test_incomplete_or_damaged_confirmation(self):
-        publish = desktop.persist
+        publish = desktop._publish_receipt
         def interrupt(path,raw):
             if path.name == "complete":
                 raise OSError("stop before confirmation")
             publish(path,raw)
-        with patch.object(desktop,"persist",interrupt):
+        with patch.object(desktop,"_publish_receipt",interrupt):
             with self.assertRaises(OSError):
                 self.store.reveal(self.name)
         claim = self.store.disclosures / self.name
