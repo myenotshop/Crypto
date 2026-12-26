@@ -71,11 +71,14 @@ class Evidence(TestCase):
         for tail in ([low,low],[low,high],[high,low]):
             self.assertEqual(self.probe(tail)[X],"invalid_evidence")
 
-    def empty(self, val, *, proof=True):
+    def empty(self, val, *, proof=True, missing=False, future=False):
         snap = dict(self.snap,candidates=[],rejected=dict.fromkeys(U,ev.LABEL))
         file = self.root/"raw"
         if proof:
-            raw = ev.encode(RULE,W.snapshot,T,[ob(s,s,val if s==X else 80) for s in U],self.used)
+            rows = [ob(s,s,80) for s in (A,B,C)]
+            if not missing:
+                rows.append(ob(X,X,val,200 if future else -300))
+            raw = ev.encode(RULE,W.snapshot,T,rows,{**self.used,X:None if missing else X})
             file.write_bytes(raw)
             snap["filter_head"] = trial.digest(raw)
         path = self.root/("scan"+str(len(list(self.root.iterdir()))))
@@ -103,6 +106,19 @@ class Evidence(TestCase):
         self.assertEqual(stats["selection"]["rejected"]["refuted"],1)
         with self.assertRaisesRegex(ValueError,"filter_blocked"):
             radar.freeze(PLAN,self.pin,bad,[])
+
+    def test_four_sources_same_reason_and_different_outcomes(self):
+        heads = set()
+        for value, options, tag in [(80,{},"confirmed"),(120,{},"refuted"),
+                (80,{"missing":True},"no_data"),(80,{"future":True},"after_decision")]:
+            scans = self.empty(value,**options)
+            heads.add(scans[W.snapshot].head)
+            row, = radar.inspect(PLAN,self.pin,scans)
+            self.assertEqual(row["selection"]["classes"][X],tag)
+            if tag!="confirmed":
+                with self.assertRaisesRegex(ValueError,"filter_blocked"):
+                    radar.freeze(PLAN,self.pin,scans,[])
+        self.assertEqual(len(heads),4)
 
     def test_legacy_counts_never_prove_selection(self):
         scans = self.empty(80,proof=False)
