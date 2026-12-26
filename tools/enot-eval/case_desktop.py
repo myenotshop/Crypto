@@ -247,7 +247,7 @@ class Episodes:
         return result
 
 
-def _observed_prices(symbol, rows, entry_ms, level):
+def _observed_prices(symbol, rows, entry_ms, level, target=None):
     """Only the synthetic minute with all scheduled samples and confirmed extra trades."""
     trades = [r for r in rows if r["kind"] == "trade"]
     prefix = f"{symbol} · уровень отмены {level}"
@@ -281,6 +281,32 @@ def _observed_prices(symbol, rows, entry_ms, level):
         lines.extend([f"Цена {first['price']}", timing(first)])
     if first is not low:
         lines.extend([f"Минимум наблюдений {low['price']}", timing(low)])
+    if target is None:
+        return lines
+
+    # This fixture is long only. Equality does not imply a strict observation
+    # and must not hide a later sample beyond either level.
+    require(level < target, "Invalid observation levels")
+    below = next((t for t in samples if t["price"] < level), None)
+    above = next((t for t in samples if t["price"] > target), None)
+    touch = next((t for t in samples if t["price"] == target), None)
+    if first is not None and first["price"] == level:
+        if below is None:
+            lines.append("Среди наблюдений нет цены ниже уровня отмены")
+        else:
+            lines.extend([f"Первая цена строго ниже отмены · {below['price']}", timing(below)])
+    lines.append(f"{symbol} · цель {target}")
+    if touch is not None and (above is None or touch["seq"] < above["seq"]):
+        lines.extend(["Цена равна цели · правило равенства не задано", timing(touch)])
+    if above is None:
+        lines.append("Среди наблюдений нет цены выше цели")
+    else:
+        lines.extend([f"Первая цена выше цели · {above['price']}", timing(above)])
+    if above is not None and below is not None:
+        # The coverage check guarantees strict and consistent event/receipt order.
+        order = ("сначала выше цели, затем ниже отмены" if above["seq"] < below["seq"]
+                 else "сначала ниже отмены, затем выше цели")
+        lines.append("Порядок наблюдений · " + order)
     return lines
 
 
@@ -346,7 +372,9 @@ def _position_notes(journal, result, before, report):
                  and a["symbol"] == symbol and a["status"] == "idea")
         rows = tape.get(symbol, [])
         notes[role] = _cash_lines(account, report["credit_checks"], rows, contract)
-        notes[role].extend(_observed_prices(symbol, rows, entry["at_ms"], idea["cancel"]["level"]))
+        observed = [r for r in rows if r["received_ms"] <= contract["cut_ms"]]
+        notes[role].extend(_observed_prices(symbol, observed, entry["at_ms"],
+                                            idea["cancel"]["level"], idea["target"]["level"]))
     return notes
 
 
@@ -765,7 +793,7 @@ class Window:
                 wrapped(panel,value)
         if report.get("position_notes"):
             line("Время от входа по журналу. Между сделками цены неизвестны. "
-                 "Исполнение по уровню отмены не моделируется.",10)
+                 "Наблюдения выше цели или ниже отмены не запускают виртуальный выход.",10)
         line(case._entry_note(report),10)
         line("Разница чистых итогов по карточкам · без общего рейтинга", 11, NAVY, True)
         for comparison in _comparison_lines(report, results):
