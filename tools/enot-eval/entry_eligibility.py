@@ -6,6 +6,7 @@ Every initial listing starts enabled. No policy for forced exits.
 from itertools import product
 
 from costs import require
+from memory import as_bytes
 import partial_results
 import capital
 import paired_order
@@ -187,7 +188,56 @@ def _choices(times, requests, refused, credits, permissions, receipts, messages=
     return options
 
 
-def _rounds(plans, keys, requests, cuts, credits, linked, uncertain=None):
+def _check_allocation(rows, queue, free, at):
+    """Check every attempt, including zero debits, before prefix truncation."""
+    expected = []
+    for key, cost in queue:
+        amount = cost if cost <= free else 0
+        expected.append(dict(key=key, at_ms=at, free_before=free, free=free-amount,
+                             action="reserve" if amount else "skip", amount=amount))
+        free -= amount
+    require(as_bytes(rows) == as_bytes(expected), "Reservation decisions changed")
+
+
+def _check_postings(account, requests, credits, held, unresolved, initial, fee):
+    """Reconcile reservations against actual postings, even without a grid."""
+    reserved = {d["key"]: d for d in account["decisions"] if d["action"] == "reserve"}
+    returned = sorted((requests[k]["proof_ms"], k) for k in reserved
+                      if requests[k]["status"] == "denied")
+    releases = [dict(at_ms=t, key=k, fee=0) for t, k in returned]
+    require(as_bytes(account["released"]) == as_bytes(releases), "Reservation releases changed")
+    bought = reserved.keys() - {k for _, k in returned}
+    settled = account["settled"]
+    # A missing sale price or permission leaves the entire account unsettled.
+    pending = bought & unresolved or bought - credits.keys() - held
+    require((settled is None) == bool(pending), "Unexpected reservation settlement")
+    if settled is None:
+        return
+    cash, fees, entered, exited = initial, 0, set(), set()
+    for row in settled["ledger"]:
+        key = row["key"]
+        require(key in bought and row["before"] == cash and row["fee"] == fee,
+                "Unexpected reservation posting")
+        if row["action"] == "enter":
+            require(key not in entered and row["at_ms"] == reserved[key]["at_ms"],
+                    "Unexpected reservation entry")
+            entered.add(key)
+            cash -= reserved[key]["amount"]
+        else:
+            require(row["action"] == "exit" and key in entered - exited and key in credits
+                    and row["at_ms"] == credits[key].available_ms, "Unexpected reservation exit")
+            exited.add(key)
+            cash += credits[key].price - fee
+        fees += fee
+        require(cash >= 0 and row["after"] == cash, "Reservation balance changed")
+    require(entered == bought and exited == bought & credits.keys()
+            and settled["open_keys"] == sorted(bought & held)
+            and (settled["cash"], settled["fees"]) == (cash, fees)
+            and settled["net"] == (None if bought & held else cash-initial),
+            "Reservation ledger incomplete")
+
+
+def _rounds(plans, keys, requests, cuts, credits, linked, queues, uncertain=None):
     """Freeze each batch at its own feed and credit cut."""
     reserved, rows, excluded = {}, [], set()
     for plan,(cut,prior) in zip(plans,cuts,strict=True):
@@ -225,11 +275,13 @@ def _rounds(plans, keys, requests, cuts, credits, linked, uncertain=None):
             row["free_before"] = row["free"]+row["amount"]
             if row["action"]=="reserve":
                 reserved[row["key"]] = row["amount"]
+        queue = [(k, cost) for k, cost in queues[sid] if k in candidates and k not in denied]
+        _check_allocation(batch, queue, free, at)
         rows.extend(batch)
     return rows, set(reserved), excluded, None
 
 
-def _role_prefix(plans, keys, requests, options, credits, linked, uncertain):
+def _role_prefix(plans, keys, requests, options, credits, linked, queues, uncertain):
     """Only the identical reservation prefix across all allowed message cuts.
 
     The verified record fixes credit time: a later permission cannot
@@ -241,7 +293,7 @@ def _role_prefix(plans, keys, requests, options, credits, linked, uncertain):
     common = None
     differs = False
     for cuts in product(*options):
-        rows, _, denied, stop = _rounds(plans, keys, requests, cuts, credits, linked, uncertain)
+        rows, _, denied, stop = _rounds(plans, keys, requests, cuts, credits, linked, queues, uncertain)
         if common is None:
             common, exclusions, boundary = rows, denied, stop
             continue
@@ -281,6 +333,22 @@ def reservations(requests, sales, sessions, linked):
         require(keys<=by_key.keys(),"Missing entry request")
         intents[role] = keys
 
+    # Freeze one priority list per snapshot before any outcome-dependent cut.
+    # A role sees only its own requests. An early denial consumes no slot.
+    for k, request in by_key.items():
+        expected = sorted(role for role, keys in intents.items() if k in keys)
+        require(expected and expected == request["roles"], "Reservation roles changed")
+    queues = {}
+    for plan in plans:
+        batch = _batch(plan, by_key.keys(), linked.FEE)
+        ranked = capital.select(batch) if batch is not None else {}
+        require(all(issue is None for issue, _, _ in ranked.values()), "Missing reservation inputs")
+        keys = sorted(ranked, key=lambda k: (-ranked[k][2], k))
+        queues[plan["source"][1]["id"]] = [(k, ranked[k][1]+linked.FEE) for k in keys]
+
+    require({k for queue in queues.values() for k, _ in queue} == by_key.keys(),
+            "Reservation candidates changed")
+
     permissions = {(r["snapshot"],r["uid"]):r for r in sales}
     credits, receipts, messages, uncertain = {}, {}, {}, {}
     for plan,result,_ in sessions:
@@ -308,7 +376,7 @@ def reservations(requests, sales, sessions, linked):
     if options is None:
         return dict(status="reservation_path_limit",variants=None)
     if uncertain:
-        prefixes = {role: _role_prefix(plans, keys, by_key, options, credits, linked, uncertain)
+        prefixes = {role: _role_prefix(plans, keys, by_key, options, credits, linked, queues, uncertain)
                     for role, keys in intents.items()}
         return dict(status="possible_sale_before_or_at_decision", variants=None,
                     prefix_basis="recorded_spendable_cash", reservation_prefixes=prefixes)
@@ -318,7 +386,7 @@ def reservations(requests, sales, sessions, linked):
         accounts, excluded = {}, set()
         prior = {t:keys for t,(_,keys) in zip(times,cuts,strict=True)}
         for role,keys in intents.items():
-            rows,reserved,denied,_ = _rounds(plans,keys,by_key,cuts,credits,linked)
+            rows,reserved,denied,_ = _rounds(plans,keys,by_key,cuts,credits,linked,queues)
             excluded.update(denied)
             released = [dict(key=k,at_ms=by_key[k]["proof_ms"],fee=0)
                         for k in sorted(reserved & refused,key=lambda k:(by_key[k]["proof_ms"],k))]
@@ -335,6 +403,8 @@ def reservations(requests, sales, sessions, linked):
                 if not set(run["open_keys"])-held:
                     result = run
             accounts[role] = dict(decisions=rows,released=released,settled=result)
+            _check_postings(accounts[role], by_key, credits, held, unknown | uncertain_sales,
+                            linked.INITIAL, linked.FEE)
         variant = dict(known_denials=sorted(excluded),accounts=accounts)
         if len(times)==1:
             variant["after_tied_index"] = cuts[0][0]
