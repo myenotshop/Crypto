@@ -1075,7 +1075,7 @@ class Desktop(TestCase):
             if target == claim / "complete":
                 self.assertEqual(Path(source).parent.parent, self.store.disclosures)
                 self.assertEqual(set(claim.iterdir()), {target})
-                self.assertEqual(target.read_bytes(), (self.seals / "outcome").read_bytes())
+                self.assertEqual(target.read_bytes(), b"started\n" + (self.seals / "outcome").read_bytes())
                 result = desktop.Episodes(self.home).read(self.name)[1]
                 self.assertTrue(result)
                 seen.append(result)
@@ -1097,7 +1097,7 @@ class Desktop(TestCase):
     def test_existing_seals_are_not_replaced_or_repaired(self):
         self.store.reveal(self.name)
         claim = self.store.disclosures / self.name
-        for path in (self.seals / "outcome", claim / "complete"):
+        for path in (self.seals / "started", self.seals / "outcome", claim / "complete"):
             original = path.read_bytes()
             with self.assertRaises(FileExistsError):
                 desktop._publish_receipt(path, b"wrong")
@@ -1116,7 +1116,8 @@ class Desktop(TestCase):
             target = (self.store.receipts if step == "outcome" else self.store.disclosures) / name / step
             original = desktop.persist
             def short(path, data):
-                if path.name == "receipt" and path.parent.parent == target.parent.parent:
+                if (path.name == "receipt" and path.parent.parent == target.parent.parent
+                        and (self.store.receipts / name / "started").exists()):
                     data = data[:40]
                 original(path, data)
             with patch.object(desktop, "persist", short):
@@ -1140,14 +1141,14 @@ class Desktop(TestCase):
                 self.store.reveal(self.name)
         claim = self.store.disclosures / self.name
         raw = (self.seals / "outcome").read_bytes()
-        for value in (None,b"",raw+b"x",(self.seals / "plan").read_bytes()):
+        for value in (None,b"",raw,b"started\n"+raw+b"x",(self.seals / "plan").read_bytes()):
             if value is not None:
                 (claim/"complete").write_bytes(value)
             with self.assertRaises(ValueError):
                 self.store.read(self.name)
             with self.assertRaises(ValueError):
                 self.store.reveal(self.name)
-        (claim/"complete").write_bytes(raw)
+        (claim/"complete").write_bytes(b"started\n"+raw)
         self.assertTrue(self.store.read(self.name)[1])
         shutil.rmtree(claim)
         with self.assertRaises(ValueError):
@@ -1249,9 +1250,61 @@ class Desktop(TestCase):
         self.assertEqual(desktop.Episodes(self.home).read(self.name),expected)
         self.assertEqual(before,desktop.inventory(self.home))
 
+    def test_short_start_does_not_claim_or_call_provider(self):
+        original = desktop.persist
+        def short(path, data):
+            original(path, data[:8])
+        with patch.object(desktop, "persist", short), patch.object(desktop.case, "reveal") as future:
+            with self.assertRaisesRegex(ValueError, "Incomplete receipt"):
+                self.store.reveal(self.name)
+            future.assert_not_called()
+        self.assertFalse((self.seals / "started").exists())
+        self.assertFalse(self.store.disclosures.exists())
+        self.assertIsNone(self.store.read(self.name)[1])
+
+    def test_start_survives_lost_response_before_directory(self):
+        link = desktop.os.link
+        marker = self.seals / "started"
+        def interrupt(source, target):
+            link(source, target)
+            if target == marker:
+                raise InterruptedError
+        with patch.object(desktop.case, "reveal") as future:
+            with patch.object(desktop.os, "link", interrupt), self.assertRaises(InterruptedError):
+                self.store.reveal(self.name)
+            self.assertTrue(marker.is_file())
+            self.assertFalse(self.store.disclosures.exists())
+            fresh = desktop.Episodes(self.home)
+            for action in (fresh.read, fresh.reveal):
+                with self.assertRaises(desktop.IncompleteSave):
+                    action(self.name)
+            future.assert_not_called()
+
+    def test_current_start_bound_and_older_four_field_record_read_only(self):
+        self.store.reveal(self.name)
+        expected = self.store.read(self.name)
+        marker = self.seals / "started"
+        self.assertEqual(marker.read_bytes(), desktop.as_bytes([self.name, expected[0]]))
+        for raw in (b"", desktop.as_bytes(["other", expected[0]]),
+                    desktop.as_bytes([self.name, "0"*64]), None):
+            if raw is None:
+                marker.unlink()
+            else:
+                marker.write_bytes(raw)
+            with self.assertRaises(ValueError):
+                self.store.read(self.name)
+        seal = self.store.disclosures / self.name / "complete"
+        seal.write_bytes((self.seals / "outcome").read_bytes())
+        stamp = desktop.inventory(self.home)
+        fresh = desktop.Episodes(self.home)
+        self.assertEqual(fresh.read(self.name), expected)
+        with self.assertRaises(ValueError):
+            fresh.reveal(self.name)
+        self.assertEqual(desktop.inventory(self.home), stamp)
+
     def test_current_plan_needs_no_legacy_guard(self):
         self.store.reveal(self.name)
-        self.assertEqual({p.name for p in self.seals.iterdir()},{"plan","outcome"})
+        self.assertEqual({p.name for p in self.seals.iterdir()},{"plan","outcome","started"})
         guard = self.seals/"legacy-started"
         guard.write_bytes(desktop.as_bytes([self.name,self.store.read(self.name)[0]]))
         with self.assertRaises(ValueError):
