@@ -18,6 +18,7 @@ import entry_eligibility as entry
 import exit_eligibility as closing
 import radar_rehearsal as radar
 import trial
+import tick_horizon
 from costs import require
 from memory import as_bytes
 
@@ -589,6 +590,9 @@ def compare(plan, expected, evidence, scans, receipt, outcomes):
                   for p,result,_ in sessions
                   for symbol,got in result["future"]["received_ms"].items()
                   if result["future"]["prices"][symbol] is not None}
+        tapes = {p["source"][1]["id"]: (p["tape"], result)
+                 for p, result, _ in sessions if p["outcome_source"] == tick_horizon.SOURCE}
+        following = {m.snapshot: n for m, n in zip(plan.moments, plan.moments[1:])}
         report["credit_checks"] = []
         for sale in sales:
             sid,uid = sale["snapshot"],sale["uid"]
@@ -597,6 +601,19 @@ def compare(plan, expected, evidence, scans, receipt, outcomes):
             report["credit_checks"].append(dict(snapshot=sid,uid=uid,price_ms=got,
                                                 permission_ms=proof,permission_index=sale["permission_index"],
                                                 earliest_credit_ms=earliest))
+            if sid in tapes and sid in following:
+                # Keep knowledge of the quote separate from sale permission,
+                # cash and execution. Never pool messages from other windows.
+                cfg, result = tapes[sid]
+                moment = following[sid]
+                fact = tick_horizon.decision_evidence(
+                    result["future"]["through_ms"], cfg["cut_ms"], cfg["streams"][uid],
+                    result["tape_messages"].get(uid, []), moment.decision_ms)
+                require(fact["final"] == (result["exit_reasons"][uid] or "price")
+                        and (got is None or fact["known_ms"] == got),
+                        "Tape clock disagrees with verified outcome")
+                report["credit_checks"][-1]["tape_at_next_decision"] = dict(
+                    next_snapshot=moment.snapshot, **fact)
     if plan.grid is not None:
         equity.annotate(plan.grid, sessions, scenarios)
         for scenario in (scenarios if len(scenarios) > 1 else [report]):
