@@ -393,7 +393,7 @@ function laneModels(v,idx,box,verify){
  if(verify){count++;panel.append(node("div","Есть запрос на сверку режима. Открой ответ Светочки.","modelAlert"))}
  box.append(panel);
  const foot=node("div",undefined,"footLinks");
- if(idx===2)addLink(foot,"План пилота",web+"blob/"+v.sha+"/обсуждения/видеолаборатория/README.md");
+ if(idx===2)addLink(foot,"План видео",web+"blob/"+v.sha+"/обсуждения/видеолаборатория/README.md");
  else direct(foot,"Запуски Светочки",links.runs);
  addLink(foot,"Обмен пары",web+"pulls?q=is%3Apr+in%3Atitle+%22ENOT-"+(["SKR5","HM","VIDEO"][idx])+"-%22+sort%3Acreated-desc");
  box.append(foot);
@@ -452,12 +452,16 @@ function drawTeam(v,idx){
  if(video){
   const stages=Object.keys(v.videoStages||{}),verified=reports.filter(r=>r.status==="reviewed").map(r=>r.id);
   const next=stages.find(id=>!verified.includes(id)&&(!tip||id!==tip.id));
-  sub.append(node("strong",stages.length?"Сверки пилота · "+verified.length+" из "+stages.length:"Пилот · обнови данные"));
+  sub.append(node("strong",stages.length?"Сверки видео · "+verified.length+" из "+stages.length:"Пилот · обнови данные"));
   const trail=node("div",undefined,"vidTrail");trail.setAttribute("aria-hidden","true");
   for(const id of stages)trail.append(node("span",undefined,verified.includes(id)?"verified":tip&&tip.id===id?"current":""));
   sub.append(trail);
-  const nextText=tip&&tip.status==="blocked"?"Переход приостановлен. Открой причину выше.":next?"По плану далее — "+videoName(v,next):verified.length===stages.length?"Все итоги опубликованы. Условия запуска смотри в отчёте.":"Последний этап пилота";
+  const nextText=tip&&tip.status==="blocked"?"Переход приостановлен. Открой причину выше.":next?"По плану далее — "+videoName(v,next):verified.length===stages.length?"Все итоги опубликованы. Условия запуска смотри в отчёте.":"Идёт последняя сверка";
   if(stages.length)sub.append(node("p",nextText));
+  if(stages.includes("V07")){
+   const n=stages.slice(6).filter(id=>verified.includes(id)).length;
+   sub.append(node("p","Проверка своей записи · "+n+" из 3. Сверка кода не подтверждает просмотр урока.","minor"));
+  }
   addLink(sub,"Все отчёты",web+"tree/"+v.sha+"/обсуждения/видеолаборатория");
  }else if(training&&ai){
   sub.append(node("strong","Практика Енота · "+ai[2]),node("p",ai[1]));addLink(sub,ai[0],ai[5]||ai[6])

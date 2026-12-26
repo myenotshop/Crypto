@@ -35,7 +35,7 @@ class TestUpgrade(unittest.TestCase):
         self.assertEqual(app["PAGE"], launch.PAGE)
         opened = []
         app["launch_url"] = opened.append
-        folder = self.root / "v4"
+        folder = self.root / "v4.1"
         active = folder / "session.json"
         view = dict(sha="a"*40, cards=[["A"]], dirs=[], course={}, log=[], goals=[],
                     exchanges=[], mode="git")

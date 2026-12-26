@@ -68,7 +68,7 @@ def git_signals(source) -> list[dict]:
                     continue
                 study = path.startswith((_COURSE_DIR+"/").encode())
                 video = path.startswith((_VIDEO_DIR+"/").encode())
-                if video and not re.fullmatch(rb"V0[1-6]",match[1]):continue
+                if video and not re.fullmatch(rb"V0[1-9]",match[1]):continue
                 if match[2]:
                     if not any(b.startswith(b"claude/") for b in branches[sha]):
                         continue

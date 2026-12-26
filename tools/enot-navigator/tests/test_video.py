@@ -40,8 +40,18 @@ class VideoTests(TestCase):
         self.assertEqual(getrow(REPORT,[ASK,ACK,ACK])["status"],"ambiguous")
         impostor=deepcopy(ASK)
         impostor["head"]["ref"]="enot-hm-ask-V01"
-        self.assertEqual(model.pairs([impostor,video(8,"ASK","V07")],"video"),[])
+        self.assertEqual(model.pairs([impostor,video(8,"ASK","V10")],"video"),[])
         self.assertIsNone(model.video_report("V01","# V01 · итог",SHA))
+
+    def test_second_cycle(self):
+        for code in ("V07","V08","V09"):
+            records=model.pairs([video(314,"ASK",code),video(315,"ACK",code)],"video")
+            self.assertEqual(records[0]["id"],code)
+            path=model.outcome_path(code,"video")
+            self.assertEqual(model.resolve(records,{PATH:REPORT},SHA,"video")[0]["status"],"answered")
+            verified=model.resolve(records,{path:REPORT.replace("V01", code)},SHA,"video")[0]
+            self.assertEqual(verified["status"],"reviewed")
+        self.assertEqual(len(model.VIDEO_STAGES),9)
 
     def test_mode_actions(self):
         on="| Видеолаборатория | Людочка | Повысить | Pro | Задача | Аудит V06 |"
