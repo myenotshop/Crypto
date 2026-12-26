@@ -143,6 +143,13 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 </div>
 <div id="planReviewWarning" class="wake" role="status"></div>
 <div id="planClosesWarning" class="wake" role="status"></div>
+<div id="pathWarning" class="wake" role="status"></div>
+<details id="pathPanel" hidden><summary>Путь M1 между входом и выходом · последние пять входов</summary>
+<small>T — минута выбора. Для лидера берём первые доступные закрытия T+3 и T+4. Время у цены показывает конец прохода. «Поздно» означает, что к этому времени закрылась следующая минута.</small>
+<p id="pathRecent" style="white-space:pre-line;overflow-wrap:anywhere"></p>
+<small>Худшее отклонение считаем от входа T+2 до закрытий T+3, T+4 и выхода T+5 до расходов, с учётом стороны. Ноль означает отсутствие движения против позиции на этих закрытиях. Внутри свечи движение могло быть глубже.</small>
+<button id="pathFile" disabled>Путь лидера M1 · JSON</button>
+<small>До 128 записей отдельно от журнала. Без обучения.</small></details>
 <div id="paperRows"></div>
 <div class="wake" id="quoteWarning" role="status"></div>
 <details><summary>Котировки на входе и выходе · <span id="quoteSummary"></span></summary>

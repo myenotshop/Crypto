@@ -1021,6 +1021,113 @@ function paperAlternatives(initial,choices,allowStorage,observeStart){
  return {observe,render,dump,reviewDump,original:()=>original};
 }
 
+// First available intermediate closes of the leader, never inputs to Paper.step.
+// An overlapping window can recover a missed close, not its original read time.
+function paperPath(initial,allowStorage){
+ const key='enot-paper-path-v1',M=Radar.MIN,limit=128,items=new Map();
+ let raw=null,blocked=!allowStorage,warning='',dirty=false;
+ const dump=()=>JSON.stringify({version:1,training_eligible:false,records:[...items.values()]});
+ const exact=(x,names)=>x&&typeof x==='object'&&!Array.isArray(x)&&
+   Object.keys(x).length===names.length&&names.every(k=>Object.hasOwn(x,k));
+ function valid(x,row,next,last){
+   if(!row?.entry||!exact(x,['T','now','symbol','side','entry','points'])||
+      !['T','now','symbol','side','entry'].every(k=>x[k]===row[k])||
+      !Array.isArray(x.points)||x.points.length!==2)return false;
+   const end=next?.T??last,first=row.entryAudit?.first;
+   if(end<row.T+3*M)return false;
+   for(const [i,p] of x.points.entries()){
+     if(p===null)continue;
+     const at=row.T+(3+i)*M;
+     if(!exact(p,['at','T','now','price','source'])||p.at!==at||
+        !Number.isSafeInteger(p.T)||p.T%M||p.T<at||p.T>=at+Radar.N*M||p.T>end||
+        !Number.isSafeInteger(p.now)||p.now<p.T||p.now>Math.min(Date.now()+90000,p.T+90000)||
+        !Radar.candleNumber(p.price)||!['rest','stream','carried'].includes(p.source)||
+        p.source==='stream'&&p.T!==at||p.source==='carried'&&p.T===at)return false;
+     if(first&&(p.T<first.T||p.T===first.T&&(p.now!==first.now||
+        (p.source==='rest')!==(first.source==='rest'))))return false;
+     if(p.T>=row.exitAt&&(row.status!=='closed'||p.T!==end||p.now!==next?.now||
+        row.exitAudit?.source&&(p.source==='rest')!==(row.exitAudit.source==='rest')))return false;
+   }
+   const [a,b]=x.points;
+   return !a||!b||a.T<b.T||a.T===b.T&&a.now===b.now&&(a.source==='rest')===(b.source==='rest');
+ }
+ if(allowStorage)try{
+   raw=localStorage.getItem(key);
+   if(raw!==null){
+     const db=JSON.parse(raw);
+     if(!exact(db,['version','training_eligible','records'])||db.version!==1||
+        db.training_eligible!==false||!Array.isArray(db.records)||db.records.length>limit||
+        JSON.stringify(db)!==raw)throw Error();
+     const index=new Map(initial.log.map((x,i)=>[x.T,i]));
+     let last=0;
+     for(const x of db.records){
+       const i=index.get(x.T);
+       if(!valid(x,initial.log[i],initial.log[i+1],initial.last)||x.T<=last)throw Error();
+       items.set(x.T,x);last=x.T;
+     }
+   }
+ }catch{
+   blocked=true;items.clear();
+   warning='Не удалось сверить путь M1 с журналом. Исходная запись сохранена отдельно в хранилище.';
+ }
+ function save(saved){
+   if(!dirty||blocked||!saved)return;
+   try{
+     if(localStorage.getItem(key)!==raw){
+       blocked=true;warning='Путь M1 изменён другой вкладкой.';return;
+     }
+     const next=dump();
+     localStorage.setItem(key,next);raw=next;dirty=false;
+   }catch{ /* Retry after the next successful ledger write. */ }
+ }
+ function observe(previous,state,snap,rows,saved){
+   const i=previous.log.length-1,row=state.log[i];
+   if(Paper.open(previous.log[i])&&row.entry&&snap.T>=row.T+3*M&&snap.streamSymbols){
+     const {T,now,symbol,side,entry}=row,old=items.get(T);
+     const points=old?old.points.slice():[null,null],series=rows.get(symbol);
+     let changed=!old;
+     if(series)for(const k of [0,1]){
+       const at=T+(3+k)*M,back=(snap.T-at)/M;
+       if(points[k]||back<0||back>=Radar.N)continue;
+       const source=snap.streamSymbols.has(symbol)?(back?'carried':'stream'):'rest';
+       points[k]={at,T:snap.T,now:snap.now,price:Radar.lastClose(series.c,back),source};
+       changed=true;
+     }
+     const x={T,now,symbol,side,entry,points};
+     if(changed&&valid(x,row,state.log[i+1],state.last)){
+       items.set(T,x);
+       if(items.size>limit)items.delete(items.keys().next().value);
+       dirty=true;
+     }
+   }
+   save(saved);
+ }
+ function describe({row,end}){
+   const points=items.get(row.T)?.points??[null,null];
+   const lines=[kyivStamp(row.T)+' · '+row.symbol+(row.side===1?' · лонг':' · шорт')];
+   for(const [i,p] of points.entries()){
+     const label='T+'+(3+i)+' · ',at=row.T+(3+i)*M;
+     if(!p){lines.push(label+(end<at?'ожидание':'нет записи'));continue}
+     const origin={rest:'REST',stream:'поток',carried:'перенос из предыдущего ряда'}[p.source];
+     lines.push(label+p.price+' · '+origin+' · к '+kyivExact(p.now)+(p.now>=at+M?' · поздно':''));
+   }
+   if(row.status==='closed'&&points.every(Boolean)){
+     const moves=[...points.map(p=>Number(p.price)),row.exit].map(v=>100*row.side*(v/row.entry-1));
+     lines.push('Худшее отклонение от входа по закрытиям · '+
+       (moves.every(Number.isFinite)?paperResult(Math.min(0,...moves)):'нет расчёта'));
+   }else lines.push('Полное отклонение по закрытиям неизвестно');
+   return lines.join('\n');
+ }
+ function render(attempts){
+   const entries=attempts.filter(x=>x.row.entry);
+   $('pathPanel').hidden=!entries.length;
+   $('pathFile').disabled=!items.size;
+   set('pathRecent',entries.slice(-5).reverse().map(describe).join('\n\n'));
+   set('pathWarning',[warning,dirty?'Новый путь M1 только в этой вкладке. Скачай JSON до закрытия.':''].filter(Boolean).join(' '));
+ }
+ return {observe,save,render,dump};
+}
+
 // Independent observations for PAPER-01. A new quote cannot price an older pass.
 function paperQuotes(initial,allowStorage,observeStart){
  const key='enot-paper-quotes-v1',rule='bid-ask-5bp-each-v1',M=Radar.MIN,limit=256;
@@ -1483,6 +1590,7 @@ const paperUI=(()=>{
    if(!retry)return;
    const saved=saveLedger();
    tracking.save(saved);
+   paths.save(saved);
    exclusions.save(saved);
    render();
  };
@@ -1494,6 +1602,7 @@ const paperUI=(()=>{
  const closes=paperPlanEvidence(state,choices,!unreadable,'close');
  const planReview=paperPlanReview(state,closes,!unreadable);
  const alternatives=paperAlternatives(state,choices,!unreadable,startEvidence.observe);
+ const paths=paperPath(state,!unreadable);
  const quotes=paperQuotes(state,!unreadable,startEvidence.observe);
  const stamp=kyivStamp;
  const signed=paperResult;
@@ -1580,6 +1689,7 @@ const paperUI=(()=>{
    planReview.render(attempts,state.last);
    alternatives.render(attempts,state.last);
    quotes.render(attempts,state.last);
+   paths.render(attempts);
    const gaps=state.log.filter(x=>x.status==='gap').length;
    const skipped=state.log.filter(x=>x.status==='skip'||x.status==='stale').length;
    const labels={matched:'Вход совпал при закрытии',changed:'Расхождение входа',late:'Позднее чтение',
@@ -1672,6 +1782,7 @@ const paperUI=(()=>{
  };
  $('altReviewFile').onclick=()=>download(alternatives.reviewDump(),'enot-alternative-review-','.json','application/json');
  $('altFile').onclick=()=>download(alternatives.dump(),'enot-alternative-','.json','application/json');
+ $('pathFile').onclick=()=>download(paths.dump(),'enot-paper-path-','.json','application/json');
  $('planReviewFile').onclick=()=>download(planReview.dump(),'enot-plan-review-','.json','application/json');
  $('planClosesFile').onclick=()=>download(closes.dump(),'enot-plan-m1-closes-','.json','application/json');
  $('planSourcesFile').onclick=()=>download(sources.dump(),'enot-plan-m1-sources-','.json','application/json');
@@ -1732,6 +1843,7 @@ const paperUI=(()=>{
      closes.add(decision,snap,saved,rows);
    }
    planReview.observe(snap,rows,saved);
+   paths.observe(previous,state,snap,rows,saved);
    render();
    return true;
  }};
