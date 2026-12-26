@@ -124,6 +124,62 @@ class Desktop(TestCase):
         window.picker.set.side_effect = select
         return window
 
+    def test_incompatible_registration_is_not_a_corruption_verdict(self):
+        pin = self.store.read(self.name)[0]
+        before = desktop.inventory(self.home)
+        w = self.controller()
+        w.picker.set(self.name)
+        w.open()
+        self.assertEqual(w.shown_pin, pin)
+        for obj, member in ((desktop.case.lr, "pin"), (desktop.case, "_engine")):
+            with patch.object(obj, member, return_value="f"*64), \
+                    patch.object(desktop.case, "_world") as future:
+                w.open()
+                self.assertIn("Версия плана не совпадает", w.label.call_args_list[-2].args[1])
+                self.assertIsNone(w.active)
+                self.assertIsNone(w.shown_pin)
+                w.show_button.configure.assert_called_with(state="disabled")
+                w.reveal()
+                with self.assertRaises(desktop.RegistrationMismatch):
+                    self.store.reveal(self.name, expected_pin=pin)
+                future.assert_not_called()
+            self.assertEqual(before, desktop.inventory(self.home))
+            w.open()
+            self.assertEqual(w.shown_pin, pin)
+        self.assertIsNone(self.store.read(self.name)[1])
+
+    def test_damage_precedes_version_hint(self):
+        self.store.reveal(self.name)
+        w = self.controller()
+        w.picker.set(self.name)
+        w.open()
+        with patch.object(desktop.case.lr, "pin", return_value="f"*64):
+            with self.assertRaises(desktop.RegistrationMismatch):
+                self.store.read(self.name)
+            for path in (self.folder/"plan"/"journal"/"frozen",
+                         self.folder/"outcome"/"journal"/"frozen",
+                         self.seals/"outcome", self.store.disclosures/self.name/"complete"):
+                raw = path.read_bytes()
+                try:
+                    path.write_bytes(raw+b"x")
+                    with self.assertRaises(ValueError) as error:
+                        self.store.read(self.name)
+                    self.assertNotIsInstance(error.exception, desktop.RegistrationMismatch)
+                    w.open()
+                    self.assertIn("Проверка не пройдена", w.label.call_args_list[-2].args[1])
+                    self.assertIsNone(w.active)
+                    self.assertIsNone(w.shown_pin)
+                    w.show_button.configure.assert_called_with(state="disabled")
+                finally:
+                    path.write_bytes(raw)
+        self.assertTrue(self.store.read(self.name)[1])
+
+    def test_same_registration_still_requires_exact_screen(self):
+        with patch.object(desktop.case, "export", side_effect=ValueError("Registration changed")):
+            with self.assertRaises(ValueError) as error:
+                self.store.read(self.name)
+            self.assertNotIsInstance(error.exception, desktop.RegistrationMismatch)
+
     def test_index_noise_does_not_mask_valid_sessions(self):
         for index in (self.store.sessions, self.store.receipts):
             (index / "desktop.ini").write_bytes(b"test")
