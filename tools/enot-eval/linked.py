@@ -261,9 +261,9 @@ def _verified(refs, frozen, receipts):
     return sessions
 
 
-def evaluate(refs, frozen, receipts):
+def evaluate(refs, frozen, receipts, *, denied=frozenset()):
     sessions = _verified(refs, frozen, receipts)
-    return {role:_account(role,sessions) for role in sessions[0][0]["versions"]}
+    return {role:_account(role,sessions,denied=denied) for role in sessions[0][0]["versions"]}
 
 
 def compare_pair(refs, frozen, receipts, left, right):
@@ -281,7 +281,7 @@ def compare_pair(refs, frozen, receipts, left, right):
     return dict(frozen=frozen, left=left, right=right, accounts=accounts, **comparison)
 
 
-def compare_three(refs, frozen, receipts):
+def compare_three(refs, frozen, receipts, *, denied=frozenset()):
     """Simultaneous results for three separately funded synthetic accounts.
 
     run_triples and net_triples follow roles. Index 0 for no_entry is the
@@ -292,12 +292,12 @@ def compare_three(refs, frozen, receipts):
     plans = [plan for plan, _, _ in sessions]
     roles = ("local", "A", "B")
     require(set(plans[0]["versions"]) == set(roles), "Need local, A and B")
-    accounts = {role: _account(role, sessions) for role in roles}
+    accounts = {role: _account(role, sessions, denied=denied) for role in roles}
     comparison = paired_order.compare_three(plans, [accounts[r] for r in roles])
     return dict(frozen=frozen, roles=roles, accounts=accounts, **comparison)
 
 
-def _account(role,sessions):
+def _account(role,sessions,*,denied=frozenset()):
     decisions, known, gaps = [], set(), []
     intents = {"idea": "now", "wait": "wait", "unspecified": None}
     counts = dict.fromkeys(("now", "excluded", "wait", "pass", "unspecified", "unknown"), 0)
@@ -353,6 +353,13 @@ def _account(role,sessions):
     require(sum(counts.values()) == len(decisions) == len(expected_keys)
             and {record["key"] for record in decisions} == expected_keys,
             "Decision coverage mismatch")
+    # The listing layer fixes the same unavailable keys for all roles.
+    # Keep the original card, even when it produces no cash posting.
+    require(denied <= expected_keys, "Unscheduled entry decision")
+    for record in decisions:
+        if record["key"] in known and record["key"] in denied:
+            record["denied"] = True
+    known.difference_update(denied)
     ledger, partial = partial_results.calculate(sessions, known, gaps, INITIAL, FEE)
     status = "incomplete" if partial else ledger["status"] if ledger else "no_entry"
     return dict(outcome_source=sessions[0][0]["outcome_source"],
