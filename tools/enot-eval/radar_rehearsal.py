@@ -9,6 +9,7 @@ from pathlib import Path
 
 import audit_schedule as audit
 import filter_evidence as evidence
+import volume_scan
 import linked
 import trial
 from costs import require
@@ -57,6 +58,7 @@ def pin(plan):
     inner = audit.Schedule(plan.experiment, tuple(_slot(w) for w in plan.slots))
     return trial.digest(as_bytes(["radar-v4", audit.pin(inner), bounds,
                                   trial.digest(Path(evidence.__file__).read_bytes()),
+                                  trial.digest(Path(volume_scan.__file__).read_bytes()),
                                   trial.digest(Path(__file__).read_bytes()), trial._engine()]))
 
 
