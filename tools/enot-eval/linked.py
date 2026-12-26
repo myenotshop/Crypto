@@ -8,6 +8,7 @@ Separate accounts for separate actors. No inferred stop/target path.
 from pathlib import Path
 import capital
 import partial_results
+import tick_horizon
 import trial
 from costs import require
 from memory import as_bytes
@@ -103,6 +104,12 @@ def evaluate(refs, frozen, receipts):
     """Only a complete group with all external receipts can be accounted."""
     inputs, sessions = _restore(refs, frozen, receipts)
     require(len(inputs) == len(sessions), "Missing outcome receipts")
+    if inputs[0][2]["outcome_source"] == tick_horizon.SOURCE:
+        tick_horizon.verify_group(
+            (stream, plan["tape"]["from_ms"], plan["tape"]["cut_ms"],
+             result["tape_messages"].get(symbol, []))
+            for plan, result, _ in sessions
+            for symbol, stream in plan["tape"]["streams"].items())
     return {role:_account(role,sessions) for role in inputs[0][2]["versions"]}
 
 
