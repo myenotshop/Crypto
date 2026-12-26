@@ -104,6 +104,8 @@ def evaluate(refs, frozen, receipts):
 def _account(role,sessions):
     decisions, batches, sales = [], [], []
     complete = True
+    intents = {"idea": "now", "wait": "wait", "unspecified": None}
+    counts = dict.fromkeys(("now", "excluded", "wait", "pass", "unspecified", "unknown"), 0)
     for plan, result, log in sessions:
         snap = plan["source"][1]
         d = plan["input"]["decision_ms"]
@@ -114,14 +116,18 @@ def _account(role,sessions):
                 continue
             s = card["symbol"]
             status = card["status"]
-            expected = status if status in ("pass", "idea") else "unknown"
-            require(card["action"] == rows[card["id"]]["action"] == expected,
+            original = rows[card["id"]]
+            expected = "idea" if status in intents else "pass" if status == "pass" else "unknown"
+            require(card["action"] == original["action"] == expected
+                    and card.get("entry") == original.get("entry") == intents.get(status),
                     "Journal and decision disagree")
             key = (snap["id"],s)
-            record = dict(key=key,card=card["id"],status=status,reason=card["reason"])
+            record = dict(key=key, card=card["id"], status=status, entry=card.get("entry"),
+                          reason=card["reason"])
             decisions.append(record)
             if status != "idea":
-                if status != "pass":
+                counts[status if status in ("wait", "pass", "unspecified") else "unknown"] += 1
+                if status not in ("pass", "wait"):
                     complete = False
                 continue
             view = trial.card_view(rows[card["id"]],log)
@@ -131,9 +137,12 @@ def _account(role,sessions):
             if not (view["usable_then"] and view["usable_now"] and quote["state"]=="ok"
                     and card["side"]=="long" and type(price) is int
                     and price == quote["value"] == card["trigger"]["level"]):
+                counts["excluded"] += 1
                 record["excluded"] = "outside_fixture_execution_rule"
                 complete = False
                 continue
+            # Permission to compete for cash does not guarantee a fill.
+            counts["now"] += 1
             proposals.append(candidate)
             future = result["future"]
             value = future["prices"][s]
@@ -147,4 +156,9 @@ def _account(role,sessions):
     status = ledger["status"] if ledger else "no_entry"
     if not complete:
         status = "incomplete"
-    return dict(decisions=decisions,diagnostic=ledger,status=status)
+    expected_keys = {(plan["source"][1]["id"], c["symbol"])
+                     for plan, _, _ in sessions for c in plan["input"]["candidates"]}
+    require(sum(counts.values()) == len(decisions) == len(expected_keys)
+            and {record["key"] for record in decisions} == expected_keys,
+            "Decision coverage mismatch")
+    return dict(decisions=decisions, diagnostic=ledger, status=status, counts=counts)
