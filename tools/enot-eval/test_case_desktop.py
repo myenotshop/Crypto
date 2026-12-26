@@ -362,11 +362,85 @@ class Desktop(TestCase):
         with self.assertRaises(ValueError):
             self.store.read(self.name)
         shutil.rmtree(self.store.disclosures)
+        # Reconstruct the original format, which predates both protections.
+        (self.seals/desktop.LEGACY_GUARD).unlink()
         before = desktop.inventory(self.home)
         self.assertEqual(verified,desktop.Episodes(self.home).read(self.name))
         self.assertEqual(before,desktop.inventory(self.home))
         with self.assertRaises(ValueError):
             self.store.reveal(self.name)
+
+
+    def legacy_plan(self):
+        import json
+        path = self.seals/"plan"
+        raw = desktop.as_bytes(json.loads(path.read_bytes())[:3])
+        path.write_bytes(raw)
+        return raw
+
+    def test_legacy_guard_before_claim_and_no_future_on_failure(self):
+        original = self.legacy_plan()
+        mkdir = Path.mkdir
+        def stop(path,*args,**kwargs):
+            if path == self.store.disclosures:
+                raise OSError("interrupted after guard")
+            return mkdir(path,*args,**kwargs)
+        with patch.object(desktop.case,"reveal") as future:
+            with patch.object(Path,"mkdir",stop), self.assertRaises(OSError):
+                self.store.reveal(self.name)
+            self.assertEqual(original,(self.seals/"plan").read_bytes())
+            self.assertFalse(self.store.disclosures.exists())
+            self.assertEqual({p.name for p in self.seals.iterdir()},{"plan","legacy-started"})
+            for op in (self.store.read,self.store.reveal):
+                with self.assertRaises(ValueError):
+                    op(self.name)
+            future.assert_not_called()
+
+    def test_legacy_guard_is_bound_and_survives_double_loss(self):
+        original = self.legacy_plan()
+        pin = self.store.read(self.name)[0]
+        stamp = desktop.inventory(self.home)
+        with self.assertRaises(desktop.PlanChanged):
+            self.store.reveal(self.name,expected_pin=pin+"0")
+        self.assertEqual(stamp,desktop.inventory(self.home))
+        self.store.reveal(self.name,expected_pin=pin)
+        self.assertEqual(original,(self.seals/"plan").read_bytes())
+        guard = self.seals/"legacy-started"
+        saved = guard.read_bytes()
+        self.assertTrue(self.store.read(self.name)[1])
+        guard.unlink()
+        with self.assertRaises(ValueError):
+            self.store.read(self.name)
+        guard.write_bytes(desktop.as_bytes(["other",pin]))
+        with self.assertRaises(ValueError):
+            self.store.read(self.name)
+        guard.write_bytes(saved)
+        self.assertTrue(self.store.read(self.name)[1])
+        shutil.rmtree(self.folder/"outcome")
+        (self.seals/"outcome").unlink()
+        self.assertNotEqual({p.name for p in self.folder.iterdir()},
+                            {p.name for p in self.seals.iterdir()})
+        with self.assertRaises(ValueError):
+            self.store.reveal(self.name)
+
+    def test_earlier_unguarded_upgrade_still_readable(self):
+        self.legacy_plan()
+        self.store.reveal(self.name)
+        expected = self.store.read(self.name)
+        (self.seals/"legacy-started").unlink()
+        seal = self.store.disclosures/self.name/"complete"
+        seal.write_bytes((self.seals/"outcome").read_bytes())
+        before = desktop.inventory(self.home)
+        self.assertEqual(desktop.Episodes(self.home).read(self.name),expected)
+        self.assertEqual(before,desktop.inventory(self.home))
+
+    def test_current_plan_needs_no_legacy_guard(self):
+        self.store.reveal(self.name)
+        self.assertEqual({p.name for p in self.seals.iterdir()},{"plan","outcome"})
+        guard = self.seals/"legacy-started"
+        guard.write_bytes(desktop.as_bytes([self.name,self.store.read(self.name)[0]]))
+        with self.assertRaises(ValueError):
+            self.store.read(self.name)
 
 
 class Navigation(TestCase):
