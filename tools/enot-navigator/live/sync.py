@@ -1,0 +1,181 @@
+"""GitHub CLI transport and last-good cache. Never handles a GitHub credential."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import threading
+import time
+from urllib.parse import quote
+
+from live.model import REPO, SHA, FILES, pairs, main_view, resolve, outcome_path
+from live.git_source import GitSource
+from live.git_signals import git_signals, enrich
+
+class GhSource:
+    def __init__(self, folder):
+        self.cwd=folder
+        # Use an installed program, never an executable sitting next to the download.
+        self.exe=shutil.which("gh.exe" if os.name=="nt" else "gh")
+        if os.name=="nt" and not self.exe:
+            candidate=Path(os.getenv("ProgramFiles", r"C:\Program Files"))/"GitHub CLI"/"gh.exe"
+            if candidate.is_file(): self.exe=str(candidate)
+        if not self.exe: raise RuntimeError("gh_missing")
+        self.pr_ok=False
+
+    def get(self,path,raw=False,optional=False):
+        accept="application/vnd.github.raw+json" if raw else "application/vnd.github+json"
+        cmd=[self.exe,"api","--hostname","github.com","--method","GET","-H","Accept: "+accept,
+             "repos/"+REPO+"/"+path]
+        env=dict(os.environ,GH_PROMPT_DISABLED="1",GH_NO_UPDATE_NOTIFIER="1",GH_PAGER="cat",NO_COLOR="1")
+        for k in ("GH_DEBUG","GH_FORCE_TTY","GH_REPO","GH_HOST"): env.pop(k,None)
+        try:
+            r=subprocess.run(cmd,cwd=self.cwd,env=env,stdin=subprocess.DEVNULL,timeout=22,
+                capture_output=True,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+        except (OSError,subprocess.TimeoutExpired):
+            raise RuntimeError("gh_access") from None
+        if r.returncode:
+            if optional and b"HTTP 404" in r.stderr: return None
+            if b"HTTP 429" in r.stderr or b"rate limit" in r.stderr.lower(): raise RuntimeError("limit")
+            raise RuntimeError("gh_access")
+        try:
+            return r.stdout.decode("utf-8-sig") if raw else json.loads(r.stdout)
+        except ValueError:
+            raise RuntimeError("gh_format") from None
+
+    def probe(self):
+        self.pr_ok=False
+        try:
+            obj=self.get("git/ref/heads/main")["object"]
+            sha=obj["sha"]
+            if obj["type"]!="commit" or not SHA.fullmatch(sha): raise KeyError
+        except (KeyError,TypeError): raise RuntimeError("gh_format") from None
+        try:
+            prs=self.get("pulls?state=all&sort=created&direction=desc&base=main&per_page=30")
+            self.pr_ok=isinstance(prs,list)
+        except RuntimeError: prs=[]
+        return sha, prs if self.pr_ok else []
+
+    def read(self,sha,paths):
+        if not SHA.fullmatch(sha): raise ValueError
+        out={}
+        for path in paths:
+            val=self.get("contents/"+quote(path,safe="/")+"?ref="+sha,raw=True,optional=True)
+            if val is not None: out[path]=val
+        return out
+
+def write_json(path,obj):
+    fd,name=tempfile.mkstemp(dir=str(path.parent))
+    try:
+        with os.fdopen(fd,"w",encoding="utf-8") as f:
+            json.dump(obj,f,ensure_ascii=False,separators=(",",":"))
+        os.replace(name,path)
+    finally:
+        Path(name).unlink(missing_ok=True)
+
+def read_json(path):
+    try:
+        if path.stat().st_size>2000000: return {}
+        x=json.loads(path.read_text(encoding="utf8"))
+        return x if isinstance(x,dict) else {}
+    except (ValueError,OSError): return {}
+
+class Monitor:
+    def __init__(self,folder):
+        self.folder=folder
+        self.cache=folder/"last-good-v1.json"
+        self.lock=threading.Lock()
+        old=read_json(self.cache)
+        self.data=None
+        if old.get("schema")==1 and isinstance(old.get("checked"),int) and isinstance(old.get("view"),dict):
+            view=old["view"]
+            if (isinstance(view.get("sha"),str) and SHA.fullmatch(view["sha"]) and view.get("cards")
+                    and all(k in view for k in ("dirs","course","log","goals","exchanges","mode"))):
+                self.data=old
+        self.source=None
+        self.core=None
+        self.reviews={}
+        self.last=0
+        self.error="starting"
+        self.failures=0
+        self.delay=0
+        self.cache_error=False
+        self.next_gh=0
+
+    def _fetch(self,source):
+        sha,prs=source.probe()
+        if not self.core or self.core["sha"]!=sha:
+            self.core=main_view(source.read(sha,FILES),sha)
+            self.reviews={}
+        view=dict(self.core,exchanges=[],signals=[],review_error=False)
+        if isinstance(source,GhSource):
+            view["mode"]="gh" if source.pr_ok else "no-pr"
+            records=pairs(prs)
+        else:
+            view["mode"]="git"
+            try: view["signals"]=enrich(source,git_signals(source))
+            except (RuntimeError,OSError,ValueError): pass
+            records=[]
+        # Pin each conclusion to this exact main revision, even when the PR is open.
+        ids=[r["id"] for r in records] or [v["id"] for v in self.core["log"] if v["id"]][:1]
+        if not records:
+            ids=list(dict.fromkeys([s["id"] for s in view["signals"] if s["kind"]=="ACK"]+ids))[:3]
+        paths=[outcome_path(i) for i in ids if outcome_path(i) not in self.reviews]
+        try:
+            if paths:
+                docs=source.read(sha,paths)
+                self.reviews.update({p:docs.get(p,"") for p in paths})
+            view["exchanges"]=resolve(records,self.reviews,sha)
+            if not records and ids:
+                fallback=resolve([dict(id=ids[0],ASK={"num":0})],self.reviews,sha)[0]
+                if fallback["status"] in ("closed","blocked"):
+                    view["recent"]=fallback
+        except RuntimeError:
+            view["review_error"]=True
+            view["exchanges"]=[dict(i,status="unknown",url="",result="") for i in records]
+        return view
+
+    def get_live(self):
+        errors=[]
+        choices=[GhSource,GitSource] if time.time()>=self.next_gh else [GitSource,GhSource]
+        for cls in choices:
+            try:
+                source=self.source if isinstance(self.source,cls) else cls(self.folder)
+                value=self._fetch(source)
+                self.source=source
+                return value
+            except RuntimeError as e:
+                errors.append(str(e))
+                if cls is GhSource: self.next_gh=time.time()+300
+        if "limit" in errors: raise RuntimeError("limit")
+        if set(errors)=={"gh_missing","git_missing"}: raise RuntimeError("missing")
+        if "git_format" in errors: raise RuntimeError("git_format")
+        raise RuntimeError("access")
+
+    def snapshot(self):
+        return dict(data=self.data,error=self.error,delay=self.delay,cacheError=self.cache_error)
+
+    def check(self,force=False):
+        with self.lock:
+            elapsed=time.time()-self.last
+            if 0<=elapsed<(5 if force else self.delay): return self.snapshot()
+            if force: self.next_gh=0
+            try:
+                view=self.get_live()
+                data=dict(schema=1,view=view,checked=int(time.time()))
+                self.data=data
+                self.failures=0
+                self.delay=60
+                self.error=""
+                try:
+                    write_json(self.cache,data)
+                    self.cache_error=False
+                except OSError: self.cache_error=True
+            except Exception as exc:
+                self.failures+=1
+                self.delay=min(300,60*2**min(3,self.failures-1))
+                self.error=str(exc) if isinstance(exc,RuntimeError) and str(exc) in (
+                    "missing","access","limit","git_format") else "format"
+            self.last=time.time()
+            return self.snapshot()

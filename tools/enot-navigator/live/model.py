@@ -1,0 +1,191 @@
+"""Read-only view model for Енот. All GitHub strings are rendered as plain text."""
+import re
+from datetime import datetime
+from urllib.parse import quote
+
+REPO = "myenotshop/Crypto"
+WEB = "https://github.com/" + REPO + "/"
+TASKS = "задачи.md"
+STRATEGY = "проект/Штаб-3.1.md"
+LAB = "внешние-материалы/енот-исследования/"
+COURSE = LAB + "обучение-енота/Хомяк-навыки.md"
+FILES = [TASKS, STRATEGY, COURSE]
+EXCHANGE = "обсуждения/обмен/"
+MARK = re.compile(r"\[([^\]\n]+)\]\(([^)\n]+)\)")
+CODE = r"[A-Z]{1,16}[0-9]{2,4}"
+PAIR = re.compile(r"ENOT-SKR5-(ASK|ACK) ([A-Z0-9-]{1,48})")
+LAST = re.compile(r"\((?:\.\./)?обсуждения/обмен/([A-Z0-9-]{1,48})-итог\.md\)")
+SHA = re.compile("[a-f0-9]{40}")
+def plain(text, limit=600):
+    text = MARK.sub(r"\1", text)
+    text = re.sub(r"https?://\S+|[\x00-\x08\x0b-\x1f\u202a-\u202e\u2066-\u2069]|\*\*|`", " ", text)
+    text = re.sub(r"\b[a-f0-9]{40,64}\b", "", text)
+    text = " ".join(text.split()).strip(" ·")
+    return text if len(text) <= limit else text[:limit].rsplit(" ",1)[0].rstrip(".,") + "…"
+
+def local_url(value, sha):
+    if value.startswith(WEB):
+        part = value[len(WEB):]
+        if re.fullmatch(r"(?:tree|blob)/(?:main|[0-9a-f]{40})/[^\s?#\\]+(?:#[^\s]*)?|pull/\d+|commit/[0-9a-f]{40}",part):
+            return value
+        return ""
+    value = value.removeprefix("../")
+    if not re.fullmatch(r"[\w. /-]+(?:#[\w-]+)?", value) or ".." in value or value.startswith("/"):
+        return ""
+    return WEB+"blob/"+sha+"/"+quote(value,safe="/#")
+
+def link_in(s,sha):
+    return next((x for x in (local_url(m[2],sha) for m in MARK.finditer(s)) if x),"")
+
+def agenda(text,sha):
+    part = text.partition("## Пульт Штаба")[2]
+    before,_,table = part.partition("### Выбор блока")
+    table = table.split("### Передача блока")[0]
+    rows, seen, goals = [],set(),[]
+    for l in before.splitlines():
+        cols = [x.strip() for x in l.strip("|").split("|")]
+        if l.startswith("|") and len(cols)==3 and not cols[0].startswith(("-","Что проверяем")):
+            goals.append([plain(cols[0]),plain(cols[1]),plain(cols[2]),link_in(cols[1],sha)])
+    for l in table.splitlines():
+        if not l.startswith("|"): continue
+        cols=[x.strip() for x in l.strip().strip("|").split("|")]
+        if cols[0].startswith(("Код и условия","-")): continue
+        if len(cols)!=5: raise ValueError("columns")
+        c,title,status,owner,need = map(plain,cols)
+        if not re.fullmatch(CODE,c) or c in seen or not all([title,status,owner,need]):
+            raise ValueError("row")
+        seen.add(c)
+        rows.append([c,title,status.lower(),owner,need,link_in(cols[1],sha) or link_in(cols[3],sha)])
+    if not rows or "### Передача блока" not in part: raise ValueError("queue")
+    aim = next((plain(x.split("[",1)[0].split("—",1)[-1],320) for x in before.splitlines()
+                if x.startswith("**Ближайший общий результат")), "")
+    decision = next((plain(x,360) for x in before.splitlines() if x.startswith(("**От Стаса","**Стас","**Нужно решение"))),"")
+    return rows, goals, aim[:1].upper()+aim[1:], decision.split(". ")[0]+("." if ". " in decision else "")
+
+def roadmap(s,sha):
+    directions, details = [],{}
+    groups = re.split(r"^### ",s.partition("## Направления развития")[2],flags=re.M)
+    for g in groups[1:]:
+        name,_,body=g.partition("\n")
+        sections=re.split(r"^#### ",body,flags=re.M)
+        prefixes=set()
+        for block in sections[1:]:
+            code,_,b=block.partition("\n")
+            code=code.strip()
+            if not re.fullmatch(CODE,code): continue
+            if code in details: raise ValueError("duplicate")
+            prefixes.add(code.rstrip("0123456789"))
+            action,_,check=b.partition("**Проверка.**")
+            action=re.sub(r"^\s*\*\*.*?\*\*\s*","",action).strip()
+            target=link_in(check,sha)
+            details[code]=[target,plain(action,800),plain(check.split("[Основание]")[0],850)]
+        for prefix in sorted(prefixes):
+            directions.append([prefix,plain(re.sub(r"^\d+\.\s*","",name)),plain(sections[0].strip().split("\n\n")[0])])
+    return directions,details
+
+def learning(doc):
+    header=next((l for l in doc.splitlines() if l.startswith("**Действующее покрытие ")), "")
+    rev=re.search(r"\bR\d+\b",header)
+    stats=[]
+    for pattern, label in [(r"письменн","Уроков в подробной сверке"),(r"размещени","Размещений рисунков"),(r"сегмент","Реплик с комментариями")]:
+        m=re.search(r"(\d+)\s*/\s*(\d+)\s+"+pattern,header,re.I)
+        if m and 0<=int(m[1])<=int(m[2]) and int(m[2])>0:
+            stats.append([label,int(m[1]),int(m[2])])
+    count=re.search(r"(\d+)\s+строк\w*\s+навык",header)
+    skills=[(p[0],plain(p[-1]).lower()) for p in
+            ([x.strip() for x in line.strip().strip("|").split("|")] for line in doc.splitlines())
+            if re.fullmatch("HM-[A-Z0-9-]+",p[0])]
+    n=len(skills)
+    if (count and int(count[1])==n==len(set(k for k,_ in skills)) and n
+        and all(st in ("не подтверждено","подтверждено независимо","независимо подтверждено") for _,st in skills)):
+        stats.append(["Навыков с независимым зачётом",sum(st!="не подтверждено" for _,st in skills),n])
+    return {"rev":rev[0] if rev else "", "stats":stats, "source":plain(header,510)}
+
+def journal(t,sha):
+    out=[]
+    body=t.partition("## Продолжение работы")[2].split("\n## ")[0]
+    for part in re.split(r"\n\s*\n",body):
+        m=re.match(r"\*\*(\d\d?\.\d\d(?:\.\d{4})?) · (.+?)\*\*(.*)",part.strip(),re.S)
+        if not m: continue
+        hit=LAST.search(part)
+        who=re.search(r"^\s*·\s*(Людочка|Светочка)\b",m[3])
+        details=re.split(r"\[[^\]]+\]\([^)]*?-продолжение\.md\)\.?\s*",m[3],maxsplit=1)[-1]
+        details=re.sub(r"^Ветка [^\n]*?[`][.]\s*", "",details)
+        text=plain(details,410) or plain(m[2])
+        out.append(dict(day=m[1],work=plain(m[2].split(" · ")[0],90),by=who[1] if who else "",
+                    text=text,id=hit[1] if hit else "",url=local_url(EXCHANGE+hit[1]+"-итог.md",sha)
+                    if hit else link_in(part,sha) or local_url(TASKS+"#продолжение-работы",sha)))
+        if len(out)==12: break
+    return out
+
+def main_view(files,sha):
+    if not SHA.fullmatch(sha): raise ValueError("revision")
+    rows,goals,aim,decision=agenda(files[TASKS],sha)
+    dirs,details=roadmap(files[STRATEGY],sha)
+    if not dirs or not details: raise ValueError("plan")
+    if set(details)-{c[0] for c in rows}: raise ValueError("truncated table")
+    known={d[0] for d in dirs}
+    status={c[0]:c[2] for c in rows}
+    for row in rows:
+        code,_,st,owner,deps,_=row
+        group=code.rstrip("0123456789")
+        if group not in known:
+            dirs.append([group,group,"Сверить в очереди."])
+            known.add(group)
+        source,action,check=details.get(code,["","",""])
+        free=(st=="свободно" and owner=="—" and bool(action and check) and
+              (deps=="—" or all(status.get(k.strip())=="принято" for k in deps.split(","))))
+        row.extend([source or local_url(STRATEGY+"#"+code.lower(),sha),action,check,free])
+    return dict(sha=sha,cards=rows,dirs=dirs,goals=goals,aim=aim,decision=decision,
+                course=learning(files.get(COURSE,"")),log=journal(files[TASKS],sha))
+
+def pairs(prs):
+    # Status of a PR on github.com is separate from the review outcome on main.
+    results={}
+    for p in prs:
+        try:
+            m=PAIR.fullmatch(p["title"])
+            if not m or p.get("draft") is not False or p["user"]["login"].lower()!="myenotshop": continue
+            role,code=m.groups()
+            if p["head"]["repo"]["full_name"]!=REPO or p["base"]["ref"]!="main": continue
+            if role=="ASK" and p["head"]["ref"]!="enot-ask-"+code: continue
+            no=int(p["number"])
+            if no<=0: continue
+            datetime.fromisoformat(p["created_at"].replace("Z","+00:00"))
+            raw=(p.get("body") or "")[:2200]
+            if role=="ASK":
+                raw=re.sub(r"^Светочка,\s*","",raw.strip())
+            else:
+                raw=re.sub(r"^Ответ на [^\n]+\n+","",raw.strip())
+            item=results.setdefault(code,{"id":code})
+            if role in item: item["duplicate"]=True
+            item[role]=dict(num=no,text=plain(raw,260),when=p["created_at"],state=p.get("state"))
+        except (KeyError,AttributeError,ValueError,TypeError): continue
+    return sorted((i for i in results.values() if "ASK" in i),key=lambda i:i["ASK"]["num"],reverse=True)[:3]
+
+def outcome_path(code):
+    if not re.fullmatch("[A-Z0-9-]{1,48}",code): raise ValueError
+    return EXCHANGE+code+"-итог.md"
+
+def resolve(records,files,sha):
+    result=[]
+    for item in records:
+        code=item["id"]
+        path=outcome_path(code)
+        doc=files.get(path,"")
+        first=doc.strip().split("\n")[0].strip()
+        entry=dict(item,status="asked",url="",result="")
+        if item.get("duplicate") or ("ACK" in item and item["ACK"]["num"]<=item["ASK"]["num"]):
+            entry["status"]="ambiguous"
+        elif doc:
+            entry["url"]=local_url(path,sha)
+            entry["status"]="unknown"
+            m=re.fullmatch(r"#\s+"+re.escape(code)+r"\s*·\s*(closed|blocked)",first,re.I)
+            if m:
+                entry["status"]=m[1].lower()
+                tail=doc.strip().split("\n\n")[-1].split("[Продолжение]")[0]
+                entry["result"]=plain(tail,300)
+        elif "ACK" in item: entry["status"]="answered"
+        elif item["ASK"].get("state")!="open": entry["status"]="unknown"
+        result.append(entry)
+    return result

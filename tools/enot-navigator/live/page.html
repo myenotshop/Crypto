@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Енот · Штаб в работе</title>
+<link rel="icon" href="data:,"><style nonce="%%NONCE%%">
+*{box-sizing:border-box}body{margin:0;background:#f4f5f1;color:#172e2b;font:15px/1.48 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+a{color:#0c6359;text-underline-offset:3px}button,input,select{font:inherit}button,select{cursor:pointer}button{border:1px solid #d1dbd4;background:white;border-radius:9px;min-height:39px;padding:8px 14px;font-weight:600;color:#183a33}button:hover{border-color:#29816f}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #e78745}header{background:#103b34;color:#fff}main,.box{max-width:1220px;margin:auto;padding:24px 32px}header a{color:#bef4db}nav,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}nav{font-size:14px}nav strong{letter-spacing:2px;font-size:14px}nav a{margin-right:14px}h1,h2,h3,p{margin:0}h1{font-size:clamp(28px,4vw,46px);line-height:1.13;letter-spacing:-1px;margin:24px 0 10px}header p{color:#d6e9df;max-width:810px}#info{display:flex;flex-wrap:wrap;gap:10px;margin-top:21px}#info span{background:#225247;padding:6px 12px;border-radius:7px;font-size:14px}#info b{color:#b8eebd;font-size:19px}section{background:white;border:1px solid #d9e2da;border-radius:14px;padding:20px;margin-bottom:20px}h2{font-size:21px;line-height:1.3}h3{font-size:17px;line-height:1.3}.note,small{font-size:13px;color:#546961}.note{margin-top:7px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:22px;margin:14px 0;color:#435d55}.stats b{font-size:21px;color:#183b32;display:block}.stats span{font-size:13px}progress{display:block;border:none;width:100%;height:6px;border-radius:10px;overflow:hidden;margin-top:8px;background:#e9eee8;accent-color:#218065}progress::-webkit-progress-bar{background:#e9eee8}progress::-webkit-progress-value{background:#218065;border-radius:6px}.workspace{display:grid;grid-template-columns:252px 1fr;gap:23px;align-items:start}aside{display:grid;gap:5px;position:sticky;top:10px}aside button{display:flex;align-items:center;justify-content:space-between;text-align:left;font-size:14px;border:1px solid transparent;background:none;padding:11px 10px}aside small{font-weight:500;color:inherit}aside button.on,button.main{background:#125c4e;color:white;border-color:#125c4e}aside p{margin:10px}#desc{margin:6px 0 13px;max-width:890px}.filters{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:13px}.filters button{font-size:13px;padding:6px 12px;border-radius:20px;min-height:33px}.filters .on{background:#d5ebe0;border-color:#75b69d}.tag{font-size:12px;font-weight:600;padding:4px 9px;border-radius:6px;background:#ecefe7;color:#4c5b4a}.ok{background:#dcf3df;color:#196335}.hold{background:#faecd6;color:#845016}.busy{background:#e6edfa;color:#375086}article{background:white;padding:18px 20px;border:1px solid #d9e2da;border-radius:13px;margin-bottom:12px}article p{margin:9px 0}article .row:last-child{margin-top:14px}article button{font-size:14px}article h3{margin:10px 0 5px;font-size:19px}article .minor{font-size:14px;color:#425b53;background:#f5f7f3;border-radius:8px;padding:11px 13px}article .code{font-weight:700;letter-spacing:.6px}article a{font-size:14px}#details{margin-bottom:12px}dialog{border:1px solid #c4d2c6;border-radius:14px;padding:24px;width:min(610px,94vw);color:#183b32}dialog::backdrop{background:#092c27aa}textarea{resize:vertical;width:100%;margin:13px 0;min-height:212px;font-size:15px;line-height:1.45;font-family:inherit;padding:12px;background:#f6f8f5;border:1px solid #b1ccc0;border-radius:8px}#msg{margin-top:8px;font-size:14px}footer{padding:12px 0 24px}summary{cursor:pointer;color:#174f43;font-weight:600}details p{margin:10px 0}.sectionlabel{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:#546961;font-weight:650}#empty{padding:20px 10px}#switcher{display:none}#list{min-width:0}#notice{min-height:24px}
+@media(max-width:820px){main,.box{padding:18px 16px}.workspace{grid-template-columns:1fr;gap:12px}aside{display:none}#switcher{display:block;width:100%;padding:12px;border-radius:8px;background:#fff;color:#173b30;border:1px solid #a8c5b9}section,article{padding:16px}.stats{grid-template-columns:1fr 1fr;gap:13px}#info{gap:6px}#info span{padding:5px 9px;font-size:13px}article button{width:100%}nav a{display:inline-block;margin-right:9px}.row{gap:9px}h1{margin-top:17px}header p{font-size:14px}body{overflow-wrap:anywhere}}
+[hidden]{display:none!important}body{overflow-wrap:anywhere}header .box{padding-top:23px;padding-bottom:23px}header h1{font-size:clamp(30px,4vw,40px);margin:18px 0 8px}
+header .box>p{max-width:920px}.track{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 18px;font-size:14px}.track b{font-weight:650}.track a{font-size:13px}.track button{margin-left:auto;font-size:14px}.dot{height:9px;width:9px;border-radius:50%;display:inline-block;background:#bc8239}.sync{color:#17664e}.sync .dot{background:#1d8b64;box-shadow:0 0 0 4px #dcece4}button:disabled{opacity:.6;cursor:default}
+#warning{background:#fff1d9;border:1px solid #e9c894;padding:15px;border-radius:10px;margin-bottom:17px;color:#724511}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:14px 0 0}.person{background:#f3f7f3;border-radius:11px;padding:16px 17px;min-width:0}.person+.person{background:#f2f5fb}.person p{margin:7px 0}.person a{font-size:14px}.person h3{font-size:18px}.person .note{margin:6px 0 0}.line{border-top:1px solid #e1e8e1;padding:12px 0 0;margin-top:12px}.item{font-size:14px;line-height:1.5}.item strong{display:block;margin:3px 0}.item a,.person a{display:inline-block;margin:5px 12px 0 0}summary{cursor:pointer;font-weight:650;color:#135a4c;padding:3px 0}details{margin-top:10px}summary:hover{text-decoration:underline}
+#change{border-left:3px solid #2a7967;padding:7px 12px;font-size:14px;margin-bottom:14px;background:#e4efe6;border-radius:0 6px 6px 0}
+#question{color:#595021}#question:empty{display:none}#people .tag{font-size:12px}#setup p{margin:9px 0}#setup kbd,code{padding:3px 6px;border-radius:4px;background:#edf1ec}#setup{font-size:14px}#intro{margin:5px 0 13px}
+#badge{color:#36524a}.track span.note{margin-top:0}#stats:empty{display:none}#info b{font-size:18px}.workspace{margin-top:26px}#rows article{scroll-margin-top:12px}.row.links{justify-content:flex-start;gap:14px}
+#status{font-size:14px}#status:empty{display:none}.sectionlabel{letter-spacing:1px}
+#summary{font-size:14px;margin:13px 0 4px}footer{padding-bottom:30px}.mobileHeads{display:none}
+@media(max-width:820px){.pair{grid-template-columns:1fr;gap:10px}.person{padding:13px}.track{gap:7px}.track button{margin:0;font-size:13px}.track span.note{flex:0 0 100%}h2{font-size:19px}header a{font-size:13px}#info{margin-top:14px}header .box{padding:16px}#switcher{margin-bottom:13px}#desc{font-size:14px}aside{display:none}#summary{font-size:13px}.item{font-size:14px}.person .tag{white-space:normal}nav strong{font-size:12px}.person h3{font-size:17px}#badge{display:none}}
+#info,.track,.filters{gap:0}#info span{margin:0 9px 6px 0}.track>*{margin-right:12px}.track button{margin-right:0}.filters button{margin:0 6px 6px 0}.track>.dot{margin-left:4px}#info{margin-top:18px}header .box{padding-bottom:17px}
+.person .recent{font-size:14px;margin-top:11px;padding-top:9px;border-top:1px solid #dae6dc}
+#how{font-size:13px;margin-top:8px}#how p{margin:8px 0}.person a,nav a,a{font-family:"Segoe UI",Arial,"DejaVu Sans",sans-serif}
+@media(max-width:820px){.track{row-gap:6px}.track>*{margin-bottom:5px}#info span{margin:0 5px 5px 0}#info{margin-top:14px}header .box{padding-bottom:12px}}
+</style></head>
+<body>
+<header><div class="box"><nav><strong>ЕНОТ &nbsp; / &nbsp; ШТАБ 3.1</strong><div>
+<a id="live" target="_blank" rel="noreferrer">Очередь GitHub ↗</a>
+<a id="strategy" target="_blank" rel="noreferrer">Стратегия ↗</a></div></nav>
+<h1>Чем занят Штаб</h1><p id="aim">Последние результаты, работа по направлениям и свободные задачи.</p>
+<div id="info"></div></div></header><main>
+<div class="track" id="track"><i class="dot"></i><b id="health" role="status">Подключаюсь к GitHub…</b><span id="checked" class="note"></span>
+<a id="commit" target="_blank" rel="noreferrer" hidden></a><span class="note" id="badge"></span><button id="refresh">↻ &nbsp; Обновить</button></div>
+<div id="warning" hidden role="alert"></div>
+<section id="setup" hidden>
+<h2>Как подключить GitHub</h2>
+<p>Навигатор читает приватный проект через доступ на этом компьютере. Проверь интернет и открой <a href="https://github.com/myenotshop/Crypto" target="_blank" rel="noreferrer">myenotshop/Crypto ↗</a> под своим аккаунтом. Для навигатора нужен Git с сохранённым доступом или GitHub CLI.</p>
+<p>Для полной ленты установи <a href="https://cli.github.com/" target="_blank" rel="noreferrer">GitHub CLI ↗</a>, если его ещё нет. Открой новое окно PowerShell, выполни <code>gh auth login --hostname github.com --web</code> и войди через браузер. Если GitHub CLI уже настроен, проверь <code>gh auth status</code>. Не отправляй пароли, ключи или коды в чат.</p>
+<p>После установки запусти навигатор заново. Если программа уже была установлена, нажми «Обновить».</p></section>
+<div id="dashboard" hidden>
+<div id="change" hidden></div>
+<section>
+<div class="row"><h2>Людочка и Светочка</h2><a href="https://github.com/myenotshop/Crypto/pulls?q=is%3Apr+sort%3Acreated-desc" target="_blank" rel="noreferrer">Весь обмен ↗</a></div>
+<div id="people" class="pair"></div><p class="note" id="sourceNote"></p>
+<details id="how" hidden><summary>Как открыть полную ленту</summary><p>Установи <a href="https://cli.github.com/" target="_blank" rel="noreferrer">GitHub CLI</a>, если его ещё нет. В новом окне PowerShell выполни <code>gh auth login --hostname github.com --web</code>. После входа через браузер перезапусти навигатор. Он использует доступ с твоего компьютера. В чате и на этой странице вводить ключи не нужно.</p></details>
+<details id="history"><summary>Последние запросы и ответы</summary><div id="exchanges"></div></details>
+<details><summary>Что уже сделали</summary><div id="done"></div></details>
+<details><summary>Что доказано и чего не хватает</summary><div id="goals"></div></details>
+<p id="summary"></p><p class="note" id="question"></p>
+</section>
+<section><div class="row"><h2>Хомяк · глубина разбора</h2><a id="course" target="_blank" rel="noreferrer">Ревизия в GitHub ↗</a></div>
+<div class="stats" id="stats"></div><p class="note" id="learnNote"></p>
+<details id="coverage"><summary>Как посчитано</summary><p class="item" id="method"></p></details>
+</section>
+<div class="workspace"><aside id="side"></aside><div id="list"><select id="switcher" aria-label="Направление"></select>
+<h2 id="direction"></h2><p id="desc"></p><div id="filters" class="filters"></div>
+<div id="notice" class="note"></div><div id="rows"></div></div></div></div>
+<footer class="note">Енот · Только чтение. Данные поступают из приватного проекта myenotshop/Crypto. Навигатор хранит последнюю успешную копию на этом компьютере. Вкладка показывает опубликованную работу. Закрытые чаты и действия до публикации ей недоступны.</footer>
+<dialog id="dlg"><div class="row"><h2 id="dt"></h2><button id="back">Закрыть</button></div><textarea id="prompt" readonly aria-label="Задание новому чату"></textarea><div class="row"><button class="main" id="copy">Скопировать задание</button><span role="status" id="msg"></span></div></dialog>
+</main><script nonce="%%NONCE%%">
+"use strict";
+if(!Element.prototype.replaceChildren)Element.prototype.replaceChildren=function(){this.textContent=""};
+const promptBase="Енот, myenotshop/Crypto. Возьми только блок @ID@. Открой свежий main, AGENTS.md и раздел «Пульт Штаба» в задачи.md. Сверь зависимости, действующие решения, продолжения и занятость в других чатах. Если свободен, запиши себя и уникальную сессию в его строку по свежему SHA до начала. При конфликте перечитай, чужое не забирай. По ссылке на @ID@ выполни первый шаг, проверь критерий и опровержение. Сохрани результат, точную ссылку, что осталось и как продолжить. Если блок занят или закрыт, только назови ближайший свободный в том же направлении. Без вскрытия контроля, покупок, изменения риска или реальной торговли.";
+const $=id=>document.getElementById(id),web="https://github.com/myenotshop/Crypto/",url=web+"blob/main/";
+$("live").href=url+"задачи.md#пульт-штаба";$("strategy").href=url+"проект/Штаб-3.1.md#направления-развития";$("course").href=url+"внешние-материалы/енот-исследования/Ревизия.md";
+function node(n,t,c){let e=document.createElement(n);if(t!==undefined)e.textContent=t;if(c)e.className=c;return e}
+function btn(t,act,c){let e=node("button",t,c);e.onclick=act;return e}
+function addLink(box,title,u){
+ if(!u||!u.startsWith(web))return;
+ let dest; try{dest=new URL(u)}catch(e){return}
+ if(!dest.href.startsWith(web))return;
+ let a=node("a",title+" ↗");a.href=dest.href;a.target="_blank";a.rel="noreferrer";box.append(a)
+}
+const when=t=>new Date(t).toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"});
+const pr=num=>web+"pull/"+Number(num);
+const label={asked:"Передано Светочке",answered:"Ответ опубликован",closed:"Проверка завершена",blocked:"Есть препятствие",unknown:"Итог требует сверки",ambiguous:"Несколько совпадений"};
+const family=id=>id.replace(/[0-9]+$/,"");
+const style=s=>({"свободно":"ok","ведут":"busy","в работе":"busy","на проверке":"busy","ждёт":"hold","пауза":"hold"}[s]||"");
+function person(who,subtitle,text,extra){
+ let el=node("div",undefined,"person"),bar=node("div",undefined,"row");
+ bar.append(node("h3",who),node("span",subtitle,"tag "+(who==="Людочка"?"ok":"busy")));el.append(bar,node("p",text));
+ if(extra)el.append(node("div",extra,"note"));$("people").append(el);return el
+}
+function line(parent,title,text){
+ let el=node("div",undefined,"line item");el.append(node("strong",title),node("div",text));$(parent).append(el);return el
+}
+function renderWork(v){
+ for(let id of ["people","exchanges","done","goals"])$(id).replaceChildren();
+ const log=v.log,lines=v.exchanges,tip=lines[0],latest=lines.find(x=>x.ACK),last=log.find(x=>x.by==="Людочка")||log[0];
+ const tested=lines.find(x=>["closed","blocked"].includes(x.status))||v.recent;
+ const current=v.cards.filter(c=>["в работе","на проверке"].includes(c[2]));
+ 
+ let ly,sv;
+ if(tip){
+  const a=tip.ASK;
+  ly=person("Людочка","Последний запрос",a.text?a.text.charAt(0).toUpperCase()+a.text.slice(1):tip.id,"№"+a.num+" · "+when(a.when));
+  addLink(ly,"Запрос №"+a.num,pr(a.num));
+  if(last&&last.by==="Людочка"){
+   const recent=node("div",undefined,"recent");recent.append(node("strong","Из журнала · "+last.work),node("p",last.text.split(". ")[0].slice(0,210).replace(/\.?$/,".")));
+   addLink(recent,"Открыть запись",last.url);ly.append(recent)
+  }
+  if(tested&&tested!==latest)addLink(ly,label[tested.status]+(tested.ACK?" №"+tested.ACK.num:""),tested.url);
+  if(latest){
+   const r=latest.ACK;
+   sv=person("Светочка","Последний ответ",r.text||latest.id,"К запросу №"+latest.ASK.num+" · "+when(r.when));
+   addLink(sv,"Ответ №"+r.num,pr(r.num));if(latest.url)addLink(sv,label[latest.status],latest.url)
+  }else sv=person("Светочка","Ожидаем сведения","В последних парах ответов пока нет. Открытие запроса само по себе не подтверждает запуск.");
+  $("sourceNote").textContent=tip.status==="asked"?"На запрос №"+a.num+" среди последних 30 PR ответ пока не найден. Старт работы не подтверждён.":("Запрос №"+a.num+" · "+label[tip.status]+(tip.status==="answered"?". Заключение в текущей версии main пока не найдено.":".")); 
+  if(v.review_error)$("sourceNote").textContent+=" Не получилось проверить файлы итогов.";
+ }else{
+  ly=person("Людочка",last&&last.by==="Людочка"?"В журнале":"Журнал Штаба",last?last.text:"В журнале пока нет свежих записей.",last?[last.day,last.work].join(" · "):"");
+  if(last)addLink(ly,"Запись в GitHub",last.url);
+  const hints=v.signals||[],hint=hints.find(x=>x.kind==="ACK"),ask=hints.find(x=>x.kind==="ASK");
+  if(ask){
+   if(ask.text)ly.append(node("div","Последний файл запроса · "+ask.text,"recent"));
+   addLink(ly,"Файл запроса №"+ask.num,pr(ask.num))
+  }
+  sv=person("Светочка",hint?"Файл ответа":"Сверить обмен",hint?(hint.text||hint.id+" · в ветке найден файл ответа."):"Открой обмен в GitHub, чтобы сверить ответы. Авторство и статус по одному списку веток установить нельзя.",hint?"Нужно сверить автора и статус в GitHub.":"");
+  if(hint)addLink(sv,"Проверить №"+hint.num,pr(hint.num));
+  if(v.recent&&hint&&hint.id===v.recent.id)addLink(sv,label[v.recent.status],v.recent.url);
+  addLink(sv,"Все ответы",web+"pulls?q=is%3Apr+ENOT-SKR5-ACK+sort%3Acreated-desc");
+  $("sourceNote").textContent=v.mode==="gh"?"В последних 30 PR нет подходящих пар.":"Доступна очередь main. Для сверки авторов и статусов PR нужен вход в GitHub CLI.";
+ }
+ $("how").hidden=v.mode==="gh";
+ for(let o of lines){
+  const el=line("exchanges","№"+o.ASK.num+" · "+label[o.status]+" · "+when(o.ASK.when),o.ASK.text||o.id);
+  if(o.ACK)el.append(node("p","Ответ №"+o.ACK.num+" · "+(o.ACK.text||"См. запись в GitHub")));
+  if(o.result)el.append(node("p",o.result,"minor"));
+  addLink(el,"Запрос",pr(o.ASK.num));if(o.ACK)addLink(el,"Ответ",pr(o.ACK.num));if(o.url)addLink(el,"Итог",o.url)
+ }
+ for(let x of v.signals||[]){
+  let el=line("exchanges","№"+x.num+" · "+(x.kind==="ASK"?"Файл запроса":"Файл ответа"),x.id);
+  addLink(el,"Сверить в GitHub",pr(x.num))
+ }
+ $("history").hidden=!$("exchanges").children.length;
+ if(tested&&tested.result)addLink(line("done",label[tested.status]+" · "+tested.id,tested.result),"Заключение",tested.url);
+ for(let rec of log)addLink(line("done",[rec.day,rec.by,rec.work].filter(Boolean).join(" · "),rec.text),"Источник",rec.url);
+ addLink($("done"),"Полный журнал",url+"задачи.md#продолжение-работы");
+ for(let [q,answer,stage,link] of v.goals)addLink(line("goals",q,answer),stage,link||$("live").href);
+ $("summary").textContent=(current.length?"По записи в очереди  ·  ":"")+current.map(c=>c[0]+" · "+c[1]+" — "+c[2]+" ("+c[3]+")").join("  •  ");
+ $("question").textContent=v.decision||"";
+}
+let group="",state="все",dirs=[],cards=[],online=false,busy=false,last=null,first=null,baseline=false,rendered="",activeId="";
+function choose(v){group=v;state="все";render()}
+$("switcher").onchange=e=>choose(e.target.value);
+function show(c){
+ if(!online||!c[9])return;
+ activeId=c[0];$("dt").textContent=c[0]+" · "+c[1];$("prompt").value=promptBase.split("@ID@").join(c[0]);$("msg").textContent="Вставь в чат с доступом к GitHub.";$("dlg").showModal();$("prompt").select()
+}
+$("back").onclick=()=>$("dlg").close();
+$("copy").onclick=async()=>{
+ if(!online||!cards.some(c=>c[0]===activeId&&c[9]))return;
+ let ok=false;try{await navigator.clipboard.writeText($("prompt").value);ok=true}catch(e){$("prompt").select();try{ok=document.execCommand("copy")}catch(e){}}
+ $("msg").textContent=ok?"Скопировано. Блок ещё не занят.":"Текст выделен. Скопируй его вручную."
+};
+function render(){
+ for(let id of ["side","rows","filters","switcher"])$(id).replaceChildren();
+ if(!dirs.some(d=>d[0]===group))group="";
+ $("side").append(node("p","Направления","sectionlabel"));
+ for(let [id,name] of [["","Все направления"],...dirs]){
+  let o=node("option",name);o.value=id;$("switcher").append(o);
+  let b=btn(name,()=>choose(id),id===group?"on":"");b.append(node("small",cards.filter(x=>!id||family(x[0])===id).length));$("side").append(b)
+ }
+ $("switcher").value=group;
+ let cur=dirs.find(d=>d[0]===group);
+ $("direction").textContent=cur?cur[1]:"Блоки Штаба";
+ $("desc").textContent=cur?cur[2]:"«Ведут» означает закрепление за направлением. В «Принято» входят только результаты, указанные в карточках.";
+ let pool=cards.filter(c=>!group||family(c[0])===group);
+ let active=["в работе","на проверке","ведут"];
+ let flags=[...new Set(["все","занятые","свободно",...active,"ждёт","пауза","принято",...pool.map(c=>c[2])])];
+ const fit=(c,f)=>f==="все"||c[2]===f||(f==="занятые"&&active.includes(c[2]));
+ if(!pool.some(c=>fit(c,state)))state="все";
+ for(let f of flags){let n=pool.filter(c=>fit(c,f)).length;if(!n)continue;let b=btn((f==="занятые"?"Занятые":f[0].toUpperCase()+f.slice(1))+" · "+n,()=>{state=f;render()},f===state?"on":"");b.setAttribute("aria-pressed",f===state);$("filters").append(b)}
+ $("notice").textContent=online?"Кнопка готовит текст для нового чата. Занятость чаты сверяют по GitHub.":"Показана сохранённая копия. Выдача заданий отключена до связи с GitHub.";
+ let shown=pool.filter(c=>fit(c,state));
+ if(state==="все"||state==="занятые"){let rank=c=>({"в работе":1,"на проверке":2,"ведут":3,"свободно":4}[c[2]]||5);shown.sort((a,b)=>rank(a)-rank(b))}
+ for(let c of shown){
+  let [id,title,status,owner,need,proof,source,step,check,free]=c,a=node("article"),r=node("div",undefined,"row"),ft=node("div",undefined,"row");
+  let d=dirs.find(x=>x[0]===family(id));r.append(node("span",id+"  ·  "+d[1],"code"),node("span",status,"tag "+style(status)));a.append(r,node("h3",title),node("p",step||"Проверь подробности в очереди."));
+  if(check){let desc=node("p",undefined,"minor");desc.append(node("strong","Как проверить. "),document.createTextNode(check));a.append(desc)}
+  let parts=[];if(owner!=="—")parts.push(owner);if(need!=="—")parts.push("Зависит от "+need);if(status==="свободно"&&!free)parts.push("Нужно сверить условия");if(parts.length)a.append(node("p",parts.join("  ·  "),"note"));
+  addLink(ft,"Основание",source);if(proof)addLink(ft,"Запись",proof);
+  if(online&&free)ft.append(btn("Задание для чата ↗",()=>show(c),"main"));else addLink(ft,"Сверить в очереди",$("live").href);
+  a.append(ft);$("rows").append(a)
+ }
+}
+function delta(v){
+ if(!first)return "";
+ let before=new Map(first.cards.map(c=>[c[0],c[2]+" · "+c[3]]));
+ let notes=v.cards.filter(c=>before.get(c[0])!==c[2]+" · "+c[3]).map(c=>c[0]+" — "+c[2]);
+ const num=o=>Math.max(0,...o.exchanges.map(k=>k.ACK?k.ACK.num:k.ASK.num),...(o.signals||[]).map(x=>x.num));
+ if(num(v)>num(first))notes.unshift("новая запись №"+num(v));
+ if(v.log[0]&&(!first.log[0]||v.log[0].text!==first.log[0].text))notes.unshift("обновлён журнал");
+ if(first.course.rev!==v.course.rev&&v.course.rev)notes.push("Хомяк · "+v.course.rev);
+ return notes.length?"С начала просмотра  ·  "+notes.slice(0,5).join("  ·  "):""
+}
+function board(v){
+ cards=v.cards;dirs=v.dirs;
+ if($("dlg").open&&!cards.some(c=>c[0]===activeId&&c[9]&&online))$("dlg").close();
+ $("aim").textContent=v.aim||"Последние результаты, работа по направлениям и свободные задачи.";
+ $("change").textContent=delta(v);$("change").hidden=!$("change").textContent;
+ $("dashboard").hidden=false;
+ $("info").replaceChildren();
+ for(let [n,t] of [[dirs.length,"направлений"],[cards.length,"блоков"],[cards.filter(c=>c[2]==="принято").length,"принято"],[cards.filter(c=>c[2]==="на проверке").length,"на проверке"],[cards.filter(c=>c[9]).length,"свободно"]]){
+  let item=node("span");item.append(node("b",n),document.createTextNode(" "+t));$("info").append(item)
+ }
+ renderWork(v);
+ $("stats").replaceChildren();
+ for(let [label,n,m] of v.course.stats){let e=node("div"),p=node("progress");p.max=m;p.value=n;p.setAttribute("aria-label",label);e.append(node("b",n.toLocaleString("ru-RU")+" / "+m.toLocaleString("ru-RU")),node("span",label),p);$("stats").append(e)}
+ $("learnNote").textContent=(v.course.rev?v.course.rev+" · ":"")+(v.course.stats.length===4?"Показатели измеряют разные вещи. Их нельзя складывать.":"Часть счётчиков требует сверки с таблицей навыков. Неизвестные значения скрыты.");
+ $("method").textContent=v.course.source;$("coverage").hidden=!v.course.source;
+ addLink($("method")," Таблица навыков",url+"внешние-материалы/енот-исследования/обучение-енота/Хомяк-навыки.md");
+ render()
+}
+const errors={starting:"",access:"Нет доступа к приватному репозиторию. Проверь подключение и авторизацию.",missing:"На компьютере не найдены Git или GitHub CLI.",limit:"GitHub просит сделать паузу. Навигатор повторит попытку автоматически.",git_format:"Git не подтвердил выборочное чтение. Для обновления используй GitHub CLI.",format:"Структура данных изменилась. Сверь очередь по ссылке в шапке.",server:"Связь с локальным навигатором потеряна. Открой программу ещё раз.",old:"Данные давно не проверялись. Нажми «Обновить»."};
+function display(s){
+ if(s.data)last=s.data;
+ const v=last&&last.view;
+ online=!!v&&!s.error&&(Date.now()/1000-last.checked<150);
+ const issue=s.error||(online?"":"old");
+ $("track").className="track"+(online?" sync":"");
+ $("health").textContent=online?"Получено из GitHub":issue==="starting"?"Проверяю GitHub…":v?"Сохранённая копия":"Нет свежих данных";
+ $("checked").textContent=v?"Сверено "+when(last.checked*1000):"";
+ $("badge").textContent=online?(v.mode==="gh"?"GitHub CLI":"Git · очередь и журнал")+" · раз в минуту":"";
+ $("commit").hidden=!v;if(v){$("commit").href=web+"commit/"+v.sha;$("commit").textContent=v.sha.slice(0,8)+" ↗"}
+ $("warning").textContent=errors[issue]||(s.cacheError?"Не удалось сохранить копию на диске.":"");
+ $("warning").hidden=!$("warning").textContent;
+ $("setup").hidden=!["missing","access","git_format"].includes(issue);
+ if(v){
+  if(!baseline){first=v;baseline=true}
+  const mark=JSON.stringify([v,online]);
+  if(mark!==rendered){board(v);rendered=mark}
+ }
+}
+async function get(mode){
+ let r=await fetch(mode,{cache:"no-store",headers:{"X-Enot-View":"1"}});
+ if(!r.ok)throw Error();return r.json()
+}
+let timer;
+async function refresh(force=false,initial=false){
+ if(busy)return;
+ busy=true;clearTimeout(timer);
+ $("refresh").disabled=true;$("refresh").textContent="Обновляю…";
+ let delay=60;
+ try{
+  if(initial)display(await get("last"));
+  const s=await get(force?"refresh":"check");
+  display(s);delay=Math.max(12,Math.min(300,s.delay||60))
+ }catch(e){display({error:"server"})}
+ finally{busy=false;$("refresh").disabled=false;$("refresh").textContent="↻  Обновить";timer=setTimeout(()=>refresh(),delay*1000+250)}
+}
+$("refresh").onclick=()=>refresh(true);
+window.addEventListener("online",()=>refresh(true));
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
+setInterval(()=>{if(online&&last&&Date.now()/1000-last.checked>=150)display({error:"old"})},12000);
+refresh(false,true);
+</script></body></html>
