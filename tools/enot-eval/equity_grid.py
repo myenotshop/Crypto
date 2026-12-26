@@ -142,7 +142,7 @@ def annotate_reserves(grid, sessions, batch, requests):
     pending fill the amount is already absent from reconstructed cash. For a
     pending refusal it must still be subtracted from freely available cash.
     """
-    if batch["status"] not in ("atomic_batch","pre_credit_batches"):
+    if batch["status"] not in ("atomic_batch","pre_credit_batches","credit_batches"):
         return
     read, due = _reader(sessions)
     start = {(r["snapshot"],r["uid"]):r["at_ms"] for r in requests}
