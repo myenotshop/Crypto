@@ -173,7 +173,7 @@ def compare(plan, expected, scans, receipt, outcomes):
     report = audit.compare(group, audit.pin(group), refs, receipt[1], outcomes)
     report["coverage"] = rows
     report["counts"] = _counts(rows)
-    if report["status"] == "complete":
+    if report["status"] in ("complete", "partial_ideas"):
         # Bind the ledger by the same path index; never reconstruct it by P&L.
         accounts = linked.evaluate(refs, receipt[1][1], outcomes)
         for mode in ("shared", "separate"):
@@ -186,8 +186,12 @@ def compare(plan, expected, scans, receipt, outcomes):
                                  ledger=run["ledger"] if run else [])
                     requested = report["counts"]["roles"][role]["requested"]
                     skips = sum(event["action"] == "skip" for event in value["ledger"])
-                    require(requested == skips + value["trades"]
-                            and value["ideas"] <= value["trades"], "Unbalanced attempts")
+                    require(requested == skips + value["trades"], "Unbalanced attempts")
+                    if value["idea_status"] == "overlap":
+                        require(value["ideas"] is None and value["net_per_idea"] is None
+                                and value["overlaps"], "Ambiguous idea silently counted")
+                    else:
+                        require(value["ideas"] <= value["trades"], "Too many ideas")
                     value.update(requested=requested, capital_skips=skips)
                     require(value["cash"] == linked.INITIAL + value["net"], "Wrong final cash")
     return report
