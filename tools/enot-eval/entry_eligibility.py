@@ -147,8 +147,14 @@ def _allocate(plan, keys, denied, initial, fee):
                  amount=r["before"]-r["after"],free=r["after"]) for r in rows]
 
 
-def _choices(times, requests, refused, credits, permissions, receipts):
-    """One common listing prefix, independent fixture quotes, shared by all roles."""
+def _choices(times, requests, refused, credits, permissions, receipts, messages=None):
+    """Choose one feed prefix and one visibility bit per price message.
+
+    Without message identity the independent-quote envelope is retained.
+    All roles use the same choices. An unavailable permission can hold
+    back one credit even though both prices are already known.
+    """
+    messages = messages or {}
     options, bound = [], 1
     for at in times:
         tied = {requests[k]["proof_index"] for k in refused
@@ -156,8 +162,12 @@ def _choices(times, requests, refused, credits, permissions, receipts):
         due = {k for k, x in credits.items() if x.available_ms == at}
         tied.update(permissions[k]["permission_index"] for k in due
                     if k in permissions and permissions[k]["permission_ms"] == at)
-        prices = sorted(k for k in due if receipts[k] == at)
-        bound *= (1 + len(tied)) * (1 << len(prices))
+        prices = {k for k in due if receipts[k] == at}
+        groups = {}
+        for k in sorted(prices):
+            # Missing IDs use distinct (snapshot, uid) tuples, disjoint from strings.
+            groups.setdefault(messages.get(k, k), set()).add(k)
+        bound *= (1 + len(tied)) * (1 << len(groups))
         if bound > capital.MAX_PATHS:
             return None
         choices = []
@@ -166,10 +176,13 @@ def _choices(times, requests, refused, credits, permissions, receipts):
                          or (index is not None and permissions[k]["permission_index"] <= index)}
             # A quote alone cannot release funds. Collapse choices which
             # differ only by a quote still awaiting its listing permission.
-            optional = sorted(permitted.intersection(prices))
+            optional = [members & permitted for members in groups.values() if members & permitted]
             for mask in product((False, True), repeat=len(optional)):
-                visible = {k for k, flag in zip(optional, mask, strict=True) if flag}
-                choices.append((index, (permitted - set(prices)) | visible))
+                visible = permitted - prices
+                for members, flag in zip(optional, mask, strict=True):
+                    if flag:
+                        visible.update(members)
+                choices.append((index, visible))
         options.append(choices)
     return options
 
@@ -232,7 +245,7 @@ def reservations(requests, sales, sessions, linked):
         intents[role] = keys
 
     permissions = {(r["snapshot"],r["uid"]):r for r in sales}
-    credits, receipts = {}, {}
+    credits, receipts, messages = {}, {}, {}
     for plan,result,_ in sessions:
         sid = plan["source"][1]["id"]
         future = result["future"]
@@ -251,8 +264,10 @@ def reservations(requests, sales, sessions, linked):
                     "Invalid joint credit clock")
             credits[key] = capital.Exit(key,got,price,linked.FEE)
             receipts[key] = receipt
+            if symbol in future.get("price_message_ids", {}):
+                messages[key] = future["price_message_ids"][symbol]
 
-    options = _choices(times,by_key,refused,credits,permissions,receipts)
+    options = _choices(times,by_key,refused,credits,permissions,receipts,messages)
     if options is None:
         return dict(status="reservation_path_limit",variants=None)
     joint = any(x.available_ms <= times[-1] for x in credits.values())
