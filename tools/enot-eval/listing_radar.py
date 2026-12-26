@@ -200,14 +200,19 @@ def _verify_scans(expected, evidence, scans, rows, *, allow_missing=False):
                 f"Snapshot changed after capture: {sid}")
 
 
-def resolve(plan, expected, evidence):
-    """Report unavailable denominators explicitly, independent of scan files."""
-    require(pin(plan) == expected, "Registration changed")
+def _messages(evidence):
     raw = Path(evidence.path).read_bytes()
     require(trial.digest(raw) == evidence.head, "Listing journal changed")
     msgs = json.loads(raw)
-    require(type(msgs) is list and raw == as_bytes(msgs)
-            and set(evidence.prefixes) == {m.snapshot for m in plan.moments},
+    require(type(msgs) is list and raw == as_bytes(msgs), "Incomplete listing capture")
+    return msgs
+
+
+def resolve(plan, expected, evidence):
+    """Report unavailable denominators explicitly, independent of scan files."""
+    require(pin(plan) == expected, "Registration changed")
+    msgs = _messages(evidence)
+    require(set(evidence.prefixes) == {m.snapshot for m in plan.moments},
             "Incomplete listing capture")
     deadline = max(m.deadline_ms for m in plan.moments)
     if plan.exit_wait_ms is not None:
@@ -303,11 +308,10 @@ def _bind(plan, expected, evidence, scans):
         _capture_times(m, r)
     requests, sales = [], []
     if plan.check_entries:
-        raw = Path(evidence.path).read_bytes()
-        require(trial.digest(raw) == evidence.head, "Listing journal changed")
-        requests = entry.decisions(plan,json.loads(raw),observed,_read)
+        messages = _messages(evidence)
+        requests = entry.decisions(plan,messages,observed,_read)
         if plan.exit_wait_ms is not None:
-            sales = closing.decisions(plan,json.loads(raw),requests,_read)
+            sales = closing.decisions(plan,messages,requests,_read)
         if any(x["status"] == "unproven" for x in requests+sales):
             _,_,group,refs = radar._checked(schedule,key,scans)
             entry.check_budget(requests+sales,audit.joint_capacity(group,audit.pin(group),refs))
@@ -389,6 +393,125 @@ def _summarize_drawdowns(report):
     report["drawdown_by_net"] = summary
 
 
+def _entry_search(plan, messages):
+    """One missing sequence, evaluated at the entry deadline only.
+
+    Build a bounded search over effective times and identities. A change can
+    refer to a known identity, or to a new listing. A new UID that occurs
+    nowhere else cannot repair a visible change. Its only possible effect
+    on these entries is neutral, represented by a fresh ticker.
+    """
+    m, = plan.moments
+    at = m.decision_ms
+    events, marks, prefix = _read(plan, messages, m.deadline_ms)
+    need = min((n for through, n in marks if through >= at), default=None)
+    if need is None:
+        return "no_mark", None, {}
+    seen = [n for n in events if n <= need]
+    if need - len(seen) != 1:
+        return "not_one_gap", None, {}
+    # Do not allocate a range up to an untrusted 63-bit sequence number.
+    missing = need * (need + 1) // 2 - sum(seen)
+    if any(kind == "unclear" for _, _, kind, _ in events.values()):
+        return "unknown_scope", missing, {}
+    if len(prefix) > 64 or len(plan.initial) > 64:
+        return "search_limit", missing, {}
+    start = 1 + max((w for w, n in marks if n < missing), default=0)
+    if start <= m.at_ms or m.deadline_ms <= m.at_ms:
+        return "unsealed_snapshot", missing, {}
+
+    # Ordering by (effective_ms, seq) is constant inside every open
+    # interval. Include the equal-time cuts and the first integer after.
+    times = {start, at, at+1}
+    names = set(plan.initial)
+    for when, _, _, uid in events.values():
+        times.update((when, when+1))
+        names.add(uid)
+    times = sorted(t for t in times if t >= start and trial.j.stamp(t))
+    tickers = {_ticker(uid) for uid in names}
+    ticker = "GAP"
+    while ticker in tickers:
+        ticker += "X"
+    kinds = ("list", "delist", "stop", "go")
+    if plan.exit_wait_ms is not None:
+        kinds += ("stop_exit", "go_exit", "unclear")
+    if len(times) * (1 + len(kinds) * len(names)) > 4096:
+        return "search_limit", missing, {}
+    changes = [("list", ticker + "#1")]
+    changes.extend((kind, uid) for uid in sorted(names) for kind in kinds)
+    return None, missing, (prefix, times, changes)
+
+
+def _entry_support(plan, messages, requests):
+    """Test the two UID decisions together, never one switch per role."""
+    if len(plan.moments) != 1 or len(requests) != 2:
+        return "outside_pair", None, {}
+    reason, missing, search = _entry_search(plan, messages)
+    if reason:
+        return reason, missing, {}
+    m, = plan.moments
+    prefix, times, changes = search
+    witnesses = {}
+    for kind, uid in changes:
+        for when in times:
+            proposal = dict(source=plan.source, seq=missing, kind=kind, uid=uid,
+                            effective_ms=when, got_ms=m.deadline_ms)
+            try:
+                events, marks, _ = _read(plan, prefix+[proposal], m.deadline_ms)
+                states = [entry.verdict(plan.initial, events, marks, row["uid"],
+                                        m.decision_ms)[0] for row in requests]
+            except ValueError:
+                continue  # Contradicts a mark, membership, or state transition.
+            decisions = [dict(snapshot=m.snapshot, uid=r["uid"], status=state)
+                         for r, state in zip(requests, states, strict=True)]
+            for denied in entry.scenarios(decisions):
+                if "unproven" in states:
+                    # An unclear change can leave a compatible branch unproved.
+                    witnesses.setdefault(denied, None)
+                elif witnesses.get(denied) is None:
+                    witnesses[denied] = proposal
+    if not witnesses:
+        return "no_completion", missing, {}
+    return None, missing, witnesses
+
+
+def _annotate_entries(plan, messages, requests, report):
+    reason, missing, witnesses = _entry_support(plan, messages, requests)
+    scenarios = report["conditional_envelope"]
+    supported = []
+    for branch in scenarios:
+        key = frozenset(branch["denied"])
+        witness = witnesses.get(key)
+        state = "unchecked"
+        if witness is not None:
+            state = "witnessed"
+        elif not reason and key not in witnesses:
+            state = "impossible"
+        branch["entry_support"] = dict(status=state, hypothetical_change=witness)
+        if witness is not None:
+            supported.append(branch)
+    status = "unchecked" if reason else "checked"
+    if reason == "no_completion":
+        status = "inconsistent"
+    elif None in witnesses.values():
+        status = "partial"
+    detail = dict(scope="entry_only", missing_seq=missing, reason=reason, status=status,
+                  retrospective_cash=None)
+    report["entry_evidence"] = detail
+    # Do not turn an entry witness into proof of permission to sell.
+    # Even without exit checks, a capital skip could distinguish the
+    # retrospective ledger from the actual reservation order.
+    variants = report["entry_round"]["variants"]
+    if (reason or plan.exit_wait_ms is not None or not variants
+            or any(d["action"] == "skip" for v in variants for a in v["accounts"].values()
+                   for d in a["decisions"])
+            or not all(s["status"] == "complete" and s["shared"] for s in supported)):
+        return
+    require(len(supported) == len(witnesses), "Missing entry scenario")
+    detail["retrospective_cash"] = sorted({tuple(a["cash"] for a in row["accounts"])
+                                           for s in supported for row in s["shared"]})
+
+
 def compare(plan, expected, evidence, scans, receipt, outcomes):
     schedule,key,digest,rows,requests,sales = _bind(plan,expected,evidence,scans)
     _validate(plan,receipt,digest,requests,sales)
@@ -442,6 +565,8 @@ def compare(plan, expected, evidence, scans, receipt, outcomes):
             requests,sales,linked._scheduled(sessions,sales),linked)
         if plan.grid is not None:
             equity.annotate_reserves(plan.grid,sessions,report["entry_round"],requests)
+        if any(r["status"] == "unproven" for r in requests):
+            _annotate_entries(plan, _messages(evidence), requests, report)
     report["exit_checks"] = plan.exit_wait_ms is not None
     report["planned_exits"] = sales if plan.exit_wait_ms is not None else None
     report["entry_checks"] = plan.check_entries
