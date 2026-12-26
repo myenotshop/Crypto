@@ -375,11 +375,6 @@ def reservations(requests, sales, sessions, linked):
     options = _choices(times,by_key,refused,credits,permissions,receipts,messages)
     if options is None:
         return dict(status="reservation_path_limit",variants=None)
-    if uncertain:
-        prefixes = {role: _role_prefix(plans, keys, by_key, options, credits, linked, queues, uncertain)
-                    for role, keys in intents.items()}
-        return dict(status="possible_sale_before_or_at_decision", variants=None,
-                    prefix_basis="recorded_spendable_cash", reservation_prefixes=prefixes)
     joint = any(x.available_ms <= times[-1] for x in credits.values())
     variants = []
     for cuts in product(*options):
@@ -391,6 +386,14 @@ def reservations(requests, sales, sessions, linked):
             released = [dict(key=k,at_ms=by_key[k]["proof_ms"],fee=0)
                         for k in sorted(reserved & refused,key=lambda k:(by_key[k]["proof_ms"],k))]
             accepted = reserved-refused
+            if uncertain:
+                # Reconstruct only the reservation book under the registered
+                # deadlines. No price or no proof means no spendable proceeds.
+                # A request still ties up cash until its *recorded* refusal.
+                # These paths do not establish a fill, position or P&L.
+                accounts[role] = dict(decisions=rows, released=released, settled=None,
+                                      unproven_credits_due_by_last_decision=sorted(accepted & uncertain.keys()))
+                continue
             result = None
             if not accepted:
                 result = dict(cash=linked.INITIAL,fees=0,net=0,ledger=[],open_keys=[])
@@ -412,6 +415,16 @@ def reservations(requests, sales, sessions, linked):
             variant["cuts"] = [dict(at_ms=t,after_tied_index=i,tied_credits_before=sorted(keys))
                                for t,(i,keys) in zip(times,cuts,strict=True)]
         variants.append(variant)
+    if uncertain:
+        prefixes = {role: _role_prefix(plans, keys, by_key, options, credits, linked, queues, uncertain)
+                    for role, keys in intents.items()}
+        # Keep conservative prefixes for claims that would have to survive
+        # missing evidence. Replay the recorded policy separately, with the
+        # same cut for every role. Never mix their independent projections.
+        recorded = dict(basis="confirmed_credits_only", paths=variants)
+        return dict(recorded_reservations=recorded,
+                    status="possible_sale_before_or_at_decision", variants=None,
+                    prefix_basis="recorded_spendable_cash", reservation_prefixes=prefixes)
     if len(times)==1:
         return dict(status="atomic_batch",at_ms=times[0],variants=variants)
     return dict(status="credit_batches" if joint else "pre_credit_batches",
