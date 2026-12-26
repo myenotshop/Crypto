@@ -308,6 +308,7 @@ class Window:
         self.tk, self.store, self.active = tk, store, None
         self.shown_pin = None
         self.body = None
+        self.has_episodes = False
         root.title("Енот v0.1 «Разведчик»  /  Учебный эпизод M1")
         root.geometry("1080x780")
         root.minsize(760, 490)
@@ -347,7 +348,7 @@ class Window:
         self.picker.pack(fill="x")
         self.picker.bind("<FocusIn>", lambda _: ring.configure(bg="#d87709"), add="+")
         self.picker.bind("<FocusOut>", lambda _: ring.configure(bg=PAPER), add="+")
-        self.picker.bind("<<ComboboxSelected>>", lambda _: self.clear())
+        self.picker.bind("<<ComboboxSelected>>", self.selected)
         self.open_button = button(menu, "Открыть прежний", self.open, NAVY)
         self.open_button.pack(side="right", padx=(8,0))
         ring.pack(side="left", fill="x", expand=True)
@@ -361,8 +362,21 @@ class Window:
         self.canvas.bind("<Configure>",lambda evt: self.canvas.itemconfigure(item,width=evt.width))
         self.body.bind("<Configure>",lambda _: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
         bind_navigation(root, self.canvas, self.picker)
-        self.label(self.body,"Создайте учебный пример или выберите сохранённый эпизод.",14).pack(pady=22)
-        self.refresh()
+        if self.refresh():
+            self.prompt()
+
+    def prompt(self):
+        if not self.has_episodes:
+            self.label(self.body,"Сохранённых примеров пока нет. Нажмите «Новый пример».",14).pack(pady=22)
+        elif self.picker.get():
+            self.label(self.body,"Нажмите «Открыть прежний» или создайте новый пример.",14).pack(pady=22)
+        else:
+            self.label(self.body,"Выберите эпизод в списке и нажмите «Открыть прежний».",14).pack(pady=18)
+            self.label(self.body,"Список отсортирован по имени. Первый пример мог быть создан раньше других.").pack()
+
+    def selected(self, event):
+        self.clear()
+        self.prompt()
 
     def label(self, parent, value, size=11, color=NAVY, bold=False):
         return self.tk.Label(parent, text=value, bg=parent.cget("bg"), fg=color, justify="left",
@@ -390,7 +404,9 @@ class Window:
         try:
             choices = self.store.names()
             self.picker.configure(values=choices)
-            if choices and not self.picker.get():
+            self.has_episodes = bool(choices)
+            # Time can repeat or go backwards. Never infer recency from a suffix.
+            if len(choices) == 1 and not self.picker.get():
                 self.picker.set(choices[0])
             return True
         except (OSError, ValueError):
@@ -425,12 +441,12 @@ class Window:
                 require(old and name == old and shown, "No matching displayed plan")
                 saved = self.store.reveal(name, expected_pin=shown)
             if not name:
-                self.label(self.body,"Сохранённых примеров пока нет. Нажмите «Новый пример».").pack(pady=30)
+                self.prompt()
                 return
             pin, result, before, report = self.store.read(name)
             if action == "reveal":
                 require(pin == shown and result and result == saved, "Changed after save")
-            self.draw(pin, result, before, report)
+            self.draw(pin, result, before, report, name=name)
             self.active = name
             if not result:
                 self.shown_pin = pin
@@ -453,11 +469,12 @@ class Window:
                 self.error()
                 return
             self.clear()
+            self.picker.set("")
             self.label(self.body,"Создание не подтверждено. Результат скрыт.",15,"#a63521",True).pack(pady=24)
-            self.label(self.body,"Проверьте список через «Открыть прежний». "
+            self.label(self.body,"Выберите запись в списке и нажмите «Открыть прежний». "
                        "Повторное нажатие «Новый пример» создаст отдельную запись.").pack()
 
-    def draw(self, pin, result, before, report):
+    def draw(self, pin, result, before, report, *, name):
         cards, notes, results = content(before, report)
         def wrapped(parent, value, size=10, color=NAVY, bold=False, pady=0):
             widget = self.label(parent, value, size, color, bold)
@@ -481,6 +498,8 @@ class Window:
                 p.grid(row=0,column=i,sticky="nsew",padx=4)
                 panels.append(p)
             return panels
+        state = "Исход уже открыт" if result else "Исход скрыт"
+        line(f"{name}    ·    {state}", 11, NAVY, True)
         line("01    План до исхода     /     " + pin[:12],14,NAVY,True)
         line("Цены на 0, 15, 30 и 45 секундах минуты. У каждого графика своя шкала.",10)
         from tkinter import font
