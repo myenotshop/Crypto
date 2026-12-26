@@ -23,16 +23,19 @@ PLAN = audit.Schedule("volume-rehearsal",tuple(
 VOLUMES = ((100,99,80,0),(80,0,99,50),(0,110,80,150))
 
 
-def prepare(root):
-    expected = radar.pin(PLAN)
+def prepare(root, plan=PLAN, tape=None):
+    expected = radar.pin(plan)
     scans, assignments = {}, []
-    for i,slot in enumerate(PLAN.slots):
+    for i,slot in enumerate(plan.slots):
         at = slot.decision_ms-500
         roster,snap = fx.market(f"v{i}",at)
-        obs = [dict(id=f"{i}-{s}",symbol=s,source=RULE.source,value=v,
-                    event_ms=at-200,available_ms=at-10)
-               for s,v in zip(U,VOLUMES[i],strict=True)]
-        result = volume_scan.select(RULE,slot.snapshot,at,U,obs)
+        if tape is None:
+            obs = [dict(id=f"{i}-{s}",symbol=s,source=RULE.source,value=v,
+                        event_ms=at-200,available_ms=at-10)
+                   for s,v in zip(U,VOLUMES[i],strict=True)]
+        else:
+            obs = tape(i,slot.rule)
+        result = volume_scan.select(slot.rule,slot.snapshot,at,U,obs)
         names = result["candidates"]
         snap["rejected"] = result["rejected"]
         snap["candidates"] = [dict(symbol=s,reason="volume",inputs=dict(
@@ -66,31 +69,36 @@ def prepare(root):
     return expected,scans,assignments
 
 
-def resume(payload):
+def resume(payload, plan=PLAN):
     pin,data,receipt,done = json.loads(payload)
     scans = {k:radar.Scan(Path(p),h,(Path(f[0]),f[1]) if f else None,Path(v))
              for k,(p,h,f,v) in data.items()}
-    return radar.compare(PLAN,pin,scans,receipt,done)
+    return radar.compare(plan,pin,scans,receipt,done)
 
 
-def play(root):
-    pin,scans,assignments = prepare(root)
-    receipt = radar.freeze(PLAN,pin,scans,assignments)
+def play(root, plan=PLAN, tape=None):
+    pin,scans,assignments = prepare(root,plan,tape)
+    receipt = radar.freeze(plan,pin,scans,assignments)
     done = []
     for idx,prices in [(0,{A:45}),(2,{B:39,"TEST-D":44})]:
-        slot = PLAN.slots[idx]
+        slot = plan.slots[idx]
         end = slot.decision_ms+60000
         payload = dict(snapshot=slot.snapshot,through_ms=end,prices=prices,
                        received_ms=dict.fromkeys(prices,end))
-        done.append(radar.release_next(PLAN,pin,scans,receipt,done,lambda:payload))
-    report = radar.compare(PLAN,pin,scans,receipt,done)
+        done.append(radar.release_next(plan,pin,scans,receipt,done,lambda:payload))
+    report = radar.compare(plan,pin,scans,receipt,done)
     data = {k:[v.path,v.head,v.ref,v.proof] for k,v in scans.items()}
     raw = json.dumps([pin,data,receipt,done],default=str)
     child = """import sys,json
 sys.path.insert(0,".")
 from test_verified_radar import resume
-print(json.dumps(resume(sys.stdin.read()),sort_keys=True))"""
-    other = subprocess.check_output([sys.executable,"-I","-B","-c",child],input=raw,
+if sys.argv[1] == "minute":
+    from test_m1_turnover import PLAN
+else:
+    from test_verified_radar import PLAN
+print(json.dumps(resume(sys.stdin.read(),PLAN),sort_keys=True))"""
+    other = subprocess.check_output([sys.executable,"-I","-B","-c",child,
+                                     "minute" if tape else "scalar"],input=raw,
                                     text=True,cwd=Path(__file__).parent)
     if other.strip() != json.dumps(report,sort_keys=True):
         raise ValueError("Restart diverged")
