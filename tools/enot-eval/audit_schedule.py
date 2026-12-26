@@ -126,7 +126,7 @@ def release_next(plan, expected, refs, receipt, outcomes, loader):
     return linked.release_next(refs, frozen, list(outcomes), loader)
 
 
-def compare(plan, expected, refs, receipt, outcomes):
+def compare(plan, expected, refs, receipt, outcomes, *, denied=frozenset()):
     """Keep every compatible witness, including paths with identical net totals.
 
     The order is always local, A, B. Mean values are rational strings or None.
@@ -135,7 +135,7 @@ def compare(plan, expected, refs, receipt, outcomes):
     """
     refs, outcomes = list(refs), list(outcomes)
     coverage, frozen, grouping, warnings = _verify(plan, expected, refs, receipt)
-    joint = linked.compare_three(refs, frozen, outcomes)
+    joint = linked.compare_three(refs, frozen, outcomes, denied=denied)
     result = dict(status=joint["status"], roles=joint["roles"], coverage=coverage,
                   idea_policy=efficiency.POLICY, overlap_warnings=warnings,
                   shared=None, separate=None)
@@ -143,7 +143,7 @@ def compare(plan, expected, refs, receipt, outcomes):
         return result
     # Both calls replay the same verified inputs. Keep path indices to join
     # the measures, never zip the individual accounts or match by net alone.
-    metrics = efficiency.report(refs, frozen, grouping, outcomes)
+    metrics = efficiency.report(refs, frozen, grouping, outcomes, denied=denied)
     for mode in ("shared", "separate"):
         rows = []
         for ids in joint[mode]["run_triples"]:
