@@ -20,6 +20,7 @@ INITIAL = 101
 def _inputs(refs):
     seen = set()
     versions = None
+    source = None
     for folder, pin in refs:
         plan = trial._plan(folder, pin)
         snap = plan["source"][1]
@@ -29,6 +30,8 @@ def _inputs(refs):
         seen.add(snap["id"])
         if versions is None:
             versions = plan["versions"]
+            source = plan["outcome_source"]
+        require(source == plan["outcome_source"], "Different outcome sources")
         require(versions == plan["versions"], "Different participants")
         yield folder, pin, plan
 
@@ -121,6 +124,8 @@ def _account(role,sessions):
             key = (snap["id"],s)
             record = dict(key=key, card=card["id"], status=status, entry=card.get("entry"),
                           reason=card["reason"])
+            if result["exit_reasons"]:
+                record["exit_reason"] = result["exit_reasons"][s]
             decisions.append(record)
             if status not in ("idea", "unspecified"):
                 counts[status if status in ("wait", "pass", "unspecified") else "unknown"] += 1
@@ -156,4 +161,5 @@ def _account(role,sessions):
             "Decision coverage mismatch")
     ledger, partial = partial_results.calculate(sessions, known, gaps, INITIAL, FEE)
     status = "incomplete" if partial else ledger["status"] if ledger else "no_entry"
-    return dict(decisions=decisions, diagnostic=ledger, status=status, counts=counts, partial=partial)
+    return dict(outcome_source=sessions[0][0]["outcome_source"],
+                decisions=decisions, diagnostic=ledger, status=status, counts=counts, partial=partial)
