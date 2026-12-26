@@ -5,7 +5,8 @@ and nondecreasing in event time. A mark names the EXACT last sequence
 strictly before through_ms. Receipt times belong to a synchronized reader.
 These guarantees are inputs to the simulation, not inferred from silence.
 """
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
+from collections import Counter, defaultdict
 from costs import require
 
 SOURCE = "synthetic_tape_before"
@@ -23,7 +24,9 @@ def _int(x, low=1):
 def contract(d, wait_ms, candidates):
     require(_int(d) and _int(wait_ms, 0) and _int(d + HORIZON + wait_ms),
             "Need an explicit nonnegative tape wait")
-    return dict(cut_ms=d + HORIZON + wait_ms, age_ms=AGE,
+    # The producer promises all deliveries, including repeats, in this
+    # closed receiver-time window. Older evidence is optional.
+    return dict(from_ms=d + HORIZON - AGE, cut_ms=d + HORIZON + wait_ms, age_ms=AGE,
                 streams={c["symbol"]: "synthetic/trade/v1/" + c["symbol"] for c in candidates})
 
 
@@ -56,6 +59,9 @@ def read(h, cut, stream, messages):
             return _no("bad_fields")
         if not _int(seq, 0) or not _int(event):
             return _no("bad_fields")
+        if table is marks and event == 1:
+            # A positive timestamp cannot precede the first possible millisecond.
+            return _no("conflict")
         if got < event:
             return _no("clock")
         if key in table:
@@ -106,3 +112,37 @@ def resolve(plan, evidence):
         rows = evidence["messages"].get(symbol, [])
         prices[symbol], times[symbol], reasons[symbol] = read(h, cfg["cut_ms"], stream, rows)
     return dict(snapshot=snapshot, through_ms=h, prices=prices, received_ms=times), reasons
+
+
+def verify_group(portions):
+    """Reject inconsistent receiver windows before computing any account.
+
+    Every window must be complete for its stream even on a pass or a wait.
+    This test cannot detect a delivery that is missing from every window.
+    Neither the union nor any later proof contributes to a local price.
+    """
+    streams = defaultdict(list)
+    valid = {None, "no_boundary", "gap", "stale"}
+    for stream, start, cut, rows in portions:
+        reason = read(cut, cut, stream, rows)[2]
+        require(reason in valid, f"Broken tape portion ({reason}): {stream}")
+        counts = Counter(tuple(sorted(row.items())) for row in rows if row["received_ms"] <= cut)
+        visible = sum(start <= row["received_ms"] <= cut for row in rows)
+        streams[stream].append((start, cut, counts, visible))
+
+    for stream, windows in streams.items():
+        # Maximum multiplicity is the smallest common receiver log. A known
+        # delivery outside a mandatory window may still constrain another one.
+        union = Counter()
+        for _, _, counts, _ in windows:
+            for row, n in counts.items():
+                union[row] = max(union[row], n)
+        reason = read(1, 2**63 - 1, stream, [dict(row) for row in union])[2]
+        require(reason in valid, f"Incompatible tape content ({reason}): {stream}")
+        times = sorted(dict(row)["received_ms"] for row in union.elements())
+        for start, cut, _, visible in windows:
+            # Each window is already a submultiset. Equal sizes on the
+            # intersection imply equal contents, without pairwise scans.
+            expected = bisect_right(times, cut) - bisect_left(times, start)
+            require(visible == expected,
+                    f"Incompatible tape receipts: {stream} [{start}, {cut}]")
