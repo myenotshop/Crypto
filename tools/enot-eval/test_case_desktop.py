@@ -38,6 +38,53 @@ class Desktop(TestCase):
             fresh.reveal(self.name)
         self.assertEqual(fresh.read(self.name)[1], result)
 
+    def test_interior_dip_is_visible_beside_grid_without_changing_execution(self):
+        case = desktop.case
+        world = case._world("demo")
+        rows = world["messages"][case.A]
+        for row in rows[4:]:
+            row["seq" if row["kind"] == "trade" else "last_seq"] += 1
+        rows[4:4] = [dict(rows[0], seq=2, price=30, event_ms=case.D+14999, received_ms=case.D+15000),
+                     dict(rows[1], last_seq=2, through_ms=case.D+15000, received_ms=case.D+15500)]
+        with patch.object(case, "_world", return_value=world):
+            self.store.reveal(self.name)
+        old = desktop.inventory(self.home)
+        with patch.object(case, "_world") as future:
+            before, report = desktop.Episodes(self.home).read(self.name)[2:]
+            cards = desktop.content(before, report)[2]
+            self.assertEqual(cards, desktop.content(before, report)[2])
+            future.assert_not_called()
+        self.assertEqual(desktop.inventory(self.home), old)
+        self.assertEqual([r[-1] for r in cards], [6, -7, 0])
+        self.assertIn("Просадка с учётом движения между шагами ≥ 31", cards[0][2])
+        self.assertIn("Просадка 9 · шаг 10 с", cards[0][2])
+        self.assertIn("Цена 30", cards[0][2])
+        self.assertIn("TEST-A#1 · выход 68", cards[0][2])
+        self.assertNotIn("≥ 31", str(cards[1:]))
+        self.assertIn("Просадка 0 · шаг 10 с", cards[2][2])
+        rows.pop(5)
+        self.assertIn("недостаточно", desktop._observed_prices(case.A, rows, case.D, 40)[1])
+
+    def test_missing_valuations_are_timed_and_scoped(self):
+        case = desktop.case
+        for kind, role, bound, times, why in (
+                ("mid-gap", 0, 7, [20], "пропуск в ленте"),
+                ("mid-gap-b", 1, 8, [20], "пропуск в ленте"),
+                ("gap", 0, 9, [60, 70], "нет цены выхода")):
+            with self.subTest(kind=kind):
+                n = self.store.new()
+                with patch.object(case, "_world", return_value=case._world(kind)):
+                    self.store.reveal(n)
+                cards = desktop.content(*self.store.read(n)[2:])[2]
+                symbol = [case.A,case.B][role]
+                details = cards[role][2]
+                self.assertIn(f"Просадка от {bound} · верх неизвестен · шаг 10 с", details)
+                self.assertEqual([s for s in details if s.startswith("Нет оценки")],
+                                 [f"Нет оценки {symbol} в +{t} с · {why}" for t in times])
+                for index in (1-role, 2):
+                    self.assertNotIn("Нет оценки", str(cards[index]))
+                self.assertEqual(cards[0][-1], None if kind=="gap" else 6)
+
     def test_price_notes_only_after_reveal_and_only_for_entered_symbol(self):
         before = self.store.read(self.name)
         self.assertFalse(desktop.content(*before[2:])[2])
