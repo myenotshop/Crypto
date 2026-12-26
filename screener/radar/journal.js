@@ -7,16 +7,12 @@ const historyUI=(()=>{
    if(raw!==null)journal=H.make(raw);
  }catch{warning='Нет доступа или не удалось проверить старую историю. Новые записи только в этой вкладке.'}
  const signed=v=>(v>0?'+':'')+fmt(v)+'%';
- const dayFmt=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',year:'2-digit'});
- const stamp=t=>dayFmt.format(t)+' · '+time(t);
+ const stamp=kyivStamp;
  const resultLabel=(r,m)=>m.burst?(m.wave==='build'?'Всплеск на +':'Активность на +')+m.burst+'м':r.after.length>=3?'В следующие 3м без всплеска':r.issue?'Недостаточно данных':'Ждём 3 минуты';
  const status=(r,m)=>resultLabel(r,m)+(m.outcome?.late?' · задним числом':'')+
    (r.issue==='revised'?' · пересмотр свечей':'');
- const precise=t=>stamp(t)+(t%1000?','+String(t%1000).padStart(3,'0'):'');
- function delay(point){
-   const ms=point.seen-point.closeAt;
-   return (ms>=60000?Math.floor(ms/60000)+' мин ':'')+String(ms%60000/1000).replace('.',',')+' с';
- }
+ const precise=kyivExact;
+ const delay=point=>elapsedLabel(point.seen-point.closeAt);
  function availability(m){
    const point=m.outcome;
    if(!point)return '';
@@ -67,7 +63,7 @@ const historyUI=(()=>{
    const end=tail?'<span class="yes">'+symbol+' '+signed(tail.coin)+'</span> · <span class="blue">BTC '+signed(tail.btc)+'</span> · разница '+(diff>0?'+':'')+fmt(diff)+' п.п.':'Пока нет новых свечей';
    const link='<a target="_blank" rel="noopener noreferrer" href="https://digash.live/app/coins-view/BINANCE_FUTURES/'+encodeURIComponent(r.symbol)+'">'+symbol+' ↗</a>';
    $('eventInfo').innerHTML='<div class="eventGrid"><div><div class="line">'+link+'<span>'+waveLabel(m)+'</span></div>'+
-    '<div class="sub">'+stamp(r.T)+' · Киев</div><div>Проверка в '+time(r.seen)+' · прошло '+fmt((r.seen-r.T)/1000,1)+' с</div>'+
+    '<div class="sub">'+stamp(r.T)+' · Киев</div><div>Проверка в '+kyivStamp(r.seen)+' · прошло '+fmt((r.seen-r.T)/1000,1)+' с</div>'+
     '<p>Закрытие '+price(m.close)+' USDT<br>1м · '+turnover(m.q)+' USDT · '+fmt(m.r1,1)+'×<br>5м · '+turnover(m.q5)+' USDT · '+fmt(m.r5,1)+'×</p>'+
     '<p>Связь с BTC · 15м / 1ч / лаг<br>'+[m.fast,m.hour,m.lag].map(v=>fmt(v)).join(' / ')+btcNote(m,r.p)+'<br>Спред при проверке · '+(r.spread===null?'—':fmt(r.spread,3)+'%')+'</p>'+
     '<div class="sub">Пороги М1 и М5 · '+turnover(r.p.q)+' / '+fmt(r.p.m,1)+'× · '+turnover(r.p.q5)+' / '+fmt(r.p.m5,1)+'×</div>'+
@@ -369,7 +365,6 @@ function paperAlternatives(initial,choices,allowStorage){
  const key='enot-paper-alternative-v1',M=Radar.MIN,items=new Map();
  let original=null,evicted=0;
  const version='rank2-close-2-5-v1';
- const stamp=new Intl.DateTimeFormat('ru-RU',{dateStyle:'short',timeStyle:'medium',timeZone:'Europe/Kyiv'});
  const scans=new Map(initial.log.map(x=>[x.T,x]));
  const dump=()=>JSON.stringify({version,rule:Paper.selectionRule,cost:Paper.costRule,
    training_eligible:false,records:[...items.values()]});
@@ -462,7 +457,7 @@ function paperAlternatives(initial,choices,allowStorage){
      eligible++;
      const x=items.get(row.T);
      if(!x){unknown++;continue}
-     const prefix=stamp.format(row.T)+' · '+
+     const prefix=kyivStamp(row.T)+' · '+
        row.symbol+' / '+x.symbol+(x.side>0?' лонг':' шорт')+' · ';
      const expired=(!x.entry&&last>=row.entryAt+Radar.N*M)||(!x.exit&&last>=row.exitAt+Radar.N*M);
      if(row.status==='gap'||expired){
@@ -497,7 +492,6 @@ function paperAlternatives(initial,choices,allowStorage){
 // Independent observations for PAPER-01. A new quote cannot price an older pass.
 function paperQuotes(initial,allowStorage){
  const key='enot-paper-quotes-v1',rule='bid-ask-5bp-each-v1',M=Radar.MIN,limit=256;
- const stamp=new Intl.DateTimeFormat('ru-RU',{dateStyle:'short',timeStyle:'medium',timeZone:'Europe/Kyiv'});
  const items=new Map(),names={missing:'нет котировки',conflict:'конфликт котировок',
    invalid:'неверные данные',missed:'проход пропущен',late:'поздний проход',
    stale:'старше 5 с',before:'до закрытия',future:'позже прохода',observed:'наблюдалась'};
@@ -611,7 +605,7 @@ function paperQuotes(initial,allowStorage){
        }
      }
      if(!x)continue;
-     const label=row.symbol+(row.side===1?' · лонг':' · шорт')+' · '+stamp.format(row.T);
+     const label=row.symbol+(row.side===1?' · лонг':' · шорт')+' · '+kyivStamp(row.T);
      const summary=net===null?'нет расчёта':fmt(net,3)+'% по bid/ask';
      lines.push(label+' · '+summary+(row.status==='closed'?' · по M1 '+fmt(row.net,3)+'%':'')+
        '\nВход · '+detail(x.entry,row.entryAt,last)+'\nВыход · '+detail(x.exit,row.exitAt,last));
@@ -713,7 +707,7 @@ const paperUI=(()=>{
  const choices=paperChoices(state,!unreadable);
  const alternatives=paperAlternatives(state,choices,!unreadable);
  const quotes=paperQuotes(state,!unreadable);
- const stamp=t=>new Date(t).toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',timeZone:'Europe/Kyiv'})+' '+time(t);
+ const stamp=kyivStamp;
  const signed=x=>(x>0?'+':'')+fmt(x,3)+'%';
  // Chart x coordinates are candle opens. A recorded close belongs to the
  // preceding candle, never to the running candle at that same timestamp.
@@ -735,10 +729,10 @@ const paperUI=(()=>{
    }
    return marks.sort((a,b)=>a.t-b.t);
  }
- const exactTime=t=>stamp(t)+(t%1000?','+String(t%1000).padStart(3,'0'):'');
+ const exactTime=kyivExact;
  function known(at,seen){
    if(seen==null)return 'время чтения неизвестно';
-   return 'известно к '+exactTime(seen)+(seen-at>=Radar.MIN?' · позднее чтение':'');
+   return 'известно к '+exactTime(seen)+(seen-at>=Radar.MIN?' · позднее чтение через '+elapsedLabel(seen-at):'');
  }
  function leg(label,at,value,seen,gap){
    if(!num(value))return gap?label+' · нет данных':label+' по плану · '+stamp(at);
@@ -838,8 +832,8 @@ const paperUI=(()=>{
      x?.coverage?.quoted===0?'нет свежих котировок':
      'среди проверенных пар с доступными данными нет подходящей';
    set('paperStatus',(!x?'Ожидание первого прохода · без ордеров':
-     x.status==='skip'?time(x.T)+' · '+skip:
-     x.status==='stale'?time(x.T)+' · сканирование дольше минуты, пропуск':
+     x.status==='skip'?stamp(x.T)+' · '+skip:
+     x.status==='stale'?stamp(x.T)+' · сканирование дольше минуты, пропуск':
      (x.status==='entered'?'Виртуальная позиция':'План')+' · '+x.symbol+' · ход 15 мин '+signed(x.drift)+
       ' · спред '+fmt(x.spread,3)+'%'+(state.last>=x.exitAt?' · ждём недостающую свечу':''))+issues+waiting+
       (x?' · '+coverageText(x.coverage):''));
@@ -947,8 +941,8 @@ const runHistory=(()=>{
    const last=rows.slice(-8).reverse();
    const issue=rows.slice().reverse().find(e=>e!==active&&!['accepted','ignored'].includes(e.outcome));
    if(issue&&!last.includes(issue))last.push(issue);
-   set('runRecent',last.map(e=>'№'+e.id+' · '+new Date(e.started).toLocaleString('ru-RU',{timeZone:'Europe/Kyiv'})+
-     (e.T?' · M1 '+time(e.T):'')+' · '+stages[e.stage]+' · '+(e===active?'идёт проход':labels[e.outcome])+
+   set('runRecent',last.map(e=>'№'+e.id+' · '+kyivStamp(e.started)+
+     (e.T?' · M1 '+kyivStamp(e.T):'')+' · '+stages[e.stage]+' · '+(e===active?'идёт проход':labels[e.outcome])+
      (e.http?' · HTTP '+e.http:'')).join('\n'));
  }
  function save(refresh=true){

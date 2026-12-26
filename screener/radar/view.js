@@ -8,7 +8,26 @@ const fields={q:['1 мин · USDT',25000,1,1e10,1],m:['1 мин · ×',3,1,1000
 const names={wake:'Просыпается',active:'Активна',fade:'Всплеск стих',rest:'Без всплеска'};
 const waves={first:'Первый',repeat:'Повтор',ongoing:'Продолжение',build:'Ранний рост',unknown:'Нет базы'};
 const waveLabel=x=>x.wave?(waves[x.wave]+(x.wave==='build'?'':' · '+names[x.phase])):names[x.phase];
-const time=t=>new Date(t).toLocaleTimeString('ru-RU',{timeZone:'Europe/Kyiv',hour12:false});
+// Resolve the offset for the event, not for the current browser clock.
+// Epoch milliseconds remain the only basis for ordering and elapsed time.
+const kyivClock=new Intl.DateTimeFormat('en-GB',{
+ timeZone:'Europe/Kyiv',year:'numeric',month:'2-digit',day:'2-digit',
+ hourCycle:'h23',hour:'2-digit',minute:'2-digit',second:'2-digit',timeZoneName:'longOffset'
+});
+function kyivLabel(t,dated,precise=false){
+ const parts={};
+ for(const {type,value} of kyivClock.formatToParts(t))parts[type]=value;
+ const date=dated?parts.day+'.'+parts.month+'.'+parts.year+' ':'';
+ const ms=Math.trunc(t)%1000;
+ const fraction=precise&&ms?','+String(ms).padStart(3,'0'):'';
+ return date+parts.hour+':'+parts.minute+':'+parts.second+fraction+' '+parts.timeZoneName.replace(/^GMT/,'UTC');
+}
+const time=t=>kyivLabel(t,false);
+const kyivStamp=t=>kyivLabel(t,true);
+const kyivExact=t=>kyivLabel(t,true,true);
+function elapsedLabel(ms){
+ return (ms>=60000?Math.floor(ms/60000)+' мин ':'')+String(ms%60000/1000).replace('.',',')+' с';
+}
 const fmt=(x,d=2)=>x==null?'—':x.toFixed(d).replace('.',',');
 const turnover=x=>x>=1e6?fmt(x/1e6,2)+' млн':x>=1e3?fmt(x/1e3,1)+' тыс.':fmt(x,0);
 const set=(id,value)=>$(id).textContent=value;
