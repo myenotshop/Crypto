@@ -1,0 +1,202 @@
+"""Interactive local launcher. Dialogs only collect input, never run shell strings."""
+import json
+import os
+from pathlib import Path
+import shutil
+import tempfile
+
+from media import IntakeError, fingerprint, inspect_media, local_path
+from review import build
+from speech import align, local
+from verify import check_contents
+
+TITLE = "Енот · Своя запись"
+CLOCKS = {"video": "Первый кадр", "audio": "Начало звука",
+          "container": "Начало контейнера", "pts": "Абсолютные PTS"}
+MIB = 1024**2
+
+
+class Cancelled(Exception):
+    pass
+
+
+def required(value):
+    if value is None or value == "":
+        raise Cancelled
+    return value
+
+
+def dependencies():
+    for program in ("ffmpeg", "ffprobe"):
+        if not shutil.which(program):
+            raise IntakeError("Не найдена программа " + program)
+    for name in ("review.html", "review.py", "media.py", "screen.py", "regions.py",
+                 "timeline.py", "speech.py", "verify.py"):
+        if not Path(__file__).with_name(name).is_file():
+            raise IntakeError("Распакуйте всю папку. Отсутствует " + name)
+
+
+def check_drive(path):
+    if os.name == "nt":
+        import ctypes
+        # Reject UNC and mapped drives before opening a file.
+        if not path.is_absolute() or path.drive.startswith("\\") or (
+                ctypes.windll.kernel32.GetDriveTypeW(path.anchor) not in (2, 3)):
+            raise IntakeError("Выберите файл на локальном диске вне синхронизации.")
+    return path
+
+
+def pick(ui, label, pattern, extensions=None):
+    path = check_drive(Path(required(ui.file(label, pattern))))
+    return check_drive(local(path, extensions) if extensions else local_path(path))
+
+
+def plan(ui):
+    movie = pick(ui, "Выберите локальную запись вне облачной папки", "*.mp4 *.webm")
+    print("Проверяю запись. Для длинного файла это может занять время.", flush=True)
+    report = inspect_media(movie)
+    if "choose_streams" in report["flags"]:
+        raise IntakeError("Нужна одна видеодорожка и не более одной звуковой.")
+    video = next(t for t in report["streams"] if t["kind"] == "video")
+    audio = next((t for t in report["streams"] if t["kind"] == "audio"), None)
+    clocks = dict(video=video["first_pts_s"], audio=audio and audio["first_pts_s"],
+                  container=report["start_s"], pts=0)
+    modes = {"none": "Без текста", "sub": "Мои субтитры SRT или TSV"}
+    if audio:
+        modes["asr"] = "Распознать локально доверенным whisper-cli.exe"
+    mode = required(ui.choice(movie.name + (" · есть звук" if audio else " · без звука"), modes))
+    opts = {}
+    expected = {"media": report["sha256"]}
+    detail = "Без текста"
+    if mode == "sub":
+        sub = pick(ui, "Текст в UTF-8", "*.srt *.tsv", (".srt", ".tsv"))
+        options = {k: f"{CLOCKS[k]} · {v} с" for k, v in clocks.items() if v is not None}
+        clock = required(ui.choice("Что означает ноль в этом тексте?", options))
+        offset = required(ui.offset())
+        try:
+            cue = align(sub.read_bytes(), sub.suffix.lower(), clocks[clock], video, audio, offset)
+        except UnicodeDecodeError:
+            raise IntakeError("Для субтитров нужна кодировка UTF-8.") from None
+        except ValueError:
+            raise IntakeError("Проверьте формат, время и нумерацию субтитров от 1.") from None
+        if not cue["rows"] or any("outside_video" in row["flags"] for row in cue["rows"]):
+            raise IntakeError("Пустой текст или метки за пределами видео. Проверьте файл и отсчёт.")
+        opts.update(captions=sub, clock=clock, offset_ms=offset)
+        expected["caption_sha256"] = cue["sha256"]
+        detail = (f"Текст — {sub}\n{cue['sha256'][:12]} · {len(cue['rows'])} реплик · "
+                  f"{CLOCKS[clock]} {offset:+} мс\nДаже при совпадении времени текст может быть чужим.")
+    elif mode == "asr":
+        cli = pick(ui, "Только доверенный whisper-cli.exe", "whisper-cli.exe", (".exe",))
+        if cli.name.lower() != "whisper-cli.exe":
+            raise IntakeError("Нужен whisper-cli.exe из доверенной установки.")
+        model = pick(ui, "Локальная модель Whisper", "*.bin", (".bin",))
+        opts.update(cli=cli, model=model)
+        expected.update(engine_sha256=fingerprint(cli), model_sha256=fingerprint(model))
+        detail = f"Будет запущена программа {cli}\nМодель — {model}\nТолько для проверенной установки."
+    size = movie.stat().st_size
+    sound = f"звук от PTS {clocks['audio']} с" if audio else "нет звука"
+    detail = (f"Видео — {movie}\n{size} байт · SHA256 {report['sha256'][:12]}\n"
+              f"Длительность по контейнеру — {report['duration_s']} с · {sound}\n" + detail)
+    return movie, opts, expected, detail
+
+
+def run(ui, home, open_file):
+    dependencies()
+    home = check_drive(local(check_drive(Path(home))))
+    movie, opts, expected, detail = plan(ui)
+    free = shutil.disk_usage(home).free
+    minimum = 2 * movie.stat().st_size
+    if free <= minimum:
+        raise IntakeError("Нет места даже для двух копий видео.")
+    if not ui.confirm(detail + f"\n\nПапка — {home / 'EnotVideo'}\nСвободно {free//MIB} МиБ. "
+                      f"Две копии видео займут {minimum/MIB:.2f} МиБ плюс звук, журналы и до "
+                      "1024 МиБ на пары PNG. Начните с короткого фрагмента.\nПодготовить обе копии?"):
+        raise Cancelled
+    for key, field in (("cli", "engine_sha256"), ("model", "model_sha256"),
+                       ("captions", "caption_sha256")):
+        if key in opts and fingerprint(opts[key]) != expected[field]:
+            raise IntakeError("Выбранный файл изменился.")
+    if fingerprint(movie) != expected["media"]:
+        raise IntakeError("Запись изменилась.")
+    parent = home / "EnotVideo"
+    parent.mkdir(exist_ok=True)
+    if parent.is_symlink() or parent.is_junction():
+        raise IntakeError("Выберите локальный профиль без ссылки EnotVideo.")
+    work = Path(tempfile.mkdtemp(dir=parent, prefix="record-"))
+    print("Готовлю две копии, затем сверю их с оригиналом.", flush=True)
+
+    def check(ready):
+        check_contents(ready, movie)
+        result = json.loads((ready / "A/speech/result.json").read_bytes())
+        if (result["media"]["sha256"] != expected["media"] or
+                any(result.get(k) != v for k, v in expected.items() if k != "media")):
+            raise IntakeError("Выбранные материалы изменились во время обработки.")
+
+    try:
+        ready = build(movie, work, before_publish=check, **opts)
+    except BaseException:
+        size = sum(p.stat().st_size for p in work.rglob("*") if p.is_file())
+        print(f"Не использовать незавершённую папку {work} ({size} байт).")
+        raise
+    page = ready / "A/index.html"
+    print("Совпали обе копии. Видео", movie.name, expected["media"][:12], flush=True)
+    print("Страница A —", page, flush=True)
+    try:
+        open_file(str(page))
+    except OSError:
+        ui.info("Не удалось открыть браузер. Откройте вручную\n" + str(page))
+    else:
+        ui.info(f"Обе копии сверены. {movie.name} · {expected['media'][:12]}\nЕсли вкладка не появилась, откройте\n{page}")
+    return page
+
+
+class Dialogs:
+    def __init__(self):
+        import tkinter as tk
+        from tkinter import filedialog, messagebox, simpledialog
+        self.root = tk.Tk()
+        self.root.withdraw()
+        self.tk, self.files, self.msg, self.simple = tk, filedialog, messagebox, simpledialog
+
+    def file(self, label, pattern):
+        return self.files.askopenfilename(title=label, filetypes=[(label, pattern)], parent=self.root)
+
+    def choice(self, title, options):
+        win = self.tk.Toplevel(self.root)
+        win.title(TITLE)
+        answer = []
+        self.tk.Label(win, text=title, wraplength=440).pack(padx=18, pady=14)
+        def choose(key):
+            answer.append(key)
+            win.destroy()
+        for key, label in options.items():
+            self.tk.Button(win, text=label, command=lambda k=key: choose(k)).pack(fill="x", padx=16, pady=4)
+        self.tk.Button(win, text="Отмена", command=win.destroy).pack(pady=12)
+        win.bind("<Escape>", lambda event: win.destroy())
+        self.root.wait_window(win)
+        return answer[0] if answer else None
+
+    def offset(self):
+        return self.simple.askinteger(TITLE, "Поправка в мс. Плюс сдвигает текст позже.",
+                                      initialvalue=0, parent=self.root)
+
+    def confirm(self, text):
+        return self.msg.askokcancel(TITLE, text, parent=self.root, default="cancel")
+
+    def info(self, text):
+        self.msg.showinfo(TITLE, text, parent=self.root)
+
+
+if __name__ == "__main__":
+    try:
+        run(Dialogs(), os.environ["LOCALAPPDATA"], os.startfile)
+    except Cancelled:
+        print("Отменено.")
+    except (Exception, KeyboardInterrupt) as exc:
+        reasons = {"metadata": "Проверьте формат и целостность записи.",
+                   "decode": "Ошибка декодирования видео или звука.",
+                   "asr_failed": "Сбой локального распознавания."}
+        print("Подготовка прервана. Не открывайте pending.",
+              reasons.get(str(exc), str(exc)) if isinstance(exc, IntakeError)
+              else "Проверьте файлы, свободное место, Python и программы.")
+        raise SystemExit(2)

@@ -40,7 +40,7 @@ def page(folder, speech, screen):
     return template.replace("@@DATA@@", payload)
 
 
-def build(name, folder, *, budget=512*1024**2, threshold=1, **options):
+def build(name, folder, *, budget=512*1024**2, threshold=1, before_publish=None, **options):
     started = time.monotonic()
     source = local_path(name)
     digest = fingerprint(source)
@@ -72,6 +72,8 @@ def build(name, folder, *, budget=512*1024**2, threshold=1, **options):
                    bytes_both=2*sum(p.stat().st_size for p in a.rglob("*") if p.is_file()),
                    screen_checked=False, audio_checked=False, skill_assessed=False)
     (stage / "receipt.json").write_text(json.dumps(receipt, indent=2), encoding="utf8")
+    if before_publish is not None:
+        before_publish(stage)
     stage.rename(root / "ready")
     return root / "ready"
 

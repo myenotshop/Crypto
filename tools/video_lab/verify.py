@@ -24,6 +24,11 @@ def verify(folder, original):
     root = local(folder)
     if root.name != "ready":
         raise IntakeError("not_ready")
+    return check_contents(root, original)
+
+
+def check_contents(root, original):
+    """Also used by the builder before publication of its own stage."""
     ordinary(root)
     source = local_path(original)
     digest = fingerprint(source)
