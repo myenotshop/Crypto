@@ -451,3 +451,16 @@ def compare(plan, expected, evidence, scans, receipt, outcomes):
     require(report["actual_pairs"] == report["counts"]["pairs"]["planned"],
             "Unbalanced listing denominator")
     return report
+
+
+def verify_report(plan, expected, evidence, scans, receipt, outcomes, saved):
+    """Verify canonical report bytes against independently retained sources.
+
+    Rebuild all cuts, including order-dependent prefixes and unresolved roles.
+    A match certifies reproducibility for this build, not completeness of the
+    market data. Never use a parsed copy of the report as its own receipt.
+    """
+    require(type(saved) is bytes, "Expected canonical report bytes")
+    replay = compare(plan, expected, evidence, scans, receipt, outcomes)
+    require(as_bytes(replay) == saved, "Saved listing report changed")
+    return replay
