@@ -214,6 +214,55 @@ const Radar=(()=>{
     if(!Number.isFinite(n)||(n===0&&/[1-9]/.test(value)))return null;
     return n;
   }
+  // Preserve the original turnover decimals while a live window is in memory.
+  // No extra fields in snapshots, paper records or exported JSON.
+  const volumeInputs=new WeakMap();
+  function appendVolumes(prev,value,raw){
+    const v=prev.slice(1).concat(value);
+    volumeInputs.set(v,(volumeInputs.get(prev)||prev).slice(1).concat(raw));
+    return v;
+  }
+  function decimal(x){
+    const [mantissa,exp='0']=String(x).split('e');
+    const [whole,fraction='']=mantissa.split('.');
+    return [BigInt(whole+fraction),Number(exp)-fraction.length];
+  }
+  // Nonnegative sums of up to 65 inputs. This margin only selects the
+  // exact path. It never widens a threshold or admits a value below it.
+  function near(x,y){
+    return !Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x-y)<=128*Number.EPSILON*Math.max(x,y);
+  }
+  function exactVolumes(v,count){
+    const raw=volumeInputs.get(v);
+    let last=0n,prior=0n,power=0;
+    for(let i=v.length-count;i<v.length;i++){
+      const x=raw?.[i];
+      const [units,p]=decimal(x!==undefined&&Number(x)===v[i]?x:v[i]);
+      if(!units)continue;
+      if(p<power){
+        const factor=10n**BigInt(power-p);
+        last*=factor;prior*=factor;power=p;
+      }
+      const scaled=units*10n**BigInt(p-power);
+      if(i>=v.length-5)last+=scaled;
+      else prior+=scaled;
+    }
+    return {last,prior,power};
+  }
+  function turnover15(v){
+    const total=sum(v.slice(-15)),floor=300000;
+    if(!near(total,floor))return {q15:total,low:total<floor};
+    const {last,prior,power}=exactVolumes(v,15),units=last+prior;
+    // The numeric summary may round to the floor from either side.
+    // Only the comparison in integer units decides admission.
+    return {q15:Number(units+'e'+power),low:units<BigInt(floor)*10n**BigInt(-power)};
+  }
+  function volumeBurst(v){
+    const recent=sum(v.slice(-5)),prior=sum(v.slice(-65,-5));
+    if(!near(recent,200000)&&!near(6*recent,prior))return recent>=200000&&6*recent>=prior;
+    const x=exactVolumes(v,65);
+    return x.last>=200000n*10n**BigInt(-x.power)&&6n*x.last>=x.prior;
+  }
   function series(k,T){
     if(T%MIN || !Array.isArray(k) || k.length!==N) return null;
     const c=[],v=[],r=[];
@@ -225,6 +274,7 @@ const Radar=(()=>{
       if(i)r.push(price/c.at(-1)-1);
       c.push(price);v.push(volume);
     }
+    volumeInputs.set(v,k.map(b=>b[7]));
     return {c,v,r,T};
   }
   function corr(a,b) {
@@ -253,13 +303,14 @@ const Radar=(()=>{
     const c=a.c.slice(-16), hourBand=span(a.c.slice(-61)), band=span(c), recent=span(c.slice(-6));
     const steps=c.slice(1).map((x,i)=>100*(x/c[i]-1));
     const drift=100*(c.at(-1)/c[0]-1), size=steps.map(Math.abs), path=sum(size);
-    const busy=size.filter(x=>x>=.05).length, q15=sum(a.v.slice(-15));
+    const busy=size.filter(x=>x>=.05).length;
+    const {q15,low}=turnover15(a.v);
+    if(!Number.isFinite(q15))return null;
     const persistent=steps.slice(-5).filter(x=>Math.abs(x)>=.05).length>=2;
-    const old=q15<300000?'low_cash':busy<5||!persistent?'isolated':
+    const old=low?'low_cash':busy<5||!persistent?'isolated':
        recent<.25?'cooled':band<.8?'quiet':'';
     // Secondary lane for new activity. Volume alone cannot admit a candidate.
-    const burst=recent>=.8&&sum(a.v.slice(-5))>=200000&&
-      sum(a.v.slice(-5))>=2*sum(a.v.slice(-65,-5))/12;
+    const burst=recent>=.8&&volumeBurst(a.v);
     const reason=old||(hourBand<1.5&&!burst?'short_history':'');
     const trend=drift/Math.max(band,1e-9);
     const regime=trend>=.6?'up':trend<=-.6?'down':'swing';
@@ -271,11 +322,6 @@ const Radar=(()=>{
   function quietStep(prev,next){
     const scaled=Math.abs(next-prev)*2000;
     if(Math.abs(scaled-prev)>5000*Number.EPSILON*prev)return scaled<prev;
-    function decimal(x){
-      const [mantissa,exp='0']=String(x).split('e');
-      const [whole,fraction='']=mantissa.split('.');
-      return [BigInt(whole+fraction),Number(exp)-fraction.length];
-    }
     const [a,i]=decimal(prev),[b,j]=decimal(next),base=Math.min(i,j);
     const start=a*10n**BigInt(i-base),end=b*10n**BigInt(j-base);
     return (end>start?end-start:start-end)*2000n<start;
@@ -375,7 +421,7 @@ const Radar=(()=>{
     if(![start,end].every(x=>Number.isFinite(x)&&x>0)||start===end)return null;
     return {mid:start+(end-start)/2,depth:Number.isFinite(price)?100*(end-price)/(end-start):null};
   }
-  return {MIN,N,candleNumber,movement,series,analyze,quote,orderedBook,bookIndex,coins,corr,signal,impulse};
+  return {MIN,N,candleNumber,appendVolumes,movement,series,analyze,quote,orderedBook,bookIndex,coins,corr,signal,impulse};
 })();
 
 // PAPER-01. Reference returns only. Separate immutable rule and journal from SCR-008.
@@ -659,7 +705,7 @@ const MinuteFeed=(()=>{
       k.T!==T-1||k.x!==true||k.i!=='1m')return null;
    const price=Radar.candleNumber(k.c),volume=Radar.candleNumber(k.q);
    if(!price||volume===null)return null;
-   return {T,c:prev.c.slice(1).concat(price),v:prev.v.slice(1).concat(volume),
+   return {T,c:prev.c.slice(1).concat(price),v:Radar.appendVolumes(prev.v,volume,k.q),
      r:prev.r.slice(1).concat(price/prev.c.at(-1)-1)};
  }
  function make(){
