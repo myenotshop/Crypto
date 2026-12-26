@@ -23,7 +23,7 @@ NEW = "TEST-D#2"
 SOURCE = "listing-fixture"
 PLAN = lr.Plan("changes",SOURCE,BASE,tuple(
     lr.Moment(f"l{i}:snap",r-10000,r+1000,r+1500,r+1400,replace(RULE,end_ms=r))
-    for i,r in enumerate((T,T+60000,T+180000))))
+    for i,r in enumerate((T,T+60000,T+180000))), check_entries=False)
 FIRST,MID,LAST = PLAN.moments
 
 
