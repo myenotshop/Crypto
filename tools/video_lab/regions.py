@@ -1,0 +1,130 @@
+"""Spatial evidence, independent reference tiles and bounded pair retention."""
+import heapq
+import json
+import zlib
+
+
+class Grid:
+    def __init__(self, w, h, threshold, backend):
+        self.w, self.h, self.threshold, self.np = w, h, threshold, backend
+        self.ref, self.last, self.activity, self.count = {}, {}, {}, {}
+        self.cols, self.rows = min(4, w), min(4, h)
+
+    def tiles(self, rgb):
+        w, h, np = self.w, self.h, self.np
+        if np is not None:
+            image = np.frombuffer(rgb, np.uint8).reshape(h, w, 3)
+        for y in range(self.rows):
+            a, b = y*h//self.rows, (y+1)*h//self.rows
+            for x in range(self.cols):
+                l, r = x*w//self.cols, (x+1)*w//self.cols
+                yield (y*self.cols+x, image[a:b, l:r].copy() if np is not None else
+                       b"".join(rgb[3*(i*w+l):3*(i*w+r)] for i in range(a, b)))
+
+    def compare(self, a, b):
+        np = self.np
+        if np is not None:
+            diff = np.abs(np.subtract(a, b, dtype=np.int16))
+            return int(diff.max()), int(np.count_nonzero(diff.any(axis=2)))
+        if a == b:
+            return 0, 0
+        pixels = sum(a[j:j+3] != b[j:j+3] for j in range(0, len(a), 3))
+        return max(abs(x-y) for x, y in zip(a, b)), pixels
+
+    def scan(self, rgb):
+        cells, hits, score = [], [], 0
+        for k, tile in self.tiles(rgb):
+            if k in self.last:
+                peak, area = self.compare(self.last[k], tile)
+                ref = peak if self.last[k] is self.ref[k] else self.compare(self.ref[k], tile)[0]
+                if peak or ref:
+                    cells.append([k, peak, area, ref])
+                if max(peak, ref) >= self.threshold:
+                    hits.append(k)
+                    score = max(score, round(max(peak, ref)/(1+self.activity[k]), 4))
+                    self.ref[k] = tile
+                    self.count[k] += 1
+                elif not ref:
+                    self.ref[k] = tile
+                self.activity[k] = .9*self.activity[k]+.1*peak
+            else:
+                self.ref[k], self.activity[k], self.count[k] = tile, 0, 0
+            self.last[k] = tile
+        return cells, hits, score
+
+
+class Pairs:
+    """Balance eight time slices by pair count, prefer locally unusual changes."""
+    def __init__(self, root, budget, encode):
+        self.root, self.budget, self.encode = root, budget, encode
+        self.used = 0
+        self.refs, self.sizes = {}, {}
+        self.groups = [[] for _ in range(8)]
+
+    def path(self, i):
+        return self.root / f"frame-{i:09d}.png"
+
+    def offer(self, i, fraction, score, before, after):
+        if not self.budget:
+            return
+        target = self.groups[min(7, max(0, int(8*fraction)))]
+        entry = score, zlib.crc32(str(i).encode("ascii")), i
+        # No partial pair. Account for shared neighbours, including during eviction.
+        add = {}
+        for j, rgb in ((i-1, before), (i, after)):
+            if j not in self.refs:
+                add[j] = self.encode(rgb)
+        if sum(len(v) for v in add.values())+self.sizes.get(i-1, 0) > self.budget:
+            return
+        for j in (i-1, i):
+            self.refs[j] = self.refs.get(j, 0)+1
+            if j in add:
+                self.sizes[j] = len(add[j])
+                self.used += self.sizes[j]
+        heapq.heappush(target, entry)
+        while self.used > self.budget:
+            group = min((g for g in self.groups if g), key=lambda g: (-len(g), g[0]))
+            _, _, victim = heapq.heappop(group)
+            for j in (victim-1, victim):
+                self.refs[j] -= 1
+                if not self.refs[j]:
+                    del self.refs[j]
+                    self.used -= self.sizes.pop(j)
+                    if j not in add:
+                        self.path(j).unlink()
+        for j, data in add.items():
+            if j in self.refs:
+                with self.path(j).open("xb") as out:
+                    out.write(data)
+
+    def finish(self, spool):
+        missing, first = 0, None
+        active = {}
+        spool.seek(0)
+        with (self.root/"frames.jsonl").open("x", encoding="utf8") as log, (
+                self.root/"events.jsonl").open("x", encoding="utf8") as events:
+            def close(k):
+                start, end = active.pop(k)
+                events.write(json.dumps(dict(cell=k, before=start-1, middle=(start+end)//2,
+                                             last=end))+"\n")
+
+            for line in spool:
+                row = json.loads(line)
+                i = row["index"]
+                for k in list(active):
+                    if k not in row["hits"] or row.get("boundary") in ("gap", "overlap"):
+                        close(k)
+                for k in row["hits"]:
+                    active[k] = active.get(k, (i,))[0], i
+                if row["hits"]:
+                    if i-1 in self.refs and i in self.refs:
+                        row.update(before=self.path(i-1).name, after=self.path(i).name)
+                    else:
+                        if not missing:
+                            first = row["from_s"]
+                        missing += 1
+                        row["status"] = "incomplete_pair"
+                log.write(json.dumps(row, separators=(",", ":"))+"\n")
+            for k in list(active):
+                close(k)
+        return missing, first

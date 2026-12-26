@@ -11,6 +11,8 @@ import zlib
 
 from media import LIMITS, IntakeError, fingerprint, inspect_media, local_path, run
 from speech import local
+from regions import Grid, Pairs
+import warnings
 
 try:
     import numpy as np
@@ -83,28 +85,22 @@ def analyse(name, folder, *, threshold=1, budget=512*1024**2):
     track = tracks[0]
     tick = Fraction(track["time_base"])
     root = Path(tempfile.mkdtemp(dir=local(folder), prefix="screen-"))
-    used = changes = missing_pairs = small = 0
-    previous = saved = prior_pts = prior_end = None
+    changes = small = 0
+    previous = prior_pts = prior_end = None
 
-    def save(index, rgb):
-        nonlocal saved, used
-        if saved and saved[0] == index:
-            return saved[1]
-        if used >= budget:
-            return None
-        data = png(rgb, width, height)
-        if used + len(data) > budget:
-            return None
-        filename = f"frame-{index:09d}.png"
-        with (root / filename).open("xb") as out:
-            out.write(data)
-        used += len(data)
-        saved = index, filename
-        return filename
+    if np is None:
+        warnings.warn("Без NumPy анализ медленный. Длинное видео может превысить 7200 с.")
 
-    with tempfile.TemporaryFile(mode="w+t", encoding="ascii") as table, (root / "frames.jsonl").open(
-            "x", encoding="utf8") as log:
+    with tempfile.TemporaryFile(mode="w+t", encoding="ascii") as table, tempfile.TemporaryFile(
+            mode="w+t", encoding="utf8") as log:
         width, height = clock(source, track, table)
+        grid = Grid(width, height, threshold, np)
+        pairs = Pairs(root, budget, lambda rgb: png(rgb, width, height))
+        first_pts = int(table.readline().split()[0])
+        for stamp in table:
+            pass
+        last_pts = int(stamp.split()[0]) if track["frames"] > 1 else first_pts
+        table.seek(0)
         stride = width * height * 3
         args = ["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-copyts", "-noautorotate",
                 *LIMITS, "-i", str(source), "-map", "0:"+str(track["index"]),
@@ -119,24 +115,23 @@ def analyse(name, folder, *, threshold=1, budget=512*1024**2):
                     rgb = proc.stdout.read(stride)
                     if len(rgb) != stride:
                         raise IntakeError("short_frame")
-                    delta = None if previous is None else peak(previous, rgb)
+                    cells, hits, score = grid.scan(rgb)
+                    delta = None if not i else max((c[1] for c in cells), default=0)
                     row = dict(index=i, pts=pts, from_s=float(pts*tick),
                                to_s=float((pts+length)*tick) if length > 0 else None,
-                               peak_rgb=delta, before=None, after=None, status="first")
+                               cells=cells, hits=hits, peak_rgb=delta, before=None, after=None, status="first")
                     if prior_pts is not None:
                         row["since_previous_s"] = float((pts-prior_pts)*tick)
                         row["prior_end_delta_ticks"] = None if prior_end is None else pts-prior_end
                         row["boundary"] = ("unknown" if prior_end is None else
-                                           "gap" if pts > prior_end else
-                                           "overlap" if pts < prior_end else "continuous")
+                                           "gap" if pts > prior_end+1 else
+                                           "overlap" if pts < prior_end-1 else "continuous")
                     prior_pts = pts
                     prior_end = pts+length if length > 0 else None
-                    if delta is not None and delta >= threshold:
+                    if hits:
                         changes += 1
-                        row.update(status="candidate", before=save(i-1, previous), after=save(i, rgb))
-                        if not row["before"] or not row["after"]:
-                            missing_pairs += 1
-                            row["status"] = "incomplete_pair"
+                        row["status"] = "candidate"
+                        pairs.offer(i, (pts-first_pts)/max(1, last_pts-first_pts), score, previous, rgb)
                     elif delta is not None:
                         row["status"] = "below_threshold" if delta else "identical"
                         small += int(delta > 0)
@@ -148,11 +143,14 @@ def analyse(name, folder, *, threshold=1, budget=512*1024**2):
                 timer.cancel()
                 if proc.poll() is None:
                     proc.kill()
+        missing_pairs, first_missing = pairs.finish(log)
     if fingerprint(source) != report["sha256"]:
         raise IntakeError("source_changed")
-    result = dict(media=report, width=width, height=height, frames=track["frames"],
+    result = dict(grid=[grid.cols, grid.rows], cell_fields=["id", "peak", "pixels", "reference_peak"],
+                  cell_candidates=grid.count, first_incomplete_s=first_missing,
+                  events_sha256=fingerprint(root/"events.jsonl"), media=report, width=width, height=height, frames=track["frames"],
                   time_base=track["time_base"], threshold=threshold, candidates=changes,
-                  below_threshold=small, incomplete_pairs=missing_pairs, png_bytes=used,
+                  below_threshold=small, incomplete_pairs=missing_pairs, png_bytes=pairs.used,
                   png_budget=budget, log_sha256=fingerprint(root / "frames.jsonl"),
                   screen_checked=False, review_required=True, rotation_applied=False)
     pending = root / "screen.tmp"
