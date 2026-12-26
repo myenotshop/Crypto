@@ -1234,13 +1234,19 @@ function paperQuotes(initial,allowStorage,observeStart){
  }
  function render(attempts,last){
    const counts=new Map(),lines=[];
-   let complete=0,closed=0;
+   // Equal notional per closed attempt. Pair before averaging, including
+   // older ledger rows whose separate quote records have been evicted.
+   const all=paperSum(),paired=paperSum(),books=paperSum(),delta=paperSum(),other=paperSum();
    for(const {row} of attempts){
      const x=items.get(row.T),net=x?result(x):null;
      if(row.status==='closed'){
-       closed++;
-       if(net!==null)complete++;
-       else{
+       all.add(row.net);
+       if(net!==null){
+         paired.add(row.net);
+         books.add(net);
+         delta.add(net-row.net);
+       }else{
+         other.add(row.net);
          const reasons=new Set(!x?['без записи']:[x.entry,x.exit].map(p=>p?names[p.state]:'без записи'));
          reasons.delete(names.observed);
          if(!reasons.size)reasons.add('ошибка расчёта');
@@ -1256,8 +1262,16 @@ function paperQuotes(initial,allowStorage,observeStart){
        '\nВход · '+detail(x.entry,row.entryAt,last)+'\nВыход · '+detail(x.exit,row.exitAt,last));
    }
    set('quoteWarning',warning);
-   set('quoteSummary','Сравнимы '+complete+' из '+closed+' закрытых · без сравнения '+(closed-complete)+
+   set('quoteSummary','Сравнимы '+paired.count+' из '+all.count+' закрытых · без сравнения '+other.count+
      [...counts].map(([reason,n])=>' · '+reason+' '+n).join(''));
+   const mean=(group,unit='%')=>group.count?paperResult(group.sum/group.count,unit):'нет расчёта';
+   const pairLine=paired.count?'M1 '+mean(paired)+' · bid/ask '+mean(books)+
+     ' · средняя разность (bid/ask − M1) '+mean(delta,' п.п.'):'нет расчёта';
+   set('quoteMeans',[
+     'Сопоставимые (n = '+paired.count+') · '+pairLine,
+     'Остальные закрытые (n = '+other.count+') · M1 '+mean(other),
+     'Все закрытые (n = '+all.count+') · M1 '+mean(all)
+   ].join('\n'));
    set('quoteRecent',lines.slice(-5).reverse().join('\n\n'));
    $('quoteFile').disabled=!items.size;
  }

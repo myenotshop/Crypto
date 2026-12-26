@@ -153,7 +153,9 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <div id="paperRows"></div>
 <div class="wake" id="quoteWarning" role="status"></div>
 <details><summary>Котировки на входе и выходе · <span id="quoteSummary"></span></summary>
-<p>Лонг считаем по ask на входе и bid на выходе, шорт наоборот. Комиссия 0,05% с каждой стороны. Дополнительное ухудшение цены здесь не вычитаем. В разницу с исходным итогом M1 входит и движение цены за время ожидания. Объём и исполнение не проверены.</p>
+<p id="quoteMeans" style="white-space:pre-line;overflow-wrap:anywhere"></p>
+<small>Средние после расходов при равном номинале входа. Сравнивай bid/ask с M1 только в первой строке. В ней одни и те же закрытые попытки с пригодными котировками на входе и выходе. Остальные могут отличаться по результату, в том числе из-за ограничения истории котировок. Пропуски не заменяем нулями.</small>
+<p>Лонг считаем по ask на входе и bid на выходе, шорт наоборот. Комиссия 0,05% с каждой стороны. Дополнительное ухудшение цены здесь не вычитаем. В M1 дополнительно заложено проскальзывание 0,02% с каждой стороны. В разницу входит и движение цены за время ожидания. Объём и исполнение не проверены.</p>
 <small>Для новых записей проверяем порядок bid и ask до округления. Если в старой записи цены равны, восстановить их исходный порядок нельзя.</small>
 <small>Время плана по Киеву. Задержка метки котировки и конца прохода от нужного закрытия M1. Берём только котировки от закрытия до конца того же прохода, возрастом до 5 секунд, при задержке прохода меньше минуты. У одной попытки бывает несколько причин пропуска. Храним до 256 планов, ниже последние пять.</small>
 <p id="quoteRecent" style="white-space:pre-line;overflow-wrap:anywhere"></p>
@@ -2814,13 +2816,19 @@ function paperQuotes(initial,allowStorage,observeStart){
  }
  function render(attempts,last){
    const counts=new Map(),lines=[];
-   let complete=0,closed=0;
+   // Equal notional per closed attempt. Pair before averaging, including
+   // older ledger rows whose separate quote records have been evicted.
+   const all=paperSum(),paired=paperSum(),books=paperSum(),delta=paperSum(),other=paperSum();
    for(const {row} of attempts){
      const x=items.get(row.T),net=x?result(x):null;
      if(row.status==='closed'){
-       closed++;
-       if(net!==null)complete++;
-       else{
+       all.add(row.net);
+       if(net!==null){
+         paired.add(row.net);
+         books.add(net);
+         delta.add(net-row.net);
+       }else{
+         other.add(row.net);
          const reasons=new Set(!x?['без записи']:[x.entry,x.exit].map(p=>p?names[p.state]:'без записи'));
          reasons.delete(names.observed);
          if(!reasons.size)reasons.add('ошибка расчёта');
@@ -2836,8 +2844,16 @@ function paperQuotes(initial,allowStorage,observeStart){
        '\nВход · '+detail(x.entry,row.entryAt,last)+'\nВыход · '+detail(x.exit,row.exitAt,last));
    }
    set('quoteWarning',warning);
-   set('quoteSummary','Сравнимы '+complete+' из '+closed+' закрытых · без сравнения '+(closed-complete)+
+   set('quoteSummary','Сравнимы '+paired.count+' из '+all.count+' закрытых · без сравнения '+other.count+
      [...counts].map(([reason,n])=>' · '+reason+' '+n).join(''));
+   const mean=(group,unit='%')=>group.count?paperResult(group.sum/group.count,unit):'нет расчёта';
+   const pairLine=paired.count?'M1 '+mean(paired)+' · bid/ask '+mean(books)+
+     ' · средняя разность (bid/ask − M1) '+mean(delta,' п.п.'):'нет расчёта';
+   set('quoteMeans',[
+     'Сопоставимые (n = '+paired.count+') · '+pairLine,
+     'Остальные закрытые (n = '+other.count+') · M1 '+mean(other),
+     'Все закрытые (n = '+all.count+') · M1 '+mean(all)
+   ].join('\n'));
    set('quoteRecent',lines.slice(-5).reverse().join('\n\n'));
    $('quoteFile').disabled=!items.size;
  }
