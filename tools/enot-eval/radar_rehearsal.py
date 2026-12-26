@@ -69,11 +69,9 @@ def _one(slot, scan):
             and plan["input"]["decision_ms"] == slot.decision_ms, "Wrong decision binding")
     require(set(plan["versions"]) == {"local", "A", "B"}, "Need three roles")
     cards = trial._read(folder, key, plan)
-    if len(cards) != 3 * len(names):
-        return dict(row, status="missing_decisions")
     # _read has checked the saved response against every generated card.
     originals = {}
-    for role in plan["versions"]:
+    for role in sorted({c["row"]["actor"] for c in cards}):
         raw = trial._path(folder, role).read_bytes()
         require(trial.digest(raw) == (folder/(role+".receipt")).read_text(), "Answer changed")
         body = json.loads(raw)["body"]
@@ -84,6 +82,8 @@ def _one(slot, scan):
                     entry=c["row"].get("entry"), trigger=c["row"]["trigger"],
                     cancel=c["row"]["cancel"], target=c["row"]["target"]) for c in cards]
     state = "no_signal" if all(c["status"] == "pass" for c in cards) else "decided"
+    if len(cards) != 3 * len(names):
+        state = "missing_decisions"
     return dict(row, status=state, answers=answers, originals=originals, plan_pin=key)
 
 
@@ -91,6 +91,43 @@ def inspect(plan, expected, scans):
     require(pin(plan) == expected, "Schedule changed")
     require(set(scans) <= {s.snapshot for s in plan.slots}, "Unscheduled scan")
     return [_one(s, scans.get(s.snapshot)) for s in plan.slots]
+
+
+def _counts(rows):
+    """Count each scheduled opportunity once, outside the path enumeration."""
+    total = sum(len(r["symbols"]) for r in rows)
+    roles = {k:dict(valid=0, passed=0, waiting=0, requested=0, unresolved=0)
+             for k in ("local","A","B")}
+    slots = dict(planned=len(rows), missing=0, late=0, empty=0,
+                 missing_decisions=0, no_signal=0, decided=0)
+    pairs = dict(planned=total, missing=0, late=0, rejected=0, candidates=0)
+    for row in rows:
+        status = row["status"]
+        slots[status] += 1
+        if status in ("missing","late"):
+            pairs[status] += len(row["symbols"])
+            continue
+        pairs["rejected"] += len(row["rejected"])
+        pairs["candidates"] += len(row["candidates"])
+        answers = {(a["actor"], a["symbol"]): a["status"] for a in row.get("answers", [])}
+        require(len(answers) == len(row.get("answers", [])), "Duplicate decision")
+        for role, counts in roles.items():
+            for symbol in row["candidates"]:
+                action = answers.get((role,symbol))
+                field = {"pass":"passed","wait":"waiting","idea":"requested"}.get(action)
+                if field:
+                    counts[field] += 1
+                    counts["valid"] += 1
+                else:
+                    counts["unresolved"] += 1
+    require(total == sum(pairs[k] for k in ("missing","late","rejected","candidates")),
+            "Incomplete opportunity accounting")
+    return dict(slots=slots, pairs=pairs, roles=roles)
+
+
+def coverage_counts(plan, expected, scans):
+    """Pre-outcome counts. Missing/late slots have no known eligible count."""
+    return _counts(inspect(plan, expected, scans))
 
 
 def _checked(plan, expected, scans):
@@ -132,9 +169,10 @@ def compare(plan, expected, scans, receipt, outcomes):
     outcomes = list(outcomes)
     if not refs:
         require(not outcomes, "Unexpected outcomes")
-        return dict(status="empty", coverage=rows, shared=None, separate=None)
+        return dict(status="empty", coverage=rows, counts=_counts(rows), shared=None, separate=None)
     report = audit.compare(group, audit.pin(group), refs, receipt[1], outcomes)
     report["coverage"] = rows
+    report["counts"] = _counts(rows)
     if report["status"] == "complete":
         # Bind the ledger by the same path index; never reconstruct it by P&L.
         accounts = linked.evaluate(refs, receipt[1][1], outcomes)
@@ -146,5 +184,10 @@ def compare(plan, expected, scans, receipt, outcomes):
                     run = ledger["runs"][idx] if ledger else None
                     value.update(cash=run["cash"] if run else linked.INITIAL,
                                  ledger=run["ledger"] if run else [])
+                    requested = report["counts"]["roles"][role]["requested"]
+                    skips = sum(event["action"] == "skip" for event in value["ledger"])
+                    require(requested == skips + value["trades"]
+                            and value["ideas"] <= value["trades"], "Unbalanced attempts")
+                    value.update(requested=requested, capital_skips=skips)
                     require(value["cash"] == linked.INITIAL + value["net"], "Wrong final cash")
     return report
