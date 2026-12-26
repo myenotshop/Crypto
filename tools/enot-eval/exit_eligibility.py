@@ -79,3 +79,93 @@ def replay(schedule,key,scans,receipt,outcomes,denied,blocked,sales=()):
             for idx in paired_order._matches(runs,order)]
         require(report[mode],"No compatible open-account path")
     return report
+
+
+def _instrument(permission, price):
+    """One common exit observation per UID. No credit for a withheld sale."""
+    require(permission in ("allowed", "denied", "unproven"), "Unknown sale status")
+    if permission == "denied":
+        return dict(state="held", credit_if_sold=None)
+    if price is None:
+        state = "missing_price" if permission == "allowed" else "unproven_no_price"
+        return dict(state=state, credit_if_sold=None)
+    require(price >= linked.FEE, "Negative sale proceeds unsupported")
+    state = "closed" if permission == "allowed" else "unproven"
+    return dict(state=state, credit_if_sold=price-linked.FEE)
+
+
+def _role_evidence(account, denied, instruments):
+    """Marginal bounds only. Never combine extrema to infer a joint path."""
+    bought, skipped, returned = [], [], []
+    lower = upper = linked.INITIAL
+    min_fees = max_fees = 0
+    closed = True
+    for row in account["decisions"]:
+        uid = row["key"][1]
+        if row["action"] == "skip":
+            skipped.append(uid)
+            continue
+        if uid in denied:
+            returned.append(uid)
+            continue
+        debit = row["amount"]
+        bought.append(dict(uid=uid, debit=debit))
+        lower -= debit
+        if upper is not None:
+            upper -= debit
+        min_fees += linked.FEE
+        max_fees += linked.FEE
+        unit = instruments[uid]
+        state, proceeds = unit["state"], unit["credit_if_sold"]
+        if state == "closed":
+            lower += proceeds
+            min_fees += linked.FEE
+        else:
+            closed = False
+        if state != "held":
+            max_fees += linked.FEE
+            upper = None if proceeds is None or upper is None else upper+proceeds
+
+    require(lower >= 0 and (upper is None or upper >= lower), "Invalid exit bounds")
+    net = lower-linked.INITIAL if closed else None
+    settled = account["settled"]
+    if settled is not None:
+        require(lower == upper == settled["cash"] and min_fees == max_fees == settled["fees"]
+                and net == settled["net"], "Exit evidence disagrees with reservation settlement")
+    return dict(bought=bought, skipped=skipped, returned=returned,
+                cash_min=lower, cash_max=upper, cash=lower if lower == upper else None,
+                fees_min=min_fees, fees_max=max_fees, net=net)
+
+
+def snapshot_evidence(batch, requests, sales, sessions):
+    """Retrospective one-snapshot evidence, never a new source of spending power.
+
+    Only invariant reservation decisions can be summarized. Bounds include
+    unknown executions and need not be jointly attainable. None for an upper
+    cash bound means no price ceiling can be inferred from this fixture.
+    """
+    (plan, result, _), = sessions
+    sid = plan["source"][1]["id"]
+    def unavailable(reason):
+        return dict(snapshot=sid, status=reason, roles=None, instruments=None)
+
+    if any(r["status"] == "unproven" for r in requests):
+        return unavailable("entry_unproven")
+    if batch["status"] != "atomic_batch" or not batch["variants"]:
+        return unavailable("no_reservation_path")
+    first, *others = batch["variants"]
+    accounts = first["accounts"]
+    if any(v["accounts"][role]["decisions"] != account["decisions"]
+           for v in others for role, account in accounts.items()):
+        return unavailable("entry_order")
+    denied = {r["uid"] for r in requests if r["status"] == "denied"}
+    prices = result["future"]["prices"]
+    purchased = {r["key"][1] for a in accounts.values() for r in a["decisions"]
+                 if r["action"] == "reserve" and r["key"][1] not in denied}
+    instruments = {s["uid"]: _instrument(s["status"], prices[s["uid"]])
+                   for s in sales if s["snapshot"] == sid and s["uid"] in purchased}
+    require(instruments.keys() == purchased, "Missing exit observation")
+    roles = {role: _role_evidence(a, denied, instruments) for role, a in accounts.items()}
+    status = "settled" if all(r["net"] is not None for r in roles.values()) else "partial"
+    return dict(snapshot=sid, status=status, basis="retrospective_outer_bounds",
+                instruments=instruments, roles=roles)
