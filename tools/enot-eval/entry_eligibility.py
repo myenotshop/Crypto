@@ -11,7 +11,7 @@ import capital
 import paired_order
 
 
-def verdict(initial, events, marks, uid, attempt):
+def verdict(initial, events, marks, uid, attempt, *, closing=False):
     """Events are validated and already cut at the registered receipt deadline."""
     ordered = sorted(events.values())
     outs = [at for at, _, kind, u in ordered if kind == "delist" and u == uid]
@@ -25,7 +25,8 @@ def verdict(initial, events, marks, uid, attempt):
         return "unproven", "gap" if cover else "no_mark"
 
     active = set(initial)
-    disabled = set()
+    disabled = {"entry": set(), "exit": set()}
+    unclear = set()
     for at, _, kind, u in ordered:
         if at > attempt:
             break
@@ -37,16 +38,24 @@ def verdict(initial, events, marks, uid, attempt):
             require(u in active, "Change to inactive listing")
             if kind == "delist":
                 active.remove(u)
-                disabled.discard(u)
-            elif kind == "stop":
-                require(u not in disabled, "Already stopped")
-                disabled.add(u)
+                for bucket in disabled.values():
+                    bucket.discard(u)
+            elif kind == "unclear":
+                unclear.add(u)
             else:
-                require(kind == "go" and u in disabled, "Invalid resumption")
-                disabled.remove(u)
+                scope = "exit" if kind in ("stop_exit","go_exit") else "entry"
+                bucket = disabled[scope]
+                if kind in ("stop","stop_exit"):
+                    require(u not in bucket, "Already stopped")
+                    bucket.add(u)
+                else:
+                    require(kind in ("go","go_exit") and u in bucket, "Invalid resumption")
+                    bucket.remove(u)
     if uid not in active:
         return "denied", "delisted"
-    if uid in disabled:
+    if uid in unclear:
+        return "unproven", "unknown_scope"
+    if uid in disabled["exit" if closing else "entry"]:
         return "denied", "stopped"
     return "allowed", "open"
 
