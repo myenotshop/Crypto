@@ -81,6 +81,7 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <div class="sub">План выбирает по баллу среди растущих и падающих пар со свежим спредом до 0,05%. Сортировка и фильтры таблицы на план не влияют. Отдельно сохраняем до 256 объяснений выбора.</div>
 <div class="wake" id="selectionWarning" role="status"></div>
 <div id="paperTotals"></div>
+<small>Малые результаты показаны с дополнительными знаками. ≈0,000 означает, что модуль значения меньше 10⁻¹² в единицах строки. В JSON сохранено исходное число.</small>
 <small id="paperStorage"></small>
 <button type="button" id="paperRetry" hidden>Повторить сохранение основного журнала</button>
 <details id="paperCompare"><summary>Сравнить две копии журнала</summary>
@@ -1433,6 +1434,35 @@ function entryQuality(x,end){
  if(a.review?.T===end)return 'matched';
  return 'unchecked';
 }
+// Display policy in percentage points only. JSON and Paper.account keep
+// the original numbers. Do not claim an exact zero for a tiny residual.
+function paperSign(value){
+ return Number.isFinite(value)&&Math.abs(value)>=1e-12?Math.sign(value):0;
+}
+function paperResult(value,unit='%'){
+ if(!Number.isFinite(value))return 'нет расчёта';
+ const sign=paperSign(value);
+ if(!sign)return (value===0?'':'≈')+'0,000'+unit;
+ const abs=Math.abs(value);
+ let digits=fmt(abs,3);
+ if(digits==='0,000'){
+   const places=Math.min(12,1-Math.floor(Math.log10(abs)));
+   digits=fmt(abs,places).replace(/0+$/,'');
+ }
+ return (sign>0?'+':'-')+digits+unit;
+}
+// Neumaier summation for means shown on the page. In particular, don't
+// round a small positive or negative observation before combining groups.
+function paperSum(){
+ let total=0,correction=0;
+ return {count:0,get sum(){return total+correction},add(x){
+   const next=total+x;
+   correction+=Math.abs(total)>=Math.abs(x)?(total-next)+x:(x-next)+total;
+   total=next;
+   this.count++;
+ }};
+}
+
 // Use the coverage of the original decision. Settlement and the next decision
 // share a scan, whose end time is an upper bound on when we knew the exit.
 function paperCohorts(log){
@@ -1440,14 +1470,14 @@ function paperCohorts(log){
  for(const [i,row] of log.entries()){
    if(row.status!=='closed')continue;
    const next=log[i+1],kind=entryQuality(row,next?.T);
-   const group=groups[kind]??={count:0,sum:0,cells:{}};
+   const group=groups[kind]??=Object.assign(paperSum(),{cells:{}});
    const c=row.coverage;
    const coverage=!c?'unknown':c.quoted===c.total?'full':'partial';
    const timing=!Number.isFinite(next?.now)?'unknown':next.now<row.exitAt+Radar.MIN?'timely':'late';
    const line=group.cells[coverage]??={};
-   const cell=line[timing]??={count:0,sum:0};
-   cell.count++;cell.sum+=row.net;
-   group.count++;group.sum+=row.net;
+   const cell=line[timing]??=paperSum();
+   cell.add(row.net);
+   group.add(row.net);
  }
  return Object.entries(groups).filter(([,group])=>group);
 }
@@ -1833,7 +1863,8 @@ function paperAlternatives(initial,choices,allowStorage){
    }catch{warning='Новые сравнения только в этой вкладке. Скачай JSON до закрытия.'}
  }
  function render(attempts,last){
-   let eligible=0,missing=0,waiting=0,full=0,late=0,sum=0,unknown=0;
+   let eligible=0,missing=0,waiting=0,late=0,unknown=0;
+   const differences=paperSum();
    const lines=[];
    for(const {row,end,seen} of attempts){
      if(row.eligible<2)continue;
@@ -1854,10 +1885,11 @@ function paperAlternatives(initial,choices,allowStorage){
      const delayed=x.entry.now>=row.entryAt+M||x.exit.now>=row.exitAt+M||
        row.entryAudit?.first?.now>=row.entryAt+M||seen>=row.exitAt+M;
      const disputed=entryQuality(row,end)==='changed'||row.exitAudit?.review&&row.exitAudit.review.price!==row.exit;
-     full++;sum+=diff;if(delayed)late++;
-     lines.push(prefix+fmt(row.net,3)+'% / '+fmt(net,3)+'% · разница '+fmt(diff,3)+' п.п.'+
+     differences.add(diff);if(delayed)late++;
+     lines.push(prefix+paperResult(row.net)+' / '+paperResult(net)+' · разница '+paperResult(diff,' п.п.')+
        (delayed?' · позднее чтение':'')+(disputed?' · расхождение у лидера':''));
    }
+   const full=differences.count;
    const notice=evicted?'Вне окна выбора осталось записей — '+evicted+
      '. Они исключены из сравнения. Исходник доступен до закрытия вкладки.':'';
    set('altWarning',[notice,warning].filter(Boolean).join(' '));
@@ -1866,7 +1898,7 @@ function paperAlternatives(initial,choices,allowStorage){
    set('altSummary','С выбором из двух и более — '+eligible+' · полных сравнений '+full+
      ' · из них поздних '+late+' · ждём '+waiting+' · нет наблюдения '+missing+
      ' · без записи сравнения '+unknown+' · один кандидат '+(attempts.length-eligible)+
-     (full?' · средняя разница '+fmt(sum/full,3)+' п.п.':''));
+     (full?' · средняя разница '+paperResult(differences.sum/full,' п.п.'):''));
    set('altRecent',lines.slice(-5).reverse().join('\n'));
  }
  return {observe,render,dump,original:()=>original};
@@ -1989,8 +2021,8 @@ function paperQuotes(initial,allowStorage){
      }
      if(!x)continue;
      const label=row.symbol+(row.side===1?' · лонг':' · шорт')+' · '+kyivStamp(row.T);
-     const summary=net===null?'нет расчёта':fmt(net,3)+'% по bid/ask';
-     lines.push(label+' · '+summary+(row.status==='closed'?' · по M1 '+fmt(row.net,3)+'%':'')+
+     const summary=net===null?'нет расчёта':paperResult(net)+' по bid/ask';
+     lines.push(label+' · '+summary+(row.status==='closed'?' · по M1 '+paperResult(row.net):'')+
        '\nВход · '+detail(x.entry,row.entryAt,last)+'\nВыход · '+detail(x.exit,row.exitAt,last));
    }
    set('quoteWarning',warning);
@@ -2091,7 +2123,7 @@ const paperUI=(()=>{
  const alternatives=paperAlternatives(state,choices,!unreadable);
  const quotes=paperQuotes(state,!unreadable);
  const stamp=kyivStamp;
- const signed=x=>(x>0?'+':'')+fmt(x,3)+'%';
+ const signed=paperResult;
  // Chart x coordinates are candle opens. A recorded close belongs to the
  // preceding candle, never to the running candle at that same timestamp.
  function chart(symbol,bar,values,closed){
@@ -2146,7 +2178,7 @@ const paperUI=(()=>{
    const estimate=Paper.account(x.side,x.entry,r.price).net;
    const exact=v=>String(v).replace('.',',');
    return start+'расхождение к '+exactTime(r.now)+' · '+exact(x.exit)+' → '+exact(r.price)+
-     ' · пересчёт после расходов '+signed(estimate)+(Math.sign(x.net)!==Math.sign(estimate)?' · знак изменился':'');
+     ' · пересчёт после расходов '+signed(estimate)+(paperSign(x.net)*paperSign(estimate)<0?' · знак изменился':'');
  }
  function cohortTable(label,cells){
    const rows={full:'Полный',partial:'Неполный',unknown:'Неизвестен'};
@@ -2228,7 +2260,7 @@ const paperUI=(()=>{
        '<div>'+leg('Выход',x.exitAt,x.exit,seen,gap)+'</div>'+
        '<small>'+(gap?'Пробел обнаружен к '+exactTime(seen):closed?'Между закрытиями 3 мин':'По плану 3 мин')+'</small>'+
        (note?'<small>'+note+'</small>':'')+(closed?'<small>'+exitNote(x)+'</small>':'')+'</div>'+
-       (closed?'<div class="'+(x.net>=0?'yes':'no')+'"><b>Итог '+signed(x.net)+'</b><small>До затрат '+signed(x.gross)+' · расходы '+fmt(x.fees+x.slip,3)+'%</small></div>':
+       (closed?'<div class="'+(paperSign(x.net)>0?'yes':paperSign(x.net)<0?'no':'neutral')+'"><b>Итог '+signed(x.net)+'</b><small>До затрат '+signed(x.gross)+' · расходы '+fmt(x.fees+x.slip,3)+'%</small></div>':
        '<div class="wake">'+({planned:'План записан',entered:'Ждём выхода',gap:'Нет данных'})[x.status]+'</div>')+'</div>';
    }).join('');
  }
