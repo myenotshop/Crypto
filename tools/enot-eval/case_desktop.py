@@ -247,22 +247,25 @@ class Episodes:
 
 
 def _observed_prices(symbol, rows, entry_ms, level):
-    """Only the registered synthetic minute, with six post-entry samples."""
+    """Only the synthetic minute with all scheduled samples and confirmed extra trades."""
     trades = [r for r in rows if r["kind"] == "trade"]
     prefix = f"{symbol} · уровень отмены {level}"
     # The exit quote alone does not establish coverage of the minute.
     # Refuse to infer a first observation across a gap or a delayed sample.
-    if (entry_ms != case.D or len(trades) != 7 or
-            any(t["seq"] != i or t["event_ms"] != case.D + 10000*i - 1
-                or t["received_ms"] != case.D + 10000*i
-                for i, t in enumerate(trades))):
+    scheduled = set(range(case.D, case.Q + 1, 10000))
+    received = [t["received_ms"] for t in trades]
+    marks = {(r["last_seq"], r["through_ms"]) for r in rows if r["kind"] == "mark"}
+    if (entry_ms != case.D or not scheduled.issubset(received)
+            or received != sorted(set(received)) or received[0] != case.D or received[-1] != case.Q
+            or any(t["seq"] != i or t["event_ms"] != received[i] - 1
+                   or (i, received[i]) not in marks for i, t in enumerate(trades))):
         return [prefix, "Данных недостаточно для проверки всей минуты."]
     # Trade 0 occurred before the decision, although received exactly at D.
     samples = trades[1:]
     low = min(samples, key=lambda t: t["price"])
     first = next((t for t in samples if t["price"] <= level), None)
     if first is None:
-        description = "Все 6 цен выше уровня"
+        description = f"Все {len(samples)} цен выше уровня"
     elif first["price"] == level:
         description = "Первое касание · правило равенства не задано"
     else:
@@ -303,6 +306,33 @@ def _position_notes(journal, result, before, report):
     return notes
 
 
+def _drawdown_lines(valuation):
+    """Keep retrospective grid bounds distinct from evidence inside intervals."""
+    grid = valuation["drawdown"]
+    if not grid:
+        return ["Просадка неизвестна"]
+    step = case.PLAN.grid.step_ms / 1000
+    lines = []
+    inside = valuation.get("intrastep")
+    if inside and inside["lower"] > grid["lower"]:
+        lines.append(f"Просадка с учётом движения между шагами ≥ {inside['lower']}")
+    lines.append(f"{case._drawdown(grid)} · шаг {step:g} с")
+    reasons = {
+        "gap": "пропуск в ленте",
+        "missing_exit": "нет цены выхода",
+        "exit_withheld": "выход запрещён",
+        "receipt_after_deadline": "позднее зачисление",
+        "stale": "цена устарела",
+        "no_boundary": "нет подтверждения полноты",
+    }
+    for node in valuation["nodes"]:
+        delta = (node["at_ms"] - case.D) / 1000
+        for item in node["missing"]:
+            reason = reasons.get(item["reason"], "недостаточно данных")
+            lines.append(f"Нет оценки {item['key'][1]} в {delta:+g} с · {reason}")
+    return lines
+
+
 def content(before, report):
     """Presentation derived only from the verified fixture, in decision order."""
     row = before["row"]
@@ -330,9 +360,13 @@ def content(before, report):
         "Выход через 60 секунд. Исполнение по уровням отмены и цели не моделируется. Нет данных о стакане и проскальзывании.",
         case._timing(before)]
     results = case._accounts(report)[0] if report is not None else []
-    if results and "position_notes" in report:
+    if results:
         for role, card in zip(case.ROLES, results, strict=True):
-            card[2].extend(report["position_notes"].get(role, []))
+            valuation = report["single_case"]["values"][role]["valuation"]
+            details = card[2]
+            index = details.index(case._drawdown(valuation["drawdown"]))
+            details[index:index+1] = _drawdown_lines(valuation)
+            details.extend(report.get("position_notes", {}).get(role, []))
     return cards, notes, results
 
 
@@ -606,7 +640,8 @@ class Window:
             line("Время от входа по журналу. Между сделками цены неизвестны. "
                  "Исполнение по уровню отмены не моделируется.",10)
         line(case._entry_note(report),10)
-        line("Просадка по шагам 10 секунд. Один пример не доказывает прибыльность.",10)
+        line("Оценка счёта восстановлена по журналу. Между шагами падение могло быть глубже. "
+             "Один пример не доказывает прибыльность.",10)
 
 
 def main():
