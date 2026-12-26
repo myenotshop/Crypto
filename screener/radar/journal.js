@@ -475,6 +475,137 @@ function paperAlternatives(initial,choices,allowStorage){
  return {observe,render,dump};
 }
 
+// Independent observations for PAPER-01. A new quote cannot price an older pass.
+function paperQuotes(initial,allowStorage){
+ const key='enot-paper-quotes-v1',rule='bid-ask-5bp-each-v1',M=Radar.MIN,limit=256;
+ const stamp=new Intl.DateTimeFormat('ru-RU',{dateStyle:'short',timeStyle:'medium',timeZone:'Europe/Kyiv'});
+ const items=new Map(),names={missing:'нет котировки',conflict:'конфликт котировок',
+   invalid:'неверные данные',missed:'проход пропущен',late:'поздний проход',
+   stale:'старше 5 с',before:'до закрытия',future:'позже прохода',observed:'наблюдалась'};
+ let raw=null,warning='';
+ const dump=()=>JSON.stringify({rule,training_eligible:false,records:[...items.values()]});
+ const keys=(x,k)=>x&&typeof x==='object'&&Object.keys(x).length===k.length&&k.every(n=>Object.hasOwn(x,n));
+ const validBook=q=>Number.isSafeInteger(q.time)&&q.time>0&&
+   Number.isFinite(q.bid)&&q.bid>0&&Number.isFinite(q.ask)&&q.ask>=q.bid;
+ function status(at,end,q){
+   if(end>=at+M)return 'late';
+   if(q.time>end)return 'future';
+   if(end-q.time>5000)return 'stale';
+   return q.time<at?'before':'observed';
+ }
+ function record(at,symbol,{T,now,books}){
+   const result={at,T,now,book:null};
+   if(T!==at)return {...result,state:'missed'};
+   const b=books?.get(symbol);
+   if(b===undefined||b===null)return {...result,state:b===null?'conflict':'missing'};
+   const number=v=>typeof v==='number'||typeof v==='string'&&/^\d+(\.\d+)?$/.test(v)?Number(v):NaN;
+   const book={bid:number(b.bidPrice),ask:number(b.askPrice),time:b.time};
+   if(!validBook(book))return {...result,state:'invalid'};
+   return {...result,book,state:status(at,now,book)};
+ }
+ function validLeg(p,at,end){
+   if(p===null)return true;
+   if(!keys(p,['at','T','now','book','state'])||p.at!==at||!Number.isSafeInteger(p.T)||
+      p.T%M||p.T<at||p.T>end||!Number.isSafeInteger(p.now)||p.now<p.T||
+      p.now>Math.min(p.T+90000,Date.now()+90000))return false;
+   if(p.T>at)return p.book===null&&p.state==='missed';
+   if(p.book===null)return ['missing','conflict','invalid'].includes(p.state);
+   return keys(p.book,['bid','ask','time'])&&validBook(p.book)&&p.state===status(at,p.now,p.book);
+ }
+ if(allowStorage)try{
+   raw=localStorage.getItem(key);
+   if(raw!==null){
+     const data=JSON.parse(raw);
+     if(!keys(data,['rule','training_eligible','records'])||data.rule!==rule||
+        data.training_eligible!==false||!Array.isArray(data.records)||data.records.length>limit)throw Error();
+     const plans=new Map(initial.log.map((row,i)=>[row.T,{row,next:initial.log[i+1]}]));
+     let last=0;
+     for(const x of data.records){
+       if(!keys(x,['T','now','symbol','side','entry','exit'])||x.T<=last)throw Error();
+       const {row,next}=plans.get(x.T)??{},end=next?.T??initial.last;
+       if(!row?.symbol||row.now!==x.now||row.symbol!==x.symbol||row.side!==x.side||
+          !validLeg(x.entry,row.entryAt,end)||!validLeg(x.exit,row.exitAt,end))throw Error();
+       for(const p of [x.entry,x.exit]){
+         if(!p)continue;
+         const first=row.entryAudit?.first;
+         if((next?.T===p.T&&next.now!==p.now)||(first?.T===p.T&&first.now!==p.now))throw Error();
+       }
+       if(x.entry&&x.exit&&(x.entry.T>x.exit.T||
+          (x.entry.T===x.exit.T&&x.entry.now!==x.exit.now)))throw Error();
+       last=x.T;items.set(last,x);
+     }
+   }
+ }catch{
+   items.clear();
+   warning='Котировки не прошли проверку. Исходная запись сохранена.';
+ }
+ function observe(previous,decision,snap,saved){
+   const plan=previous.log.at(-1);
+   const x=Paper.open(plan)&&items.get(plan.T);
+   let changed=false;
+   if(x)for(const k of ['entry','exit']){
+     const at=plan[k+'At'];
+     // If storage missed an earlier write, leave it unknown even after restart.
+     if(!x[k]&&previous.last<at&&at<=snap.T){
+       x[k]=record(at,plan.symbol,snap);
+       changed=true;
+     }
+   }
+   if(decision?.status==='planned'&&decision.T===snap.T){
+     const {T,now,symbol,side}=decision;
+     items.set(T,{T,now,symbol,side,entry:null,exit:null});
+     if(items.size>limit)items.delete(items.keys().next().value);
+     changed=true;
+   }
+   if(!changed||warning)return;
+   try{
+     if(!saved||!allowStorage||localStorage.getItem(key)!==raw)throw Error();
+     const next=dump();localStorage.setItem(key,next);raw=next;
+   }catch{warning='Новые котировки только в этой вкладке. Скачай JSON до закрытия.'}
+ }
+ function result(x){
+   if(x.entry?.state!=='observed'||x.exit?.state!=='observed')return null;
+   const a=x.entry.book,b=x.exit.book;
+   const ratio=x.side===1?b.bid/a.ask:b.ask/a.bid;
+   const net=100*x.side*(ratio-1)-.05*(1+ratio);
+   return Number.isFinite(net)&&ratio>0?net:null;
+ }
+ function detail(p,at,last){
+   if(!p)return last<at?'ожидание':'нет записи';
+   const book=p.book;
+   return names[p.state]+(book?' · '+book.bid+' / '+book.ask+' · метка '+(book.time-at)+' мс':'')+
+     ' · проход +'+(p.now-at)+' мс';
+ }
+ function render(attempts,last){
+   const counts=new Map(),lines=[];
+   let complete=0,closed=0;
+   for(const {row} of attempts){
+     const x=items.get(row.T),net=x?result(x):null;
+     if(row.status==='closed'){
+       closed++;
+       if(net!==null)complete++;
+       else{
+         const reasons=new Set(!x?['без записи']:[x.entry,x.exit].map(p=>p?names[p.state]:'без записи'));
+         reasons.delete(names.observed);
+         if(!reasons.size)reasons.add('ошибка расчёта');
+         for(const reason of reasons)counts.set(reason,(counts.get(reason)??0)+1);
+       }
+     }
+     if(!x)continue;
+     const label=row.symbol+(row.side===1?' · лонг':' · шорт')+' · '+stamp.format(row.T);
+     const summary=net===null?'нет расчёта':fmt(net,3)+'% по bid/ask';
+     lines.push(label+' · '+summary+(row.status==='closed'?' · по M1 '+fmt(row.net,3)+'%':'')+
+       '\nВход · '+detail(x.entry,row.entryAt,last)+'\nВыход · '+detail(x.exit,row.exitAt,last));
+   }
+   set('quoteWarning',warning);
+   set('quoteSummary','Сравнимы '+complete+' из '+closed+' закрытых · без сравнения '+(closed-complete)+
+     [...counts].map(([reason,n])=>' · '+reason+' '+n).join(''));
+   set('quoteRecent',lines.slice(-5).reverse().join('\n\n'));
+   $('quoteFile').disabled=!items.size;
+ }
+ return {observe,render,dump};
+}
+
 const paperUI=(()=>{
  const key='enot-paper-v1', num=x=>Number.isFinite(x)&&x>0;
  let state=Paper.fresh(),raw=null,warn='',unreadable=false;
@@ -491,6 +622,7 @@ const paperUI=(()=>{
  }
  const choices=paperChoices(state,!unreadable);
  const alternatives=paperAlternatives(state,choices,!unreadable);
+ const quotes=paperQuotes(state,!unreadable);
  const stamp=t=>new Date(t).toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',timeZone:'Europe/Kyiv'})+' '+time(t);
  const signed=x=>(x>0?'+':'')+fmt(x,3)+'%';
  // Chart x coordinates are candle opens. A recorded close belongs to the
@@ -569,6 +701,7 @@ const paperUI=(()=>{
      if(row.symbol&&Paper.valid(row.symbol))attempts.push({row,end,seen:state.log[i+1]?.now});
    }
    alternatives.render(attempts,state.last);
+   quotes.render(attempts,state.last);
    const gaps=state.log.filter(x=>x.status==='gap').length;
    const skipped=state.log.filter(x=>x.status==='skip'||x.status==='stale').length;
    const labels={matched:'Вход совпал при закрытии',changed:'Расхождение входа',late:'Позднее чтение',
@@ -636,6 +769,7 @@ const paperUI=(()=>{
    const link=document.createElement('a');link.href=url;link.download=prefix+Date.now()+suffix;link.click();
    setTimeout(()=>URL.revokeObjectURL(url),5000);
  }
+ $('quoteFile').onclick=()=>download(quotes.dump(),'enot-quotes-','.json','application/json');
  $('altFile').onclick=()=>download(alternatives.dump(),'enot-alternative-','.json','application/json');
  $('selectionFile').onclick=()=>download(choices.dump(),'enot-selection-','.json','application/json');
  $('paperOriginal').onclick=()=>{
@@ -652,6 +786,7 @@ const paperUI=(()=>{
    // Only a new decision owns this scan. Never replace plan evidence at entry or exit.
    const decision=next.log.at(-1);
    if(decision?.T===snap.T&&snap.total!==undefined)decision.coverage=decisionCoverage(snap);
+   const previous=state;
    state={...next,costRule:Paper.costRule};
    if(!warn)try{
      if(localStorage.getItem(key)!==raw)warn='Другая вкладка изменила журнал. Скачай JSON для сохранения этой сессии.';
@@ -659,6 +794,7 @@ const paperUI=(()=>{
    }catch{warn='Журнал в памяти вкладки. Скачай JSON до закрытия.'}
    if(choice)choices.add(decision,choice,!warn);
    alternatives.observe(snap,rows,choice,!warn);
+   quotes.observe(previous,decision,snap,!warn);
    render();
    return true;
  }};
