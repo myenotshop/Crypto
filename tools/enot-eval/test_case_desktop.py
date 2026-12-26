@@ -356,6 +356,53 @@ class Desktop(TestCase):
         self.assertIn("TEST-A#1 · Снятие с торгов с +30000 мс", terminal)
         self.assertIn("Итог запрета подтверждён +30200 мс", terminal)
 
+    def test_six_decisions_and_three_attempts_not_double_counted(self):
+        before = self.store.read(self.name)
+        cards, notes, results = desktop.content(*before[2:])
+        self.assertFalse(results)
+        self.assertNotIn("не хватило средств", str(cards))
+        self.assertNotIn("виртуальный вход", str(cards))
+        self.assertNotIn("причина «", str(cards[2]))
+        decisions = [s for card in cards for s in card[3] if "причина «" in s]
+        self.assertEqual(len(decisions), 6)
+        self.assertEqual(sum("план входа" in s for s in decisions), 3)
+        self.assertEqual(sum("отказ до движения" in s for s in decisions), 3)
+        self.assertIn("Лидер оборота · отказ до движения · причина «Вне первого места»", cards[0][3])
+        self.store.reveal(self.name)
+        after = desktop.content(*desktop.Episodes(self.home).read(self.name)[2:])
+        self.assertEqual((cards, notes), after[:2])
+        rows = after[2]
+        self.assertIn("TEST-B#1 · не хватило средств · нужно 71 с комиссией, доступно 40", rows[0][2])
+        self.assertIn("TEST-A#1 · виртуальный вход · свободно 101 → 40", rows[0][2])
+        self.assertIn("TEST-B#1 · виртуальный вход · свободно 101 → 30", rows[1][2])
+        self.assertNotIn("виртуальный вход", str(rows[2]))
+        self.assertEqual(str(rows).count("не хватило средств"), 1)
+
+    def test_recorded_reason_is_not_an_accounting_event(self):
+        c = desktop.case
+        policy = c._policy
+        def altered(role, candidates, values):
+            answers = policy(role, candidates, values)
+            if role == "local":
+                answers[c.B] = dict(action="pass", reason="Только первый инструмент")
+            elif role == "A":
+                answers[c.A]["reason"] = "Не хватает средств"
+            return answers
+        with patch.object(c, "_policy", altered):
+            name = self.store.new()
+        before = desktop.content(*self.store.read(name)[2:])
+        self.assertIn("Енот · отказ до движения · причина «Только первый инструмент»", before[0][1][3])
+        self.assertIn("Лидер оборота · отказ до движения · причина «Не хватает средств»", before[0][0][3])
+        self.assertNotIn("None", str(before))
+        self.assertFalse(any(s.startswith(("Вход ", "Цель ", "Отмена ")) for s in before[0][1][3]))
+        self.store.reveal(name)
+        with patch.object(c, "_world") as future:
+            after = desktop.content(*desktop.Episodes(self.home).read(name)[2:])
+            future.assert_not_called()
+        self.assertEqual(before[:2], after[:2])
+        self.assertNotIn("не хватило средств", str(after[2]).lower())
+        self.assertEqual([x[-1] for x in after[2]], [6, -7, 0])
+
     def test_restart_and_reveal_once(self):
         first = self.store.read(self.name)
         self.assertIsNone(first[1])
@@ -902,7 +949,8 @@ class Desktop(TestCase):
     def test_each_level_has_its_own_label(self):
         cards = desktop.content(*self.store.read(self.name)[2:])[0]
         for card,price in zip(cards[:2],(60,70),strict=True):
-            self.assertEqual(card[3][1:4],[f"Вход {price}",f"Отмена {price-20}",f"Цель {price+20}"])
+            self.assertIn("Енот · план входа", card[3][1])
+            self.assertEqual(card[3][2:5],[f"Вход {price}",f"Отмена {price-20}",f"Цель {price+20}"])
 
 
     def test_restored_profile_needs_explicit_open_before_reveal(self):
