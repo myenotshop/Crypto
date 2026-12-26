@@ -68,6 +68,8 @@ def _one(slot, scan):
                symbols=slot.symbols, at_ms=None, received_ms=None,
                expected_roster_source=slot.roster_source, roster_open_ms=slot.roster_open_ms,
                roster_mode="fixed" if slot.roster_open_ms is None else "refresh")
+    if type(slot.rule) is evidence.m1.Minute:
+        row["m1_end_ms"] = slot.rule.end_ms
     if scan is None:
         return dict(row, status="missing")
     require(type(scan) is Scan and trial.j.word(scan.head), "Missing source head")
@@ -194,7 +196,7 @@ def _counts(rows):
             "Unbalanced filter evidence")
     verified = sum(c["confirmed"] for c in selection.values()) == total
     return dict(slots=slots, pairs=pairs, roles=roles, selection=selection,
-                selection_verified=verified)
+                selection_verified=verified, m1=evidence.m1.observations(rows))
 
 
 def coverage_counts(plan, expected, scans):
