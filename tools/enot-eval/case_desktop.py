@@ -36,6 +36,10 @@ def _directory(path):
             and path.is_dir(), "Bad storage")
 
 
+class PlanChanged(ValueError):
+    """The displayed plan no longer identifies the selected episode."""
+
+
 class Episodes:
     def __init__(self, home):
         self.home = Path(home)
@@ -138,9 +142,12 @@ class Episodes:
         before, report = case.view(stage / "journal", original, result)
         return original, result, before, report
 
-    def reveal(self, name):
+    def reveal(self, name, *, expected_pin=None):
+        """Window callers must supply the full pin of the displayed plan."""
         folder, anchors = self.paths(name)
         pin, result, _, _ = self.read(name)
+        if expected_pin is not None and pin != expected_pin:
+            raise PlanChanged("Reopen the restored plan")
         require(result is None, "Already revealed")
         self.disclosures.mkdir(exist_ok=True)
         _directory(self.disclosures)
@@ -154,6 +161,7 @@ class Episodes:
         result = case.reveal(journal, pin, "demo")
         self._commit(stage, anchors, pin, result)
         persist(claim / "complete", (anchors / "outcome").read_bytes())
+        return result
 
 
 def content(before, report):
@@ -224,6 +232,7 @@ class Window:
         import tkinter as tk
         from tkinter import ttk
         self.tk, self.store, self.active = tk, store, None
+        self.shown_pin = None
         self.body = None
         root.title("Енот v0.1 «Разведчик»  /  Учебный эпизод M1")
         root.geometry("1080x780")
@@ -288,6 +297,7 @@ class Window:
 
     def clear(self):
         self.active = None
+        self.shown_pin = None
         self.show_button.configure(state="disabled")
         for child in self.body.winfo_children():
             child.destroy()
@@ -326,6 +336,7 @@ class Window:
 
     def load(self, action):
         old = self.active
+        shown = self.shown_pin if old else None
         self.clear()
         if not self.refresh():
             return
@@ -337,16 +348,23 @@ class Window:
                 if not self.refresh():
                     return
             elif action == "reveal":
-                require(old and name == old, "Wrong selection")
-                self.store.reveal(name)
+                require(old and name == old and shown, "No matching displayed plan")
+                saved = self.store.reveal(name, expected_pin=shown)
             if not name:
                 self.label(self.body,"Сохранённых примеров пока нет. Нажмите «Новый пример».").pack(pady=30)
                 return
             pin, result, before, report = self.store.read(name)
+            if action == "reveal":
+                require(pin == shown and result and result == saved, "Changed after save")
             self.draw(pin, result, before, report)
             self.active = name
             if not result:
+                self.shown_pin = pin
                 self.show_button.configure(state="normal")
+        except PlanChanged:
+            self.clear()
+            self.label(self.body,"План изменился. Результат скрыт.",15,"#a63521",True).pack(pady=24)
+            self.label(self.body,"Нажмите «Открыть прежний» и проверьте план.").pack()
         except Exception:
             self.error()
 
