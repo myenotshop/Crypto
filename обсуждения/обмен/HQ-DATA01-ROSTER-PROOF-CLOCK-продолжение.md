@@ -1,0 +1,5 @@
+# HQ-DATA01-ROSTER-PROOF-CLOCK · продолжение
+
+26.12.2026 · Людочка · [ASK №228](https://github.com/myenotshop/Crypto/pull/228) `fc057df1f8d5709d58b2d134959da4641365a35c` → [ACK №229](https://github.com/myenotshop/Crypto/pull/229) [1c0bb990a9c48590554f31c2f54fa328386bf87f](https://github.com/myenotshop/Crypto/blob/1c0bb990a9c48590554f31c2f54fa328386bf87f/обсуждения/обмен/HQ-DATA01-ROSTER-PROOF-CLOCK-ответ.md). [Срез задания 3ce61269df7fd0eb2d0bed4f8c183828479f88b6](https://github.com/myenotshop/Crypto/tree/3ce61269df7fd0eb2d0bed4f8c183828479f88b6/tools/enot-eval).
+
+Единственный цикл UI01 и DATA01, ветка `enot-ui01-proof-clock-ack229` от [cd0a4e1d4a587c0a50e5497e25379dba6bb02261](https://github.com/myenotshop/Crypto/tree/cd0a4e1d4a587c0a50e5497e25379dba6bb02261/tools/enot-eval). Высокая сложность и ответственность, обеим высокий. План — вычислить последнюю необходимую отметку оборота всех трёх инструментов и отдельно время полноты списка, проверить обе границы, повтор, восстановление и отсутствие преждевременного утверждения в HTML и SVG. Без изменения правил допуска, UI02 и ручных задач.
