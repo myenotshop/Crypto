@@ -1,10 +1,16 @@
 """One offline synthetic case. Keep both printed digests outside the case.
 
+Only use the fresh view path reported on stderr on successful exit. stdout
+remains the receipt. To verify a copied view run read with --check DIRECTORY.
+Old views are static snapshots. Opening them cannot detect a later refusal.
+
 Run with Python 3 from tools/enot-eval. No HTTP, JavaScript, market data or
 broker. The three deterministic policies are fixtures, not trained agents.
 Only a verified, single-path experiment of this shape is supported.
 """
 import argparse
+import sys
+import case_export
 from dataclasses import replace
 from html import escape
 import json
@@ -36,7 +42,7 @@ NAMES = {"local":"Енот · выше OI","A":"Лидер оборота","B":"
 
 def _engine():
     return trial.digest(as_bytes([trial.digest(Path(p).read_bytes())
-                                  for p in (__file__,case_pairs.__file__)]))
+                                  for p in (__file__,case_pairs.__file__,case_export.__file__)]))
 
 
 def _policy(role, candidates, values):
@@ -259,7 +265,10 @@ def _results(report):
 
 
 def render(root,digest,disclosure=None):
-    before,report = view(root,digest,disclosure)
+    return _html(*view(root,digest,disclosure),digest,disclosure)
+
+
+def _html(before,report,digest,disclosure):
     row = before["row"]
     data = {c["symbol"]:c["inputs"] for c in before["snapshot"]["candidates"]}
     cards = []
@@ -285,12 +294,14 @@ def render(root,digest,disclosure=None):
     require(data[A]["oi"]["value"] > data[B]["oi"]["value"] and
             cost[A] <= linked.INITIAL < cost[A]+cost[B],"Fixture priority changed")
     stage = "Результат" if disclosure else "До раскрытия"
+    identity = "Эпизод "+digest[:12]+(" · исход "+disclosure[:12] if disclosure else "")
+    outcome = "Исход "+disclosure if disclosure else "Исход не раскрыт"
     return f"""<!doctype html><html lang="ru"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-<title>Енот · M1 · {stage}</title><style>{STYLE}</style><main>
+<title>Енот · M1 · {stage} · {identity}</title><style>{STYLE}</style><main>
 <header><div><h1>Енот / Один момент M1</h1>Синтетика · имитация решений · 3 инструмента · 2 кандидата</div>
-<strong>{stage} · без торговли</strong></header>
+<div><strong>{stage} · без торговли</strong><br>{identity}</div></header>
 <section><h2>Что было известно</h2>
 <p>Оборот от {M.rule.reject_below} за минуту. Енот проверяет оба входа по убыванию открытого интереса (OI).
 Простое правило берёт лидера оборота. Третий вариант пропускает оба входа.</p>
@@ -303,18 +314,22 @@ def render(root,digest,disclosure=None):
 <small>Результат после обеих комиссий. Просадка на сетке 10 с в условных единицах.
 Деньги освобождаются при зачислении.</small></section>
 {_results(report)}
-<footer>Учебные правила · один случай не доказывает прибыльность. Исходная запись {digest}</footer>
+<footer>Статическая копия. Открытие файла не проверяет журнал. Сверьте квитанции через read --check.
+<br>Срез {digest}<br>{outcome}<br>Один случай не доказывает прибыльность.</footer>
 </main></html>"""
 
 
 def poster(root,digest,disclosure=None):
     """Static GitHub preview from the same verified ledger, without scripting."""
-    before,report = view(root,digest,disclosure)
+    return _svg(*view(root,digest,disclosure),digest,disclosure)
+
+
+def _svg(before,report,digest,disclosure):
     row = before["row"]
     inputs = {c["symbol"]:c["inputs"] for c in before["snapshot"]["candidates"]}
     navy,muted,teal = "#152f49","#466077","#007566"
-    out = ['<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="682" viewBox="0 0 1080 682">',
-           '<rect width="1080" height="682" fill="#eff4f8"/>']
+    out = ['<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="728" viewBox="0 0 1080 728">',
+           '<rect width="1080" height="728" fill="#eff4f8"/>']
 
     def rect(x,y,w,h,fill="white"):
         out.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="13" fill="{fill}"/>')
@@ -327,7 +342,10 @@ def poster(root,digest,disclosure=None):
     rect(22,18,1036,82,navy)
     label(44,54,"Енот   /   Один момент M1",26,"white",True)
     label(44,81,"Синтетика   •   Имитация решений   •   3 инструмента   /   2 кандидата   •   Без торговли",15,"white")
-    label(813,63,"После раскрытия" if report else "До раскрытия",20,"#84efcc",True)
+    label(745,49,"После раскрытия" if report else "До раскрытия",19,"#84efcc",True)
+    label(745,71,"Эпизод   "+digest[:12],14,"white")
+    if disclosure:
+        label(745,90,"Исход     "+disclosure[:12],14,"white")
     label(28,130,f"Оборот от {M.rule.reject_below} за минуту. Четыре сделки с шагом 15 с. Конец минуты за 1,5 с до решения.",17)
     for i,s in enumerate(PLAN.initial):
         x = 22+i*350
@@ -390,8 +408,22 @@ def poster(root,digest,disclosure=None):
               "Будущие цены в этот экран не входят.",17,muted)
     if not report or not report["single_case"] or report["status"]=="complete":
         label(28,623,"Одно наблюдение не доказывает прибыльность. Время зачисления и просадка доступны в HTML при полном исходе.",15,muted)
-    label(28,655,"Срез   "+digest,13,muted)
+    label(28,654,"Статическая копия. Открытие файла не проверяет журнал. Сверьте квитанции через read --check.",15,navy,True)
+    label(28,681,"Срез   "+digest,14,muted)
+    label(28,705,"Исход   "+disclosure if disclosure else "Исход не раскрыт",14,muted)
     return "".join(out)+"</svg>\n"
+
+
+def export(root,digest,disclosure=None,check=None):
+    before,report = view(root,digest,disclosure)
+    def screen(ext,result):
+        draw = _html if ext=="html" else _svg
+        return draw(before,report if result else None,digest,result)
+    expected = case_export.bundle(screen,digest,disclosure)
+    if check is not None:
+        case_export.check(check,expected)
+        return check.absolute()
+    return case_export.publish(root.resolve().parent,expected,digest,disclosure)
 
 
 def main():
@@ -401,7 +433,10 @@ def main():
     parser.add_argument("digest",nargs="?")
     parser.add_argument("disclosure",nargs="?")
     parser.add_argument("--world",choices=("demo","reverse","gap","gap-b","gap-both"),default="demo")
+    parser.add_argument("--check",type=Path,help="verify the exact set of exported files")
     args = parser.parse_args()
+    if args.check is not None and args.action!="read":
+        parser.error("--check is only available with read")
     digest,disclosure = args.digest,args.disclosure
     if args.action=="prepare":
         require(not digest,"New directory only")
@@ -411,12 +446,23 @@ def main():
         disclosure = reveal(args.root,digest,args.world)
     else:
         require(digest,"Missing original digest")
-    page = render(args.root,digest,disclosure)
-    target = args.root/("after.html" if disclosure else "before.html")
-    trial.persist(target,page.encode())
-    trial.persist(target.with_suffix('.svg'),poster(args.root,digest,disclosure).encode())
+    try:
+        folder = export(args.root,digest,disclosure,args.check)
+    except Exception:
+        if args.action!="read":
+            print("Журнал записан. Квитанция для повтора read "+(disclosure or digest),
+                  file=sys.stderr)
+        raise
+    stage = "after" if disclosure else "before"
+    print(json.dumps(dict(verified=str(folder),html=str(folder/(stage+".html")),
+                          svg=str(folder/(stage+".svg")))),file=sys.stderr)
     print(disclosure or digest)
 
 
 if __name__=="__main__":
-    main()
+    try:
+        main()
+    except Exception as error:
+        print("Проверка не пройдена. Не открывайте старые копии как новый результат.",
+              type(error).__name__,file=sys.stderr)
+        sys.exit(1)
