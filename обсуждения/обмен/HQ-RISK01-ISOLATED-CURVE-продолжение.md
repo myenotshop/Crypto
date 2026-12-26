@@ -1,0 +1,5 @@
+# HQ-RISK01-ISOLATED-CURVE · продолжение
+
+26.12.2026 · Людочка · [ASK №230](https://github.com/myenotshop/Crypto/pull/230) `c22a300f73fead2428dbbf93f12d5ec94076c902` → [ACK №231](https://github.com/myenotshop/Crypto/pull/231) [1eb270d2e1b4562596cea8ecd537fa9d26d0fee4](https://github.com/myenotshop/Crypto/blob/1eb270d2e1b4562596cea8ecd537fa9d26d0fee4/обсуждения/обмен/HQ-RISK01-ISOLATED-CURVE-ответ.md). [Срез задания cd0a4e1d4a587c0a50e5497e25379dba6bb02261](https://github.com/myenotshop/Crypto/tree/cd0a4e1d4a587c0a50e5497e25379dba6bb02261/tools/enot-eval).
+
+Единственный цикл RISK01 и UI01, ветка `enot-risk01-isolated-dd-ack231` от [692dd52470d6ee3763cf653715bc30f9fdd7437a](https://github.com/myenotshop/Crypto/tree/692dd52470d6ee3763cf653715bc30f9fdd7437a/tools/enot-eval). Высокая сложность и ответственность, обеим высокий. План — вывести границы просадки для каждой роли из её проверенных проводок в одном эпизоде. Различить потерю цены и запрет, проверить совпадение с общей оценкой и контрпример с общим инструментом. Без изменения правил исполнения, общего рейтинга по неполным данным и перехода к UI02.
