@@ -293,6 +293,69 @@ class Desktop(TestCase):
                 self.assertNotIn("выше цели", str(cards[1]))
                 self.assertIsNone(cards[1][-1])
 
+    def test_withheld_message_and_verdict_only_on_the_held_instrument(self):
+        c = desktop.case
+        prepare = c.prepare
+        for mode, i, symbol, cash in (("held", 0, c.A, 40), ("held-b", 1, c.B, 30)):
+            with patch.object(c, "prepare", lambda p: prepare(p, mode)):
+                name = self.store.new()
+            self.store.reveal(name)
+            stamp = desktop.inventory(self.home)
+            with patch.object(c, "_world") as future:
+                _, result, before, report = desktop.Episodes(self.home).read(name)
+                cards = desktop.content(before, report)[2]
+                future.assert_not_called()
+            self.assertEqual(desktop.inventory(self.home), stamp)
+            lines = cards[i][2]
+            self.assertIn(f"{symbol} · Запрет выхода с +30000 мс", lines)
+            self.assertIn("Сообщение получено +30100 мс · за 29900 мс до планового выхода", lines)
+            self.assertIn("Итог запрета подтверждён +60100 мс", lines)
+            self.assertIn(f"Свободно {cash} · комиссии 1", lines)
+            self.assertNotIn("Зачислено", str(lines))
+            self.assertIsNone(cards[i][-1])
+            self.assertIn("Зачислено", str(cards[1-i]))
+            self.assertNotIn("Итог запрета", str([cards[1-i], cards[2]]))
+            journal = self.store.paths(name)[0]/"outcome"/"journal"
+            path = journal/"listings"
+            path.write_bytes(path.read_bytes()+b" ")
+            with self.assertRaisesRegex(ValueError, "Changed exit evidence"):
+                desktop._position_notes(journal, result, before, report)
+
+    def test_exit_stop_after_restart_uses_complete_prefix_and_first_delivery(self):
+        c = desktop.case
+        sale = dict(snapshot=c.SID, uid=c.A, roles=["local"], status="denied",
+                    reason="stopped", at_ms=c.Q, deadline_ms=c.Q+c.PLAN.exit_wait_ms)
+        entry = dict(key=(c.SID,c.A), at_ms=c.D)
+        def event(seq, kind, at, got):
+            return dict(kind=kind, seq=seq, uid=c.A, effective_ms=c.D+at,
+                        got_ms=c.D+got, source=c.SOURCE)
+        mark = dict(kind="mark", through_ms=c.Q, got_ms=c.Q+100, last=3, source=c.SOURCE)
+        folder = self.home/"probe"
+        folder.mkdir()
+        def lines(rows):
+            raw = c.as_bytes(rows)
+            (folder/"listings").write_bytes(raw)
+            return desktop._withheld_lines(folder, desktop.digest(raw), [sale], "local", entry)
+        stop = event(1, "stop_exit", 10000, 10100)
+        go = event(2, "go_exit", 20000, 20100)
+        again = event(3, "stop_exit", 30000, 60050)
+        actual = lines([stop, go, again, dict(again, got_ms=c.Q+80), mark])
+        self.assertIn("TEST-A#1 · Запрет выхода с +30000 мс", actual)
+        self.assertIn("Сообщение получено +60050 мс · через 50 мс после планового выхода", actual)
+        self.assertIn("Итог запрета подтверждён +60100 мс", actual)
+        delayed = lines([stop, go, mark, dict(again, got_ms=c.Q+900)])
+        self.assertIn("Итог запрета подтверждён +60900 мс", delayed)
+        tied = lines([stop, go, dict(again, got_ms=c.Q), mark])
+        self.assertIn("порядок неизвестен", str(tied))
+        with self.assertRaisesRegex(ValueError, "Disputed exit evidence"):
+            lines([stop, go, mark, dict(again, got_ms=sale["deadline_ms"]+1)])
+        with self.assertRaisesRegex(ValueError, "Disputed exit evidence"):
+            lines([stop, go, dict(mark, last=2)])
+        sale["reason"] = "delisted"
+        terminal = lines([event(1, "delist", 30000, 30200)])
+        self.assertIn("TEST-A#1 · Снятие с торгов с +30000 мс", terminal)
+        self.assertIn("Итог запрета подтверждён +30200 мс", terminal)
+
     def test_restart_and_reveal_once(self):
         first = self.store.read(self.name)
         self.assertIsNone(first[1])
