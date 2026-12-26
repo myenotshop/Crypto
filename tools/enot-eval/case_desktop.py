@@ -501,6 +501,33 @@ def _comparison_lines(report, cards):
     return lines
 
 
+def _intent_lines(answers, inputs):
+    """Recorded reasons describe intentions, never account balances."""
+    lines = [f'Цена {inputs["price"]["value"]}    OI {inputs["oi"]["value"]}']
+    for role, label in zip(case.ROLES, ("Енот", "Лидер оборота", "Полный отказ"), strict=True):
+        answer = answers[role]
+        action = "план входа" if answer["status"] == "idea" else "отказ до движения"
+        lines.append(f'{label} · {action} · причина «{answer["reason"]}»')
+        if role == "local" and answer["status"] == "idea":
+            lines.extend([f'Вход {answer["trigger"]["level"]}', f'Отмена {answer["cancel"]["level"]}',
+                          f'Цель {answer["target"]["level"]}'])
+    return lines
+
+
+def _entry_details(details, account, data, fee):
+    for row in account["ledger"]:
+        symbol = row["key"][1]
+        if row["action"] == "enter":
+            details.append(f'{symbol} · виртуальный вход · свободно {row["before"]} → {row["after"]}')
+        elif row["action"] == "skip" and row["reason"] == "capital":
+            need = data[symbol]["price"]["value"] + fee
+            available = row["before"]
+            require(need > available and row["after"] == available, "Inconsistent capital skip")
+            index = details.index(f"{symbol} · пропуск, доступно {available}")
+            details[index] = (f"{symbol} · не хватило средств · нужно {need} с комиссией, "
+                              f"доступно {available}")
+
+
 def content(before, report):
     """Presentation derived only from the verified fixture, in decision order."""
     row = before["row"]
@@ -513,19 +540,15 @@ def content(before, report):
             lines = ["Отсев радара", row["rejected"][symbol], "До оценки не дошёл"]
         else:
             answers = {a["actor"]: a for a in row["answers"] if a["symbol"] == symbol}
-            idea = answers["local"]
-            lines = [f'Цена {data[symbol]["price"]["value"]}    OI {data[symbol]["oi"]["value"]}',
-                     f'Вход {idea["trigger"]["level"]}', f'Отмена {idea["cancel"]["level"]}',
-                     f'Цель {idea["target"]["level"]}',
-                     "По обороту — " + ("вход" if answers["A"]["status"] == "idea" else "пропуск")]
+            lines = _intent_lines(answers, data[symbol])
         lines.extend(before.get("input_notes", {}).get(symbol, []))
         cards.append((symbol, turnover, prices, lines))
     fee, start = case.linked.FEE, case.linked.INITIAL
     first, second = [data[s]["price"]["value"] + fee for s in (case.A, case.B)]
     notes = [
-        f"За выбор A говорит больший открытый интерес (OI). Против — у B больше оборот. Порог отбора {case.M.rule.reject_below}.",
-        f"На каждом счёте {start}. Енот проверяет A первой по OI. С комиссией нужно {first}, останется {start-first}. На B нужно {second}.",
-        f"Альтернатива берёт лидера оборота. Третий вариант пропускает оба входа. Комиссия за сторону {fee}.",
+        f"Открытый интерес (OI) выше у A, оборот выше у B. Порог отбора {case.M.rule.reject_below}.",
+        f"На каждом счёте {start}. Если купить A с комиссией за {first}, останется {start-first}. На B нужно {second}.",
+        f"Причины в кавычках записаны до движения. Фактические входы и пропуски видны после раскрытия. Комиссия за сторону {fee}.",
         "Плановый выход через 60 секунд. Зачисление требует подтверждения цены и допуска. Исполнение по уровням отмены и цели не моделируется. Нет данных о стакане и проскальзывании.",
         case._timing(before),
         "Уровень входа и затраты рассчитаны по цене среза. Котировка нужна для сверки. "
@@ -534,9 +557,11 @@ def content(before, report):
     results = case._accounts(report)[0] if report is not None and report["single_case"] else []
     if results:
         for role, card in zip(case.ROLES, results, strict=True):
-            valuation = report["single_case"]["values"][role]["valuation"]
+            account = report["single_case"]["values"][role]
+            valuation = account["valuation"]
             details = card[2]
-            if report["single_case"]["values"][role]["state"] == "missing_exit":
+            _entry_details(details, account, data, fee)
+            if account["state"] == "missing_exit":
                 details[0] = "По журналу · " + details[0]
                 details[details.index("Нет цены выхода")] = "Зачисления нет · состояние позиции неизвестно"
             index = details.index(case._drawdown(valuation["drawdown"]))
