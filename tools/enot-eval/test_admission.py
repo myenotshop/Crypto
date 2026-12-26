@@ -56,7 +56,7 @@ class Admission(TestCase):
         refs = [(folder, pin)]
         frozen = linked.freeze(refs)
         receipt = linked.release_next(refs, frozen, [], lambda: dict(
-            snapshot="new:snap", through_ms=D+60000, prices={A: 100}))
+            snapshot="new:snap", through_ms=D+60000, prices={A: 100}, received_ms={A: D+60000}))
         receipts = [receipt]
         accounts = linked.evaluate(refs, frozen, receipts)
         self.assertEqual(accounts, linked.evaluate(refs, frozen, receipts))
