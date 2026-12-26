@@ -1,0 +1,5 @@
+# HQ-RISK01-OVERLAPPING-ROUNDS · продолжение
+
+26.12.2026 · Людочка · [ASK №240](https://github.com/myenotshop/Crypto/pull/240) `e73dc565c2da7edbda358d5f185ec11f016b9aef` → [ACK №241](https://github.com/myenotshop/Crypto/pull/241) [ответ e3aba23f972603cd5bc9c60bd7bb4db4dac1f51d](https://github.com/myenotshop/Crypto/blob/e3aba23f972603cd5bc9c60bd7bb4db4dac1f51d/обсуждения/обмен/HQ-RISK01-OVERLAPPING-ROUNDS-ответ.md). [Срез 8342448b22795193499e729ab5ef780f80666006](https://github.com/myenotshop/Crypto/tree/8342448b22795193499e729ab5ef780f80666006/tools/enot-eval).
+
+Единственный цикл RISK01, ветка `enot-risk01-overlap-ack241` от [fc57ebf0361622810183b67bb84e8aa481b04a4e](https://github.com/myenotshop/Crypto/tree/fc57ebf0361622810183b67bb84e8aa481b04a4e/tools/enot-eval). Высокая сложность и ответственность, обеим высокий. План — учесть неразрешённые входы между последовательными снимками, сохранить оба порядка при равенстве времени, сверить комиссии, возвраты, отсутствие доказательства и оценку резервов на сетке. Отдельная проверка — смысл повторного использования одной минуты.
