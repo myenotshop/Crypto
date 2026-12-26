@@ -7,12 +7,13 @@ from live.git_source import _FETCH
 
 _DIR = "обсуждения/обмен"
 _REF = re.compile(rb"([a-f0-9]{40})\trefs/(?:pull/([1-9][0-9]{0,9})/head|"
-                  rb"heads/(enot-ask-[A-Z0-9-]{1,48}|claude/.+))")
-_FILE = re.compile((_DIR + r"/([A-Z0-9-]{1,48})(-ответ)?\.md").encode())
+                  rb"heads/(enot-(?:hm-)?ask-[A-Z0-9-]{1,48}|claude/.+))")
+_COURSE_DIR = "обсуждения/обучение"
+_FILE = re.compile((r"(?:обсуждения/обмен|обсуждения/обучение)" + r"/([A-Z0-9-]{1,48})(-ответ)?\.md").encode())
 
 
 def _exchange(source, sha):
-    entries = source._run("ls-tree", "-r", "-z", sha, "--", _DIR)
+    entries = source._run("ls-tree", "-r", "-z", sha, "--", _DIR, _COURSE_DIR)
     files = {}
     for entry in entries.split(b"\0"):
         if entry:
@@ -30,7 +31,7 @@ def git_signals(source) -> list[dict]:
         return []
     try:
         refs = source._run("ls-remote", "--refs", "origin", "refs/pull/*/head",
-                           "refs/heads/enot-ask-*", "refs/heads/claude/*", capabilities=True)
+                           "refs/heads/enot-ask-*", "refs/heads/enot-hm-ask-*", "refs/heads/claude/*", capabilities=True)
         pulls, branches = [], {}
         for line in refs.splitlines():
             m = _REF.fullmatch(line)
@@ -64,16 +65,18 @@ def git_signals(source) -> list[dict]:
                 match = _FILE.fullmatch(path)
                 if not match or not trees[sha][path]:
                     continue
+                study = path.startswith((_COURSE_DIR+"/").encode())
                 if match[2]:
                     if not any(b.startswith(b"claude/") for b in branches[sha]):
                         continue
                     kind = "ACK"
                 else:
-                    if b"enot-ask-" + match[1] not in branches[sha]:
+                    if (b"enot-hm-ask-" if study else b"enot-ask-") + match[1] not in branches[sha]:
                         continue
                     kind = "ASK"
                 source._tips[num] = (sha, path.decode("utf-8"))
                 signals.append({"kind": kind, "id": match[1].decode("ascii"), "num": num})
+                if study: signals[-1]["study"]=True
                 if len(signals) == 6:
                     return signals
         return signals
@@ -89,8 +92,9 @@ def enrich(source,signals):
     seen=set()
     for signal in signals:
         role=signal["kind"]
-        if role in seen: continue
-        seen.add(role)
+        key=role,signal.get("study",False)
+        if key in seen: continue
+        seen.add(key)
         try:
             sha,path=source._tips[signal["num"]]
             if (sha,path) in snippets:
@@ -99,6 +103,7 @@ def enrich(source,signals):
                 doc=source._selected(sha,[path]).get(path,"").replace("\r\n","\n")
                 parts=[p.strip() for p in doc.split("\n\n") if p.strip()]
                 if not parts or not parts[0].startswith("# "+signal["id"]+" · "): continue
+                if signal.get("study") and role=="ASK": signal["lesson"]=plain(parts[0],100)
                 candidates=[p for p in parts[2:] if not p.startswith(("#","|","~~~",chr(96)*3))]
                 if not candidates: continue
                 value=plain(candidates[0],265)
