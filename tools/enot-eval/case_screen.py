@@ -11,6 +11,7 @@ Only a verified, single-path experiment of this shape is supported.
 import argparse
 import sys
 import case_export
+import minute_chart as chart
 from dataclasses import replace
 from html import escape
 import json
@@ -42,7 +43,7 @@ NAMES = {"local":"Енот · выше OI","A":"Лидер оборота","B":"
 
 def _engine():
     return trial.digest(as_bytes([trial.digest(Path(p).read_bytes())
-                                  for p in (__file__,case_pairs.__file__,case_export.__file__)]))
+                                  for p in (__file__,case_pairs.__file__,case_export.__file__,chart.__file__)]))
 
 
 def _policy(role, candidates, values):
@@ -159,7 +160,8 @@ def reveal(root,digest,name):
 
 def view(root,digest,disclosure=None):
     args,row,snap,msgs = _restore(root,digest)
-    before = dict(row=row,snapshot=snap,history=msgs)
+    minutes = chart.series(M.rule,M.at_ms,row["selection"]["selected"],msgs)
+    before = dict(row=row,snapshot=snap,minutes=minutes)
     if disclosure is None:
         return before,None
     raw = (root/"released").read_bytes()
@@ -179,22 +181,17 @@ header{background:#102742;color:white;display:flex;align-items:center;justify-co
 h1,h2,p{margin:0 0 6px}h1{font-size:24px}h2{font-size:18px}small,footer{font-size:13px}
 header strong{color:#83ecdb}small{color:#47617a}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 article,section{background:white;border:1px solid #d9e2eb;margin:12px 0 0}
-svg{display:block;width:100%;height:78px}b{font-variant-numeric:tabular-nums;color:#145675}
+svg{display:block;width:100%;height:auto}b{font-variant-numeric:tabular-nums;color:#145675}
 .good{color:#087560}.bad{color:#ae3522}.line{padding-top:8px;border-top:1px solid #d9e2eb}
 footer{padding:14px 2px;color:#486078;overflow-wrap:anywhere}.alert{background:#fff4e2}
 @media(max-width:760px){.grid{grid-template-columns:1fr;gap:0}main{padding:10px}header{display:block}}
 """
 
 
-def _chart(prices):
-    low,high = min(prices),max(prices)
-    points = " ".join(f"{15+80*i},{53-40*(p-low)/max(high-low,1):.2f}"
-                      for i,p in enumerate(prices))
-    labels = "".join(f'<text x="{15+80*i}" y="73" text-anchor="middle">{p}</text>'
-                     for i,p in enumerate(prices))
-    return (f'<svg viewBox="0 0 270 78" role="img" aria-label="Цены {escape(str(prices))}">'
-            f'<polyline fill="none" stroke="#127e84" stroke-width="3" points="{points}"/>'
-            f'<g font-size="13" fill="#39556a">{labels}</g></svg>')
+def _chart(symbol, points):
+    return (f'<svg viewBox="0 0 304 {chart.height(points)}" role="img" '
+            f'aria-label="Цены {escape(str([p for _,_,p,_ in points]))}">'
+            +chart.drawing(symbol,points)+'</svg>')
 
 
 def _partial(report):
@@ -273,10 +270,9 @@ def _html(before,report,digest,disclosure):
     data = {c["symbol"]:c["inputs"] for c in before["snapshot"]["candidates"]}
     cards = []
     for uid in PLAN.initial:
-        prices = [m["price"] for m in sorted(before["history"],key=lambda m:m.get("event_ms",0))
-                  if m["kind"]=="trade" and m["symbol"]==uid]
+        points = before["minutes"][uid]
         measure = row["selection"]["selected"][uid]
-        intro = f'<h2>{escape(uid)} · оборот {measure["value"]}</h2>'+_chart(prices)
+        intro = f'<h2>{escape(uid)} · оборот {measure["value"]}</h2>'+_chart(uid,points)
         if uid in row["rejected"]:
             plan = '<p>Отсев · '+escape(row["rejected"][uid])+'</p><small>До оценки не дошёл</small>'
         else:
@@ -305,7 +301,7 @@ def _html(before,report,digest,disclosure):
 <section><h2>Что было известно</h2>
 <p>Оборот от {M.rule.reject_below} за минуту. Енот проверяет оба входа по убыванию открытого интереса (OI).
 Простое правило берёт лидера оборота. Третий вариант пропускает оба входа.</p>
-<small>Цены сделок с шагом 15 с · своя шкала у каждого графика · конец M1 за 1500 мс до решения.
+<small>Цена и секунды от начала M1, совпадения по номеру · своя шкала у каждого графика · конец M1 за 1500 мс до решения.
 Оборот подтверждён за {D-row["selection"]["selected"][A]["available_ms"]} мс до решения.</small></section>
 <div class="grid">{"".join(cards)}</div>
 <section><h2>Один счёт на вариант · старт {linked.INITIAL}</h2>
@@ -328,8 +324,10 @@ def _svg(before,report,digest,disclosure):
     row = before["row"]
     inputs = {c["symbol"]:c["inputs"] for c in before["snapshot"]["candidates"]}
     navy,muted,teal = "#152f49","#466077","#007566"
-    out = ['<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="728" viewBox="0 0 1080 728">',
-           '<rect width="1080" height="728" fill="#eff4f8"/>']
+    extra = max(chart.height(v) for v in before["minutes"].values())-92
+    total = 744+extra
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="{total}" viewBox="0 0 1080 {total}">',
+           f'<rect width="1080" height="{total}" fill="#eff4f8"/>']
 
     def rect(x,y,w,h,fill="white"):
         out.append(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="13" fill="{fill}"/>')
@@ -346,27 +344,22 @@ def _svg(before,report,digest,disclosure):
     label(745,71,"Эпизод   "+digest[:12],14,"white")
     if disclosure:
         label(745,90,"Исход     "+disclosure[:12],14,"white")
-    label(28,130,f"Оборот от {M.rule.reject_below} за минуту. Четыре сделки с шагом 15 с. Конец минуты за 1,5 с до решения.",17)
+    label(28,130,f"Оборот от {M.rule.reject_below} за минуту. Цена и секунды от начала M1. При равном времени — по номеру.",17)
     for i,s in enumerate(PLAN.initial):
         x = 22+i*350
-        rect(x,148,336,194)
+        rect(x,148,336,210+extra)
         label(x+16,180,s,19,navy,True)
         label(x+176,180,'Оборот '+str(row["selection"]["selected"][s]["value"]),17,muted)
-        series = sorted((m["event_ms"],m["price"]) for m in before["history"]
-                        if m["kind"]=="trade" and m["symbol"]==s)
-        coords = []
-        for j,(_,price) in enumerate(series):
-            px,py = x+27+92*j,267-price
-            coords.append(f"{px},{py}")
-            label(px-10,py+22,price,14,muted)
-        out.append('<polyline fill="none" stroke="#008e85" stroke-width="3" points="'+" ".join(coords)+'"/>')
+        out.append(f'<g transform="translate({x+16} 185)">'
+                   +chart.drawing(s,before["minutes"][s])+'</g>')
         if s in inputs:
             a = next(a for a in row["answers"] if a["symbol"]==s and a["actor"]=="local")
-            label(x+16,298,'План входа '+str(a["trigger"]["level"])+'   •   OI '+str(inputs[s]["oi"]["value"]),17,navy,True)
-            label(x+16,324,'Отмена '+str(a["cancel"]["level"])+'   /   цель '+str(a["target"]["level"]),16,muted)
+            label(x+16,305+extra,'План входа '+str(a["trigger"]["level"])+'   •   OI '+str(inputs[s]["oi"]["value"]),17,navy,True)
+            label(x+16,332+extra,'Отмена '+str(a["cancel"]["level"])+'   /   цель '+str(a["target"]["level"]),16,muted)
         else:
-            label(x+16,298,"Отсев радара",17,navy,True)
-            label(x+16,324,row["rejected"][s],16,muted)
+            label(x+16,305+extra,"Отсев радара",17,navy,True)
+            label(x+16,332+extra,row["rejected"][s],16,muted)
+    out.append(f'<g transform="translate(0 {16+extra})">')
     label(28,375,"Енот проверяет входы по убыванию открытого интереса (OI). Альтернатива берёт лидера оборота.",16)
     label(28,400,f"Старт {linked.INITIAL} на вариант. Одна единица, комиссия {linked.FEE} за сторону. Выход через 60 с, без исполнения по уровням.",16)
     if report and report["status"]=="complete":
@@ -411,7 +404,7 @@ def _svg(before,report,digest,disclosure):
     label(28,654,"Статическая копия. Открытие файла не проверяет журнал. Сверьте квитанции через read --check.",15,navy,True)
     label(28,681,"Срез   "+digest,14,muted)
     label(28,705,"Исход   "+disclosure if disclosure else "Исход не раскрыт",14,muted)
-    return "".join(out)+"</svg>\n"
+    return "".join(out)+"</g></svg>\n"
 
 
 def export(root,digest,disclosure=None,check=None):
