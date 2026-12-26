@@ -11,7 +11,8 @@ function page(raw=null,at=T,storage=null){
    dispatchEvent(e){for(const f of listeners[e.type]??[])f(e)},getElementById(id){
    return els[id]??={value:'',checkValidity:()=>true,classList:{toggle(){},add(){},remove(){}}};
  }};
- const localStorage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
+ const localStorage={get length(){return data.size},key:i=>[...data.keys()][i]??null,
+   removeItem:k=>data.delete(k),getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
  async function fetch(url){
    const u=new URL(url),route=u.pathname.split('/').at(-1);
    const {pairs,budget=1200,late=0,noQuote}=settings;
@@ -36,7 +37,7 @@ function page(raw=null,at=T,storage=null){
    }else throw Error(route);
    return {ok:status===200,status,json:async()=>value};
  }
- const ctx=vm.createContext({document,localStorage,fetch,Date:class extends Date{static now(){return now}},
+ const ctx=vm.createContext({document,window:{addEventListener:document.addEventListener},localStorage,fetch,Date:class extends Date{static now(){return now}},
    setTimeout(fn,ms){if(ms>0&&ms<=100){now+=ms;fn()}},setInterval(){},clearTimeout(){},URL,AbortController});
  vm.runInContext(code+"\nfor(const id of Object.keys(fields))$(id).value=fields[id][1];$('mode').value='now';",ctx);
  function configure(pairs,options={},time=at){

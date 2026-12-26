@@ -70,6 +70,7 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <div><small>Слабая связь + спред</small><b class="blue" id="ng">—</b></div>
 </section>
 <progress id="bar" value="0" max="1"></progress>
+<div id="pauseWarning" class="wake" role="status"></div>
 <div id="msg" role="status">Нажми «Запустить радар». Данные запрашиваются напрямую у Binance без ключей.</div>
 <div class="blue" id="speed">Первый проход загружает историю. Затем ждём закрытые минуты из потока Binance.</div>
 <div class="sub" id="note"></div>
@@ -1198,16 +1199,92 @@ function download(){
  const url=URL.createObjectURL(new Blob([lines.map(row=>row.join(',')).join('\r\n')],{type:'text/csv'}));
  const a=document.createElement('a');a.href=url;a.download='enot-'+snap.T+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
 }
+// Independent deadlines prevent two tabs from overwriting a longer pause.
+// Only read this namespace. Reclaim expired records on a new limit, never on load.
+const requestPause=(()=>{
+ const prefix='enot-radar-pause-v1:',minimum=120000;
+ let warning='',lastNotice='',fallback=false;
+ function caution(message){
+   warning=message;
+   set('pauseWarning',message);
+ }
+ function refresh(clean=false){
+   const now=Date.now(),expired=[];
+   try{
+     const db=localStorage;
+     for(let i=db.length-1;i>=0;i--){
+       const key=db.key(i);
+       if(!key?.startsWith(prefix))continue;
+       const raw=db.getItem(key);
+       if(raw===null)continue;
+       let item;
+       try{item=JSON.parse(raw)}catch{}
+       const {at,until,http}=item||{};
+       if(![418,429].includes(http)||!Number.isSafeInteger(at)||at<=0||
+          !Number.isSafeInteger(until)||until<at+minimum||until>8640000000000000||
+          key!==prefix+until){
+         caution('Повреждена запись об ограничении. Проверь срок по последнему ответу.');
+         if(!fallback){fallback=true;cooldown=Math.max(cooldown,now+minimum)}
+         continue;
+       }
+       if(until<=now){if(clean)expired.push(key);continue}
+       if(at>now+90000)caution('Проверь часы устройства. Время начала ограничения позже текущего.');
+       cooldown=Math.max(cooldown,until);
+     }
+     for(const key of expired)db.removeItem(key);
+   }catch{
+     caution('Не удалось прочесть общую паузу. Сроки других вкладок могут быть недоступны.');
+   }
+   return now<cooldown;
+ }
+ function remember(response){
+   const at=Date.now(),value=response.headers?.get('Retry-After')?.trim()||'';
+   const target=/^\d+(?:\.\d+)?$/.test(value)?at+Math.ceil(Number(value)*1000):
+     value.endsWith('GMT')?Date.parse(value):NaN;
+   const until=Number.isSafeInteger(target)&&target<=8640000000000000?
+     Math.max(at+minimum,target):at+minimum;
+   refresh(true);
+   if(until<=cooldown&&!warning)return;
+   cooldown=Math.max(cooldown,until);
+   try{
+     const key=prefix+until,raw=JSON.stringify({at,until,http:response.status});
+     localStorage.setItem(key,raw);
+     if(localStorage.getItem(key)!==raw)throw Error();
+   }catch{
+     caution('Пауза не сохранена. До указанного срока не запускай радар заново в другой вкладке или после перезагрузки.');
+   }
+ }
+ function notice(){
+   lastNotice='Пауза до '+kyivExact(cooldown)+' по Киеву.';
+   return lastNotice;
+ }
+ function show(){
+   if(!refresh())return false;
+   if(running)stop(notice(),'cooldown');
+   else set('msg',notice());
+   return true;
+ }
+ function expire(){
+   if(lastNotice&&Date.now()>=cooldown&&$('msg').textContent===lastNotice&&!refresh()){
+     set('msg','Пауза завершена. Радар можно запустить.');
+     lastNotice='';
+   }
+ }
+ if(typeof window!=='undefined')window.addEventListener('storage',e=>{
+   if(e.key?.startsWith(prefix)&&e.newValue!==null)show();
+ });
+ return {refresh,remember,notice,show,expire};
+})();
 async function get(path,signal){
  signal.throwIfAborted();
+ if(requestPause.refresh())throw Object.assign(Error(requestPause.notice()),{fatal:true,issue:'cooldown'});
  const req=new AbortController(), abort=()=>req.abort(), t=setTimeout(abort,7000);
  signal.addEventListener('abort',abort,{once:true});
  try{
    const r=await fetch('https://fapi.binance.com/fapi/v1/'+path,{cache:'no-store',credentials:'omit',signal:req.signal});
    if([418,429].includes(r.status)){
-    const sec=Math.max(120,Number(r.headers.get('Retry-After'))||0);
-    cooldown=Date.now()+sec*1000;
-    throw Object.assign(Error('Лимит Binance. Повтори после '+time(cooldown)+' по Киеву.'),{fatal:true,http:r.status});
+    requestPause.remember(r);
+    throw Object.assign(Error(requestPause.notice()),{fatal:true,http:r.status});
    }
    if(!r.ok)throw Object.assign(Error('Binance · HTTP '+r.status),{fatal:[401,403,451].includes(r.status),http:r.status});
    return await r.json();
@@ -1334,7 +1411,7 @@ function stop(reason,cause='user',http=null){
  set('msg',reason);age();
 }
 async function cycle(){
- if(!running||busy)return;
+ if(!running||busy||requestPause.show())return;
  if(document.hidden)return stop('Вкладка скрыта. Для обновления снова запусти радар.','hidden');
  busy=true;ctrl=new AbortController();lastStart=Date.now();
  try{
@@ -1344,14 +1421,14 @@ async function cycle(){
  }catch(e){
   if(running){
     const cause=[418,429].includes(e.http)?'limit':e.issue??'error';
-    stop(e instanceof TypeError||e.name==='AbortError'?'Не удалось получить данные Binance. Проверь интернет и доступ к fapi.binance.com.':e.message,cause,e.http);
+    stop(requestPause.refresh()?requestPause.notice():e instanceof TypeError||e.name==='AbortError'?'Не удалось получить данные Binance. Проверь интернет и доступ к fapi.binance.com.':e.message,cause,e.http);
   }
  }finally{busy=false}
 }
 function toggle(){
  if(running)return stop('Сканирование остановлено. На экране последний полученный срез.');
  if(busy)return;
- if(Date.now()<cooldown)return set('msg','Пауза до '+time(cooldown)+' Киев.');
+ if(requestPause.show())return;
  running=true;set('run','Остановить');$('run').classList.add('stop');
  const delay=Math.max(0,lastStart+55000-Date.now());
  if(delay)set('msg','Пауза между проходами · '+Math.ceil(delay/1000)+' с');
@@ -1377,7 +1454,7 @@ if(panel){
 
  panel.addEventListener('enot-pause',()=>{if(running)stop('Сканирование на паузе. Для обновления нажми «Запустить радар».','panel')});
 }
-setInterval(age,1000);init();
+setInterval(()=>{age();requestPause.expire()},1000);init();requestPause.show();
 
 // Event history is separate from the manual trading plan and the current, editable screen.
 const historyUI=(()=>{
@@ -2877,7 +2954,7 @@ const runHistory=(()=>{
    btc:'свечи BTC',alts:'свечи альтов',quotes:'котировки',paper:'журнал'};
  const labels={pending:'нет отметки завершения',accepted:'срез обработан',ignored:'срез не принят',
    user:'остановка вручную',hidden:'вкладка скрыта',panel:'пауза в Штабе',error:'ошибка',
-   limit:'лимит запросов',btc_short:'нет полного ряда BTC',expired:'данные устарели'};
+   cooldown:'пауза запросов',limit:'лимит запросов',btc_short:'нет полного ряда BTC',expired:'данные устарели'};
  const pauses=['user','hidden','panel'];
  const okTime=n=>Number.isSafeInteger(n)&&n>0&&n<=8640000000000000;
  const valid=e=>{

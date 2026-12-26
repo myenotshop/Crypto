@@ -1496,7 +1496,7 @@ const runHistory=(()=>{
    btc:'свечи BTC',alts:'свечи альтов',quotes:'котировки',paper:'журнал'};
  const labels={pending:'нет отметки завершения',accepted:'срез обработан',ignored:'срез не принят',
    user:'остановка вручную',hidden:'вкладка скрыта',panel:'пауза в Штабе',error:'ошибка',
-   limit:'лимит запросов',btc_short:'нет полного ряда BTC',expired:'данные устарели'};
+   cooldown:'пауза запросов',limit:'лимит запросов',btc_short:'нет полного ряда BTC',expired:'данные устарели'};
  const pauses=['user','hidden','panel'];
  const okTime=n=>Number.isSafeInteger(n)&&n>0&&n<=8640000000000000;
  const valid=e=>{
