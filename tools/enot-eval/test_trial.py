@@ -32,7 +32,7 @@ def choice(action):
 
 
 def idea():
-    return {A:dict(action="idea", side="long", reason="synthetic plan", expires_ms=D + 1000,
+    return {A:dict(action="idea", entry="now", side="long", reason="synthetic plan", expires_ms=D + 1000,
                    trigger=dict(text="entry", level=100.5), cancel=dict(text="stop", level=99),
                    target=dict(text="goal", level=104))}
 
