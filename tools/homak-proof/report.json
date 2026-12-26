@@ -1,0 +1,655 @@
+{
+  "baseline": "R37",
+  "scope": "Проверка структуры ссылок и номеров, не смысла.",
+  "audio": "не проверено",
+  "screen": "не проверено",
+  "skill": "не оценивался",
+  "gap_scope": "До конца последнего титра. Отсутствие титров не доказывает тишину.",
+  "structure_ok": true,
+  "all_cues_linked_once": false,
+  "totals": {
+    "expected": 17636,
+    "present": 17636,
+    "covered": 4047,
+    "uncovered": 13589,
+    "valid_rows": 424,
+    "duplicate_links": 0,
+    "duplicate_cues": 0,
+    "pauses": 10436,
+    "pause_ms": 10599974,
+    "pauses_ge_12s": 50,
+    "errors": 0
+  },
+  "lessons": {
+    "1": {
+      "source": "1. Лекція Структура ринку.srt",
+      "notes": "Хомяк-1-реплики.md",
+      "counts": {
+        "expected": 2324,
+        "present": 2324,
+        "covered": 2324,
+        "uncovered": 0,
+        "valid_rows": 137,
+        "duplicate_links": 0,
+        "duplicate_cues": 0,
+        "pauses": 1428,
+        "pause_ms": 1675286,
+        "pauses_ge_12s": 7,
+        "errors": 0
+      },
+      "uncovered_ranges": [],
+      "gaps": {
+        "count": 1428,
+        "duration_ms": 1675286,
+        "ge_12s": [
+          {
+            "before_cue": 475,
+            "start_ms": 1354920,
+            "end_ms": 1382940
+          },
+          {
+            "before_cue": 480,
+            "start_ms": 1402660,
+            "end_ms": 1429780
+          },
+          {
+            "before_cue": 488,
+            "start_ms": 1448780,
+            "end_ms": 1646350
+          },
+          {
+            "before_cue": 622,
+            "start_ms": 2032870,
+            "end_ms": 2051960
+          },
+          {
+            "before_cue": 1680,
+            "start_ms": 5032310,
+            "end_ms": 5052830
+          },
+          {
+            "before_cue": 1725,
+            "start_ms": 5195920,
+            "end_ms": 5217220
+          },
+          {
+            "before_cue": 1926,
+            "start_ms": 5746130,
+            "end_ms": 5758220
+          }
+        ],
+        "last_caption_end_ms": 6857020
+      },
+      "errors": []
+    },
+    "2": {
+      "source": "2. Лекція «Ліквідність».srt",
+      "notes": null,
+      "counts": {
+        "expected": 2836,
+        "present": 2836,
+        "covered": 0,
+        "uncovered": 2836,
+        "valid_rows": 0,
+        "duplicate_links": 0,
+        "duplicate_cues": 0,
+        "pauses": 1680,
+        "pause_ms": 1356022,
+        "pauses_ge_12s": 2,
+        "errors": 0
+      },
+      "uncovered_ranges": [
+        [
+          1,
+          2836
+        ]
+      ],
+      "gaps": {
+        "count": 1680,
+        "duration_ms": 1356022,
+        "ge_12s": [
+          {
+            "before_cue": 2134,
+            "start_ms": 6020890,
+            "end_ms": 6033030
+          },
+          {
+            "before_cue": 2362,
+            "start_ms": 6697710,
+            "end_ms": 6712140
+          }
+        ],
+        "last_caption_end_ms": 8004290
+      },
+      "errors": []
+    },
+    "3.1": {
+      "source": "3.1 Лекція Інструменти для торгівлі.srt",
+      "notes": "Хомяк-3.1-реплики.md",
+      "counts": {
+        "expected": 897,
+        "present": 897,
+        "covered": 897,
+        "uncovered": 0,
+        "valid_rows": 135,
+        "duplicate_links": 0,
+        "duplicate_cues": 0,
+        "pauses": 526,
+        "pause_ms": 516327,
+        "pauses_ge_12s": 3,
+        "errors": 0
+      },
+      "uncovered_ranges": [],
+      "gaps": {
+        "count": 526,
+        "duration_ms": 516327,
+        "ge_12s": [
+          {
+            "before_cue": 1,
+            "start_ms": 0,
+            "end_ms": 17190
+          },
+          {
+            "before_cue": 3,
+            "start_ms": 19370,
+            "end_ms": 31680
+          },
+          {
+            "before_cue": 430,
+            "start_ms": 1417860,
+            "end_ms": 1431450
+          }
+        ],
+        "last_caption_end_ms": 2812700
+      },
+      "errors": []
+    },
+    "3.2": {
+      "source": "3.2 Лекція Інструменти для торгівлі.srt",
+      "notes": "Хомяк-3.2-реплики.md",
+      "counts": {
+        "expected": 668,
+        "present": 668,
+        "covered": 668,
+        "uncovered": 0,
+        "valid_rows": 115,
+        "duplicate_links": 0,
+        "duplicate_cues": 0,
+        "pauses": 440,
+        "pause_ms": 496630,
+        "pauses_ge_12s": 3,
+        "errors": 0
+      },
+      "uncovered_ranges": [],
+      "gaps": {
+        "count": 440,
+        "duration_ms": 496630,
+        "ge_12s": [
+          {
+            "before_cue": 214,
+            "start_ms": 611320,
+            "end_ms": 623930
+          },
+          {
+            "before_cue": 376,
+            "start_ms": 1080050,
+            "end_ms": 1092990
+          },
+          {
+            "before_cue": 487,
+            "start_ms": 1416570,
+            "end_ms": 1429370
+          }
+        ],
+        "last_caption_end_ms": 1947060
+      },
+      "errors": []
+    },
+    "4": {
+      "source": "4. Лекція ПАТТЕРНИ - БОКОВИК.srt",
+      "notes": null,
+      "counts": {
+        "expected": 1278,
+        "present": 1278,
+        "covered": 0,
+        "uncovered": 1278,
+        "valid_rows": 0,
+        "duplicate_links": 0,
+        "duplicate_cues": 0,
+        "pauses": 761,
+        "pause_ms": 1043610,
+        "pauses_ge_12s": 12,
+        "errors": 0
+      },
+      "uncovered_ranges": [
+        [
+          1,
+          1278
+        ]
+      ],
+      "gaps": {
+        "count": 761,
+        "duration_ms": 1043610,
+        "ge_12s": [
+          {
+            "before_cue": 394,
+            "start_ms": 1187150,
+            "end_ms": 1201700
+          },
+          {
+            "before_cue": 502,
+            "start_ms": 1560830,
+            "end_ms": 1575000
+          },
+          {
+            "before_cue": 540,
+            "start_ms": 1691560,
+            "end_ms": 1710550
+          },
+          {
+            "before_cue": 595,
+            "start_ms": 1922330,
+            "end_ms": 1936500
+          },
+          {
+            "before_cue": 611,
+            "start_ms": 1996430,
+            "end_ms": 2016540
+          },
+          {
+            "before_cue": 744,
+            "start_ms": 2571550,
+            "end_ms": 2586230
+          },
+          {
+            "before_cue": 747,
+            "start_ms": 2603910,
+            "end_ms": 2623980
+          },
+          {
+            "before_cue": 1047,
+            "start_ms": 3638860,
+            "end_ms": 3654480
+          },
+          {
+            "before_cue": 1121,
+            "start_ms": 3869770,
+            "end_ms": 3881870
+          },
+          {
+            "before_cue": 1128,
+            "start_ms": 3903980,
+            "end_ms": 3922690
+          },
+          {
+            "before_cue": 1200,
+            "start_ms": 4189170,
+            "end_ms": 4208520
+          },
+          {
+            "before_cue": 1204,
+            "start_ms": 4227050,
+            "end_ms": 4244650
+          }
+        ],
+        "last_caption_end_ms": 4478480
+      },
+      "errors": []
+    },
+    "5": {
+      "source": "5. РОЗБІР КОНТЕКСТУ.srt",
+      "notes": null,
+      "counts": {
+        "expected": 1701,
+        "present": 1701,
+        "covered": 0,
+        "uncovered": 1701,
+        "valid_rows": 0,
+        "duplicate_links": 0,
+        "duplicate_cues": 0,
+        "pauses": 1095,
+        "pause_ms": 1033112,
+        "pauses_ge_12s": 2,
+        "errors": 0
+      },
+      "uncovered_ranges": [
+        [
+          1,
+          1701
+        ]
+      ],
+      "gaps": {
+        "count": 1095,
+        "duration_ms": 1033112,
+        "ge_12s": [
+          {
+            "before_cue": 1216,
+            "start_ms": 3548660,
+            "end_ms": 3587500
+          },
+          {
+            "before_cue": 1253,
+            "start_ms": 3710560,
+            "end_ms": 3737920
+          }
+        ],
+        "last_caption_end_ms": 5088430
+      },
+      "errors": []
+    },
+    "6.1": {
+      "source": "6.1 ІНДИКАТОРИ.srt",
+      "notes": null,
+      "counts": {
+        "expected": 1417,
+        "present": 1417,
+        "covered": 0,
+        "uncovered": 1417,
+        "valid_rows": 0,
+        "duplicate_links": 0,
+        "duplicate_cues": 0,
+        "pauses": 778,
+        "pause_ms": 1082760,
+        "pauses_ge_12s": 10,
+        "errors": 0
+      },
+      "uncovered_ranges": [
+        [
+          1,
+          1417
+        ]
+      ],
+      "gaps": {
+        "count": 778,
+        "duration_ms": 1082760,
+        "ge_12s": [
+          {
+            "before_cue": 537,
+            "start_ms": 1644580,
+            "end_ms": 1660450
+          },
+          {
+            "before_cue": 623,
+            "start_ms": 1987100,
+            "end_ms": 2011640
+          },
+          {
+            "before_cue": 652,
+            "start_ms": 2141120,
+            "end_ms": 2172610
+          },
+          {
+            "before_cue": 916,
+            "start_ms": 3086070,
+            "end_ms": 3101580
+          },
+          {
+            "before_cue": 917,
+            "start_ms": 3103880,
+            "end_ms": 3131640
+          },
+          {
+            "before_cue": 920,
+            "start_ms": 3153160,
+            "end_ms": 3166560
+          },
+          {
+            "before_cue": 944,
+            "start_ms": 3244390,
+            "end_ms": 3269730
+          },
+          {
+            "before_cue": 1116,
+            "start_ms": 3795140,
+            "end_ms": 3814350
+          },
+          {
+            "before_cue": 1205,
+            "start_ms": 4056890,
+            "end_ms": 4084990
+          },
+          {
+            "before_cue": 1247,
+            "start_ms": 4252450,
+            "end_ms": 4271670
+          }
+        ],
+        "last_caption_end_ms": 4799160
+      },
+      "errors": []
+    },
+    "6.2": {
+      "source": "6.2 ІНДИКАТОРИ.srt",
+      "notes": "Хомяк-6.2-реплики.md",
+      "counts": {
+        "expected": 158,
+        "present": 158,
+        "covered": 158,
+        "uncovered": 0,
+        "valid_rows": 37,
+        "duplicate_links": 0,
+        "duplicate_cues": 0,
+        "pauses": 96,
+        "pause_ms": 136191,
+        "pauses_ge_12s": 0,
+        "errors": 0
+      },
+      "uncovered_ranges": [],
+      "gaps": {
+        "count": 96,
+        "duration_ms": 136191,
+        "ge_12s": [],
+        "last_caption_end_ms": 519200
+      },
+      "errors": []
+    },
+    "7": {
+      "source": "7. MARKET MAKER MODEL.srt",
+      "notes": null,
+      "counts": {
+        "expected": 1125,
+        "present": 1125,
+        "covered": 0,
+        "uncovered": 1125,
+        "valid_rows": 0,
+        "duplicate_links": 0,
+        "duplicate_cues": 0,
+        "pauses": 666,
+        "pause_ms": 683423,
+        "pauses_ge_12s": 3,
+        "errors": 0
+      },
+      "uncovered_ranges": [
+        [
+          1,
+          1125
+        ]
+      ],
+      "gaps": {
+        "count": 666,
+        "duration_ms": 683423,
+        "ge_12s": [
+          {
+            "before_cue": 892,
+            "start_ms": 2693790,
+            "end_ms": 2724770
+          },
+          {
+            "before_cue": 1007,
+            "start_ms": 3062560,
+            "end_ms": 3077940
+          },
+          {
+            "before_cue": 1105,
+            "start_ms": 3353430,
+            "end_ms": 3377000
+          }
+        ],
+        "last_caption_end_ms": 3467740
+      },
+      "errors": []
+    },
+    "8": {
+      "source": "8. РИЗИК-МЕНЕДЖМЕНТ.srt",
+      "notes": null,
+      "counts": {
+        "expected": 1667,
+        "present": 1667,
+        "covered": 0,
+        "uncovered": 1667,
+        "valid_rows": 0,
+        "duplicate_links": 0,
+        "duplicate_cues": 0,
+        "pauses": 1029,
+        "pause_ms": 984864,
+        "pauses_ge_12s": 3,
+        "errors": 0
+      },
+      "uncovered_ranges": [
+        [
+          1,
+          1667
+        ]
+      ],
+      "gaps": {
+        "count": 1029,
+        "duration_ms": 984864,
+        "ge_12s": [
+          {
+            "before_cue": 579,
+            "start_ms": 1683200,
+            "end_ms": 1695460
+          },
+          {
+            "before_cue": 1308,
+            "start_ms": 3754830,
+            "end_ms": 3770080
+          },
+          {
+            "before_cue": 1533,
+            "start_ms": 4395600,
+            "end_ms": 4422120
+          }
+        ],
+        "last_caption_end_ms": 4838470
+      },
+      "errors": []
+    },
+    "9": {
+      "source": "9. ПСИХОЛОГІЯ.srt",
+      "notes": null,
+      "counts": {
+        "expected": 1673,
+        "present": 1673,
+        "covered": 0,
+        "uncovered": 1673,
+        "valid_rows": 0,
+        "duplicate_links": 0,
+        "duplicate_cues": 0,
+        "pauses": 887,
+        "pause_ms": 599379,
+        "pauses_ge_12s": 0,
+        "errors": 0
+      },
+      "uncovered_ranges": [
+        [
+          1,
+          1673
+        ]
+      ],
+      "gaps": {
+        "count": 887,
+        "duration_ms": 599379,
+        "ge_12s": [],
+        "last_caption_end_ms": 4884800
+      },
+      "errors": []
+    },
+    "10.1": {
+      "source": "10.1 Лекція BACKTESTING, РИНОК FOREX, PROP TRADING.srt",
+      "notes": null,
+      "counts": {
+        "expected": 961,
+        "present": 961,
+        "covered": 0,
+        "uncovered": 961,
+        "valid_rows": 0,
+        "duplicate_links": 0,
+        "duplicate_cues": 0,
+        "pauses": 451,
+        "pause_ms": 334285,
+        "pauses_ge_12s": 0,
+        "errors": 0
+      },
+      "uncovered_ranges": [
+        [
+          1,
+          961
+        ]
+      ],
+      "gaps": {
+        "count": 451,
+        "duration_ms": 334285,
+        "ge_12s": [],
+        "last_caption_end_ms": 2989640
+      },
+      "errors": []
+    },
+    "10.2": {
+      "source": "10.2 Лекція BACKTESTING, РИНОК FOREX, PROP TRADING.srt",
+      "notes": null,
+      "counts": {
+        "expected": 931,
+        "present": 931,
+        "covered": 0,
+        "uncovered": 931,
+        "valid_rows": 0,
+        "duplicate_links": 0,
+        "duplicate_cues": 0,
+        "pauses": 599,
+        "pause_ms": 658085,
+        "pauses_ge_12s": 5,
+        "errors": 0
+      },
+      "uncovered_ranges": [
+        [
+          1,
+          931
+        ]
+      ],
+      "gaps": {
+        "count": 599,
+        "duration_ms": 658085,
+        "ge_12s": [
+          {
+            "before_cue": 21,
+            "start_ms": 51170,
+            "end_ms": 63440
+          },
+          {
+            "before_cue": 125,
+            "start_ms": 407680,
+            "end_ms": 423330
+          },
+          {
+            "before_cue": 127,
+            "start_ms": 426970,
+            "end_ms": 440500
+          },
+          {
+            "before_cue": 227,
+            "start_ms": 754530,
+            "end_ms": 769380
+          },
+          {
+            "before_cue": 392,
+            "start_ms": 1234720,
+            "end_ms": 1246750
+          }
+        ],
+        "last_caption_end_ms": 2826170
+      },
+      "errors": []
+    }
+  }
+}
