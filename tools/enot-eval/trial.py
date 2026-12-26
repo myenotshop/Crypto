@@ -78,7 +78,7 @@ def _source(export, head, key, d):
         db.close()
     symbols = [x["symbol"] for x in snap["candidates"]]
     require(set(roster["symbols"]) == set(symbols) | set(snap["rejected"]), "Roster mismatch")
-    revoked = {s:set() for s in symbols}
+    revoked = {s:{} for s in symbols}
     for r in rows:
         if r["kind"] != "recheck" or max(r["at_ms"], r["_recorded_ms"]) > d:
             continue
@@ -86,12 +86,15 @@ def _source(export, head, key, d):
         if parent.get("snapshot") == key and r["verdict"] == "gap":
             key_for_gap = (quote_key(parent["confirmation"]) if r["input"] == "confirmation"
                            else r["input"])
-            revoked[parent["symbol"]].add(key_for_gap)
+            require(parent["kind"] == "card" and parent["_seq"] < r["_seq"]
+                    and parent["at_ms"] <= r["at_ms"] and parent["_recorded_ms"] <= d,
+                    "Invalid recheck parent")
+            revoked[parent["symbol"]].setdefault(key_for_gap, []).append(r["id"])
     return source, revoked
 
 
 def _project(snap, d, limits, quotes, revoked, needs):
-    out = []
+    out, audit = [], {}
     for candidate in snap["candidates"]:
         s = candidate["symbol"]
         x = json.loads(packet(snap, s, FIELDS, limits=limits, decision_ms=d))
@@ -102,9 +105,14 @@ def _project(snap, d, limits, quotes, revoked, needs):
         except OverflowError:
             q = dict(row, confirmation=None)
         state = confirmed_price(q)["state"]
-        for field in revoked[s] & set(FIELDS):
+        # Keep the original evidence out of the bytes delivered to participants.
+        audit[s] = {}
+        for field in sorted(revoked[s].keys() & set(FIELDS)):
+            audit[s][field] = dict(refs=revoked[s][field])
             x["inputs"][field] = None
         if q["confirmation"] and quote_key(q["confirmation"]) in revoked[s]:
+            quote = q["confirmation"]
+            audit[s]["confirmation"] = dict(refs=revoked[s][quote_key(quote)], quote=quote)
             state = "revoked"
         # Only the last observed quote is eligible. No fallback to a stale price.
         x["confirmation"] = q["confirmation"] if state == "ok" else None
@@ -116,7 +124,7 @@ def _project(snap, d, limits, quotes, revoked, needs):
                     "Нет обязательного OI" if "oi" in needs and x["inputs"]["oi"] is None else
                     "Нет подтверждения цены на момент решения" if state != "ok" else None)
         out.append(x)
-    return dict(at_ms=snap["at_ms"], decision_ms=d, limits=limits, needs=list(needs), candidates=out)
+    return dict(at_ms=snap["at_ms"], decision_ms=d, limits=limits, needs=list(needs), candidates=out), audit
 
 
 def start(folder, export, head, snapshot_id, decision_ms, versions, quotes, style="scalp", *, needs=()):
@@ -127,8 +135,8 @@ def start(folder, export, head, snapshot_id, decision_ms, versions, quotes, styl
     needs = tuple(needs)
     require(needs in ((), ("oi",)), "Unsupported required field")
     source, revoked = _source(export, head, snapshot_id, decision_ms)
-    payload = _project(source[1], decision_ms, j.LIMITS[style], tuple(quotes), revoked, needs)
-    plan = dict(source=source, head=head, versions=versions, style=style, engine=_engine(),
+    payload, audit = _project(source[1], decision_ms, j.LIMITS[style], tuple(quotes), revoked, needs)
+    plan = dict(source=source, audit=audit, head=head, versions=versions, style=style, engine=_engine(),
                 input=payload, input_sha256=digest(as_bytes(payload)))
     raw = as_bytes(plan)
     folder.mkdir(parents=True, exist_ok=False)
@@ -153,9 +161,13 @@ def _read(folder, pin, plan):
     actors = ["local"] + sorted(set(plan["versions"])-{"local"})
     for role in actors:
         p = _path(folder, role)
+        receipt = folder / (role+".receipt")
+        require(p.exists() == receipt.exists(), "Incomplete participant record")
         if not p.exists():
             continue
-        bundle = json.loads(p.read_bytes())
+        raw = p.read_bytes()
+        require(receipt.read_bytes() == digest(raw).encode(), "Changed participant record")
+        bundle = json.loads(raw)
         obj = bundle["body"]
         require(digest(as_bytes(obj)) == bundle["sha256"] and obj["pin"] == pin
                 and obj["actor"] == role and obj["version"] == plan["versions"][role]
@@ -228,9 +240,13 @@ def run(folder, pin, role, callback):
     x = plan["input"]
     response, failure = {}, None
     began_ns = time.time_ns()
+    intent = folder / (role+".started")
+    interrupted = intent.exists()
     if callback is None:
         failure = "unavailable"
     elif any(not c["gap"] for c in x["candidates"]):
+        require(not interrupted, "Prior call unfinished, record unavailable")
+        persist(intent, as_bytes(dict(pin=pin, role=role, began_ns=began_ns)))
         try:
             response = callback(as_bytes(x))
         except TimeoutError:
@@ -241,16 +257,47 @@ def run(folder, pin, role, callback):
     cards = [_card(plan, pin, role, i, c, response, failure) for i,c in enumerate(x["candidates"])]
     body = dict(pin=pin, actor=role, version=plan["versions"][role], input_sha256=plan["input_sha256"],
                 cards=cards, began_ns=began_ns, ended_ns=ended_ns)
-    persist(_path(folder, role), as_bytes(dict(body=body, sha256=digest(as_bytes(body)))))
+    body["interrupted"] = interrupted
+    try:
+        body["response_json"] = as_bytes(response).decode()
+    except (TypeError, ValueError, OverflowError, RecursionError):
+        body["response_json"] = None
+    raw = as_bytes(dict(body=body, sha256=digest(as_bytes(body))))
+    persist(_path(folder, role), raw)
+    persist(folder/(role+".receipt"), digest(raw).encode())
     return progress(folder, pin)
+
+
+def _journal_rows(plan, pin, items):
+    # The source rechecks refer to different card IDs. Rebind each gap to
+    # every affected actor, preserving the source IDs and pinned export head.
+    snap = plan["source"][1]
+    d = plan["input"]["decision_ms"]
+    rows = list(plan["source"])
+    for item in items:
+        card = item["row"]
+        audit = plan["audit"][card["symbol"]]
+        if "confirmation" in audit:
+            # Retain the rejected quote for BRAIN audit only, never in release().
+            card = dict(card, confirmation=audit["confirmation"]["quote"])
+        rows.append(card)
+        for field, info in sorted(audit.items()):
+            evidence = as_bytes(dict(head=plan["head"], ids=info["refs"])).decode().strip()
+            rows.append(dict(kind="recheck", id=card["id"]+":gap:"+field,
+                             session=snap["session"], mode=snap["mode"], at_ms=d,
+                             card=card["id"], input=field, verdict="gap",
+                             evidence_ref="trial-at-D:"+evidence))
+    rows.append(dict(kind="reveal", id=pin+"-reveal", session=snap["session"],
+                     mode=snap["mode"], at_ms=d, snapshot=snap["id"]))
+    return rows
 
 
 def _verify_seal(folder, pin, items):
     seal = json.loads((folder/"seal.json").read_bytes())
     require(seal["pin"] == pin and seal["cards"] == digest(as_bytes(items)), "Seal mismatch")
     log = j.load(folder/"brain.jsonl", seal["head"])
-    require([plain(r) for r in log[2:-1]] == [x["row"] for x in items]
-            and log[-1]["kind"] == "reveal", "Replay mismatch")
+    require([plain(r) for r in log] == _journal_rows(_plan(folder, pin), pin, items),
+            "Replay mismatch")
     return seal["head"]
 
 
@@ -261,10 +308,8 @@ def _seal(folder, pin, plan, items):
     d = plan["input"]["decision_ms"]
     db = j.Journal(":memory:", clock=lambda:d)
     try:
-        for row in plan["source"] + [x["row"] for x in items]:
+        for row in _journal_rows(plan, pin, items):
             require(db.add(row), "Duplicate row")
-        db.add(dict(kind="reveal", id=pin+"-reveal", session=snap["session"],
-                    mode=snap["mode"], at_ms=d, snapshot=snap["id"]))
         with TemporaryDirectory() as tmp:
             out = Path(tmp)/"export"
             head = db.export(out)
