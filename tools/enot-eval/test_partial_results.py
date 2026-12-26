@@ -97,7 +97,21 @@ class Coverage(TestCase):
         self.assertIsNone(result["nets"])
         self.assertEqual([r["action"] for r in result["sure"]], ["enter","enter"])
         with patch.object(linked.capital, "MAX_PATHS", 1):
-            result = self.partial([(0,90,100,["unknown"])])
+            with self.assertRaisesRegex(ValueError, "comparison capacity"):
+                exercise([(0,90,100,["unknown"])])
+        # Exercise the later fallback independently on already verified data.
+        fixture = fixtures.Intent()
+        with TemporaryDirectory() as directory:
+            fixture.root = Path(directory)
+            refs = [fixture.prepare(["unknown"])]
+            _, frozen, receipts = fixture.finish(refs, [100])
+            sessions = linked._verified(refs, frozen, receipts)
+            with patch.object(linked.capital, "MAX_PATHS", 1):
+                account = linked._account("local", sessions)
+            self.assertEqual(account["status"], "incomplete")
+            self.assertIsNone(account["diagnostic"])
+            self.assertEqual(len(account["decisions"]), 1)
+            result = account["partial"]
         self.assertEqual(result["reason"], "too_many_paths")
         self.assertIsNone(result["dependent_entries"])
 
