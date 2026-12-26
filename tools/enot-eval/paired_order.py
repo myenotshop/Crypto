@@ -1,14 +1,16 @@
-"""Exact two-account sensitivity to uncertain timing in synthetic replays.
+"""Exact two- and three-account sensitivity to uncertain timing in synthetic replays.
 
-Use linked.compare_pair for verified inputs. Both clocks are always reported.
+Use linked.compare_pair or linked.compare_three for verified inputs. Both clocks are always reported.
 A combination of path indices is a witness, not an observation or a weight.
 """
 from graphlib import CycleError, TopologicalSorter
-from itertools import groupby
+from itertools import groupby, product
+from math import prod
 
 from costs import require
 
 MAX_PAIRS = 65536
+MAX_TRIPLES = 65536
 
 
 def _runs(account):
@@ -69,18 +71,44 @@ def _compatible(*groups):
     return True
 
 
+def _matches(runs, common):
+    """One acyclic order must witness the entire tuple of ledger indices."""
+    edges = []
+    for owner, paths in enumerate(runs):
+        actor = "both" if common is not None else owner
+        edges.append([_constraints(path, actor) for path in paths])
+    for indices in product(*(range(len(paths)) for paths in runs)):
+        facts = (role_edges[i] for role_edges, i in zip(edges, indices, strict=True))
+        if _compatible(*facts, common or ()):
+            yield indices
+
+
 def _project(left, right, common):
-    shared = common is not None
-    a = [_constraints(r, "both" if shared else "left") for r in left]
-    b = [_constraints(r, "both" if shared else "right") for r in right]
-    pairs, deltas = [], set()
-    for i, first in enumerate(a):
-        for j, second in enumerate(b):
-            if _compatible(first, second, common or ()):
-                pairs.append((i, j))
-                deltas.add(left[i]["net"] - right[j]["net"])
+    pairs = list(_matches((left, right), common))
     require(pairs, "No compatible replay")
+    deltas = {left[i]["net"] - right[j]["net"] for i, j in pairs}
     return dict(run_pairs=pairs, net_differences=sorted(deltas))
+
+
+def _triples(runs, common):
+    # Preserve every ledger witness, even when several give the same totals.
+    indices = list(_matches(runs, common))
+    require(indices, "No compatible replay")
+    totals = {tuple(paths[i]["net"] for paths, i in zip(runs, ix, strict=True))
+              for ix in indices}
+    return dict(run_triples=indices, net_triples=sorted(totals))
+
+
+def compare_three(plans, accounts):
+    """The caller fixes account order. No projection of partial or truncated data."""
+    require(len(accounts) == 3, "Need three accounts")
+    if any(a["status"] == "incomplete" for a in accounts):
+        return dict(status="incomplete", shared=None, separate=None)
+    runs = tuple(_runs(a) for a in accounts)
+    if prod(map(len, runs)) > MAX_TRIPLES:
+        return dict(status="triple_limit", shared=None, separate=None)
+    return dict(status="complete", shared=_triples(runs, _common_order(plans)),
+                separate=_triples(runs, None))
 
 
 def compare(plans, left, right):
