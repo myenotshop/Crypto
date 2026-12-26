@@ -165,6 +165,62 @@ class Desktop(TestCase):
         self.assertIn("Нет подтверждённых пар.", lines)
         self.assertFalse(any(" − " in s for s in lines))
 
+    def test_plan_evidence_is_available_before_outcome_and_stable_afterwards(self):
+        with patch.object(desktop.case, "_world") as future:
+            pin, result, before, report = self.store.read(self.name)
+            cards, _, results = desktop.content(before, report)
+            self.assertIsNone(result)
+            self.assertEqual(results, [])
+            future.assert_not_called()
+        for card, price in zip(cards[:2], (60, 70), strict=True):
+            self.assertIn(f"Последняя точка {price} · событие 16500 · получено 16470 мс", card[3])
+            self.assertIn("Цена среза · возраст 1400 из 2000 мс · получено 1280 · проверено 1100 мс", card[3])
+            self.assertIn("OI · возраст 1400 из 15000 мс · получено 1280 · проверено 1100 мс", card[3])
+            self.assertIn(f"Котировка входа {price} · возраст 400 мс · получено 280 · проверено 100 мс", card[3])
+        self.assertNotIn("Котировка", str(cards[2]))
+        self.assertNotIn("OI", str(cards[2]))
+        self.store.reveal(self.name, expected_pin=pin)
+        saved = desktop.Episodes(self.home).read(self.name)
+        self.assertEqual(saved[2], before)
+        self.assertEqual(desktop.content(*saved[2:])[0], cards)
+        self.assertIn("Конец M1 за 1500 мс", str(self.rendered(self.name)))
+
+    def test_same_values_different_events_do_not_share_age_or_swap_symbols(self):
+        c = desktop.case
+        observe = c.fx.obs
+        def older(value, event, *args, **kw):
+            item = observe(value, event, *args, **kw)
+            if event == c.T+100 and value in (60, 900):
+                item["event_ms"] = c.D-(2000 if value==60 else 15000)
+            return item
+        with patch.object(c.fx, "obs", older):
+            name = self.store.new()
+        a, b, skipped = desktop.content(*self.store.read(name)[2:])[0]
+        self.assertIn("возраст 2000 из 2000", str(a))
+        self.assertIn("возраст 15000 из 15000", str(a))
+        self.assertIn("получено 1280 · проверено 1100", str(a))
+        self.assertIn("Котировка входа 60 · возраст 400", str(a))
+        original = desktop.content(*self.store.read(self.name)[2:])[0]
+        self.assertEqual(original[0][:3], a[:3])
+        self.assertEqual(original[1:], [b, skipped])
+
+    def test_input_notes_require_registered_plan_minute_and_quote(self):
+        before = self.store.read(self.name)[2]
+        journal = self.folder/"plan"/"journal"
+        c = desktop.case
+        plan = c.trial._plan(journal/"trial", before["row"]["plan_pin"])
+        quote = plan["input"]["candidates"][0]["confirmation"]
+        with patch.object(c.trial, "_plan", return_value=plan):
+            for key, value in (("symbol", c.B), ("verified_ms", c.D+1)):
+                with patch.dict(quote, {key:value}), self.assertRaisesRegex(ValueError, "Invalid plan quote"):
+                    desktop._input_notes(journal, before)
+        for path, why in ((journal/"trial"/"plan.json", "Changed trial"), (journal/"minute", "Changed minute")):
+            old = path.read_bytes()
+            path.write_bytes(old+b" ")
+            with self.assertRaisesRegex(ValueError, why):
+                desktop._input_notes(journal, before)
+            path.write_bytes(old)
+
     def test_restart_and_reveal_once(self):
         first = self.store.read(self.name)
         self.assertIsNone(first[1])
