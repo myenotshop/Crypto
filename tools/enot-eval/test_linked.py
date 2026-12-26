@@ -45,7 +45,7 @@ def prepare(root, name, at, missing=False, gap=False, lost=False, shifted=False)
                 out[s]=dict(action="pass",reason="fixture pass")
             else:
                 p=item["inputs"]["price"]["value"] if not item["gap"] else 1
-                out[s]=dict(action="idea",side="long",expires_ms=d+60001,
+                out[s]=dict(action="idea", entry="now",side="long",expires_ms=d+60001,
                             reason="one unit at D",trigger=dict(text="at D",level=p),
                             cancel=dict(text="floor",level=p-20),target=dict(text="cap",level=p+20))
         return out
