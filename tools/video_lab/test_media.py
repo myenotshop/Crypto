@@ -30,7 +30,7 @@ class MediaTests(unittest.TestCase):
         self.assertFalse(r["screen_checked"] or r["audio_checked"])
         self.assertEqual(r["streams"][0]["frames"], 10)
         self.assertAlmostEqual(r["streams"][0]["last_end_s"], 1)
-        self.assertEqual(r, inspect_media(path))
+        self.assertEqual(r, inspect_media(path, expected_sha256=h))
         self.assertEqual(h, fingerprint(path))
         self.assertEqual(list(self.root.iterdir()), [path])
 
