@@ -63,7 +63,7 @@ def _policy(role, candidates, values):
 
 
 def prepare(root,permission="normal"):
-    require(permission in ("normal","held","held-b","unconfirmed"),"Bad fixture")
+    require(permission in ("normal","held","held-b","unconfirmed","late-entry"),"Bad fixture")
     root.mkdir()
     pin = lr.pin(PLAN)
     names, prefix = lr.before(PLAN,pin,SID,[])
@@ -100,6 +100,10 @@ def prepare(root,permission="normal"):
         trial.run(folder,key,role,lambda _:answers)
     # Synthetic permissions are sealed after decisions and before any outcome.
     permissions = [dict(kind="mark",source=SOURCE,through_ms=D,last=0,got_ms=D+100)]
+    if permission=="late-entry":
+        permissions[0]["last"] = 1
+        permissions.insert(0,dict(kind="stop",source=SOURCE,seq=1,uid=A,
+                                  effective_ms=D,got_ms=D+100))
     if permission in ("held","held-b"):
         permissions.append(dict(kind="stop_exit",source=SOURCE,seq=1,
                                 uid=A if permission=="held" else B,
@@ -140,6 +144,8 @@ def _world(name):
     paths = {A:[60,54,52,56,63,64,68],B:[70,71,72,65,67,63,65]}
     if name=="reverse":
         paths[A][-1],paths[B][-1] = 53,82
+    elif name=="even":
+        paths[B] = [70,70,30,70,70,70,72]
     elif name in ("gap","gap-b","gap-both"):
         for uid in { "gap": [A], "gap-b": [B], "gap-both": [A,B] }[name]:
             paths[uid].pop()
@@ -371,9 +377,34 @@ def _entry_note(report):
             and batch["at_ms"]==D and proofs, "Missing reservation evidence")
     if None in proofs:
         return "Допуск входов не доказан. Резерв не подтверждает покупку."
+    if any(r["status"]=="denied" for r in report["attempts"]):
+        return "Карточки показывают реконструкцию. Вариант с резервом учитывает время отказа."
     lag = max(proofs)-D
     when = f"через {lag} мс" if lag>0 else "в ту же миллисекунду, порядок неизвестен"
     return f"Проводки восстановлены позже. Допуск входов подтверждён {when}. Резерв не означает покупку."
+
+
+def _reserve_lines(report):
+    if not report:
+        return []
+    variants = report["entry_round"]["variants"]
+    if len(variants)!=1:
+        return []
+    account = variants[0]["accounts"]["local"]
+    if not account["released"]:
+        return []
+    release, = account["released"]
+    first,second = account["decisions"]
+    require(first["action"]=="reserve" and first["key"]==release["key"]==(SID,A)
+            and second["key"]==(SID,B) and second["action"]=="skip"
+            and release["at_ms"]>D, "Unexpected reservation pattern")
+    result,curve = account["settled"],account["valuation"]
+    node = curve["nodes"][0]
+    require(not result["ledger"] and node["at_ms"]==D and node["reserved"]==first["amount"]
+            and node["free"]==first["free"], "Inconsistent reserve view")
+    return ["Енот с резервом · один раунд",
+            f'На A отложено {node["reserved"]}, свободно {node["free"]}. B пропущена. Запрет A получен через {release["at_ms"]-D} мс.',
+            f'Остаток {result["cash"]} · комиссии {result["fees"]} · '+_drawdown(curve["drawdown"])]
 
 
 def _results(report):
@@ -458,6 +489,7 @@ def _html(before,report,digest,disclosure):
 Деньги освобождаются при зачислении.</small></section>
 {("<p class=alert>"+escape(_entry_note(report))+"</p>") if report else ""}
 {_results(report)}
+{"".join("<p>"+escape(line)+"</p>" for line in _reserve_lines(report))}
 <footer>Статическая копия. Открытие файла не проверяет журнал. Сверьте квитанции через read --check.
 <br>Срез {digest}<br>{outcome}<br>Один случай не доказывает прибыльность.</footer>
 </main></html>"""
@@ -473,7 +505,9 @@ def _svg(before,report,digest,disclosure):
     inputs = {c["symbol"]:c["inputs"] for c in before["snapshot"]["candidates"]}
     navy,muted,teal = "#152f49","#466077","#007566"
     extra = max(chart.height(v) for v in before["minutes"].values())-92
-    total = 773+extra+(84 if report else 0)
+    reserve = _reserve_lines(report)
+    offset = 84 + 96*bool(reserve)
+    total = 773+extra+(offset if report else 0)
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="{total}" viewBox="0 0 1080 {total}">',
            f'<rect width="1080" height="{total}" fill="#eff4f8"/>']
 
@@ -547,7 +581,11 @@ def _svg(before,report,digest,disclosure):
     if report:
         label(28,708,_entry_note(report),15,navy,True)
         label(28,686,"Просадка на сетке 10 с. Для открытой позиции указана цена входа. Один случай не доказывает прибыльность.",15,muted)
-    out.append('<g transform="translate(0 84)">' if report else "<g>")
+    if reserve:
+        rect(22,722,1036,88,"#e4f6f2")
+        for i,line in enumerate(reserve):
+            label(38,745+i*25,line,16,navy,i==0)
+    out.append(f'<g transform="translate(0 {offset})">' if report else "<g>")
     label(28,654,"Статическая копия. Открытие файла не проверяет журнал. Сверьте квитанции через read --check.",15,navy,True)
     label(28,681,"Срез   "+digest,14,muted)
     label(28,705,"Исход   "+disclosure if disclosure else "Исход не раскрыт",14,muted)
@@ -572,9 +610,9 @@ def main():
     parser.add_argument("root",type=Path)
     parser.add_argument("digest",nargs="?")
     parser.add_argument("disclosure",nargs="?")
-    parser.add_argument("--world",choices=("demo","reverse","gap","gap-b","gap-both","mid-gap","mid-gap-b"))
-    parser.add_argument("--permission",choices=("normal","held","held-b","unconfirmed"),
-                        help="synthetic exit evidence for prepare only")
+    parser.add_argument("--world",choices=("demo","even","reverse","gap","gap-b","gap-both","mid-gap","mid-gap-b"))
+    parser.add_argument("--permission",choices=("normal","held","held-b","unconfirmed","late-entry"),
+                        help="synthetic permission evidence for prepare only")
     parser.add_argument("--check",type=Path,help="verify the exact set of exported files")
     args = parser.parse_args()
     if args.permission is not None and args.action!="prepare":
