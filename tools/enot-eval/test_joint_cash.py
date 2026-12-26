@@ -60,6 +60,7 @@ def run(special, price_ms, d2=60700, want=90, deny=True, wait=65000, *, restore=
                 db.add(roster); db.add(snap); head = db.export(path)
             finally:
                 db.close()
+            heads[m.snapshot] = lr.seal_snapshot(root, key, m.snapshot, heads[m.snapshot], path, head)
             pin = trial.start(root/f"ideas-{i}", path, head, m.snapshot, m.decision_ms,
                               dict.fromkeys(ROLES, "test"),
                               [dict(now(cost[i], m.at_ms), symbol=U[i])], needs=["oi"])
