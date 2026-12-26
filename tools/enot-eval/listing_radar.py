@@ -380,6 +380,12 @@ def compare(plan, expected, evidence, scans, receipt, outcomes):
     if requests:
         report["ledger_basis"] = "retrospective"
         report["spendable_basis"] = "entry_round"
+        report["price_messages"] = dict(
+            untagged="independent_quote_envelope",
+            members=[dict(snapshot=result["future"]["snapshot"], uid=uid,
+                          message_id=message, received_ms=result["future"]["received_ms"][uid])
+                     for _, result, _ in sessions
+                     for uid, message in sorted(result["future"].get("price_message_ids", {}).items())])
         report["entry_round"] = entry.reservations(
             requests,sales,linked._scheduled(sessions,sales),linked)
         if plan.grid is not None:
