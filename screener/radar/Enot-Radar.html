@@ -99,6 +99,7 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <p id="quoteRecent" style="white-space:pre-line;overflow-wrap:anywhere"></p>
 <button id="quoteFile" disabled>Скачать котировки JSON</button></details>
 <div class="wake" id="altWarning" role="status"></div>
+<button type="button" id="altOriginal" hidden>Скачать исходную строку сравнений (.txt)</button>
 <details><summary>Лидер и второй кандидат · сравнение после расходов</summary>
 <p id="altSummary"></p>
 <small>Второй кандидат зафиксирован при выборе. Сравниваем первые прочитанные закрытия через 2 и 5 минут. Разница в процентных пунктах равна результату второго минус результат лидера. В среднем только полные пары, включая поздние. Без повторной сверки цен второго и без обучения. Храним сравнения в пределах последних 256 объяснений.</small>
@@ -1567,7 +1568,9 @@ function paperChoices(state,allowStorage){
    set('selectionWarning',warning);
  }
  show();
- return {dump,get:t=>items.get(t),saved:()=>!warning&&allowStorage&&localStorage.getItem(key)===raw,
+ return {dump,get:t=>items.get(t),
+   evicted:t=>items.size===limit&&t<items.keys().next().value,
+   saved:()=>!warning&&allowStorage&&localStorage.getItem(key)===raw,
    add(row,item,saved){
    if(!valid(row,item))return;
    items.set(item.T,item);
@@ -1600,6 +1603,7 @@ function paperChoices(state,allowStorage){
 // Attach rank two on the decision scan only. Old ledgers cannot be backfilled.
 function paperAlternatives(initial,choices,allowStorage){
  const key='enot-paper-alternative-v1',M=Radar.MIN,items=new Map();
+ let original=null,evicted=0;
  const version='rank2-close-2-5-v1';
  const stamp=new Intl.DateTimeFormat('ru-RU',{dateStyle:'short',timeStyle:'medium',timeZone:'Europe/Kyiv'});
  const scans=new Map(initial.log.map(x=>[x.T,x]));
@@ -1610,9 +1614,15 @@ function paperAlternatives(initial,choices,allowStorage){
    names.every(k=>Object.hasOwn(x,k));
  function valid(x){
    if(!exact(x,['T','now','leader','symbol','side','entry','exit']))return false;
-   const choice=choices.get(x.T),second=choice?.top[1];
-   if(!second||x.now!==choice.now||x.leader!==choice.top[0].symbol||
-      x.symbol!==second.symbol||x.side!==second.side)return false;
+   const plan=scans.get(x.T);
+   if(!plan?.symbol||plan.eligible<2||x.now!==plan.now||x.leader!==plan.symbol||
+      !Paper.valid(x.symbol)||x.symbol===x.leader||![1,-1].includes(x.side))return false;
+   // Only a full, validated selection window proves that an older record
+   // has aged out. A gap inside the window is never evidence of eviction.
+   if(!choices.evicted(x.T)){
+     const second=choices.get(x.T)?.top[1];
+     if(!second||x.symbol!==second.symbol||x.side!==second.side)return false;
+   }
    function point(p,at){
      if(!exact(p,['T','now','price','source']))return false;
      const scan=scans.get(p.T),c=scan?.coverage;
@@ -1640,11 +1650,18 @@ function paperAlternatives(initial,choices,allowStorage){
      let last=0;
      for(const x of db.records){
        if(!valid(x)||x.T<=last)throw Error();
-       items.set(x.T,x);last=x.T;
+       last=x.T;
+       if(choices.evicted(x.T)){evicted++;continue}
+       items.set(x.T,x);
+     }
+     if(evicted){
+       // No write on load. Retain the exact bytes for download in this tab.
+       original=raw;
      }
    }
  }catch{
    items.clear();
+   original=raw;evicted=0;
    warning='Сравнения не прошли проверку. Исходные данные не перезаписаны.';
  }
  scans.clear();
@@ -1699,7 +1716,10 @@ function paperAlternatives(initial,choices,allowStorage){
      lines.push(prefix+fmt(row.net,3)+'% / '+fmt(net,3)+'% · разница '+fmt(diff,3)+' п.п.'+
        (delayed?' · позднее чтение':'')+(disputed?' · расхождение у лидера':''));
    }
-   set('altWarning',warning);
+   const notice=evicted?'Вне окна выбора осталось записей — '+evicted+
+     '. Они исключены из сравнения. Исходник доступен до закрытия вкладки.':'';
+   set('altWarning',[notice,warning].filter(Boolean).join(' '));
+   $('altOriginal').hidden=original===null;
    $('altFile').disabled=!items.size;
    set('altSummary','С выбором из двух и более — '+eligible+' · полных сравнений '+full+
      ' · из них поздних '+late+' · ждём '+waiting+' · нет наблюдения '+missing+
@@ -1707,7 +1727,7 @@ function paperAlternatives(initial,choices,allowStorage){
      (full?' · средняя разница '+fmt(sum/full,3)+' п.п.':''));
    set('altRecent',lines.slice(-5).reverse().join('\n'));
  }
- return {observe,render,dump};
+ return {observe,render,dump,original:()=>original};
 }
 
 // Independent observations for PAPER-01. A new quote cannot price an older pass.
@@ -2005,6 +2025,10 @@ const paperUI=(()=>{
    setTimeout(()=>URL.revokeObjectURL(url),5000);
  }
  $('quoteFile').onclick=()=>download(quotes.dump(),'enot-quotes-','.json','application/json');
+ $('altOriginal').onclick=()=>{
+   const original=alternatives.original();
+   if(original!==null)download(original,'enot-alternative-original-','.txt','text/plain;charset=utf-8');
+ };
  $('altFile').onclick=()=>download(alternatives.dump(),'enot-alternative-','.json','application/json');
  $('selectionFile').onclick=()=>download(choices.dump(),'enot-selection-','.json','application/json');
  $('paperOriginal').onclick=()=>{
