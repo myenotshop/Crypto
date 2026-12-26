@@ -180,6 +180,77 @@ class Desktop(TestCase):
                 self.store.read(self.name)
             self.assertNotIsInstance(error.exception, desktop.RegistrationMismatch)
 
+    def test_link_before_cleanup_and_lost_response(self):
+        w = self.controller()
+        w.open()
+        link = desktop.os.link
+        pending = []
+        def lose_response(src, dst):
+            link(src, dst)
+            if Path(dst).name == "plan" and Path(dst).parent.parent == self.store.receipts:
+                self.assertEqual(Path(src).parent.parent, self.store.receipts)
+                self.assertEqual(set(Path(dst).parent.iterdir()), {Path(dst)})
+                name = Path(dst).parent.name
+                self.assertIn(name, self.store.names())
+                self.assertIsNone(desktop.Episodes(self.home).read(name)[1])
+                pending.append(Path(src).parent)
+                raise OSError("lost response")
+        with patch.object(desktop.os, "link", lose_response), patch.object(desktop.case, "_world") as future:
+            w.new()
+            self.assertEqual(len(pending), 1)
+            self.assertIsNone(w.active)
+            self.assertIsNone(w.shown_pin)
+            self.assertIn("Создание не подтверждено", w.label.call_args_list[-2].args[1])
+            name, = set(self.store.names()) - {self.name}
+            w.picker.set(name)
+            w.open()
+            self.assertEqual(w.active, name)
+            future.assert_not_called()
+
+    def test_incomplete_plan_stays_blocked_and_visible(self):
+        w = self.controller()
+        w.open()
+        with patch.object(desktop, "_publish_plan", side_effect=OSError("disk full")):
+            w.new()
+        name, = set(self.store.names()) - {self.name}
+        before = desktop.inventory(self.home)
+        w.picker.set(name)
+        with patch.object(desktop.case, "_world") as future:
+            w.open()
+            self.assertIn("Неполная запись", w.label.call_args_list[-2].args[1])
+            self.assertIsNone(w.active)
+            self.assertIsNone(w.shown_pin)
+            w.show_button.configure.assert_called_with(state="disabled")
+            with self.assertRaises(desktop.IncompleteSave):
+                self.store.reveal(name)
+            self.assertEqual(before, desktop.inventory(self.home))
+            w.picker.set(self.name)
+            w.open()
+            self.assertEqual(w.active, self.name)
+            w.new()
+            self.assertNotIn(w.active, (None, name, self.name))
+            future.assert_not_called()
+
+    def test_short_staging_write_and_no_overwrite(self):
+        raw = (self.seals/"plan").read_bytes()
+        with self.assertRaises(FileExistsError):
+            desktop._publish_plan(self.seals, b"replacement")
+        self.assertEqual((self.seals/"plan").read_bytes(), raw)
+        def short(path, data):
+            path.write_bytes(data[:40])
+        with patch.object(desktop,"persist",short):
+            with self.assertRaisesRegex(ValueError,"Incomplete plan receipt"):
+                desktop._publish_plan(self.seals,raw)
+        self.assertEqual((self.seals/"plan").read_bytes(),raw)
+
+    def test_old_extra_folder_not_silently_removed(self):
+        extra = self.seals/"tmp-interrupted"
+        extra.mkdir()
+        with self.assertRaises(desktop.IncompleteSave):
+            self.store.read(self.name)
+        self.assertTrue(extra.is_dir())
+        self.assertEqual(self.store.names(), [self.name])
+
     def test_index_noise_does_not_mask_valid_sessions(self):
         for index in (self.store.sessions, self.store.receipts):
             (index / "desktop.ini").write_bytes(b"test")
