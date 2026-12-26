@@ -15,7 +15,7 @@ from test_trial import fx, A, B, C, T, ROLES
 
 
 class Paired(TestCase):
-    def prepare(self, groups, roles, shift=0, *, offsets=None):
+    def decisions(self, groups, roles, shift=0, *, offsets=None):
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
@@ -55,6 +55,10 @@ class Paired(TestCase):
             outcomes.append(dict(snapshot=snap["id"],through_ms=d+60000,
                                  prices={s:q for s,_,q in group},
                                  received_ms={s:d+60000 for s,_,_ in group}))
+        return refs, outcomes
+
+    def prepare(self, groups, roles, shift=0, *, offsets=None):
+        refs, outcomes = Paired.decisions(self, groups, roles, shift, offsets=offsets)
         frozen = linked.freeze(refs)
         receipts = []
         for data in outcomes:
