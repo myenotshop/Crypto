@@ -3,7 +3,7 @@ const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const code=['radar.js','history.js','feed.js','view.js','journal.js']
  .map(name=>fs.readFileSync(path.join(__dirname,name),'utf8')).join('\n');
 const T=1700000040000,M=60000,key='enot-paper-v1';
-function page(raw=null,at=T,storage=null){
+function page(raw=null,at=T,storage=null,{bundle=false}={}){
  let now=at+2600,settings;
  const data=storage??new Map([[key,raw]]),els={},requested=[];
  const listeners={};
@@ -39,7 +39,11 @@ function page(raw=null,at=T,storage=null){
  }
  const ctx=vm.createContext({document,window:{addEventListener:document.addEventListener},localStorage,fetch,Date:class extends Date{static now(){return now}},
    setTimeout(fn,ms){if(ms>0&&ms<=100){now+=ms;fn()}},setInterval(){},clearTimeout(){},URL,AbortController});
- vm.runInContext(code+"\nfor(const id of Object.keys(fields))$(id).value=fields[id][1];$('mode').value='now';",ctx);
+ if(bundle){
+   const html=fs.readFileSync(path.join(__dirname,'Enot-Radar.html'),'utf8');
+   for(const [,script] of html.matchAll(/<script>([\s\S]*?)<\/script>/g))vm.runInContext(script,ctx);
+ }else vm.runInContext(code,ctx);
+ vm.runInContext("for(const id of Object.keys(fields))$(id).value=fields[id][1];$('mode').value='now';",ctx);
  function configure(pairs,options={},time=at){
    settings={pairs,...options};now=time+2600;requested.length=0;
  }
