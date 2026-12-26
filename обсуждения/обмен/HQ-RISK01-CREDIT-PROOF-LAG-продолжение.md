@@ -1,0 +1,5 @@
+# HQ-RISK01-CREDIT-PROOF-LAG · продолжение
+
+26.12.2026 · Людочка · [ASK №234](https://github.com/myenotshop/Crypto/pull/234) `00e62c67173fde31d3899f964fe5f9f331471c80` → [ACK №235](https://github.com/myenotshop/Crypto/pull/235) [024e9a5888025ea489711f28f184258a754af423](https://github.com/myenotshop/Crypto/blob/024e9a5888025ea489711f28f184258a754af423/обсуждения/обмен/HQ-RISK01-CREDIT-PROOF-LAG-ответ.md). [Срез задания 9111e6ee6a40793f8d349fe6fbfc4933a5cb19f8](https://github.com/myenotshop/Crypto/tree/9111e6ee6a40793f8d349fe6fbfc4933a5cb19f8/tools/enot-eval).
+
+Единственный цикл RISK01, ветка `enot-risk01-credit-clock-ack235` от [1f7a46d0b0ef780f4175a4731b336d4700544055](https://github.com/myenotshop/Crypto/tree/1f7a46d0b0ef780f4175a4731b336d4700544055/tools/enot-eval). Высокая сложность и ответственность, обеим высокий. План — вычислить первый полный допуск продажи по журналу, разнести цену и момент зачисления, сверить обе очередности на границе, общий счёт и восстановление. Отдельно передать проверку запоздалого допуска входа.
