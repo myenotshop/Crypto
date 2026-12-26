@@ -1,7 +1,6 @@
 """Synthetic volume admission before candidate construction, one record per symbol.
 
-Inputs are individual volume observations. Upstream completeness cannot be
-inferred from a scalar. This does not construct bars from a trade stream.
+Rule checks scalar observations only. Minute requires trades and final counts.
 """
 from pathlib import Path
 
@@ -12,6 +11,8 @@ from costs import require
 
 def select(rule, snapshot, at_ms, symbols, observations):
     """Retain the entire input and identify the chosen row, never impute zero."""
+    if type(rule) is ev.m1.Minute:
+        return ev.m1.select(rule, snapshot, at_ms, symbols, observations, ev.LABEL)
     ev.definition(rule)
     require(trial.j.word(snapshot) and trial.j.stamp(at_ms), "Bad scan identity")
     symbols = tuple(symbols)
