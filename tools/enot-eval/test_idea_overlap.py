@@ -8,12 +8,13 @@ import radar_rehearsal as radar
 import test_paired_order as paired
 import trial
 import tick_horizon
-from test_audit_schedule import setup_plan
+from test_trial import D
 
 
 class Overlap(TestCase):
     def prepare(self, price=40, step=60000, role="local", wait=None):
-        plan = setup_plan([("S",),("S",)], [0,step])
+        plan = audit.Schedule("overlap",tuple(
+            radar.Window(f"{i}:snap",d,("S",),d-1000) for i,d in enumerate((D,D+step))))
         pin = radar.pin(plan)
         roles = {role:{(0,"S"):"now",(1,"S"):"now"}}
         start = trial.start
