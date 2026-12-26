@@ -157,6 +157,48 @@ class Rehearsal(TestCase):
             radar.release_next(PLAN,expected,scans,receipt,[],loader)
         loader.assert_not_called()
 
+    def test_counts_do_not_multiply_by_paths(self):
+        report = play(self.root)
+        c = report["counts"]
+        self.assertEqual(c["pairs"],dict(planned=16,missing=0,late=0,rejected=7,candidates=9))
+        self.assertEqual([c["roles"][k]["requested"] for k in ROLES],[3,2,0])
+        self.assertEqual([c["roles"][k]["valid"] for k in ROLES],[9,9,9])
+        for mode in ("shared","separate"):
+            seen = set()
+            for w in report[mode]:
+                x,y,z = w["accounts"]
+                seen.add((x["requested"],x["capital_skips"],x["trades"],x["ideas"]))
+                self.assertEqual(y["capital_skips"]+y["trades"],2)
+                self.assertEqual((z["requested"],z["capital_skips"],z["trades"],z["ideas"]),(0,0,0,0))
+            self.assertEqual(seen,{(3,2,1,1),(3,1,2,2)})
+
+    def test_lost_opportunities_are_not_rejections(self):
+        pin, scans = prepare(self.root)
+        del scans["two:snap"]
+        scans["empty:snap"] = make_scan(self.root,"empty",T+30000,empty=True,delay=501)
+        one = scans["one:snap"]
+        scans["one:snap"] = radar.Scan(one.path,one.head)
+        c = radar.coverage_counts(PLAN,pin,scans)
+        self.assertEqual(c["pairs"],dict(planned=16,missing=4,late=4,rejected=2,candidates=6))
+        self.assertEqual(c["slots"],dict(planned=4,missing=1,late=1,empty=0,
+                         missing_decisions=1,no_signal=1,decided=0))
+        for role in ROLES:
+            self.assertEqual(c["roles"][role],dict(valid=3,passed=3,waiting=0,
+                                                   requested=0,unresolved=3))
+
+    def test_lost_role_does_not_erase_other_responses(self):
+        pin, scans = prepare(self.root)
+        folder, _ = scans["one:snap"].ref
+        trial._path(folder,"B").unlink()
+        (folder/"B.receipt").unlink()
+        c = radar.coverage_counts(PLAN,pin,scans)
+        self.assertEqual([c["roles"][k]["valid"] for k in ROLES],[9,9,6])
+        self.assertEqual(c["roles"]["B"]["unresolved"],3)
+        self.assertEqual(c["slots"]["missing_decisions"],1)
+        with self.assertRaisesRegex(ValueError,"missing_decisions"):
+            radar.freeze(PLAN,pin,scans,IDEAS)
+        self.assertFalse(list(self.root.rglob("cohort.json")))
+
     def test_wholly_empty_still_needs_exact_roster(self):
         plan = audit.Schedule("only-empty",(PLAN.slots[1],))
         expected = radar.pin(plan)
