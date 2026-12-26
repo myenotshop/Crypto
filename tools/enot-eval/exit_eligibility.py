@@ -60,6 +60,11 @@ def replay(schedule,key,scans,receipt,outcomes,denied,blocked):
     roles = ("local","A","B")
     accounts = [linked._account(role,sessions,denied=denied,blocked_exits=blocked)
                 for role in roles]
+    if any(a["partial"] for a in accounts):
+        # Keep verified per-role prefixes in case_pairs. They do not
+        # establish a common execution path or a joint ranking.
+        return dict(status="incomplete", roles=roles, coverage=rows,
+                    counts=radar._counts(rows), shared=None, separate=None)
     runs = tuple(paired_order._runs(a) for a in accounts)
     if not any(r.get("open_keys") for paths in runs for r in paths):
         # All refused exits belonged to entries skipped for lack of funds.
