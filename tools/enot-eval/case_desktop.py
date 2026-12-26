@@ -1,8 +1,8 @@
 """Енот v0.1 «Разведчик». One local writer, one fixed synthetic example.
 
 Keep receipts and disclosures separate from sessions. A disclosure claim
-survives loss of both outcome copies. A legacy-plan guard is visible even
-to old readers that ignore disclosures. Whole-profile rollback is out of scope.
+survives loss of both outcome copies. A start receipt survives a files-only
+transfer and blocks old readers. Whole-profile rollback is out of scope.
 """
 from datetime import datetime
 from pathlib import Path
@@ -40,11 +40,13 @@ def _directory(path):
 
 
 LEGACY_GUARD = "legacy-started"
+START = "started"
 
 
-def confirmation(raw, guarded):
-    # Distinguish an older, legitimately unguarded upgrade from a lost guard.
-    return b"legacy-started\n" + raw if guarded else raw
+def confirmation(raw, marker):
+    # Unprefixed seals predate start receipts. A missing receipt must
+    # never turn a prefixed seal into a valid older one.
+    return (marker + "\n").encode("ascii") + raw if marker else raw
 
 
 class PlanChanged(ValueError):
@@ -163,13 +165,15 @@ class Episodes:
             _directory(p)
         stages = {p.name for p in folder.iterdir()}
         receipts = {p.name for p in anchors.iterdir()}
-        guarded = LEGACY_GUARD in receipts
-        if stages != receipts - {LEGACY_GUARD} or stages not in ({"plan"}, {"plan","outcome"}):
+        markers = receipts & {LEGACY_GUARD, START}
+        require(len(markers) <= 1, "Conflicting disclosure receipts")
+        marker = next(iter(markers), None)
+        if stages != receipts - markers or stages not in ({"plan"}, {"plan","outcome"}):
             raise IncompleteSave("Incomplete save")
         claim = self._claim(name)
-        require((claim is None and not guarded) or "outcome" in stages, "Lost disclosure")
-        if guarded:
-            require(claim is not None, "Missing disclosure claim")
+        if marker or claim is not None:
+            if "outcome" not in stages:
+                raise IncompleteSave("Unfinished disclosure")
         checked = []
         original = None
         legacy_plan = False
@@ -191,21 +195,22 @@ class Episodes:
                 require(result is None, "Premature disclosure")
                 original = pin
                 legacy_plan = legacy
-                if guarded:
-                    guard = anchors / LEGACY_GUARD
-                    require(legacy and not guard.is_symlink() and guard.is_file() and
-                            guard.read_bytes() == as_bytes([name, pin]), "Wrong legacy guard")
+                if marker:
+                    guard = anchors / marker
+                    require(marker == (LEGACY_GUARD if legacy else START)
+                            and not guard.is_symlink() and guard.is_file()
+                            and guard.read_bytes() == as_bytes([name, pin]), "Wrong start receipt")
             else:
                 require(pin == original and result, "Mismatched outcome")
                 if legacy:
-                    require(legacy_plan and claim is None, "Mixed receipt versions")
+                    require(legacy_plan and claim is None and not marker, "Mixed receipt versions")
                 else:
                     require(claim is not None and
                             {p.name for p in claim.iterdir()} == {"complete"},
                             "Unfinished disclosure")
                     seal = claim / "complete"
                     require(not seal.is_symlink() and seal.is_file() and
-                            seal.read_bytes() == confirmation(raw, guarded), "Disclosure mismatch")
+                            seal.read_bytes() == confirmation(raw, marker), "Disclosure mismatch")
             checked.append((stage, result))
         # A foreign plan may also have a damaged outcome. Check both inventories
         # and the disclosure seal before diagnosing a registration mismatch.
@@ -225,12 +230,12 @@ class Episodes:
         if expected_pin is not None and pin != expected_pin:
             raise PlanChanged("Reopen the restored plan")
         require(result is None, "Already revealed")
-        # Older readers only inspect sessions and receipts. Make their exact
-        # stage check fail before claiming an old three-field plan. Keep the
-        # guard even after success, independent of both outcome copies.
-        guarded = len(json.loads((anchors / "plan").read_bytes())) == 3
-        if guarded:
-            persist(anchors / LEGACY_GUARD, as_bytes([name, pin]))
+        # Publish the first irreversible step as a regular file. Empty
+        # directories can disappear in transit. Keep the old three-field
+        # format's marker and block readers unaware of the new one.
+        legacy = len(json.loads((anchors / "plan").read_bytes())) == 3
+        marker = LEGACY_GUARD if legacy else START
+        _publish_receipt(anchors / marker, as_bytes([name, pin]))
         self.disclosures.mkdir(exist_ok=True)
         _directory(self.disclosures)
         claim = self.disclosures / name
@@ -243,7 +248,7 @@ class Episodes:
         result = case.reveal(journal, pin, "demo")
         self._commit(stage, anchors, pin, result)
         raw = (anchors / "outcome").read_bytes()
-        _publish_receipt(claim / "complete", confirmation(raw, guarded))
+        _publish_receipt(claim / "complete", confirmation(raw, marker))
         return result
 
 
