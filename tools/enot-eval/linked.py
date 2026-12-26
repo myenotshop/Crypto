@@ -6,6 +6,7 @@ Separate accounts for separate actors. No inferred stop/target path.
 """
 from pathlib import Path
 import capital
+import partial_results
 import trial
 from costs import require
 from memory import as_bytes
@@ -51,7 +52,7 @@ def freeze(refs):
 def _receipt(folder, pin, plan):
     return dict(pin=pin, answers={k:trial.digest((folder/(k+".json")).read_bytes())
                                  for k in plan["versions"]},
-                code=[trial.digest(Path(m.__file__).read_bytes()) for m in (capital,trial)]
+                code=[trial.digest(Path(m.__file__).read_bytes()) for m in (capital,trial,partial_results)]
                      + [trial.digest(Path(__file__).read_bytes())])
 
 
@@ -102,15 +103,14 @@ def evaluate(refs, frozen, receipts):
 
 
 def _account(role,sessions):
-    decisions, batches, sales = [], [], []
-    complete = True
+    decisions, known, gaps = [], set(), []
     intents = {"idea": "now", "wait": "wait", "unspecified": None}
     counts = dict.fromkeys(("now", "excluded", "wait", "pass", "unspecified", "unknown"), 0)
     for plan, result, log in sessions:
         snap = plan["source"][1]
         d = plan["input"]["decision_ms"]
         rows = {r["id"]:r for r in log if r["kind"] == "card"}
-        proposals = []
+        projected = {c["symbol"]: c for c in plan["input"]["candidates"]}
         for card in result["cards"]:
             if card["actor"] != role:
                 continue
@@ -125,40 +125,38 @@ def _account(role,sessions):
             record = dict(key=key, card=card["id"], status=status, entry=card.get("entry"),
                           reason=card["reason"])
             decisions.append(record)
-            if status != "idea":
+            if status not in ("idea", "unspecified"):
                 counts[status if status in ("wait", "pass", "unspecified") else "unknown"] += 1
                 if status not in ("pass", "wait"):
-                    complete = False
+                    x = projected[s]
+                    price = (x["inputs"]["price"] or {}).get("value")
+                    possible = (not x["gap"] and type(price) is int and price > 0
+                                and x["confirmation"] is not None
+                                and x["confirmation"]["value"] == price)
+                    gaps.append((key, d, possible))
                 continue
             view = trial.card_view(rows[card["id"]],log)
             quote = view["confirmation"]
             candidate = next(c for c in snap["candidates"] if c["symbol"]==s)
             price = candidate["inputs"]["price"]["value"]
-            if not (view["usable_then"] and view["usable_now"] and quote["state"]=="ok"
-                    and card["side"]=="long" and type(price) is int
-                    and price == quote["value"] == card["trigger"]["level"]):
+            eligible = (view["usable_then"] and view["usable_now"] and quote["state"]=="ok"
+                        and card["side"]=="long" and type(price) is int
+                        and price == quote["value"] == card["trigger"]["level"])
+            if status == "unspecified":
+                counts["unspecified"] += 1
+                gaps.append((key, d, eligible))
+            elif not eligible:
                 counts["excluded"] += 1
                 record["excluded"] = "outside_fixture_execution_rule"
-                complete = False
-                continue
-            # Permission to compete for cash does not guarantee a fill.
-            counts["now"] += 1
-            proposals.append(candidate)
-            future = result["future"]
-            value = future["prices"][s]
-            if value is not None:
-                sales.append(capital.Exit(key,future["through_ms"],value,FEE))
-        if proposals:
-            limits = plan["input"]["limits"]
-            batches.append(capital.Batch(dict(snap,candidates=proposals),d,
-                                         limits["price"],limits["oi"],FEE))
-    ledger = capital.compare(INITIAL,batches,sales) if batches else None
-    status = ledger["status"] if ledger else "no_entry"
-    if not complete:
-        status = "incomplete"
+                gaps.append((key, d, False))
+            else:
+                counts["now"] += 1
+                known.add(key)
     expected_keys = {(plan["source"][1]["id"], c["symbol"])
                      for plan, _, _ in sessions for c in plan["input"]["candidates"]}
     require(sum(counts.values()) == len(decisions) == len(expected_keys)
             and {record["key"] for record in decisions} == expected_keys,
             "Decision coverage mismatch")
-    return dict(decisions=decisions, diagnostic=ledger, status=status, counts=counts)
+    ledger, partial = partial_results.calculate(sessions, known, gaps, INITIAL, FEE)
+    status = "incomplete" if partial else ledger["status"] if ledger else "no_entry"
+    return dict(decisions=decisions, diagnostic=ledger, status=status, counts=counts, partial=partial)
