@@ -42,7 +42,7 @@ class Audit(TestCase):
             trial.run(folder,pin,role,fn)
         self.assertEqual(fn.call_count, 0 if blocked else 3)
         result = trial.release(folder,pin,future)
-        self.assertEqual(trial.release(folder,pin,None,expected_head=result["head"]),result)
+        self.assertEqual(trial.release(folder,pin,None,expected_receipt=result["receipt"]),result)
         log = trial.j.load(folder/"brain.jsonl",result["head"])
         cards = [r for r in log if r["kind"]=="card" and r["symbol"]==A]
         self.assertEqual(len(cards),3)
