@@ -202,3 +202,60 @@ class Desktop(TestCase):
         cards = desktop.content(*self.store.read(self.name)[2:])[0]
         for card,price in zip(cards[:2],(60,70),strict=True):
             self.assertEqual(card[3][1:4],[f"Вход {price}",f"Отмена {price-20}",f"Цель {price+20}"])
+
+
+class Navigation(TestCase):
+    def test_page_arrows_and_edges_do_not_consume_picker_events(self):
+        root, canvas, picker = Mock(), Mock(), Mock()
+        root.tk.call.return_value = "x11"
+        desktop.bind_navigation(root,canvas,picker)
+        keys = {call.args[0]:call.args[1] for call in root.bind.call_args_list}
+        self.assertEqual(set(keys),{"<Home>","<End>","<Up>","<Down>","<Prior>","<Next>",
+                                    "<MouseWheel>","<Button-4>","<Button-5>"})
+        for handler in keys.values():
+            self.assertIsNone(handler(Mock(widget=picker,delta=-120)))
+        self.assertFalse(canvas.mock_calls)
+        event = Mock(widget=Mock(), delta=-120)
+        for key,n,step in (("Next",1,"pages"),("Prior",-1,"pages"),("Down",1,"units"),
+                           ("Up",-1,"units"),("Button-4",-1,"units"),("Button-5",1,"units"),
+                           ("MouseWheel",1,"units")):
+            self.assertEqual(keys["<"+key+">"](event),"break")
+            canvas.yview_scroll.assert_called_once_with(n,step)
+            canvas.reset_mock()
+        for key,x in (("Home",0),("End",1)):
+            self.assertEqual(keys["<"+key+">"](event),"break")
+            canvas.yview_moveto.assert_called_once_with(x)
+            canvas.reset_mock()
+
+    def test_windows_no_x11_button_binding(self):
+        root = Mock()
+        root.tk.call.return_value = "win32"
+        desktop.bind_navigation(root,Mock(),Mock())
+        self.assertFalse(any("Button-" in call.args[0] for call in root.bind.call_args_list))
+
+    def test_glyph_box_fits_at_both_edges(self):
+        for width in (180,204,205,320):
+            for line in range(12,39):
+                for text in (14,24,32,40):
+                    xs,center,h = desktop.chart_geometry(width,line,text,4)
+                    self.assertGreaterEqual(xs[0]-text/2,4)
+                    self.assertLessEqual(xs[-1]+text/2,width-4)
+                    self.assertGreaterEqual(center-line/2,35)
+                    self.assertLessEqual(center+line/2,h-3)
+                    self.assertGreater(min(b-a for a,b in zip(xs,xs[1:])),text)
+
+    def test_keyboard_hooks_installed_during_initial_layout(self):
+        import tkinter as tk
+        from tkinter import ttk
+        from unittest.mock import MagicMock
+        with TemporaryDirectory() as folder, patch.multiple(tk,**{
+                k:MagicMock() for k in ("Canvas","Button","Label","Frame")}), patch.multiple(
+                ttk,Combobox=MagicMock(),Scrollbar=MagicMock()):
+            root = MagicMock()
+            w = desktop.Window(root, desktop.Episodes(Path(folder)/"empty"))
+            keys = {call.args[0]:call.args[1] for call in root.bind.call_args_list}
+            self.assertEqual(keys["<End>"](Mock(widget=w.new_button)), "break")
+            w.canvas.yview_moveto.assert_called_once_with(1)
+            events = {c.args[0] for c in w.picker.bind.call_args_list}
+            self.assertTrue({"<FocusIn>","<FocusOut>","<<ComboboxSelected>>"} <= events)
+            self.assertIn("<Return>", {c.args[0] for c in w.open_button.bind.call_args_list})
