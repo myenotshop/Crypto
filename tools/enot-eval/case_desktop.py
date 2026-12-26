@@ -1,7 +1,8 @@
 """Енот v0.1 «Разведчик». One local writer, one fixed synthetic example.
 
 Keep receipts and disclosures separate from sessions. A disclosure claim
-survives loss of both outcome copies. Whole-profile rollback is out of scope.
+survives loss of both outcome copies. A legacy-plan guard is visible even
+to old readers that ignore disclosures. Whole-profile rollback is out of scope.
 """
 from datetime import datetime
 from pathlib import Path
@@ -34,6 +35,14 @@ EPISODE = re.compile(r"[0-9]{8}-[0-9]{6}-[a-f0-9]{10}")
 def _directory(path):
     require(not path.is_symlink() and not getattr(path, "is_junction", lambda: False)()
             and path.is_dir(), "Bad storage")
+
+
+LEGACY_GUARD = "legacy-started"
+
+
+def confirmation(raw, guarded):
+    # Distinguish an older, legitimately unguarded upgrade from a lost guard.
+    return b"legacy-started\n" + raw if guarded else raw
 
 
 class PlanChanged(ValueError):
@@ -103,10 +112,14 @@ class Episodes:
         for p in (self.home, self.sessions, self.receipts, folder, anchors):
             _directory(p)
         stages = {p.name for p in folder.iterdir()}
-        require(stages == {p.name for p in anchors.iterdir()} and
+        receipts = {p.name for p in anchors.iterdir()}
+        guarded = LEGACY_GUARD in receipts
+        require(stages == receipts - {LEGACY_GUARD} and
                 stages in ({"plan"}, {"plan","outcome"}), "Incomplete save")
         claim = self._claim(name)
-        require(claim is None or "outcome" in stages, "Lost disclosure")
+        require((claim is None and not guarded) or "outcome" in stages, "Lost disclosure")
+        if guarded:
+            require(claim is not None, "Missing disclosure claim")
         original = None
         legacy_plan = False
         for step in ("plan","outcome"):
@@ -127,6 +140,10 @@ class Episodes:
                 require(result is None, "Premature disclosure")
                 original = pin
                 legacy_plan = legacy
+                if guarded:
+                    guard = anchors / LEGACY_GUARD
+                    require(legacy and not guard.is_symlink() and guard.is_file() and
+                            guard.read_bytes() == as_bytes([name, pin]), "Wrong legacy guard")
             else:
                 require(pin == original and result, "Mismatched outcome")
                 if legacy:
@@ -137,7 +154,7 @@ class Episodes:
                             "Unfinished disclosure")
                     seal = claim / "complete"
                     require(not seal.is_symlink() and seal.is_file() and
-                            seal.read_bytes() == raw, "Disclosure mismatch")
+                            seal.read_bytes() == confirmation(raw, guarded), "Disclosure mismatch")
             case.export(stage / "journal", pin, result, check=stage / "screen")
         before, report = case.view(stage / "journal", original, result)
         return original, result, before, report
@@ -149,6 +166,12 @@ class Episodes:
         if expected_pin is not None and pin != expected_pin:
             raise PlanChanged("Reopen the restored plan")
         require(result is None, "Already revealed")
+        # Older readers only inspect sessions and receipts. Make their exact
+        # stage check fail before claiming an old three-field plan. Keep the
+        # guard even after success, independent of both outcome copies.
+        guarded = len(json.loads((anchors / "plan").read_bytes())) == 3
+        if guarded:
+            persist(anchors / LEGACY_GUARD, as_bytes([name, pin]))
         self.disclosures.mkdir(exist_ok=True)
         _directory(self.disclosures)
         claim = self.disclosures / name
@@ -160,7 +183,8 @@ class Episodes:
         shutil.copytree(folder / "plan" / "journal", journal)
         result = case.reveal(journal, pin, "demo")
         self._commit(stage, anchors, pin, result)
-        persist(claim / "complete", (anchors / "outcome").read_bytes())
+        raw = (anchors / "outcome").read_bytes()
+        persist(claim / "complete", confirmation(raw, guarded))
         return result
 
 
