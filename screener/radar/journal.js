@@ -639,6 +639,77 @@ const paperUI=(()=>{
    unreadable=true;
    warn='Не удалось прочесть журнал. Старые данные не перезаписываются. Новые записи хранятся только в этой вкладке до её закрытия или перезагрузки.';
  }
+ // The main ledger has priority. Reserve one character *after* the first
+ // successful save. 0 = idle, 1 = failed write, 2 = older uncertainty.
+ // Only the live session that set 1 may clear it on a successful retry.
+ const flagKey='enot-paper-write-v1';
+ let flag=null,uncertain=false,flagError=false,retry=false,conflict=false;
+ let savedThrough=state.last;
+ const knownFlag=x=>x===null||['0','1','2'].includes(x);
+ function beforeClose(e){
+   e.preventDefault();
+   e.returnValue=true;
+ }
+ if(!unreadable)try{
+   flag=localStorage.getItem(flagKey);
+   uncertain=flag==='1'||flag==='2';
+   flagError=!knownFlag(flag);
+ }catch{flagError=true}
+ function mark(value){
+   try{
+     const observed=localStorage.getItem(flagKey);
+     if(!knownFlag(flag))return false;
+     if(observed!==flag){
+       // Two open sessions failed against the same saved prefix. Neither
+       // retry can establish that the other session's tail was recovered.
+       if(observed!=='1'&&observed!=='2')return false;
+       uncertain=true;
+       value='2';
+     }
+     if(observed!==value)localStorage.setItem(flagKey,value);
+     flag=value;
+     return localStorage.getItem(flagKey)===flag;
+   }catch{return false}
+ }
+ function saveLedger(){
+   if(unreadable||conflict)return false;
+   try{
+     const next=JSON.stringify(state);
+     if(localStorage.getItem(key)!==raw){
+       globalThis.addEventListener?.('beforeunload',beforeClose);
+       conflict=true;retry=false;
+       warn='Другая вкладка изменила журнал. Скачай JSON для сохранения этой сессии.';
+       return false;
+     }
+     localStorage.setItem(key,next);
+     raw=next;
+     savedThrough=state.last;
+   }catch(e){
+     globalThis.addEventListener?.('beforeunload',beforeClose);
+     retry=true;
+     flagError=!mark(uncertain?'2':'1');
+     warn=(e?.name==='QuotaExceededError'?'Не хватает места. ':'Не удалось записать журнал. ')+
+       'Новые данные только в памяти вкладки. Скачай JSON до перезагрузки или закрытия.';
+     return false;
+   }
+   globalThis.removeEventListener?.('beforeunload',beforeClose);
+   retry=false;warn='';
+   flagError=!mark(uncertain?'2':'0');
+   return true;
+ }
+ function storageStatus(){
+   $('paperRetry').hidden=!retry;
+   const through=savedThrough?'Последний сохранённый срез · '+stamp(savedThrough)+' Киев':'Нет сохранённого среза';
+   set('paperStorage',unreadable?'':conflict?'Текущая сессия расходится с сохранённым журналом.':through+' · '+(raw?.length??0)+' симв. в основном журнале'+
+     (state.last>savedThrough?' · в этой вкладке до '+stamp(state.last):''));
+   return [warn,uncertain?'Журнал может быть неполным. Ранее не все срезы удалось подтвердить. Сравни с прежней выгрузкой JSON.':'',
+     flagError?'Отметка сохранения недоступна. После перезагрузки предупреждение может исчезнуть.':''].filter(Boolean).join(' ');
+ }
+ $('paperRetry').onclick=()=>{
+   if(!retry)return;
+   saveLedger();
+   render();
+ };
  const choices=paperChoices(state,!unreadable);
  const alternatives=paperAlternatives(state,choices,!unreadable);
  const quotes=paperQuotes(state,!unreadable);
@@ -745,16 +816,17 @@ const paperUI=(()=>{
    $('paperOriginal').hidden=!unreadable||raw===null;
    $('paperFile').disabled=unreadable&&!state.log.length;
    $('paperFile').textContent=unreadable?'Скачать только новую сессию JSON':'Скачать журнал JSON';
+   const notice=storageStatus();
    if(unreadable&&!state.log.length){
      set('paperWarn',warn);set('paperTotals','Итоги журнала недоступны');
      set('paperStatus',raw===null?'Нет доступа к хранилищу.':'Исходная строка доступна отдельно для проверки.');
      $('paperRows').innerHTML='';
      return;
    }
-   set('paperTotals',(unreadable?'Только новая сессия · ':'')+'Закрыто '+closedCount+' · пропусков '+skipped+' · пробелов '+gaps+
+   set('paperTotals',(unreadable?'Только новая сессия · ':uncertain?'Возможны пропуски записей · ':retry||conflict?'Только в этой вкладке · ':'')+'Закрыто '+closedCount+' · пропусков '+skipped+' · пробелов '+gaps+
      (averages.length?' · '+averages.join(' · '):''));
    const disputed=attempts.filter(({row,end})=>entryQuality(row,end)==='changed').length;
-   set('paperWarn',[warn,conflicts.length?'Расхождений цены выхода — '+conflicts.length+
+   set('paperWarn',[notice,conflicts.length?'Расхождений цены выхода — '+conflicts.length+
      '. В сводке сохранены первые результаты. Пересчёт показан отдельно.':'',disputed?'Расхождений цены входа — '+disputed+'. Итоги рассчитаны по первой записи и показаны отдельно.':''].filter(Boolean).join(' '));
    const x=state.log.at(-1);
    const issues=x?.seriesConflicts||x?.quoteConflicts?
@@ -799,10 +871,16 @@ const paperUI=(()=>{
    if(unreadable&&raw!==null)download(raw,'enot-paper-original-','.txt','text/plain;charset=utf-8');
  };
  $('paperFile').onclick=()=>{
-   if(!unreadable||state.log.length)download(JSON.stringify(state),unreadable?'enot-paper-session-':'enot-paper-','.json','application/json');
+   if(!unreadable||state.log.length)download(JSON.stringify(state),unreadable?'enot-paper-session-':uncertain?'enot-paper-incomplete-':'enot-paper-','.json','application/json');
  };
  render();
- return {chart,chartLabel,record(snap){
+ return {chart,chartLabel,checkHistory(events){
+   // A trace is diagnostic evidence only. Never manufacture a missing trade.
+   if(!unreadable&&events.some(e=>e.outcome==='accepted'&&e.T>savedThrough)){
+     uncertain=true;
+     render();
+   }
+ },record(snap){
    let choice,rows;
    const next=Paper.step(state,snap,false,item=>{choice=item},data=>{rows=data});
    if(next===state)return false;
@@ -811,13 +889,10 @@ const paperUI=(()=>{
    if(decision?.T===snap.T&&snap.total!==undefined)decision.coverage=decisionCoverage(snap);
    const previous=state;
    state={...next,costRule:Paper.costRule};
-   if(!warn)try{
-     if(localStorage.getItem(key)!==raw)warn='Другая вкладка изменила журнал. Скачай JSON для сохранения этой сессии.';
-     else{const s=JSON.stringify(state);localStorage.setItem(key,s);raw=s;}
-   }catch{warn='Журнал в памяти вкладки. Скачай JSON до закрытия.'}
-   if(choice)choices.add(decision,choice,!warn);
-   alternatives.observe(snap,rows,choice,!warn);
-   quotes.observe(previous,decision,snap,!warn);
+   const saved=saveLedger();
+   if(choice)choices.add(decision,choice,saved);
+   alternatives.observe(snap,rows,choice,saved);
+   quotes.observe(previous,decision,snap,saved);
    render();
    return true;
  }};
@@ -859,6 +934,7 @@ const runHistory=(()=>{
      db=d;
    }
  }catch{warning='История проходов недоступна. Старые записи не меняются.'}
+ if(!warning)paperUI.checkHistory(db.events);
  function render(){
    const rows=db.events;
    const paused=rows.filter(e=>e.stage==='idle').length;
