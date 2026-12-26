@@ -1,0 +1,5 @@
+# HQ-RISK01-ENTRY-PROOF-LAG · продолжение
+
+26.12.2026 · Людочка · [ASK №236](https://github.com/myenotshop/Crypto/pull/236) `82234e47942f3fafe542269955031a7891866086` → [ACK №237](https://github.com/myenotshop/Crypto/pull/237) [ответ 72835ae74112580d9d17c1ecc6181a2d4a54a6d1](https://github.com/myenotshop/Crypto/blob/72835ae74112580d9d17c1ecc6181a2d4a54a6d1/обсуждения/обмен/HQ-RISK01-ENTRY-PROOF-LAG-ответ.md). [Срез 1f7a46d0b0ef780f4175a4731b336d4700544055](https://github.com/myenotshop/Crypto/tree/1f7a46d0b0ef780f4175a4731b336d4700544055/tools/enot-eval).
+
+Единственный цикл RISK01 и UI01, ветка `enot-risk01-entry-reserve-ack237` от [33a7b2952d809ba01884cc9f1941fbc809b84c8d](https://github.com/myenotshop/Crypto/tree/33a7b2952d809ba01884cc9f1941fbc809b84c8d/tools/enot-eval). Высокая сложность и ответственность, обеим высокий. План — закрепить время доказательства, отделить реконструкцию от резерва на один раунд, сохранить конкурирующие очередности и показать ограничение в эпизоде. Проверить неизменность решений при позднем запрете и сохранение денег.
