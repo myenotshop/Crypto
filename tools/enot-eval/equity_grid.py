@@ -1,9 +1,9 @@
 """Retrospective synthetic account marks. Never a source of spendable cash.
 
 Each account is conditional on its verified ledger (including sale permissions).
-Deadlines apply to price evidence. Missing values are independent nonnegative
-integers, positive for an open pre-horizon trade. Bounds can therefore be
-conservative when external constraints couple two unknown marks.
+Deadlines apply to price evidence. First bound unknown marks as independent
+nonnegative integers, positive before the horizon. Tighten the lower bound
+for proven adjacent pairs. Other dependencies may still make it conservative.
 """
 from dataclasses import dataclass
 from functools import cache
@@ -50,7 +50,81 @@ def _reader(sessions):
         return tape.read(h, min(h + wait, cfg["cut_ms"]), cfg["streams"][key[1]],
                          result["tape_messages"].get(key[1], []))
 
+    @cache
+    def shared(key, left, right, wait):
+        # Called only after read() validated both local prefixes as gaps.
+        plan, result = by_key[key]
+        cfg = plan["tape"]
+        rows = result["tape_messages"].get(key[1], [])
+        cut = cfg["cut_ms"]
+        return _same_trade(rows, left, right, min(left+wait, cut), min(right+wait, cut))
+
+    read.shared = shared
     return read, {k: r["future"]["through_ms"] for k, (_, r) in by_key.items()}
+
+
+def _same_trade(rows, left, right, cut1, cut2):
+    """Sufficient evidence only. Never read a price or repair the earlier node."""
+    if right-left >= tape.AGE:
+        return None
+    anchor = [r for r in rows if r["received_ms"] <= cut1 and
+              r["kind"] == "mark" and r["through_ms"] == left]
+    if not anchor:
+        return None
+    n = anchor[0]["last_seq"]
+    # n was strictly before left. No intervening trade before right, and
+    # the event time of n is bounded below by a preceding mark or trade.
+    ends, starts = [], []
+    for r in rows:
+        got = r["received_ms"]
+        if got > cut2:
+            continue
+        if r["kind"] == "mark":
+            seq, t = r["last_seq"], r["through_ms"]
+            if seq == n and t >= right:
+                ends.append(got)
+        else:
+            seq, t = r["seq"], r["event_ms"]
+            if seq == n+1 and t >= right:
+                ends.append(got)
+        if seq < n and right-tape.AGE <= t < left:
+            starts.append(got)
+    if ends and starts:
+        return dict(seq=n, proof_ms=max(min(r["received_ms"] for r in anchor),
+                                        min(starts), min(ends)))
+    return None
+
+
+def _shared_bounds(nodes, read, wait):
+    """Pairwise constraints on the *same* account. Do not infer a full path."""
+    suffix = [None] * len(nodes)
+    minimum = None
+    for i in range(len(nodes)-1, -1, -1):
+        suffix[i] = minimum
+        value = nodes[i]["equity"]
+        if value is not None:
+            minimum = value if minimum is None else min(value, minimum)
+
+    peak = linked.INITIAL
+    evidence = []
+    for i, (a, b) in enumerate(zip(nodes, nodes[1:])):
+        gaps = a["missing"]
+        if len(gaps) == 1 and gaps[0]["reason"] == "gap" and b["missing"] == gaps:
+            key = gaps[0]["key"]
+            proof = read.shared(key, a["at_ms"], b["at_ms"], wait)
+            if proof is not None:
+                # If values are u+x, v+x, their drop is u-v. The two drops
+                # peak-(u+x) and (v+x)-suffix_min sum to peak+v-u-suffix_min.
+                # Neither can exceed drawdown, even when one is negative.
+                delta = b["known"] - a["known"]
+                lower = max(0, -delta)
+                end = suffix[i+1]
+                if end is not None:
+                    lower = max(lower, (peak+delta-end+1)//2)
+                evidence.append(dict(key=key, left_ms=a["at_ms"], right_ms=b["at_ms"],
+                                     peak_floor=peak, later_min=end, lower=lower, **proof))
+        peak = max(peak, a["floor"])
+    return evidence
 
 
 def _bounds(nodes):
@@ -116,8 +190,16 @@ def _curve(grid, account, read, due):
                           known=known, floor=known+minimum, equity=None if missing else known))
     require(cash == account["cash"] and (held or nodes[-1]["equity"] == cash),
             "Final equity mismatch")
-    return dict(status="gaps" if any(n["missing"] for n in nodes) else "complete",
-                drawdown=_bounds(nodes), nodes=nodes)
+    bounds = _bounds(nodes)
+    result = dict(status="gaps" if any(n["missing"] for n in nodes) else "complete",
+                  drawdown=bounds, nodes=nodes)
+    if result["status"] == "gaps" and grid.step_ms < tape.AGE:
+        pairs = _shared_bounds(nodes, read, grid.wait_ms)
+        if pairs:
+            # Two consecutive gaps always leave upper and exact open.
+            result.update(independent_lower=bounds["lower"], shared_marks=pairs)
+            bounds["lower"] = max(bounds["lower"], max(p["lower"] for p in pairs))
+    return result
 
 
 def annotate(grid, sessions, reports):
