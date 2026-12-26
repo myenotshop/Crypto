@@ -221,6 +221,78 @@ class Desktop(TestCase):
                 desktop._input_notes(journal, before)
             path.write_bytes(old)
 
+    def test_opposite_observations_same_drawdown_and_ledger(self):
+        c = desktop.case
+        records = []
+        for first, third, when, order in (
+                (85, 55, 10000, "сначала выше цели, затем ниже отмены"),
+                (55, 85, 30000, "сначала ниже отмены, затем выше цели")):
+            world = c._world("demo")
+            rows = [r for r in world["messages"][c.A] if r["kind"] == "trade"]
+            for trade, price in zip(rows[1:5], (first, 35, third, 35), strict=True):
+                trade["price"] = price
+            name = self.store.new()
+            with patch.object(c, "_world", return_value=world):
+                self.store.reveal(name)
+            with patch.object(c, "_world") as future:
+                before, report = desktop.Episodes(self.home).read(name)[2:]
+                cards = desktop.content(before, report)[2]
+                future.assert_not_called()
+            details = cards[0][2]
+            i = details.index("Первая цена выше цели · 85")
+            self.assertEqual(details[i+1], f"Событие +{when-1} мс · получено +{when} мс")
+            self.assertIn("Порядок наблюдений · " + order, details)
+            self.assertIn("Просадка 50 · шаг 10 с", details)
+            self.assertIn("Событие +19999 мс · получено +20000 мс", details)
+            self.assertNotIn("Порядок наблюдений", str(cards[1:]))
+            self.assertEqual([x[-1] for x in cards], [6, -7, 0])
+            records.append((report["single_case"]["values"]["local"]["ledger"], cards[1:]))
+        self.assertEqual(records[0], records[1])
+
+    def test_touches_do_not_mask_strict_events_and_entry_tick_is_excluded(self):
+        c = desktop.case
+        tape = c._world("demo")["messages"][c.B]
+        prices = [r for r in tape if r["kind"] == "trade"]
+        def notes():
+            return desktop._observed_prices(c.B, tape, c.D, 50, 90)
+        for t, p in zip(prices, [100, 50, 90, 91, 49, 99, 65], strict=True):
+            t["price"] = p
+        lines = notes()
+        self.assertIn("Цена равна цели · правило равенства не задано", lines)
+        self.assertIn("Первая цена строго ниже отмены · 49", lines)
+        self.assertIn("Первая цена выше цели · 91", lines)
+        self.assertIn("Порядок наблюдений · сначала выше цели, затем ниже отмены", lines)
+        for t in prices[3:]:
+            t["price"] = 60
+        self.assertIn("Среди наблюдений нет цены выше цели", notes())
+        self.assertIn("Среди наблюдений нет цены ниже уровня отмены", notes())
+        self.assertNotIn("Порядок наблюдений", str(notes()))
+        prices[3]["received_ms"] = prices[2]["received_ms"]
+        self.assertIn("недостаточно", str(notes()))
+        self.assertNotIn("нет цены выше", str(notes()))
+
+    def test_target_needs_complete_tape_and_stays_on_entered_account(self):
+        c = desktop.case
+        for delay in (5000, 5001):
+            world = c._world("demo")
+            ticks = [r for r in world["messages"][c.B] if r["kind"] == "trade"]
+            ticks[2]["price"] = 91
+            world["messages"][c.B][-1]["received_ms"] = c.Q+delay
+            name = self.store.new()
+            with patch.object(c, "_world", return_value=world):
+                self.store.reveal(name)
+            before, report = self.store.read(name)[2:]
+            cards = desktop.content(before, report)[2]
+            self.assertNotIn("выше цели · 91", str(cards[0]))
+            self.assertNotIn("цель", str(cards[2]).lower())
+            if delay == 5000:
+                self.assertIn("Первая цена выше цели · 91", cards[1][2])
+                self.assertEqual(cards[1][-1], -7)
+            else:
+                self.assertIn("недостаточно", str(cards[1]))
+                self.assertNotIn("выше цели", str(cards[1]))
+                self.assertIsNone(cards[1][-1])
+
     def test_restart_and_reveal_once(self):
         first = self.store.read(self.name)
         self.assertIsNone(first[1])
