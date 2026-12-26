@@ -173,6 +173,11 @@ def _require_capacity(inputs):
 
 def freeze(refs):
     """Before any release, bind all answers, including missing ones, externally."""
+    return _publish_cohort(*_prepare_freeze(refs))
+
+
+def _prepare_freeze(refs):
+    """Validate the entire group without writing. Single writer only."""
     rows = []
     inputs = list(_inputs(refs))
     for folder, pin, plan in inputs:
@@ -190,6 +195,10 @@ def freeze(refs):
         binding = folder/"cohort.json"
         require(not binding.exists() or (binding.is_file() and binding.read_bytes() == as_bytes(frozen)),
                 "Cannot replace a sealed file")
+    return inputs, frozen
+
+
+def _publish_cohort(inputs, frozen):
     for folder, _, _ in inputs:
         trial.persist(folder/"cohort.json", as_bytes(frozen))
     return frozen
