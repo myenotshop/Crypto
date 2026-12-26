@@ -213,7 +213,7 @@ class Episodes:
         for stage, result in checked:
             case.export(stage / "journal", original, result, check=stage / "screen")
         before, report = case.view(stage / "journal", original, result)
-        if result is not None:
+        if result is not None and report["single_case"] is not None:
             report["position_notes"] = _position_notes(stage / "journal", result, before, report)
         return original, result, before, report
 
@@ -283,11 +283,53 @@ def _observed_prices(symbol, rows, entry_ms, level):
     return lines
 
 
+def _cash_lines(account, checks, rows, contract):
+    """Distinguish seeing a trade, proving a price and booking proceeds."""
+    if account["state"] not in ("closed", "missing_exit"):
+        return []
+    key = account["key"]
+    check, = (c for c in checks if (c["snapshot"], c["uid"]) == tuple(key))
+    proof, permit = check["price_ms"], check["permission_ms"]
+    sales = [r for r in account["ledger"] if r["action"] == "exit"]
+    cut = contract["cut_ms"]
+    trades = [r for r in rows if r["kind"] == "trade" and r["received_ms"] <= cut
+              and r["stream"] == contract["streams"][key[1]]
+              and contract["from_ms"] <= r["event_ms"] < case.Q]
+    lines = []
+    if trades:
+        tick = max(trades, key=lambda t: (t["event_ms"], t["seq"], -t["received_ms"]))
+        lines.append(f"Наблюдение {tick['price']} · событие +{tick['event_ms']-case.D} мс · "
+                     f"получено +{tick['received_ms']-case.D} мс")
+    else:
+        lines.append("В окне выхода нет свежей цены")
+    if permit is not None:
+        lines.append(f"Допуск выхода подтверждён +{permit-case.D} мс")
+    if account["state"] == "missing_exit":
+        require(not sales and proof is None and check["earliest_credit_ms"] is None,
+                "Unexpected credit without price")
+        lines.append(f"До +{cut-case.D} мс включительно цена не подтверждена")
+        return lines
+    sale, = sales
+    require(sale["key"] == key and proof is not None and permit is not None
+            and sale["at_ms"] == check["earliest_credit_ms"] == max(proof, permit),
+            "Inconsistent exit credit")
+    lines.append(f"Цена подтверждена +{proof-case.D} мс")
+    if proof == permit:
+        lines.append("Подтверждения в одну миллисекунду · порядок неизвестен")
+    else:
+        lines.append("Ждали подтверждения " + ("цены" if proof > permit else "допуска"))
+    lines.append(f"Свободно до проводки {sale['before']} · после {sale['after']}")
+    return lines
+
+
 def _position_notes(journal, result, before, report):
     """Read only an acknowledged outcome. Never invoke the future provider."""
     released = (journal / "released").read_bytes()
     require(digest(released) == result, "Changed disclosure")
-    _, receipt = json.loads(released)
+    pin, receipt = json.loads(released)
+    frozen = (journal / "frozen").read_bytes()
+    require(digest(frozen) == pin, "Changed registration")
+    contract = case.trial._plan(journal / "trial", json.loads(frozen)[2])["tape"]
     raw = (journal / "trial" / "outcome.json").read_bytes()
     require(digest(raw) == receipt["outcome_sha256"], "Changed observation path")
     tape = json.loads(raw)["future"]["messages"]
@@ -301,8 +343,9 @@ def _position_notes(journal, result, before, report):
         require(snapshot == case.SID, "Wrong minute")
         idea, = (a for a in before["row"]["answers"] if a["actor"] == role
                  and a["symbol"] == symbol and a["status"] == "idea")
-        notes[role] = _observed_prices(symbol, tape.get(symbol, []), entry["at_ms"],
-                                       idea["cancel"]["level"])
+        rows = tape.get(symbol, [])
+        notes[role] = _cash_lines(account, report["credit_checks"], rows, contract)
+        notes[role].extend(_observed_prices(symbol, rows, entry["at_ms"], idea["cancel"]["level"]))
     return notes
 
 
@@ -319,7 +362,7 @@ def _drawdown_lines(valuation):
     lines.append(f"{case._drawdown(grid)} · шаг {step:g} с")
     reasons = {
         "gap": "пропуск в ленте",
-        "missing_exit": "нет цены выхода",
+        "missing_exit": "цена выхода не подтверждена",
         "exit_withheld": "выход запрещён",
         "receipt_after_deadline": "позднее зачисление",
         "stale": "цена устарела",
@@ -357,13 +400,16 @@ def content(before, report):
         f"За выбор A говорит больший открытый интерес (OI). Против — у B больше оборот. Порог отбора {case.M.rule.reject_below}.",
         f"На каждом счёте {start}. Енот проверяет A первой по OI. С комиссией нужно {first}, останется {start-first}. На B нужно {second}.",
         f"Альтернатива берёт лидера оборота. Третий вариант пропускает оба входа. Комиссия за сторону {fee}.",
-        "Выход через 60 секунд. Исполнение по уровням отмены и цели не моделируется. Нет данных о стакане и проскальзывании.",
+        "Плановый выход через 60 секунд. Зачисление требует подтверждения цены и допуска. Исполнение по уровням отмены и цели не моделируется. Нет данных о стакане и проскальзывании.",
         case._timing(before)]
-    results = case._accounts(report)[0] if report is not None else []
+    results = case._accounts(report)[0] if report is not None and report["single_case"] else []
     if results:
         for role, card in zip(case.ROLES, results, strict=True):
             valuation = report["single_case"]["values"][role]["valuation"]
             details = card[2]
+            if report["single_case"]["values"][role]["state"] == "missing_exit":
+                details[0] = "По журналу · " + details[0]
+                details[details.index("Нет цены выхода")] = "Зачисления нет · состояние позиции неизвестно"
             index = details.index(case._drawdown(valuation["drawdown"]))
             details[index:index+1] = _drawdown_lines(valuation)
             details.extend(report.get("position_notes", {}).get(role, []))
@@ -627,10 +673,20 @@ class Window:
                 wrapped(panel,value)
         for note in notes:
             line(note,10)
+        if result is not None and report["single_case"] is None:
+            reason, known = case._unresolved(report)
+            line("02    " + reason + "    ·    " + result[:12], 14, NAVY, True)
+            if report.get("exit_facts"):
+                for first, last in case._conditional_lines(report):
+                    line(first)
+                    line(last.replace("Нет цены выхода.", "Цена выхода не подтверждена."))
+                line("Для одного инструмента допуск общий.")
+            line(known + " Без общего рейтинга.")
+            return
         if not results:
             line("План сохранён. Нажмите «Раскрыть», чтобы увидеть исход.",12,TEAL,True)
             return
-        line("02    Через минуту   /   после комиссий     ·     " + result[:12],14,NAVY,True)
+        line("02    Итог по журналу   /   после комиссий     ·     " + result[:12],14,NAVY,True)
         for panel,(role,title,detail,net) in zip(grid(),results,strict=True):
             wrapped(panel,role,11,NAVY,True)
             wrapped(panel,title,16,TEAL if net and net>0 else "#a63521" if net else NAVY,True)
