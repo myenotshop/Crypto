@@ -58,13 +58,13 @@ def prepare(root, name, at, missing=False, gap=False, lost=False, shifted=False)
 def demo(root, *, final=40, **kw):
     refs = [prepare(root,"one",T,**kw),prepare(root,"two",T+60000,**kw)]
     frozen = linked.freeze(refs)
-    heads=[]
+    receipts=[]
     for i,(folder,pin) in enumerate(refs):
         def outcome():
             return dict(snapshot=folder.name+":snap",through_ms=T+500+(i+1)*60000,
                         prices={A:100,B:103,C:final})
-        heads.append(trial.release(folder,pin,outcome)["head"])
-    return refs,frozen,heads
+        receipts.append(linked.release_next(refs,frozen,receipts,outcome))
+    return refs,frozen,receipts
 
 
 class Integration(TestCase):
@@ -101,8 +101,8 @@ class Integration(TestCase):
         self.assertEqual(r["local"]["status"],"incomplete")
 
     def test_external_pins(self):
-        refs,pin,heads=self.prepare()
-        for args in [(refs,"bad",heads),(refs,pin,heads[::-1]),(refs[:1],pin,heads[:1])]:
+        refs,pin,receipts=self.prepare()
+        for args in [(refs,"bad",receipts),(refs,pin,receipts[::-1]),(refs[:1],pin,receipts[:1])]:
             with self.assertRaises(ValueError):
                 linked.evaluate(*args)
 
