@@ -182,7 +182,7 @@ class Rehearsal(TestCase):
         c = radar.coverage_counts(PLAN,pin,scans)
         self.assertEqual(c["pairs"],dict(planned=16,missing=4,stale=0,unverified_roster=0,late=4,rejected=2,candidates=6))
         self.assertEqual(c["slots"],dict(planned=4,missing=1,stale=0,unverified_roster=0,late=1,empty=0,
-                         missing_decisions=1,no_signal=1,decided=0))
+                         filter_blocked=0,missing_decisions=1,no_signal=1,decided=0))
         for role in ROLES:
             self.assertEqual(c["roles"][role],dict(valid=3,passed=3,waiting=0,
                                                    requested=0,unresolved=3))
