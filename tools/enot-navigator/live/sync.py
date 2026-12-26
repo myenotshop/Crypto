@@ -9,7 +9,7 @@ import threading
 import time
 from urllib.parse import quote
 
-from live.model import REPO, SHA, FILES, pairs, main_view, resolve, outcome_path
+from live.model import REPO, SHA, FILES, pairs, main_view, resolve, outcome_path, MODES, STUDY, EXCHANGE, recommendations, enrich_event, SYLLABUS, lesson_topics
 from live.git_source import GitSource
 from live.git_signals import git_signals, enrich
 
@@ -95,6 +95,7 @@ class Monitor:
                 self.data=old
         self.source=None
         self.core=None
+        self.tips={}
         self.reviews={}
         self.last=0
         self.error="starting"
@@ -108,34 +109,59 @@ class Monitor:
         if not self.core or self.core["sha"]!=sha:
             self.core=main_view(source.read(sha,FILES),sha)
             self.reviews={}
-        view=dict(self.core,exchanges=[],signals=[],review_error=False)
-        if isinstance(source,GhSource):
-            view["mode"]="gh" if source.pr_ok else "no-pr"
-            records=pairs(prs)
-        else:
-            view["mode"]="git"
-            try: view["signals"]=enrich(source,git_signals(source))
+        view=dict(self.core,exchanges=[],study=[],signals=[],studySignals=[],review_error=False,modes={})
+        gh=isinstance(source,GhSource)
+        view["mode"]=("gh" if source.pr_ok else "no-pr") if gh else "git"
+        if not gh:
+            try:
+                signals=enrich(source,git_signals(source))
+                for x in signals: view["studySignals" if x.get("study") else "signals"].append(x)
             except (RuntimeError,OSError,ValueError): pass
-            records=[]
-        # Pin each conclusion to this exact main revision, even when the PR is open.
-        ids=[r["id"] for r in records] or [v["id"] for v in self.core["log"] if v["id"]][:1]
-        if not records:
-            ids=list(dict.fromkeys([s["id"] for s in view["signals"] if s["kind"]=="ACK"]+ids))[:3]
-        paths=[outcome_path(i) for i in ids if outcome_path(i) not in self.reviews]
-        try:
-            if paths:
-                docs=source.read(sha,paths)
-                self.reviews.update({p:docs.get(p,"") for p in paths})
-            view["exchanges"]=resolve(records,self.reviews,sha)
-            if not records and ids:
-                fallback=resolve([dict(id=ids[0],ASK={"num":0})],self.reviews,sha)[0]
-                if fallback["status"] in ("closed","blocked"):
-                    view["recent"]=fallback
-        except RuntimeError:
-            view["review_error"]=True
-            view["exchanges"]=[dict(i,status="unknown",url="",result="") for i in records]
+        if MODES not in self.reviews:
+            try:self.reviews[MODES]=source.read(sha,[MODES]).get(MODES,"")
+            except RuntimeError:pass
+        view["modes"]=recommendations(self.reviews.get(MODES,""))
+        tips={}
+        for study,key,hints in ((False,"exchanges","signals"),(True,"study","studySignals")):
+            records=pairs(prs,study) if gh else []
+            ids=[r["id"] for r in records]
+            if not records and not study:
+                ids=list(dict.fromkeys([s["id"] for s in view[hints] if s["kind"]=="ACK"]+
+                             [v["id"] for v in self.core["log"] if v["id"]][:1]))[:3]
+            paths=[outcome_path(i,study) for i in ids if outcome_path(i,study) not in self.reviews]
+            try:
+                if paths:
+                    docs=source.read(sha,paths)
+                    self.reviews.update({p:docs.get(p,"") for p in paths})
+                view[key]=resolve(records,self.reviews,sha,study)
+                if not records and ids:
+                    fallback=resolve([dict(id=ids[0],ASK={"num":0})],self.reviews,sha)[0]
+                    if fallback["status"] in ("closed","blocked"):view["recent"]=fallback
+            except RuntimeError:
+                view["review_error"]=True
+                view[key]=[dict(i,status="unknown",url="",result="") for i in records]
+            # Read only current files, pinned to the published commit. No free-form URLs.
+            for item in view[key][:1]:
+                for role,suffix in (("ASK",".md"),("ACK","-ответ.md")):
+                    ref=item.get(role,{}).get("sha")
+                    if not ref or item.get("duplicate"):continue
+                    path=(STUDY if study else EXCHANGE)+item["id"]+suffix
+                    try:
+                        doc=self.tips.get((ref,path))
+                        if doc is None:doc=source.read(ref,[path]).get(path,"")
+                        tips[ref,path]=doc
+                        enrich_event(item,role,doc,study)
+                    except RuntimeError:view["review_error"]=True
+        if view["study"]:
+            ask=view["study"][0]["ASK"]
+            key=(ask.get("sha"),STUDY+view["study"][0]["id"]+".md")
+            if key in tips:
+                if SYLLABUS not in self.reviews:
+                    try:self.reviews[SYLLABUS]=source.read(sha,[SYLLABUS]).get(SYLLABUS,"")
+                    except RuntimeError:pass
+                ask["topics"]=lesson_topics(self.reviews.get(SYLLABUS,""),tips[key])
+        self.tips=tips
         return view
-
     def get_live(self):
         errors=[]
         choices=[GhSource,GitSource] if time.time()>=self.next_gh else [GitSource,GhSource]
