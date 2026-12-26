@@ -21,6 +21,7 @@ import m1_horizon
 import tick_horizon
 
 FIELDS = ("price", "oi")
+MASKED_SOURCE = "replay-quote"
 EMPTY = dict(side=None, expires_ms=None, **{k:dict(text="", level=None)
              for k in ("trigger", "cancel", "target")})
 ERRORS = dict(timeout="Время ответа истекло", unavailable="Участник недоступен",
@@ -58,7 +59,43 @@ def _engine():
                               for s in ("panel.py", "trial.py", "m1_horizon.py", "tick_horizon.py")]]
 
 
-def _source(export, head, key, d):
+def _journal_quote(plan, card):
+    """Recover the sole accepted observation, keeping role bytes anonymous."""
+    proof = plan.get("quote_evidence", {}).get(card["symbol"])
+    options = proof["alternatives"] if proof else []
+    require(len(options) == 1 and not options[0]["refs"], "Need unique quote evidence")
+    quote = options[0]["quote"]
+    require(quote and quote["symbol"] == card["symbol"]
+            and (quote["event_ms"], quote["available_ms"]) ==
+                (proof["event_ms"], proof["available_ms"])
+            and as_bytes(dict(quote, source=MASKED_SOURCE)) == as_bytes(card["confirmation"]),
+            "Quote evidence mismatch")
+    return quote
+
+
+def _prior_quote(parent, prior_plans):
+    """An old trial card embeds its plan digest. Never execute the prior engine."""
+    quote = parent["confirmation"]
+    pin = parent["id"].split("-", 1)[0]
+    if quote["source"] != MASKED_SOURCE:
+        return quote
+    if prior_plans is None or pin not in prior_plans:
+        # None cannot collide with an actual source, including the literal alias.
+        return dict(quote, source=None)
+    raw = prior_plans[pin]
+    require(type(raw) is bytes and digest(raw) == pin, "Changed prior plan")
+    plan = json.loads(raw)
+    inp = plan["input"]
+    actor = parent["actor"]
+    require(parent["at_ms"] == inp["decision_ms"] and actor in plan["versions"]
+            and plan["source"][1]["id"] == parent["snapshot"]
+            and any(parent["id"] == f"{pin}-{actor}-{i}" and x["symbol"] == parent["symbol"]
+                    and as_bytes(x["confirmation"]) == as_bytes(quote)
+                    for i, x in enumerate(inp["candidates"])), "Prior card mismatch")
+    return _journal_quote(plan, parent)
+
+
+def _source(export, head, key, d, *, prior_plans=None, recovered=None):
     require(j.word(head) and j.stamp(d), "Need source head and decision clock")
     rows = j.load(export, head)
     by_id = {r["id"]:r for r in rows}
@@ -96,7 +133,11 @@ def _source(export, head, key, d):
         # A recheck follows the observation across snapshots in this export.
         # Verification time is evidence about a tick, not part of its identity.
         if field == "confirmation":
-            key_for_gap = quote_key(parent["confirmation"])
+            original = _prior_quote(parent, prior_plans)
+            if (recovered is not None and parent["confirmation"]["source"] == MASKED_SOURCE
+                    and original["source"] is not None):
+                recovered[r["id"]] = dict(card=parent["id"], quote=original)
+            key_for_gap = quote_key(original)
         else:
             origin = by_id[parent["snapshot"]]
             require(origin["kind"] == "snapshot" and origin["mode"] == parent["mode"]
@@ -169,6 +210,11 @@ def _project(snap, d, limits, quotes, revoked, needs, *, evidence=None):
         for field in sorted(revoked[s].keys() & set(FIELDS)):
             audit[s][field] = dict(refs=revoked[s][field])
             x["inputs"][field] = None
+        # A legacy masked gap may refer to this exact tick from any source.
+        # Never guess X or Y. A different time, value or symbol is unrelated.
+        if quote and quote_key(quote) not in revoked[s]:
+            require(quote_key(dict(quote, source=None)) not in revoked[s],
+                    "Masked recheck needs original plan evidence")
         if q["confirmation"] and quote_key(q["confirmation"]) in revoked[s]:
             quote = q["confirmation"]
             audit[s]["confirmation"] = dict(refs=revoked[s][quote_key(quote)], quote=quote)
@@ -176,7 +222,7 @@ def _project(snap, d, limits, quotes, revoked, needs, *, evidence=None):
         # Only the last observed quote is eligible. No fallback to a stale price.
         x["confirmation"] = q["confirmation"] if state == "ok" else None
         if x["confirmation"]:
-            x["confirmation"] = dict(x["confirmation"], source="replay-quote")
+            x["confirmation"] = dict(x["confirmation"], source=MASKED_SOURCE)
         x["confirmation_state"] = state
         x["gap"] = ("Не установлен порядок подтверждений цены" if state == ORDER_GAP else
                     "Исходная цена отозвана" if "price" in revoked[s] else
@@ -188,14 +234,16 @@ def _project(snap, d, limits, quotes, revoked, needs, *, evidence=None):
 
 
 def start(folder, export, head, snapshot_id, decision_ms, versions, quotes, style="scalp", *, needs=(),
-          outcome_source="supplied", tape_wait_ms=None):
-    """The keys of versions are the entire predeclared set of active participants."""
+          outcome_source="supplied", tape_wait_ms=None, prior_plans=None):
+    """Versions declare all roles. Optional prior_plans maps old pins to plan.json bytes."""
     require(isinstance(versions, dict) and {"local"} <= versions.keys() <= {"local","A","B"}
             and all(map(j.word, versions.values())), "Bad participant list")
     require(style in j.LIMITS, "Bad style")
     needs = tuple(needs)
     require(needs in ((), ("oi",)), "Unsupported required field")
-    source, revoked = _source(export, head, snapshot_id, decision_ms)
+    recovered = {}
+    source, revoked = _source(export, head, snapshot_id, decision_ms,
+                              prior_plans=prior_plans, recovered=recovered)
     require(outcome_source in ("supplied", m1_horizon.SOURCE, tick_horizon.SOURCE), "Unknown outcome source")
     if outcome_source == m1_horizon.SOURCE:
         require(source[1]["mode"] == "fixture", "Synthetic M1 only")
@@ -209,6 +257,8 @@ def start(folder, export, head, snapshot_id, decision_ms, versions, quotes, styl
     plan = dict(outcome_source=outcome_source, source=source, audit=audit, head=head, versions=versions, style=style, engine=_engine(),
                 input=payload, quote_evidence=evidence,
                 input_sha256=digest(as_bytes(_role_input(payload))))
+    if recovered:
+        plan["recovered_confirmations"] = recovered
     if outcome_source == tick_horizon.SOURCE:
         require(source[1]["mode"] == "fixture", "Synthetic tape only")
         plan["tape"] = tick_horizon.contract(decision_ms, tape_wait_ms, payload["candidates"])
@@ -368,6 +418,9 @@ def _journal_rows(plan, pin, items):
         if "confirmation" in audit:
             # Retain the rejected quote for BRAIN audit only, never in release().
             card = dict(card, confirmation=audit["confirmation"]["quote"])
+        elif card["confirmation"] is not None:
+            # Only the private BRAIN journal needs the source for future rechecks.
+            card = dict(card, confirmation=_journal_quote(plan, card))
         rows.append(card)
         for field, info in sorted(audit.items()):
             evidence = as_bytes(dict(head=plan["head"], ids=info["refs"])).decode().strip()
