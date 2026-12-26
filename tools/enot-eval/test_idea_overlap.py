@@ -14,7 +14,7 @@ from test_trial import D
 class Overlap(TestCase):
     def prepare(self, price=40, step=60000, role="local", wait=None):
         plan = audit.Schedule("overlap",tuple(
-            radar.Window(f"{i}:snap",d,("S",),d-1000) for i,d in enumerate((D,D+step))))
+            radar.Window(f"{i}:snap",d,("S",),d-1000,"synthetic-list",None) for i,d in enumerate((D,D+step))))
         pin = radar.pin(plan)
         roles = {role:{(0,"S"):"now",(1,"S"):"now"}}
         start = trial.start
