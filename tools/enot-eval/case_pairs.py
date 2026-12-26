@@ -121,3 +121,62 @@ def summarize(report, sessions, grid):
                     and value["fees"]==account["fees"],"Divergent ledger")
             require(value["valuation"]==account["valuation"],"Divergent valuation")
     return dict(leader=leader,values=values,pairs=_differences(values))
+
+
+def conditional_facts(report, sessions):
+    """One decision only. Keep all branches keyed by the *instrument* refusal set."""
+    if report["status"]!="unproven_exit":
+        return None
+    if any(a["status"]=="unproven" for a in report["attempts"]):
+        return None
+    from entry_eligibility import scenarios
+    (plan,_,_), = sessions
+    sid = plan["source"][1]["id"]
+    attempts,sales = report["attempts"],report["planned_exits"]
+    row, = report["coverage"]
+    require(row["snapshot"]==sid and tuple(report["roles"])==ROLES,"Wrong decision")
+    validate_choices(row)
+    require(all(r["snapshot"]==sid and r["status"] in ("allowed","denied","unproven")
+                for r in attempts+sales),"Unknown permission")
+    refused, = scenarios(attempts)
+    eligible = {(sid,r["uid"]) for r in attempts if r["status"]=="allowed"}
+    require({(sid,r["uid"]) for r in sales}==eligible and len(sales)==len(eligible),
+            "Missing exit permission")
+    expected = set(scenarios(sales))
+    branches = {}
+    entries = {}
+    for scenario in report["conditional_envelope"]:
+        blocked = frozenset(scenario["blocked_exits"])
+        require(blocked in expected and blocked not in branches and
+                frozenset(scenario["denied"])==refused,"Unexpected scenario")
+        results = branches[blocked] = {}
+        joint = scenario["shared"]
+        require(joint==scenario["separate"] and (joint is None or len(joint)==1),
+                "Ambiguous conditional path")
+        for i,role in enumerate(ROLES):
+            account = linked._account(role,sessions,denied=refused,blocked_exits=blocked)
+            value = _single(account)
+            rows = value["ledger"]
+            prefix = [r for r in rows if r["action"]!="exit"]
+            require(rows[:len(prefix)]==prefix and
+                    all(r["at_ms"]==plan["input"]["decision_ms"] for r in prefix),
+                    "Not a single entry round")
+            proof = dict(rows=prefix,denied=value["denied"],key=value["key"])
+            require(entries.setdefault(role,proof)==proof,"Entry depends on exit permission")
+            if joint is not None:
+                witness = joint[0]["accounts"][i]
+                require(witness["ledger"]==rows and witness["fees"]==value["fees"]
+                        and witness["net"]==value["net"],"Conditional ledger mismatch")
+            state = value["state"]
+            if value["key"]:
+                require((state=="withheld")==(value["key"] in blocked),
+                        "Wrong instrument permission")
+            cash = rows[-1]["after"] if rows else linked.INITIAL
+            # A missing price proves neither sale nor continuing ownership.
+            # The entry balance remains a floor only for this one-unit fee.
+            uncertain = state=="missing_exit"
+            require(not uncertain or linked.FEE==1,"Unsupported sale floor")
+            results[role] = dict(state=state,minimum=cash,cash=None if uncertain else cash,
+                                 fees=None if uncertain else value["fees"],key=value["key"])
+    require(set(branches)==expected,"Incomplete exit envelope")
+    return dict(entries=entries,branches=branches)
