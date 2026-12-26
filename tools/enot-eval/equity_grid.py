@@ -183,36 +183,148 @@ def _inside(left, right, cash, books, due, exits, wait):
                            proof_ms=max(proofs, default=None))
 
 
-def _intrastep(nodes, windows, grid_lower, due, exits, wait):
-    """Retrospective evidence only. Never alter grid values or spendable cash."""
-    peak = dict(kind="initial", at_ms=None, floor=linked.INITIAL)
-    lower, witness = grid_lower, None
-    eligible = proven = bridges = 0
+@dataclass(frozen=True)
+class _Reservation:
+    key: tuple
+    start: int
+    proof: int
+    amount: int
+    bought: bool
+    spans: list
 
-    def observe(point):
-        nonlocal lower, witness, peak
-        value = point["equity"]
-        if value is not None and peak["floor"]-value > lower:
-            lower = peak["floor"]-value
-            witness = dict(peak=peak, trough=point)
+
+def _pending_peak(point, clock, wait, due):
+    """Remove the eventual outcome. Both a fill and a refusal remain possible."""
+    h, floor = point["at_ms"], point["floor"]
+    possibilities = []
+    for r in clock:
+        if not r.start <= h < r.proof-wait:
+            continue
+        if h >= due[r.key]:
+            return None
+        i = bisect_left(r.spans, h, key=lambda s: s[1])
+        price = None
+        if i < len(r.spans) and r.spans[i][0] <= h:
+            price = r.spans[i][3]
+        delta = (price or 1) - r.amount
+        # Undo any booked fill, then retain only the smaller conditional floor.
+        floor += min(0, delta) - (delta if r.bought else 0)
+        possibilities.append(dict(key=r.key, amount=r.amount, price=price))
+    return dict(kind="pending", at_ms=h, floor=floor, equity=None,
+                unresolved=possibilities)
+
+
+def _reserve_parts(left, right, ledger, cursor, held, cash, read, wait, clock):
+    """Split once per timestamp. Only the final state in that millisecond exists."""
+    times = {left+1, right}
+    pending = False
+    for r in clock:
+        for t in (r.start, r.proof-wait):
+            if left < t < right:
+                times.add(t)
+        lo, hi = max(left+1, r.start), min(right, r.proof-wait)
+        if lo >= hi:
+            continue
+        pending = True
+        # Even a later refusal needs the possible fill's price changes.
+        i = bisect_left(r.spans, lo, key=lambda s: s[1])
+        while i < len(r.spans) and r.spans[i][0] < hi:
+            a, b = r.spans[i][:2]
+            times.update((max(lo,a), min(hi,b+1)))
+            i += 1
+    i = cursor
+    while i < len(ledger) and ledger[i]["at_ms"] < right:
+        times.add(ledger[i]["at_ms"])
+        i += 1
+    if not held and i == cursor and not pending and len(times) == 2:
+        return []
+    positions = held.copy()
+    parts = []
+    ordered = sorted(times)
+    for begin, end in zip(ordered, ordered[1:]):
+        while cursor < i and ledger[cursor]["at_ms"] == begin:
+            row = ledger[cursor]
+            cursor += 1
+            cash = row["after"]
+            if row["action"] == "enter":
+                positions.add(row["key"])
+            elif row["action"] == "exit":
+                positions.remove(row["key"])
+            elif row["action"] != "skip":
+                return []
+        if len(positions) > 2:
+            return []
+        books = [(k, read.spans(k, wait)) for k in sorted(positions)]
+        if any(spans is None for _, spans in books):
+            return []
+        parts.append((begin-1, end, cash, books))
+    return parts
+
+
+def _intrastep(nodes, windows, grid_lower, due, exits, wait, clock):
+    """Keep the conditional ledger and the on-time evidence on separate paths."""
+    def proof_at(h):
+        return max((r.proof for r in clock if r.start <= h), default=None)
+
+    def late(h):
+        proof = proof_at(h)
+        return proof is not None and proof > h+wait
+
+    initial = dict(kind="initial", at_ms=None, floor=linked.INITIAL)
+    peaks = [initial, initial]
+    lower = [grid_lower, 0]
+    witnesses = [None, None]
+    eligible = proven = bridges = timely = delayed = 0
+    if clock is not None and not any(late(n["at_ms"]) for n in nodes):
+        lower[1] = grid_lower
+
+    def observe(point, index):
+        value, peak = point["equity"], peaks[index]
+        if value is not None and peak["floor"]-value > lower[index]:
+            lower[index] = peak["floor"]-value
+            witnesses[index] = dict(peak=peak, trough=point)
         if point["floor"] > peak["floor"]:
-            peak = point
+            peaks[index] = point
+
+    def accept(point, length):
+        nonlocal proven, timely, delayed
+        observe(point, 0)
+        if point["equity"] is not None:
+            proven += length
+        if clock is None:
+            return
+        h = point["at_ms"]
+        proof = proof_at(h)
+        point["entry_proof_ms"] = proof
+        # No peak or trough from an outcome unavailable by this slice's deadline.
+        if proof is not None and proof > h+wait:
+            delayed += length
+            common = _pending_peak(point, clock, wait, due)
+            if common is not None:
+                observe(common, 1)
+            return
+        observe(point, 1)
+        if point["equity"] is not None:
+            timely += length
 
     for node in nodes:
         left = node["at_ms"]
-        observe(dict(kind="grid", at_ms=left, floor=node["floor"], equity=node["equity"]))
+        accept(dict(kind="grid", at_ms=left, floor=node["floor"], equity=node["equity"]), 0)
         if left not in windows:
             continue
-        right, books = windows[left]
+        right, parts = windows[left]
         eligible += right-left-1
-        bridges += any(due[key] < right for key, _ in books)
-        for length, point in _inside(left, right, node["cash"], books, due, exits, wait):
-            if point["equity"] is not None:
-                proven += length
-            observe(point)
-    return dict(basis="retrospective_no_entries", lower=lower, witness=witness,
-                eligible_ms=eligible, proven_ms=proven, intervals=len(windows),
-                exit_intervals=bridges)
+        bridges += any(due[k] < right for _, _, _, books in parts for k, _ in books)
+        for start, end, cash, books in parts:
+            for length, point in _inside(start, end, cash, books, due, exits, wait):
+                accept(point, length)
+    info = dict(basis="retrospective_no_entries" if clock is None else "settled_reservations",
+                lower=lower[0], witness=witnesses[0], eligible_ms=eligible, proven_ms=proven,
+                intervals=len(windows), exit_intervals=bridges)
+    if clock is not None:
+        info["by_deadline"] = dict(lower=lower[1], witness=witnesses[1], proven_ms=timely,
+                                   entry_late_ms=delayed)
+    return info
 
 
 def _same_trade(rows, left, right, cut1, cut2):
@@ -322,7 +434,7 @@ def _only_sales(ledger, cursor, right):
     return True
 
 
-def _curve(grid, account, read, due):
+def _curve(grid, account, read, due, clock=None):
     ledger = account["ledger"]
     if ledger and ledger[-1]["at_ms"] > grid.last_ms:
         return dict(status="posting_after_grid", drawdown=None, nodes=[])
@@ -340,12 +452,16 @@ def _curve(grid, account, read, due):
             elif row["action"] == "exit":
                 held.remove(row["key"])
         right = h + grid.step_ms
-        if (grid.step_ms > 1 and right <= grid.last_ms and 1 <= len(held) <= 2
-                and hasattr(read, "spans")
-                and _only_sales(ledger, cursor, right)):
-            books = [(k, read.spans(k, grid.wait_ms)) for k in sorted(held)]
-            if all(spans is not None for _, spans in books):
-                windows[h] = right, books
+        if grid.step_ms > 1 and right <= grid.last_ms and hasattr(read, "spans"):
+            if clock is not None:
+                parts = _reserve_parts(h, right, ledger, cursor, held, cash, read,
+                                       grid.wait_ms, clock)
+                if parts:
+                    windows[h] = right, parts
+            elif 1 <= len(held) <= 2 and _only_sales(ledger, cursor, right):
+                books = [(k, read.spans(k, grid.wait_ms)) for k in sorted(held)]
+                if all(spans is not None for _, spans in books):
+                    windows[h] = right, [(h, right, cash, books)]
         known, minimum, missing = cash, 0, []
         marks = []
         for key in sorted(held):
@@ -383,7 +499,7 @@ def _curve(grid, account, read, due):
     if windows:
         result["drawdown_scope"] = "grid_nodes"
         result["intrastep"] = _intrastep(nodes, windows, bounds["lower"],
-                                            due, exits, grid.wait_ms)
+                                            due, exits, grid.wait_ms, clock)
     return result
 
 
@@ -532,7 +648,10 @@ def annotate_reserves(grid, sessions, batch, requests):
                     all(proofs[k] is not None for k in amounts) and
                     all(amounts[k]==v for k,v in spent.items()) and
                     all(proofs[k]==t for k,t in returned.items()), "Inconsistent reserve")
-            curve = _curve(grid,settled,read,due)
+            clock = [_Reservation(k, start[k], proofs[k], amounts[k], k in spent,
+                                  read.spans(k, grid.wait_ms) or [])
+                     for k in sorted(amounts)]
+            curve = _curve(grid, settled, read, due, clock)
             account["valuation"] = curve
             for node in curve["nodes"]:
                 h = node["at_ms"]
