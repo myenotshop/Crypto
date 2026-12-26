@@ -52,8 +52,8 @@ class SpeechTests(unittest.TestCase):
         digest = fingerprint(path)
         sub = self.root / "число.srt"
         sub.write_bytes(SRT)
-        a, r = speech.prepare(path, self.root, captions=sub, offset_ms=-20)
-        b, other = speech.prepare(path, self.root, captions=sub, offset_ms=-20)
+        a, r = speech.prepare(path, self.root, captions=sub, clock="video", offset_ms=-20)
+        b, other = speech.prepare(path, self.root, captions=sub, clock="video", offset_ms=-20)
         self.assertNotEqual(a, b)
         self.assertEqual(r, other)
         self.assertEqual(json.loads((b / "result.json").read_bytes()), r)
@@ -75,7 +75,7 @@ class SpeechTests(unittest.TestCase):
         self.assertFalse((folder / "sound.wav").exists())
         sub = self.root / "t.tsv"
         sub.write_bytes(TSV)
-        _, r = speech.prepare(path, self.root, captions=sub)
+        _, r = speech.prepare(path, self.root, captions=sub, clock="video")
         self.assertEqual(r["media"]["audio"], "absent")
         data = r["captions"]
         self.assertEqual(len(data["rows"]), 3)
