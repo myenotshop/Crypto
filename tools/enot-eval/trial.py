@@ -419,8 +419,12 @@ def _release(folder, pin, loader, cohort, expected_receipt, expected_head=None, 
     if expected_receipt is None:
         raw = as_bytes(dict(binding, future=evidence, sha256=digest(as_bytes(evidence))))
         persist(path, raw)
-    return dict(head=head, receipt=dict(head=head, outcome_sha256=digest(raw)),
+    result = dict(head=head, receipt=dict(head=head, outcome_sha256=digest(raw)),
                 cards=[dict(x["row"], status=x["status"]) for x in items], future=future, exit_reasons=reasons)
+    if cohort is not None and adapter is tick_horizon:
+        # Use the very bytes verified above. Do not reopen a mutable path.
+        result["tape_messages"] = evidence["messages"]
+    return result
 
 
 def _validate_outcome(future, plan, horizon_ms):
