@@ -462,17 +462,17 @@ function paperRepeats(log){
    '. В итогах каждая попытка учтена отдельно. Повторы могут зависеть друг от друга.';
  return {byTime,summary};
 }
-function paperChoices(state,allowStorage){
+function paperChoices(state,allowStorage,observeStart){
  const key='enot-paper-selection-v1',limit=256;
  let raw=null,warning='';
  const items=new Map();
  const keys=(x,names)=>x&&typeof x==='object'&&Object.keys(x).length===names.length&&names.every(k=>Object.hasOwn(x,k));
- function valid(row,item,prior){
+ function valid(row,item,prior,atStart=false){
    const fields=['T','now','eligible','ties','top'];
    if(item&&Object.hasOwn(item,'followRank')){
      const c=row?.coverage;
      if(!c||c.attempts>=c.total||c.attempts<=c.streamed||c.usable<=c.streamed||
-        prior?.status!=='closed'||prior.symbol!==row.symbol||prior.exitAudit?.source!=='rest'||
+        (!atStart&&(prior?.status!=='closed'||prior.symbol!==row.symbol||prior.exitAudit?.source!=='rest'))||
         !Number.isSafeInteger(item.followRank)||item.followRank<1||item.followRank>c.total-c.streamed)return false;
      fields.push('followRank');
    }
@@ -498,6 +498,12 @@ function paperChoices(state,allowStorage){
      const d=JSON.parse(raw),index=new Map(state.log.map((x,i)=>[x.T,i]));
      if(!keys(d,['rule','training_eligible','records'])||d.rule!==Paper.selectionRule||
         d.training_eligible!==false||!Array.isArray(d.records)||d.records.length>limit)throw Error();
+     observeStart?.('состав',d.records,(x,row)=>{
+       if(row)return valid(row,x,state.log[index.get(x.T)-1],row===state.log[0]);
+       return Number.isSafeInteger(x.eligible)&&x.eligible>0&&Array.isArray(x.top)&&
+         x.top.length===Math.min(3,x.eligible)&&Paper.valid(x.top[0]?.symbol)&&
+         [1,-1].includes(x.top[0].side)&&Number.isFinite(x.top[0].score)&&x.top[0].score>0;
+     },true);
      let last=0;
      for(const item of d.records){
        const i=index.get(item.T);
@@ -555,7 +561,7 @@ function paperChoices(state,allowStorage){
 
 // Shadow comparison only. It never opens a position or changes a decision.
 // Attach rank two on the decision scan only. Old ledgers cannot be backfilled.
-function paperAlternatives(initial,choices,allowStorage){
+function paperAlternatives(initial,choices,allowStorage,observeStart){
  const key='enot-paper-alternative-v1',M=Radar.MIN,items=new Map();
  let original=null,evicted=0;
  const version='rank2-close-2-5-v1';
@@ -600,6 +606,7 @@ function paperAlternatives(initial,choices,allowStorage){
      if(!exact(db,['version','rule','cost','training_eligible','records'])||
         db.version!==version||db.rule!==Paper.selectionRule||db.cost!==Paper.costRule||
         db.training_eligible!==false||!Array.isArray(db.records)||db.records.length>256)throw Error();
+     observeStart?.('второй кандидат',db.records,paperSecondIdentity);
      let last=0;
      for(const x of db.records){
        if(!valid(x)||x.T<=last)throw Error();
@@ -645,6 +652,7 @@ function paperAlternatives(initial,choices,allowStorage){
      const d=JSON.parse(reviewRaw);
      if(!exact(d,['version','training_eligible','records'])||d.version!==version||
         d.training_eligible!==false||!Array.isArray(d.records)||d.records.length>256)throw Error();
+     observeStart?.('сверка второго',d.records,paperSecondIdentity);
      let previous=0;
      for(const r of d.records){
        if(!Number.isSafeInteger(r.T)||r.T<=previous)throw Error();
@@ -785,7 +793,7 @@ function paperAlternatives(initial,choices,allowStorage){
 }
 
 // Independent observations for PAPER-01. A new quote cannot price an older pass.
-function paperQuotes(initial,allowStorage){
+function paperQuotes(initial,allowStorage,observeStart){
  const key='enot-paper-quotes-v1',rule='bid-ask-5bp-each-v1',M=Radar.MIN,limit=256;
  const items=new Map(),names={missing:'нет котировки',conflict:'конфликт котировок',
    invalid:'неверные данные',missed:'проход пропущен',late:'поздний проход',
@@ -826,6 +834,7 @@ function paperQuotes(initial,allowStorage){
      const data=JSON.parse(raw);
      if(!keys(data,['rule','training_eligible','records'])||data.rule!==rule||
         data.training_eligible!==false||!Array.isArray(data.records)||data.records.length>limit)throw Error();
+     observeStart?.('котировки',data.records,paperLegIdentity);
      const plans=new Map(initial.log.map((row,i)=>[row.T,{row,next:initial.log[i+1]}]));
      let last=0;
      for(const x of data.records){
@@ -917,7 +926,7 @@ function paperQuotes(initial,allowStorage){
 }
 
 // Optional diagnostics, never an input to the ledger, ranking or outcomes.
-function paperExclusions(state,allowStorage){
+function paperExclusions(state,allowStorage,observeStart){
  const key='enot-paper-exclusions-v1',limit=128;
  const labels={conflict:'конфликт котировок',turnover:'низкий оборот за 15 мин',
    motion:'движение не прошло отбор',direction:'нет направления',
@@ -948,6 +957,9 @@ function paperExclusions(state,allowStorage){
      const d=JSON.parse(raw);
      if(!keys(d,['rule','training_eligible','records'])||d.rule!==Paper.selectionRule||
         d.training_eligible!==false||!Array.isArray(d.records)||d.records.length>limit)throw Error();
+     observeStart?.('исключения',d.records,(x,row)=>row?valid(row,x):
+       Number.isSafeInteger(x.checked)&&Number.isSafeInteger(x.eligible)&&x.checked>=x.eligible&&
+       x.eligible>=0&&(x.eligible?Paper.valid(x.symbol):x.symbol===null)&&keys(x.counts,Object.keys(labels)));
      const index=new Map(state.log.map(row=>[row.T,row]));
      let last=0;
      for(const item of d.records){
@@ -1015,7 +1027,7 @@ function paperMissLabel(code){
  return typeof code==='string'&&Object.hasOwn(labels,code)?labels[code]:null;
 }
 
-function paperTrackingLog(state,allowStorage){
+function paperTrackingLog(state,allowStorage,observeStart){
  const key='enot-paper-tracking-v1',cap=32,items=new Map(),M=Radar.MIN,N=Radar.N;
  let raw=null,blocked=!allowStorage,warning='',dirty=false;
  const dump=()=>JSON.stringify({v:1,training_eligible:false,records:[...items.values()]});
@@ -1045,6 +1057,10 @@ function paperTrackingLog(state,allowStorage){
      const d=JSON.parse(raw);
      if(!keys(d,['v','training_eligible','records'])||d.v!==1||d.training_eligible!==false||
         !Array.isArray(d.records)||d.records.length>cap)throw Error();
+     observeStart?.('сопровождение',d.records,(x,row)=>paperLegIdentity(x,row)&&
+       Array.isArray(x.entry)&&Array.isArray(x.exit)&&(x.entry.length||x.exit.length)&&
+       [x.entry,x.exit].every(points=>points.length<=N&&points.every(p=>Array.isArray(p)&&p.length===2&&
+         Number.isInteger(p[0])&&p[0]>=0&&p[0]<N&&paperMissLabel(p[1]))));
      const index=new Map(state.log.map((row,i)=>[row.T,i]));
      let previous=0;
      for(const item of d.records){
@@ -1103,6 +1119,54 @@ function paperTrackingLog(state,allowStorage){
  return {observe,save,describe,render,dump};
 }
 
+// Compare identities at open, before the normal readers reject orphan rows.
+// Never use these observations to import prices, repair the log or infer a loss.
+function paperStartEvidence(log){
+ const first=log[0],index=new Map(log.map(row=>[row.T,row]));
+ const overlap=[],earlier=[];
+ let followed=false;
+ function observe(label,items,match,selection=false){
+   if(!first)return;
+   let last=0,count=0,shared=false,rank=false;
+   for(const x of items){
+     if(!Number.isSafeInteger(x?.T)||x.T<=last||x.T%Radar.MIN||
+        !Number.isFinite(x.now)||x.now<x.T||x.now>=x.T+Radar.MIN)return;
+     last=x.T;
+     const row=index.get(x.T);
+     if(!match(x,row))return;
+     if(x.T<first.T)count++;
+     else if(row&&row.now===x.now){
+       shared=true;
+       if(row===first&&selection&&Object.hasOwn(x,'followRank'))rank=true;
+     }
+   }
+   if(rank)followed=true;
+   if(count)(shared?overlap:earlier).push(label+' ('+count+')');
+ }
+ function describe(events){
+   if(!first)return '';
+   index.clear();
+   const prefix='При открытии. ';
+   if(overlap.length||followed)return prefix+'Начало журнала не совпадает с данными отбора. '+
+     (overlap.length?'Записи до начала в источниках с общими решениями — '+overlap.join(', ')+'. ':'')+
+     (followed?'Первый план ссылается на сопровождение предыдущего. ':'')+
+     'Сравни с прежней выгрузкой JSON.';
+   if(earlier.length)return prefix+'Есть более ранние записи без общих решений — '+earlier.join(', ')+
+     '. Они могут относиться к другой сессии.';
+   const passes=events.filter(e=>e.outcome==='accepted'&&e.T<first.T).length;
+   return passes?prefix+'Возможен пропуск в начале журнала. Ранних проходов — '+passes+
+     '. Сохранение решений не подтверждено.':'';
+ }
+ return {observe,describe};
+}
+function paperLegIdentity(x,row){
+ return Paper.valid(x.symbol)&&[1,-1].includes(x.side)&&Object.hasOwn(x,'entry')&&Object.hasOwn(x,'exit')&&
+   (!row||row.symbol===x.symbol&&row.side===x.side);
+}
+function paperSecondIdentity(x,row){
+ return paperLegIdentity(x)&&Paper.valid(x.leader)&&x.leader!==x.symbol&&
+   (!row||row.symbol===x.leader&&row.eligible>=2);
+}
 const paperUI=(()=>{
  const key='enot-paper-v1', num=x=>Number.isFinite(x)&&x>0;
  let state=Paper.fresh(),raw=null,warn='',unreadable=false;
@@ -1190,11 +1254,12 @@ const paperUI=(()=>{
    exclusions.save(saved);
    render();
  };
- const tracking=paperTrackingLog(state,!unreadable);
- const exclusions=paperExclusions(state,!unreadable);
- const choices=paperChoices(state,!unreadable);
- const alternatives=paperAlternatives(state,choices,!unreadable);
- const quotes=paperQuotes(state,!unreadable);
+ const startEvidence=paperStartEvidence(state.log);
+ const tracking=paperTrackingLog(state,!unreadable,startEvidence.observe);
+ const exclusions=paperExclusions(state,!unreadable,startEvidence.observe);
+ const choices=paperChoices(state,!unreadable,startEvidence.observe);
+ const alternatives=paperAlternatives(state,choices,!unreadable,startEvidence.observe);
+ const quotes=paperQuotes(state,!unreadable,startEvidence.observe);
  const stamp=kyivStamp;
  const signed=paperResult;
  // Chart x coordinates are candle opens. A recorded close belongs to the
@@ -1388,6 +1453,7 @@ const paperUI=(()=>{
    return {symbol:row.symbol,at,entry};
  }
  return {chart,chartLabel,dueLeg,checkHistory(events){
+   if(!unreadable)set('historyStart',startEvidence.describe(events));
    // A trace is diagnostic evidence only. Never manufacture a missing trade.
    if(!unreadable&&events.some(e=>e.outcome==='accepted'&&e.T>savedThrough)){
      uncertain=true;
@@ -1456,7 +1522,7 @@ const runHistory=(()=>{
      db=d;
    }
  }catch{warning='История проходов недоступна. Старые записи не меняются.'}
- if(!warning)paperUI.checkHistory(db.events);
+ paperUI.checkHistory(warning?[]:db.events);
  function render(){
    const rows=db.events;
    const paused=rows.filter(e=>e.stage==='idle').length;

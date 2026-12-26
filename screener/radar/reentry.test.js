@@ -103,3 +103,22 @@ test('a skipped decision, a gap or another symbol breaks a run; a direction chan
  assert.deepEqual([...result.byTime.values()],[1,1,1,2]);
  assert.match(result.summary,/охват неизвестен у 4/);
 });
+
+test('a forced follow-up at the start needs a previous decision even if its selection aged out',async()=>{
+ const {p}=await run(()=>25,[Y],5);
+ const data=new Map(),db=JSON.parse(p.data.get(key)),choices=JSON.parse(p.data.get(sel));
+ db.log.shift();
+ choices.records.shift();
+ data.set(key,JSON.stringify(db));
+ for(const rank of [4,5,null]){
+   if(rank===null)delete choices.records[0].followRank;
+   else choices.records[0].followRank=rank;
+   data.set(sel,JSON.stringify(choices));
+   const before=new Map(data),q=page(null,T+5*M,data);
+   assert.deepEqual(data,before);
+   if(rank===4){
+     assert.match(q.els.historyStart.textContent,/сопровождение предыдущего/);
+     assert.ok(q.els.selectionWarning.textContent);
+   }else assert.equal(q.els.historyStart.textContent,'');
+ }
+});
