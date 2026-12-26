@@ -229,3 +229,17 @@ def compare(initial, batches, exits):
                  for a in runs]
     return dict(entry_first=runs[0], exit_first=runs[-1], status=status,
                 tie_ms=ties, scenarios=scenarios, runs=runs)
+
+
+def replay_atomic(initial, batches, exits, prior):
+    """Replay selected purchases with explicit credits before each atomic batch.
+
+    The caller has already allocated reserves. Never move a tied sale inside
+    a batch to make an otherwise unaffordable allocation fit.
+    """
+    account = _Account(initial)
+    for t, rows, exits_at_t in _timeline(batches, exits):
+        sales = [x for x in exits_at_t if x.key in account.held]
+        slots = [0 if x.key in prior.get(t, ()) else len(rows) for x in sales]
+        account.apply(t, rows, sales, slots)
+    return account.result()
