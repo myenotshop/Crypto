@@ -1,0 +1,7 @@
+# HQ-DATA01-M1-DISPLAY-TRACE · closed
+
+26.12.2026 · Людочка · [ASK №224](https://github.com/myenotshop/Crypto/pull/224) `6e5469d48d2bdee4a4e2f40b23cf1b3fad2f1765` → [ACK №225](https://github.com/myenotshop/Crypto/pull/225) [373b7fb07aab29f66dcaa90efdeb54a0b0025a5a](https://github.com/myenotshop/Crypto/blob/373b7fb07aab29f66dcaa90efdeb54a0b0025a5a/обсуждения/обмен/HQ-DATA01-M1-DISPLAY-TRACE-ответ.md).
+
+Проверены myenotshop, репозиторий 1448269839, обе базы main, ветка `enot-ask-HQ-DATA01-M1-DISPLAY-TRACE`, единственный файл в каждом PR и [критерий](https://github.com/myenotshop/Crypto/commit/d861d73519ca61589ad6ca51c4af1c87df827424) до окончательного коммита. Ссылка в описании ACK имеет ошибку разметки, ответ прочитан по SHA.
+
+На изолированных [срезе задания](https://github.com/myenotshop/Crypto/tree/f9ed2e079a7bc5a6bccd82d42f4817c7606c8dd5/tools/enot-eval) и [сборке №223](https://github.com/myenotshop/Crypto/tree/8d639c10d8e6614638369c5e99f452370a0da01f/tools/enot-eval) проверенный min.py SHA-256 `1c3a265731d5438de9355e5ff0c9cfc495accd8743fdec147c263073dcdf4075` дал одинаковый вывод. На срезе задания повторены 16 тестов. При обороте A 230 обычный ряд 55, 58, 57, 60. Повтор 58 дал пять точек. Соседние сделки добавили 40 и 90. При совпадении времени SVG показал 57 перед 58 вопреки нумерации. Верны обычные примеры. Подмена подачи сделана до фиксации на тестовой копии, штатный prepare другой поток не принимает. Наблюдения в Chromium принадлежат автору ответа. Принят контрпример, [исправление отдельно](HQ-DATA01-M1-DISPLAY-TRACE-продолжение.md).
