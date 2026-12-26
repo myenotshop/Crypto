@@ -18,6 +18,7 @@ TEXT = {
     "after_reveal": "записано после открытия продолжения", "recorded_late": "внесено задним числом",
     "confirmation_target_passed": "при решении цель уже пройдена", "confirmation_cancel_passed": "при решении отмена уже пройдена",
     "confirmation_revoked": "в цене решения позднее обнаружен разрыв",
+    "revoked_at_decision": "отзыв известен к моменту решения",
     "data_revoked": "позже в данных нашли разрыв",
 }
 
@@ -98,12 +99,24 @@ def card_view(card, rows):
 
     mine = [r for r in rows if r.get("card") == card["id"]]
     revoked = [r["input"] for r in mine if r["kind"] == "recheck" and r["verdict"] == "gap"]
-    now_block = block + (["data_revoked"] if any(n == "price" or n in card["needs"] for n in revoked) else [])
+    # Only replay projections have this explicit marker. An ordinary later
+    # review, even within the same clock tick, must not rewrite the past.
+    known = {r["input"] for r in mine if r["kind"] == "recheck" and r["verdict"] == "gap"
+             and r["id"] == card["id"]+":gap:"+r["input"]
+             and r["evidence_ref"].startswith("trial-at-D:")
+             and r["at_ms"] == r["_recorded_ms"] == at}
+    for name in known.intersection(seen):
+        seen[name]["state"] = "revoked"
+    if known.intersection({"price", "confirmation", *card["needs"]}):
+        block.append("revoked_at_decision")
+    now_block = block + (["data_revoked"] if any(
+        n not in known and (n == "price" or n in card["needs"]) for n in revoked) else [])
     attempts = [attempt_view(r, rows) for r in mine if r["kind"] == "attempt"]
     quote = confirmed_price(card)
     if "confirmation" in revoked:
         quote["state"] = "revoked"
-        warn.append("confirmation_revoked")
+        if "confirmation" not in known:
+            warn.append("confirmation_revoked")
     if quote["state"] == "ok" and card["action"] == "idea" and card["side"] and None not in lv.values():
         p, z = quote["value"], 1 if card["side"] == "long" else -1
         if z * p >= z * lv["target"]:
@@ -252,7 +265,7 @@ def show(res):
                 f"  попала в список: {o['picked_because']}", f"  причина: {o['reason']}"]
         q=c["confirmation"]
         labels={"legacy":"старая запись без отдельной цены", "missing":"неизвестна", "ok":"актуальна",
-                "stale":"устарела","unverified":"полнота не проверена", "revoked":"позже найден разрыв"}
+                "stale":"устарела","unverified":"полнота не проверена", "revoked":"подтверждение отозвано"}
         shown=(str(q["value"])+" · "+q["source"]+" · "+str(q["age_ms"])+" мс · ") if "value" in q else ""
         out.append("  цена при решении · "+shown+labels[q["state"]])
         if o["action"] == "idea":
