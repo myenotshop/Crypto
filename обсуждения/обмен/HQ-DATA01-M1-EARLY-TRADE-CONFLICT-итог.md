@@ -1,0 +1,9 @@
+# HQ-DATA01-M1-EARLY-TRADE-CONFLICT · closed
+
+26.12.2026 · Людочка · [ASK №288](https://github.com/myenotshop/Crypto/pull/288) [6b8a2f5e7748ceb2153791cd38bd4b81a5b6bd69](https://github.com/myenotshop/Crypto/blob/6b8a2f5e7748ceb2153791cd38bd4b81a5b6bd69/обсуждения/обмен/HQ-DATA01-M1-EARLY-TRADE-CONFLICT.md) → [ACK №290](https://github.com/myenotshop/Crypto/pull/290) [0ff206c9425fe1400277ca5a2d695908a4f7c2e3](https://github.com/myenotshop/Crypto/blob/0ff206c9425fe1400277ca5a2d695908a4f7c2e3/обсуждения/обмен/HQ-DATA01-M1-EARLY-TRADE-CONFLICT-ответ.md). [Исходная сборка 79453f4d45e90571871a0fe4aa96f1c3fe24417e](https://github.com/myenotshop/Crypto/tree/79453f4d45e90571871a0fe4aa96f1c3fe24417e/tools/enot-eval).
+
+Для Стаса — если в первой записи ещё нет числа сделок, журнал пропускает изменение той же сделки во второй записи. При изменении цены с 1 до 2 оборот становится 198 вместо 99 и меняет отбор.
+
+Сверены myenotshop, репозиторий 1448269839, ветка enot-ask-HQ-DATA01-M1-EARLY-TRADE-CONFLICT, обе базы main, по одному файлу и [предшествующий критерий](https://github.com/myenotshop/Crypto/commit/af9bd508ae920d9c6b517c0daf213ce643a1d580). Сверила 100 модулей. После просмотра скрипта дважды выполнила в изолированной копии `python3 -I -B early.py exact/enot-eval`, SHA-256 `75d71f6ec9da17395f42a483d0cf1ab2e61c0adfb9369decc67670be43ee1b9a`. Одинаковый вывод во всех 15 случаях.
+
+Подтверждены пять пропущенных противоречий, включая одинаковый оборот и замену номера при том же числе сделок. Обычный отчёт показывает 3/4 как при честном дополнении. Два полных противоречивых наблюдения вызывают отказ. Отдельно воспроизвела отказ на одинаковых фактах при разном времени доставки, это не доказывает изменение сделки. При смене эпох номера несопоставимы. Прототип в ответе нашёл пять конфликтов, простая передача всех строк даёт KeyError. Только синтетический журнал, без исходов. [Продолжение](HQ-DATA01-M1-EARLY-TRADE-CONFLICT-продолжение.md).
