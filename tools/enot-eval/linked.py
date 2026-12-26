@@ -21,6 +21,7 @@ def _inputs(refs):
     seen = set()
     versions = None
     source = None
+    wait = None
     for folder, pin in refs:
         plan = trial._plan(folder, pin)
         snap = plan["source"][1]
@@ -28,10 +29,13 @@ def _inputs(refs):
                 "Only fixtures with mandatory OI")
         require(snap["id"] not in seen, "Duplicate snapshot")
         seen.add(snap["id"])
+        delay = plan["tape"]["cut_ms"] - plan["input"]["decision_ms"] - HORIZON if "tape" in plan else None
         if versions is None:
+            wait = delay
             versions = plan["versions"]
             source = plan["outcome_source"]
         require(source == plan["outcome_source"], "Different outcome sources")
+        require(wait == delay, "Different tape waits")
         require(versions == plan["versions"], "Different participants")
         yield folder, pin, plan
 
@@ -126,6 +130,9 @@ def _account(role,sessions):
                           reason=card["reason"])
             if result["exit_reasons"]:
                 record["exit_reason"] = result["exit_reasons"][s]
+            if "tape" in plan:
+                record["cut_ms"] = plan["tape"]["cut_ms"]
+                record["proof_ms"] = result["future"]["received_ms"][s]
             decisions.append(record)
             if status not in ("idea", "unspecified"):
                 counts[status if status in ("wait", "pass", "unspecified") else "unknown"] += 1
