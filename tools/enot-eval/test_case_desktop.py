@@ -115,6 +115,56 @@ class Desktop(TestCase):
         with self.assertRaises(ValueError):
             self.store.reveal(name)
 
+    def test_late_refusal_preserves_one_round_reserve_beside_reconstruction(self):
+        prepare = desktop.case.prepare
+        with patch.object(desktop.case, "prepare", lambda root: prepare(root, "late-entry")):
+            name = self.store.new()
+        self.store.reveal(name)
+        stamp = desktop.inventory(self.home)
+        lines = self.rendered(name)
+        self.assertEqual(lines.count("-7 чистыми"), 2)
+        self.assertIn("Енот · выше OI − Полный отказ = -7", lines)
+        start = lines.index("Енот с резервом · один раунд")
+        self.assertEqual(lines[start+1], "На A отложено 61, свободно 40. B пропущена. "
+                         "Запрет A получен через 100 мс.")
+        self.assertEqual(lines[start+2], "Остаток 101 · комиссии 0 · Просадка 0")
+        self.assertIn("покупок не было", lines[start+3])
+        self.assertNotIn("Зачислено", str(lines[start:]))
+        self.assertEqual(desktop.inventory(self.home), stamp)
+
+    def test_missing_price_keeps_only_verified_pairs(self):
+        c = desktop.case
+        with patch.object(c, "_world", return_value=c._world("gap")):
+            self.store.reveal(self.name)
+        lines = self.rendered(self.name)
+        self.assertEqual([s for s in lines if " − " in s], ["Лидер оборота − Полный отказ = -7"])
+        self.assertNotIn("Енот с резервом", str(lines))
+        prepare = c.prepare
+        with patch.object(c, "prepare", lambda root: prepare(root, "late-entry")):
+            name = self.store.new()
+        with patch.object(c, "_world", return_value=c._world("gap-b")):
+            self.store.reveal(name)
+        lines = self.rendered(name)
+        self.assertEqual([s for s in lines if " − " in s],
+                         ["Енот · выше OI − Лидер оборота = +0 только при общей цене исполнения"])
+        self.assertEqual(lines.count("Итог неизвестен"), 2)
+        self.assertIn("Остаток 101 · комиссии 0 · Просадка 0", lines)
+
+    def test_known_pairs_and_no_comparable_outcomes(self):
+        c = desktop.case
+        self.store.reveal(self.name)
+        lines = self.rendered(self.name)
+        self.assertEqual([s for s in lines if " − " in s], [
+            "Енот · выше OI − Лидер оборота = +13", "Енот · выше OI − Полный отказ = +6",
+            "Лидер оборота − Полный отказ = -7"])
+        self.assertNotIn("Енот с резервом", str(lines))
+        name = self.store.new()
+        with patch.object(c, "_world", return_value=c._world("gap-both")):
+            self.store.reveal(name)
+        lines = self.rendered(name)
+        self.assertIn("Нет подтверждённых пар.", lines)
+        self.assertFalse(any(" − " in s for s in lines))
+
     def test_restart_and_reveal_once(self):
         first = self.store.read(self.name)
         self.assertIsNone(first[1])
