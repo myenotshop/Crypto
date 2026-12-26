@@ -213,6 +213,8 @@ class Episodes:
         for stage, result in checked:
             case.export(stage / "journal", original, result, check=stage / "screen")
         before, report = case.view(stage / "journal", original, result)
+        if result is not None:
+            report["position_notes"] = _position_notes(stage / "journal", result, before, report)
         return original, result, before, report
 
     def reveal(self, name, *, expected_pin=None):
@@ -244,6 +246,63 @@ class Episodes:
         return result
 
 
+def _observed_prices(symbol, rows, entry_ms, level):
+    """Only the registered synthetic minute, with six post-entry samples."""
+    trades = [r for r in rows if r["kind"] == "trade"]
+    prefix = f"{symbol} · уровень отмены {level}"
+    # The exit quote alone does not establish coverage of the minute.
+    # Refuse to infer a first observation across a gap or a delayed sample.
+    if (entry_ms != case.D or len(trades) != 7 or
+            any(t["seq"] != i or t["event_ms"] != case.D + 10000*i - 1
+                or t["received_ms"] != case.D + 10000*i
+                for i, t in enumerate(trades))):
+        return [prefix, "Данных недостаточно для проверки всей минуты."]
+    # Trade 0 occurred before the decision, although received exactly at D.
+    samples = trades[1:]
+    low = min(samples, key=lambda t: t["price"])
+    first = next((t for t in samples if t["price"] <= level), None)
+    if first is None:
+        description = "Все 6 цен выше уровня"
+    elif first["price"] == level:
+        description = "Первое касание · правило равенства не задано"
+    else:
+        description = "Первая цена ниже уровня"
+
+    def timing(t):
+        return (f"Событие +{t['event_ms']-entry_ms} мс · "
+                f"получено +{t['received_ms']-entry_ms} мс")
+
+    lines = [prefix, description]
+    if first is not None:
+        lines.extend([f"Цена {first['price']}", timing(first)])
+    if first is not low:
+        lines.extend([f"Минимум наблюдений {low['price']}", timing(low)])
+    return lines
+
+
+def _position_notes(journal, result, before, report):
+    """Read only an acknowledged outcome. Never invoke the future provider."""
+    released = (journal / "released").read_bytes()
+    require(digest(released) == result, "Changed disclosure")
+    _, receipt = json.loads(released)
+    raw = (journal / "trial" / "outcome.json").read_bytes()
+    require(digest(raw) == receipt["outcome_sha256"], "Changed observation path")
+    tape = json.loads(raw)["future"]["messages"]
+    notes = {}
+    for role, account in report["single_case"]["values"].items():
+        entries = [row for row in account["ledger"] if row["action"] == "enter"]
+        if not entries:
+            continue
+        entry, = entries
+        snapshot, symbol = entry["key"]
+        require(snapshot == case.SID, "Wrong minute")
+        idea, = (a for a in before["row"]["answers"] if a["actor"] == role
+                 and a["symbol"] == symbol and a["status"] == "idea")
+        notes[role] = _observed_prices(symbol, tape.get(symbol, []), entry["at_ms"],
+                                       idea["cancel"]["level"])
+    return notes
+
+
 def content(before, report):
     """Presentation derived only from the verified fixture, in decision order."""
     row = before["row"]
@@ -271,6 +330,9 @@ def content(before, report):
         "Выход через 60 секунд. Исполнение по уровням отмены и цели не моделируется. Нет данных о стакане и проскальзывании.",
         case._timing(before)]
     results = case._accounts(report)[0] if report is not None else []
+    if results and "position_notes" in report:
+        for role, card in zip(case.ROLES, results, strict=True):
+            card[2].extend(report["position_notes"].get(role, []))
     return cards, notes, results
 
 
@@ -540,6 +602,9 @@ class Window:
             wrapped(panel,title,16,TEAL if net and net>0 else "#a63521" if net else NAVY,True)
             for value in detail:
                 wrapped(panel,value)
+        if report.get("position_notes"):
+            line("Время от входа по журналу. Между сделками цены неизвестны. "
+                 "Исполнение по уровню отмены не моделируется.",10)
         line(case._entry_note(report),10)
         line("Просадка по шагам 10 секунд. Один пример не доказывает прибыльность.",10)
 
