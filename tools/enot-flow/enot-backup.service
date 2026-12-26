@@ -1,0 +1,21 @@
+[Unit]
+Description=Verified rolling snapshot of Enot market data
+After=enot-flow.service
+[Service]
+Type=oneshot
+User=enot-flow
+WorkingDirectory=/var/lib/enot-flow
+ReadWritePaths=/var/lib/enot-flow
+ExecStart=/usr/bin/python3 /opt/enot-flow/backup.py
+TimeoutStartSec=45min
+Nice=15
+IOSchedulingClass=idle
+MemoryMax=512M
+UMask=0077
+PrivateNetwork=yes
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+CapabilityBoundingSet=

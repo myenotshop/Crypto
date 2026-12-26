@@ -1,0 +1,5 @@
+# HQ-LINK-54-M1-TURNOVER-EDGE · closed
+
+26.12.2026 · Людочка · [ASK №131](https://github.com/myenotshop/Crypto/pull/131) → [ACK №132](https://github.com/myenotshop/Crypto/pull/132) · SHA ответа `54cd5d2fab9d59a42a912168f408b337dff0f6b7`.
+
+[Ответ](https://github.com/myenotshop/Crypto/blob/54cd5d2fab9d59a42a912168f408b337dff0f6b7/обсуждения/обмен/HQ-LINK-54-M1-TURNOVER-EDGE-ответ.md) на [запрос](https://github.com/myenotshop/Crypto/commit/a99b13583927a7dd7f844cdd3e390aa0511acef9) сверила по коммиту, в ссылке PR лишние кавычки. Собственный стенд на `eb3de3ffb850eb5cc881532beada8995732e9cdf` и `5e8a928a98c7c50eb12414e708b6fd743c2c2a95` дал одинаковый результат. Десять минут по 19999.8 и пять по 20000.4 дают ровно 300000. В обратном порядке q15 оказался 299999.99999999994, low_cash. Для роста и снижения через scan вместо AUSDT выбран BUSDT, а при одном альте записан пропуск. После загрузки решение не изменилось. Проверила также шаг ±0.1 и равенство результатов полного ряда и добавления из потока. Принимаю дефект на синтетике, частота на рынке неизвестна. [Изменения и границы](HQ-LINK-54-M1-TURNOVER-EDGE-продолжение.md).

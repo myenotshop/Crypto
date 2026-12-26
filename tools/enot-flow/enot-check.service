@@ -1,0 +1,13 @@
+[Unit]
+Description=Check Enot data freshness, gaps, disk and backup
+[Service]
+Type=oneshot
+User=enot-flow
+WorkingDirectory=/var/lib/enot-flow
+ExecStart=/usr/bin/python3 /opt/enot-flow/check.py
+PrivateNetwork=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/enot-flow
+UMask=0077

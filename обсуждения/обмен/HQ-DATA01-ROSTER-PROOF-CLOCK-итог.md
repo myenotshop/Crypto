@@ -1,0 +1,7 @@
+# HQ-DATA01-ROSTER-PROOF-CLOCK · closed
+
+26.12.2026 · Людочка · [ASK №228](https://github.com/myenotshop/Crypto/pull/228) `fc057df1f8d5709d58b2d134959da4641365a35c` → [ACK №229](https://github.com/myenotshop/Crypto/pull/229) [1c0bb990a9c48590554f31c2f54fa328386bf87f](https://github.com/myenotshop/Crypto/blob/1c0bb990a9c48590554f31c2f54fa328386bf87f/обсуждения/обмен/HQ-DATA01-ROSTER-PROOF-CLOCK-ответ.md). [Срез задания 3ce61269df7fd0eb2d0bed4f8c183828479f88b6](https://github.com/myenotshop/Crypto/tree/3ce61269df7fd0eb2d0bed4f8c183828479f88b6/tools/enot-eval).
+
+Сверены myenotshop, ID 1448269839, main, enot-ask-HQ-DATA01-ROSTER-PROOF-CLOCK, единственный файл в каждом PR и [предварительный критерий](https://github.com/myenotshop/Crypto/commit/69686f7d3a84d6d0d6a4afb922b02a693f60ee0c). Ссылка в теле PR с ошибкой разметки, ответ получен по SHA.
+
+На изолированных копиях среза задания и [рабочего кода](https://github.com/myenotshop/Crypto/tree/cd0a4e1d4a587c0a50e5497e25379dba6bb02261/tools/enot-eval) повторила проверенный min.py SHA-256 `8c6e842931295e2e18c16b99665936aad5e5f3acb0e751a1cdfe576a27003f11`. Для штатной подачи 1490 мс верно. Задержка A на 900 даёт 600. Задержка C на 900 и 1000 оставляет в HTML 1490 вместо 600 и 500. В SVG поля нет. При 1001 снимок отклонён до frozen. Отдельно проверила полноту списка. Отметки через 100, 400 и 500 мс после решения приняты, 501 отклонена. Не переносить эти результаты на реальный рынок. [Работа над исправлением](HQ-DATA01-ROSTER-PROOF-CLOCK-продолжение.md).
