@@ -5,6 +5,8 @@ only for an explicit long idea with quote == trigger == observed price.
 Cash becomes available on receipt of each synthetic exit price.
 Separate accounts for separate actors. No inferred stop/target path.
 """
+from bisect import bisect_left
+from collections import Counter, deque
 from pathlib import Path
 import capital
 import partial_results
@@ -61,6 +63,114 @@ def _check_snapshot_order(inputs):
                                  f"{sorted(snapshots)}")
 
 
+def _bounds(times, wait):
+    """Envelope for one selected set with complete prices. No exit data."""
+    widths = Counter(times)
+    ds = sorted(widths)
+    forced = possible = cursor = right = 0
+    last = -1
+    largest = deque()
+    paths = 1
+    for d in ds:
+        start = d + HORIZON
+        end = ds[-1] if wait is None else start + wait
+        left = bisect_left(ds, start)
+        # Both ends move right. Give each exit the earliest unused D it can
+        # reach, leaving later moments available for later windows.
+        cursor = max(cursor, left)
+        while right < len(ds) and ds[right] <= end:
+            while largest and widths[ds[largest[-1]]] <= widths[ds[right]]:
+                largest.pop()
+            largest.append(right)
+            right += 1
+        while largest and largest[0] < left:
+            largest.popleft()
+        used = min(widths[d], right - cursor)
+        cursor += used
+        possible += used
+        # Only a window filled entirely by decisions forces a collision.
+        # Its right endpoint also covers every overlapping later forced window.
+        if wait is not None and right - left == wait + 1 and start > last:
+            forced += 1
+            last = end
+        # Each held exit can be placed in at most width + 1 slots.
+        if largest:
+            for _ in range(widths[d]):
+                paths *= 1 + widths[ds[largest[0]]]
+                if paths > capital.MAX_PATHS:
+                    paths = capital.MAX_PATHS + 1
+                    break
+    return forced, possible, paths
+
+
+def _can_enter(x):
+    price = (x["inputs"]["price"] or {}).get("value")
+    return (not x["gap"] and type(price) is int and price > 0
+            and x["confirmation"] is not None and x["confirmation"]["value"] == price)
+
+
+def _capacity(inputs):
+    require(inputs, "Empty trial")
+    first = inputs[0][2]
+    wait = (first["tape"]["cut_ms"] - first["input"]["decision_ms"] - HORIZON
+            if "tape" in first else None)
+    roles = {role: ([], []) for role in sorted(first["versions"])}
+    for folder, pin, plan in inputs:
+        d = plan["input"]["decision_ms"]
+        candidates = {c["symbol"]: c for c in plan["input"]["candidates"]}
+        cards = trial._read(folder, pin, plan)
+        require(len(cards) == len(candidates)*len(roles), "Incomplete decisions")
+        for card in cards:
+            row, status = card["row"], card["status"]
+            if status in ("pass", "wait"):
+                continue
+            known, gaps = roles[row["actor"]]
+            x = candidates[row["symbol"]]
+            valid = _can_enter(x)
+            if status in ("idea", "unspecified"):
+                valid = (valid and row["side"] == "long"
+                         and row["trigger"]["level"] == x["confirmation"]["value"])
+            if status == "idea" and valid:
+                known.append(d)
+            else:
+                gaps.append((d, valid))
+    report = {}
+    for role, (known, gaps) in roles.items():
+        # Mirror partial_results.calculate: unsupported cases compute a prefix
+        # only. Otherwise all subsets of possible gaps share the path budget.
+        prefix = len(gaps) > partial_results.MAX_GAPS or not all(ok for _, ok in gaps)
+        if prefix:
+            cutoff = min(d for d, _ in gaps)
+            selected = [d for d in known if d < cutoff]
+            variants = 1
+        else:
+            selected = known + [d for d, _ in gaps]
+            variants = 2 ** len(gaps)
+        lo, hi, paths = _bounds(selected, wait)
+        if variants > 1:
+            lo = _bounds(known, wait)[0]
+        cap = min(paths * variants, capital.MAX_PATHS + 1)
+        report[role] = dict(min_if_priced=lo, max_ties=hi, prefix_only=prefix,
+                            ties="excluded" if hi <= capital.MAX_TIES else
+                                 "forced_if_priced" if lo > capital.MAX_TIES else "possible",
+                            path_bound_capped=cap,
+                            paths="excluded" if cap <= capital.MAX_PATHS else "possible")
+    return report
+
+
+def capacity(refs):
+    """Read-only per-account check. No guarantee about joint products or missing exits."""
+    inputs = list(_inputs(refs))
+    _check_snapshot_order(inputs)
+    return _capacity(inputs)
+
+
+def _require_capacity(inputs):
+    for role, risk in _capacity(inputs).items():
+        if risk["ties"] != "excluded" or risk["paths"] != "excluded":
+            raise ValueError(f"Unresolved comparison capacity for {role}: {risk}")
+
+
 def freeze(refs):
     """Before any release, bind all answers, including missing ones, externally."""
     rows = []
@@ -73,6 +183,7 @@ def freeze(refs):
         rows.append(_receipt(folder, pin, plan))
     require(rows, "Empty trial")
     _check_snapshot_order(inputs)
+    _require_capacity(inputs)
     frozen = trial.digest(as_bytes(rows))
     # A previously bound suffix must not strand a new prefix (single writer).
     for folder, _, _ in inputs:
@@ -109,6 +220,7 @@ def _restore(refs, frozen, receipts):
                 require(not state["revealed"] and not (folder/"brain.jsonl").exists(),
                         "Out-of-order release")
     _check_snapshot_order(inputs)
+    _require_capacity(inputs)
     sessions = []
     for (folder, pin, plan), receipt in zip(inputs, receipts):
         require(isinstance(receipt, dict), "Need external outcome receipt")
@@ -208,11 +320,7 @@ def _account(role,sessions):
                 counts[status if status in ("wait", "pass", "unspecified") else "unknown"] += 1
                 if status not in ("pass", "wait"):
                     x = projected[s]
-                    price = (x["inputs"]["price"] or {}).get("value")
-                    possible = (not x["gap"] and type(price) is int and price > 0
-                                and x["confirmation"] is not None
-                                and x["confirmation"]["value"] == price)
-                    gaps.append((key, d, possible))
+                    gaps.append((key, d, _can_enter(x)))
                 continue
             view = trial.card_view(rows[card["id"]],log)
             quote = view["confirmation"]
