@@ -42,6 +42,25 @@ def _inputs(refs):
         yield folder, pin, plan
 
 
+def _check_snapshot_order(inputs):
+    """A role may need cash across simultaneous snapshots even for unknown cards."""
+    by_time = {}
+    for folder, pin, plan in inputs:
+        by_time.setdefault(plan["input"]["decision_ms"], []).append((folder, pin, plan))
+    for ms, group in sorted(by_time.items()):
+        if len(group) < 2:
+            continue
+        active = {}
+        for folder, pin, plan in group:
+            for card in trial._read(folder, pin, plan):
+                if card["status"] not in ("pass", "wait"):
+                    active.setdefault(card["row"]["actor"], set()).add(plan["source"][1]["id"])
+        for actor, snapshots in sorted(active.items()):
+            if len(snapshots) > 1:
+                raise ValueError(f"Need explicit snapshot sequence for {actor} at {ms}: "
+                                 f"{sorted(snapshots)}")
+
+
 def freeze(refs):
     """Before any release, bind all answers, including missing ones, externally."""
     rows = []
@@ -53,7 +72,13 @@ def freeze(refs):
                 and state["done"] == state["total"], "Need complete unrevealed decisions")
         rows.append(_receipt(folder, pin, plan))
     require(rows, "Empty trial")
+    _check_snapshot_order(inputs)
     frozen = trial.digest(as_bytes(rows))
+    # A previously bound suffix must not strand a new prefix (single writer).
+    for folder, _, _ in inputs:
+        binding = folder/"cohort.json"
+        require(not binding.exists() or (binding.is_file() and binding.read_bytes() == as_bytes(frozen)),
+                "Cannot replace a sealed file")
     for folder, _, _ in inputs:
         trial.persist(folder/"cohort.json", as_bytes(frozen))
     return frozen
@@ -83,6 +108,7 @@ def _restore(refs, frozen, receipts):
             if i > len(receipts):
                 require(not state["revealed"] and not (folder/"brain.jsonl").exists(),
                         "Out-of-order release")
+    _check_snapshot_order(inputs)
     sessions = []
     for (folder, pin, plan), receipt in zip(inputs, receipts):
         require(isinstance(receipt, dict), "Need external outcome receipt")
