@@ -119,9 +119,12 @@ def _price_spans(stream, cut, wait, rows):
     return spans
 
 
-def _segments(left, right, books):
+def _segments(left, right, books, boundaries):
     """Split the open grid interval at changes in proven prices or coverage."""
     changes = {left+1: {}, right: {}}
+    for t in boundaries:
+        if left < t < right:
+            changes[t] = {}
     for key, spans in books:
         i = bisect_left(spans, left+1, key=lambda s: s[1])
         while i < len(spans):
@@ -143,11 +146,48 @@ def _segments(left, right, books):
         yield h, stop-h, [active[k] for k,_ in books if k in active]
 
 
-def _intrastep(nodes, windows, grid_lower):
+def _inside(left, right, cash, books, due, exits, wait):
+    """Reconstruct end-of-ms holdings on an interval without new entries."""
+    times = set()
+    for key, _ in books:
+        times.add(due[key])
+        if key in exits:
+            credit = exits[key]["at_ms"]
+            times.update((credit-wait, credit))
+
+    for h, length, active in _segments(left, right, books, times):
+        balance, missing, pending, proofs = cash, 0, [], []
+        marks = [m for m in active if h < due[m["key"]]]
+        for key, _ in books:
+            if h < due[key]:
+                if not any(m["key"] == key for m in marks):
+                    missing += 1
+                continue
+            sale = exits.get(key)
+            if sale is None or sale["at_ms"] > h+wait:
+                # Unknown proceeds can be zero. No sale permission is inferred.
+                pending.append(key)
+                continue
+            net = sale["after"] - sale["before"]
+            if sale["at_ms"] <= h:
+                balance += net
+                proofs.append(sale["at_ms"])
+            else:
+                marks.append(dict(key=key, kind="receivable", value=net,
+                                  proof_ms=sale["at_ms"]))
+        known = balance + sum(m["price"] if "price" in m else m["value"] for m in marks)
+        proofs.extend(m["proof_ms"] for m in marks)
+        yield length, dict(kind="inside", at_ms=h, floor=known+missing,
+                           equity=None if missing or pending else known, cash=balance,
+                           marks=marks, missing_units=missing, unknown_exits=pending,
+                           proof_ms=max(proofs, default=None))
+
+
+def _intrastep(nodes, windows, grid_lower, due, exits, wait):
     """Retrospective evidence only. Never alter grid values or spendable cash."""
     peak = dict(kind="initial", at_ms=None, floor=linked.INITIAL)
     lower, witness = grid_lower, None
-    eligible = proven = 0
+    eligible = proven = bridges = 0
 
     def observe(point):
         nonlocal lower, witness, peak
@@ -165,18 +205,14 @@ def _intrastep(nodes, windows, grid_lower):
             continue
         right, books = windows[left]
         eligible += right-left-1
-        for h, length, marks in _segments(left, right, books):
-            missing = len(books)-len(marks)
-            known = node["cash"]+sum(m["price"] for m in marks)
-            if not missing:
+        bridges += any(due[key] < right for key, _ in books)
+        for length, point in _inside(left, right, node["cash"], books, due, exits, wait):
+            if point["equity"] is not None:
                 proven += length
-            # One positive integer per unknown pre-horizon unit, as on the grid.
-            observe(dict(kind="inside", at_ms=h, floor=known+missing,
-                         equity=None if missing else known, cash=node["cash"],
-                         marks=marks, missing_units=missing,
-                         proof_ms=max((m["proof_ms"] for m in marks), default=None)))
-    return dict(basis="retrospective_before_exit", lower=lower, witness=witness,
-                eligible_ms=eligible, proven_ms=proven, intervals=len(windows))
+            observe(point)
+    return dict(basis="retrospective_no_entries", lower=lower, witness=witness,
+                eligible_ms=eligible, proven_ms=proven, intervals=len(windows),
+                exit_intervals=bridges)
 
 
 def _same_trade(rows, left, right, cut1, cut2):
@@ -278,6 +314,14 @@ def _bounds(nodes):
     return dict(lower=low, upper=high, exact=low if low == high else None)
 
 
+def _only_sales(ledger, cursor, right):
+    while cursor < len(ledger) and ledger[cursor]["at_ms"] < right:
+        if ledger[cursor]["action"] != "exit":
+            return False
+        cursor += 1
+    return True
+
+
 def _curve(grid, account, read, due):
     ledger = account["ledger"]
     if ledger and ledger[-1]["at_ms"] > grid.last_ms:
@@ -297,8 +341,8 @@ def _curve(grid, account, read, due):
                 held.remove(row["key"])
         right = h + grid.step_ms
         if (grid.step_ms > 1 and right <= grid.last_ms and 1 <= len(held) <= 2
-                and (cursor == len(ledger) or ledger[cursor]["at_ms"] >= right)
-                and all(right <= due[k] for k in held) and hasattr(read, "spans")):
+                and hasattr(read, "spans")
+                and _only_sales(ledger, cursor, right)):
             books = [(k, read.spans(k, grid.wait_ms)) for k in sorted(held)]
             if all(spans is not None for _, spans in books):
                 windows[h] = right, books
@@ -338,7 +382,8 @@ def _curve(grid, account, read, due):
             bounds["lower"] = max(bounds["lower"], max(p["lower"] for p in pairs))
     if windows:
         result["drawdown_scope"] = "grid_nodes"
-        result["intrastep"] = _intrastep(nodes, windows, bounds["lower"])
+        result["intrastep"] = _intrastep(nodes, windows, bounds["lower"],
+                                            due, exits, grid.wait_ms)
     return result
 
 
