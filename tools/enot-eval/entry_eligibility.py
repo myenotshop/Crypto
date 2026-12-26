@@ -393,6 +393,20 @@ def _joint_funding(sessions, queues, requests, permissions, lost, variants, fee)
                 required=required, missing=missing, examples=examples)
 
 
+def _recorded_decision(variants, role, key):
+    """Project a single verified reservation only if every path agrees."""
+    common = None
+    for path in variants:
+        rows = [r for r in path["accounts"][role]["decisions"] if r["key"] == key]
+        if len(rows) != 1 or (common is not None and rows[0] != common):
+            return None
+        common = rows[0]
+    if common is not None:
+        return dict(basis="confirmed_credits_only", action=common["action"],
+                    free_before=common["free_before"], amount=common["amount"],
+                    free_after=common["free"])
+
+
 def _funding_check(prefix, keys, queues, requests, permissions, lost_prices, fee):
     """Affordability at the first stable stop, not a fill or a ledger row.
 
@@ -411,6 +425,13 @@ def _funding_check(prefix, keys, queues, requests, permissions, lost_prices, fee
     shortfall = max(0, debit - stop["free_floor"])
     result = dict(key=key, required=debit, shortfall=shortfall,
                   covered_at_floor=shortfall == 0, if_timely_sale=None)
+    # A missing derived price is constrained by its frozen evidence. Its
+    # final reason can depend on messages received AFTER the decision.
+    missing = [lost_prices[k] for k in stop["unresolved"]
+               if k in lost_prices and lost_prices[k]["source"] != "supplied"]
+    if missing:
+        result["retrospective_unpriced_exits"] = missing
+        return result
     if len(stop["unresolved"]) == 1:
         prior, = stop["unresolved"]
         sale = permissions.get(prior)
@@ -527,7 +548,7 @@ def reservations(requests, sales, sessions, linked):
 
     permissions = {(r["snapshot"],r["uid"]):r for r in sales}
     credits, receipts, messages, uncertain = {}, {}, {}, {}
-    lost_prices = set()
+    lost_prices = {}
     for plan,result,_ in sessions:
         sid = plan["source"][1]["id"]
         future = result["future"]
@@ -540,7 +561,11 @@ def reservations(requests, sales, sessions, linked):
                 if future["through_ms"] <= times[-1]:
                     uncertain[key] = future["through_ms"]
                     if price is None:
-                        lost_prices.add(key)
+                        lost_prices[key] = dict(
+                            key=key, source=plan["outcome_source"],
+                            reason=result["exit_reasons"].get(symbol),
+                            through_ms=future["through_ms"],
+                            cut_ms=plan.get("tape", {}).get("cut_ms"))
                 continue
             receipt = future["received_ms"][symbol]
             proof = permissions[key]["permission_ms"] if key in permissions else receipt
@@ -604,6 +629,8 @@ def reservations(requests, sales, sessions, linked):
             check = _funding_check(prefix, intents[role], queues, by_key, permissions,
                                    lost_prices, linked.FEE)
             if check is not None:
+                if "retrospective_unpriced_exits" in check:
+                    check["recorded"] = _recorded_decision(variants, role, check["key"])
                 prefix["funding_check"] = check
         # Keep conservative prefixes for claims that would have to survive
         # missing evidence. Replay the recorded policy separately, with the
