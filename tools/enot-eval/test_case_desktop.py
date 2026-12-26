@@ -38,6 +38,69 @@ class Desktop(TestCase):
             fresh.reveal(self.name)
         self.assertEqual(fresh.read(self.name)[1], result)
 
+    def test_price_notes_only_after_reveal_and_only_for_entered_symbol(self):
+        before = self.store.read(self.name)
+        self.assertFalse(desktop.content(*before[2:])[2])
+        self.store.reveal(self.name)
+        with patch.object(desktop.case, "_world") as future:
+            after = desktop.Episodes(self.home).read(self.name)
+            future.assert_not_called()
+        self.assertEqual(before[2], after[2])
+        report = after[3]
+        self.assertEqual(set(report["position_notes"]), {"local", "A"})
+        cards = desktop.content(*after[2:])[2]
+        self.assertEqual(cards, desktop.content(*after[2:])[2])
+        self.assertIn("TEST-A#1 · уровень отмены 40", cards[0][2])
+        self.assertNotIn("TEST-B#1 · уровень отмены 50", cards[0][2])
+        self.assertIn("TEST-B#1 · уровень отмены 50", cards[1][2])
+        self.assertIn("Минимум наблюдений 52", cards[0][2])
+        self.assertIn("Минимум наблюдений 63", cards[1][2])
+        self.assertIn("Событие +19999 мс · получено +20000 мс", cards[0][2])
+        self.assertIn("Событие +49999 мс · получено +50000 мс", cards[1][2])
+        self.assertNotIn("уровень отмены", str(cards[2]))
+        self.assertEqual([row[-1] for row in cards], [6,-7,0])
+
+    def test_trade_below_level_does_not_execute_stop(self):
+        data = desktop.case._world("even")
+        with patch.object(desktop.case, "_world", return_value=data):
+            self.store.reveal(self.name)
+        cards = desktop.content(*self.store.read(self.name)[2:])[2]
+        self.assertIn("Первая цена ниже уровня", cards[1][2])
+        self.assertIn("Цена 30", cards[1][2])
+        self.assertIn("TEST-B#1 · выход 72", cards[1][2])
+        self.assertEqual(cards[1][-1], 0)
+        self.assertNotIn("Цена 30", cards[0][2])
+
+    def test_equality_is_not_a_rule_and_gap_is_unknown(self):
+        c = desktop.case
+        tape = c._world("even")["messages"][c.B]
+        trades = [t for t in tape if t["kind"] == "trade"]
+        trades[0]["price"] = 1
+        trades[2]["price"] = 50
+        lines = desktop._observed_prices(c.B, tape, c.D, 50)
+        self.assertIn("Первое касание · правило равенства не задано", lines)
+        self.assertIn("Цена 50", lines)
+        trades[3]["price"] = 30
+        self.assertIn("Минимум наблюдений 30", desktop._observed_prices(c.B, tape, c.D, 50))
+        trades[2]["received_ms"] += 1
+        self.assertIn("недостаточно", desktop._observed_prices(c.B, tape, c.D, 50)[1])
+        with patch.object(c, "_world", return_value=c._world("mid-gap")):
+            self.store.reveal(self.name)
+        rows = desktop.content(*self.store.read(self.name)[2:])[2]
+        self.assertIn("недостаточно", str(rows[0][2]))
+        self.assertNotIn("Все 6 цен", str(rows[0][2]))
+        self.assertIn("Все 6 цен выше уровня", rows[1][2])
+        self.assertEqual(rows[0][-1], 6)
+
+    def test_observation_path_must_match_external_receipt(self):
+        self.store.reveal(self.name)
+        _, result, before, report = self.store.read(self.name)
+        journal = self.folder / "outcome" / "journal"
+        path = journal / "trial" / "outcome.json"
+        path.write_bytes(path.read_bytes()+b" ")
+        with self.assertRaisesRegex(ValueError,"Changed observation path"):
+            desktop._position_notes(journal, result, before, report)
+
     def test_future_replaced_on_copy(self):
         copy = desktop.Episodes(self.home.parent / "copy")
         shutil.copytree(self.home, copy.home)
