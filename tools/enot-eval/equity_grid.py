@@ -132,3 +132,50 @@ def annotate(grid, sessions, reports):
                     if (role, index) not in paths:
                         paths[role, index] = _curve(grid, account, read, due)
                     account["valuation"] = paths[role, index]
+
+
+def annotate_reserves(grid, sessions, batch, requests):
+    """Revalue each one-round settlement. Never borrow another path's curve.
+
+    cash and equity reflect the reconstructed fills. free and reserved describe
+    the end of the millisecond, after all messages timestamped there. For a
+    pending fill the amount is already absent from reconstructed cash. For a
+    pending refusal it must still be subtracted from freely available cash.
+    """
+    if batch["status"] != "atomic_batch":
+        return
+    read, due = _reader(sessions)
+    at = batch["at_ms"]
+    proofs = {(r["snapshot"],r["uid"]):r["proof_ms"] for r in requests}
+    for variant in batch["variants"]:
+        for account in variant["accounts"].values():
+            settled = account["settled"]
+            if settled is None:
+                account["valuation"] = None
+                continue
+            amounts = {r["key"]:r["amount"] for r in account["decisions"]
+                       if r["action"]=="reserve"}
+            returned = {r["key"]:r["at_ms"] for r in account["released"]}
+            spent = {r["key"]:r["before"]-r["after"] for r in settled["ledger"]
+                     if r["action"]=="enter"}
+            require(returned.keys().isdisjoint(spent) and
+                    returned.keys() | spent.keys() == amounts.keys() and
+                    all(proofs[k] is not None for k in amounts) and
+                    all(amounts[k]==v for k,v in spent.items()) and
+                    all(proofs[k]==t for k,t in returned.items()), "Inconsistent reserve")
+            curve = _curve(grid,settled,read,due)
+            account["valuation"] = curve
+            last = max((proofs[k] for k in amounts),default=None)
+            for node in curve["nodes"]:
+                h = node["at_ms"]
+                pending = {k for k in amounts if at <= h < proofs[k]}
+                reserved = sum(amounts[k] for k in pending)
+                free = node["cash"]-sum(amounts[k] for k in pending if k in returned)
+                require(free>=0, "Overdrawn reserve")
+                proof = last if h>=at else None
+                late = proof is not None and proof>h+grid.wait_ms
+                node.update(free=free,reserved=reserved,entry_proof_ms=proof,
+                            entry_after_deadline=late,
+                            equity_by_deadline=None if late else node["equity"])
+            curve["drawdown_by_deadline"] = (None if any(
+                n["entry_after_deadline"] for n in curve["nodes"]) else curve["drawdown"])
