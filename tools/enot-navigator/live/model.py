@@ -9,7 +9,9 @@ TASKS = "задачи.md"
 STRATEGY = "проект/Штаб-3.1.md"
 LAB = "внешние-материалы/енот-исследования/"
 COURSE = LAB + "обучение-енота/Хомяк-навыки.md"
+MODES = "проект/Режимы-Штаба.md"
 FILES = [TASKS, STRATEGY, COURSE]
+STUDY = "обсуждения/обучение/"
 EXCHANGE = "обсуждения/обмен/"
 MARK = re.compile(r"\[([^\]\n]+)\]\(([^)\n]+)\)")
 CODE = r"[A-Z]{1,16}[0-9]{2,4}"
@@ -151,16 +153,18 @@ def main_view(files,sha):
     return dict(sha=sha,cards=rows,dirs=dirs,goals=goals,aim=aim,decision=decision,
                 course=learning(files.get(COURSE,"")),log=journal(files[TASKS],sha))
 
-def pairs(prs):
+def pairs(prs, study=False):
     # Status of a PR on github.com is separate from the review outcome on main.
     results={}
     for p in prs:
         try:
-            m=PAIR.fullmatch(p["title"])
+            m=(HM_PAIR if study else PAIR).fullmatch(p["title"])
             if not m or p.get("draft") is not False or p["user"]["login"].lower()!="myenotshop": continue
             role,code=m.groups()
             if p["head"]["repo"]["full_name"]!=REPO or p["base"]["ref"]!="main": continue
-            if role=="ASK" and p["head"]["ref"]!="enot-ask-"+code: continue
+            prefix="enot-hm-ask-" if study else "enot-ask-"
+            if role=="ASK" and p["head"]["ref"]!=prefix+code: continue
+            if role=="ACK" and not p["head"]["ref"].startswith("claude/"): continue
             no=int(p["number"])
             if no<=0: continue
             datetime.fromisoformat(p["created_at"].replace("Z","+00:00"))
@@ -174,18 +178,20 @@ def pairs(prs):
             item=results.setdefault(code,{"id":code})
             if role in item: item["duplicate"]=True
             item[role]=dict(num=no,text=plain(raw,350),brief=brief,when=p["created_at"],state=p.get("state"))
+            tip=p["head"].get("sha","")
+            if SHA.fullmatch(tip): item[role]["sha"]=tip
         except (KeyError,AttributeError,ValueError,TypeError): continue
     return sorted((i for i in results.values() if "ASK" in i),key=lambda i:i["ASK"]["num"],reverse=True)[:3]
 
-def outcome_path(code):
+def outcome_path(code,study=False):
     if not re.fullmatch("[A-Z0-9-]{1,48}",code): raise ValueError
-    return EXCHANGE+code+"-итог.md"
+    return (STUDY if study else EXCHANGE)+code+"-итог.md"
 
-def resolve(records,files,sha):
+def resolve(records,files,sha,study=False):
     result=[]
     for item in records:
         code=item["id"]
-        path=outcome_path(code)
+        path=outcome_path(code,study)
         doc=files.get(path,"")
         first=doc.strip().split("\n")[0].strip()
         entry=dict(item,status="asked",url="",result="")
@@ -195,7 +201,15 @@ def resolve(records,files,sha):
             entry["url"]=local_url(path,sha)
             entry["status"]="unknown"
             m=re.fullmatch(r"#\s+"+re.escape(code)+r"\s*·\s*(closed|blocked)",first,re.I)
-            if m:
+            if study and "ACK" in item and re.match(r"^#\s+"+re.escape(code)+r"(?=\s|$)",first):
+                # A review is published only for this exact pair of source PRs.
+                if all(re.search(r"/pull/"+str(item[k]["num"])+r"(?!\d)",doc)
+                       and (not item[k].get("sha") or item[k]["sha"] in doc)
+                       for k in ("ASK","ACK")):
+                    entry["status"]="reviewed"
+                    entry["result"]=review_summary(doc)
+                    entry["lesson"]=lesson(first,code)
+            elif m and not study:
                 entry["status"]=m[1].lower()
                 tail=doc.strip().split("\n\n")[-1].split("[Продолжение]")[0]
                 entry["result"]=plain(tail,300)
@@ -204,3 +218,60 @@ def resolve(records,files,sha):
         elif item["ASK"].get("state")!="open": entry["status"]="unknown"
         result.append(entry)
     return result
+
+HM_PAIR = re.compile(r"ENOT-HM-(ASK|ACK) ([A-Z0-9-]{1,48})")
+
+def lesson(header,code):
+    title=plain(re.sub(r"^#\s*"+re.escape(code)+r"\s*[·—-]?\s*","",header),130)
+    title=re.sub(r"^(?:Хомяк|итог сверки|сверка)\s*[·—-]?\s*","",title,flags=re.I)
+    title=re.split(r"\s*·\s*\d{2}\.\d{2}\.\d{4}",title)[0]
+    if title and title.lower() not in ("queued","ответ","closed"): return title
+    m=re.fullmatch(r"HM-W(\d\d)(\d{1,2})",code)
+    return m[1]+"."+m[2] if m else code
+
+def review_summary(doc):
+    for key in ("Для Стаса","Решение","Вывод для чтения без будущего","Вывод","Итог","Результат","Проверено"):
+        s=for_owner(doc,key)
+        if s:return s
+    for part in doc.split("\n\n")[1:]:
+        if re.match(r"^\*\*[А-ЯЁ].{4,100}?\*\* ",part) and not part.startswith(("**Продолжение","**Следующий","**Источники","**Границы")):
+            return plain(part,330)
+    return "Сверка с первоисточниками опубликована. Открой итог, чтобы увидеть найденные расхождения."
+
+def recommendations(doc):
+    # No speculative switches from free-form text, PR bodies or old journals.
+    modes={}
+    for line in doc.split("## Как обновлять")[0].splitlines():
+        cols=[x.strip() for x in line.strip().strip("|").split("|")]
+        if not line.startswith("|") or len(cols)!=6: continue
+        area,who,action,level,place,reason=cols
+        if area not in ("Разработка","Обучение") or who not in ("Людочка","Светочка"): continue
+        k=area+"/"+who
+        ok=(action in ("Обычный","Вернуть") and level=="Высокий" or
+            action=="Повысить" and level==("Pro" if who=="Людочка" else "Max"))
+        if k in modes or not ok or not reason or place not in ("Чат","Задача"):
+            modes[k]=None
+        else: modes[k]=dict(action=action,level=level,place=place,reason=plain(reason,190))
+    return modes
+
+def enrich_event(item,role,doc,study):
+    code=item["id"]
+    if not re.match(r"^#\s+"+re.escape(code)+r"(?=\s|$)",doc.strip()): return
+    rec=item[role]
+    if study and role=="ASK":
+        rec["lesson"]=lesson(doc.strip().splitlines()[0],code)
+        messages=re.search(r"\b(\d+) сообщени\w* и (\d+) PNG\b",doc)
+        if messages:rec["scope"]=[int(x) for x in messages.groups()]
+    if not rec.get("brief"): rec["brief"]=for_owner(doc)
+    if re.search(r"(?im)^\s*(?:\*\*)?Для Навигатора\s*—\s*требуется сверка режима",doc):
+        rec["verifyMode"]=True
+
+SYLLABUS="учебная-база/README.md"
+
+def lesson_topics(doc,question):
+    names={}
+    for m in re.finditer(r"(?m)^\|\s*\[([0-9.]+)\]\(уроки/\1\.md\)\s*\|\s*([^|]+)\|",doc):
+        title=plain(m[2],120).removeprefix(m[1]).strip()
+        names[m[1]]=title.split(" - ",1)[-1]
+    codes=dict.fromkeys(re.findall(r"учебная-база/уроки/([0-9.]+)\.md",question))
+    return plain(" · ".join(dict.fromkeys(names[c] for c in codes if c in names)),155)
