@@ -31,13 +31,57 @@ def _version():
     return trial.digest(Path(__file__).read_bytes().replace(b"\r\n", b"\n"))
 
 
+POLICY = "retain-trades-withhold-overlapping-ideas-v1"
+
+
+def _warnings(refs, groups):
+    """Adjacent entries suffice to detect risk, not to count actual overlaps."""
+    previous, warnings = {}, []
+    for folder, pin, plan in sorted(linked._inputs(refs), key=lambda r:r[2]["input"]["decision_ms"]):
+        at = plan["input"]["decision_ms"]
+        snap = plan["source"][1]["id"]
+        for card in trial._read(folder, pin, plan):
+            if card["status"] != "idea":
+                continue
+            row = card["row"]
+            group = groups[snap, row["symbol"]]
+            key = (row["actor"], group)
+            if key in previous:
+                earlier, first, cut = previous[key]
+                if cut is None or at <= cut:
+                    warnings.append(dict(role=key[0], idea=group, first=first, repeat=snap,
+                                         first_ms=earlier, repeat_ms=at, cut_ms=cut))
+            previous[key] = (at, snap, plan.get("tape", {}).get("cut_ms"))
+    return warnings
+
+
+def preview(refs, assignments):
+    """Never use future prices or assume the account remains at its initial cash."""
+    refs = list(refs)
+    return _warnings(refs, _index(refs, assignments))
+
+
+def _binding(refs, groups, frozen):
+    return as_bytes(dict(cohort=frozen, version=_version(), policy=POLICY,
+                         warnings=_warnings(refs, groups),
+                         groups=[[*k, groups[k]] for k in sorted(groups)]))
+
+
+def verify(refs, frozen, pin):
+    raw = (refs[0][0]/"efficiency.json").read_bytes()
+    require(trial.digest(raw) == pin, "Grouping changed")
+    plan = json.loads(raw)
+    groups = _index(refs, plan["groups"])
+    require(raw == _binding(refs, groups, frozen), "Wrong cohort, policy or code")
+    return groups, plan["warnings"]
+
+
 def freeze(refs, assignments):
     """Call before releasing any outcome. Retain the returned pair externally."""
     refs = list(refs)
     groups = _index(refs, assignments)
     frozen = linked.freeze(refs)
-    raw = as_bytes(dict(cohort=frozen, version=_version(),
-                        groups=[[*k, groups[k]] for k in sorted(groups)]))
+    raw = _binding(refs, groups, frozen)
     trial.persist(refs[0][0]/"efficiency.json", raw)
     return frozen, trial.digest(raw)
 
@@ -51,6 +95,7 @@ def _measure(run, decisions, groups, observations):
     eligible = {k for k, d in decisions.items() if d["status"] == "idea"
                 and d["entry"] == "now" and not d.get("excluded")}
     attempts, held, closed, totals, skipped = set(), {}, [], {}, []
+    overlaps = []
     cash, gross, fees, last = linked.INITIAL, 0, 0, 0
     for r in run["ledger"]:
         k, action, t = tuple(r["key"]), r["action"], r["at_ms"]
@@ -75,8 +120,10 @@ def _measure(run, decisions, groups, observations):
                 skipped.append(list(k))
             else:
                 require(action == "enter", "Missing entry")
-                require(all(groups[open_key] != groups[k] for open_key in held),
-                        "Overlapping entries of the same idea need fill-level accounting")
+                open_same = [list(old) for old in held if groups[old] == groups[k]]
+                if open_same:
+                    overlaps.append(dict(idea=groups[k], at_ms=t, opened=open_same,
+                                         repeat=list(k)))
                 cash -= price + linked.FEE
                 held[k] = price
         fee = 0 if action == "skip" else linked.FEE
@@ -88,21 +135,24 @@ def _measure(run, decisions, groups, observations):
             and net == run["net"] == gross - fees == cash - linked.INITIAL
             and (cash, fees, gross) == (run["cash"], run["fees"], run["gross_closed"]),
             "Unbalanced or incomplete account")
+    # Cash and per-trade amounts remain auditable. Never silently remove
+    # one trade, re-key it, or use the remaining groups as a denominator.
+    if overlaps:
+        for row in closed:
+            row["assigned_key"] = row.pop("idea")
     return dict(net=net, fees=fees, gross=gross, cash=cash,
-                trades=len(closed), ideas=len(totals), closed=closed, by_idea=totals,
+                idea_status="overlap" if overlaps else "ok", overlaps=overlaps,
+                trades=len(closed), ideas=None if overlaps else len(totals), closed=closed,
+                by_idea=None if overlaps else totals,
                 capital_skips=skipped, net_per_trade=_ratio(net,len(closed)),
-                net_per_idea=_ratio(net,len(totals)), net_per_candidate=_ratio(net,len(groups)))
+                net_per_idea=None if overlaps else _ratio(net,len(totals)), net_per_candidate=_ratio(net,len(groups)))
 
 
 def report(refs, frozen, pin, receipts):
     """Every row is a possible path of one actor, never a paired comparison."""
     refs = list(refs)
     require(refs, "Empty group")
-    raw = (refs[0][0]/"efficiency.json").read_bytes()
-    require(trial.digest(raw) == pin, "Grouping changed")
-    plan = json.loads(raw)
-    require(plan["cohort"] == frozen and plan["version"] == _version(), "Wrong cohort or code")
-    groups = _index(refs, plan["groups"])
+    groups, _ = verify(refs, frozen, pin)
     accounts = linked.evaluate(refs, frozen, receipts)
     _, sessions = linked._restore(refs, frozen, receipts)
     observations = {}
