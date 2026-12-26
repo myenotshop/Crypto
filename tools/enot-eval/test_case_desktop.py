@@ -180,6 +180,70 @@ class Desktop(TestCase):
                 self.store.read(self.name)
             self.assertNotIsInstance(error.exception, desktop.RegistrationMismatch)
 
+    def test_multiple_names_require_a_choice_even_after_refresh(self):
+        self.store.reveal(self.name)
+        newer = self.store.new()
+        w = self.controller()
+        with patch.object(self.store, "read") as read, patch.object(self.store, "reveal") as save:
+            for _ in range(3):
+                self.assertTrue(w.refresh())
+                self.assertEqual(w.picker.get(), "")
+            w.open()
+            self.assertIn("Выберите эпизод", w.label.call_args_list[-2].args[1])
+            self.assertIn("по имени", w.label.call_args.args[1])
+            self.assertIsNone(w.active)
+            self.assertIsNone(w.shown_pin)
+            w.show_button.configure.assert_called_with(state="disabled")
+            w.reveal()
+            read.assert_not_called()
+            save.assert_not_called()
+            w.draw.assert_not_called()
+        for name in (self.name, newer):
+            w.picker.set(name)
+            w.selected(None)
+            self.assertIsNone(w.active)
+            self.assertIsNone(w.shown_pin)
+            w.show_button.configure.assert_called_with(state="disabled")
+            w.open()
+            self.assertTrue(w.refresh())
+            self.assertEqual(w.active, name)
+            self.assertEqual(w.draw.call_args.kwargs["name"], name)
+            self.assertEqual(bool(w.draw.call_args.args[1]), name == self.name)
+
+    def test_equal_times_and_backwards_clock_do_not_pick_first(self):
+        w = self.controller()
+        from datetime import datetime
+        for hour, suffix in [(10, "f"), (10, "1"), (9, "a")]:
+            with patch.object(desktop, "datetime") as clock, patch.object(desktop, "uuid") as ids:
+                clock.now.return_value = datetime(2026, 12, 27, hour)
+                ids.uuid4.return_value.hex = suffix * 32
+                w.new()
+            self.assertEqual(w.active, f"20261227-{hour:02d}0000-" + suffix * 10)
+            self.assertEqual(w.picker.get(), w.active)
+            self.assertTrue(w.shown_pin)
+            restart = self.controller()
+            restart.open()
+            self.assertEqual(restart.picker.get(), "")
+            restart.draw.assert_not_called()
+        self.assertNotEqual(w.active, self.store.names()[0])
+        w.reveal()
+        self.assertTrue(self.store.read(w.active)[1])
+        for other in set(self.store.names()) - {w.active}:
+            self.assertIsNone(self.store.read(other)[1])
+
+    def test_picker_failure_does_not_reselect_first_when_index_recovers(self):
+        second = self.store.new()
+        w = self.controller()
+        w.picker.set(second)
+        w.open()
+        self.assertEqual(w.active, second)
+        with patch.object(self.store, "names", side_effect=PermissionError):
+            self.assertFalse(w.refresh())
+        w.open()
+        self.assertIsNone(w.active)
+        self.assertEqual(w.picker.get(), "")
+        self.assertIn("Выберите эпизод", w.label.call_args_list[-2].args[1])
+
     def test_link_before_cleanup_and_lost_response(self):
         w = self.controller()
         w.open()
@@ -197,10 +261,13 @@ class Desktop(TestCase):
                 raise OSError("lost response")
         with patch.object(desktop.os, "link", lose_response), patch.object(desktop.case, "_world") as future:
             w.new()
+            self.assertIn("Создание не подтверждено", w.label.call_args_list[-2].args[1])
             self.assertEqual(len(pending), 1)
+            self.assertEqual(w.picker.get(), "")
+            w.open()
+            self.assertIn("Выберите эпизод", w.label.call_args_list[-2].args[1])
             self.assertIsNone(w.active)
             self.assertIsNone(w.shown_pin)
-            self.assertIn("Создание не подтверждено", w.label.call_args_list[-2].args[1])
             name, = set(self.store.names()) - {self.name}
             w.picker.set(name)
             w.open()
