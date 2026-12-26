@@ -310,6 +310,37 @@ def _role_prefix(plans, keys, requests, options, credits, linked, queues, uncert
                 blocked_before=boundary, settled=None)
 
 
+def _funding_check(prefix, keys, queues, requests, permissions, lost_prices, fee):
+    """Affordability at the first stable stop, not a fill or a ledger row.
+
+    Extra proceeds cannot hurt a single request. With a competing request,
+    more cash can instead fund a higher priority unit and change the result.
+    Compare only the recorded prefix, never independent cuts across roles.
+    """
+    stop = prefix["blocked_before"]
+    if not stop:
+        return None
+    queue = [(key, debit) for key, debit in queues[stop["snapshot"]]
+             if key in keys and key not in prefix["known_denials"]]
+    if len(queue) != 1:
+        return None
+    (key, debit), = queue
+    shortfall = max(0, debit - stop["free_floor"])
+    result = dict(key=key, required=debit, shortfall=shortfall,
+                  covered_at_floor=shortfall == 0, if_timely_sale=None)
+    if len(stop["unresolved"]) == 1:
+        prior, = stop["unresolved"]
+        sale = permissions.get(prior)
+        at = stop["at_ms"]
+        # A price alone cannot establish an entry or release its proceeds.
+        # A tied proof needs a separate order analysis.
+        if (prior in lost_prices and requests[prior]["status"] == "allowed"
+                and requests[prior]["proof_ms"] < at and sale
+                and sale["status"] == "allowed" and sale["permission_ms"] < at):
+            result["if_timely_sale"] = dict(key=prior, min_price=shortfall+fee)
+    return result
+
+
 def _cash_checkpoints(plans, cuts, rows, requests, credits, initial):
     """Replay free cash forward, independently of _rounds' cumulative balance.
 
@@ -413,6 +444,7 @@ def reservations(requests, sales, sessions, linked):
 
     permissions = {(r["snapshot"],r["uid"]):r for r in sales}
     credits, receipts, messages, uncertain = {}, {}, {}, {}
+    lost_prices = set()
     for plan,result,_ in sessions:
         sid = plan["source"][1]["id"]
         future = result["future"]
@@ -424,6 +456,8 @@ def reservations(requests, sales, sessions, linked):
             if got is None or price is None or key in unknown or key in uncertain_sales:
                 if future["through_ms"] <= times[-1]:
                     uncertain[key] = future["through_ms"]
+                    if price is None:
+                        lost_prices.add(key)
                 continue
             receipt = future["received_ms"][symbol]
             proof = permissions[key]["permission_ms"] if key in permissions else receipt
@@ -483,6 +517,11 @@ def reservations(requests, sales, sessions, linked):
     if uncertain:
         prefixes = {role: _role_prefix(plans, keys, by_key, options, credits, linked, queues, uncertain)
                     for role, keys in intents.items()}
+        for role, prefix in prefixes.items():
+            check = _funding_check(prefix, intents[role], queues, by_key, permissions,
+                                   lost_prices, linked.FEE)
+            if check is not None:
+                prefix["funding_check"] = check
         # Keep conservative prefixes for claims that would have to survive
         # missing evidence. Replay the recorded policy separately, with the
         # same cut for every role. Never mix their independent projections.
