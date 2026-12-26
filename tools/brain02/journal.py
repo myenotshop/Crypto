@@ -93,9 +93,14 @@ def check(r):
     need(isinstance(r, dict) and r.get("kind") in FIELDS, "Неизвестный вид записи")
     k = r["kind"]
     extended = k == "card" and "confirmation" in r
+    proof = k == "snapshot" and "filter_head" in r
     intent = k == "card" and "entry" in r
     exact(r, COMMON + " " + FIELDS[k] + (" confirmation" if extended else "")
-          + (" entry" if intent else ""), k)
+          + (" entry" if intent else "") + (" filter_head" if proof else ""), k)
+    if proof:
+        h = r["filter_head"]
+        need(r["mode"] == "fixture" and type(h) is str and len(h) == 64
+             and all(c in "0123456789abcdef" for c in h), "Отпечаток опыта отбора")
     if intent:
         need(r["action"] == "idea" and r["entry"] in ("now", "wait"),
              "Намерение входа допустимо только у идеи")
