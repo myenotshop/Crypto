@@ -93,7 +93,7 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <button type="button" id="paperClear">Снять выбор</button>
 </div>
 <div id="paperComparison" role="status"></div>
-<small>Отдельные файлы выбора, исключений, сравнений, котировок и проходов сюда не входят. Даже при совпадении записей сохраняй обе копии до проверки.</small>
+<small>Отдельные файлы выбора, сопровождения M1, исключений, сравнений, котировок и проходов сюда не входят. Даже при совпадении записей сохраняй обе копии до проверки.</small>
 </details>
 <div id="paperCohorts" hidden>
 <div id="exitCounts"></div>
@@ -112,6 +112,10 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <button id="exclusionFile" disabled>Скачать сводку исключений JSON</button>
 <small>До 128 решений в отдельной сводке. В основном журнале причин нет.</small></details>
 <div id="paperTracking" role="status" class="sub"></div>
+<div class="wake" id="trackingWarning" role="status"></div>
+<details><summary>Наблюдения при потере M1</summary>
+<small>В карточках указаны причины неудачных проверок в обработанных срезах. Минуты без записи не доказывают паузу. Отдельный файл хранит до 32 планов с неудачными проверками. В каждой записи входа или выхода первое число означает смещение в минутах от нужной свечи, второе значение — причину или код HTTP.</small>
+<button id="trackingFile" disabled>Скачать сопровождение M1 JSON</button></details>
 <div id="paperWarn" class="wake" role="status"></div>
 <button id="paperOriginal" hidden>Скачать исходную строку без изменений (.txt)</button>
 <div id="paperRows"></div>

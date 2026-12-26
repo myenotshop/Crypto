@@ -93,7 +93,7 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <button type="button" id="paperClear">Снять выбор</button>
 </div>
 <div id="paperComparison" role="status"></div>
-<small>Отдельные файлы выбора, исключений, сравнений, котировок и проходов сюда не входят. Даже при совпадении записей сохраняй обе копии до проверки.</small>
+<small>Отдельные файлы выбора, сопровождения M1, исключений, сравнений, котировок и проходов сюда не входят. Даже при совпадении записей сохраняй обе копии до проверки.</small>
 </details>
 <div id="paperCohorts" hidden>
 <div id="exitCounts"></div>
@@ -112,6 +112,10 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <button id="exclusionFile" disabled>Скачать сводку исключений JSON</button>
 <small>До 128 решений в отдельной сводке. В основном журнале причин нет.</small></details>
 <div id="paperTracking" role="status" class="sub"></div>
+<div class="wake" id="trackingWarning" role="status"></div>
+<details><summary>Наблюдения при потере M1</summary>
+<small>В карточках указаны причины неудачных проверок в обработанных срезах. Минуты без записи не доказывают паузу. Отдельный файл хранит до 32 планов с неудачными проверками. В каждой записи входа или выхода первое число означает смещение в минутах от нужной свечи, второе значение — причину или код HTTP.</small>
+<button id="trackingFile" disabled>Скачать сопровождение M1 JSON</button></details>
 <div id="paperWarn" class="wake" role="status"></div>
 <button id="paperOriginal" hidden>Скачать исходную строку без изменений (.txt)</button>
 <div id="paperRows"></div>
@@ -1228,7 +1232,7 @@ async function scan(signal,trace=null){
  const pos=leg?queue.indexOf(target):-1;
  // Move, never add. A streamed or absent contract consumes no REST slot.
  if(pos>0){queue.splice(pos,1);queue.unshift(target)}
- let observation=fast.has(target)?'ряд из потока':pos<0?'нет в списке контрактов':'не запрошена';
+ let failure=pos<0&&!fast.has(target)?'absent':null;
  let sent=0,next=0,done=streamed,errors=0,halt=false;
  const limit=info.rateLimits?.find(x=>x.rateLimitType==='REQUEST_WEIGHT'&&x.interval==='MINUTE'&&x.intervalNum===1)?.limit;
  const budget=limit===undefined?1200:Number.isFinite(limit)&&limit>0?limit:0;
@@ -1243,11 +1247,11 @@ async function scan(signal,trace=null){
     const symbol=queue[sent++];
     try{
      const a=await series(symbol);
-     if(symbol===target)observation=a?'ряд по запросу':'непригодный ряд M1';
+     if(symbol===target&&!a)failure='invalid';
      if(a)res.push([symbol,a]);
     }catch(e){
      if(e.fatal||signal.aborted){halt=true;throw e}
-     if(symbol===target)observation='ошибка запроса'+(e.http?' HTTP '+e.http:'');
+     if(symbol===target)failure=Number.isInteger(e.http)&&e.http>=400&&e.http<=599?e.http:'error';
      if(++errors>=12&&errors>sent/3){halt=true;throw Object.assign(Error('Много ошибок загрузки минутных свечей. Проход остановлен.'),{http:e.http})}
     }
     bar.value=++done;
@@ -1268,10 +1272,12 @@ async function scan(signal,trace=null){
    streamSymbols:new Set(fast.keys()),btcStream:fast.has('BTCUSDT')};
  // Keep the original REST rank only when a due request competed for space.
  if(pos>=0&&sent>0&&attempts<total)snap.followRequest={symbol:target,rank:pos+1};
+ if(pos>=0&&sent===0)failure=cap?'timeout':'budget';
+ if(leg&&failure)snap.followFailure={...leg,failure};
  trace?.progress('paper',T);
  const accepted=paperUI.record(snap);
  if(accepted){
-   if(pos>=0&&sent===0)observation=cap?'не хватило времени на запрос':'нет доступных запросов';
+   const observation=failure?paperMissLabel(failure):fast.has(target)?'ряд из потока':'ряд по запросу';
    set('paperTracking',leg?'Срез '+kyivStamp(T)+' · '+target+' · '+(leg.entry?'вход':'выход')+
      ' на '+kyivStamp(leg.at)+' · '+observation:'');
  }
@@ -1969,7 +1975,10 @@ function paperAlternatives(initial,choices,allowStorage){
        row.symbol+' / '+x.symbol+(x.side>0?' лонг':' шорт')+' · ';
      const expired=(!x.entry&&last>=row.entryAt+Radar.N*M)||(!x.exit&&last>=row.exitAt+Radar.N*M);
      if(row.status==='gap'||expired){
-       missing++;lines.push(prefix+'нет наблюдения');continue;
+       missing++;
+       const leader=row.status==='gap'?'пробел M1 у лидера':'нет полного сравнения';
+       const other=x.exit?'обе цены второй пары записаны':x.entry?'нет выхода второй пары':'нет входа второй пары';
+       lines.push(prefix+leader+' · '+other);continue;
      }
      if(!x.exit||row.status!=='closed'){
        waiting++;lines.push(prefix+'ждём данные');continue;
@@ -1990,7 +1999,7 @@ function paperAlternatives(initial,choices,allowStorage){
    $('altOriginal').hidden=original===null;
    $('altFile').disabled=!items.size;
    set('altSummary','С выбором из двух и более — '+eligible+' · полных сравнений '+full+
-     ' · из них поздних '+late+' · ждём '+waiting+' · нет наблюдения '+missing+
+     ' · из них поздних '+late+' · ждём '+waiting+' · нет наблюдения '+missing+' (для полного сравнения)'+
      ' · без записи сравнения '+unknown+' · один кандидат '+(attempts.length-eligible)+
      (full?' · средняя разница '+paperResult(differences.sum/full,' п.п.'):''));
    set('altRecent',lines.slice(-5).reverse().join('\n'));
@@ -2116,7 +2125,9 @@ function paperQuotes(initial,allowStorage){
      if(!x)continue;
      const label=row.symbol+(row.side===1?' · лонг':' · шорт')+' · '+kyivStamp(row.T);
      const summary=net===null?'нет расчёта':paperResult(net)+' по bid/ask';
-     lines.push(label+' · '+summary+(row.status==='closed'?' · по M1 '+paperResult(row.net):'')+
+     const note=row.status==='gap'?'пробел M1, итог попытки неизвестен · ':
+       row.status!=='closed'?'пока нет итога M1 · ':'';
+     lines.push(label+' · '+note+summary+(row.status==='closed'?' · по M1 '+paperResult(row.net):'')+
        '\nВход · '+detail(x.entry,row.entryAt,last)+'\nВыход · '+detail(x.exit,row.exitAt,last));
    }
    set('quoteWarning',warning);
@@ -2219,6 +2230,102 @@ function paperExclusions(state,allowStorage){
  }};
 }
 
+// Only accepted passes with a directly observed failure. No conclusion from silence.
+function paperMissLabel(code){
+ if(Number.isInteger(code)&&code>=400&&code<=599)return 'ошибка запроса HTTP '+code;
+ const labels={absent:'нет в списке контрактов',invalid:'непригодный ряд M1',error:'ошибка запроса',
+   timeout:'не хватило времени на запрос',budget:'нет доступных запросов'};
+ return typeof code==='string'&&Object.hasOwn(labels,code)?labels[code]:null;
+}
+
+function paperTrackingLog(state,allowStorage){
+ const key='enot-paper-tracking-v1',cap=32,items=new Map(),M=Radar.MIN,N=Radar.N;
+ let raw=null,blocked=!allowStorage,warning='',dirty=false;
+ const dump=()=>JSON.stringify({v:1,training_eligible:false,records:[...items.values()]});
+ const keys=(x,list)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===list.length&&
+   list.every(k=>Object.hasOwn(x,k));
+ function valid(x,row,next,last){
+   if(!row?.symbol||!keys(x,['T','now','symbol','side','entry','exit'])||
+      x.T!==row.T||x.now!==row.now||x.symbol!==row.symbol||x.side!==row.side)return false;
+   const first=row.entryAudit?.first?.T;
+   let previous=0;
+   for(const leg of ['entry','exit']){
+     if(!Array.isArray(x[leg])||x[leg].length>N)return false;
+     for(const point of x[leg]){
+       if(!Array.isArray(point)||point.length!==2||!Number.isInteger(point[0])||
+          point[0]<0||point[0]>=N||!paperMissLabel(point[1]))return false;
+       const t=row[leg+'At']+point[0]*M;
+       if(t<=previous||t>last||next&&t>=next.T)return false;
+       if(leg==='entry'?row.entry&&(!first||t>=first):!row.entry||first&&t<=first)return false;
+       previous=t;
+     }
+   }
+   return previous>0;
+ }
+ if(allowStorage)try{
+   raw=localStorage.getItem(key);
+   if(raw!==null){
+     const d=JSON.parse(raw);
+     if(!keys(d,['v','training_eligible','records'])||d.v!==1||d.training_eligible!==false||
+        !Array.isArray(d.records)||d.records.length>cap)throw Error();
+     const index=new Map(state.log.map((row,i)=>[row.T,i]));
+     let previous=0;
+     for(const item of d.records){
+       const i=index.get(item.T);
+       if(item.T<=previous||!valid(item,state.log[i],state.log[i+1],state.last))throw Error();
+       previous=item.T;
+       items.set(item.T,item);
+     }
+   }
+ }catch{
+   blocked=true;items.clear();
+   warning='Не удалось сверить записи сопровождения M1. Исходные данные не изменены.';
+ }
+ function save(saved){
+   if(!dirty||blocked||!saved)return;
+   try{
+     if(localStorage.getItem(key)!==raw){
+       blocked=true;warning='Записи сопровождения M1 изменены в другой вкладке.';return;
+     }
+     const next=dump();
+     localStorage.setItem(key,next);raw=next;dirty=false;
+   }catch{ /* Unsaved observations remain available in the current tab. */ }
+ }
+ function observe(row,snap,saved){
+   const miss=snap.followFailure;
+   if(miss&&Paper.open(row)&&miss.symbol===row.symbol&&miss.entry===(row.status==='planned')){
+     const {T,now,symbol,side}=row,leg=miss.entry?'entry':'exit';
+     const item=items.get(T)??{T,now,symbol,side,entry:[],exit:[]};
+     const updated={...item,[leg]:[...item[leg],[(snap.T-miss.at)/M,miss.failure]]};
+     if(miss.at===row[leg+'At']&&valid(updated,row,null,snap.T)){
+       items.set(T,updated);
+       if(items.size>cap)items.delete(items.keys().next().value);
+       dirty=true;
+     }
+   }
+   save(saved);
+ }
+ function describe(row){
+   const item=items.get(row.T),lost=row.status==='gap'?(row.entry?'exit':'entry'):null;
+   const lines=[];
+   for(const leg of ['entry','exit']){
+     const points=item?.[leg]??[];
+     if(!points.length&&leg!==lost)continue;
+     const grouped=new Map();
+     for(const [,code] of points)grouped.set(code,(grouped.get(code)??0)+1);
+     const parts=[...grouped].map(([code,n])=>paperMissLabel(code)+' × '+n);
+     if(leg===lost&&points.length<N)parts.push('минут без подтверждения причины — '+(N-points.length));
+     lines.push((leg==='entry'?'Вход':'Выход')+' M1 · '+parts.join(' · '));
+   }
+   return lines.map(line=>'<small>'+line+'</small>').join('');
+ }
+ function render(){
+   $('trackingFile').disabled=!items.size;
+   set('trackingWarning',[warning,dirty?'Новые наблюдения M1 только в этой вкладке. Скачай их до закрытия.':''].filter(Boolean).join(' '));
+ }
+ return {observe,save,describe,render,dump};
+}
+
 const paperUI=(()=>{
  const key='enot-paper-v1', num=x=>Number.isFinite(x)&&x>0;
  let state=Paper.fresh(),raw=null,warn='',unreadable=false;
@@ -2301,9 +2408,12 @@ const paperUI=(()=>{
  }
  $('paperRetry').onclick=()=>{
    if(!retry)return;
-   exclusions.save(saveLedger());
+   const saved=saveLedger();
+   tracking.save(saved);
+   exclusions.save(saved);
    render();
  };
+ const tracking=paperTrackingLog(state,!unreadable);
  const exclusions=paperExclusions(state,!unreadable);
  const choices=paperChoices(state,!unreadable);
  const alternatives=paperAlternatives(state,choices,!unreadable);
@@ -2378,6 +2488,7 @@ const paperUI=(()=>{
          '<td>'+value(cells[key][t])+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
  }
  function render(){
+   tracking.render();
    exclusions.render(state.log);
    const groups=paperCohorts(state.log);
    const repeats=paperRepeats(state.log);
@@ -2427,6 +2538,8 @@ const paperUI=(()=>{
    set('paperWarn',[notice,conflicts.length?'Расхождений цены выхода — '+conflicts.length+
      '. В сводке сохранены первые результаты. Пересчёт показан отдельно.':'',disputed?'Расхождений цены входа — '+disputed+'. Итоги рассчитаны по первой записи и показаны отдельно.':''].filter(Boolean).join(' '));
    const x=state.log.at(-1);
+   // Local time is advisory. Only a new exchange snapshot can settle the plan.
+   const expired=Paper.open(x)&&Date.now()>=(x.entry?x.exitAt:x.entryAt)+Radar.N*Radar.MIN;
    const issues=x?.seriesConflicts||x?.quoteConflicts?
      ' · при выборе исключены пары с конфликтами или ошибками рядов — '+x.seriesConflicts+
      ', с конфликтами котировок — '+x.quoteConflicts:'';
@@ -2438,19 +2551,22 @@ const paperUI=(()=>{
    set('paperStatus',(!x?'Ожидание первого прохода · без ордеров':
      x.status==='skip'?stamp(x.T)+' · '+skip:
      x.status==='stale'?stamp(x.T)+' · сканирование дольше минуты, пропуск':
-     (x.status==='entered'?'Виртуальная позиция':'План')+' · '+x.symbol+' · ход 15 мин '+signed(x.drift)+
-      ' · спред '+spreadLabel(x.spread)+(state.last>=x.exitAt?' · ждём недостающую свечу':''))+issues+waiting+
-      (x?(Paper.open(x)?' · при выборе · ':' · ')+coverageText(x.coverage):''));
+     (expired?'По часам устройства окно M1 истекло, нужен новый проход':
+      x.status==='entered'?'Виртуальная позиция':'План')+' · '+x.symbol+' · ход 15 мин '+signed(x.drift)+
+      ' · спред '+spreadLabel(x.spread)+(!expired&&state.last>=x.exitAt?' · ждём недостающую свечу':''))+issues+waiting+
+      (x?(Paper.open(x)?' · при выборе · ':' · охват этого среза · ')+coverageText(x.coverage):''));
    $('paperRows').innerHTML=attempts.slice(-5).reverse().map(({row:x,end,seen})=>{
      const closed=x.status==='closed',gap=x.status==='gap';
      const note=entryNote(x,end);
-     return '<div class="attempt"><div><b>'+x.symbol+' · '+(x.side===1?'Лонг':'Шорт')+'</b><small>Срез '+stamp(x.T)+' · план к '+exactTime(x.now)+' · '+coverageText(x.coverage)+'</small>'+choices.repeatNote(x,repeats.byTime.get(x.T))+choices.describe(x)+'</div>'+
+     const status=expired&&Paper.open(x)?'Нужен новый проход M1':
+       ({planned:'План записан',entered:'Ждём выхода',gap:'Нет данных'})[x.status];
+     return '<div class="attempt"><div><b>'+x.symbol+' · '+(x.side===1?'Лонг':'Шорт')+'</b><small>Срез '+stamp(x.T)+' · план к '+exactTime(x.now)+' · при выборе · '+coverageText(x.coverage)+'</small>'+choices.repeatNote(x,repeats.byTime.get(x.T))+choices.describe(x)+'</div>'+
        '<div>'+leg('Вход',x.entryAt,x.entry,x.entryAudit?.first?.now,gap)+
        '<div>'+leg('Выход',x.exitAt,x.exit,seen,gap)+'</div>'+
        '<small>'+(gap?'Пробел обнаружен к '+exactTime(seen):closed?'Между закрытиями 3 мин':'По плану 3 мин')+'</small>'+
-       (note?'<small>'+note+'</small>':'')+(closed?'<small>'+exitNote(x)+'</small>':'')+'</div>'+
+       (note?'<small>'+note+'</small>':'') +tracking.describe(x)+(closed?'<small>'+exitNote(x)+'</small>':'')+'</div>'+
        (closed?'<div class="'+(paperSign(x.net)>0?'yes':paperSign(x.net)<0?'no':'neutral')+'"><b>Итог '+signed(x.net)+'</b><small>До затрат '+signed(x.gross)+' · расходы '+fmt(x.fees+x.slip,3)+'%</small></div>':
-       '<div class="wake">'+({planned:'План записан',entered:'Ждём выхода',gap:'Нет данных'})[x.status]+'</div>')+'</div>';
+       '<div class="wake">'+status+'</div>')+'</div>';
    }).join('');
  }
  function download(data,prefix,suffix,type){
@@ -2458,6 +2574,7 @@ const paperUI=(()=>{
    const link=document.createElement('a');link.href=url;link.download=prefix+Date.now()+suffix;link.click();
    setTimeout(()=>URL.revokeObjectURL(url),5000);
  }
+ $('trackingFile').onclick=()=>download(tracking.dump(),'enot-tracking-','.json','application/json');
  $('exclusionFile').onclick=()=>download(exclusions.dump(),'enot-exclusions-','.json','application/json');
  $('quoteFile').onclick=()=>download(quotes.dump(),'enot-quotes-','.json','application/json');
  $('altOriginal').onclick=()=>{
@@ -2508,6 +2625,7 @@ const paperUI=(()=>{
    }
    alternatives.observe(snap,rows,choice,saved);
    quotes.observe(previous,decision,snap,saved);
+   tracking.observe(previous.log.at(-1),snap,saved);
    exclusions.add(decision,evidence,saved);
    render();
    return true;
