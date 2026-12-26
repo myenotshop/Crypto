@@ -17,7 +17,8 @@ from test_trial import A, B, C, D, T, ROLES, fx
 # Declared before any scan or candidate generation.
 NAMES = ("one","empty","two","flat")
 UNIVERSE = ("TEST-A","TEST-B","TEST-C","TEST-D")
-PLAN = audit.Schedule("synthetic-199", tuple(radar.Window(s+":snap",D+dt,UNIVERSE,D+dt-30000)
+PLAN = audit.Schedule("synthetic-199", tuple(radar.Window(s+":snap",D+dt,UNIVERSE,D+dt-30000,
+                                  "synthetic-list",None)
                       for s,dt in zip(NAMES,(0,30000,60000,120000),strict=True)))
 IDEAS = [(s+":snap",symbol,s+symbol) for s in ("one","two","flat") for symbol in (A,B,C)]
 
@@ -160,7 +161,7 @@ class Rehearsal(TestCase):
     def test_counts_do_not_multiply_by_paths(self):
         report = play(self.root)
         c = report["counts"]
-        self.assertEqual(c["pairs"],dict(planned=16,missing=0,stale=0,late=0,rejected=7,candidates=9))
+        self.assertEqual(c["pairs"],dict(planned=16,missing=0,stale=0,unverified_roster=0,late=0,rejected=7,candidates=9))
         self.assertEqual([c["roles"][k]["requested"] for k in ROLES],[3,2,0])
         self.assertEqual([c["roles"][k]["valid"] for k in ROLES],[9,9,9])
         for mode in ("shared","separate"):
@@ -179,8 +180,8 @@ class Rehearsal(TestCase):
         one = scans["one:snap"]
         scans["one:snap"] = radar.Scan(one.path,one.head)
         c = radar.coverage_counts(PLAN,pin,scans)
-        self.assertEqual(c["pairs"],dict(planned=16,missing=4,stale=0,late=4,rejected=2,candidates=6))
-        self.assertEqual(c["slots"],dict(planned=4,missing=1,stale=0,late=1,empty=0,
+        self.assertEqual(c["pairs"],dict(planned=16,missing=4,stale=0,unverified_roster=0,late=4,rejected=2,candidates=6))
+        self.assertEqual(c["slots"],dict(planned=4,missing=1,stale=0,unverified_roster=0,late=1,empty=0,
                          missing_decisions=1,no_signal=1,decided=0))
         for role in ROLES:
             self.assertEqual(c["roles"][role],dict(valid=3,passed=3,waiting=0,
@@ -205,7 +206,7 @@ class Rehearsal(TestCase):
         scans = {"empty:snap":make_scan(self.root,"empty",T+30000,empty=True)}
         receipt = radar.freeze(plan,expected,scans,[])
         self.assertEqual(radar.compare(plan,expected,scans,receipt,[])["status"],"empty")
-        other = audit.Schedule("only-empty",(radar.Window("empty:snap",D+30000,(A,B,C),D),))
+        other = audit.Schedule("only-empty",(radar.Window("empty:snap",D+30000,(A,B,C),D,"synthetic-list",None),))
         with self.assertRaisesRegex(ValueError,"Incomplete roster"):
             radar.freeze(other,radar.pin(other),scans,[])
 
