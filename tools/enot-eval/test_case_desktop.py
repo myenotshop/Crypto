@@ -180,6 +180,64 @@ class Desktop(TestCase):
                 self.store.read(self.name)
             self.assertNotIsInstance(error.exception, desktop.RegistrationMismatch)
 
+    def test_any_episode_trace_reserves_name_before_first_write(self):
+        from datetime import datetime
+        self.store.reveal(self.name)
+        sibling = self.store.new()
+        for mask in range(1, 8):
+            with self.subTest(mask=mask):
+                copy = desktop.Episodes(self.home.parent / str(mask))
+                shutil.copytree(self.home, copy.home)
+                for bit, index in enumerate((copy.sessions, copy.receipts, copy.disclosures)):
+                    if not mask & (1 << bit):
+                        shutil.rmtree(index / self.name)
+                before = desktop.inventory(copy.home)
+                with patch.object(desktop, "datetime") as clock, patch.object(desktop, "uuid") as ids:
+                    clock.now.return_value = datetime.strptime(self.name[:15], "%Y%m%d-%H%M%S")
+                    ids.uuid4.return_value.hex = self.name[-10:] + "0"*22
+                    with patch.object(Path, "mkdir") as mkdir, patch.object(desktop.case, "prepare") as prepare:
+                        with self.assertRaises(FileExistsError):
+                            copy.new()
+                        mkdir.assert_not_called()
+                        prepare.assert_not_called()
+                self.assertEqual(desktop.inventory(copy.home), before)
+                self.assertIsNone(copy.read(sibling)[1])
+
+    def test_empty_disclosure_reserves_name_and_window_recovers(self):
+        from datetime import datetime
+        name = "20261227-010101-aaaaaaaaaa"
+        (self.store.disclosures / name).mkdir(parents=True)
+        before = desktop.inventory(self.home)
+        w = self.controller()
+        w.picker.set(self.name)
+        w.open()
+        with patch.object(desktop, "datetime") as clock, patch.object(desktop, "uuid") as ids:
+            clock.now.return_value = datetime(2026, 12, 27, 1, 1, 1)
+            ids.uuid4.return_value.hex = "a"*32
+            with patch.object(desktop.case, "_world") as future:
+                w.new()
+                self.assertIsNone(w.active)
+                self.assertIsNone(w.shown_pin)
+                self.assertEqual(w.picker.get(), "")
+                w.show_button.configure.assert_called_with(state="disabled")
+                self.assertIn("Создание не подтверждено", w.label.call_args_list[-2].args[1])
+                self.assertEqual(desktop.inventory(self.home), before)
+                ids.uuid4.return_value.hex = "b"*32
+                w.new()
+                self.assertEqual(w.active, "20261227-010101-bbbbbbbbbb")
+                future.assert_not_called()
+
+    def test_name_probe_access_denied_is_not_absence(self):
+        original = Path.lstat
+        def probe(path):
+            if path.parent == self.store.disclosures:
+                raise PermissionError("Cannot check disclosure")
+            return original(path)
+        with patch.object(Path, "lstat", probe), patch.object(Path, "mkdir") as mkdir:
+            with self.assertRaises(PermissionError):
+                self.store.new()
+            mkdir.assert_not_called()
+
     def test_multiple_names_require_a_choice_even_after_refresh(self):
         self.store.reveal(self.name)
         newer = self.store.new()
