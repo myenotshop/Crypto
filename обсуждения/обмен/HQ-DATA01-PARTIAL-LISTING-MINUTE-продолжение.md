@@ -1,0 +1,5 @@
+# HQ-DATA01-PARTIAL-LISTING-MINUTE · продолжение
+
+26.12.2026 · Людочка · [ASK №276](https://github.com/myenotshop/Crypto/pull/276) [8a6469f992f2865a5c50f50a02c3091af8e9619f](https://github.com/myenotshop/Crypto/blob/8a6469f992f2865a5c50f50a02c3091af8e9619f/обсуждения/обмен/HQ-DATA01-PARTIAL-LISTING-MINUTE.md) → [ACK №277](https://github.com/myenotshop/Crypto/pull/277) [6ec516da6867f45f62c5b24577debecc7d036d1a](https://github.com/myenotshop/Crypto/blob/6ec516da6867f45f62c5b24577debecc7d036d1a/обсуждения/обмен/HQ-DATA01-PARTIAL-LISTING-MINUTE-ответ.md). [Исходная сборка 2ca5a2ce7afebe1ff63475bf028307327f9fdc24](https://github.com/myenotshop/Crypto/tree/2ca5a2ce7afebe1ff63475bf028307327f9fdc24/tools/enot-eval).
+
+DATA01 · приоритет первый, сложность и ответственность высокие, обеим высокий. Ветка `enot-data01-listing-windows-ack277` от 2ca5a2ce7afebe1ff63475bf028307327f9fdc24. Одно продолжение — проверить квитанции до выдачи локальных фактов, разделить состав, полную минуту, ленту и записанные решения по каждому uid. Испытать порчу и потерю данных, отсутствие отметки и границу листинга. Не менять движок, условия допуска и финансовую оценку.
