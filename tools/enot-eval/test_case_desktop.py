@@ -111,3 +111,94 @@ class Desktop(TestCase):
         shutil.rmtree(self.folder)
         with self.assertRaises(ValueError):
             self.store.read(self.name)
+
+    def controller(self):
+        window = desktop.Window.__new__(desktop.Window)
+        window.store, window.active = self.store, None
+        window.body, window.picker, window.canvas = Mock(), Mock(), Mock()
+        window.show_button, window.draw, window.label = Mock(), Mock(), Mock()
+        window.body.winfo_children.return_value = []
+        window.picker.get.return_value = ""
+        def select(name):
+            window.picker.get.return_value = name
+        window.picker.set.side_effect = select
+        return window
+
+    def test_index_noise_does_not_mask_valid_sessions(self):
+        for index in (self.store.sessions, self.store.receipts):
+            (index / "desktop.ini").write_bytes(b"test")
+            (index / ".cache").mkdir()
+        w = self.controller()
+        w.open()
+        self.assertEqual(w.active,self.name)
+        w.new()
+        self.assertTrue(w.active)
+        self.assertNotEqual(w.active,self.name)
+        self.assertEqual(set(self.store.names()),{self.name,w.active})
+        w.reveal()
+        self.assertTrue(self.store.read(w.active)[1])
+        w.picker.set(self.name)
+        w.open()
+        self.assertEqual(w.active,self.name)
+        self.assertIsNone(w.draw.call_args.args[1])
+        self.assertFalse(w.label.called)
+
+    def test_index_failure_not_empty_and_no_new_write(self):
+        w = self.controller()
+        w.open()
+        with patch.object(Path,"iterdir",side_effect=PermissionError):
+            for action in (w.refresh, w.open, w.new):
+                action()
+                self.assertIsNone(w.active)
+                self.assertEqual(w.picker.get(),"")
+                self.assertIn("прочитать список", w.label.call_args_list[-2].args[1])
+            with self.assertRaises(PermissionError):
+                self.store.new()
+        self.assertEqual(self.store.names(),[self.name])
+        w.open()
+        self.assertEqual(w.active,self.name)
+        self.assertFalse(any("пока нет" in c.args[1] for c in w.label.call_args_list))
+
+    def test_missing_index_preserves_other_index_and_marks_damage(self):
+        shutil.rmtree(self.store.receipts)
+        self.assertEqual(self.store.names(),[self.name])
+        w = self.controller()
+        w.open()
+        self.assertIsNone(w.active)
+        self.assertIn("Результат скрыт",w.label.call_args_list[-2].args[1])
+        w.new()
+        self.assertTrue(w.active)
+        self.assertEqual(len(self.store.names()),2)
+
+    def test_only_index_level_ignores_foreign_files(self):
+        other = self.store.new()
+        (self.folder/"plan"/"journal"/"desktop.ini").write_bytes(b"x")
+        w = self.controller()
+        w.picker.set(self.name)
+        w.open()
+        self.assertIsNone(w.active)
+        w.picker.set(other)
+        w.open()
+        self.assertEqual(w.active, other)
+
+    def test_empty_profile_and_missing_selection_are_different(self):
+        w = self.controller()
+        w.store = desktop.Episodes(self.home.parent/"empty")
+        w.open()
+        self.assertIn("пока нет",w.label.call_args.args[1])
+        w.store = self.store
+        w.open()
+        other = self.store.new()
+        shutil.rmtree(self.folder)
+        shutil.rmtree(self.seals)
+        w.open()
+        self.assertIsNone(w.active)
+        self.assertIn("Результат скрыт",w.label.call_args_list[-2].args[1])
+        w.picker.set(other)
+        w.open()
+        self.assertEqual(w.active,other)
+
+    def test_each_level_has_its_own_label(self):
+        cards = desktop.content(*self.store.read(self.name)[2:])[0]
+        for card,price in zip(cards[:2],(60,70),strict=True):
+            self.assertEqual(card[3][1:4],[f"Вход {price}",f"Отмена {price-20}",f"Цель {price+20}"])
