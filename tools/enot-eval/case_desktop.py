@@ -28,6 +28,14 @@ def inventory(folder):
     return digest(as_bytes(entries))
 
 
+EPISODE = re.compile(r"[0-9]{8}-[0-9]{6}-[a-f0-9]{10}")
+
+
+def _directory(path):
+    require(not path.is_symlink() and not getattr(path, "is_junction", lambda: False)()
+            and path.is_dir(), "Bad storage")
+
+
 class Episodes:
     def __init__(self, home):
         self.home = Path(home)
@@ -35,18 +43,25 @@ class Episodes:
         self.sessions = self.home / "sessions"
 
     def paths(self, name):
-        require(re.fullmatch(r"[0-9]{8}-[0-9]{6}-[a-f0-9]{10}", name), "Bad episode")
+        require(EPISODE.fullmatch(name), "Bad episode")
         return self.sessions / name, self.receipts / name
 
     def names(self):
-        if not self.receipts.exists() and not self.sessions.exists():
-            return []
-        names = {p.name for p in self.receipts.iterdir()} | {p.name for p in self.sessions.iterdir()}
-        for name in names:
-            self.paths(name)
+        # Only the two index levels may contain unrelated names. Keep
+        # one-sided or damaged episodes visible so read can reject them.
+        names = set()
+        for parent in (self.home, self.receipts, self.sessions):
+            try:
+                parent.lstat()
+            except FileNotFoundError:
+                continue
+            _directory(parent)
+            if parent != self.home:
+                names.update(p.name for p in parent.iterdir() if EPISODE.fullmatch(p.name))
         return sorted(names, reverse=True)
 
     def new(self):
+        self.names()  # Don't start a write when the index cannot be read.
         name = datetime.now().strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:10]
         folder, anchors = self.paths(name)
         anchors.mkdir(parents=True)
@@ -70,8 +85,7 @@ class Episodes:
     def read(self, name):
         folder, anchors = self.paths(name)
         for p in (self.home, self.sessions, self.receipts, folder, anchors):
-            require(p.is_dir() and not p.is_symlink() and not getattr(p,"is_junction",lambda: False)(),
-                    "Bad storage")
+            _directory(p)
         stages = {p.name for p in folder.iterdir()}
         require(stages == {p.name for p in anchors.iterdir()} and
                 stages in ({"plan"}, {"plan","outcome"}), "Incomplete save")
@@ -123,7 +137,8 @@ def content(before, report):
             answers = {a["actor"]: a for a in row["answers"] if a["symbol"] == symbol}
             idea = answers["local"]
             lines = [f'Цена {data[symbol]["price"]["value"]}    OI {data[symbol]["oi"]["value"]}',
-                     f'Вход {idea["trigger"]["level"]}   Отмена {idea["cancel"]["level"]}   Цель {idea["target"]["level"]}',
+                     f'Вход {idea["trigger"]["level"]}', f'Отмена {idea["cancel"]["level"]}',
+                     f'Цель {idea["target"]["level"]}',
                      "По обороту — " + ("вход" if answers["A"]["status"] == "idea" else "пропуск")]
         cards.append((symbol, turnover, prices, lines))
     fee, start = case.linked.FEE, case.linked.INITIAL
@@ -193,10 +208,14 @@ class Window:
             child.destroy()
         self.canvas.yview_moveto(0)
 
-    def error(self):
+    def error(self, index=False):
         self.clear()
+        if index:
+            self.label(self.body,"Не удалось прочитать список эпизодов.",14,"#a63521",True).pack(pady=20)
+            self.label(self.body,"Проверьте доступ к папке Enot-M1-v01 и повторите открытие.").pack()
+            return
         self.label(self.body,"Проверка не пройдена. Результат скрыт.",15,"#a63521",True).pack(pady=24)
-        self.label(self.body,"Проверьте журнал, обе квитанции и версию программы. Исходные файлы сохранены.").pack()
+        self.label(self.body,"Проверьте журнал, квитанции и версию программы.").pack()
 
     def refresh(self):
         try:
@@ -204,8 +223,12 @@ class Window:
             self.picker.configure(values=choices)
             if choices and not self.picker.get():
                 self.picker.set(choices[0])
-        except Exception:
-            self.error()
+            return True
+        except (OSError, ValueError):
+            self.picker.configure(values=[])
+            self.picker.set("")
+            self.error(index=True)
+            return False
 
     def new(self):
         self.load("new")
@@ -219,12 +242,15 @@ class Window:
     def load(self, action):
         old = self.active
         self.clear()
+        if not self.refresh():
+            return
         try:
             name = self.picker.get()
             if action == "new":
                 name = self.store.new()
                 self.picker.set(name)
-                self.picker.configure(values=self.store.names())
+                if not self.refresh():
+                    return
             elif action == "reveal":
                 require(old and name == old, "Wrong selection")
                 self.store.reveal(name)
@@ -241,10 +267,18 @@ class Window:
 
     def draw(self, pin, result, before, report):
         cards, notes, results = content(before, report)
+        def wrapped(parent, value, size=10, color=NAVY, bold=False, pady=0):
+            widget = self.label(parent, value, size, color, bold)
+            widget.pack(fill="x", pady=pady)
+            # Use the width Tk actually allocated, including after resizes.
+            def fit(event):
+                width = max(1, event.width - 10)
+                if widget.winfo_pixels(widget.cget("wraplength")) != width:
+                    widget.configure(wraplength=width)
+            widget.bind("<Configure>", fit)
+
         def line(value, size=11, color=MUTED, bold=False):
-            widget = self.label(self.body,value,size,color,bold)
-            widget.pack(fill="x",pady=2)
-            widget.bind("<Configure>",lambda e: widget.configure(wraplength=max(100,e.width-12)))
+            wrapped(self.body, value, size, color, bold, 2)
         def grid():
             frame = self.tk.Frame(self.body,bg=PAPER)
             frame.pack(fill="x",pady=8)
@@ -258,7 +292,7 @@ class Window:
         line("01    План до исхода     /     " + pin[:12],14,NAVY,True)
         line("Цены на 0, 15, 30 и 45 секундах минуты. У каждого графика своя шкала.",10)
         for panel,(symbol, turnover, prices, detail) in zip(grid(),cards,strict=True):
-            self.label(panel, f"{symbol}    ·    оборот {turnover}",11,NAVY,True).pack(anchor="w")
+            wrapped(panel, f"{symbol}    ·    оборот {turnover}",11,NAVY,True)
             chart = self.tk.Canvas(panel,bg="white",height=46,width=180,highlightthickness=0)
             chart.pack(fill="x")
             def plot(evt, graph=chart, values=prices):
@@ -272,7 +306,7 @@ class Window:
                     graph.create_text(x,40,text=str(v),fill=MUTED,font=("Segoe UI",9))
             chart.bind("<Configure>", plot)
             for value in detail:
-                self.label(panel,value,10).pack(anchor="w")
+                wrapped(panel,value)
         for note in notes:
             line(note,10)
         if not results:
@@ -280,10 +314,10 @@ class Window:
             return
         line("02    Через минуту   /   после комиссий     ·     " + result[:12],14,NAVY,True)
         for panel,(role,title,detail,net) in zip(grid(),results,strict=True):
-            self.label(panel,role,11,NAVY,True).pack(anchor="w")
-            self.label(panel,title,16,TEAL if net and net>0 else "#a63521" if net else NAVY,True).pack(anchor="w")
+            wrapped(panel,role,11,NAVY,True)
+            wrapped(panel,title,16,TEAL if net and net>0 else "#a63521" if net else NAVY,True)
             for value in detail:
-                self.label(panel,value,10).pack(anchor="w")
+                wrapped(panel,value)
         line(case._entry_note(report),10)
         line("Просадка по шагам 10 секунд. Один пример не доказывает прибыльность.",10)
 
