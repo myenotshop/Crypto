@@ -94,6 +94,9 @@ def replay(rule, symbols, snap, path):
                 "Wrong snapshot or filter")
         index = _observations(data["observations"],symbols,rule)
         classes = {s:_classify(s,data["used"][s],index,snap,rule) for s in symbols}
-        return dict(head=digest, classes=classes, used=data["used"], rule=data["rule"])
+        selected = {s:index[data["used"][s]] for s in symbols
+                    if classes[s] in ("confirmed","refuted")}
+        return dict(head=digest, classes=classes, used=data["used"], rule=data["rule"],
+                    selected=selected)
     except (ValueError, TypeError, OSError, RecursionError, OverflowError):
         return failed("invalid_evidence")
