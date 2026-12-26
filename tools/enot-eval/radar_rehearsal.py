@@ -15,19 +15,41 @@ from memory import as_bytes
 
 
 @dataclass(frozen=True)
+class Window(audit.Slot):
+    """Observation belongs to (open_ms, decision_ms]. No implicit cadence."""
+    open_ms: int
+
+
+@dataclass(frozen=True)
 class Scan:
     path: Path
     head: str
     ref: tuple | None = None
 
 
+def _slot(w):
+    return audit.Slot(w.snapshot, w.decision_ms, w.symbols)
+
+
 def pin(plan):
-    return trial.digest(as_bytes(["radar-v1", audit.pin(plan),
+    require(type(plan) is audit.Schedule and type(plan.slots) is tuple and plan.slots,
+            "Missing radar schedule")
+    last = 0
+    bounds = []
+    for w in plan.slots:
+        require(type(w) is Window and type(w.open_ms) is int
+                and type(w.decision_ms) is int and last <= w.open_ms < w.decision_ms,
+                "Expected explicit non-overlapping radar windows")
+        last = w.decision_ms
+        bounds.append([w.snapshot, w.open_ms])
+    inner = audit.Schedule(plan.experiment, tuple(_slot(w) for w in plan.slots))
+    return trial.digest(as_bytes(["radar-v2", audit.pin(inner), bounds,
                                   trial.digest(Path(__file__).read_bytes()), trial._engine()]))
 
 
 def _one(slot, scan):
-    row = dict(snapshot=slot.snapshot, decision_ms=slot.decision_ms, symbols=slot.symbols)
+    row = dict(snapshot=slot.snapshot, open_ms=slot.open_ms, decision_ms=slot.decision_ms,
+               symbols=slot.symbols, at_ms=None, received_ms=None)
     if scan is None:
         return dict(row, status="missing")
     require(type(scan) is Scan and trial.j.word(scan.head), "Missing source head")
@@ -53,9 +75,14 @@ def _one(slot, scan):
     names = sorted(c["symbol"] for c in snap["candidates"])
     require(tuple(sorted(roster["symbols"])) == slot.symbols
             and tuple(sorted(names + list(snap["rejected"]))) == slot.symbols, "Incomplete roster")
-    row.update(head=scan.head, received_ms=received, candidates=names, rejected=snap["rejected"])
+    row.update(head=scan.head, at_ms=snap["at_ms"], received_ms=received)
+    # Late takes precedence when an old event is also recorded after D.
+    # Never expose the rejected list as eligible coverage for either case.
     if received > slot.decision_ms:
         return dict(row, status="late")
+    if snap["at_ms"] <= slot.open_ms:
+        return dict(row, status="stale")
+    row.update(candidates=names, rejected=snap["rejected"])
     if not names:
         require(scan.ref is None, "Unexpected decisions on empty scan")
         return dict(row, status="empty")
@@ -98,13 +125,13 @@ def _counts(rows):
     total = sum(len(r["symbols"]) for r in rows)
     roles = {k:dict(valid=0, passed=0, waiting=0, requested=0, unresolved=0)
              for k in ("local","A","B")}
-    slots = dict(planned=len(rows), missing=0, late=0, empty=0,
+    slots = dict(planned=len(rows), missing=0, stale=0, late=0, empty=0,
                  missing_decisions=0, no_signal=0, decided=0)
-    pairs = dict(planned=total, missing=0, late=0, rejected=0, candidates=0)
+    pairs = dict(planned=total, missing=0, stale=0, late=0, rejected=0, candidates=0)
     for row in rows:
         status = row["status"]
         slots[status] += 1
-        if status in ("missing","late"):
+        if status in ("missing","stale","late"):
             pairs[status] += len(row["symbols"])
             continue
         pairs["rejected"] += len(row["rejected"])
@@ -120,13 +147,13 @@ def _counts(rows):
                     counts["valid"] += 1
                 else:
                     counts["unresolved"] += 1
-    require(total == sum(pairs[k] for k in ("missing","late","rejected","candidates")),
+    require(total == sum(pairs[k] for k in ("missing","stale","late","rejected","candidates")),
             "Incomplete opportunity accounting")
     return dict(slots=slots, pairs=pairs, roles=roles)
 
 
 def coverage_counts(plan, expected, scans):
-    """Pre-outcome counts. Missing/late slots have no known eligible count."""
+    """Pre-outcome counts. Missing/stale/late slots have no known eligible count."""
     return _counts(inspect(plan, expected, scans))
 
 
@@ -137,7 +164,7 @@ def _checked(plan, expected, scans):
     require(not stops, f"Unreconciled radar slots: {stops}")
     # Remove only proven empty slots from the *calculation*. They stay in
     # the outer schedule, capture digest and final coverage report.
-    active = tuple(s for s, row in zip(plan.slots, rows, strict=True) if row["status"] != "empty")
+    active = tuple(_slot(s) for s, row in zip(plan.slots, rows, strict=True) if row["status"] != "empty")
     group = audit.Schedule(plan.experiment, active)
     refs = [scans[s.snapshot].ref for s in active]
     capture = trial.digest(as_bytes([expected, rows]))
