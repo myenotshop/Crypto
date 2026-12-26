@@ -350,27 +350,52 @@ def _seal(folder, pin, plan, items):
     return _verify_seal(folder, pin, items)
 
 
-def release(folder, pin, loader, *, expected_head=None):
-    """Commit the verified BRAIN replay first. Only then may the outcome reader run."""
+def release(folder, pin, loader, *, expected_head=None, expected_receipt=None):
+    """Standalone trial. Keep receipt outside the folder before resuming."""
+    require(not (folder/"cohort.json").exists(), "Use linked.release_next for a cohort")
+    return _release(folder, pin, loader, None, expected_receipt, expected_head)
+
+
+def _release(folder, pin, loader, cohort, expected_receipt, expected_head=None):
+    """Single writer. Never turn an unacknowledged read into a new observation."""
     plan = _plan(folder, pin)
     items = _read(folder, pin, plan)
     expected = {(role,c["symbol"]) for role in plan["versions"] for c in plan["input"]["candidates"]}
     require(len(items) == len(expected) and expected == {(x["row"]["actor"],x["row"]["symbol"])
             for x in items}, "Incomplete trial")
-    head = _seal(folder, pin, plan, items)
-    require(expected_head is None or expected_head == head, "Unexpected head")
     path = folder/"outcome.json"
-    if path.exists():
-        saved = json.loads(path.read_bytes())
-        future = saved["future"]
-        require(saved["head"] == head and saved["sha256"] == digest(as_bytes(future)), "Outcome changed")
+    marker = folder/"outcome.started"
+    if expected_receipt is not None:
+        require(path.is_file() and marker.is_file() and (folder/"seal.json").is_file(),
+                "Missing acknowledged outcome")
+        head = _verify_seal(folder, pin, items)
     else:
+        require(not marker.exists() and not path.exists(), "Unacknowledged outcome or missing receipt")
         require(callable(loader), "Missing outcome reader")
+        head = _seal(folder, pin, plan, items)
+    require(expected_head is None or expected_head == head, "Unexpected head")
+    binding = dict(pin=pin, head=head, cohort=cohort)
+    if expected_receipt is not None:
+        require(marker.read_bytes() == as_bytes(binding), "Outcome marker changed")
+        raw = path.read_bytes()
+        require(expected_receipt == dict(head=head, outcome_sha256=digest(raw)),
+                "External outcome receipt mismatch")
+        saved = json.loads(raw)
+        future = saved["future"]
+        require(saved == dict(binding, future=future, sha256=digest(as_bytes(future))),
+                "Outcome changed")
+    else:
+        # A crash, invalid value or loader failure leaves a terminal marker.
+        # There is no safe retry without evidence of the first observation.
+        persist(marker, as_bytes(binding))
         future = loader()
     require(isinstance(future, dict) and isinstance(future.get("prices"),dict)
             and set(future) == {"snapshot","through_ms","prices"} and future["snapshot"] == plan["source"][1]["id"]
             and j.stamp(future["through_ms"]) and future["through_ms"] > plan["input"]["decision_ms"]
             and set(future["prices"]) == {s for _,s in expected}
             and all(v is None or (_finite(v) and v > 0) for v in future["prices"].values()), "Wrong outcome")
-    persist(path, as_bytes(dict(head=head, future=future, sha256=digest(as_bytes(future)))))
-    return dict(head=head, cards=[dict(x["row"], status=x["status"]) for x in items], future=future)
+    if expected_receipt is None:
+        raw = as_bytes(dict(binding, future=future, sha256=digest(as_bytes(future))))
+        persist(path, raw)
+    return dict(head=head, receipt=dict(head=head, outcome_sha256=digest(raw)),
+                cards=[dict(x["row"], status=x["status"]) for x in items], future=future)
