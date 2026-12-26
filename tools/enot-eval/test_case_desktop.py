@@ -204,6 +204,82 @@ class Desktop(TestCase):
             self.assertEqual(card[3][1:4],[f"Вход {price}",f"Отмена {price-20}",f"Цель {price+20}"])
 
 
+    def test_restored_profile_needs_explicit_open_before_reveal(self):
+        w = self.controller()
+        w.picker.set(self.name)
+        w.open()
+        shown = self.store.read(self.name)[0]
+        self.assertEqual(w.shown_pin, shown)
+        backup = desktop.Episodes(self.home.parent/"restored")
+        with patch.object(desktop,"datetime") as clock, patch.object(desktop,"uuid") as ids:
+            clock.now.return_value.strftime.return_value = self.name[:-10]
+            ids.uuid4.return_value.hex = self.name[-10:] + "0"*22
+            self.assertEqual(backup.new(), self.name)
+        restored = backup.read(self.name)[0]
+        self.assertNotEqual(shown,restored)
+        self.home.rename(self.home.parent/"old")
+        backup.home.rename(self.home)
+        before = desktop.inventory(self.home)
+        w.draw.reset_mock()
+        with patch.object(desktop.case,"reveal") as future:
+            w.reveal()
+            self.assertIn("План изменился",w.label.call_args_list[-2].args[1])
+            self.assertIsNone(w.shown_pin)
+            self.assertIsNone(w.active)
+            w.show_button.configure.assert_called_with(state="disabled")
+            w.reveal()
+            future.assert_not_called()
+            w.draw.assert_not_called()
+        self.assertEqual(before,desktop.inventory(self.home))
+        self.assertFalse(self.store.disclosures.exists())
+        w.open()
+        self.assertEqual(w.shown_pin,restored)
+        w.reveal()
+        self.assertIsNone(w.shown_pin)
+        self.assertEqual(w.draw.call_args.args[:2],self.store.read(self.name)[:2])
+        self.assertTrue(w.draw.call_args.args[1])
+
+    def test_display_prefix_is_not_enough(self):
+        pin = self.store.read(self.name)[0]
+        before = desktop.inventory(self.home)
+        with patch.object(desktop.case,"reveal") as future:
+            for wrong in (pin[:12],pin[:-1]+("1" if pin[-1]=="0" else "0"),""):
+                with self.assertRaises(desktop.PlanChanged):
+                    self.store.reveal(self.name,expected_pin=wrong)
+            future.assert_not_called()
+        self.assertEqual(before,desktop.inventory(self.home))
+
+    def test_display_cleared_on_selection_or_index_error(self):
+        w = self.controller()
+        w.picker.set(self.name)
+        for action in ("clear","index","switch"):
+            w.open()
+            self.assertTrue(w.shown_pin)
+            with patch.object(self.store,"reveal") as save:
+                if action=="clear":
+                    w.clear()
+                elif action=="index":
+                    with patch.object(self.store,"names",side_effect=OSError):
+                        self.assertFalse(w.refresh())
+                else:
+                    w.picker.set(self.store.new())
+                w.reveal()
+                save.assert_not_called()
+            self.assertIsNone(w.shown_pin)
+            self.assertIsNone(w.active)
+            w.picker.set(self.name)
+
+    def test_mismatched_readback_is_not_displayed(self):
+        w = self.controller()
+        w.picker.set(self.name)
+        w.open()
+        w.draw.reset_mock()
+        with patch.object(self.store,"reveal",return_value="not-saved"):
+            w.reveal()
+        w.draw.assert_not_called()
+        self.assertIsNone(w.shown_pin)
+        self.assertIsNone(w.active)
+
     def test_double_loss_does_not_reopen_future(self):
         other = self.store.new()
         self.store.reveal(self.name)
