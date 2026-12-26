@@ -177,3 +177,56 @@ def reconcile(rows):
                 if end in starts and starts[end] <= last_t:
                     require(n == last_n + 1, "Missing trade between complete minutes")
             last_t, last_n = t, n
+
+
+def observations(rows):
+    """Index reconciled checks, never infer independence or join different feeds.
+
+    A listing-minute is a coverage coordinate. Its witnesses can belong to
+    unrelated streams, even when trade counts and turnover agree.
+    """
+    groups = {}
+    planned = 0
+    excluded = {}
+    for row in rows:
+        if "m1_end_ms" not in row:
+            continue
+        size = len(row["symbols"])
+        planned += size
+        status = row["status"]
+        if status not in ("empty", "no_signal", "decided", "missing_decisions"):
+            # reconcile() skips the entire blocked snapshot, including any
+            # locally confirmed symbols. Keep the scheduled denominator.
+            excluded[status] = excluded.get(status, 0) + size
+            continue
+        proof = row["selection"]
+        rule = proof["rule"]
+        end = row["m1_end_ms"]
+        require(rule["version"] == "fixture-m1-count-v1" and rule["end_ms"] == end
+                and set(proof["selected"]) == set(row["symbols"]), "Wrong M1 coverage")
+        for uid, result in proof["selected"].items():
+            require(proof["classes"][uid] == "confirmed" and result["status"] == "complete",
+                    "Unconfirmed M1 witness")
+            groups.setdefault((end, uid), []).append(dict(
+                snapshot=row["snapshot"], head=proof["head"], source=rule["source"],
+                epoch=rule["epoch"], count=result["count"], value=result["value"],
+                available_ms=result["available_ms"], reject_below=rule["reject_below"],
+                rejected=uid in row["rejected"]))
+    if not planned:
+        return None
+
+    index = []
+    checks = stream_minutes = 0
+    for (end, uid), refs in sorted(groups.items()):
+        streams = len({(r["source"], r["epoch"]) for r in refs})
+        checks += len(refs)
+        stream_minutes += streams
+        index.append(dict(uid=uid, end_ms=end, refs=refs,
+                          unverified_identity=streams > 1,
+                          conflicting_totals=len({(r["count"], r["value"]) for r in refs}) > 1))
+    require(checks + sum(excluded.values()) == planned, "Unbalanced M1 coverage")
+    return dict(planned=planned, checks=checks, excluded=excluded, listing_minutes=len(index),
+                distinct_ends=len({end for end, _ in groups}), stream_minutes=stream_minutes,
+                repeat_checks=checks-stream_minutes,
+                unresolved_minutes=sum(item["unverified_identity"] for item in index),
+                index=index)
