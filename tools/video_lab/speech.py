@@ -1,5 +1,6 @@
 """Local sound and captions. Run from this folder or as a script with Python 3.9+."""
 import argparse
+from array import array
 from fractions import Fraction
 import hashlib
 import json
@@ -142,6 +143,42 @@ def execute(args, reason):
         raise IntakeError(reason) from None
 
 
+def stereo_check(source, audio, path, duration, frames):
+    """Compare the actual mono feed to each channel in 50 ms windows."""
+    paths = [path.with_name(name+".wav") for name in ("left","right")]
+    for index, dest in enumerate(paths):
+        render(source, audio, dest, duration, f"pan=mono|c0=c{index},")
+    losses = []
+    with wave.open(str(path)) as mono, wave.open(str(paths[0])) as left, wave.open(str(paths[1])) as right:
+        for w in (left, right):
+            if w.getparams()[:4] != mono.getparams()[:4]:
+                raise IntakeError("channel_clock")
+        for pos in range(0,frames,800):
+            count = min(frames-pos,800)
+            levels = []
+            for w in (mono,left,right):
+                samples = array("h",w.readframes(count))
+                if len(samples) != count:
+                    raise IntakeError("channel_truncated")
+                levels.append(sum(x*x for x in samples))
+            strong = max(levels[1:])
+            if strong >= count*16**2 and levels[0]*16 < strong:
+                start = audio["first_pts_s"]+pos/RATE
+                end = audio["first_pts_s"]+(pos+count)/RATE
+                if losses and losses[-1][1] == start:
+                    losses[-1][1] = end
+                else:
+                    losses.append([start,end])
+    return losses
+
+
+def render(source, audio, path, duration, pan=""):
+    execute(["ffmpeg", "-nostdin", "-n", "-v", "error", "-xerror", "-copyts", *LIMITS,
+             "-i", str(source), "-map", "0:" + str(audio["index"]), "-map_metadata", "-1",
+             "-af", pan+"asetpts=PTS-STARTPTS,aresample=16000:async=1:min_hard_comp=0.002:first_pts=0",
+             "-ac", "1", "-c:a", "pcm_s16le", "-t", str(duration + .1), str(path)], "extract_failed")
+
+
 def extract(source, audio, path):
     # Keep leading delay in the explicit origin, fill internal holes on the PCM clock.
     duration = audio["last_end_s"] - audio["first_pts_s"]
@@ -155,12 +192,13 @@ def extract(source, audio, path):
     if not 0 < duration <= 12 * 3600 or (audio["overlaps"] and not jitter) or set(audio["flags"]) & {
             "non_increasing_pts", "missing_pts", "unknown_frame_duration"}:
         raise IntakeError("audio_clock")
-    execute(["ffmpeg", "-nostdin", "-n", "-v", "error", "-xerror", "-copyts", *LIMITS,
-             "-i", str(source), "-map", "0:" + str(audio["index"]), "-map_metadata", "-1",
-             "-af", "asetpts=PTS-STARTPTS,aresample=16000:async=1:min_hard_comp=0.002:first_pts=0",
-             "-ac", "1", "-c:a", "pcm_s16le", "-t", str(duration + .1), str(path)], "extract_failed")
+    channels = audio.get("channels",1)
+    if channels not in (1,2):
+        raise IntakeError("Требуется моно или стерео. Проверьте каналы оригинала.")
+    render(source, audio, path, duration)
     with wave.open(str(path), "rb") as wav:
-        length = wav.getnframes() / RATE
+        frames = wav.getnframes()
+        length = frames / RATE
         if (wav.getframerate(), wav.getnchannels(), wav.getsampwidth()) != (RATE, 1, 2):
             raise IntakeError("wav_format")
         if abs(length-duration) > .002 or length <= 0:
@@ -168,7 +206,8 @@ def extract(source, audio, path):
         wav.setpos(wav.getnframes()-1)
         if len(wav.readframes(1)) != 2:
             raise IntakeError("wav_truncated")
-    return dict(origin_pts_s=audio["first_pts_s"], duration_s=length, sha256=fingerprint(path),
+    losses = stereo_check(source,audio,path,duration,frames) if channels == 2 else []
+    return dict(mix_loss=losses, origin_pts_s=audio["first_pts_s"], duration_s=length, sha256=fingerprint(path),
                 timing_jitter=jitter, gaps=audio["intervals"], gap_fill_requested=bool(audio["gaps"]))
 
 
@@ -201,6 +240,10 @@ def prepare(name, folder, *, captions=None, clock=None, offset_ms=0, model=None,
     wav = root / "sound.wav"
     if audio:
         result["sound"] = extract(source, audio, wav)
+        if result["sound"]["mix_loss"]:
+            report["flags"] = sorted(set(report["flags"]) | {"mix_loss"})
+            report["status"] = "review"
+            result["asr"] = "mix_loss"
     origin = video["first_pts_s"]
     sub = None
     if captions:
@@ -210,6 +253,8 @@ def prepare(name, folder, *, captions=None, clock=None, offset_ms=0, model=None,
             raise IntakeError("caption_clock_unavailable")
         sub = local(captions, (".srt", ".tsv"))
         result["asr"] = "external_captions"
+    elif audio and result["sound"]["mix_loss"]:
+        pass  # Never send a suspect downmix to recognition.
     elif audio and model and cli:
         try:
             weights = local(model, (".bin",))

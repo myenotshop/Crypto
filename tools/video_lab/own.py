@@ -97,6 +97,8 @@ def plan(ui):
     sound = f"звук от PTS {clocks['audio']} с" if audio else "нет звука"
     detail = (f"Видео — {movie}\n{size} байт · SHA256 {report['sha256'][:12]}\n"
               f"Длительность по контейнеру — {report['duration_s']} с · {sound}\n" + detail)
+    if report["unprocessed"]:
+        detail += "\nЕсть необработанные дорожки, например субтитры. Проверьте оригинал."
     return movie, opts, expected, detail
 
 
@@ -128,6 +130,10 @@ def run(ui, home, open_file):
     def check(ready):
         check_contents(ready, movie)
         result = json.loads((ready / "A/speech/result.json").read_bytes())
+        if result["asr"] == "mix_loss":
+            # No recognizer ran. The selected engine and model have no output to bind.
+            expected.pop("model_sha256", None)
+            expected.pop("engine_sha256", None)
         if (result["media"]["sha256"] != expected["media"] or
                 any(result.get(k) != v for k, v in expected.items() if k != "media")):
             raise IntakeError("Выбранные материалы изменились во время обработки.")
@@ -138,6 +144,12 @@ def run(ui, home, open_file):
         size = sum(p.stat().st_size for p in work.rglob("*") if p.is_file())
         print(f"Не использовать незавершённую папку {work} ({size} байт).")
         raise
+    data = json.loads((ready/"A/speech/result.json").read_bytes())
+    if (data["sound"] or {}).get("mix_loss"):
+        ui.info("При сведении каналов пропал звук. Слушайте левый и правый отдельно. "
+                "Распознавание отключено, проблемные интервалы остаются открытыми.")
+    stamp = fingerprint(ready/"receipt.json")
+    print("SHA256 receipt.json —", stamp, flush=True)
     page = ready / "A/index.html"
     print("Совпали обе копии. Видео", movie.name, expected["media"][:12], flush=True)
     print("Страница A —", page, flush=True)
@@ -147,6 +159,7 @@ def run(ui, home, open_file):
         ui.info("Не удалось открыть браузер. Откройте вручную\n" + str(page))
     else:
         ui.info(f"Обе копии сверены. {movie.name} · {expected['media'][:12]}\nЕсли вкладка не появилась, откройте\n{page}")
+    ui.show_stamp(stamp)
     return page
 
 
@@ -175,6 +188,14 @@ class Dialogs:
         win.bind("<Escape>", lambda event: win.destroy())
         self.root.wait_window(win)
         return answer[0] if answer else None
+
+    def show_stamp(self, value):
+        self.simple.askstring(TITLE, "SHA256 квитанции. Для передачи скопируйте все 64 знака.",
+                              initialvalue=value, parent=self.root)
+
+    def stamp(self):
+        return self.simple.askstring(TITLE, "Вставьте полный SHA256 квитанции от владельца.",
+                                     parent=self.root)
 
     def offset(self):
         return self.simple.askinteger(TITLE, "Поправка в мс. Плюс сдвигает текст позже.",

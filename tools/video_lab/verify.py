@@ -2,6 +2,7 @@
 import argparse
 import json
 import stat
+from pathlib import Path
 
 from media import IntakeError, fingerprint, local_path
 from review import manifest
@@ -29,8 +30,34 @@ def verify(folder, original):
 
 def check_contents(root, original):
     """Also used by the builder before publication of its own stage."""
+    return check_set(root, local_path(original), ("A","B"))
+
+
+def verify_single(folder, trusted):
+    root = local(folder)
+    receipt = root/"receipt.json"
+    if root.name != "single":
+        raise IntakeError("not_single")
     ordinary(root)
-    source = local_path(original)
+    if fingerprint(receipt) != trusted:
+        raise IntakeError("untrusted_receipt")
+    labels = {p.name for p in root.iterdir()} & {"A","B"}
+    if len(labels) != 1:
+        raise IntakeError("one_copy_required")
+    side = labels.pop()
+    movies = [root/side/name for name in ("lesson.mp4","lesson.webm") if (root/side/name).is_file()]
+    if len(movies) != 1:
+        raise IntakeError("missing_movie")
+    count = check_set(root,movies[0],(side,))
+    if fingerprint(receipt) != trusted:
+        raise IntakeError("changed_receipt")
+    return side,count
+
+
+def check_set(root, source, labels):
+    ordinary(root)
+    if {p.name for p in root.iterdir()} != {"receipt.json",*labels}:
+        raise IntakeError("unexpected_contents")
     digest = fingerprint(source)
     receipt = json.loads((root / "receipt.json").read_bytes())
     if not isinstance(receipt, dict) or receipt.get("source_sha256") != digest:
@@ -41,8 +68,12 @@ def check_contents(root, original):
             not {"index.html", "speech/result.json", "screen/frames.jsonl",
                  "screen/events.jsonl", "screen/screen.json"} <= expected.keys()):
         raise IntakeError("receipt_incomplete")
-    for label in ("A", "B"):
-        if manifest(root / label) != expected:
+    dirs = {parent.as_posix() for name in expected for parent in Path(name).parents
+            if parent != Path(".")}
+    for label in labels:
+        folder = root/label
+        actual = {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_dir()}
+        if actual != dirs or manifest(folder) != expected:
             raise IntakeError("changed_" + label)
     return len(expected)
 

@@ -11,7 +11,7 @@ section,aside,nav>div{background:#192734;border:1px solid #324658;border-radius:
 main,nav{margin-top:14px}button,input,select{font:inherit;padding:.45em .65em;margin:3px 0;border-radius:7px;color:inherit;background:#25394a;border:1px solid #466073;max-width:100%}
 button{cursor:pointer}button:hover,button:focus-visible{border-color:#8bead1}button.primary{background:#92e4cd;color:#102431;font-weight:650}
 input[type=number]{width:9em}video,img,audio{width:100%}video{max-height:43vh;background:#081018}
-small,summary{color:#b5cbdc}summary{cursor:pointer}#note,#position,#problem{color:#ffce8a}#cues{height:47vh;overflow:auto}
+a{color:#92e4cd}#gate{color:#ffce8a}#sound{overflow-wrap:anywhere}small,summary{color:#b5cbdc}summary{cursor:pointer}#note,#position,#problem{color:#ffce8a}#cues{height:47vh;overflow:auto}
 #cues button{display:block;text-align:left;width:100%;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext}
 #cues button.active{background:#184f4b;border-color:#82d7c2}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;max-height:14rem;overflow:auto}
 a{color:#95e4d8}figure{margin:0}img{display:block}figcaption{color:#b5cbdc}[hidden]{display:none!important}
@@ -20,7 +20,7 @@ a{color:#95e4d8}figure{margin:0}img{display:block}figcaption{color:#b5cbdc}[hidd
 <h1>Енот · Проверка записи</h1>
 <p id="identity"></p>
 <strong>Соответствие текста звуку не проверено. Сверьте начало, середину и конец на слух.</strong><br>
-<small>Откройте только готовую копию из ready. Подготовка материалов не подтверждает просмотр или усвоение.</small>
+<small>Откройте только готовую копию из ready или single. Подготовка материалов не подтверждает просмотр или усвоение.</small>
 <p id="gate" role="alert">Сборка не подтверждена. Не используйте pending. Проверьте ready через verify.py.</p>
 <nav>
 <div><h2>Экран · не проверен</h2><div id="screen"></div></div>
@@ -50,13 +50,16 @@ a{color:#95e4d8}figure{margin:0}img{display:block}figcaption{color:#b5cbdc}[hidd
 <input id="filter" type="search" placeholder="Поиск по словам" aria-label="Поиск по словам">
 <div id="cues"></div>
 <p id="selected"></p><p id="quote"></p>
+<p id="channels" hidden>Стерео · WAV от начала звуковой дорожки.
+<a href="speech/left.wav" target="_blank" rel="noopener">Левый канал</a> ·
+<a href="speech/right.wav" target="_blank" rel="noopener">Правый канал</a></p>
 <div id="wav" hidden><h2>Звук отдельно</h2><audio id="audio" controls preload="metadata"></audio><small id="audioNote"></small></div>
 <details><summary>Интервалы без покрытия метками и предупреждения</summary><p id="holes"></p><pre id="gaps"></pre></details>
 </aside>
 </main>
 <details><summary>Журнал проверки и возврат к метке</summary>
 <p id="side"></p>
-<p>Сохраняется выбранная метка, а не позиция плеера. Для спорной реплики нажмите её строку. Сохраните JSON в личной локальной папке вне A и B. После перерыва откройте эту же копию и загрузите файл.</p>
+<p>Сохраняется выбранная метка, а не позиция плеера. Для спорной реплики нажмите её строку. Сохраните JSON в личной локальной папке вне ready и single. После перерыва откройте эту же копию и загрузите файл.</p>
 <button id="save">Сохранить точку и журнал</button>
 <label>Восстановить <input type="file" id="load" accept=".json"></label><br>
 <label>От PTS <input id="begin" type="number" step="any" required></label>
@@ -72,11 +75,11 @@ a{color:#95e4d8}figure{margin:0}img{display:block}figcaption{color:#b5cbdc}[hidd
 <script>
 "use strict";
 const el=id=>document.getElementById(id), put=(k,v)=>el(k).textContent=v;
-if(typeof location!=="undefined" && !/\/ready\/[AB]\/index\.html$/.test(location.pathname)){
+if(typeof location!=="undefined" && !/\/(?:ready|single)\/[AB]\/index\.html$/.test(location.pathname)){
  document.querySelector("main").hidden=true;
  throw Error("not_ready");
 }
-put("gate","Перед просмотром сверьте обе копии через verify.py. Страница не проверяет целостность файлов.");
+put("gate","Перед просмотром выполните Verify.cmd. Страница не проверяет целостность файлов.");
 const d=JSON.parse(el("data").textContent), f=d.frames, s=d.speech, m=s.media;
 const clocks={video:"первый кадр",audio:"начало звука",container:"начало контейнера",pts:"абсолютные PTS"};
 put("identity","Видео · SHA256 "+(m.sha256||"—").slice(0,12)+" · длительность по контейнеру "+
@@ -88,13 +91,20 @@ const words={gap:"разрыв",overlap:"наложение",unknown:"неизв
  check_sparse_text:"редкий текст",repeated_text:"повтор",same_start:"одинаковое начало",
  outside_video:"за границами видео",no_audio:"нет звука",outside_audio:"за границами звука",
  video_discontinuity:"разрыв изображения",audio_discontinuity:"разрыв звука"};
-const labels={no_audio:"нет дорожки",model_missing:"нет модели",external_captions:"внешний текст",
+const labels={mix_loss:"Провал звука",no_audio:"нет дорожки",model_missing:"нет модели",external_captions:"внешний текст",
  local_unverified:"локальное распознавание",invalid_engine_output:"ошибка распознавания",
  engine_or_model_missing:"нет программы или модели",engine_missing:"нет программы",
  engine_output_missing:"нет результата",no_speech_reported:"пустой ответ"};
 put("state",s.sound?"не проверен":"нет дорожки");
 put("sound",(labels[s.asr]||s.asr)+" · реплик "+cues.length+". Проверить речь и паузы отдельно.");
 put("screen",f.length+" кадров · без пары "+d.missing+" · порог "+d.threshold+". Изменение пикселей может быть шумом.");
+const losses=s.sound?.mix_loss||[];
+if(m.unprocessed?.length)
+ el("gate").textContent+=" Есть необработанные дорожки ("+m.unprocessed.map(x=>x.kind+" №"+x.index).join(", ")+"). Сверьте оригинал, включая встроенные субтитры.";
+if(losses.length){
+ el("sound").textContent+=" Возможна потеря звука в моно. Слушайте оба канала отдельно. Распознавание отключено. Нельзя засчитать интервалы PTS (с) "+JSON.stringify(losses);
+}
+if(m.streams?.some(t=>t.kind==="audio"&&t.channels===2))el("channels").hidden=false;
 const holes=[];
 const threshold=m.streams?.find(r=>r.kind==="video")?.hold_threshold_s;
 const holds=f.filter(r=>Number.isFinite(threshold)&&r[5]!==null&&r[5]-r[0]>threshold+1e-9);
@@ -309,6 +319,7 @@ function validMark(entry){
  if(label===uncertain)return Number.isFinite(start)&&frameAt.get(start)?.[5]===null&&end===null;
  const stream=m.streams?.find(r=>r.kind===tracks[label]);
  return !!stream&&[start,end,stream.first_pts_s,stream.last_end_s].every(Number.isFinite)
+   &&(label!=="Звук"||!losses.some(([a,b])=>start<b&&end>a))
    &&start<end&&start>=stream.first_pts_s&&end<=stream.last_end_s
    &&(label!=="Экран"||(!unknownWithin(start,end)&&!holds.some(r=>start<r[5]&&end>r[0])))
    &&!(stream.intervals||[]).some(g=>start<g.to_s&&end>g.from_s);
@@ -359,6 +370,9 @@ function mark(label){
  if(hold||conflict){
   put("markStatus",label+" · "+(hold?"долгий кадр "+hold[0]+"–"+hold[5]:"разрыв или наложение "+conflict.from_s+"–"+conflict.to_s)+" с. Отметка отклонена.");return;
  }
+ if(label==="Звук"&&losses.some(([a,b])=>start<b&&end>a)){
+  put("markStatus","В интервале возможна потеря звука. Проверьте раздельные каналы. Отметка отклонена.");return;
+ }
  if(!validMark(entry)||marks.length>=limit||(!validPoint(target)&&!chosenCue)){
   put("markStatus","Проверьте точку и границы дорожки. Разрывы и наложения отмечать нельзя. Предел — 10 000 строк.");return;
  }
@@ -383,7 +397,7 @@ el("save").onclick=()=>{
   const link=document.createElement("a");
   link.href=url;link.download="journal-"+m.sha256.slice(0,12)+"-"+d.reviewId.slice(0,8)+"-"+side+"-"+savedAt.replace(/:/g,"-")+".json";
   link.click();dirty=false;setTimeout(()=>URL.revokeObjectURL(url),30000);
-  put("markStatus","Проверьте сохранение файла вне A и B. Можно скопировать JSON из поля ниже.");
+  put("markStatus","Проверьте сохранение файла вне ready и single. Можно скопировать JSON из поля ниже.");
  }catch(e){put("markStatus",e.message)}
 };
 el("load").onchange=async event=>{

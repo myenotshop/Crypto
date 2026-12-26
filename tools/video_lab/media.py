@@ -11,7 +11,7 @@ import tempfile
 import sys
 
 LIMITS = ["-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm"]
-META = ("stream=index,codec_type,codec_name,time_base,sample_rate,start_time,duration,nb_frames"
+META = ("stream=index,codec_type,codec_name,time_base,sample_rate,channels,start_time,duration,nb_frames"
         ":stream_side_data=rotation:stream_disposition=attached_pic:format=format_name,start_time,duration")
 
 
@@ -163,7 +163,7 @@ class Track:
                 self.flags.add("possible_video_hold")
         rotation = next((item["rotation"] for item in i.get("side_data_list", [])
                          if "rotation" in item), 0)
-        return dict(hold_threshold_s=sec(threshold), index=i["index"], rotation=rotation, max_sample_skew_s=sec(self.max_skew), kind=i["codec_type"], codec=i.get("codec_name"),
+        return dict(channels=i.get('channels'), hold_threshold_s=sec(threshold), index=i["index"], rotation=rotation, max_sample_skew_s=sec(self.max_skew), kind=i["codec_type"], codec=i.get("codec_name"),
                     time_base=i["time_base"], declared_start_s=sec(start),
                     declared_duration_s=sec(duration), frames=self.count,
                     first_pts_s=sec(self.first), last_pts_s=sec(self.last),
@@ -214,7 +214,7 @@ def inspect_media(name, *, timeout=7200, expected_sha256=None):
             raise IntakeError("decode")
 
     run(["ffmpeg", "-nostdin", "-v", "error", "-xerror", *LIMITS, "-i", str(path),
-         *[arg for i in tracks for arg in ("-map", f"0:{i}")], "-f", "null", "-"], "decode", decode, timeout)
+         *[arg for i in tracks for arg in ("-map", f"0:{i}")], "-fps_mode", "passthrough", "-enc_time_base:v", "demux", "-f", "null", "-"], "decode", decode, timeout)
 
     def consume(line):
         if line.startswith(b"subtitle|"):
@@ -237,6 +237,8 @@ def inspect_media(name, *, timeout=7200, expected_sha256=None):
     reports = [t.report() for t in tracks.values()]
     flags = {flag for t in tracks.values() for flag in t.flags}
     flags.update(diagnostics)
+    if extras:
+        flags.add("unprocessed_streams")
     padding = max(t.padding for t in tracks.values())
     if len(video) != 1 or len(audio) > 1:
         flags.add("choose_streams")

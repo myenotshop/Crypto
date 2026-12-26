@@ -89,6 +89,9 @@ def check(side,source=movie,error=None):
         launch.assert_called_once_with(str(result))
 check('A')
 check('B')
+ui.confirm.return_value=False
+check('A',error=Cancelled)
+ui.confirm.return_value=True
 check(None,error=Cancelled)
 check('A',other,IntakeError)
 (ready/'B'/'index.html').write_bytes(b'test')
