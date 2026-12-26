@@ -150,7 +150,7 @@ def _capacity(inputs):
         if variants > 1:
             lo = _bounds(known, wait)[0]
         cap = min(paths * variants, capital.MAX_PATHS + 1)
-        report[role] = dict(min_if_priced=lo, max_ties=hi, prefix_only=prefix,
+        report[role] = dict(min_if_priced=lo, max_ties=hi, prefix_only=prefix, gaps=len(gaps),
                             ties="excluded" if hi <= capital.MAX_TIES else
                                  "forced_if_priced" if lo > capital.MAX_TIES else "possible",
                             path_bound_capped=cap,
