@@ -134,6 +134,22 @@ def compare_pair(refs, frozen, receipts, left, right):
     return dict(frozen=frozen, left=left, right=right, accounts=accounts, **comparison)
 
 
+def compare_three(refs, frozen, receipts):
+    """Simultaneous results for three separately funded synthetic accounts.
+
+    run_triples and net_triples follow roles. Index 0 for no_entry is the
+    unique empty ledger. All charges remain in accounts[role].diagnostic.runs
+    for active accounts. No role is imputed or ranked.
+    """
+    sessions = _verified(refs, frozen, receipts)
+    plans = [plan for plan, _, _ in sessions]
+    roles = ("local", "A", "B")
+    require(set(plans[0]["versions"]) == set(roles), "Need local, A and B")
+    accounts = {role: _account(role, sessions) for role in roles}
+    comparison = paired_order.compare_three(plans, [accounts[r] for r in roles])
+    return dict(frozen=frozen, roles=roles, accounts=accounts, **comparison)
+
+
 def _account(role,sessions):
     decisions, known, gaps = [], set(), []
     intents = {"idea": "now", "wait": "wait", "unspecified": None}
