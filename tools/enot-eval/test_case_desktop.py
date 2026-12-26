@@ -17,6 +17,104 @@ class Desktop(TestCase):
         self.name = self.store.new()
         self.folder, self.seals = self.store.paths(self.name)
 
+    def rendered(self, name):
+        window = self.controller()
+        window.store = desktop.Episodes(self.home)
+        window.tk = Mock()
+        del window.draw
+        window.picker.set(name)
+        with patch("tkinter.font.Font") as font, patch.object(desktop.case, "_world") as future:
+            font.return_value.metrics.return_value = 18
+            font.return_value.measure.return_value = 35
+            window.open()
+            future.assert_not_called()
+        self.assertEqual(window.active, name)
+        window.show_button.configure.assert_called_with(state="disabled")
+        return [c.args[1] for c in window.label.call_args_list]
+
+    def test_reopened_cash_is_dated_and_bound_to_sale(self):
+        self.store.reveal(self.name)
+        stamp = desktop.inventory(self.home)
+        lines = self.rendered(self.name)
+        self.assertTrue(any(s.startswith("02    Итог по журналу") for s in lines))
+        self.assertNotIn("Через минуту", str(lines))
+        self.assertEqual(lines.count("Ждали подтверждения цены"), 2)
+        self.assertEqual(lines.count("Зачислено +60500 мс"), 2)
+        before, report = self.store.read(self.name)[2:]
+        cards = desktop.content(before, report)[2]
+        for card, price, start, end in zip(cards[:2], (68, 65), (40, 30), (107, 94)):
+            self.assertIn(f"Наблюдение {price} · событие +59999 мс · получено +60000 мс", card[2])
+            self.assertIn(f"Свободно до проводки {start} · после {end}", card[2])
+            self.assertIn("Допуск выхода подтверждён +60100 мс", card[2])
+            self.assertIn("Цена подтверждена +60500 мс", card[2])
+        self.assertNotIn("проводки", str(cards[2]))
+        self.assertEqual(stamp, desktop.inventory(self.home))
+
+    def test_credit_depends_on_later_proof_and_rejects_inconsistent_time(self):
+        c = desktop.case
+        for delay, phrase in [(200, "Ждали подтверждения допуска"),
+                              (500, "Подтверждения в одну миллисекунду · порядок неизвестен")]:
+            with self.subTest(delay=delay):
+                world = c._world("demo")
+                world["messages"][c.A][-1]["received_ms"] = c.Q + delay
+                serialize = c.as_bytes
+                def later(value):
+                    if isinstance(value, list) and value and isinstance(value[-1], dict):
+                        mark = value[-1]
+                        if mark.get("source") == c.SOURCE and mark.get("through_ms") == c.Q:
+                            value = [*value[:-1], dict(mark, got_ms=c.Q+500)]
+                    return serialize(value)
+                with patch.object(c, "as_bytes", later):
+                    name = self.store.new()
+                with patch.object(c, "_world", return_value=world):
+                    self.store.reveal(name)
+                _, result, before, report = self.store.read(name)
+                details = desktop.content(before, report)[2][0][2]
+                self.assertIn(phrase, details)
+                self.assertIn("Зачислено +60500 мс", details)
+                check, = (r for r in report["credit_checks"] if r["uid"] == c.A)
+                check["earliest_credit_ms"] += 1
+                journal = self.store.paths(name)[0] / "outcome" / "journal"
+                with self.assertRaisesRegex(ValueError, "Inconsistent exit credit"):
+                    desktop._position_notes(journal, result, before, report)
+
+    def test_boundary_inclusive_and_missing_trade_are_different(self):
+        c = desktop.case
+        for delay in (5000, 5001):
+            world = c._world("gap-b")
+            world["messages"][c.A][-1]["received_ms"] = c.Q + delay
+            name = self.store.new()
+            with patch.object(c, "_world", return_value=world):
+                self.store.reveal(name)
+            cards = desktop.content(*self.store.read(name)[2:])[2]
+            self.assertIn("Наблюдение 68", str(cards[0][2]))
+            self.assertIn("В окне выхода нет свежей цены", cards[1][2])
+            self.assertNotIn("Зачислено", str(cards[1:]))
+            if delay == 5000:
+                self.assertIn("Зачислено +65000 мс", cards[0][2])
+                self.assertEqual(cards[0][-1], 6)
+            else:
+                self.assertIsNone(cards[0][-1])
+                self.assertIn("До +65000 мс включительно цена не подтверждена", cards[0][2])
+                self.assertNotIn("Зачислено", str(cards))
+                self.assertNotIn("Нет цены выхода", str(cards))
+
+    def test_unconfirmed_exit_reopens_as_alternatives_without_second_reveal(self):
+        prepare = desktop.case.prepare
+        with patch.object(desktop.case, "prepare", lambda root: prepare(root, "unconfirmed")):
+            name = self.store.new()
+        self.store.reveal(name)
+        stamp = desktop.inventory(self.home)
+        lines = self.rendered(name)
+        self.assertIn("Допуск выхода не подтверждён", str(lines))
+        self.assertEqual(sum(s.startswith("Возможны два исхода") for s in lines), 2)
+        self.assertIn("Полный отказ · свободно 101", str(lines))
+        self.assertNotIn("Нажмите «Раскрыть»", str(lines))
+        self.assertNotIn("Зачислено", str(lines))
+        self.assertEqual(stamp, desktop.inventory(self.home))
+        with self.assertRaises(ValueError):
+            self.store.reveal(name)
+
     def test_restart_and_reveal_once(self):
         first = self.store.read(self.name)
         self.assertIsNone(first[1])
@@ -70,7 +168,7 @@ class Desktop(TestCase):
         for kind, role, bound, times, why in (
                 ("mid-gap", 0, 7, [20], "пропуск в ленте"),
                 ("mid-gap-b", 1, 8, [20], "пропуск в ленте"),
-                ("gap", 0, 9, [60, 70], "нет цены выхода")):
+                ("gap", 0, 9, [60, 70], "цена выхода не подтверждена")):
             with self.subTest(kind=kind):
                 n = self.store.new()
                 with patch.object(case, "_world", return_value=case._world(kind)):
