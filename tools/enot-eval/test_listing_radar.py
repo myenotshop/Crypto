@@ -84,6 +84,7 @@ def prepare(root, *, omit=False):
             head = db.export(path)
         finally:
             db.close()
+        receipts[m.snapshot] = lr.seal_snapshot(root, key, m.snapshot, receipts[m.snapshot], path, head)
         ref = None
         if passed:
             folder = root/f"trial-{i}"
