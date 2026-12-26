@@ -282,7 +282,8 @@ def compare(plan, expected, evidence, scans, receipt, outcomes):
             got,proof = prices.get((sid,uid)),sale["permission_ms"]
             earliest = max(got,proof) if got is not None and proof is not None else None
             report["credit_checks"].append(dict(snapshot=sid,uid=uid,price_ms=got,
-                                                permission_ms=proof,earliest_credit_ms=earliest))
+                                                permission_ms=proof,permission_index=sale["permission_index"],
+                                                earliest_credit_ms=earliest))
     if plan.grid is not None:
         equity.annotate(plan.grid, sessions, scenarios)
         report["equity_grid"] = dict(**asdict(plan.grid), age_ms=equity.tape.AGE,
@@ -292,6 +293,7 @@ def compare(plan, expected, evidence, scans, receipt, outcomes):
         report.update(status=gap,shared=None,separate=None,conditional_envelope=scenarios)
     if requests:
         report["ledger_basis"] = "retrospective"
+        report["spendable_basis"] = "entry_round"
         report["entry_round"] = entry.reservations(
             requests,sales,linked._scheduled(sessions,sales),linked)
         if plan.grid is not None:
