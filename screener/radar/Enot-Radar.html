@@ -214,12 +214,12 @@ const Radar=(()=>{
     if(!Number.isFinite(n)||(n===0&&/[1-9]/.test(value)))return null;
     return n;
   }
-  // Preserve the original turnover decimals while a live window is in memory.
+  // Preserve the original price and turnover decimals while a live window is in memory.
   // No extra fields in snapshots, paper records or exported JSON.
-  const volumeInputs=new WeakMap();
-  function appendVolumes(prev,value,raw){
+  const inputDecimals=new WeakMap();
+  function appendValue(prev,value,raw){
     const v=prev.slice(1).concat(value);
-    volumeInputs.set(v,(volumeInputs.get(prev)||prev).slice(1).concat(raw));
+    inputDecimals.set(v,(inputDecimals.get(prev)||prev).slice(1).concat(raw));
     return v;
   }
   function decimal(x){
@@ -233,7 +233,7 @@ const Radar=(()=>{
     return !Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x-y)<=128*Number.EPSILON*Math.max(x,y);
   }
   function exactVolumes(v,count){
-    const raw=volumeInputs.get(v);
+    const raw=inputDecimals.get(v);
     let last=0n,prior=0n,power=0;
     for(let i=v.length-count;i<v.length;i++){
       const x=raw?.[i];
@@ -274,7 +274,8 @@ const Radar=(()=>{
       if(i)r.push(price/c.at(-1)-1);
       c.push(price);v.push(volume);
     }
-    volumeInputs.set(v,k.map(b=>b[7]));
+    inputDecimals.set(c,k.map(b=>b[4]));
+    inputDecimals.set(v,k.map(b=>b[7]));
     return {c,v,r,T};
   }
   function corr(a,b) {
@@ -303,26 +304,54 @@ const Radar=(()=>{
     const c=a.c.slice(-16), hourBand=span(a.c.slice(-61)), band=span(c), recent=span(c.slice(-6));
     const steps=c.slice(1).map((x,i)=>100*(x/c[i]-1));
     const drift=100*(c.at(-1)/c[0]-1), size=steps.map(Math.abs), path=sum(size);
-    const busy=size.filter(x=>x>=.05).length;
+    let busy=0,recentSteps=0;
+    const raw=inputDecimals.get(a.c);
+    for(let i=N-15;i<N;i++){
+      if(quietStep(a.c[i-1],a.c[i],raw?.[i-1],raw?.[i]))continue;
+      busy++;
+      if(i>=N-5)recentSteps++;
+    }
     const {q15,low}=turnover15(a.v);
     if(!Number.isFinite(q15))return null;
-    const persistent=steps.slice(-5).filter(x=>Math.abs(x)>=.05).length>=2;
+    const persistent=recentSteps>=2;
     const old=low?'low_cash':busy<5||!persistent?'isolated':
-       recent<.25?'cooled':band<.8?'quiet':'';
+       belowSpan(a.c,6,recent,25)?'cooled':belowSpan(a.c,16,band,80)?'quiet':'';
     // Secondary lane for new activity. Volume alone cannot admit a candidate.
-    const burst=recent>=.8&&volumeBurst(a.v);
-    const reason=old||(hourBand<1.5&&!burst?'short_history':'');
+    const burst=!belowSpan(a.c,6,recent,80)&&volumeBurst(a.v);
+    const reason=old||(!burst&&belowSpan(a.c,61,hourBand,150)?'short_history':'');
     const trend=drift/Math.max(band,1e-9);
     const regime=trend>=.6?'up':trend<=-.6?'down':'swing';
     const score=Math.min(band,4)+Math.min(recent,2)+Math.min(path-Math.max(...size),3)*.5;
     return {hourBand,band,recent,drift,busy,q15,regime,score,reason,burst,moving:!reason};
   }
-  // The 0.05% boundary is inclusive. Compare the stored decimal prices exactly
-  // near equality, including after a JSON round trip. Fast path for normal moves.
-  function quietStep(prev,next){
+  // Only use source decimals if the caller has not changed the numeric input.
+  function priceParts(value,raw){
+    return decimal(raw!==undefined&&Number(raw)===value?raw:value);
+  }
+  // The ratio of extrema is tested in basis points. Preserve the existing
+  // floating point measurements for scoring, ordering and display.
+  function belowSpan(prices,count,span,bp){
+    if(!near(1+span/100,1+bp/10000))return span<bp/100;
+    const raw=inputDecimals.get(prices);
+    let low,high,power;
+    for(let i=prices.length-count;i<prices.length;i++){
+      const [units,p]=priceParts(prices[i],raw?.[i]);
+      if(low===undefined){low=high=units;power=p;continue}
+      if(p<power){
+        const factor=10n**BigInt(power-p);
+        low*=factor;high*=factor;power=p;
+      }
+      const x=units*10n**BigInt(p-power);
+      if(x<low)low=x;
+      if(x>high)high=x;
+    }
+    return (high-low)*10000n<low*BigInt(bp);
+  }
+  // Exactly 0.05% is significant for both the 15-step and 5-step counts.
+  function quietStep(prev,next,rawPrev,rawNext){
     const scaled=Math.abs(next-prev)*2000;
     if(Math.abs(scaled-prev)>5000*Number.EPSILON*prev)return scaled<prev;
-    const [a,i]=decimal(prev),[b,j]=decimal(next),base=Math.min(i,j);
+    const [a,i]=priceParts(prev,rawPrev),[b,j]=priceParts(next,rawNext),base=Math.min(i,j);
     const start=a*10n**BigInt(i-base),end=b*10n**BigInt(j-base);
     return (end>start?end-start:start-end)*2000n<start;
   }
@@ -421,7 +450,7 @@ const Radar=(()=>{
     if(![start,end].every(x=>Number.isFinite(x)&&x>0)||start===end)return null;
     return {mid:start+(end-start)/2,depth:Number.isFinite(price)?100*(end-price)/(end-start):null};
   }
-  return {MIN,N,candleNumber,appendVolumes,movement,series,analyze,quote,orderedBook,bookIndex,coins,corr,signal,impulse};
+  return {MIN,N,candleNumber,appendValue,movement,series,analyze,quote,orderedBook,bookIndex,coins,corr,signal,impulse};
 })();
 
 // PAPER-01. Reference returns only. Separate immutable rule and journal from SCR-008.
@@ -705,7 +734,7 @@ const MinuteFeed=(()=>{
       k.T!==T-1||k.x!==true||k.i!=='1m')return null;
    const price=Radar.candleNumber(k.c),volume=Radar.candleNumber(k.q);
    if(!price||volume===null)return null;
-   return {T,c:prev.c.slice(1).concat(price),v:Radar.appendVolumes(prev.v,volume,k.q),
+   return {T,c:Radar.appendValue(prev.c,price,k.c),v:Radar.appendValue(prev.v,volume,k.q),
      r:prev.r.slice(1).concat(price/prev.c.at(-1)-1)};
  }
  function make(){

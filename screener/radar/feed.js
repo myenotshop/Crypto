@@ -7,7 +7,7 @@ const MinuteFeed=(()=>{
       k.T!==T-1||k.x!==true||k.i!=='1m')return null;
    const price=Radar.candleNumber(k.c),volume=Radar.candleNumber(k.q);
    if(!price||volume===null)return null;
-   return {T,c:prev.c.slice(1).concat(price),v:Radar.appendVolumes(prev.v,volume,k.q),
+   return {T,c:Radar.appendValue(prev.c,price,k.c),v:Radar.appendValue(prev.v,volume,k.q),
      r:prev.r.slice(1).concat(price/prev.c.at(-1)-1)};
  }
  function make(){
