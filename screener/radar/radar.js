@@ -119,8 +119,7 @@ const Radar=(()=>{
     // Secondary lane for new activity. Volume alone cannot admit a candidate.
     const burst=!belowSpan(a.c,6,recent,80)&&volumeBurst(a.v);
     const reason=old||(!burst&&belowSpan(a.c,61,hourBand,150)?'short_history':'');
-    const trend=drift/Math.max(band,1e-9);
-    const regime=trend>=.6?'up':trend<=-.6?'down':'swing';
+    const regime=direction(a.c,drift,band);
     const score=Math.min(band,4)+Math.min(recent,2)+Math.min(path-Math.max(...size),3)*.5;
     return {hourBand,band,recent,drift,busy,q15,regime,score,reason,burst,moving:!reason};
   }
@@ -128,24 +127,38 @@ const Radar=(()=>{
   function priceParts(value,raw){
     return decimal(raw!==undefined&&Number(raw)===value?raw:value);
   }
-  // The ratio of extrema is tested in basis points. Preserve the existing
-  // floating point measurements for scoring, ordering and display.
-  function belowSpan(prices,count,span,bp){
-    if(!near(1+span/100,1+bp/10000))return span<bp/100;
-    const raw=inputDecimals.get(prices);
-    let low,high,power;
+  // Normalize the actual source prices, including extrema indistinguishable
+  // as Numbers, only on the exact comparison path.
+  function windowUnits(prices,count){
+    const raw=inputDecimals.get(prices),parts=[];
     for(let i=prices.length-count;i<prices.length;i++){
-      const [units,p]=priceParts(prices[i],raw?.[i]);
-      if(low===undefined){low=high=units;power=p;continue}
-      if(p<power){
-        const factor=10n**BigInt(power-p);
-        low*=factor;high*=factor;power=p;
-      }
-      const x=units*10n**BigInt(p-power);
+      parts.push(priceParts(prices[i],raw?.[i]));
+    }
+    const power=Math.min(...parts.map(([,p])=>p));
+    const values=parts.map(([units,p])=>units*10n**BigInt(p-power));
+    let low=values[0],high=low;
+    for(const x of values){
       if(x<low)low=x;
       if(x>high)high=x;
     }
+    return {low,high,first:values[0],last:values.at(-1)};
+  }
+  function belowSpan(prices,count,span,bp){
+    if(!near(1+span/100,1+bp/10000))return span<bp/100;
+    const {low,high}=windowUnits(prices,count);
     return (high-low)*10000n<low*BigInt(bp);
+  }
+  function direction(prices,drift,band){
+    // Compare percentages before division. Include the 100 subtracted
+    // from each ratio in the error scale. Keep the existing flat guard.
+    if(band>=1e-9&&near(100+Math.abs(drift),100+.6*band)){
+      const {low,high,first,last}=windowUnits(prices,16);
+      const distance=last>=first?last-first:first-last;
+      if(!distance||5n*distance*low<3n*first*(high-low))return 'swing';
+      return last>first?'up':'down';
+    }
+    const trend=drift/Math.max(band,1e-9);
+    return trend>=.6?'up':trend<=-.6?'down':'swing';
   }
   // Exactly 0.05% is significant for both the 15-step and 5-step counts.
   function quietStep(prev,next,rawPrev,rawNext){
