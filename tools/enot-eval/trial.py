@@ -1,0 +1,301 @@
+"""One offline BRAIN decision, one writer. No network, providers or execution.
+
+Only a verified journal export can seed the trial. Participant callables are
+trusted test doubles. They receive identical bytes, never the raw BRAIN rows.
+"""
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "brain02"))
+import journal as j
+from review import card_view, confirmed_price
+from memory import as_bytes
+from panel import packet, _finite
+from costs import require
+
+FIELDS = ("price", "oi")
+EMPTY = dict(side=None, expires_ms=None, **{k:dict(text="", level=None)
+             for k in ("trigger", "cancel", "target")})
+ERRORS = dict(timeout="Время ответа истекло", unavailable="Участник недоступен",
+              error="Ошибка участника", invalid="Некорректная карточка")
+
+
+def digest(raw):
+    return sha256(raw).hexdigest()
+
+
+def persist(path, raw):
+    """Publish a complete file once. A crash before linking exposes no partial answer."""
+    with TemporaryDirectory(dir=path.parent) as tmp:
+        staging = Path(tmp)/"complete"
+        with staging.open("xb") as out:
+            out.write(raw)
+            out.flush()
+            os.fsync(out.fileno())
+        try:
+            os.link(staging, path)
+        except FileExistsError:
+            require(path.read_bytes() == raw, "Cannot replace a sealed file")
+
+
+def quote_key(q):
+    return tuple(q[k] for k in ("symbol","event_ms","available_ms","source","value"))
+
+
+def plain(row):
+    return {k:v for k,v in row.items() if not k.startswith("_")}
+
+
+def _engine():
+    return [j.app_version(), *[digest(Path(__file__).with_name(s).read_bytes().replace(b"\r\n", b"\n"))
+                              for s in ("panel.py", "trial.py")]]
+
+
+def _source(export, head, key, d):
+    require(j.word(head) and j.stamp(d), "Need source head and decision clock")
+    rows = j.load(export, head)
+    by_id = {r["id"]:r for r in rows}
+    require(len(by_id) == len(rows), "Duplicate source ID")
+    require(key in by_id, "Missing snapshot")
+    snap = by_id[key]
+    require(snap["kind"] == "snapshot" and snap["mode"] in ("fixture", "replay")
+            and snap["at_ms"] <= d and snap["candidates"], "Invalid replay")
+    roster = by_id[snap["roster"]]
+    require(roster["_seq"] < snap["_seq"] and all(r["at_ms"] <= r["_recorded_ms"] <= d
+            for r in (roster, snap)), "Late source")
+    # Replay BRAIN's own schema and parent checks. Its roster may be incomplete.
+    source = [plain(r) for r in (roster, snap)]
+    db = j.Journal(":memory:", clock=lambda:d)
+    try:
+        for r in source:
+            db.add(r)
+    finally:
+        db.close()
+    symbols = [x["symbol"] for x in snap["candidates"]]
+    require(set(roster["symbols"]) == set(symbols) | set(snap["rejected"]), "Roster mismatch")
+    revoked = {s:set() for s in symbols}
+    for r in rows:
+        if r["kind"] != "recheck" or max(r["at_ms"], r["_recorded_ms"]) > d:
+            continue
+        parent = by_id[r["card"]]
+        if parent.get("snapshot") == key and r["verdict"] == "gap":
+            key_for_gap = (quote_key(parent["confirmation"]) if r["input"] == "confirmation"
+                           else r["input"])
+            revoked[parent["symbol"]].add(key_for_gap)
+    return source, revoked
+
+
+def _project(snap, d, limits, quotes, revoked, needs):
+    out = []
+    for candidate in snap["candidates"]:
+        s = candidate["symbol"]
+        x = json.loads(packet(snap, s, FIELDS, limits=limits, decision_ms=d))
+        row = dict(kind="card", symbol=s, at_ms=d, limits=limits)
+        try:
+            q = j.with_confirmation(row, [v for v in quotes if isinstance(v,dict)
+                and v.get("symbol") == s and j.stamp(v.get("available_ms")) and v["available_ms"] <= d])
+        except OverflowError:
+            q = dict(row, confirmation=None)
+        state = confirmed_price(q)["state"]
+        for field in revoked[s] & set(FIELDS):
+            x["inputs"][field] = None
+        if q["confirmation"] and quote_key(q["confirmation"]) in revoked[s]:
+            state = "revoked"
+        # Only the last observed quote is eligible. No fallback to a stale price.
+        x["confirmation"] = q["confirmation"] if state == "ok" else None
+        if x["confirmation"]:
+            x["confirmation"] = dict(x["confirmation"], source="replay-quote")
+        x["confirmation_state"] = state
+        x["gap"] = ("Исходная цена отозвана" if "price" in revoked[s] else
+                    "Нет пригодной цены среза" if x["inputs"]["price"] is None else
+                    "Нет обязательного OI" if "oi" in needs and x["inputs"]["oi"] is None else
+                    "Нет подтверждения цены на момент решения" if state != "ok" else None)
+        out.append(x)
+    return dict(at_ms=snap["at_ms"], decision_ms=d, limits=limits, needs=list(needs), candidates=out)
+
+
+def start(folder, export, head, snapshot_id, decision_ms, versions, quotes, style="scalp", *, needs=()):
+    """The keys of versions are the entire predeclared set of active participants."""
+    require(isinstance(versions, dict) and {"local"} <= versions.keys() <= {"local","A","B"}
+            and all(map(j.word, versions.values())), "Bad participant list")
+    require(style in j.LIMITS, "Bad style")
+    needs = tuple(needs)
+    require(needs in ((), ("oi",)), "Unsupported required field")
+    source, revoked = _source(export, head, snapshot_id, decision_ms)
+    payload = _project(source[1], decision_ms, j.LIMITS[style], tuple(quotes), revoked, needs)
+    plan = dict(source=source, head=head, versions=versions, style=style, engine=_engine(),
+                input=payload, input_sha256=digest(as_bytes(payload)))
+    raw = as_bytes(plan)
+    folder.mkdir(parents=True, exist_ok=False)
+    persist(folder/"plan.json", raw)
+    return digest(raw)
+
+
+def _plan(folder, pin):
+    raw = (folder/"plan.json").read_bytes()
+    require(digest(raw) == pin, "Changed trial")
+    plan = json.loads(raw)
+    require(plan["engine"] == _engine(), "Version changed")
+    return plan
+
+
+def _path(folder, role):
+    return folder / (role+".json")
+
+
+def _read(folder, pin, plan):
+    rows = []
+    actors = ["local"] + sorted(set(plan["versions"])-{"local"})
+    for role in actors:
+        p = _path(folder, role)
+        if not p.exists():
+            continue
+        bundle = json.loads(p.read_bytes())
+        obj = bundle["body"]
+        require(digest(as_bytes(obj)) == bundle["sha256"] and obj["pin"] == pin
+                and obj["actor"] == role and obj["version"] == plan["versions"][role]
+                and obj["input_sha256"] == plan["input_sha256"], "Answer changed")
+        expected = plan["input"]["candidates"]
+        require(len(obj["cards"]) == len(expected) and (role == "local" or rows),
+                "Missing participant")
+        for i, (x, item) in enumerate(zip(expected, obj["cards"])):
+            r = item["row"]
+            j.check(r)
+            require(r["actor"] == role and r["symbol"] == x["symbol"]
+                    and r["id"] == f"{pin}-{role}-{i}" and r["snapshot"] == plan["source"][1]["id"]
+                    and r["at_ms"] == plan["input"]["decision_ms"]
+                    and r["confirmation"] == x["confirmation"], "Wrong card")
+            rows.append(item)
+    return rows
+
+
+def progress(folder, pin):
+    plan = _plan(folder, pin)
+    items = _read(folder, pin, plan)
+    total = len(plan["versions"])*len(plan["input"]["candidates"])
+    sealed = (folder/"seal.json").exists()
+    if sealed:
+        _verify_seal(folder, pin, items)
+    return dict(done=len(items), total=total, revealed=sealed)
+
+
+def _card(plan, pin, role, i, x, response, failure):
+    snap = plan["source"][1]
+    d = plan["input"]["decision_ms"]
+    row = dict(kind="card", id=f"{pin}-{role}-{i}", mode=snap["mode"], session=snap["session"],
+               snapshot=snap["id"], symbol=x["symbol"], at_ms=d, actor=role, style=plan["style"],
+               versions=dict(app=plan["engine"][0], rules=plan["versions"][role]),
+               needs=plan["input"]["needs"], limits=plan["input"]["limits"], confirmation=x["confirmation"])
+
+    def unknown(status, reason):
+        return dict(status=status, row=dict(row, action="unknown", reason=reason, **EMPTY))
+
+    if x["gap"]:
+        return unknown("insufficient", x["gap"])
+    if failure:
+        return unknown(failure, ERRORS[failure])
+    try:
+        ans = response[x["symbol"]]
+        action = ans["action"]
+        expected = {"action","reason"} | (set(EMPTY) if action == "idea" else set())
+        require(set(ans) == expected, "Choice schema")
+        card = dict(row, **{**EMPTY, **ans})
+        j.check(card)
+        # The projected quote is independent of the price in the original snapshot.
+        if action == "idea":
+            require(all(j.word(card[f]["text"]) for f in ("trigger","cancel","target")), "Empty plan")
+            view = card_view(dict(card, _recorded_ms=d, _clock="injected", _seq=3), [snap])
+            require(view["usable_then"] and not any(w.startswith("confirmation_")
+                    for w in view["warnings"]), "Invalid or expired plan")
+        as_bytes(card)
+        return dict(status=action, row=card)
+    except (KeyError, ValueError, OverflowError, TypeError, RecursionError):
+        return unknown("invalid", ERRORS["invalid"])
+
+
+def run(folder, pin, role, callback):
+    """One role at a time. Save all candidates together, including explicit gaps."""
+    plan = _plan(folder, pin)
+    require(role in plan["versions"] and not (folder/"seal.json").exists()
+            and not (folder/"brain.jsonl").exists(), "Disabled or closed")
+    items = _read(folder, pin, plan)
+    require(not _path(folder, role).exists() and (role == "local" or items), "Wrong order or duplicate")
+    x = plan["input"]
+    response, failure = {}, None
+    began_ns = time.time_ns()
+    if callback is None:
+        failure = "unavailable"
+    elif any(not c["gap"] for c in x["candidates"]):
+        try:
+            response = callback(as_bytes(x))
+        except TimeoutError:
+            failure = "timeout"
+        except Exception:
+            failure = "error"
+    ended_ns = time.time_ns()
+    cards = [_card(plan, pin, role, i, c, response, failure) for i,c in enumerate(x["candidates"])]
+    body = dict(pin=pin, actor=role, version=plan["versions"][role], input_sha256=plan["input_sha256"],
+                cards=cards, began_ns=began_ns, ended_ns=ended_ns)
+    persist(_path(folder, role), as_bytes(dict(body=body, sha256=digest(as_bytes(body)))))
+    return progress(folder, pin)
+
+
+def _verify_seal(folder, pin, items):
+    seal = json.loads((folder/"seal.json").read_bytes())
+    require(seal["pin"] == pin and seal["cards"] == digest(as_bytes(items)), "Seal mismatch")
+    log = j.load(folder/"brain.jsonl", seal["head"])
+    require([plain(r) for r in log[2:-1]] == [x["row"] for x in items]
+            and log[-1]["kind"] == "reveal", "Replay mismatch")
+    return seal["head"]
+
+
+def _seal(folder, pin, plan, items):
+    if (folder/"seal.json").exists():
+        return _verify_seal(folder, pin, items)
+    snap = plan["source"][1]
+    d = plan["input"]["decision_ms"]
+    db = j.Journal(":memory:", clock=lambda:d)
+    try:
+        for row in plan["source"] + [x["row"] for x in items]:
+            require(db.add(row), "Duplicate row")
+        db.add(dict(kind="reveal", id=pin+"-reveal", session=snap["session"],
+                    mode=snap["mode"], at_ms=d, snapshot=snap["id"]))
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp)/"export"
+            head = db.export(out)
+            persist(folder/"brain.jsonl", out.read_bytes())
+    finally:
+        db.close()
+    persist(folder/"seal.json", as_bytes(dict(pin=pin, cards=digest(as_bytes(items)), head=head)))
+    return _verify_seal(folder, pin, items)
+
+
+def release(folder, pin, loader, *, expected_head=None):
+    """Commit the verified BRAIN replay first. Only then may the outcome reader run."""
+    plan = _plan(folder, pin)
+    items = _read(folder, pin, plan)
+    expected = {(role,c["symbol"]) for role in plan["versions"] for c in plan["input"]["candidates"]}
+    require(len(items) == len(expected) and expected == {(x["row"]["actor"],x["row"]["symbol"])
+            for x in items}, "Incomplete trial")
+    head = _seal(folder, pin, plan, items)
+    require(expected_head is None or expected_head == head, "Unexpected head")
+    path = folder/"outcome.json"
+    if path.exists():
+        saved = json.loads(path.read_bytes())
+        future = saved["future"]
+        require(saved["head"] == head and saved["sha256"] == digest(as_bytes(future)), "Outcome changed")
+    else:
+        require(callable(loader), "Missing outcome reader")
+        future = loader()
+    require(isinstance(future, dict) and isinstance(future.get("prices"),dict)
+            and set(future) == {"snapshot","through_ms","prices"} and future["snapshot"] == plan["source"][1]["id"]
+            and j.stamp(future["through_ms"]) and future["through_ms"] > plan["input"]["decision_ms"]
+            and set(future["prices"]) == {s for _,s in expected}
+            and all(v is None or (_finite(v) and v > 0) for v in future["prices"].values()), "Wrong outcome")
+    persist(path, as_bytes(dict(head=head, future=future, sha256=digest(as_bytes(future)))))
+    return dict(head=head, cards=[dict(x["row"], status=x["status"]) for x in items], future=future)
