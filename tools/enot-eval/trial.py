@@ -486,7 +486,7 @@ def release(folder, pin, loader, *, expected_head=None, expected_receipt=None):
     return _release(folder, pin, loader, None, expected_receipt, expected_head)
 
 
-def _release(folder, pin, loader, cohort, expected_receipt, expected_head=None, *, horizon_ms=None):
+def _release(folder, pin, loader, cohort, expected_receipt, expected_head=None, *, horizon_ms=None, message_times=None):
     """Single writer. Never turn an unacknowledged read into a new observation."""
     plan = _plan(folder, pin)
     items = _read(folder, pin, plan)
@@ -527,7 +527,7 @@ def _release(folder, pin, loader, cohort, expected_receipt, expected_head=None, 
         # Interpret the same representation on first release and recovery.
         evidence = json.loads(as_bytes(evidence))
         future, reasons = adapter.resolve(plan, evidence)
-    _validate_outcome(future, plan, horizon_ms)
+    _validate_outcome(future, plan, horizon_ms, message_times)
     if expected_receipt is None:
         raw = as_bytes(dict(binding, future=evidence, sha256=digest(as_bytes(evidence))))
         persist(path, raw)
@@ -539,11 +539,12 @@ def _release(folder, pin, loader, cohort, expected_receipt, expected_head=None, 
     return result
 
 
-def _validate_outcome(future, plan, horizon_ms):
+def _validate_outcome(future, plan, horizon_ms, message_times=None):
     """Validate the same receipt on first read and restore, before any accounting."""
     decision = plan["input"]["decision_ms"]
     symbols = {c["symbol"] for c in plan["input"]["candidates"]}
-    require(isinstance(future, dict) and set(future) == {"snapshot", "through_ms", "prices", "received_ms"}
+    fields = {"snapshot", "through_ms", "prices", "received_ms"}
+    require(isinstance(future, dict) and set(future) in (fields, fields | {"price_message_ids"})
             and future["snapshot"] == plan["source"][1]["id"], "Wrong outcome")
     end = future["through_ms"]
     require(j.stamp(end) and end > decision
@@ -558,3 +559,16 @@ def _validate_outcome(future, plan, horizon_ms):
         else:
             require(_finite(price) and price > 0, "Invalid exit price")
             require(j.stamp(when) and when >= end, "Unknown or early receipt time")
+
+    # Fixture identifiers are scoped to this cohort. They refer to the
+    # delivery of a price, not to the permission or the sale credit.
+    if "price_message_ids" in future:
+        ids = future["price_message_ids"]
+        require(type(ids) is dict and ids and ids.keys() <= symbols,
+                "Wrong price message membership")
+        seen = {} if message_times is None else message_times
+        for symbol, message in ids.items():
+            require(type(message) is str and message.isprintable() and message.strip() == message
+                    and message and prices[symbol] is not None, "Invalid price message")
+            when = times[symbol]
+            require(seen.setdefault(message, when) == when, "Conflicting price message time")
