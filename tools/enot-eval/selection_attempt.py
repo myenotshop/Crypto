@@ -79,6 +79,73 @@ def _witness(m, result):
                 _minute_prefix=[x for x in messages if x["symbol"] in complete]))
 
 
+def _review_minute_cuts(observations):
+    """Compare valid prefixes inside one stream/uid/minute, even without a count.
+
+    The union is a contradiction test only. Never publish a measurement from
+    it. Keep the receipt clocks in each original fact for timing diagnostics.
+    """
+    groups = {}
+    for m, result, facts in observations:
+        by_uid = {}
+        for fact in facts:
+            measurement = fact["measurement"]
+            if not measurement or measurement["status"] == "invalid_evidence":
+                continue
+            uid = fact["uid"]
+            key = m.rule.source, m.rule.epoch, uid, m.rule.end_ms
+            group = groups.setdefault(key, dict(cuts=[], messages=[], clocks=set()))
+            group["cuts"].append((m, fact))
+            if measurement["status"] == "complete":
+                group["clocks"].add(measurement["available_ms"])
+            by_uid[uid] = group
+        for msg in json.loads(result["proof"])["messages"]:
+            if msg["symbol"] in by_uid:
+                by_uid[msg["symbol"]]["messages"].append(msg)
+
+    conflicts, deliveries = [], []
+    excluded = set()
+    for (source, epoch, uid, end), group in sorted(groups.items()):
+        cuts = group["cuts"]
+        if len(cuts) < 2:
+            continue
+        context = dict(source=source, epoch=epoch, uid=uid, end_ms=end,
+                       snapshots=[m.snapshot for m, _ in cuts])
+        try:
+            # _measure checks duplicate identities, time order, count agreement
+            # and sequence bounds before freshness. Its return value is unused.
+            last = max((m for m, _ in cuts), key=lambda m: m.at_ms)
+            m1._measure(last.rule, group["messages"], last.at_ms)
+        except ValueError as exc:
+            conflicts.append(dict(context, reason=str(exc)))
+            for m, fact in cuts:
+                excluded.add((m.snapshot, uid))
+                fact["conflict"] = str(exc)
+                fact["tape_route"] = None
+        else:
+            if len(group["clocks"]) > 1:
+                deliveries.append(dict(context, available_ms=sorted(group["clocks"])))
+
+    # Keep the existing cross-minute consistency checks on trusted facts.
+    # Normalize only a diagnostic copy. Execution still uses the original
+    # availability clocks and the strict witness in selection_binding.
+    witnesses, first_clock = [], {}
+    for m, result, _ in observations:
+        witness = _witness(m, result)
+        proof = witness["selection"]
+        keep = {}
+        for s, r in proof["selected"].items():
+            if (m.snapshot, s) not in excluded:
+                key = m.rule.source, m.rule.epoch, s, m.rule.end_ms
+                keep[s] = dict(r, available_ms=first_clock.setdefault(key, r["available_ms"]))
+        proof["selected"] = keep
+        proof["_minute_prefix"] = [x for x in proof["_minute_prefix"]
+                                   if x["symbol"] in proof["selected"]]
+        witnesses.append(witness)
+    m1.reconcile(witnesses)
+    return conflicts, deliveries
+
+
 def diagnose(folder, archive, plan, expected, evidence):
     """Recover recorded filter facts only. No snapshot, answer or outcome reads.
 
@@ -86,11 +153,9 @@ def diagnose(folder, archive, plan, expected, evidence):
     roster with a full listing window for every uid contributes to totals.
     """
     listings = lr.resolve(plan, expected, evidence)
-    slots, witnesses = [], []
+    slots, observations = [], []
     for m, row in zip(plan.moments, listings, strict=True):
         status, result = _read(folder, archive, expected, m, row)
-        if result is not None:
-            witnesses.append(_witness(m, result))
         facts = []
         known = set(row["known"])
         for uid in sorted(known.union(row["actual"] or [])):
@@ -98,12 +163,16 @@ def diagnose(folder, archive, plan, expected, evidence):
             route = None
             if measure and measure["status"] == "complete":
                 route = "rejected" if uid in result["rejected"] else "candidate"
-            facts.append(dict(uid=uid, known=uid in known, measurement=measure, tape_route=route))
+            facts.append(dict(uid=uid, known=uid in known, measurement=measure,
+                              recorded_route=route, tape_route=route, conflict=None))
+        if result is not None:
+            observations.append((m, result, facts))
         slots.append(dict(snapshot=m.snapshot, status=status, listing=row, facts=facts))
-    m1.reconcile(witnesses)
+    conflicts, deliveries = _review_minute_cuts(observations)
     verified = all(row["status"] == "verified" for row in listings)
     return dict(mode="fixture_selection_only", slots=slots,
-                recorded_attempts=len(witnesses),
+                recorded_attempts=len(observations), conflicts=conflicts,
+                delivery_differences=deliveries,
                 planned=sum(len(s["facts"]) for s in slots) if verified else None,
                 measured=sum(f["tape_route"] is not None for s in slots
                              for f in s["facts"]) if verified else None)
