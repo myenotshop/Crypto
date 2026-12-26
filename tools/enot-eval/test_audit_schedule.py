@@ -168,7 +168,12 @@ class ScheduleTest(TestCase):
                          (2,1,"-3","-6"))
 
     def test_unknown_never_becomes_flat(self):
-        r = self.play(*self.inputs([(A,)], [0], [[(A,30,40)]], {"B": {(0,A):"unknown"}}))
+        plan, pin, refs, data = self.inputs([(A,)], [0], [[(A,30,40)]], {"B": {(0,A):"unknown"}})
+        with self.assertRaisesRegex(ValueError, "incomplete_decisions"):
+            audit.freeze(plan, pin, refs, assignments(plan))
+        # The lower-level diagnostic still records partial answers.
+        frozen = linked.freeze(refs)
+        r = linked.compare_three(refs, frozen, release(refs, frozen, data))
         self.assertEqual((r["status"], r["shared"], r["separate"]), ("incomplete",None,None))
 
 
