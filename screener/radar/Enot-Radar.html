@@ -40,6 +40,8 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 .eventGrid p{margin:10px 0}
 @media(max-width:720px){.eventGrid{grid-template-columns:1fr;gap:14px}#logBox{padding:10px}#logBox button{font-size:13px}}
 #paper{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px 18px;margin:18px 0}
+#paperCompare input{display:block;max-width:100%;margin:4px 0}#paperCompare label{min-width:0;max-width:100%}
+#paperComparison{white-space:pre-line;overflow-wrap:anywhere;margin:8px 0}
 #paperTotals{font-weight:600;margin:7px 0}#paper details{margin-bottom:0}
 #cohortTables{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px;margin:8px 0;align-items:start}
 #cohortTables table{table-layout:fixed;white-space:normal;overflow-wrap:anywhere}
@@ -81,6 +83,16 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <div id="paperTotals"></div>
 <small id="paperStorage"></small>
 <button type="button" id="paperRetry" hidden>Повторить сохранение основного журнала</button>
+<details id="paperCompare"><summary>Сравнить две копии журнала</summary>
+<p>Выбери два исходных файла «Скачать журнал JSON» до 16 МиБ каждый. Проверка идёт в этой вкладке. Файлы не загружаются на сервер, рабочий журнал не меняется.</p>
+<div class="line">
+<label>Копия A<input type="file" id="paperCopyA" accept=".json,application/json"></label>
+<label>Копия B<input type="file" id="paperCopyB" accept=".json,application/json"></label>
+<button type="button" id="paperClear">Снять выбор</button>
+</div>
+<div id="paperComparison" role="status"></div>
+<small>Отдельные файлы выбора, сравнений, котировок и проходов сюда не входят. Даже при совпадении записей сохраняй обе копии до проверки.</small>
+</details>
 <div id="paperCohorts" hidden>
 <div id="exitCounts"></div>
 <details id="exitDetails" hidden><summary class="wake">Расхождения при повторном чтении выхода</summary>
@@ -1538,6 +1550,106 @@ function validPaperHistory(db,clock){
  }
  return true;
 }
+
+// Compare two validated snapshots only. There is no parent identifier in v1.
+// In particular a scan can advance last without appending a decision.
+function comparePaperCopies(a,b){
+ function same(x,y){
+   if(x===y)return true;
+   if(!x||!y||typeof x!=='object'||typeof y!=='object')return false;
+   const keys=Object.keys(x);
+   return keys.length===Object.keys(y).length&&keys.every(k=>Object.hasOwn(y,k)&&same(x[k],y[k]));
+ }
+ if(same(a,b))return {kind:'equal'};
+ const [prev,next,lead]=a.last>b.last?[b,a,'A']:[a,b,'B'];
+ const cutoff=prev.last;
+ let untimed=false;
+ const conflict=(reason,index)=>({kind:'different',reason,index});
+ if(prev.costRule&&!next.costRule)return conflict('исчезло правило расчёта расходов');
+ const later=r=>r&&r.T>cutoff;
+ function review(old,now,original){
+   return same(old,now)||later(now)&&(!old||old.price===original);
+ }
+ function follows(x,y){
+   if(same(x,y))return '';
+   if(!y||x.T!==y.T)return 'отсутствует прежний срез';
+   if(x.status==='closed'){
+     // Only the independent exit review can be appended to a settled row.
+     const {exitAudit:u,...left}=x,{exitAudit:v,...right}=y;
+     if(!same(left,right))return 'изменена закрытая попытка';
+     if(!v||v.source!==(u?u.source:null)||!review(u?.review,v.review,x.exit))
+       return 'изменились источник или сверка выхода';
+     return '';
+   }
+   if(!Paper.open(x))return 'изменена завершённая запись';
+   const {entry,entryAudit:u,status,...plan}=x;
+   const {entry:price,entryAudit:v,status:stage,exit,exitAudit,gross,fees,slip,net,...updated}=y;
+   if(!same(plan,updated))return 'изменены условия плана или охват';
+   if(!['planned','entered','closed','gap'].includes(stage)||entry!==undefined&&entry!==price)
+     return 'исчезла или изменилась цена входа';
+   if(entry===undefined&&price!==undefined){
+     if(v?.first&&!later(v.first))return 'новый вход датирован прежним срезом';
+     if(!v?.first&&x.entryAt<=cutoff)untimed=true;
+   }else if(!same(u?.first??null,v?.first??null))return 'изменено первое чтение входа';
+   if(!review(u?.review,v?.review,entry))return 'изменена сверка входа';
+   return '';
+ }
+ for(let i=0;i<prev.log.length;i++){
+   const reason=follows(prev.log[i],next.log[i]);
+   if(reason)return conflict(reason,i);
+ }
+ if(next.log.length>prev.log.length&&next.log[prev.log.length].T<=cutoff)
+   return conflict('дополнительное решение датировано прежним срезом',prev.log.length);
+ if(cutoff===next.last)return conflict('при одинаковом времени среза содержимое различается');
+ return {kind:untimed?'unknown':'compatible',lead};
+}
+
+(()=>{
+ const inputs=[$('paperCopyA'),$('paperCopyB')],show=text=>set('paperComparison',text);
+ let revision=0;
+ async function compare(){
+   const id=++revision,files=inputs.map(el=>el.files?.[0]);
+   if(files.some(f=>!f))return show('Выбери обе выгрузки.');
+   show('Проверяю файлы…');
+   const copies=[],clock=Date.now();
+   for(const [i,file] of files.entries()){
+     const name=i?'B':'A';
+     if(file.size>16*1024*1024)return show('Файл '+name+' больше 16 МиБ. Сравнение отменено.');
+     try{
+       const raw=(await file.text()).trim();
+       if(id!==revision)return;
+       const db=JSON.parse(raw);
+       // Accept the native compact export. Reject ambiguous duplicate JSON keys.
+       if(!validPaperHistory(db,clock)||JSON.stringify(db)!==raw)throw Error();
+       copies.push(db);
+     }catch{
+       if(id===revision)show('Файл '+name+' не прошёл проверку. Нужна исходная выгрузка журнала JSON.');
+       return;
+     }
+   }
+   const result=comparePaperCopies(...copies);
+   const counts=copies.map((d,i)=>(i?'B':'A')+' · записей '+d.log.length+
+     ' · закрыто '+d.log.filter(r=>r.status==='closed').length+
+     (d.last?' · последний срез '+kyivStamp(d.last):' · пусто'));
+   let message;
+   if(result.kind==='equal')message='Записи совпадают.';
+   if(result.kind==='compatible')message='В '+result.lead+' более поздний срез. Сохранённые решения совместимы. Происхождение и полнота не доказаны.';
+   if(result.kind==='unknown')message='Недостаточно данных. Нельзя установить время первого чтения входа. Сохрани оба файла.';
+   if(result.kind==='different'){
+     const i=result.index;
+     message='Журналы расходятся. Сохрани оба файла. Причина — '+result.reason+'.';
+     if(i!==undefined)message+='\nЗапись №'+(i+1)+' · '+copies.map((d,k)=>
+       (k?'B':'A')+' '+(d.log[i]?kyivStamp(d.log[i].T):'нет записи')).join(' · ');
+   }
+   show([message,...counts].join('\n'));
+ }
+ for(const input of inputs)input.onchange=compare;
+ $('paperClear').onclick=()=>{
+   revision++;
+   for(const input of inputs)input.value='';
+   show('');
+ };
+})();
 
 // Separate from the strict paper v1 format. A missing explanation never implies
 // there was no tie. Only a matching, persisted decision can own a saved summary.
