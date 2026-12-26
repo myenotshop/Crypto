@@ -5,7 +5,6 @@ only for an explicit long idea with quote == trigger == observed price.
 Separate accounts for separate actors. No inferred stop/target path.
 """
 from pathlib import Path
-import json
 import capital
 import trial
 from costs import require
@@ -35,13 +34,18 @@ def _inputs(refs):
 def freeze(refs):
     """Before any release, bind all answers, including missing ones, externally."""
     rows = []
-    for folder, pin, plan in _inputs(refs):
+    inputs = list(_inputs(refs))
+    for folder, pin, plan in inputs:
         state = trial.progress(folder, pin)
         require(not state["revealed"] and not (folder/"outcome.json").exists()
+                and not (folder/"outcome.started").exists() and not (folder/"brain.jsonl").exists()
                 and state["done"] == state["total"], "Need complete unrevealed decisions")
         rows.append(_receipt(folder, pin, plan))
     require(rows, "Empty trial")
-    return trial.digest(as_bytes(rows))
+    frozen = trial.digest(as_bytes(rows))
+    for folder, _, _ in inputs:
+        trial.persist(folder/"cohort.json", as_bytes(frozen))
+    return frozen
 
 
 def _receipt(folder, pin, plan):
@@ -51,20 +55,49 @@ def _receipt(folder, pin, plan):
                      + [trial.digest(Path(__file__).read_bytes())])
 
 
-def evaluate(refs, frozen, heads):
-    """Use verified, already released trials only. No outcome callback or network."""
+def _restore(refs, frozen, receipts):
+    """Check the whole original group, then the externally acknowledged prefix."""
     inputs = list(_inputs(refs))
-    require(inputs and len(inputs) == len(heads), "Missing references")
+    require(inputs and len(receipts) <= len(inputs), "Missing references")
     require(trial.digest(as_bytes([_receipt(*row) for row in inputs])) == frozen,
             "Decision set changed")
+    for i, (folder, pin, plan) in enumerate(inputs):
+        binding = folder/"cohort.json"
+        require(binding.is_file() and binding.read_bytes() == as_bytes(frozen), "Cohort changed")
+        state = trial.progress(folder, pin)
+        require(state["done"] == state["total"], "Incomplete decisions")
+        if i >= len(receipts):
+            require(not (folder/"outcome.json").exists() and not (folder/"outcome.started").exists(),
+                    "Unacknowledged outcome")
+            if i > len(receipts):
+                require(not state["revealed"] and not (folder/"brain.jsonl").exists(),
+                        "Out-of-order release")
     sessions = []
-    for (folder,pin,plan), head in zip(inputs,heads):
-        require(head and (folder/"outcome.json").exists(), "Missing sealed outcome")
-        result = trial.release(folder,pin,None,expected_head=head)
+    for (folder, pin, plan), receipt in zip(inputs, receipts):
+        require(isinstance(receipt, dict), "Need external outcome receipt")
+        result = trial._release(folder, pin, None, frozen, receipt)
         require(result["future"]["through_ms"] == plan["input"]["decision_ms"] + HORIZON,
                 "Wrong horizon")
-        log = trial.j.load(folder/"brain.jsonl",head)
-        sessions.append((plan,result,log))
+        log = trial.j.load(folder/"brain.jsonl", result["head"])
+        sessions.append((plan, result, log))
+    return inputs, sessions
+
+
+def release_next(refs, frozen, receipts, loader):
+    """Persist the returned receipt externally before asking for another outcome."""
+    inputs, _ = _restore(refs, frozen, receipts)
+    require(len(receipts) < len(inputs), "Group already complete")
+    folder, pin, plan = inputs[len(receipts)]
+    result = trial._release(folder, pin, loader, frozen, None)
+    require(result["future"]["through_ms"] == plan["input"]["decision_ms"] + HORIZON,
+            "Wrong horizon")
+    return result["receipt"]
+
+
+def evaluate(refs, frozen, receipts):
+    """Only a complete group with all external receipts can be accounted."""
+    inputs, sessions = _restore(refs, frozen, receipts)
+    require(len(inputs) == len(sessions), "Missing outcome receipts")
     return {role:_account(role,sessions) for role in inputs[0][2]["versions"]}
 
 
