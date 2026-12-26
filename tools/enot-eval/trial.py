@@ -244,6 +244,8 @@ def _card(plan, pin, role, i, x, response, failure):
         ans = response[x["symbol"]]
         action = ans["action"]
         expected = {"action","reason"} | (set(EMPTY) if action == "idea" else set())
+        if action == "idea" and "entry" in ans:
+            expected.add("entry")
         require(set(ans) == expected, "Choice schema")
         card = dict(row, **{**EMPTY, **ans})
         j.check(card)
@@ -254,7 +256,11 @@ def _card(plan, pin, role, i, x, response, failure):
             require(view["usable_then"] and not any(w.startswith("confirmation_")
                     for w in view["warnings"]), "Invalid or expired plan")
         as_bytes(card)
-        return dict(status=action, row=card)
+        # Missing intent on an otherwise valid legacy idea is not a deliberate wait.
+        status = action
+        if action == "idea":
+            status = {"now": "idea", "wait": "wait", None: "unspecified"}[card.get("entry")]
+        return dict(status=status, row=card)
     except (KeyError, ValueError, OverflowError, TypeError, RecursionError):
         return unknown("invalid", ERRORS["invalid"])
 
