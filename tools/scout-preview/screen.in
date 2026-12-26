@@ -1,0 +1,79 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>Енот v0.1 · Разведчик — два исхода</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#152f2b;background:#f4f4ee;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}main,header>div{width:min(1240px,94%);margin:auto}header{background:#0b3932;color:white;padding:18px 0}header>div,.row,.brand,nav{display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{font-size:18px;font-weight:700;letter-spacing:.4px}.brand span{font-weight:400;color:#aecfc6}.brand svg{width:50px;height:44px}header small{font-size:14px;color:#d2ebe2}.dot{display:inline-block;background:#9dd0ac;width:8px;height:8px;border-radius:50%;margin-right:6px}main{padding:25px 0 44px}h1,h2,h3,p{margin:0}h1{font-size:clamp(28px,3.3vw,42px);line-height:1.17;letter-spacing:-.8px}h2{font-size:23px;line-height:1.2;margin:8px 0}h3{font-size:17px}p{color:#415b56}button,select{font:inherit;cursor:pointer;border:1px solid #c7d5d0;border-radius:10px;padding:10px 15px;background:#fff;color:#144f45;font-weight:600;transition:background .12s}button:hover{background:#eef7f3}button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #cf8f2e;outline-offset:2px}button:disabled{opacity:.48;cursor:default}.primary,button[aria-pressed=true]{background:#116150;border-color:#116150;color:white}.primary:hover{background:#064c40}#intro{margin:8px 0 20px}.grid{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(330px,1fr);gap:16px}.panel{background:white;border:1px solid #dee5df;border-radius:19px;padding:22px;min-width:0}.chart{display:flex;flex-direction:column}.muted,small{color:#60756e;font-size:14px}nav{background:#e5eae4;border-radius:12px;justify-content:flex-start;margin-bottom:17px;padding:5px;gap:5px}nav button{font-size:14px;flex:1;background:transparent;border-color:transparent;text-align:left;padding:9px 13px;color:#526960}nav button:first-letter{font-variant-numeric:tabular-nums}nav button[aria-pressed=true]{background:white;border-color:#dbe3de;color:#0b574b;box-shadow:0 1px 3px #20482e12}.num{font-variant-numeric:tabular-nums;font-weight:700}#last{font-size:23px}.tag{font-size:12px;text-transform:uppercase;letter-spacing:1.1px;font-weight:750;color:#116150}.badge{font-size:13px;padding:6px 11px;border-radius:20px;color:#33675e;background:#e6f4ec;font-weight:650}.legend{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding-top:14px;border-top:1px solid #e2e9e6}.legend b{display:block;font-size:19px;font-variant-numeric:tabular-nums}#graph{width:100%;display:block;margin:8px 0;flex:1}#graph svg{width:100%;display:block}#reason{min-height:70px}.hint{background:#f2f6f3;border-radius:12px;padding:13px;margin:14px 0;line-height:1.45;font-size:15px}.hint b{display:block;margin-bottom:5px}.hint.warn{background:#fff3dc;color:#714613}.line{border-top:1px solid #e1e7e2;margin:17px 0}#actions{display:grid;gap:9px;margin-top:15px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:7px}.pair button{font-size:15px;padding:11px 4px}details{margin-top:14px}summary{font-weight:650;color:#19594e;cursor:pointer}details p{margin-top:10px;font-size:15px}#bottom{margin-top:15px;padding:17px 22px}#bottom details{margin-top:0}.foot{font-size:13px;margin:15px 3px;color:#596f68}.fine{font-size:14px;line-height:1.4}.res{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e1e7e2;padding:9px 0;gap:6px}.res b{font-size:20px;font-variant-numeric:tabular-nums}.good{color:#116150}.loss{color:#ac4429}.chip{font-size:13px;padding:7px 11px}#question{font-size:14px;font-weight:600;margin:10px 0 0}#prompt{margin-top:10px}.step{border-radius:8px;background:#edf3ef;font-size:13px;padding:7px 10px;color:#1a5148}#caption{font-size:14px;margin:0 0 14px}.hstack{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.hstack button{font-size:14px;padding:8px 10px}.reset{white-space:nowrap}.saved{color:#526e65;font-size:13px;margin-top:12px}
+@media(max-width:890px){.grid{grid-template-columns:1fr}.panel{padding:18px}#reason{min-height:auto}#actions{margin-top:10px}}@media(max-width:550px){body{font-size:15px}.brand{font-size:16px;gap:6px}.brand svg{width:35px;height:35px}header{padding:10px 0}header small{font-size:11px;line-height:1.3;text-align:right;max-width:105px}.brand span{font-size:13px}main{padding:17px 0 24px}nav button{text-align:center;font-size:13px;padding:6px 3px}.panel{padding:13px;border-radius:14px}.legend{gap:4px}.legend b{font-size:16px}.legend small,.muted{font-size:12px}h1{max-width:260px;font-size:27px}.reset{font-size:12px;padding:8px}.grid{gap:11px}#intro{margin:9px 0 15px}#last{font-size:18px}.badge{padding:5px 8px}.step{font-size:12px}#caption{font-size:12px}h2{font-size:21px}.foot{font-size:12px}.row{gap:7px}}
+.brand{gap:0}.brand svg{margin-right:7px}.brand span{margin-left:6px}.hstack{display:grid;grid-template-columns:repeat(auto-fit,minmax(172px,1fr))}@media(max-width:400px){.chart .row{display:grid;grid-template-columns:1fr auto}.chart .row .step{grid-column:1;grid-row:2;justify-self:start}#last{grid-column:2;grid-row:1/3}.brand{flex-wrap:wrap}.brand span{font-size:12px}header small{max-width:80px}}</style></head>
+<body><header><div><div class="brand"><svg viewBox="0 0 62 52" aria-hidden="true"><path fill="#98c7b6" d="M7 24Q1 7 5 3Q8 0 21 11Q31 7 41 11Q54 0 57 3Q61 7 55 24L61 34L43 43L31 51L19 43L1 34Z"/><path d="M10 17L8 8L17 14M52 17L54 8L45 14" fill="#0b3932"/><path fill="#f4f5ed" d="M4 34L20 18L31 29L42 18L58 34L31 49Z"/><path fill="#0b3932" d="M5 32L17 20Q25 18 29 30L22 37L12 35ZM57 32L45 20Q37 18 33 30L40 37L50 35Z"/><circle cx="21" cy="28" r="2.6" fill="white"/><circle cx="41" cy="28" r="2.6" fill="white"/><path fill="#0b3932" d="M26 38Q31 35 36 38Q31 48 26 38"/></svg>Енот <span>v0.1 · Разведчик</span></div><small><i class="dot"></i>Учебный режим · без ордеров</small></div></header>
+<main><div class="row"><h1>Один план, два исхода</h1><button class="reset" id="reset">Сначала ↺</button></div>
+<p id="intro">Позиция уже открыта. Цена отступила от вершины. Посмотри, что заметил Енот, и реши, как поступить.</p>
+<nav aria-label="Этапы"><button id="first">01 · Наблюдение</button><button id="second">02 · Решение</button><button id="third">03 · Сравнение</button></nav>
+<div class="grid"><section class="panel chart"><div class="row"><div><h3>SIM · 1 минута</h3><div class="muted">Искусственные свечи</div></div><span id="stamp" class="step"></span><div id="last" class="num"></div></div><div id="graph"></div><p id="caption"></p>
+<div class="legend"><div><small>Вход</small><b>100,00</b></div><div><small>Стоп</small><b>99,00</b></div><div><small>Цель</small><b>103,00</b></div><div><small>Расходы</small><b>0,10</b></div></div></section>
+<section class="panel" id="answer" aria-live="polite"></section></div>
+<section class="panel" id="bottom"><details><summary>Как получен ответ Енота и где начинается имитация</summary>
+<p>Свечи созданы для обучения. Показаны результаты локального правила AI02 v1.1 из сборки a93518a1, рассчитанные заранее на каждом доступном отрезке. Оно ищет две близкие подтверждённые вершины или впадины. В этом упражнении допуск равен двум тикам по 0,10. Пара вершин сама по себе не даёт команды купить, продать или держать.</p>
+<p>Экран воспроизводит сохранённые расчёты. Вопросы о страхе и надежде демонстрируют принцип интерфейса. Языковые модели не подключены. Торговый план для одной условной единицы задан отдельно. После закрытия свечи 10 имитируется вход по 100,00. Расход 0,10 за круг, без кешбэка. Полное исполнение по заданным ценам без задержки, разрывов и проскальзывания. В каждой ветке сначала достигается только один порог.</p>
+<p>Оба будущих пути находятся в файле, но не использованы при вычислении первоначального ответа. Это открытое упражнение. Экзамен на неизвестном участке и торговля на бирже сюда не входят.</p>
+</details></section><p class="foot" id="storage"></p></main>
+<script>
+'use strict';
+const data=@@DATA@@;
+const by=id=>document.getElementById(id),fmt=x=>(x/10).toFixed(2).replace('.',','),profit=x=>(x>0?'+':'')+fmt(x);
+const key='enot-v01-sim-two-paths-b594-v1',start=()=>({stage:1,decision:'',branch:0,miss:false,q:0});let st=start(),storeOK=true;
+try{const v=JSON.parse(localStorage.getItem(key));if(v&&[1,2,3].includes(v.stage)&&['','plan','now'].includes(v.decision)&&[0,1].includes(v.branch)&&[0,1,2].includes(v.q)&&typeof v.miss==='boolean'&&(v.stage<3||v.decision)&&!(v.decision&&v.miss))st=v}catch{storeOK=false}
+function draw(t,bars,done,trace){
+ const W=by('graph').clientWidth<480?395:735,H=W===395?320:365,w=(W-80)/23,py=n=>16+(1037-n)*(H-52)/78,px=i=>12+w*(i+.5),f=13;
+ const txt=(x,y,v,col='#5c746d',pos='start',size=f)=>'<text x="'+x+'" y="'+y+'" font-size="'+size+'" fill="'+col+'" text-anchor="'+pos+'">'+v+'</text>';
+ const line=(x,y,u,v,col,dash='')=>'<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+v+'" stroke="'+col+'" stroke-dasharray="'+dash+'"/>';
+ let a='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Минутные свечи. '+(done?'Показан исход.':'Будущее скрыто.')+'">';
+ for(let n of [970,980,990,1000,1010,1020,1030])a+=line(8,py(n),W-64,py(n),'#e5ece7')+txt(W-3,py(n)+4,fmt(n),'#586e68','end');
+ for(let i of [0,4,9,13,17,22])a+=txt(px(i),H-11,String(i+1),'#677c75','middle');
+ let split=px(t)-w*.5;a+='<rect x="'+split+'" y="8" width="'+(W-64-split)+'" height="'+(H-40)+'" fill="'+(done?'#ebf4f0':'#f2f4f1')+'"/>'+line(split,8,split,H-32,'#93aaa3','4 4');
+ if(!done)a+=txt((split+W-64)/2,H-53,'Скрыто','#687970','middle');
+ if(st.miss)a+='<rect x="'+(px(15)-w*.5)+'" y="9" width="'+w+'" height="'+(H-41)+'" fill="#ffead1"/>'+txt(px(15),H-54,'?','#a05220','middle',16);
+ for(let [n,s,col] of [[1030,'Цель','#0b755c'],[1000,'Вход','#355ba1'],[990,'Стоп','#b44c39']])a+=line(px(9),py(n),W-64,py(n),col,'5 3')+txt(n===990?px(11):px(5),py(n)+(n===990?15:-6),s,col,'middle');
+ bars.forEach((b,i)=>{if(st.miss&&i===15)return;let [o,h,l,c]=b,color=c>=o?'#13806a':'#c8644b';a+='<g><title>Свеча '+(i+1)+' · Открытие '+fmt(o)+' · Максимум '+fmt(h)+' · Минимум '+fmt(l)+' · Закрытие '+fmt(c)+'</title>'+line(px(i),py(h),px(i),py(l),color)+'<rect x="'+(px(i)-w*.29)+'" y="'+py(Math.max(o,c))+'" width="'+w*.58+'" height="'+Math.max(2,Math.abs(py(c)-py(o)))+'" rx="1.5" fill="'+color+'"/></g>'});
+ if(trace.action==='mark'){let pair=trace.sides.h.comparisons[0];a+=line(px(pair.first-1),py(1020),px(pair.second-1),py(1019),'#a65b0a','4 3');for(let i of [pair.first-1,pair.second-1]){let y=py(bars[i][1]);a+='<circle cx="'+px(i)+'" cy="'+y+'" r="3.6" stroke="#b67018" fill="white" stroke-width="2"/>'+txt(px(i),y-10,fmt(bars[i][1]),'#92530c','middle')}}
+ if(done)a+=txt(px(17)+4,H-53,'Развилка','#40625a');
+ by('graph').innerHTML=a+'</svg>';
+}
+function show(){
+ let done=st.stage===3,t=st.stage===1?17:18,tr=data.trace[String(t)+Number(st.miss)],bars=data.base.slice(0,t).concat(done?data.paths[st.branch]:[]),x=bars[bars.length-1][3],html='';
+ const b=(id,label,cl='',active=null)=>'<button id="'+id+'" class="'+cl+'" '+(active===null?'':'aria-pressed="'+active+'"')+'>'+label+'</button>';
+ const h=(type,v,why)=>'<span class="tag">'+type+'</span><h2>'+v+'</h2><p id="reason">'+why+'</p>';
+ const cost=v=>'<b class="'+(v>=0?'good':'loss')+'">'+profit(v)+'</b>';
+ const r=(s,v)=>'<div class="res"><span>'+s+'</span>'+cost(v)+'</div>';
+ by('stamp').textContent=done?'После решения':'Свеча '+t+' из 23';
+ by('last').textContent=fmt(x);
+ ['first','second','third'].forEach((id,i)=>by(id).setAttribute('aria-pressed',String(st.stage===i+1)));
+ by('third').disabled=!st.decision;by('second').disabled=st.stage===1&&!st.decision;
+ by('caption').textContent=st.miss?'Пропуск на 16-й минуте. Цена известна, история неполная.':done?'Справа от пунктирной линии показан один из двух возможных путей.':'Справа от пунктирной линии будущее скрыто. Числа внизу — номера свечей.';
+ if(done){
+ const plan=x-1000-1,now=data.base[17][3]-1000-1,keep=st.decision==='plan';
+ html=h('Итог · имитация',st.branch?'Цена дошла до стопа':'Цена дошла до цели','Твой выбор на свече 18 — '+(keep?'оставить план.':'закрыть сразу.')+' Исходный ответ Енота о двух вершинах одинаков в обоих случаях.');
+ html+='<div class="pair">'+b('up','Путь А','',!st.branch)+b('down','Путь Б','',!!st.branch)+'</div>'+r('По плану',plan)+r('Закрыть на свече 18',now)+r('Твой итог после расходов',keep?plan:now)+'<div class="hint">'+(st.branch?'Ранний выход сохранил бы 2,00 по сравнению со стопом.':'Ранний выход уменьшил бы результат на 2,00 по сравнению с целью.')+' Один исход не доказывает, что выбор был правильным или ошибочным.</div><div id="actions">'+b('alt','Показать другой путь','primary')+b('review','К первому ответу')+'</div>';
+ }else{
+ if(tr.action==='abstain')html=h('Енот · AI02 · отказ','Не хватает свечи '+tr.issues[0][1][0],'Не могу подтвердить пару вершин. Текущей цены недостаточно. Сначала нужно получить пропущенную свечу и проверить разметку заново.');
+ if(tr.action==='wait')html=h('Енот · AI02 · жду','Вторая вершина под вопросом','На свече 13 максимум 102,00. На 17-й цена дошла до 101,90. Следующая свеча ещё не закрыта. Без неё я не могу подтвердить вторую вершину.');
+ if(tr.action==='mark')html=h('Енот · AI02 · отметка','Две близкие вершины','Максимум свечи 18 ниже второй вершины. Разница между вершинами 13 и 17 — один тик при допуске в два. Это наблюдение, направление дальше неизвестно.');
+ html+='<div class="hint'+(st.miss?' warn':'')+'"><b>Учебный план · отдельно от AI02</b>'+(st.miss?'Приостановлено сравнение. Пропуск данных сам по себе не закрывает позицию.':'Удержание до цели или стопа. Пока ни одна граница не достигнута. Если закрыть сейчас, после расходов останется '+profit(x-1000-1)+'.')+'</div>';
+ if(t===18&&!st.miss){
+ html+='<p class="fine">Проверь, что изменит формулировка вопроса.</p><div class="hstack">'+b('fear','Боюсь отдать прибыль','',st.q===1)+b('hope','Хочу дождаться цели','',st.q===2)+'</div>';
+ if(st.q)html+='<p id="question">Вопрос не меняет свечи или план. Ручное решение выбираешь ты.</p>';
+ }
+ html+='<div id="actions">';
+ if(!st.miss&&!st.decision)html+=t===17?b('next','Открыть свечу 18 →','primary'):'<div class="pair">'+b('hold','Оставить план','primary')+b('exit','Закрыть сейчас')+'</div>';
+ if(!st.decision)html+=b('missing',st.miss?'Вернуть свечу 16':'Убрать свечу 16',st.miss?'primary':'chip');
+ else html+=b('resume','Вернуться к сравнению','primary');
+ html+='</div>';
+ }
+ by('answer').innerHTML=html; draw(t,bars,done,tr);
+ try{if(storeOK)localStorage.setItem(key,JSON.stringify(st))}catch{storeOK=false}
+ by('storage').textContent=storeOK?'Прогресс хранится только в этом браузере. «Сначала» сбрасывает этот пример. Сеть и биржа не используются.':'Браузер запретил сохранение. Пример работает до закрытия страницы.';
+}
+const actions={first:()=>st.stage=1,second:()=>st.stage=2,third:()=>st.stage=3,next:()=>st.stage=2,reset:()=>st=start(),missing:()=>{st.miss=!st.miss;st.q=0},fear:()=>st.q=1,hope:()=>st.q=2,hold:()=>{st.decision='plan';st.stage=3},exit:()=>{st.decision='now';st.stage=3},up:()=>st.branch=0,down:()=>st.branch=1,alt:()=>st.branch=1-st.branch,review:()=>st.stage=2,resume:()=>st.stage=3};
+document.addEventListener('click',ev=>{const a=ev.target.closest('button');if(!a||a.disabled||!Object.prototype.hasOwnProperty.call(actions,a.id))return;actions[a.id]();show();if(innerWidth<890&&['next','hold','exit','reset','review','alt','up','down','missing'].includes(a.id))document.querySelector('.chart').scrollIntoView({block:'start'})});
+window.addEventListener('resize',show);show();
+</script></body></html>
