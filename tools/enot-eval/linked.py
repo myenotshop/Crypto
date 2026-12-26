@@ -211,7 +211,7 @@ def _receipt(folder, pin, plan):
                      + [trial.digest(Path(__file__).read_bytes())])
 
 
-def _restore(refs, frozen, receipts):
+def _restore(refs, frozen, receipts, *, message_times=None):
     """Check the whole original group, then the externally acknowledged prefix."""
     inputs = list(_inputs(refs))
     require(inputs and len(receipts) <= len(inputs), "Missing references")
@@ -231,9 +231,12 @@ def _restore(refs, frozen, receipts):
     _check_snapshot_order(inputs)
     _require_capacity(inputs)
     sessions = []
+    if message_times is None:
+        message_times = {}
     for (folder, pin, plan), receipt in zip(inputs, receipts):
         require(isinstance(receipt, dict), "Need external outcome receipt")
-        result = trial._release(folder, pin, None, frozen, receipt, horizon_ms=HORIZON)
+        result = trial._release(folder, pin, None, frozen, receipt, horizon_ms=HORIZON,
+                                message_times=message_times)
         log = trial.j.load(folder/"brain.jsonl", result["head"])
         sessions.append((plan, result, log))
     return inputs, sessions
@@ -241,10 +244,12 @@ def _restore(refs, frozen, receipts):
 
 def release_next(refs, frozen, receipts, loader):
     """Persist the returned receipt externally before asking for another outcome."""
-    inputs, _ = _restore(refs, frozen, receipts)
+    message_times = {}
+    inputs, _ = _restore(refs, frozen, receipts, message_times=message_times)
     require(len(receipts) < len(inputs), "Group already complete")
     folder, pin, _ = inputs[len(receipts)]
-    result = trial._release(folder, pin, loader, frozen, None, horizon_ms=HORIZON)
+    result = trial._release(folder, pin, loader, frozen, None, horizon_ms=HORIZON,
+                            message_times=message_times)
     return result["receipt"]
 
 
