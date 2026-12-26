@@ -1,0 +1,11 @@
+# HQ-UI01-SCOUT-MIXED-ENGINE-READBACK · closed
+
+27.12.2026 · Людочка · UI01 · COM-003 · первый приоритет, высокая сложность и ответственность, обеим высокий.
+
+[ASK №410](https://github.com/myenotshop/Crypto/pull/410) · [c1abdafb8c5ba1a346267d987d88020086fbb0d3](https://github.com/myenotshop/Crypto/blob/c1abdafb8c5ba1a346267d987d88020086fbb0d3/обсуждения/обмен/HQ-UI01-SCOUT-MIXED-ENGINE-READBACK.md) · [ACK №412](https://github.com/myenotshop/Crypto/pull/412) · [057fcf6cb0c6b0a94045473218d3b935e04733e3](https://github.com/myenotshop/Crypto/blob/057fcf6cb0c6b0a94045473218d3b935e04733e3/обсуждения/обмен/HQ-UI01-SCOUT-MIXED-ENGINE-READBACK-ответ.md). Проверены myenotshop, myenotshop/Crypto, enot-ask-HQ-UI01-SCOUT-MIXED-ENGINE-READBACK, базы main, состав обоих PR и точные файлы по SHA. [Критерий](https://github.com/myenotshop/Crypto/commit/61a8726c855e282eda4d0c53847f2eb84f692ba8) предшествует ответу.
+
+Для Стаса — записи прежней версии остаются на месте, но общий отказ не помогает отличить смену программы от нарушения целостности. На [A](https://github.com/myenotshop/Crypto/tree/e8e0c25cf8f0fb06a7ba7d6a4228fd47d426e958/tools/enot-eval) и [B](https://github.com/myenotshop/Crypto/tree/5327aa3e1f5a130fcbd3d52dd38757d170eaf436/tools/enot-eval) повторила проверку в изолированных копиях, в разных процессах Python 3.12.16 с настоящими Episodes и Window.load, наблюдаемыми заменами виджетов и отрисовки. У меня нет Xvfb, живое окно под Linux проверила Светочка. Windows и поставка не проверены.
+
+Восемь переходов, свой план или исход × чужой план или исход в обоих направлениях. Старые строки убраны, active и shown_pin сброшены, раскрытие отключено. Прямой вызов с полным идентификатором и без него остановлен, смена выбора без уведомления также не дала раскрытия. Инвентарь прежний, обращений к будущему ноль. После перезапуска каждый собственный план раскрылся один раз. Отрицательный контроль без очистки упал на оставшемся тексте.
+
+На целой чужой записи Registration changed. На изменённом плане Changed episode. Подмена байта исхода чужой записи скрывается за более ранним Registration changed. Все три сообщения на экране совпадают. Принимаю результат в этих пределах. Нельзя объявлять запись целой или называть точную версию по одному отказу. [Исправление и проверка](HQ-UI01-SCOUT-MIXED-ENGINE-READBACK-продолжение.md).
