@@ -3,6 +3,7 @@ Not an Enot implementation, a trading signal or an independent test set.
 Run: python3 -B tools/ai01/check_l06.py -v
 """
 from dataclasses import dataclass, replace
+from typing import Optional, Tuple
 import unittest
 
 
@@ -23,14 +24,56 @@ def sample(h5=111, h6=110):
                  enumerate((106, 112, 107, 106, h5, h6, 104), 1))
 
 
+@dataclass(frozen=True)
+class Evidence:
+    """Slots are one-based. Times assume the supplied tolerance is fixed before replay."""
+    t: object
+    tolerance: Optional[int]
+    answer: tuple
+    bars: Tuple[Bar, ...] = ()
+    delta_ticks: Optional[int] = None  # high[slot 5] minus high[slot 2], even before confirmation
+    complete_at: Optional[int] = None  # availability of the entire requested prefix
+    pattern_known_at: Optional[int] = None  # only for a current pair or shelf
+    first_breach: Optional[Tuple[int, int, int]] = None  # slot, high, availability through that slot
+    skill: str = "HM-L06"
+    version: str = "1.2"
+
+
+def check(rows, t, *, tolerance=None, mutation=None):
+    """Evidence for the open exercise. Only validated as-of data can be exported."""
+    tol = tolerance if type(tolerance) is int and tolerance >= 0 else None
+    bars, error = _snapshot(rows, t, mutation)
+    if error:
+        return Evidence(t, tol, error)
+    answer = _classify(bars, tol, mutation)
+    delta = bars[4].high - bars[1].high if len(bars) >= 5 else None
+    complete = max(b.received for b in bars)
+    known = None
+    if answer[0] == "pair":
+        known = max(b.received for b in bars[:6])
+    elif answer[0] == "possible shelf":
+        known = complete
+    breach = None
+    if len(bars) >= 3 and bars[0].high < bars[1].high > bars[2].high:
+        for b in bars[3:]:
+            if b.high > bars[1].high:
+                breach = (b.end, b.high, max(x.received for x in bars[:b.end]))
+                break
+    return Evidence(t, tol, answer, tuple(bars), delta, complete, known, breach)
+
+
 def view(rows, t, *, tolerance=None, mutation=None):
+    return check(rows, t, tolerance=tolerance, mutation=mutation).answer
+
+
+def _snapshot(rows, t, mutation):
     """Check the arithmetic of the two open windows only, slots 1 to 7.
     Window length, stream and tick unit are specified before replay.
     """
     if type(t) is not int or t < 1:
-        return ("wait", "decision time")
+        return (), ("wait", "decision time")
     if rows is None:
-        return ("wait", "missing or duplicate")
+        return (), ("wait", "missing or duplicate")
     cut = t + int(mutation == "future")
     end = min(cut, 7)
     bars = []
@@ -40,20 +83,25 @@ def view(rows, t, *, tolerance=None, mutation=None):
         if not isinstance(b, Bar) or type(b.received) is not int or b.received > cut:
             continue
         if type(b.end) is not int or b.end < 1:
-            return ("wait", "invalid time")
+            return (), ("wait", "invalid time")
         if b.end > end or b.final is False:
             continue
         if b.final is not True:
-            return ("wait", "finality")
+            return (), ("wait", "finality")
         bars.append(b)
     bars.sort(key=lambda b: b.end)
     if [b.end for b in bars] != list(range(1, end + 1)):
-        return ("wait", "missing or duplicate")
+        return (), ("wait", "missing or duplicate")
     if any(b.stream != "SIM/M1/v1" or b.received < b.end or
            any(type(x) is not int for x in (b.low, b.high, b.opening, b.close)) or
            not (0 < b.low <= min(b.opening, b.close) <=
                 max(b.opening, b.close) <= b.high) for b in bars):
-        return ("wait", "invalid")
+        return (), ("wait", "invalid")
+    return bars, None
+
+
+def _classify(bars, tolerance, mutation):
+    end = len(bars)
     h = [b.high if mutation != "body" else max(b.opening, b.close) for b in bars]
     pivots = tuple((i+1, h[i], max(x.received for x in bars[i-1:i+2]))
                    for i in range(1, len(h)-1)
@@ -187,6 +235,63 @@ class InputContract(unittest.TestCase):
         self.assertEqual(one_tick(replay, 8)[0], "possible shelf")
         self.assertEqual(one_tick(bars+(late,), 8)[0], "wait")
         self.assertEqual(one_tick(bars+(late,), 7)[0], "pair")
+
+
+class TimingEvidence(unittest.TestCase):
+    def test_shelf_receipt(self):
+        flat = sample(h6=111)
+        for r in (7, 8, 9):
+            delayed = flat[:6]+(replace(flat[6], received=r),)
+            result = check(delayed, 9, tolerance=1)
+            self.assertEqual(result.answer, one_tick(flat, 7))
+            self.assertEqual(result.pattern_known_at, r)
+            self.assertEqual(result.delta_ticks, -1)
+            if r > 7:
+                before = check(delayed, r-1, tolerance=1)
+                self.assertEqual(before.answer[0], "wait")
+                self.assertIsNone(before.pattern_known_at)
+                self.assertEqual(before, check(flat[:6], r-1, tolerance=1))
+
+    def test_pair_and_snapshot_times(self):
+        bars = sample()
+        late = bars[:6]+(replace(bars[6], received=9),)
+        result = check(late, 9, tolerance=1)
+        self.assertEqual((result.pattern_known_at, result.complete_at), (6, 9))
+        for i in range(6):
+            changed = list(bars)
+            changed[i] = replace(bars[i], received=8)
+            self.assertEqual(check(changed, 8, tolerance=1).pattern_known_at, 8)
+
+    def test_keep_conditions(self):
+        for high, tol, label in ((111, 1, "pair"), (111, 2, "pair"),
+                                 (112, 0, "pair"), (111, 0, "no match"),
+                                 (113, 1, "crossed"), (111, None, "wait")):
+            result = check(sample(h5=high), 6, tolerance=tol)
+            self.assertEqual((result.skill, result.t, result.tolerance,
+                              result.delta_ticks, result.answer[0]),
+                             ("HM-L06", 6, tol, high-112, label))
+            if label != "pair":
+                self.assertIsNone(result.pattern_known_at)
+
+    def test_breach_is_not_a_confirmed_pivot(self):
+        early = check(sample(h5=113), 5, tolerance=1)
+        self.assertEqual(early.first_breach, (5, 113, 5))
+        self.assertEqual(early.answer, ("wait", "right bar", ((2, 112, 3),)))
+        for high in (113, 160):
+            bars = sample()[:6]+(Bar(7, 8, high),)
+            self.assertIsNone(check(bars, 6, tolerance=1).first_breach)
+            self.assertEqual(check(bars, 8, tolerance=1).first_breach, (7, high, 8))
+
+    def test_full_evidence_prefix(self):
+        for t in (5, 6):
+            for h6 in (110, 111):
+                bars = sample(h6=h6)
+                expected = check(bars[:t], t, tolerance=1)
+                for value in (104, 111, 113, None):
+                    changed = bars[:t]+(replace(bars[t], high=value),)+bars[t+1:]
+                    self.assertEqual(check(reversed(changed), t, tolerance=1), expected)
+        self.assertNotEqual(check(sample(), 5, tolerance=1),
+                            check(sample(), 5, tolerance=1, mutation="future"))
 
 
 if __name__ == "__main__":
