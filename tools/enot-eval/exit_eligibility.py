@@ -9,27 +9,6 @@ import radar_rehearsal as radar
 from costs import require
 
 
-def _permission_time(prefix, q):
-    """First covering mark with its full sequence, in validated receipt order.
-
-    Called only for a positive final verdict. Broken guarantees have already
-    been rejected by the reader. Replays of a sequence cannot fill a gap.
-    """
-    seen = set()
-    through, need = 0, None
-    for row in prefix:
-        if row["kind"] == "mark":
-            if row["through_ms"] >= q:
-                need = row["last"] if need is None else min(need, row["last"])
-        else:
-            seen.add(row["seq"])
-            while through + 1 in seen:
-                through += 1
-        if need is not None and through >= need:
-            return row["got_ms"]
-    raise ValueError("Allowed sale without evidence")
-
-
 def decisions(plan, messages, requests, read):
     rows = []
     for req in requests:
@@ -42,7 +21,7 @@ def decisions(plan, messages, requests, read):
         state,reason = entry.verdict(plan.initial,events,marks,uid,q,closing=True)
         rows.append(dict(snapshot=req["snapshot"], uid=uid, at_ms=q, deadline_ms=deadline,
                          roles=req["roles"], status=state, reason=reason,
-                         permission_ms=_permission_time(prefix,q) if state=="allowed" else None))
+                         permission_ms=entry._proof(prefix,q,uid)[0] if state=="allowed" else None))
     return rows
 
 
