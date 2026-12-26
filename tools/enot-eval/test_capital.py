@@ -60,14 +60,14 @@ class CashTest(unittest.TestCase):
     def test_fee_shortfall(self):
         self.x[0]=replace(self.x[0],fee=11)
         r=self.run_pair()
-        self.assertEqual(r["status"],"same_in_two_runs")
+        self.assertEqual(r["status"],"same_in_all_runs")
         self.assertEqual(r["exit_first"]["net"],-1)
 
     def test_true_sequence(self):
         for dt, net in [(-1,-70),(1,0)]:
             self.x[0]=replace(self.x[0],available_ms=U+dt)
             r=self.run_pair()
-            self.assertEqual(r["status"],"same_in_two_runs")
+            self.assertEqual(r["status"],"same_in_all_runs")
             self.assertEqual(r["entry_first"]["net"],net)
 
     def test_same_pnl_different_attempts(self):
@@ -157,6 +157,28 @@ class CashTest(unittest.TestCase):
             self.assertEqual(r["cash"],cash+fills*(price-10020))
             self.assertEqual(r["fees"],fills*20)
             self.assertEqual(len(r["ledger"]),4+fills)
+
+
+class MixedOrder(unittest.TestCase):
+    def test_mixed_orders_reverse_sign(self):
+        # Two independent pairs of batches. First reinvestment gains 80.
+        # A new holding after the first pair returns its cost at the next tie.
+        b, x = example()
+        x[2] = replace(x[2], price=10100)
+        b.extend([batch("third", V+60000), batch("fourth", V+120000)])
+        x.extend([Exit(("third","TEST-A"), V+120000, 10020, 10),
+                  Exit(("fourth","TEST-A"), V+180000, 9950, 10)])
+        r = compare(10010, b, x)
+        self.assertEqual([r[k]["net"] for k in ("entry_first","exit_first")], [0,10])
+        self.assertEqual(r["tie_ms"], [U, V+120000])
+        self.assertEqual([v["net"] for v in r["scenarios"]], [0,-70,80,10])
+        self.assertEqual(r["status"], "order_sensitive")
+
+    def test_too_many_ties(self):
+        b = [batch(str(i), T+i*60000) for i in range(10)]
+        x = [Exit((str(i),"TEST-A"),T+(i+1)*60000,10020,10) for i in range(9)]
+        with self.assertRaisesRegex(ValueError, "More than 8"):
+            compare(10010, b, x)
 
 
 if __name__ == "__main__":
