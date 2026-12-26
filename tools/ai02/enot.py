@@ -3,7 +3,7 @@ from itertools import groupby
 import json
 import sys
 
-VERSION = '1.0'
+VERSION = '1.1'
 FIELDS = {'stream','end','received','final','o','h','l','c'}
 
 
@@ -81,8 +81,18 @@ def scan(bars, field, tol, shelf):
                     price=sign*x[breach], known=max(b['received'] for b in bars[:breach+1]))))
         if not flat:
             anchor = i
-    pending = bool(anchor is not None and x[-1] >= x[-2])
-    return dict(groups=groups, comparisons=comparisons, pending=pending)
+    # A right neighbour is needed to confirm a pivot, not to observe a breach.
+    edge = None
+    pending = False
+    if anchor is not None:
+        b = next((k for k in range(anchor+1,len(x)) if x[k] > x[anchor]), None)
+        if b is not None:
+            edge = dict(first=anchor+1, slot=b+1, price=sign*x[b],
+                        known=max(r['received'] for r in bars[:b+1]))
+        elif x[-1] >= x[-2]:
+            pending = True
+    return dict(groups=groups, comparisons=comparisons, pending=pending,
+                latest_anchor_breach=edge)
 
 
 def decide(rows, t, length, tolerance=None, shelf=True):
