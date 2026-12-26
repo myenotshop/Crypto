@@ -6,6 +6,9 @@ This cannot attest how the schedule was derived or when it was pinned.
 """
 from dataclasses import dataclass
 from pathlib import Path
+from math import prod
+
+import paired_order
 
 import efficiency
 
@@ -72,15 +75,45 @@ def check(plan, expected, refs):
     return coverage
 
 
+def joint_capacity(plan, expected, refs):
+    """Read-only admission for a complete comparison, without any outcomes.
+
+    The limit applies before filtering for compatible orders. A no-entry
+    account contributes one empty run. A gap precludes a full comparison.
+    A pass does not certify the arrival of future prices.
+    """
+    refs = list(refs)
+    coverage = check(plan, expected, refs)
+    roles = linked.capacity(refs)
+    require(set(roles) == {"local", "A", "B"}, "Need local, A and B")
+    product = prod(r["path_bound_capped"] for r in roles.values())
+    if any(r["gaps"] for r in roles.values()):
+        state = "incomplete_decisions"
+    elif any(r["paths"] != "excluded" or r["ties"] != "excluded" for r in roles.values()):
+        state = "account_limit_possible"
+    elif product > paired_order.MAX_TRIPLES:
+        state = "triple_limit_possible"
+    else:
+        state = "admitted"
+    return dict(status=state, accounts=roles, coverage=coverage, product_of_capped_bounds=product,
+                limit=paired_order.MAX_TRIPLES)
+
+
+def _admit(plan, expected, refs):
+    report = joint_capacity(plan, expected, refs)
+    require(report["status"] == "admitted", f"Joint comparison refused: {report['status']} ({report['product_of_capped_bounds']}, limit {report['limit']})")
+    return report["coverage"]
+
+
 def freeze(plan, expected, refs, assignments):
     """Return the externally retained (schedule, cohort, grouping) receipt."""
     refs = list(refs)
-    check(plan, expected, refs)
+    _admit(plan, expected, refs)
     return expected, *efficiency.freeze(refs, assignments)
 
 
 def _verify(plan, expected, refs, receipt):
-    coverage = check(plan, expected, refs)
+    coverage = _admit(plan, expected, refs)
     registered, frozen, grouping = receipt
     require(registered == expected, "Wrong schedule receipt")
     require(trial.digest((refs[0][0]/"efficiency.json").read_bytes()) == grouping,
