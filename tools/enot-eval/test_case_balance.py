@@ -77,7 +77,9 @@ class Balance(TestCase):
     def test_no_deadline_quote(self):
         for raw in self.sample("normal","gap"):
             self.assertIn("Нет цены выхода",raw)
-            self.assertIn("Просадка неизвестна",raw)
+            self.assertIn("Просадка от 9 · верх неизвестен",raw)
+            self.assertIn("Просадка 9",raw)
+            self.assertNotIn("Просадка неизвестна",raw)
             self.assertNotIn("Выход запрещён",raw)
             self.assertNotIn("открыта 1 по",raw)
 
