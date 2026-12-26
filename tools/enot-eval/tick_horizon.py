@@ -30,12 +30,17 @@ def contract(d, wait_ms, candidates):
                 streams={c["symbol"]: "synthetic/trade/v1/" + c["symbol"] for c in candidates})
 
 
-def _no(reason):
-    return None, None, reason
+def _no(reason, known=None):
+    return None, None, reason, known
 
 
 def read(h, cut, stream, messages):
     """The first proof time is the later receipt of the price and its boundary."""
+    return _read(h, cut, stream, messages)[:3]
+
+
+def _read(h, cut, stream, messages):
+    """Fourth field dates evidence, never credit. Reject malformed windows."""
     if type(messages) is not list:
         return _no("bad_fields")
     trades, marks = {}, {}
@@ -85,19 +90,39 @@ def read(h, cut, stream, messages):
 
     i = bisect_left(events, h)
     if i == len(events) and not any(edge >= h for edge in marks):
-        return _no("no_boundary")
+        return _no("no_boundary", cut)
     if not i:
-        return _no("gap")
+        # A trade numbered zero at or beyond h excludes ANY earlier trade.
+        # Otherwise even a missing last trade can still arrive at the cutoff.
+        return _no("gap", trades[0][1] if 0 in trades else cut)
     n = numbers[i - 1]
     (event, price), got = trades[n]
     proof = [arrival for edge, (last, arrival) in marks.items() if edge >= h and last == n]
     if n + 1 in trades:
         proof.append(trades[n + 1][1])
     if not proof:
-        return _no("gap")
+        return _no("gap", cut)
+    known = max(got, min(proof))
     if h - event > AGE:
-        return _no("stale")
-    return price, max(got, min(proof)), None
+        return _no("stale", known)
+    return price, known, None, known
+
+
+def decision_evidence(h, cut, stream, messages, decision_ms):
+    """Retrospective explanation for a single complete, verified tape window.
+
+    Only strictly_before is safe without an ordering inside the decision ms.
+    Pending concerns the exact tape outcome, not whether cash can be spent.
+    """
+    _, _, reason, known = _read(h, cut, stream, messages)
+    require(known is not None, "Invalid tape evidence for decision")
+    final = reason or "price"
+    timing = ("before" if known < decision_ms else
+              "same_ms" if known == decision_ms else "after")
+    return dict(through_ms=h, cut_ms=cut, decision_ms=decision_ms,
+                known_ms=known, known_at_decision=timing, final=final,
+                strictly_before=final if known < decision_ms else "pending",
+                through_decision_ms=final if known <= decision_ms else "pending")
 
 
 def resolve(plan, evidence):
