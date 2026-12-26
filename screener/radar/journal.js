@@ -832,9 +832,35 @@ function paperAlternatives(initial,choices,allowStorage,observeStart){
    capture(snap,rows,choice,saved);
    review(snap,rows,saved);
  }
+ // A timestamp marks the end of a scan, not the arrival of a trade.
+ // A known delay is conclusive even if another timestamp is missing.
+ function timing(row,x,seen){
+   const late=[],unknown=[];
+   for(const [label,now,due] of [
+     ['вход лидера',row.entryAudit?.first?.now,row.entryAt],
+     ['выход лидера',seen,row.exitAt],
+     ['вход второго',x.entry.now,row.entryAt],
+     ['выход второго',x.exit.now,row.exitAt]
+   ]){
+     if(!Number.isFinite(now))unknown.push(label);
+     else if(now>=due+M)late.push(label);
+   }
+   const note=(late.length?' · позднее чтение ('+late.join(', ')+')':'')+
+     (unknown.length?' · время неизвестно ('+unknown.join(', ')+')':'');
+   return {group:late.length?'late':unknown.length?'unknown':'timely',note};
+ }
+ function timingText(groups){
+   const lines=[];
+   for(const [key,label] of [['timely','Все четыре вовремя'],['late','Есть задержка'],['unknown','Время неизвестно']]){
+     const g=groups[key];
+     lines.push(label+' · n = '+g.count+(g.count?' · средняя разница '+paperResult(g.sum/g.count,' п.п.'):''));
+   }
+   return lines.join('\n');
+ }
  function render(attempts,last){
    let disagreements=0;
-   let eligible=0,missing=0,waiting=0,late=0,unknown=0;
+   let eligible=0,missing=0,waiting=0,unknown=0;
+   const groups={timely:paperSum(),late:paperSum(),unknown:paperSum()};
    const differences=paperSum();
    const lines=[];
    for(const {row,end,seen} of attempts){
@@ -856,14 +882,13 @@ function paperAlternatives(initial,choices,allowStorage,observeStart){
      }
      const net=Paper.account(x.side,x.entry.price,x.exit.price).net,diff=net-row.net;
      if(!Number.isFinite(diff)){missing++;lines.push(prefix+'ошибка расчёта');continue}
-     const delayed=x.entry.now>=row.entryAt+M||x.exit.now>=row.exitAt+M||
-       row.entryAudit?.first?.now>=row.entryAt+M||seen>=row.exitAt+M;
+     const {group,note}=timing(row,x,seen);
      const disputed=entryQuality(row,end)==='changed'||row.exitAudit?.review&&row.exitAudit.review.price!==row.exit;
      const check=describeReview(x,last,row,diff);
      if(check.changed)disagreements++;
-     differences.add(diff);if(delayed)late++;
+     differences.add(diff);groups[group].add(diff);
      lines.push(prefix+paperResult(row.net)+' / '+paperResult(net)+' · разница '+paperResult(diff,' п.п.')+
-       (delayed?' · позднее чтение':'')+(disputed?' · расхождение у лидера':'')+check.line);
+       note+(disputed?' · расхождение у лидера':'')+check.line);
    }
    const full=differences.count;
    const notice=evicted?'Вне окна выбора осталось записей — '+evicted+
@@ -874,10 +899,11 @@ function paperAlternatives(initial,choices,allowStorage,observeStart){
    $('altOriginal').hidden=original===null;
    $('altFile').disabled=!items.size;
    set('altSummary','С выбором из двух и более — '+eligible+' · полных сравнений '+full+
-     ' · из них поздних '+late+' · ждём '+waiting+' · нет наблюдения '+missing+' (для полного сравнения)'+
+     ' · из них поздних '+groups.late.count+' · ждём '+waiting+' · нет наблюдения '+missing+' (для полного сравнения)'+
      ' · без записи сравнения '+unknown+' · один кандидат '+(attempts.length-eligible)+
      ' · полных пар с расхождением у второго '+disagreements+
      (full?' · средняя разница '+paperResult(differences.sum/full,' п.п.'):''));
+   set('altTiming',timingText(groups));
    set('altRecent',lines.slice(-5).reverse().join('\n'));
  }
  return {observe,render,dump,reviewDump,original:()=>original};
