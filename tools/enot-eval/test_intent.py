@@ -31,7 +31,8 @@ class Intent(TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
 
-    def prepare(self, choices, at=T, price=90, confirmation=None, text="same plan"):
+    def prepare(self, choices, at=T, price=90, confirmation=None, text="same plan",
+                *, outcome_source="supplied"):
         name = str(at)
         roster, snap = fx.market(name, at)
         symbols = [A, B, C][:len(choices)]
@@ -53,7 +54,7 @@ class Intent(TestCase):
         quotes = [dict(fx.obs(price if confirmation is None else confirmation, d-300), symbol=s)
                   for s in symbols]
         pin = trial.start(folder, source, head, snap["id"], d, dict.fromkeys(ROLES, "1"),
-                          quotes, needs=["oi"])
+                          quotes, needs=["oi"], outcome_source=outcome_source)
         for role in ROLES:
             ans = {s: decision(c, d, price, text) for s,c in zip(symbols, choices, strict=True)}
             trial.run(folder, pin, role, lambda _: ans)
