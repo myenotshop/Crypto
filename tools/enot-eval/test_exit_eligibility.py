@@ -70,6 +70,7 @@ def prepare(root,messages):
             head = db.export(path)
         finally:
             db.close()
+        prefixes[m.snapshot] = lr.seal_snapshot(root, key, m.snapshot, prefixes[m.snapshot], path, head)
         folder = root/f"ideas{i}"
         pin = trial.start(folder,path,head,m.snapshot,m.decision_ms,dict.fromkeys(ROLES,"test"),
                           [dict(fx.obs(90,at+100),symbol=selected)],needs=["oi"])
