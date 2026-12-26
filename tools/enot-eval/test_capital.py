@@ -144,7 +144,8 @@ class CashTest(unittest.TestCase):
 
     def test_control_skip_exit_cannot_credit(self):
         baseline = self.run_pair()
-        self.x = [x for x in self.x if x.key[1] == "TEST-A"]
+        # First B always skips. Next B can enter after a partial release.
+        self.x = [x for x in self.x if x.key != ("first","TEST-B")]
         self.assertEqual(self.run_pair(), baseline)
 
     def test_conservation_grid(self):
@@ -171,7 +172,13 @@ class MixedOrder(unittest.TestCase):
         r = compare(10010, b, x)
         self.assertEqual([r[k]["net"] for k in ("entry_first","exit_first")], [0,10])
         self.assertEqual(r["tie_ms"], [U, V+120000])
-        self.assertEqual([v["net"] for v in r["scenarios"]], [0,-70,80,10])
+        # The old fixture lacked a sale for fourth B, now reachable.
+        self.assertEqual(r["status"], "incomplete")
+        self.assertIn(None, [v["net"] for v in r["scenarios"]])
+        x.append(Exit(("fourth","TEST-B"), V+180000, 10020, 10))
+        r = compare(10010,b,x)
+        self.assertEqual(len(r["runs"]),9)
+        self.assertEqual({v["net"] for v in r["scenarios"]}, {0,-70,80,10})
         self.assertEqual(r["status"], "order_sensitive")
 
     def test_too_many_ties(self):
