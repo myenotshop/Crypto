@@ -5,6 +5,7 @@ BRAIN fixture shape. Settlement times mean funds available, not candle open.
 """
 from collections import defaultdict
 from dataclasses import dataclass
+from itertools import product
 import json
 
 from panel import packet
@@ -74,7 +75,7 @@ def replay(initial, batches, exits, *, release_first):
     Missing exit means still held, not a zero return. No mark-to-market.
     """
     cash = integer(initial)
-    if type(release_first) is not bool:
+    if type(release_first) not in (bool, frozenset):
         raise ValueError("Ordering required")
     entries, releases = defaultdict(dict), defaultdict(list)
     decisions, closed, held = {}, set(), {}
@@ -110,7 +111,8 @@ def replay(initial, batches, exits, *, release_first):
                            after=cash, locked=locked, fee=fee, net=pnl, reason=reason))
 
     for t in sorted(entries.keys() | releases.keys()):
-        for release in (release_first, not release_first):
+        first = release_first if type(release_first) is bool else t in release_first
+        for release in (first, not first):
             if release:
                 for x in sorted(releases[t], key=lambda item: item.key):
                     if x.key not in held:
@@ -143,14 +145,26 @@ def replay(initial, batches, exits, *, release_first):
 
 def compare(initial, batches, exits):
     batches, exits = tuple(batches), tuple(exits)
-    before, after = (replay(initial, batches, exits, release_first=x) for x in (False, True))
+    # One atomic decision batch and one release batch per millisecond.
+    # Uniform orders are not bounds if different ties resolve differently.
+    ties = sorted({b.decision_ms for b in batches} & {x.available_ms for x in exits})
+    if len(ties) > 8:
+        raise ValueError("More than 8 potential ties: supply finer execution times")
+
     def path(result):
         return [(r["key"], r["action"], r["reason"]) for r in result["ledger"]
                 if r["action"] != "exit"]
-    if before["net"] is None or after["net"] is None:
-        status = "incomplete"
-    elif path(before) != path(after) or before["net"] != after["net"]:
-        status = "order_sensitive"
-    else:
-        status = "same_in_two_runs"
-    return dict(entry_first=before, exit_first=after, status=status)
+
+    scenarios = []
+    sensitive = incomplete = False
+    for flags in product((False, True), repeat=len(ties)):
+        early = [t for t, flag in zip(ties, flags) if flag]
+        run = replay(initial, batches, exits, release_first=frozenset(early))
+        if not scenarios:
+            before = run
+        sensitive |= path(run) != path(before) or run["net"] != before["net"]
+        incomplete |= run["net"] is None
+        scenarios.append(dict(release_first_ms=early, net=run["net"], fees=run["fees"]))
+    status = "incomplete" if incomplete else "order_sensitive" if sensitive else "same_in_all_runs"
+    return dict(entry_first=before, exit_first=run, status=status,
+                tie_ms=ties, scenarios=scenarios)
