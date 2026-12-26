@@ -19,6 +19,7 @@ a{color:#95e4d8}figure{margin:0}img{display:block}figcaption{color:#b5cbdc}[hidd
 </style>
 <h1>Енот · Проверка записи</h1>
 <small>Откройте только готовую копию из ready. Подготовка материалов не подтверждает просмотр или усвоение.</small>
+<p id="gate" role="alert">Сборка не подтверждена. Не используйте pending. Проверьте ready через verify.py.</p>
 <nav>
 <div><h2>Экран · не проверен</h2><div id="screen"></div></div>
 <div><h2>Звук · <span id="state"></span></h2><div id="sound"></div></div>
@@ -28,9 +29,10 @@ a{color:#95e4d8}figure{margin:0}img{display:block}figcaption{color:#b5cbdc}[hidd
 <video controls preload="metadata" id="movie"></video>
 <p id="problem" role="alert"></p>
 <label>Время PTS, с <input id="time" type="number" step="any" required></label>
-<button id="jump">Перейти</button> <button class="primary" id="clip">▶ ±2 секунды</button>
+<button id="jump">Перейти</button> <button class="primary" id="clip">▶ Реплика с запасом</button>
 <p id="position" aria-live="polite"></p>
-<small>Плеер ищет приблизительно от начала контейнера. При сдвиге, повороте и разрывах сверяйте PTS и PNG. Пауза в конце фрагмента зависит от браузера.</small>
+<small>Метка, реплики и PNG остаются на выбранной точке при перемотке и просмотре. Точность плеера не подтверждена. Сверяйте действие по PNG. Запас до и после — до 2 с, пауза зависит от браузера.
+</small><p id="live"></p><small id="range"></small>
 <p><button id="prev">← Кадр</button> <button id="next">Кадр →</button>
 <button id="change">Следующее изменение</button></p>
 <p id="note"></p>
@@ -49,11 +51,24 @@ a{color:#95e4d8}figure{margin:0}img{display:block}figcaption{color:#b5cbdc}[hidd
 <details><summary>Интервалы без покрытия метками и предупреждения</summary><pre id="gaps"></pre></details>
 </aside>
 </main>
+<details><summary>Журнал проверки и возврат к метке</summary>
+<p>Это личные отметки по интервалам. Скопируйте журнал в свой текстовый файл вне A и B до закрытия страницы. Для возврата введите последнюю метку PTS выше. Автосохранения нет.</p>
+<label>От PTS <input id="begin" type="number" step="any" required></label>
+<label>До PTS <input id="finish" type="number" step="any" required></label>
+<button id="markVideo">Проверил экран</button> <button id="markAudio">Проверил звук</button>
+<p id="markStatus" role="status"></p>
+<textarea id="journal" rows="6" readonly style="width:100%" aria-label="Личные отметки"></textarea>
+</details>
 <p><a href="screen/frames.jsonl">Все кадры</a> · <a href="screen/events.jsonl">Серии изменений</a> · <a href="speech/result.json">Звук и текст</a></p>
 <script id="data" type="application/json">@@DATA@@</script>
 <script>
 "use strict";
 const el=id=>document.getElementById(id), put=(k,v)=>el(k).textContent=v;
+if(typeof location!=="undefined" && !/\/ready\/[AB]\/index\.html$/.test(location.pathname)){
+ document.querySelector("main").hidden=true;
+ throw Error("not_ready");
+}
+put("gate","Перед просмотром сверьте обе копии через verify.py. Страница не проверяет целостность файлов.");
 const d=JSON.parse(el("data").textContent), f=d.frames, s=d.speech, m=s.media;
 const v=el("movie"), a=el("audio"), cues=s.captions?.rows||[], zero=m.start_s;
 const words={gap:"разрыв",overlap:"наложение",unknown:"неизвестна",continuous:"стык",
@@ -79,24 +94,65 @@ function seek(player,t){
  if(!Number.isFinite(t)||t<0||!player.readyState||t>=player.duration)return false;
  player.currentTime=t;return true;
 }
+// Time on an HTML media element may retain PTS or be rebased.
+// Compare the browser's end with the decoded tracks. Never infer from
+// format.duration alone (some containers include the leading offset).
+function playerOrigin(){
+ if(!v.readyState || !v.videoWidth || !Number.isFinite(v.duration))return null;
+ if(zero===0)return 0;
+ const ends=(m.streams||[]).map(r=>r.last_end_s);
+ if(!Number.isFinite(zero)||!ends.length||!ends.every(Number.isFinite))return null;
+ const last=Math.max(...ends);
+ const choices=[0,zero].filter(o=>Math.abs(last-o-v.duration)<0.08);
+ if(choices.length===1)return choices[0];
+ return null;
+}
+let expected=null, covered=false, clipEnd=null;
 function sync(){
  stop=null;
- const ok=seek(v,zero===null?NaN:target-zero);
- if(!v.error)put("problem",ok?"":"Позиция плеера недоступна. Проверьте начало и длину записи.");
+ const origin=playerOrigin(), row=f[current];
+ let point=target;
+ if(covered&&row[5]!==null){
+  const end=Math.min(row[5],f[current+1]?.[0]??Infinity);
+  if(end>row[0])point=(row[0]+end)/2;
+ }else if(covered&&f[current+1]){
+  // Probe just inside successive timestamps without asserting coverage.
+  point+=Math.min(.001,(f[current+1][0]-point)/2);
+ }
+ expected=origin===null?null:point-origin;
+ const ok=seek(v,expected);
+ if(!v.error)put("problem",!v.readyState?"Ожидание видео":!v.videoWidth?
+  "Нет изображения. Возможен неподдерживаемый кодек. Сверьте PNG и WAV.":
+  !ok?"Не удалось сопоставить время с плеером. Используйте журналы и кадры.":
+  "Переход приблизительный. Ноль плеера соответствует PTS "+origin+" с. Сверьте выбранный кадр.");
  if(s.sound)put("audioNote",seek(a,target-s.sound.origin_pts_s)?"WAV от PTS "+s.sound.origin_pts_s+" с":"Вне доступного WAV или звук ещё загружается");
  return ok;
 }
 v.onloadedmetadata=sync;v.onplay=()=>a.pause();a.onplay=()=>{v.pause();stop=null};a.onloadedmetadata=()=>seek(a,target-s.sound.origin_pts_s);
-v.ontimeupdate=()=>{if(stop!==null&&v.currentTime>=stop){v.pause();stop=null}};
+v.onseeked=()=>{
+ if(expected!==null&&Math.abs(v.currentTime-expected)>.002)
+  put("problem","Плеер ушёл от выбранного времени. Разметка осталась на метке.");
+};
+v.ontimeupdate=()=>{
+ put("live","Сейчас в плеере "+v.currentTime.toFixed(3)+" с по его шкале. Ниже — кадры выбранной метки.");
+ if(stop!==null&&v.currentTime>=stop){v.pause();stop=null}
+};
 v.onended=()=>{stop=null};
-function show(t){
+function show(t,chosen=null){
  if(!Number.isFinite(t))return;
- target=t; el("time").value=t; sync();
+ target=t; el("time").value=t;
  let lo=0,hi=f.length;
  while(lo<hi){let mid=(lo+hi)>>1;if(f[mid][0]<=t)lo=mid+1;else hi=mid}
  current=lo-1;
  const row=f[current], visible=row&&(row[5]===null?t===row[0]:t<row[5]);
- put("position","PTS "+t+" с · "+(row?"кадр №"+current+" от "+row[0]+" с ("+row[1]+" × "+d.base+")":"до изображения"));
+ covered=!!visible;
+ sync();
+ const same=chosen?[chosen]:cues.filter(r=>r.start_pts_s===t);
+ clipEnd=same.length?Math.max(...same.map(r=>r.end_pts_s??t)):t;
+ if(visible&&row[5]===null)el("problem").textContent+=" Конец кадра неизвестен, переход пробный.";
+ put("range",same.some(r=>r.end_pts_s===null)?"Конец неизвестен. Только окрестность метки.":
+  clipEnd>t?"До конца реплики "+clipEnd+" с с запасом в пределах файла.":"Окрестность метки ±2 с.");
+ put("position","Выбрано PTS "+t+" с · "+(visible?"кадр №"+current+" от "+row[0]+" с ("+row[1]+" × "+d.base+")":"кадр не подтверждён"));
  const pair=visible&&row[2]==="candidate";
  const status={first:"Первый кадр",identical:"Без отличий",below_threshold:"Ниже порога",incomplete_pair:"Пара не сохранена",candidate:"Изменение"};
  put("note",!visible?"Покрытие в этот момент не подтверждено":status[row[2]]+" · ячейки "+(row[3].join(", ")||"—")+" · граница "+(words[row[4]]||"—"));
@@ -118,7 +174,7 @@ function show(t){
 cues.forEach((r,i)=>{
  const b=document.createElement("button");b.dataset.n=i;
  b.textContent="№"+r.number+" · "+r.start_pts_s+"–"+(r.end_pts_s??"?")+" с\n"+r.text;
- b.onclick=()=>show(r.start_pts_s);el("cues").append(b);
+ b.onclick=()=>show(r.start_pts_s,r);el("cues").append(b);
 });
 el("filter").oninput=e=>{for(const b of el("cues").children)b.hidden=!b.textContent.toLowerCase().includes(e.target.value.toLowerCase())};
 el("jump").onclick=()=>{if(el("time").reportValidity())show(el("time").valueAsNumber)};
@@ -127,10 +183,28 @@ el("next").onclick=()=>show(f[Math.min(f.length-1,current+1)][0]);
 el("change").onclick=()=>{for(let i=current+1;i<f.length;i++)if(f[i][3].length){show(f[i][0]);return}put("note","Дальше изменений по порогу нет")};
 el("clip").onclick=async()=>{
  if(!el("time").reportValidity())return;
- show(el("time").valueAsNumber);
- if(zero===null||!v.readyState||target<zero||target-zero>=v.duration)return;
- v.currentTime=Math.max(0,target-zero-2);stop=Math.min(v.duration,target-zero+2);
+ if(target!==el("time").valueAsNumber)show(el("time").valueAsNumber);
+ const origin=playerOrigin();
+ if(origin===null||target<zero||target-origin>=v.duration||clipEnd-origin>v.duration+.001){
+  put("range","Фрагмент недоступен целиком. Проверьте шкалу, изображение и границы файла.");return;
+ }
+ expected=null;
+ v.currentTime=Math.max(0,zero-origin,target-origin-2);stop=Math.min(v.duration,clipEnd-origin+2);
  try{await v.play()}catch{put("problem","Фрагмент недоступен в этом браузере")}
 };
+el("journal").value="SHA256 "+m.sha256+"\nДорожка\tОт PTS\tДо PTS\n";
+function mark(kind){
+ const start=el("begin").valueAsNumber,end=el("finish").valueAsNumber;
+ const stream=m.streams?.find(r=>r.kind===kind);
+ if(!stream||![start,end,stream.first_pts_s,stream.last_end_s].every(Number.isFinite)
+    ||start>=end||start<stream.first_pts_s||end>stream.last_end_s){
+  put("markStatus","Укажите интервал в пределах дорожки с известными границами.");return;
+ }
+ el("journal").value+=(kind==="audio"?"Звук":"Экран")+"\t"+start+"\t"+end+"\n";
+ put("markStatus","Добавлена ручная отметка. Скопируйте журнал до выхода.");
+}
+el("markVideo").onclick=()=>mark("video");
+el("markAudio").disabled=!s.sound;
+el("markAudio").onclick=()=>mark("audio");
 show(target);
 </script></html>

@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from media import IntakeError
 from review import build, manifest
+from verify import verify
 from test_integrity import make
 from test_screen import movie
 
@@ -38,7 +39,10 @@ class Review(unittest.TestCase):
         self.assertEqual(row["start_pts_s"], data["frames"][2][0])
         self.assertEqual(data["frames"][2][2], "candidate")
         self.assertEqual(data["speech"]["media"]["audio"], "absent")
+        self.assertEqual(verify(ready, path), len(files))
         (a/"index.html").write_bytes(b"private")
+        with self.assertRaisesRegex(IntakeError, "changed_A"):
+            verify(ready, path)
         self.assertEqual(manifest(b), files)
 
     def test_restart(self):
@@ -49,6 +53,8 @@ class Review(unittest.TestCase):
                 build(path, self.root, budget=0)
         self.assertFalse(list(self.root.glob("*/ready")))
         pending, = self.root.glob("*/pending")
+        with self.assertRaisesRegex(IntakeError, "not_ready"):
+            verify(pending, path)
         old = manifest(pending)
         ready = build(path, self.root, budget=0)
         self.assertEqual(manifest(pending), old)
