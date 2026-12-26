@@ -43,6 +43,9 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 #paperCompare input{display:block;max-width:100%;margin:4px 0}#paperCompare label{min-width:0;max-width:100%}
 #paperComparison{white-space:pre-line;overflow-wrap:anywhere;margin:8px 0}
 #paperTotals{font-weight:600;margin:7px 0}#paper details{margin-bottom:0}
+#costTotal{margin-top:8px;overflow-wrap:anywhere}#costScope{display:block}
+#costGroups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px;margin:8px 0}
+#costGroups>div{padding:10px;border:1px solid var(--border);border-radius:8px;overflow-wrap:anywhere}
 #cohortTables{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px;margin:8px 0;align-items:start}
 #cohortTables table{table-layout:fixed;white-space:normal;overflow-wrap:anywhere}
 #cohortTables caption{text-align:left;font-weight:600;padding:6px 0}
@@ -81,6 +84,13 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <div class="sub">План выбирает по баллу среди растущих и падающих пар со свежим спредом до 0,05%. Сортировка и фильтры таблицы на план не влияют. Отдельно сохраняем до 256 объяснений выбора.</div>
 <div class="wake" id="selectionWarning" role="status"></div>
 <div id="paperTotals"></div>
+<div class="blue" id="costTotal"></div>
+<small id="costScope"></small>
+<details id="costDetails" hidden><summary>Средние расходы по качеству входа</summary>
+<small>В расчёте только закрытые попытки текущего журнала. У каждой одинаковый вес, проценты от номинала входа. Пропуски, пробелы и открытый план исключены. Для каждой попытки используем первые прочитанные цены. Проскальзывание задано моделью.</small>
+<div id="costGroups"></div>
+<small>Считаем переход из плюса до расходов в минус после них среди всех закрытых попыток строки. Результат с модулем меньше 10⁻¹² не относим ни к плюсу, ни к минусу. Округляем каждое среднее отдельно.</small>
+</details>
 <div id="paperRepeats" class="sub"></div>
 <small>Малые результаты показаны с дополнительными знаками. ≈0,000 означает, что модуль значения меньше 10⁻¹² в единицах строки. В JSON сохранено исходное число.</small>
 <small id="paperStorage"></small>

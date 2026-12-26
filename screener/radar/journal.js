@@ -179,21 +179,44 @@ function paperSum(){
  }};
 }
 
+// All four means use exactly the same closed attempts and equal entry notional.
+function paperCosts(){
+ const gross=paperSum(),fees=paperSum(),slip=paperSum(),net=paperSum();
+ return {gross,fees,slip,get count(){return net.count},get sum(){return net.sum},
+   positive:0,flips:0,add(row){
+     gross.add(row.gross);fees.add(row.fees);slip.add(row.slip);net.add(row.net);
+     if(paperSign(row.gross)>0){
+       this.positive++;
+       if(paperSign(row.net)<0)this.flips++;
+     }
+   }};
+}
+function costLine(group){
+ const n=group.count;
+ if(!n)return 'Средние расходы и результат — нет закрытых попыток';
+ const charge=s=>paperResult(s.sum/n).replace(/^\+/,'');
+ return 'Среднее по закрытым попыткам (n = '+n+') · до расходов '+paperResult(group.gross.sum/n)+
+   ' · комиссия '+charge(group.fees)+' · модельное проскальзывание '+charge(group.slip)+
+   ' · после расходов '+paperResult(group.sum/n)+
+   ' · из плюса в минус '+group.flips+' из '+n+' · в плюсе до расходов '+group.positive;
+}
+
 // Use the coverage of the original decision. Settlement and the next decision
 // share a scan, whose end time is an upper bound on when we knew the exit.
-function paperCohorts(log){
+function paperCohorts(log,overall){
  const groups={matched:null,changed:null,late:null,unchecked:null,legacy:null};
  for(const [i,row] of log.entries()){
    if(row.status!=='closed')continue;
    const next=log[i+1],kind=entryQuality(row,next?.T);
-   const group=groups[kind]??=Object.assign(paperSum(),{cells:{}});
+   const group=groups[kind]??=Object.assign(paperCosts(),{cells:{}});
    const c=row.coverage;
    const coverage=!c?'unknown':c.quoted===c.total?'full':'partial';
    const timing=!Number.isFinite(next?.now)?'unknown':next.now<row.exitAt+Radar.MIN?'timely':'late';
    const line=group.cells[coverage]??={};
    const cell=line[timing]??=paperSum();
    cell.add(row.net);
-   group.add(row.net);
+   group.add(row);
+   overall?.add(row);
  }
  return Object.entries(groups).filter(([,group])=>group);
 }
@@ -1244,11 +1267,11 @@ const paperUI=(()=>{
  function render(){
    tracking.render();
    exclusions.render(state.log);
-   const groups=paperCohorts(state.log);
+   const overall=paperCosts(),groups=paperCohorts(state.log,overall);
    const repeats=paperRepeats(state.log);
    set('paperRepeats',repeats.summary);
    const attempts=[];
-   const closedCount=groups.reduce((n,[,g])=>n+g.count,0);
+   const closedCount=overall.count;
    for(const [i,row] of state.log.entries()){
      const end=state.log[i+1]?.T??state.last;
      if(row.symbol&&Paper.valid(row.symbol))attempts.push({row,end,seen:state.log[i+1]?.now});
@@ -1280,6 +1303,16 @@ const paperUI=(()=>{
    $('paperFile').disabled=unreadable&&!state.log.length;
    $('paperFile').textContent=unreadable?'Скачать только новую сессию JSON':'Скачать журнал JSON';
    const notice=storageStatus();
+   const unavailable=unreadable&&!state.log.length;
+   const scope=unreadable?'Только новая сессия. ':retry||conflict?'Включены записи только в этой вкладке. ':'';
+   const caution=uncertain||flagError?'Возможны пропуски записей. ':'';
+   const range=state.log.length?'Доступные срезы с '+stamp(state.log[0].T)+' по '+stamp(state.last)+
+     ' · полнота истории не подтверждена.':'';
+   set('costScope',unavailable?'':scope+caution+range);
+   set('costTotal',unavailable?'Расчёт расходов недоступен':costLine(overall));
+   $('costDetails').hidden=!closedCount;
+   $('costGroups').innerHTML=groups.map(([kind,g])=>'<div><b>'+labels[kind]+
+     '</b><br>'+costLine(g)+'</div>').join('');
    if(unreadable&&!state.log.length){
      set('paperWarn',warn);set('paperTotals','Итоги журнала недоступны');
      set('paperStatus',raw===null?'Нет доступа к хранилищу.':'Исходная строка доступна отдельно для проверки.');
@@ -1319,7 +1352,7 @@ const paperUI=(()=>{
        '<div>'+leg('Выход',x.exitAt,x.exit,seen,gap)+'</div>'+
        '<small>'+(gap?'Пробел обнаружен к '+exactTime(seen):closed?'Между закрытиями 3 мин':'По плану 3 мин')+'</small>'+
        (note?'<small>'+note+'</small>':'') +tracking.describe(x)+(closed?'<small>'+exitNote(x)+'</small>':'')+'</div>'+
-       (closed?'<div class="'+(paperSign(x.net)>0?'yes':paperSign(x.net)<0?'no':'neutral')+'"><b>Итог '+signed(x.net)+'</b><small>До затрат '+signed(x.gross)+' · расходы '+fmt(x.fees+x.slip,3)+'%</small></div>':
+       (closed?'<div class="'+(paperSign(x.net)>0?'yes':paperSign(x.net)<0?'no':'neutral')+'"><b>Итог '+signed(x.net)+'</b><small>До затрат '+signed(x.gross)+' · расходы '+fmt(x.fees+x.slip,3)+'%</small><small>Комиссия '+fmt(x.fees,6)+'% · модельное проскальзывание '+fmt(x.slip,6)+'%</small></div>':
        '<div class="wake">'+status+'</div>')+'</div>';
    }).join('');
  }
