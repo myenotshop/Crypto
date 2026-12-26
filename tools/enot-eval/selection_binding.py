@@ -35,11 +35,12 @@ def diagnose(folder, archive, plan, expected, evidence, scans):
     """Read both sides without freezing or fetching any future prices."""
     listings = lr.resolve(plan, expected, evidence)
     observed = _observed(plan, expected, evidence, scans, listings)
-    slots, witnesses = [], []
+    slots, witnesses, records = [], [], []
     for m, row, obs in zip(plan.moments, listings, observed, strict=True):
         state, result = attempts._read(folder, archive, expected, m, row)
         left = right = None
         if result is not None:
+            records.append((m, result))
             witnesses.append(attempts._witness(m, result))
             left = trial.digest(result["proof"])
         # A stored filter_head by itself is not evidence of a valid tape.
@@ -61,6 +62,12 @@ def diagnose(folder, archive, plan, expected, evidence, scans):
         slots.append(dict(snapshot=m.snapshot, listing=row["status"], prefix=row["prefix"],
                           attempt=state, scan=obs["status"], relation=relation,
                           attempt_head=left, filter_head=right, ready=ready))
+    # Preserve the strict engine checks. A zero unverified across epochs
+    # must also stop release even though the engine treats streams separately.
+    by_id = {s["snapshot"]: s for s in slots}
+    for (sid, uid), finding in attempts._boundary_findings(records).items():
+        by_id[sid]["ready"] = False
+        by_id[sid].setdefault("boundary", {})[uid] = finding["reason"]
     attempts.m1.reconcile(witnesses)
     return dict(slots=slots, ready=all(s["ready"] for s in slots))
 
@@ -69,7 +76,7 @@ def _binding(folder, archive, plan, expected, evidence, scans):
     report = diagnose(folder, archive, plan, expected, evidence, scans)
     for row in report["slots"]:
         require(row["ready"], f"Selection binding failed: {row['snapshot']} {row['relation']} "
-                f"{row['attempt']} {row['scan']} {row['listing']}")
+                f"{row['attempt']} {row['scan']} {row['listing']} {row.get('boundary', '')}")
     return trial.digest(as_bytes(["fixture-binding-v1", expected, evidence.head,
                                   evidence.prefixes, report["slots"]]))
 
