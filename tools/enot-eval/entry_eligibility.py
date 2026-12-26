@@ -310,6 +310,68 @@ def _role_prefix(plans, keys, requests, options, credits, linked, queues, uncert
                 blocked_before=boundary, settled=None)
 
 
+def _cash_checkpoints(plans, cuts, rows, requests, credits, initial):
+    """Replay free cash forward, independently of _rounds' cumulative balance.
+
+    One path, one role. An outstanding debit is an identity to track, not a
+    promise of proceeds. No future price, proof or status in a saved point.
+    Only the registered report plus its source receipts can certify a replay.
+    """
+    points, outstanding = [], {}
+    free, cursor = initial, 0
+    for plan, (cut, prior) in zip(plans, cuts, strict=True):
+        at = plan["input"]["decision_ms"]
+        sid = plan["source"][1]["id"]
+
+        def collect(through_end):
+            nonlocal free
+            changes = []
+            for key in sorted(outstanding):
+                request = requests[key]
+                if request["status"] == "denied":
+                    when = request["proof_ms"]
+                    visible = cut is not None and request["proof_index"] <= cut
+                    amount, kind = outstanding[key], "refund"
+                elif key in credits:
+                    sale = credits[key]
+                    when = sale.available_ms
+                    visible = key in prior
+                    amount, kind = sale.price - sale.fee, "sale"
+                else:
+                    continue
+                if when < at or (when == at and (visible or through_end)):
+                    del outstanding[key]
+                    free += amount
+                    changes.append(dict(key=key, at_ms=when, kind=kind, amount=amount))
+            # Simultaneous additions commute within each side of a decision.
+            return sorted(changes, key=lambda item: (item["at_ms"], item["key"]))
+
+        incoming = collect(False)
+        before = free
+        while cursor < len(rows) and rows[cursor]["at_ms"] == at:
+            row = rows[cursor]
+            key = row["key"]
+            require(key[0] == sid and row["free_before"] == free,
+                    "Reservation opening cash changed")
+            if row["action"] == "reserve":
+                require(key not in outstanding and 0 < row["amount"] <= free,
+                        "Invalid outstanding debit")
+                outstanding[key] = row["amount"]
+                free -= row["amount"]
+            else:
+                require(row["action"] == "skip" and row["amount"] == 0,
+                        "Invalid reservation skip")
+            require(row["free"] == free, "Reservation closing cash changed")
+            cursor += 1
+        after = free
+        remaining = collect(True)
+        points.append(dict(snapshot=sid, at_ms=at, incoming=incoming, free_before=before,
+                           free_after_group=after, after_group=remaining, free_end_ms=free,
+                           outstanding=[dict(key=k, debit=outstanding[k]) for k in sorted(outstanding)]))
+    require(cursor == len(rows), "Unmatched reservation row")
+    return points
+
+
 def reservations(requests, sales, sessions, linked):
     """Causal reserves and settlements. Shared/separate remain retrospective."""
     plans = [p for p,_,_ in sessions]
@@ -385,6 +447,7 @@ def reservations(requests, sales, sessions, linked):
             excluded.update(denied)
             released = [dict(key=k,at_ms=by_key[k]["proof_ms"],fee=0)
                         for k in sorted(reserved & refused,key=lambda k:(by_key[k]["proof_ms"],k))]
+            points = _cash_checkpoints(plans, cuts, rows, by_key, credits, linked.INITIAL)
             accepted = reserved-refused
             if uncertain:
                 # Reconstruct only the reservation book under the registered
@@ -392,6 +455,7 @@ def reservations(requests, sales, sessions, linked):
                 # A request still ties up cash until its *recorded* refusal.
                 # These paths do not establish a fill, position or P&L.
                 accounts[role] = dict(decisions=rows, released=released, settled=None,
+                                      cash_checkpoints=points,
                                       unproven_credits_due_by_last_decision=sorted(accepted & uncertain.keys()))
                 continue
             result = None
@@ -405,7 +469,8 @@ def reservations(requests, sales, sessions, linked):
                         "Wrong reserved entries")
                 if not set(run["open_keys"])-held:
                     result = run
-            accounts[role] = dict(decisions=rows,released=released,settled=result)
+            accounts[role] = dict(decisions=rows, released=released, settled=result,
+                                  cash_checkpoints=points)
             _check_postings(accounts[role], by_key, credits, held, unknown | uncertain_sales,
                             linked.INITIAL, linked.FEE)
         variant = dict(known_denials=sorted(excluded),accounts=accounts)
