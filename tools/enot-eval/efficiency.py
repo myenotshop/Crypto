@@ -154,21 +154,21 @@ def _measure(run, decisions, groups, observations):
                 net_per_idea=None if overlaps else _ratio(net,len(totals)), net_per_candidate=_ratio(net,len(groups)))
 
 
-def report(refs, frozen, pin, receipts, *, denied=frozenset()):
+def report(refs, frozen, pin, receipts, *, denied=frozenset(), sales=()):
     """Every row is a possible path of one actor, never a paired comparison."""
     refs = list(refs)
     require(refs, "Empty group")
     groups, _ = verify(refs, frozen, pin)
-    accounts = linked.evaluate(refs, frozen, receipts, denied=denied)
+    accounts = linked.evaluate(refs, frozen, receipts, denied=denied, sales=sales)
     _, sessions = linked._restore(refs, frozen, receipts)
     observations = {}
-    for source, result, _ in sessions:
+    for source, result, _ in linked._scheduled(sessions, sales):
         snap = source["source"][1]
         future = result["future"]
         for c in snap["candidates"]:
             s = c["symbol"]
             observations[snap["id"],s] = (source["input"]["decision_ms"],
-                c["inputs"]["price"]["value"], future["received_ms"][s], future["prices"][s])
+                c["inputs"]["price"]["value"], result.get("credit_ms",future["received_ms"])[s], future["prices"][s])
     output = {}
     for actor, a in accounts.items():
         ds = {tuple(d["key"]): d for d in a["decisions"]}
