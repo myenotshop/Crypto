@@ -61,8 +61,10 @@ def demo(root, *, final=40, **kw):
     receipts=[]
     for i,(folder,pin) in enumerate(refs):
         def outcome():
-            return dict(snapshot=folder.name+":snap",through_ms=T+500+(i+1)*60000,
-                        prices={A:100,B:103,C:final})
+            end = T+500+(i+1)*60000
+            return dict(snapshot=folder.name+":snap", through_ms=end,
+                        prices={A:100,B:103,C:final},
+                        received_ms={A:end,B:end,C:end if final is not None else None})
         receipts.append(linked.release_next(refs,frozen,receipts,outcome))
     return refs,frozen,receipts
 
