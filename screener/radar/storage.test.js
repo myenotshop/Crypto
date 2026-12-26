@@ -73,7 +73,7 @@ test('quota at a skip: explicit retry writes the entire JSON once, with no new s
  assert.deepEqual(q.exported(),expected);
  assert.equal(warn(q),'');
 });
-test('auto retry preserves closed outcomes and fees, separate observations keep their warnings',async()=>{
+test('auto retry preserves closed outcomes, fees and the original quote observations',async()=>{
  const data=new Map(),p=open(data,0,true);
  await p.step(0);
  p.limit=usage(data);
@@ -86,7 +86,13 @@ test('auto retry preserves closed outcomes and fees, separate observations keep 
  assert.deepEqual(q.exported(),p.exported());
  assert.equal(closed(q),2);
  assert.equal(warn(q),'');
- assert.match(p.els.quoteWarning.textContent,/только в этой вкладке/);
+ const saved=data.get('enot-paper-quotes-v1');
+ for(const tab of [p,q]){
+   tab.els.quoteFile.onclick();
+   assert.equal(tab.out,saved);
+   assert.equal(tab.els.quoteWarning.textContent,'');
+ }
+ assert.match(q.els.quoteSummary.textContent,/Сравнимы 2 из 2/);
 });
 test('reload with no run trace preserves the warning across the next saved pass',async()=>{
  const data=new Map(),p=open(data,0,false);

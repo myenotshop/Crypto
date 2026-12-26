@@ -1129,12 +1129,12 @@ function paperPath(initial,allowStorage){
 }
 
 // Independent observations for PAPER-01. A new quote cannot price an older pass.
-function paperQuotes(initial,allowStorage,observeStart){
+function paperQuotes(initial,allowStorage,observeStart,ledger){
  const key='enot-paper-quotes-v1',rule='bid-ask-5bp-each-v1',M=Radar.MIN,limit=256;
  const items=new Map(),names={missing:'нет котировки',conflict:'конфликт котировок',
    invalid:'неверные данные',missed:'проход пропущен',late:'поздний проход',
    stale:'старше 5 с',before:'до закрытия',future:'позже прохода',observed:'наблюдалась'};
- let raw=null,warning='';
+ let raw=null,warning='',blocked=!allowStorage,dirty=false;
  const dump=()=>JSON.stringify({rule,training_eligible:false,records:[...items.values()]});
  const keys=(x,k)=>x&&typeof x==='object'&&Object.keys(x).length===k.length&&k.every(n=>Object.hasOwn(x,n));
  const validBook=q=>Number.isSafeInteger(q.time)&&q.time>0&&
@@ -1192,10 +1192,37 @@ function paperQuotes(initial,allowStorage,observeStart){
      }
    }
  }catch{
-   items.clear();
+   items.clear();blocked=true;
    warning='Котировки не прошли проверку. Исходная запись сохранена.';
  }
- function observe(previous,decision,snap,saved){
+ function beforeClose(e){
+   e.preventDefault();
+   e.returnValue=true;
+ }
+ function conflict(){
+   blocked=true;
+   warning='Сохранённый журнал или котировки изменились в другой вкладке. Повтор записи заблокирован.';
+ }
+ // Retry only the original observations in memory, never a new bookTicker.
+ function save(){
+   if(!dirty||blocked||!ledger.ready())return;
+   try{
+     const next=dump();
+     if(!ledger.matches()||localStorage.getItem(key)!==raw)return conflict();
+     const previous=raw;
+     localStorage.setItem(key,next);
+     raw=next;
+     const stored=localStorage.getItem(key);
+     if(stored!==next){
+       if(stored!==previous)return conflict();
+       raw=previous;
+       return;
+     }
+     dirty=false;
+     globalThis.removeEventListener?.('beforeunload',beforeClose);
+   }catch{ /* Keep the original snapshots pending until the next successful save. */ }
+ }
+ function observe(previous,decision,snap){
    const plan=previous.log.at(-1);
    const x=Paper.open(plan)&&items.get(plan.T);
    let changed=false;
@@ -1213,11 +1240,9 @@ function paperQuotes(initial,allowStorage,observeStart){
      if(items.size>limit)items.delete(items.keys().next().value);
      changed=true;
    }
-   if(!changed||warning)return;
-   try{
-     if(!saved||!allowStorage||localStorage.getItem(key)!==raw)throw Error();
-     const next=dump();localStorage.setItem(key,next);raw=next;
-   }catch{warning='Новые котировки только в этой вкладке. Скачай JSON до закрытия.'}
+   if(changed)dirty=true;
+   save();
+   if(dirty)globalThis.addEventListener?.('beforeunload',beforeClose);
  }
  function result(x){
    if(x.entry?.state!=='observed'||x.exit?.state!=='observed')return null;
@@ -1261,7 +1286,8 @@ function paperQuotes(initial,allowStorage,observeStart){
      lines.push(label+' · '+note+summary+(row.status==='closed'?' · по M1 '+paperResult(row.net):'')+
        '\nВход · '+detail(x.entry,row.entryAt,last)+'\nВыход · '+detail(x.exit,row.exitAt,last));
    }
-   set('quoteWarning',warning);
+   $('quoteRetry').hidden=!dirty||blocked||!ledger.ready();
+   set('quoteWarning',[warning,dirty?'Новые котировки только в этой вкладке. Скачай JSON до закрытия.':''].filter(Boolean).join(' '));
    set('quoteSummary','Сравнимы '+paired.count+' из '+all.count+' закрытых · без сравнения '+other.count+
      [...counts].map(([reason,n])=>' · '+reason+' '+n).join(''));
    const mean=(group,unit='%')=>group.count?paperResult(group.sum/group.count,unit):'нет расчёта';
@@ -1275,7 +1301,7 @@ function paperQuotes(initial,allowStorage,observeStart){
    set('quoteRecent',lines.slice(-5).reverse().join('\n\n'));
    $('quoteFile').disabled=!items.size;
  }
- return {observe,render,dump};
+ return {observe,render,dump,save};
 }
 
 // Optional diagnostics, never an input to the ledger, ranking or outcomes.
@@ -1605,6 +1631,7 @@ const paperUI=(()=>{
    const saved=saveLedger();
    tracking.save(saved);
    paths.save(saved);
+   quotes.save();
    exclusions.save(saved);
    render();
  };
@@ -1617,7 +1644,11 @@ const paperUI=(()=>{
  const planReview=paperPlanReview(state,closes,!unreadable);
  const alternatives=paperAlternatives(state,choices,!unreadable,startEvidence.observe);
  const paths=paperPath(state,!unreadable);
- const quotes=paperQuotes(state,!unreadable,startEvidence.observe);
+ const quotes=paperQuotes(state,!unreadable,startEvidence.observe,{
+   ready:()=>!unreadable&&!retry&&!conflict&&savedThrough===state.last,
+   matches:()=>localStorage.getItem(key)===raw
+ });
+ $('quoteRetry').onclick=()=>{quotes.save();render()};
  const stamp=kyivStamp;
  const signed=paperResult;
  // Chart x coordinates are candle opens. A recorded close belongs to the
@@ -1849,7 +1880,7 @@ const paperUI=(()=>{
      choices.add(decision,choice,saved,prior);
    }
    alternatives.observe(snap,rows,choice,saved);
-   quotes.observe(previous,decision,snap,saved);
+   quotes.observe(previous,decision,snap);
    tracking.observe(previous.log.at(-1),snap,saved);
    exclusions.add(decision,evidence,saved);
    if(choice){
