@@ -362,7 +362,7 @@ def release(folder, pin, loader, *, expected_head=None, expected_receipt=None):
     return _release(folder, pin, loader, None, expected_receipt, expected_head)
 
 
-def _release(folder, pin, loader, cohort, expected_receipt, expected_head=None):
+def _release(folder, pin, loader, cohort, expected_receipt, expected_head=None, *, horizon_ms=None):
     """Single writer. Never turn an unacknowledged read into a new observation."""
     plan = _plan(folder, pin)
     items = _read(folder, pin, plan)
@@ -395,13 +395,30 @@ def _release(folder, pin, loader, cohort, expected_receipt, expected_head=None):
         # There is no safe retry without evidence of the first observation.
         persist(marker, as_bytes(binding))
         future = loader()
-    require(isinstance(future, dict) and isinstance(future.get("prices"),dict)
-            and set(future) == {"snapshot","through_ms","prices"} and future["snapshot"] == plan["source"][1]["id"]
-            and j.stamp(future["through_ms"]) and future["through_ms"] > plan["input"]["decision_ms"]
-            and set(future["prices"]) == {s for _,s in expected}
-            and all(v is None or (_finite(v) and v > 0) for v in future["prices"].values()), "Wrong outcome")
+    _validate_outcome(future, plan, horizon_ms)
     if expected_receipt is None:
         raw = as_bytes(dict(binding, future=future, sha256=digest(as_bytes(future))))
         persist(path, raw)
     return dict(head=head, receipt=dict(head=head, outcome_sha256=digest(raw)),
                 cards=[dict(x["row"], status=x["status"]) for x in items], future=future)
+
+
+def _validate_outcome(future, plan, horizon_ms):
+    """Validate the same receipt on first read and restore, before any accounting."""
+    decision = plan["input"]["decision_ms"]
+    symbols = {c["symbol"] for c in plan["input"]["candidates"]}
+    require(isinstance(future, dict) and set(future) == {"snapshot", "through_ms", "prices", "received_ms"}
+            and future["snapshot"] == plan["source"][1]["id"], "Wrong outcome")
+    end = future["through_ms"]
+    require(j.stamp(end) and end > decision
+            and (horizon_ms is None or end == decision + horizon_ms), "Wrong horizon")
+    prices, times = future["prices"], future["received_ms"]
+    require(isinstance(prices, dict) and isinstance(times, dict)
+            and set(prices) == set(times) == symbols, "Outcome symbols changed")
+    for symbol, price in prices.items():
+        when = times[symbol]
+        if price is None:
+            require(when is None, "Receipt without an exit price")
+        else:
+            require(_finite(price) and price > 0, "Invalid exit price")
+            require(j.stamp(when) and when >= end, "Unknown or early receipt time")
