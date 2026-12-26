@@ -240,18 +240,18 @@ def compare(plan, expected, scans, receipt, outcomes):
     return _compare(plan,expected,scans,receipt,outcomes,frozenset())
 
 
-def _compare(plan, expected, scans, receipt, outcomes, denied):
+def _compare(plan, expected, scans, receipt, outcomes, denied, *, sales=()):
     rows, group, refs = _restore(plan, expected, scans, receipt)
     outcomes = list(outcomes)
     if not refs:
         require(not outcomes, "Unexpected outcomes")
         return dict(status="empty", coverage=rows, counts=_counts(rows), shared=None, separate=None)
-    report = audit.compare(group, audit.pin(group), refs, receipt[1], outcomes, denied=denied)
+    report = audit.compare(group, audit.pin(group), refs, receipt[1], outcomes, denied=denied, sales=sales)
     report["coverage"] = rows
     report["counts"] = _counts(rows)
     if report["status"] in ("complete", "partial_ideas"):
         # Bind the ledger by the same path index; never reconstruct it by P&L.
-        accounts = linked.evaluate(refs, receipt[1][1], outcomes, denied=denied)
+        accounts = linked.evaluate(refs, receipt[1][1], outcomes, denied=denied, sales=sales)
         for mode in ("shared", "separate"):
             for witness in report[mode]:
                 for role, idx, value in zip(report["roles"], witness["indices"],
