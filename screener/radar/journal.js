@@ -664,8 +664,84 @@ function paperPlanEvidence(initial,choices,allowStorage,field){
    set('planClosesRecent',lines.join('\n'));
    $('planClosesPanel').hidden=!lines.length;
  }
- return prices?{add,renderCloses,dump}:{add,describe,dump};
+ return prices?{add,renderCloses,dump,get:t=>items.get(t),
+   saved:()=>!warning&&allowStorage&&choices.saved()&&localStorage.getItem(key)===raw}:{add,describe,dump};
 }
+
+// A streamed T+1 window carries T forward. Only a fresh REST window
+// can supply an independent close for the decision minute.
+function paperPlanReview(initial,closes,allowStorage){
+ const key='enot-paper-plan-review-v1',items=new Map(),M=Radar.MIN;
+ let raw=null,warning='';
+ const exact=(x,names)=>x&&typeof x==='object'&&!Array.isArray(x)&&
+   Object.keys(x).length===names.length&&names.every(k=>Object.hasOwn(x,k));
+ const dump=()=>JSON.stringify({version:1,rule:Paper.selectionRule,training_eligible:false,records:[...items.values()]});
+ function valid(r,last){
+   if(!exact(r,['T','now','at','seen','top']))return false;
+   const plan=closes.get(r.T);
+   return plan&&r.now===plan.now&&r.at===r.T+M&&r.at<=last&&
+     Number.isSafeInteger(r.seen)&&r.seen>=r.at&&r.seen<=Math.min(r.at+90000,Date.now()+90000)&&
+     Array.isArray(r.top)&&r.top.length===plan.top.length&&r.top.every((p,i)=>
+       exact(p,['symbol','original','source','price'])&&p.symbol===plan.top[i].symbol&&
+       p.original===plan.top[i].close&&(p.source==='rest'?Radar.candleNumber(p.price)>0:
+         (p.source==='stream'||p.source==='missing')&&p.price===null));
+ }
+ if(allowStorage)try{
+   raw=localStorage.getItem(key);
+   if(raw!==null){
+     const db=JSON.parse(raw);
+     if(!exact(db,['version','rule','training_eligible','records'])||db.version!==1||
+        db.rule!==Paper.selectionRule||db.training_eligible!==false||!Array.isArray(db.records)||
+        db.records.length>128||JSON.stringify(db)!==raw)throw Error();
+     let previous=0;
+     for(const r of db.records){
+       if(!valid(r,initial.last)||r.T<=previous)throw Error();
+       items.set(r.T,r);previous=r.T;
+     }
+   }
+ }catch{
+   items.clear();
+   warning='Не удалось связать сверки T+1 с исходными ценами. Старые данные не изменены. Новые сверки только в этой вкладке.';
+ }
+ function observe({T,now,streamSymbols},rows,saved){
+   let changed=false;
+   for(const t of items.keys())if(!closes.get(t)){items.delete(t);changed=true}
+   const plan=closes.get(T-M);
+   if(plan&&streamSymbols&&rows&&!items.has(plan.T)){
+     const top=plan.top.map(({symbol,close})=>{
+       const row=rows.get(symbol);
+       const source=!row?'missing':streamSymbols.has(symbol)?'stream':'rest';
+       const price=source==='rest'?Radar.lastClose(row.c,1):null;
+       return {symbol,original:close,source,price};
+     });
+     const r={T:plan.T,now:plan.now,at:T,seen:now,top};
+     if(valid(r,T)){items.set(plan.T,r);changed=true}
+   }
+   if(!changed||warning)return;
+   try{
+     if(!saved||!closes.saved()||localStorage.getItem(key)!==raw)throw Error();
+     const next=dump();
+     localStorage.setItem(key,next);raw=next;
+   }catch{warning='Сверки T+1 не сохранены. Скачай их до закрытия вкладки.'}
+ }
+ function render(attempts,last){
+   const lines=attempts.slice(-5).reverse().map(({row})=>{
+     const label=kyivStamp(row.T)+' · ',r=items.get(row.T);
+     if(!r)return label+(last===row.T&&closes.get(row.T)?'ожидается T+1':'нет записи сверки');
+     return label+r.top.map(p=>{
+       const tag=p.symbol+' ';
+       if(p.source==='missing')return tag+'нет пригодного ряда';
+       if(p.source==='stream')return tag+'поток без сверки';
+       return tag+(Radar.sameClose(p.original,p.price)?'совпало '+p.price:'расхождение '+p.original+' → '+p.price);
+     }).join(' · ')+' · срез обработан '+kyivStamp(r.seen);
+   });
+   set('planReviewRecent',lines.join('\n'));
+   set('planReviewWarning',warning);
+   $('planReviewFile').disabled=!items.size;
+ }
+ return {observe,render,dump};
+}
+
 
 // Shadow comparison only. It never opens a position or changes a decision.
 // Attach rank two on the decision scan only. Old ledgers cannot be backfilled.
@@ -1416,6 +1492,7 @@ const paperUI=(()=>{
  const choices=paperChoices(state,!unreadable,startEvidence.observe);
  const sources=paperPlanEvidence(state,choices,!unreadable,'source');
  const closes=paperPlanEvidence(state,choices,!unreadable,'close');
+ const planReview=paperPlanReview(state,closes,!unreadable);
  const alternatives=paperAlternatives(state,choices,!unreadable,startEvidence.observe);
  const quotes=paperQuotes(state,!unreadable,startEvidence.observe);
  const stamp=kyivStamp;
@@ -1500,6 +1577,7 @@ const paperUI=(()=>{
      if(row.symbol&&Paper.valid(row.symbol))attempts.push({row,end,seen:state.log[i+1]?.now});
    }
    closes.renderCloses(attempts);
+   planReview.render(attempts,state.last);
    alternatives.render(attempts,state.last);
    quotes.render(attempts,state.last);
    const gaps=state.log.filter(x=>x.status==='gap').length;
@@ -1594,6 +1672,7 @@ const paperUI=(()=>{
  };
  $('altReviewFile').onclick=()=>download(alternatives.reviewDump(),'enot-alternative-review-','.json','application/json');
  $('altFile').onclick=()=>download(alternatives.dump(),'enot-alternative-','.json','application/json');
+ $('planReviewFile').onclick=()=>download(planReview.dump(),'enot-plan-review-','.json','application/json');
  $('planClosesFile').onclick=()=>download(closes.dump(),'enot-plan-m1-closes-','.json','application/json');
  $('planSourcesFile').onclick=()=>download(sources.dump(),'enot-plan-m1-sources-','.json','application/json');
  $('selectionFile').onclick=()=>download(choices.dump(),'enot-selection-','.json','application/json');
@@ -1652,6 +1731,7 @@ const paperUI=(()=>{
      sources.add(decision,snap,saved);
      closes.add(decision,snap,saved,rows);
    }
+   planReview.observe(snap,rows,saved);
    render();
    return true;
  }};

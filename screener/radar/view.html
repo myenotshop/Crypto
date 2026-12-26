@@ -137,7 +137,11 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <div class="line"><b>Закрытие M1 при выборе плана</b><button id="planClosesFile" disabled>Цены при выборе · JSON</button></div>
 <small>До пяти последних планов. Сначала лидер, затем второй кандидат. Виртуальный вход учитывается отдельно через две минуты. В выгрузке до 128 планов.</small>
 <div id="planClosesRecent" style="white-space:pre-line;overflow-wrap:anywhere;margin:8px 0"></div>
+<div class="line"><b>Повторное чтение цены выбора на T+1</b><button id="planReviewFile" disabled>Сверки T+1 · JSON</button></div>
+<small>Сравниваем закрытие минуты выбора с тем же закрытием в следующем минутном срезе REST. Поток переносит прежнюю цену. Поздние срезы не заменяют пропущенную сверку. План и расчёт не меняются.</small>
+<div id="planReviewRecent" style="white-space:pre-line;overflow-wrap:anywhere;margin:8px 0"></div>
 </div>
+<div id="planReviewWarning" class="wake" role="status"></div>
 <div id="planClosesWarning" class="wake" role="status"></div>
 <div id="paperRows"></div>
 <div class="wake" id="quoteWarning" role="status"></div>
