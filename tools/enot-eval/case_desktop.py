@@ -55,18 +55,18 @@ class IncompleteSave(ValueError):
     """Missing or unexpected stage. This does not identify the cause."""
 
 
-def _publish_plan(anchors, receipt):
+def _publish_receipt(target, receipt):
     """Publish once, with no cleanup pending inside the strict episode index.
 
     Use the same filesystem and the existing durable file writer. A process
     exit after the final link leaves only an unrelated index-level directory.
     Never reclaim or trust an old temporary directory during recovery.
     """
-    with TemporaryDirectory(dir=anchors.parent, prefix=".plan-") as tmp:
+    with TemporaryDirectory(dir=target.parent.parent, prefix=".receipt-") as tmp:
         staged = Path(tmp) / "receipt"
         persist(staged, receipt)
-        require(staged.read_bytes() == receipt, "Incomplete plan receipt")
-        os.link(staged, anchors / "plan")
+        require(staged.read_bytes() == receipt, "Incomplete receipt")
+        os.link(staged, target)
 
 
 class RegistrationMismatch(ValueError):
@@ -140,10 +140,7 @@ class Episodes:
         generated.parent.rmdir()
         case.export(journal, pin, result, check=stage / "screen")
         receipt = as_bytes([pin, result, inventory(stage), anchors.name])
-        if stage.name == "plan":
-            _publish_plan(anchors, receipt)
-        else:
-            persist(anchors / stage.name, receipt)
+        _publish_receipt(anchors / stage.name, receipt)
 
     def _claim(self, name):
         """A separate, exclusive directory records the attempt before reveal."""
@@ -243,7 +240,7 @@ class Episodes:
         result = case.reveal(journal, pin, "demo")
         self._commit(stage, anchors, pin, result)
         raw = (anchors / "outcome").read_bytes()
-        persist(claim / "complete", confirmation(raw, guarded))
+        _publish_receipt(claim / "complete", confirmation(raw, guarded))
         return result
 
 
