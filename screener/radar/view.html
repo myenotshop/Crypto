@@ -93,7 +93,7 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <button type="button" id="paperClear">Снять выбор</button>
 </div>
 <div id="paperComparison" role="status"></div>
-<small>Отдельные файлы выбора, сравнений, котировок и проходов сюда не входят. Даже при совпадении записей сохраняй обе копии до проверки.</small>
+<small>Отдельные файлы выбора, исключений, сравнений, котировок и проходов сюда не входят. Даже при совпадении записей сохраняй обе копии до проверки.</small>
 </details>
 <div id="paperCohorts" hidden>
 <div id="exitCounts"></div>
@@ -105,6 +105,12 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <small>Полный охват означает, что у всех пар из списка были данные M1 и свежая котировка. Задержку считаем от закрытия свечи выхода до конца прохода. Саму цену могли получить раньше. Прочерк означает, что попыток нет.</small>
 </div>
 <div id="paperStatus" class="blue"></div>
+<div id="exclusionWarning" role="status" class="wake"></div>
+<details><summary>Почему пары не прошли отбор · последние пять решений</summary>
+<small>У каждой проверенной пары учитывается только первая причина отказа. Порядок проверки — конфликт котировок, оборот, движение, направление, доступность котировки, спред. Остальные нарушения у той же пары возможны. Пары без пригодных M1 учитываются в охвате отдельно. Просроченные проходы сюда не входят.</small>
+<p id="exclusionRecent" style="white-space:pre-line;overflow-wrap:anywhere"></p>
+<button id="exclusionFile" disabled>Скачать сводку исключений JSON</button>
+<small>До 128 решений в отдельной сводке. В основном журнале причин нет.</small></details>
 <div id="paperTracking" role="status" class="sub"></div>
 <div id="paperWarn" class="wake" role="status"></div>
 <button id="paperOriginal" hidden>Скачать исходную строку без изменений (.txt)</button>

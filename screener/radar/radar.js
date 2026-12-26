@@ -190,19 +190,28 @@ const Paper=(()=>{
  }
  const selectionRule='paper01-direction-spread005-score-symbol-v1';
  const ranking=(a,b)=>b.score-a.score||(a.symbol<b.symbol?-1:a.symbol>b.symbol?1:0);
- function plan({T,now,books},{rows,conflicts},historical,report){
+ function plan({T,now,books},{rows,conflicts},historical,report,explain){
   const pool=[];
-  let quoteConflicts=0;
+  // First rejection only, in the same order as the actual selection.
+  const counts={conflict:0,turnover:0,motion:0,direction:0,quote:0,spread:0};
   for(const [symbol,a] of rows){
-   if(!historical&&books.get(symbol)===null){quoteConflicts++;continue}
+   if(!historical&&books.get(symbol)===null){counts.conflict++;continue}
    const f=Radar.movement(a);
-   if(!f?.moving||!['up','down'].includes(f.regime))continue;
+   if(!f?.moving){
+     if(f?.reason==='low_cash')counts.turnover++;
+     else counts.motion++;
+     continue;
+   }
+   if(!['up','down'].includes(f.regime)){counts.direction++;continue}
    const spread=historical?null:Radar.quote(books.get(symbol),now);
-   if(!historical&&(spread===null||spread>.05))continue;
+   if(!historical&&spread===null){counts.quote++;continue}
+   if(!historical&&spread>.05){counts.spread++;continue}
    pool.push({symbol,spread,side:f.regime==='up'?1:-1,score:f.score,band:f.band,drift:f.drift,q15:f.q15});
   }
   pool.sort(ranking);
   const base={T,now,historical,checked:rows.size,eligible:pool.length};
+  const quoteConflicts=counts.conflict;
+  if(!historical&&typeof explain==='function')explain({counts});
   if(conflicts.size||quoteConflicts)Object.assign(base,{seriesConflicts:conflicts.size,quoteConflicts});
   if(!pool.length)return {...base,status:'skip'};
   // Snapshot the actual pool before entry. Keep v1 ledger and fixture packets unchanged.
@@ -259,7 +268,7 @@ const Paper=(()=>{
      log[i]={...x,exitAudit:{...audit,review:{T,now,price}}};
    }
  }
- function step(state,snap,historical=false,report,observeRows){
+ function step(state,snap,historical=false,report,observeRows,explain){
    const {T,now}=snap;
    if(!Number.isSafeInteger(T)||T%M||T<=state.last||!Number.isFinite(now)||now<T)return state;
    const log=state.log.slice(),current=currentRows(snap.res,T);
@@ -268,7 +277,7 @@ const Paper=(()=>{
    if(open(log.at(-1)))log[log.length-1]=settle(log.at(-1),snap,current.rows);
    if(!open(log.at(-1))){
      if(now>=T+M)log.push({T,now,status:'stale'});
-     else log.push(plan(snap,current,historical,report));
+     else log.push(plan(snap,current,historical,report,explain));
    }
    const next={v:1,last:T,log},last=log.at(-1);
    if(open(last)&&last.T<T&&current.conflicts.has(last.symbol))next.disputed=true;

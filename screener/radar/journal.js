@@ -792,6 +792,97 @@ function paperQuotes(initial,allowStorage){
  return {observe,render,dump};
 }
 
+// Optional diagnostics, never an input to the ledger, ranking or outcomes.
+function paperExclusions(state,allowStorage){
+ const key='enot-paper-exclusions-v1',limit=128;
+ const labels={conflict:'конфликт котировок',turnover:'низкий оборот за 15 мин',
+   motion:'движение не прошло отбор',direction:'нет направления',
+   quote:'нет пригодной котировки',spread:'спред выше 0,05%'};
+ const keys=(obj,names)=>obj&&typeof obj==='object'&&!Array.isArray(obj)&&
+   Object.keys(obj).length===names.length&&names.every(k=>Object.hasOwn(obj,k));
+ const records=new Map();
+ let raw=null,warning='',blocked=!allowStorage,dirty=false;
+ const dump=()=>JSON.stringify({rule:Paper.selectionRule,training_eligible:false,records:[...records.values()]});
+ function valid(row,item){
+   if(!row||row.status==='stale'||!keys(item,['T','now','symbol','checked','eligible','counts'])||
+      row.T!==item.T||row.now!==item.now||(row.symbol??null)!==item.symbol||
+      row.checked!==item.checked||row.eligible!==item.eligible)return false;
+   const c=item.counts;
+   if(!keys(c,Object.keys(labels))||c.conflict!==(row.quoteConflicts??0))return false;
+   let remaining=row.checked-row.eligible;
+   for(const n of Object.values(c)){
+     if(!Number.isSafeInteger(n)||n<0||n>remaining)return false;
+     remaining-=n;
+   }
+   const coverage=row.coverage;
+   return remaining===0&&(!coverage||(c.quote+c.conflict<=row.checked-coverage.quoted&&
+     c.spread<=coverage.quoted-row.eligible));
+ }
+ if(allowStorage)try{
+   raw=localStorage.getItem(key);
+   if(raw!==null){
+     const d=JSON.parse(raw);
+     if(!keys(d,['rule','training_eligible','records'])||d.rule!==Paper.selectionRule||
+        d.training_eligible!==false||!Array.isArray(d.records)||d.records.length>limit)throw Error();
+     const index=new Map(state.log.map(row=>[row.T,row]));
+     let last=0;
+     for(const item of d.records){
+       if(!valid(index.get(item.T),item)||item.T<=last)throw Error();
+       records.set(item.T,item);
+       last=item.T;
+     }
+   }
+ }catch{
+   blocked=true;
+   records.clear();
+   warning='Сводка исключений не прошла проверку. Исходная запись сохранена без изменений.';
+ }
+ function save(saved){
+   if(!dirty||!saved||blocked)return;
+   try{
+     if(localStorage.getItem(key)!==raw){
+       blocked=true;
+       warning='Сводка исключений изменена в другой вкладке.';
+       return;
+     }
+     const next=dump();
+     localStorage.setItem(key,next);
+     raw=next;
+     dirty=false;
+   }catch{ /* Keep the unsaved window available for download and retry. */ }
+ }
+ function describe(row){
+   const item=records.get(row.T),n=row.checked-row.eligible;
+   const title=kyivStamp(row.T)+' · '+(row.symbol?'план '+row.symbol:'пропуск')+
+     ' · исключено '+n+' из '+row.checked;
+   if(!n)return title;
+   if(!item)return title+' · причины не записаны';
+   return title+' · '+Object.entries(labels).filter(([k])=>item.counts[k])
+     .map(([k,name])=>name+' — '+item.counts[k]).join(', ');
+ }
+ return {dump,save,add(row,evidence,saved){
+   if(!evidence)return;
+   const {T,now,checked,eligible}=row;
+   const item={T,now,checked,eligible,symbol:row.symbol??null,counts:evidence.counts};
+   if(!valid(row,item)){
+     warning='Не удалось сопоставить причины с решением.';
+     return;
+   }
+   records.set(T,item);
+   if(records.size>limit)records.delete(records.keys().next().value);
+   dirty=true;
+   save(saved);
+ },render(log){
+   const recent=[];
+   for(let i=log.length-1;i>=0&&recent.length<5;i--){
+     if(log[i].status!=='stale')recent.push(describe(log[i]));
+   }
+   set('exclusionRecent',recent.join('\n')||'Нет решений с проверкой пар.');
+   set('exclusionWarning',[warning,dirty?'Новые причины только в этой вкладке. Скачай сводку до перезагрузки.':''].filter(Boolean).join(' '));
+   $('exclusionFile').disabled=!records.size;
+ }};
+}
+
 const paperUI=(()=>{
  const key='enot-paper-v1', num=x=>Number.isFinite(x)&&x>0;
  let state=Paper.fresh(),raw=null,warn='',unreadable=false;
@@ -874,9 +965,10 @@ const paperUI=(()=>{
  }
  $('paperRetry').onclick=()=>{
    if(!retry)return;
-   saveLedger();
+   exclusions.save(saveLedger());
    render();
  };
+ const exclusions=paperExclusions(state,!unreadable);
  const choices=paperChoices(state,!unreadable);
  const alternatives=paperAlternatives(state,choices,!unreadable);
  const quotes=paperQuotes(state,!unreadable);
@@ -950,6 +1042,7 @@ const paperUI=(()=>{
          '<td>'+value(cells[key][t])+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
  }
  function render(){
+   exclusions.render(state.log);
    const groups=paperCohorts(state.log);
    const repeats=paperRepeats(state.log);
    set('paperRepeats',repeats.summary);
@@ -1029,6 +1122,7 @@ const paperUI=(()=>{
    const link=document.createElement('a');link.href=url;link.download=prefix+Date.now()+suffix;link.click();
    setTimeout(()=>URL.revokeObjectURL(url),5000);
  }
+ $('exclusionFile').onclick=()=>download(exclusions.dump(),'enot-exclusions-','.json','application/json');
  $('quoteFile').onclick=()=>download(quotes.dump(),'enot-quotes-','.json','application/json');
  $('altOriginal').onclick=()=>{
    const original=alternatives.original();
@@ -1059,8 +1153,8 @@ const paperUI=(()=>{
      render();
    }
  },record(snap){
-   let choice,rows;
-   const next=Paper.step(state,snap,false,item=>{choice=item},data=>{rows=data});
+   let choice,rows,evidence;
+   const next=Paper.step(state,snap,false,item=>{choice=item},data=>{rows=data},x=>{evidence=x});
    if(next===state)return false;
    // Only a new decision owns this scan. Never replace plan evidence at entry or exit.
    const decision=next.log.at(-1);
@@ -1078,6 +1172,7 @@ const paperUI=(()=>{
    }
    alternatives.observe(snap,rows,choice,saved);
    quotes.observe(previous,decision,snap,saved);
+   exclusions.add(decision,evidence,saved);
    render();
    return true;
  }};
