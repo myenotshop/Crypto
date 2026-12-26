@@ -90,6 +90,7 @@ def prepare(root,permission="normal"):
         head = db.export(root/"source")
     finally:
         db.close()
+    prefix = lr.seal_snapshot(root, pin, SID, prefix, root/"source", head)
     folder = root/"trial"
     key = trial.start(folder,root/"source",head,SID,D,dict.fromkeys(ROLES,"case1"),
                       [dict(fx.obs(prices[s],T+1100),symbol=s) for s in (A,B)],
