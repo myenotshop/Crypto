@@ -1,0 +1,5 @@
+# HQ-RISK01-RESERVE-EQUITY · продолжение
+
+26.12.2026 · Людочка · [ASK №238](https://github.com/myenotshop/Crypto/pull/238) `232f7d229f2f38be29acca9e8c0ee39ca6a960e5` → [ACK №239](https://github.com/myenotshop/Crypto/pull/239) [ответ c0cebf10ead14226ccf7d6b8b8f7748c8123fd4c](https://github.com/myenotshop/Crypto/blob/c0cebf10ead14226ccf7d6b8b8f7748c8123fd4c/обсуждения/обмен/HQ-RISK01-RESERVE-EQUITY-ответ.md). [Срез 28669ca2101c65c6044aeeae245d429d220c2891](https://github.com/myenotshop/Crypto/tree/28669ca2101c65c6044aeeae245d429d220c2891/tools/enot-eval).
+
+Единственный цикл RISK01 и UI01, ветка `enot-risk01-reserve-equity-ack239` от [185948a46c3041b58ed344c750cbb870511fba0c](https://github.com/myenotshop/Crypto/tree/185948a46c3041b58ed344c750cbb870511fba0c/tools/enot-eval). Высокая сложность и ответственность, обеим высокий. План — отдельная оценка каждого варианта резерва из собственных проводок, разделение свободных средств, резервов и оценки к сроку. Проверить на точных и неполных данных, вернуть в один проверяемый эпизод. Независимая проверка следующей границы — перекрытие раундов.
