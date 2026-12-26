@@ -339,6 +339,56 @@ def release_next(plan, expected, evidence, scans, receipt, outcomes, loader):
     return radar.release_next(schedule,key,scans,receipt[1],outcomes,loader)
 
 
+def _by_net(witnesses):
+    """Index compatible paths without taking a product of role marginals.
+
+    Counts refer to witnesses, not frequencies. A missing drawdown stays
+    unknown, even if another path with the same net has an exact value.
+    """
+    groups = {}
+    seen = set()
+    for row in witnesses:
+        ids = tuple(row["indices"])
+        accounts = row["accounts"]
+        require(len(ids) == len(accounts) == 3 and ids not in seen,
+                "Invalid joint path indices")
+        seen.add(ids)
+        net = tuple(a["net"] for a in accounts)
+        require(all(type(n) is int for n in net), "Expected settled accounts")
+        values = []
+        for a in accounts:
+            curve = a["valuation"]
+            values.append(curve["drawdown"]["exact"] if curve["status"] == "complete" else None)
+        groups.setdefault(net, {}).setdefault(tuple(values), []).append(ids)
+
+    summary = []
+    for net, variants in sorted(groups.items()):
+        # Partial triples can still prove variation in a known component.
+        changed = any(len({dd[i] for dd in variants if dd[i] is not None}) > 1
+                      for i in range(3))
+        missing = any(None in triple for triple in variants)
+        rows = [dict(drawdown=triple, indices=sorted(ids))
+                for triple, ids in variants.items()]
+        summary.append(dict(net=net, complete=not missing,
+                            varies_by_order=None if missing and not changed else changed,
+                            variants=sorted(rows, key=lambda r: r["indices"][0])))
+    return summary
+
+
+def _summarize_drawdowns(report):
+    """Keep settlement scenarios and the atomic reservation model separate."""
+    if report["status"] not in ("complete", "partial_ideas"):
+        return
+    summary = dict(basis="retrospective_grid", varies_at_equal_net={})
+    for mode in ("shared", "separate"):
+        groups = _by_net(report[mode])
+        summary[mode] = groups
+        flags = {group["varies_by_order"] for group in groups}
+        summary["varies_at_equal_net"][mode] = (
+            True if True in flags else False if flags == {False} else None)
+    report["drawdown_by_net"] = summary
+
+
 def compare(plan, expected, evidence, scans, receipt, outcomes):
     schedule,key,digest,rows,requests,sales = _bind(plan,expected,evidence,scans)
     _validate(plan,receipt,digest,requests,sales)
@@ -372,6 +422,8 @@ def compare(plan, expected, evidence, scans, receipt, outcomes):
                                                 earliest_credit_ms=earliest))
     if plan.grid is not None:
         equity.annotate(plan.grid, sessions, scenarios)
+        for scenario in (scenarios if len(scenarios) > 1 else [report]):
+            _summarize_drawdowns(scenario)
         report["equity_grid"] = dict(**asdict(plan.grid), age_ms=equity.tape.AGE,
                                      initial=linked.INITIAL, unit="synthetic_minor")
     if len(scenarios) > 1:
