@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src 'self' file:; img-src 'self' file:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Енот · Проверка записи</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:1460px;background:#101923;color:#edf3fb;font:16px/1.45 system-ui;padding:2vw}
+h1,h2,p{margin:.35em 0}h1{font-size:1.6rem}h2{font-size:1.12rem;color:#88e4cf}
+main,.pair,nav{display:grid;grid-template-columns:3fr 2fr;gap:16px}.pair,nav{grid-template-columns:1fr 1fr}
+section,aside,nav>div{background:#192734;border:1px solid #324658;border-radius:12px;padding:14px;min-width:0}
+main,nav{margin-top:14px}button,input,select{font:inherit;padding:.45em .65em;margin:3px 0;border-radius:7px;color:inherit;background:#25394a;border:1px solid #466073;max-width:100%}
+button{cursor:pointer}button:hover,button:focus-visible{border-color:#8bead1}button.primary{background:#92e4cd;color:#102431;font-weight:650}
+input[type=number]{width:9em}video,img,audio{width:100%}video{max-height:43vh;background:#081018}
+small,summary{color:#b5cbdc}summary{cursor:pointer}#note,#position,#problem{color:#ffce8a}#cues{height:47vh;overflow:auto}
+#cues button{display:block;text-align:left;width:100%;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext}
+#cues button.active{background:#184f4b;border-color:#82d7c2}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;max-height:14rem;overflow:auto}
+a{color:#95e4d8}figure{margin:0}img{display:block}figcaption{color:#b5cbdc}[hidden]{display:none!important}
+@media(max-width:820px){main,nav{grid-template-columns:1fr}}
+</style>
+<h1>Енот · Проверка записи</h1>
+<small>Откройте только готовую копию из ready. Подготовка материалов не подтверждает просмотр или усвоение.</small>
+<nav>
+<div><h2>Экран · не проверен</h2><div id="screen"></div></div>
+<div><h2>Звук · <span id="state"></span></h2><div id="sound"></div></div>
+</nav>
+<main>
+<section>
+<video controls preload="metadata" id="movie"></video>
+<p id="problem" role="alert"></p>
+<label>Время PTS, с <input id="time" type="number" step="any" required></label>
+<button id="jump">Перейти</button> <button class="primary" id="clip">▶ ±2 секунды</button>
+<p id="position" aria-live="polite"></p>
+<small>Плеер ищет приблизительно от начала контейнера. При сдвиге, повороте и разрывах сверяйте PTS и PNG. Пауза в конце фрагмента зависит от браузера.</small>
+<p><button id="prev">← Кадр</button> <button id="next">Кадр →</button>
+<button id="change">Следующее изменение</button></p>
+<p id="note"></p>
+<div class="pair">
+<figure><figcaption id="left"></figcaption><a id="link1"><img id="before" alt="До" hidden></a></figure>
+<figure><figcaption id="right"></figcaption><a id="link2"><img id="after" alt="После" hidden></a></figure>
+</div>
+</section>
+<aside>
+<h2>Исходные реплики</h2>
+<div id="origin"></div>
+<input id="filter" type="search" placeholder="Поиск по словам" aria-label="Поиск по словам">
+<div id="cues"></div>
+<p id="selected"></p>
+<div id="wav" hidden><h2>Звук отдельно</h2><audio id="audio" controls preload="metadata"></audio><small id="audioNote"></small></div>
+<details><summary>Интервалы без покрытия метками и предупреждения</summary><pre id="gaps"></pre></details>
+</aside>
+</main>
+<p><a href="screen/frames.jsonl">Все кадры</a> · <a href="screen/events.jsonl">Серии изменений</a> · <a href="speech/result.json">Звук и текст</a></p>
+<script id="data" type="application/json">@@DATA@@</script>
+<script>
+"use strict";
+const el=id=>document.getElementById(id), put=(k,v)=>el(k).textContent=v;
+const d=JSON.parse(el("data").textContent), f=d.frames, s=d.speech, m=s.media;
+const v=el("movie"), a=el("audio"), cues=s.captions?.rows||[], zero=m.start_s;
+const words={gap:"разрыв",overlap:"наложение",unknown:"неизвестна",continuous:"стык",
+ whole_second_start_only:"только начало, до секунды",manual_offset_unverified:"ручная поправка",
+ check_sparse_text:"редкий текст",repeated_text:"повтор",same_start:"одинаковое начало",
+ outside_video:"за границами видео",no_audio:"нет звука",outside_audio:"за границами звука",
+ video_discontinuity:"разрыв изображения",audio_discontinuity:"разрыв звука"};
+const labels={no_audio:"нет дорожки",model_missing:"нет модели",external_captions:"внешний текст",
+ local_unverified:"локальное распознавание",invalid_engine_output:"ошибка распознавания",
+ engine_or_model_missing:"нет программы или модели",engine_missing:"нет программы",
+ engine_output_missing:"нет результата",no_speech_reported:"пустой ответ"};
+put("state",s.sound?"не проверен":"нет дорожки");
+put("sound",(labels[s.asr]||s.asr)+" · реплик "+cues.length+". Проверить речь и паузы отдельно.");
+put("screen",f.length+" кадров · без пары "+d.missing+" · порог "+d.threshold+". Изменение пикселей может быть шумом.");
+put("gaps",JSON.stringify({интервалы:s.review_by_track,риски:m.flags,изменения_по_ячейкам:d.counts},null,2));
+put("origin",s.captions?"Ноль меток PTS "+s.captions.origin_pts_s+" с · поправка "+s.captions.offset_ms+" мс":"Привязанных реплик нет");
+let current=0, target=f[0][0], stop=null;
+v.onerror=()=>put("problem","Плеер не открыл оригинал. Проверьте формат и файл в папке.");
+v.src=m.container_family.includes("webm")?"lesson.webm":"lesson.mp4";
+if(s.sound){el("wav").hidden=false;a.src="speech/sound.wav";a.onerror=()=>put("audioNote","Ошибка WAV")}
+function seek(player,t){
+ player.pause();
+ if(!Number.isFinite(t)||t<0||!player.readyState||t>=player.duration)return false;
+ player.currentTime=t;return true;
+}
+function sync(){
+ stop=null;
+ const ok=seek(v,zero===null?NaN:target-zero);
+ if(!v.error)put("problem",ok?"":"Позиция плеера недоступна. Проверьте начало и длину записи.");
+ if(s.sound)put("audioNote",seek(a,target-s.sound.origin_pts_s)?"WAV от PTS "+s.sound.origin_pts_s+" с":"Вне доступного WAV или звук ещё загружается");
+ return ok;
+}
+v.onloadedmetadata=sync;v.onplay=()=>a.pause();a.onplay=()=>{v.pause();stop=null};a.onloadedmetadata=()=>seek(a,target-s.sound.origin_pts_s);
+v.ontimeupdate=()=>{if(stop!==null&&v.currentTime>=stop){v.pause();stop=null}};
+v.onended=()=>{stop=null};
+function show(t){
+ if(!Number.isFinite(t))return;
+ target=t; el("time").value=t; sync();
+ let lo=0,hi=f.length;
+ while(lo<hi){let mid=(lo+hi)>>1;if(f[mid][0]<=t)lo=mid+1;else hi=mid}
+ current=lo-1;
+ const row=f[current], visible=row&&(row[5]===null?t===row[0]:t<row[5]);
+ put("position","PTS "+t+" с · "+(row?"кадр №"+current+" от "+row[0]+" с ("+row[1]+" × "+d.base+")":"до изображения"));
+ const pair=visible&&row[2]==="candidate";
+ const status={first:"Первый кадр",identical:"Без отличий",below_threshold:"Ниже порога",incomplete_pair:"Пара не сохранена",candidate:"Изменение"};
+ put("note",!visible?"Покрытие в этот момент не подтверждено":status[row[2]]+" · ячейки "+(row[3].join(", ")||"—")+" · граница "+(words[row[4]]||"—"));
+ ["before","after"].forEach((id,j)=>{
+  const img=el(id),link=el("link"+(j+1)),n=current-1+j;
+  img.hidden=!pair;link.removeAttribute("href");img.removeAttribute("src");
+  put(j?"right":"left",pair?(j?"После":"До")+" · №"+n+" · "+f[n][0]+" с":"");
+  if(pair){img.onerror=()=>put("note","Ошибка открытия PNG");img.src=link.href="screen/frame-"+String(n).padStart(9,"0")+".png"}
+ });
+ let active=[];
+ for(const b of el("cues").children){
+  const r=cues[+b.dataset.n],on=r.start_pts_s<=t&&(r.end_pts_s===null?r.start_pts_s===t:r.end_pts_s>t);
+  b.classList.toggle("active",on);if(on)active.push("№"+r.number+" "+r.flags.map(k=>words[k]||k).join(", "));
+ }
+ const focus=el("cues").querySelector(".active:not([hidden])");
+ if(focus)el("cues").scrollTop=focus.offsetTop-el("cues").offsetTop;
+ put("selected",active.length?"В этой точке "+active.join(" · "):"В этой точке нет метки. Возможна речь.");
+}
+cues.forEach((r,i)=>{
+ const b=document.createElement("button");b.dataset.n=i;
+ b.textContent="№"+r.number+" · "+r.start_pts_s+"–"+(r.end_pts_s??"?")+" с\n"+r.text;
+ b.onclick=()=>show(r.start_pts_s);el("cues").append(b);
+});
+el("filter").oninput=e=>{for(const b of el("cues").children)b.hidden=!b.textContent.toLowerCase().includes(e.target.value.toLowerCase())};
+el("jump").onclick=()=>{if(el("time").reportValidity())show(el("time").valueAsNumber)};
+el("prev").onclick=()=>show(f[Math.max(0,current-1)][0]);
+el("next").onclick=()=>show(f[Math.min(f.length-1,current+1)][0]);
+el("change").onclick=()=>{for(let i=current+1;i<f.length;i++)if(f[i][3].length){show(f[i][0]);return}put("note","Дальше изменений по порогу нет")};
+el("clip").onclick=async()=>{
+ if(!el("time").reportValidity())return;
+ show(el("time").valueAsNumber);
+ if(zero===null||!v.readyState||target<zero||target-zero>=v.duration)return;
+ v.currentTime=Math.max(0,target-zero-2);stop=Math.min(v.duration,target-zero+2);
+ try{await v.play()}catch{put("problem","Фрагмент недоступен в этом браузере")}
+};
+show(target);
+</script></html>
