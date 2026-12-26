@@ -1,5 +1,6 @@
 """Local sound and captions. Run from this folder or as a script with Python 3.9+."""
 import argparse
+from fractions import Fraction
 import hashlib
 import json
 from pathlib import Path
@@ -86,8 +87,10 @@ def align(raw, suffix, origin, video, audio, offset_ms=0):
     seen = set()
     previous_end = None
     for row in rows:
-        start = origin + (row["start_ms"] + offset_ms) / 1000
-        end = None if row["end_ms"] is None else origin + (row["end_ms"] + offset_ms) / 1000
+        # Add in decimal/rational time before converting once for the JSON clock.
+        base = Fraction(str(origin))
+        start = float(base + Fraction(row["start_ms"] + offset_ms, 1000))
+        end = None if row["end_ms"] is None else float(base + Fraction(row["end_ms"] + offset_ms, 1000))
         row.update(start_pts_s=start, end_pts_s=end, video_s=start-first)
         flags = []
         if offset_ms:

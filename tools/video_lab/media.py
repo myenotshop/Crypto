@@ -1,5 +1,6 @@
 """Read-only local MP4/WebM intake. Python 3.9+, installed FFmpeg and ffprobe."""
 import argparse
+from collections import Counter
 import hashlib
 import json
 from fractions import Fraction
@@ -93,6 +94,7 @@ class Track:
         self.max_skew = Fraction(0)
         self.flags = set()
         self.intervals = []
+        self.video_ticks = Counter()
         self.padding = Fraction(0)
 
     def add(self, frame):
@@ -108,6 +110,8 @@ class Track:
             length = Fraction(int(frame["nb_samples"]), int(self.info["sample_rate"]))
         else:
             length = duration * self.tick if duration else None
+        if not self.audio and duration and duration > 0:
+            self.video_ticks[duration] += 1
         if self.audio and length:
             if self.first is not None:
                 self.max_skew = max(self.max_skew, abs(t-self.first-self.samples_duration))
@@ -146,9 +150,20 @@ class Track:
             self.flags.add("start_mismatch")
         if None not in (self.end, start, duration) and abs(self.end-start-duration) > max(self.tick, self.padding, Fraction(1, 1000)):
             self.flags.add("duration_mismatch")
+        # A muxer may extend one sample over lost frames. A hold is not proof of a gap.
+        threshold = None
+        if self.video_ticks:
+            middle = (sum(self.video_ticks.values()) + 1) // 2
+            for ticks, count in sorted(self.video_ticks.items()):
+                middle -= count
+                if middle <= 0:
+                    threshold = min(Fraction(1), ticks * self.tick * 3)
+                    break
+            if max(self.video_ticks) * self.tick > threshold:
+                self.flags.add("possible_video_hold")
         rotation = next((item["rotation"] for item in i.get("side_data_list", [])
                          if "rotation" in item), 0)
-        return dict(index=i["index"], rotation=rotation, max_sample_skew_s=sec(self.max_skew), kind=i["codec_type"], codec=i.get("codec_name"),
+        return dict(hold_threshold_s=sec(threshold), index=i["index"], rotation=rotation, max_sample_skew_s=sec(self.max_skew), kind=i["codec_type"], codec=i.get("codec_name"),
                     time_base=i["time_base"], declared_start_s=sec(start),
                     declared_duration_s=sec(duration), frames=self.count,
                     first_pts_s=sec(self.first), last_pts_s=sec(self.last),
@@ -246,7 +261,7 @@ def inspect_media(name, *, timeout=7200, expected_sha256=None):
                 reference_match=True if expected_sha256 is not None else None,
                 timestamps="discontinuous" if any(t.intervals for t in tracks.values())
                 else "unknown" if flags.intersection({"missing_pts", "unknown_frame_duration",
-                                                       "non_increasing_pts"}) else "no_gap_detected",
+                                                       "non_increasing_pts", "possible_video_hold"}) else "no_gap_detected",
                 container_family=fmt["format_name"], start_s=sec(start), duration_s=sec(duration),
                 audio="present" if audio else "absent", audio_minus_video_s=sec(offset),
                 audio_end_minus_video_s=sec(tail), streams=reports, flags=sorted(flags), screen_checked=False, audio_checked=False)

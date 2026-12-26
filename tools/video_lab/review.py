@@ -28,7 +28,7 @@ def page(folder, speech, screen):
             if r["index"] != len(frames):
                 raise IntakeError("frame_order")
             frames.append([r["from_s"], r["pts"], r["status"], r["hits"],
-                           r.get("boundary"), r["to_s"]])
+                           r.get("boundary"), r["to_s"], r.get("peak_rgb")])
     if len(frames) != screen["frames"]:
         raise IntakeError("frame_count")
     data = dict(reviewId=uuid.uuid4().hex, frames=frames, speech=speech, base=screen["time_base"],
