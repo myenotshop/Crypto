@@ -24,14 +24,13 @@ def _compare(sessions, selected, initial, fee, before=None):
         batches.append(capital.Batch(dict(snap, candidates=candidates), d,
                                      limits["price"], limits["oi"], fee))
         future = result["future"]
-        t = future["through_ms"]
-        if before is not None and t >= before:
-            continue
         for candidate in candidates:
             symbol = candidate["symbol"]
             value = future["prices"][symbol]
-            if value is not None:
-                exits.append(capital.Exit((snap["id"], symbol), t, value, fee))
+            # Horizon end alone never releases funds, even in a partial prefix.
+            available = future["received_ms"][symbol]
+            if value is not None and (before is None or available < before):
+                exits.append(capital.Exit((snap["id"], symbol), available, value, fee))
     return capital.compare(initial, batches, exits) if batches else None
 
 
