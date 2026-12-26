@@ -1,7 +1,7 @@
 """Енот v0.1 «Разведчик». One local writer, one fixed synthetic example.
 
-Keep the separate receipts directory trusted. It detects accidental changes
-to the sessions, not replacement of the entire local profile.
+Keep receipts and disclosures separate from sessions. A disclosure claim
+survives loss of both outcome copies. Whole-profile rollback is out of scope.
 """
 from datetime import datetime
 from pathlib import Path
@@ -41,16 +41,17 @@ class Episodes:
         self.home = Path(home)
         self.receipts = self.home / "receipts"
         self.sessions = self.home / "sessions"
+        self.disclosures = self.home / "disclosures"
 
     def paths(self, name):
         require(EPISODE.fullmatch(name), "Bad episode")
         return self.sessions / name, self.receipts / name
 
     def names(self):
-        # Only the two index levels may contain unrelated names. Keep
+        # Only index directories may contain unrelated names. Keep
         # one-sided or damaged episodes visible so read can reject them.
         names = set()
-        for parent in (self.home, self.receipts, self.sessions):
+        for parent in (self.home, self.receipts, self.sessions, self.disclosures):
             try:
                 parent.lstat()
             except FileNotFoundError:
@@ -79,8 +80,19 @@ class Episodes:
         generated.rename(stage / "screen")
         generated.parent.rmdir()
         case.export(journal, pin, result, check=stage / "screen")
-        receipt = as_bytes([pin, result, inventory(stage)])
+        receipt = as_bytes([pin, result, inventory(stage), anchors.name])
         persist(anchors / stage.name, receipt)
+
+    def _claim(self, name):
+        """A separate, exclusive directory records the attempt before reveal."""
+        claim = self.disclosures / name
+        for path in (self.disclosures, claim):
+            try:
+                path.lstat()
+            except FileNotFoundError:
+                return None
+            _directory(path)
+        return claim
 
     def read(self, name):
         folder, anchors = self.paths(name)
@@ -89,7 +101,10 @@ class Episodes:
         stages = {p.name for p in folder.iterdir()}
         require(stages == {p.name for p in anchors.iterdir()} and
                 stages in ({"plan"}, {"plan","outcome"}), "Incomplete save")
+        claim = self._claim(name)
+        require(claim is None or "outcome" in stages, "Lost disclosure")
         original = None
+        legacy_plan = False
         for step in ("plan","outcome"):
             if step not in stages:
                 break
@@ -97,14 +112,28 @@ class Episodes:
             require(stage.is_dir() and not stage.is_symlink() and not anchor.is_symlink()
                     and not getattr(stage,"is_junction",lambda: False)(), "Linked stage")
             raw = anchor.read_bytes()
-            pin, result, expected = json.loads(raw)
-            require(raw == as_bytes([pin, result, expected]) and inventory(stage) == expected,
+            fields = json.loads(raw)
+            require(type(fields) is list and len(fields) in (3, 4), "Bad receipt")
+            pin, result, expected = fields[:3]
+            legacy = len(fields) == 3
+            require(legacy or fields[3] == name, "Wrong episode")
+            require(raw == as_bytes(fields) and inventory(stage) == expected,
                     "Changed episode")
             if step == "plan":
                 require(result is None, "Premature disclosure")
                 original = pin
+                legacy_plan = legacy
             else:
                 require(pin == original and result, "Mismatched outcome")
+                if legacy:
+                    require(legacy_plan and claim is None, "Mixed receipt versions")
+                else:
+                    require(claim is not None and
+                            {p.name for p in claim.iterdir()} == {"complete"},
+                            "Unfinished disclosure")
+                    seal = claim / "complete"
+                    require(not seal.is_symlink() and seal.is_file() and
+                            seal.read_bytes() == raw, "Disclosure mismatch")
             case.export(stage / "journal", pin, result, check=stage / "screen")
         before, report = case.view(stage / "journal", original, result)
         return original, result, before, report
@@ -113,14 +142,18 @@ class Episodes:
         folder, anchors = self.paths(name)
         pin, result, _, _ = self.read(name)
         require(result is None, "Already revealed")
+        self.disclosures.mkdir(exist_ok=True)
+        _directory(self.disclosures)
+        claim = self.disclosures / name
+        # Reserve before accessing the future. Never remove on failure.
+        claim.mkdir()
         stage = folder / "outcome"
-        # Exclusive claim. An interrupted save is visible, never silently
-        # rolled back to an old plan or another previously successful case.
         stage.mkdir()
         journal = stage / "journal"
         shutil.copytree(folder / "plan" / "journal", journal)
         result = case.reveal(journal, pin, "demo")
         self._commit(stage, anchors, pin, result)
+        persist(claim / "complete", (anchors / "outcome").read_bytes())
 
 
 def content(before, report):
@@ -156,34 +189,85 @@ def content(before, report):
 NAVY, TEAL, PAPER, MUTED = "#142c45", "#087563", "#eff4f7", "#445e72"
 
 
+def chart_geometry(width, line_height, text_width, count):
+    """Place points above a separate band tall enough for all price glyphs."""
+    inset = (text_width + 1) // 2 + 5
+    xs = [inset + i * (width - 2 * inset) / (count - 1) for i in range(count)]
+    return xs, 37 + line_height // 2, 44 + line_height
+
+
+def bind_navigation(root, canvas, picker):
+    """Keep native combobox selection, including its own popup bindings."""
+    def move(event, method, *args):
+        if event.widget is picker:
+            return None
+        method(*args)
+        return "break"
+
+    for key, direction, step in (("Prior",-1,"pages"), ("Next",1,"pages"),
+                                 ("Up",-1,"units"), ("Down",1,"units")):
+        root.bind(f"<{key}>", lambda event, n=direction, unit=step:
+                  move(event, canvas.yview_scroll, n, unit))
+    for key, fraction in (("Home",0), ("End",1)):
+        root.bind(f"<{key}>", lambda event, pos=fraction:
+                  move(event, canvas.yview_moveto, pos))
+    root.bind("<MouseWheel>", lambda e:
+              move(e, canvas.yview_scroll, -1 if e.delta > 0 else 1, "units"))
+    if root.tk.call("tk", "windowingsystem") == "x11":
+        for number, n in ((4,-1),(5,1)):
+            root.bind(f"<Button-{number}>", lambda event, units=n:
+                      move(event, canvas.yview_scroll, units, "units"))
+
+
 class Window:
     def __init__(self, root, store):
         import tkinter as tk
         from tkinter import ttk
         self.tk, self.store, self.active = tk, store, None
+        self.body = None
         root.title("Енот v0.1 «Разведчик»  /  Учебный эпизод M1")
         root.geometry("1080x780")
         root.minsize(760, 490)
         root.configure(bg=PAPER)
-        bar = tk.Frame(root, bg=NAVY, padx=20, pady=14)
+        bar = tk.Frame(root, bg=NAVY, padx=14, pady=7)
         bar.pack(fill="x")
-        self.label(bar,"Енот   /   Разведчик     ·     M1",18,"white",True).pack(side="left")
-        self.label(bar,"ИМИТАЦИЯ    /    БЕЗ ТОРГОВЛИ",11,"#88edce",True).pack(side="right")
-        menu = tk.Frame(root, bg=PAPER, padx=18, pady=12)
+        self.label(bar,"ИМИТАЦИЯ  /  БЕЗ ТОРГОВЛИ",11,"#88edce",True).pack(side="right")
+        self.label(bar,"Енот · M1",14,"white",True).pack(side="left")
+        menu = tk.Frame(root, bg=PAPER, padx=14, pady=5)
         menu.pack(fill="x")
-        def button(title, action, color):
-            widget = tk.Button(menu, text=title, command=action, bg=color, fg="white",
+        actions = tk.Frame(menu, bg=PAPER)
+        actions.pack(fill="x", pady=(0,4))
+
+        def button(parent, title, action, color):
+            widget = tk.Button(parent, text=title, command=action, bg=color, fg="white",
                                activebackground="#275670", activeforeground="white",
-                               font=("Segoe UI",10,"bold"), relief="flat", padx=13, pady=7)
-            widget.pack(side="left", padx=(0,8))
+                               font=("Segoe UI",10,"bold"), relief="flat", padx=10, pady=4,
+                               highlightthickness=3, highlightbackground=PAPER,
+                               highlightcolor="#d87709", takefocus=True)
+            def activate(_):
+                widget.invoke()
+                return "break"
+            widget.bind("<Return>", activate)
+            widget.bind("<KP_Enter>", activate)
             return widget
-        self.new_button = button("Новый пример", self.new, NAVY)
-        self.show_button = button("Раскрыть", self.reveal, TEAL)
+
+        self.new_button = button(actions, "Новый пример", self.new, NAVY)
+        self.new_button.pack(side="left", padx=(0,8))
+        self.show_button = button(actions, "Раскрыть", self.reveal, TEAL)
+        self.show_button.pack(side="left")
         self.show_button.configure(state="disabled")
-        self.picker = ttk.Combobox(menu, state="readonly", width=29, postcommand=self.refresh)
-        self.picker.pack(side="left", padx=8)
+        self.label(actions, "PgUp / PgDn", 10, MUTED).pack(side="right")
+        # Keep the full open button. Only the selector expands or shrinks.
+        ring = tk.Frame(menu, bg=PAPER, padx=3, pady=3)
+        self.picker = ttk.Combobox(ring, state="readonly", width=1,
+                                   takefocus=True, postcommand=self.refresh)
+        self.picker.pack(fill="x")
+        self.picker.bind("<FocusIn>", lambda _: ring.configure(bg="#d87709"), add="+")
+        self.picker.bind("<FocusOut>", lambda _: ring.configure(bg=PAPER), add="+")
         self.picker.bind("<<ComboboxSelected>>", lambda _: self.clear())
-        self.open_button = button("Открыть прежний", self.open, NAVY)
+        self.open_button = button(menu, "Открыть прежний", self.open, NAVY)
+        self.open_button.pack(side="right", padx=(8,0))
+        ring.pack(side="left", fill="x", expand=True)
         self.canvas = tk.Canvas(root, bg=PAPER, highlightthickness=0)
         scroll = ttk.Scrollbar(root, command=self.canvas.yview)
         scroll.pack(side="right", fill="y")
@@ -193,12 +277,13 @@ class Window:
         item = self.canvas.create_window(0, 0, anchor="nw", window=self.body)
         self.canvas.bind("<Configure>",lambda evt: self.canvas.itemconfigure(item,width=evt.width))
         self.body.bind("<Configure>",lambda _: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
-        root.bind("<MouseWheel>",lambda evt: self.canvas.yview_scroll(-1 if evt.delta>0 else 1,"units"))
-        self.label(self.body,"Создайте учебный пример или выберите сохранённый эпизод.",14).pack(pady=40)
+        bind_navigation(root, self.canvas, self.picker)
+        self.label(self.body,"Создайте учебный пример или выберите сохранённый эпизод.",14).pack(pady=22)
         self.refresh()
 
     def label(self, parent, value, size=11, color=NAVY, bold=False):
         return self.tk.Label(parent, text=value, bg=parent.cget("bg"), fg=color, justify="left",
+                             wraplength=650 if parent is self.body else 0,
                              anchor="w", font=("Segoe UI",size,"bold" if bold else "normal"))
 
     def clear(self):
@@ -291,19 +376,24 @@ class Window:
             return panels
         line("01    План до исхода     /     " + pin[:12],14,NAVY,True)
         line("Цены на 0, 15, 30 и 45 секундах минуты. У каждого графика своя шкала.",10)
+        from tkinter import font
+        price_font = font.Font(root=self.canvas, family="Segoe UI", size=9)
+        line_height = price_font.metrics("linespace")
         for panel,(symbol, turnover, prices, detail) in zip(grid(),cards,strict=True):
             wrapped(panel, f"{symbol}    ·    оборот {turnover}",11,NAVY,True)
-            chart = self.tk.Canvas(panel,bg="white",height=46,width=180,highlightthickness=0)
+            text_width = max(price_font.measure(str(p)) for p in prices)
+            _, _, height = chart_geometry(180, line_height, text_width, len(prices))
+            chart = self.tk.Canvas(panel,bg="white",height=height,width=180,highlightthickness=0)
             chart.pack(fill="x")
-            def plot(evt, graph=chart, values=prices):
+            def plot(evt, graph=chart, values=prices, widest=text_width):
                 graph.delete("all")
                 lo, hi = min(values), max(values)
-                coords = [(14+i*(evt.width-30)/(len(values)-1),29-24*(v-lo)/max(1,hi-lo))
-                          for i,v in enumerate(values)]
+                xs, baseline, _ = chart_geometry(evt.width, line_height, widest, len(values))
+                coords = [(x,29-24*(v-lo)/max(1,hi-lo)) for x,v in zip(xs,values)]
                 graph.create_line(*[n for point in coords for n in point],fill=TEAL,width=2)
                 for (x,y),v in zip(coords,values):
                     graph.create_oval(x-3,y-3,x+3,y+3,fill=TEAL,outline="")
-                    graph.create_text(x,40,text=str(v),fill=MUTED,font=("Segoe UI",9))
+                    graph.create_text(x,baseline,text=str(v),fill=MUTED,font=price_font)
             chart.bind("<Configure>", plot)
             for value in detail:
                 wrapped(panel,value)
