@@ -213,6 +213,7 @@ class Episodes:
         for stage, result in checked:
             case.export(stage / "journal", original, result, check=stage / "screen")
         before, report = case.view(stage / "journal", original, result)
+        before["input_notes"] = _input_notes(stage / "journal", before)
         if result is not None and report["single_case"] is not None:
             report["position_notes"] = _position_notes(stage / "journal", result, before, report)
         return original, result, before, report
@@ -376,6 +377,50 @@ def _drawdown_lines(valuation):
     return lines
 
 
+def _input_notes(journal, before):
+    """Read the pinned plan and minute only, even when the outcome is open."""
+    row = before["row"]
+    decision = row["decision_ms"]
+    payload = case.trial._plan(journal / "trial", row["plan_pin"])["input"]
+    require(payload["decision_ms"] == decision == case.D, "Wrong decision")
+    raw = (journal / "minute").read_bytes()
+    require(digest(raw) == before["snapshot"]["filter_head"], "Changed minute")
+    messages = json.loads(raw)["messages"]
+    notes = {}
+    for symbol, points in before["minutes"].items():
+        lines = notes[symbol] = []
+        if points:
+            offset, seq, price, qty = points[-1]
+            event = row["m1_end_ms"] - 60000 + offset
+            arrivals = [m["got_ms"] for m in messages if m["kind"] == "trade"
+                        and m["symbol"] == symbol and m["seq"] == seq and m["price"] == price
+                        and m["qty"] == qty and m["event_ms"] == event and m["got_ms"] <= row["at_ms"]]
+            require(arrivals, "Unmatched chart point")
+            lines.append(f"Последняя точка {price} · событие {decision-event} · "
+                         f"получено {decision-min(arrivals)} мс")
+    for candidate in payload["candidates"]:
+        symbol = candidate["symbol"]
+        lines = notes[symbol]
+        for key, label in (("price", "Цена среза"), ("oi", "OI")):
+            field = candidate["inputs"][key]
+            if field is None:
+                lines.append(f"{label} · нет пригодных данных")
+                continue
+            event, got, verified = field["times"]
+            require(event <= got <= verified <= decision, "Invalid input times")
+            lines.append(f"{label} · возраст {decision-event} из {payload['limits'][key]} мс · "
+                         f"получено {decision-got} · проверено {decision-verified} мс")
+        quote = candidate["confirmation"]
+        if candidate["confirmation_state"] != "ok" or quote is None:
+            lines.append("Нет подтверждённой котировки входа")
+            continue
+        require(quote["symbol"] == symbol and quote["event_ms"] <= quote["available_ms"]
+                <= quote["verified_ms"] <= decision, "Invalid plan quote")
+        lines.append(f"Котировка входа {quote['value']} · возраст {decision-quote['event_ms']} мс · "
+                     f"получено {decision-quote['available_ms']} · проверено {decision-quote['verified_ms']} мс")
+    return notes
+
+
 def _comparison_lines(report, cards):
     """Only compare pairs established by the verified one-decision report."""
     names = {role: card[0] for role, card in zip(case.ROLES, cards, strict=True)}
@@ -407,6 +452,7 @@ def content(before, report):
                      f'Вход {idea["trigger"]["level"]}', f'Отмена {idea["cancel"]["level"]}',
                      f'Цель {idea["target"]["level"]}',
                      "По обороту — " + ("вход" if answers["A"]["status"] == "idea" else "пропуск")]
+        lines.extend(before.get("input_notes", {}).get(symbol, []))
         cards.append((symbol, turnover, prices, lines))
     fee, start = case.linked.FEE, case.linked.INITIAL
     first, second = [data[s]["price"]["value"] + fee for s in (case.A, case.B)]
@@ -415,7 +461,10 @@ def content(before, report):
         f"На каждом счёте {start}. Енот проверяет A первой по OI. С комиссией нужно {first}, останется {start-first}. На B нужно {second}.",
         f"Альтернатива берёт лидера оборота. Третий вариант пропускает оба входа. Комиссия за сторону {fee}.",
         "Плановый выход через 60 секунд. Зачисление требует подтверждения цены и допуска. Исполнение по уровням отмены и цели не моделируется. Нет данных о стакане и проскальзывании.",
-        case._timing(before)]
+        case._timing(before),
+        "Уровень входа и затраты рассчитаны по цене среза. Котировка нужна для сверки. "
+        "В примере цены графика в последней точке, среза и котировки заданы одним числом для каждого кандидата. "
+        "OI задан вручную. Независимого подтверждения рынка нет."]
     results = case._accounts(report)[0] if report is not None and report["single_case"] else []
     if results:
         for role, card in zip(case.ROLES, results, strict=True):
@@ -663,7 +712,11 @@ class Window:
         state = "Исход уже открыт" if result else "Исход скрыт"
         line(f"{name}    ·    {state}", 11, NAVY, True)
         line("01    План до исхода     /     " + pin[:12],14,NAVY,True)
-        line("Цены на 0, 15, 30 и 45 секундах минуты. У каждого графика своя шкала.",10)
+        end_age = before["row"]["decision_ms"] - before["row"]["m1_end_ms"]
+        line(f"Цены на 0, 15, 30 и 45 секундах минуты. Конец M1 за {end_age} мс до решения. "
+             "У каждого графика своя шкала.", 10)
+        line("В карточках время указано в мс до решения. Возраст считается от события. "
+             "Для цены среза и OI второе число показывает предельный возраст.", 10)
         from tkinter import font
         price_font = font.Font(root=self.canvas, family="Segoe UI", size=9)
         line_height = price_font.metrics("linespace")
