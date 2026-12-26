@@ -362,6 +362,20 @@ def _conditional_lines(report):
     return lines
 
 
+def _entry_note(report):
+    if not report:
+        return ""
+    batch = report["entry_round"]
+    proofs = [r["proof_ms"] for r in report["attempts"]]
+    require(report["ledger_basis"]=="retrospective" and batch["status"]=="atomic_batch"
+            and batch["at_ms"]==D and proofs, "Missing reservation evidence")
+    if None in proofs:
+        return "Допуск входов не доказан. Резерв не подтверждает покупку."
+    lag = max(proofs)-D
+    when = f"через {lag} мс" if lag>0 else "в ту же миллисекунду, порядок неизвестен"
+    return f"Проводки восстановлены позже. Допуск входов подтверждён {when}. Резерв не означает покупку."
+
+
 def _results(report):
     if report is None:
         return ('<section><h2>Исход закрыт</h2>Решения сохранены. Для раскрытия запустите '
@@ -442,6 +456,7 @@ def _html(before,report,digest,disclosure):
 Уровни описывают план. Выход запланирован через 60 с, без исполнения по уровням.</p>
 <small>Комиссия списывается только при исполнении. Просадка на сетке 10 с в условных единицах.
 Деньги освобождаются при зачислении.</small></section>
+{("<p class=alert>"+escape(_entry_note(report))+"</p>") if report else ""}
 {_results(report)}
 <footer>Статическая копия. Открытие файла не проверяет журнал. Сверьте квитанции через read --check.
 <br>Срез {digest}<br>{outcome}<br>Один случай не доказывает прибыльность.</footer>
@@ -530,6 +545,7 @@ def _svg(before,report,digest,disclosure):
         label(44,515,known,18,muted)
         label(44,550,"Без общего рейтинга." if report else "Будущие цены в этот экран не входят.",17,muted)
     if report:
+        label(28,708,_entry_note(report),15,navy,True)
         label(28,686,"Просадка на сетке 10 с. Для открытой позиции указана цена входа. Один случай не доказывает прибыльность.",15,muted)
     out.append('<g transform="translate(0 60)">' if report else "<g>")
     label(28,654,"Статическая копия. Открытие файла не проверяет журнал. Сверьте квитанции через read --check.",15,navy,True)
