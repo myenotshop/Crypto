@@ -81,6 +81,9 @@ def _account(role,sessions):
                 continue
             s = card["symbol"]
             status = card["status"]
+            expected = status if status in ("pass", "idea") else "unknown"
+            require(card["action"] == rows[card["id"]]["action"] == expected,
+                    "Journal and decision disagree")
             key = (snap["id"],s)
             record = dict(key=key,card=card["id"],status=status,reason=card["reason"])
             decisions.append(record)
