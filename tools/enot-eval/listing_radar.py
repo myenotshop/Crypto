@@ -2,7 +2,7 @@
 
 Trust a complete initial roster at sequence zero with no pending changes.
 Each mark promises all changes effective through w have number <= last.
-The caller retains the registration, each pre-filter receipt, then the
+The caller retains the registration, each prefix and sealed snapshot receipt, then the
 final feed digest and freeze receipt externally. Single immutable writer.
 """
 from dataclasses import asdict, dataclass
@@ -85,7 +85,7 @@ def pin(plan):
     # Validate and pin the engine and windows with the initial names only.
     seed = audit.Schedule(plan.experiment,tuple(_window(plan,m,plan.initial)
                                                for m in plan.moments))
-    return trial.digest(as_bytes(["fixture-listing-v4",asdict(plan),radar.pin(seed),
+    return trial.digest(as_bytes(["fixture-listing-v5",asdict(plan),radar.pin(seed),
                                   trial.digest(Path(equity.__file__).read_bytes()),
                                   trial.digest(Path(closing.__file__).read_bytes()),
                                   trial.digest(Path(entry.__file__).read_bytes()),
@@ -163,6 +163,43 @@ def before(plan, expected, snapshot, messages):
     return names, trial.digest(as_bytes([expected,snapshot,at,prefix,names]))
 
 
+def _seal(expected, snapshot, prefix, path, head):
+    return trial.digest(as_bytes(["listing-snapshot-v1", expected, snapshot, prefix,
+                                  head, trial.digest(Path(path).read_bytes())]))
+
+
+def seal_snapshot(archive, expected, snapshot, prefix, path, head):
+    """Call immediately after export, before polling roles. Retain externally.
+
+    The archive is a single-writer, create-once store separate from the scans.
+    The returned receipt replaces the bare prefix in Evidence.prefixes.
+    Re-registration or replacement of the trusted archive is outside this model.
+    """
+    require(type(prefix) is str and type(head) is str and head, "Missing capture identity")
+    rows = trial.j.load(path, head)
+    require(sum(r["kind"] == "snapshot" and r["id"] == snapshot for r in rows) == 1,
+            "Wrong snapshot export")
+    receipt = dict(prefix=prefix, seal=_seal(expected, snapshot, prefix, path, head))
+    name = trial.digest(as_bytes([expected, snapshot])) + ".capture"
+    trial.persist(Path(archive)/name, as_bytes(receipt))
+    return receipt
+
+
+def _verify_scans(expected, evidence, scans, rows, *, allow_missing=False):
+    require(set(scans) <= set(evidence.prefixes), "Unscheduled scan")
+    for row in rows:
+        sid = row["snapshot"]
+        saved = evidence.prefixes[sid]
+        require(type(saved) is dict and set(saved) == {"prefix", "seal"},
+                f"Missing snapshot receipt: {sid}")
+        scan = scans.get(sid)
+        if scan is None or not Path(scan.path).exists():
+            require(allow_missing, f"Missing snapshot: {sid}")
+            continue
+        require(saved["seal"] == _seal(expected, sid, row["prefix"], scan.path, scan.head),
+                f"Snapshot changed after capture: {sid}")
+
+
 def resolve(plan, expected, evidence):
     """Report unavailable denominators explicitly, independent of scan files."""
     require(pin(plan) == expected, "Registration changed")
@@ -180,7 +217,9 @@ def resolve(plan, expected, evidence):
     rows = []
     for m in plan.moments:
         names, receipt = before(plan,expected,m.snapshot,msgs)
-        require(receipt == evidence.prefixes[m.snapshot], "Changed pre-filter feed")
+        saved = evidence.prefixes[m.snapshot]
+        require(receipt == (saved.get("prefix") if type(saved) is dict else saved),
+                "Changed pre-filter feed")
         events, marks, _ = _read(plan,msgs,m.deadline_ms)
         covers = [n for w,n in marks if w >= m.at_ms]
         row = dict(snapshot=m.snapshot, at_ms=m.at_ms, deadline_ms=m.deadline_ms,
@@ -205,16 +244,63 @@ def resolve(plan, expected, evidence):
     return rows
 
 
+def _capture_times(m, row):
+    require(row["at_ms"] == m.at_ms and row.get("roster_at_ms") == m.at_ms
+            and row.get("roster_recorded_ms") == m.at_ms, "Wrong roster capture time")
+
+
+def diagnose(plan, expected, evidence, scans):
+    """Read-only coverage. No outcomes, no execution, no inferred skips.
+
+    A partial roster cannot certify the denominator. Keep known and actual
+    membership separate even for a single missing mark. Never repair captures.
+    """
+    rows = resolve(plan, expected, evidence)
+    if not all(r["status"] == "verified" for r in rows):
+        return dict(status="unverified_listing", listings=rows, actual_pairs=None,
+                    counts=None, checks=None)
+    _verify_scans(expected, evidence, scans, rows, allow_missing=True)
+    schedule = _schedule(plan, rows)
+    observed = radar.inspect(schedule, radar.pin(schedule), scans)
+    checks = []
+    for m, row in zip(plan.moments, observed, strict=True):
+        status = row["status"]
+        if status != "missing":
+            _capture_times(m, row)
+        proof = row.get("selection")
+        for uid in row["symbols"]:
+            routing = None
+            quality = proof["classes"][uid] if proof else None
+            if proof:
+                routing = "rejected" if uid in row["rejected"] else "candidate"
+            answers = {a["actor"]:a["status"] for a in row.get("answers", [])
+                       if a["symbol"] == uid}
+            checks.append(dict(snapshot=m.snapshot, uid=uid, status=status,
+                               recorded=routing, quality=quality,
+                               confirmed=routing if quality == "confirmed" else None,
+                               answers=answers or None))
+    counts = radar._counts(observed)
+    complete = all(r["status"] in ("empty", "no_signal", "decided") for r in observed)
+    require(len(checks) == counts["pairs"]["planned"], "Broken listing denominator")
+    return dict(status="covered" if complete else "partial", listings=rows,
+                actual_pairs=len(checks), counts=counts, checks=checks)
+
+
+def _schedule(plan, rows):
+    return audit.Schedule(plan.experiment, tuple(
+        _window(plan,m,r["known"]) for m,r in zip(plan.moments,rows,strict=True)))
+
+
 def _bind(plan, expected, evidence, scans):
     rows = resolve(plan,expected,evidence)
     require(all(r["status"] == "verified" for r in rows), "Unverified listing coverage")
-    schedule = audit.Schedule(plan.experiment,tuple(
-        _window(plan,m,r["known"]) for m,r in zip(plan.moments,rows,strict=True)))
+    _verify_scans(expected, evidence, scans, rows)
+    schedule = _schedule(plan, rows)
     key = radar.pin(schedule)
     observed = radar.inspect(schedule,key,scans)
     for m, r in zip(plan.moments,observed,strict=True):
-        require(r["at_ms"] == m.at_ms and r.get("roster_at_ms") == m.at_ms
-                and r.get("roster_recorded_ms") == m.at_ms, "Wrong roster capture time")
+        require(r["status"] != "missing", f"Missing snapshot: {m.snapshot}")
+        _capture_times(m, r)
     requests, sales = [], []
     if plan.check_entries:
         raw = Path(evidence.path).read_bytes()
