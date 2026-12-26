@@ -55,6 +55,11 @@ def build(name, folder, *, budget=512*1024**2, threshold=1, before_publish=None,
     shutil.copyfile(source, movie)
     if fingerprint(movie) != digest:
         raise IntakeError("copy_changed")
+    sub = options.get("captions")
+    tsv = local(sub, (".tsv", ".srt")) if sub else None
+    if tsv and tsv.suffix.lower() != ".tsv":
+        tsv = None
+    initial = fingerprint(tsv) if tsv else None
     sound_dir, speech = prepare(movie, a, **options)
     sound_dir.rename(a / "speech")
     image_dir, screen = analyse(movie, a, budget=budget, threshold=threshold)
@@ -72,9 +77,17 @@ def build(name, folder, *, budget=512*1024**2, threshold=1, before_publish=None,
     receipt = dict(source_sha256=digest, files=files, elapsed_s=round(time.monotonic()-started, 3),
                    bytes_both=2*sum(p.stat().st_size for p in a.rglob("*") if p.is_file()),
                    screen_checked=False, audio_checked=False, skill_assessed=False)
+    if tsv:
+        receipt["tsv"] = dict(sha256=initial, clock=options.get("clock"),
+                              offset_ms=options.get("offset_ms", 0),
+                              reference_sha256=(options.get("tsv_sha256") or "").lower() or None,
+                              expected_count=options.get("tsv_count"))
     (stage / "receipt.json").write_text(json.dumps(receipt, indent=2), encoding="utf8")
     if before_publish is not None:
         before_publish(stage)
+    if tsv:
+        from verify import check_contents
+        check_contents(stage, source, tsv, initial)
     stage.rename(root / "ready")
     return root / "ready"
 
@@ -84,6 +97,8 @@ def main():
     p.add_argument("name", help="Локальный файл MP4 или WebM")
     p.add_argument("folder", help="Существующая личная папка на локальном диске")
     p.add_argument("--captions")
+    p.add_argument("--tsv-sha256", help="Полученный заранее SHA256 полного TSV")
+    p.add_argument("--tsv-count", type=int, help="Ожидаемое число строк TSV")
     p.add_argument("--clock", choices=["video", "audio", "container", "pts"])
     p.add_argument("--offset-ms", type=int, default=0)
     p.add_argument("--model")

@@ -11,7 +11,7 @@ import tempfile
 import wave
 
 from media import LIMITS, IntakeError, fingerprint, inspect_media, local_path
-from timeline import read_rows
+from timeline import read_rows, inspect_tsv
 
 RATE = 16000
 STAMP = r"([0-9]{2,}:[0-5][0-9]:[0-5][0-9],[0-9]{3})"
@@ -219,7 +219,12 @@ def _has_model(model):
     return True
 
 
-def prepare(name, folder, *, captions=None, clock=None, offset_ms=0, model=None, cli=None, language="auto"):
+def prepare(name, folder, *, captions=None, clock=None, offset_ms=0, model=None, cli=None, language="auto",
+            tsv_sha256=None, tsv_count=None):
+    if tsv_sha256 is not None or tsv_count is not None:
+        if not captions or Path(captions).suffix.lower() != ".tsv":
+            raise IntakeError("TSV required for reference")
+
     if (captions and (model or cli)) or (offset_ms and not captions) or type(offset_ms) is not int:
         raise IntakeError("caption_options")
     if (captions and clock not in ("video", "audio", "container", "pts")) or (clock and not captions):
@@ -278,6 +283,18 @@ def prepare(name, folder, *, captions=None, clock=None, offset_ms=0, model=None,
     elif sub:
         raw = sub.read_bytes()
         suffix = sub.suffix.lower()
+        if suffix == ".tsv":
+            try:
+                info = inspect_tsv(raw, expected=tsv_count, digest=tsv_sha256)
+            except UnicodeDecodeError:
+                raise IntakeError("TSV: нужен UTF-8") from None
+            except ValueError as exc:
+                raise IntakeError("TSV: " + str(exc)) from None
+            result["tsv"] = dict(reference_sha256=info["sha256"] if tsv_sha256 is not None else None,
+                                 expected_count=tsv_count, count=info["row_count"],
+                                 last_stamp=info["last_start"])
+        elif tsv_sha256 is not None or tsv_count is not None:
+            raise IntakeError("TSV required for reference")
         result["caption_clock"] = clock if captions else "audio"
         result["caption_sha256"] = hashlib.sha256(raw).hexdigest()
         try:

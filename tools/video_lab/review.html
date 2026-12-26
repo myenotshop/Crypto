@@ -48,6 +48,7 @@ a{color:#95e4d8}figure{margin:0}img{display:block}figcaption{color:#b5cbdc}[hidd
 <h2>Исходные реплики</h2>
 <div id="origin"></div>
 <input id="filter" type="search" placeholder="Поиск по словам" aria-label="Поиск по словам">
+<small id="visible" aria-live="polite"></small>
 <div id="cues"></div>
 <p id="selected"></p><p id="quote"></p>
 <p id="channels" hidden>Стерео · WAV от начала звуковой дорожки.
@@ -125,6 +126,15 @@ for(const stream of m.streams||[]){
   holes.push(track+" · "+({tail:"хвост без меток",tail_unknown:"хвост неизвестен",
    between_starts:"между началами",no_caption:"нет меток"}[gap.kind]||gap.kind)+
    " "+gap.from_pts_s+"–"+(gap.to_pts_s??"?")+" с");
+}
+if(s.tsv){
+ el("sound").textContent+=" Последняя исходная метка "+s.tsv.last_stamp+
+  ". Концы реплик неизвестны. "+(s.tsv.reference_sha256?"SHA256 совпал с заданным.":
+  "Полнота текста не подтверждена. Нет внешней суммы.");
+ for(const kind of ["video","audio"]){
+  const tail=s.review_by_track[kind].find(g=>g.kind==="tail_unknown");
+  if(tail)el("sound").textContent+=" Хвост ("+kind+") "+tail.from_pts_s+"–"+(tail.to_pts_s??"?")+" с.";
+ }
 }
 put("holes",holes.slice(0,50).join(" · ")+(holes.length>50?" · Полный список ниже.":""));
 put("gaps",JSON.stringify({долгие_кадры:holds.map(r=>[r[0],r[5]]),дорожки:m.streams,интервалы:s.review_by_track,риски:m.flags,изменения_по_ячейкам:d.counts},null,2));
@@ -251,10 +261,20 @@ function show(t,chosen=null){
 }
 cues.forEach((r,i)=>{
  const b=document.createElement("button");b.dataset.n=i;
- b.textContent="№"+r.number+" · "+r.start_pts_s+"–"+(r.end_pts_s??"?")+" с\n"+r.text;
+ b.textContent="№"+r.number+" · "+(s.tsv?r.stamp+" → ":"")+r.start_pts_s+"–"+(r.end_pts_s??"?")+" с\n"+r.text;
  b.onclick=()=>show(r.start_pts_s,r);el("cues").append(b);
 });
-el("filter").oninput=e=>{for(const b of el("cues").children)b.hidden=!b.textContent.toLowerCase().includes(e.target.value.toLowerCase())};
+function filterCues(event){
+ const q=(event?.target?.value??el("filter").value??"").toLowerCase();
+ let n=0;
+ for(const b of el("cues").children){
+  b.hidden=!b.textContent.toLowerCase().includes(q);
+  if(!b.hidden)n++;
+ }
+ put("visible","Видно "+n+" из "+cues.length);
+}
+el("filter").oninput=filterCues;
+filterCues();
 el("jump").onclick=()=>{if(el("time").reportValidity())show(el("time").valueAsNumber)};
 el("prev").onclick=()=>show(f[Math.max(0,current-1)][0]);
 el("next").onclick=()=>show(f[Math.min(f.length-1,current+1)][0]);
@@ -351,7 +371,7 @@ function restore(raw){
 
  remaining();
  el("filter").value="";
- for(const b of el("cues").children)b.hidden=false;
+ filterCues();
  show(item.pts,cue);
  savedAt=stamp;el("journal").value=snapshot();
  put("markStatus","Файл от "+(stamp??"неизвестной даты")+". Возможно, есть более свежий. Восстановлено отметок — "+marks.length+". Сверьте выбранную точку.");

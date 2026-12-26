@@ -2,6 +2,9 @@
 import argparse
 import json
 import stat
+from fractions import Fraction
+from itertools import zip_longest
+from timeline import inspect_tsv
 from pathlib import Path
 
 from media import IntakeError, fingerprint, local_path
@@ -21,16 +24,83 @@ def ordinary(path):
         raise IntakeError("shared_file")
 
 
-def verify(folder, original):
+def check_tsv(folder, binding, original, expected_sha):
+    """Check saved rows and page separately, including legacy 0.2 packages."""
+    where = folder.name + "/speech/source.tsv"
+    try:
+        raw = (folder/"speech/source.tsv").read_bytes()
+        if original is not None:
+            external = local(original, (".tsv",)).read_bytes()
+            if raw != external:
+                for i, (a, b) in enumerate(zip_longest(raw.splitlines(True),
+                                                       external.splitlines(True)), 1):
+                    if a != b:
+                        raise IntakeError(f"{where} · строка {i} · байты")
+        info = inspect_tsv(raw, digest=expected_sha)
+        sha = info["sha256"]
+        where = folder.name + "/speech/result.json"
+        report = json.loads((folder/"speech/result.json").read_bytes())
+        tracks = {r["kind"]: r["first_pts_s"] for r in report["media"]["streams"]}
+        clock = report["caption_clock"]
+        origin = {"video": tracks["video"], "audio": tracks.get("audio"),
+                  "container": report["media"]["start_s"], "pts": 0}[clock]
+        offset = report["captions"]["offset_ms"]
+        if type(offset) is not int or origin is None:
+            raise IntakeError(where + " · отсчёт")
+        meta = report.get("tsv")
+        if binding is not None or meta is not None:
+            if (not binding or not meta or binding["sha256"] != sha or
+                    binding["clock"] != clock or binding["offset_ms"] != offset or
+                    binding["reference_sha256"] not in (None, sha) or
+                    binding["expected_count"] not in (None, info["row_count"]) or
+                    meta != dict(reference_sha256=binding["reference_sha256"],
+                                 expected_count=binding["expected_count"],
+                                 count=info["row_count"], last_stamp=info["last_start"])):
+                raise IntakeError(where + " · версия TSV или отсчёт")
+        for name in ("speech/result.json", "index.html"):
+            where = folder.name + "/" + name
+            data = report
+            if name == "index.html":
+                html = (folder/name).read_text(encoding="utf8")
+                marker = '<script id="data" type="application/json">'
+                if html.count(marker) != 1:
+                    raise IntakeError(where + " · блок данных")
+                data = json.loads(html.split(marker, 1)[1].split("</script>", 1)[0])["speech"]
+            caps = data["captions"]
+            if (data["caption_sha256"] != sha or caps["sha256"] != sha or
+                    data.get("tsv") != meta or data["caption_clock"] != clock or
+                    caps["offset_ms"] != offset or caps["origin_pts_s"] != origin):
+                raise IntakeError(where + " · версия TSV или отсчёт")
+            seen = set()
+            for i, (src, row) in enumerate(zip_longest(info["rows"], caps["rows"]), 1):
+                if src is None or not isinstance(row, dict):
+                    raise IntakeError(f"{where} · строка {i} · длина ряда")
+                ms = src["start_s"] * 1000
+                pts = float(Fraction(str(origin)) + Fraction(ms + offset, 1000))
+                fields = dict(number=i, stamp=src["stamp"], text=src["text"], start_ms=ms,
+                              end_ms=None, start_pts_s=pts, end_pts_s=None, video_s=pts-tracks["video"])
+                for field, value in fields.items():
+                    if field not in row or type(row[field]) is not type(value) or row[field] != value:
+                        raise IntakeError(f"{where} · строка {i} · {field}")
+                if ("same_start" in row["flags"]) != (pts in seen):
+                    raise IntakeError(f"{where} · строка {i} · same_start")
+                seen.add(pts)
+    except IntakeError:
+        raise
+    except (KeyError, TypeError, AttributeError, ArithmeticError, OSError, RecursionError, ValueError):
+        raise IntakeError(where + " · проверьте файл, формат и контрольную сумму") from None
+
+
+def verify(folder, original, tsv=None, tsv_sha256=None):
     root = local(folder)
     if root.name != "ready":
         raise IntakeError("not_ready")
-    return check_contents(root, original)
+    return check_contents(root, original, tsv, tsv_sha256)
 
 
-def check_contents(root, original):
+def check_contents(root, original, tsv=None, tsv_sha256=None):
     """Also used by the builder before publication of its own stage."""
-    return check_set(root, local_path(original), ("A","B"))
+    return check_set(root, local_path(original), ("A","B"), tsv, tsv_sha256)
 
 
 def verify_single(folder, trusted):
@@ -54,7 +124,7 @@ def verify_single(folder, trusted):
     return side,count
 
 
-def check_set(root, source, labels):
+def check_set(root, source, labels, tsv=None, tsv_sha256=None):
     ordinary(root)
     if {p.name for p in root.iterdir()} != {"receipt.json",*labels}:
         raise IntakeError("unexpected_contents")
@@ -72,6 +142,9 @@ def check_set(root, source, labels):
             if parent != Path(".")}
     for label in labels:
         folder = root/label
+        if ("speech/source.tsv" in expected or tsv is not None or tsv_sha256 is not None
+                or "tsv" in receipt or (folder/"speech/source.tsv").exists()):
+            check_tsv(folder, receipt.get("tsv"), tsv, tsv_sha256)
         actual = {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_dir()}
         if actual != dirs or manifest(folder) != expected:
             raise IntakeError("changed_" + label)
@@ -82,10 +155,14 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description="Сверить две копии с квитанцией и исходным видео")
     p.add_argument("ready")
     p.add_argument("original")
+    p.add_argument("--tsv", help="Оригинал TSV вне копий")
+    p.add_argument("--tsv-sha256", help="Отдельно сохранённый SHA256 TSV")
     args = p.parse_args()
     try:
-        count = verify(args.ready, args.original)
+        count = verify(args.ready, args.original, args.tsv, args.tsv_sha256)
     except (OSError, ValueError, RecursionError) as exc:
         print("Сверка не пройдена.", str(exc) if isinstance(exc, IntakeError) else "Проверьте путь и квитанцию.")
         raise SystemExit(2)
+    if not args.tsv and not args.tsv_sha256:
+        print("Внешняя версия текста при этой проверке не задана.")
     print(f"Совпало файлов в каждой копии — {count}. Доверие к самой квитанции проверяется отдельно.")

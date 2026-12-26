@@ -25,7 +25,10 @@ def read_rows(raw):
                 or "\x00" in line or "\r" in line):
             raise ValueError(f"строка {i}: проверьте номер, метку и текст")
         _, stamp, phrase = fields
-        start = seconds(stamp)
+        try:
+            start = seconds(stamp)
+        except ValueError:
+            raise ValueError(f"строка {i}: некорректное время") from None
         if rows and start < rows[-1]["start_s"]:
             raise ValueError(f"строка {i}: время идёт назад")
         rows.append(dict(number=i, stamp=stamp, start_s=start, text=phrase))

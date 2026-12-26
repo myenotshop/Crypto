@@ -24,8 +24,23 @@ def reopen(ui, launch):
         if not ui.confirm("SHA256 квитанции\n" + stamp +
                           "\nСовпадает с сохранённым при подготовке? При сомнениях отмените."):
             raise Cancelled
-        count = verify(root, movie)
+        tsv = None
+        if (root/"A/speech/source.tsv").is_file() or (root/"B/speech/source.tsv").is_file():
+            mode = required(ui.choice("С чем сверить текст?", {
+                "external": "С исходным TSV и квитанцией",
+                "internal": "Только с копиями и квитанцией (без исходного TSV)"}))
+            if mode == "external":
+                tsv = pick(ui, "Исходный TSV вне папки копий", "*.tsv", (".tsv",))
+                if root in tsv.parents:
+                    raise IntakeError("Выберите внешний исходник TSV.")
+            elif mode != "internal":
+                raise Cancelled
+        count = verify(root, movie, tsv)
         message = f"В A и B совпало по {count} файлов."
+        if tsv:
+            message += " Сверено с внешним TSV."
+        elif (root/"A/speech/source.tsv").is_file():
+            message += " Без внешнего TSV."
     if fingerprint(receipt) != stamp:
         raise IntakeError("Квитанция изменилась.")
     page = root / side / "index.html"
@@ -40,6 +55,9 @@ if __name__ == "__main__":
         reopen(Dialogs(), os.startfile)
     except Cancelled:
         print("Отменено.")
+    except IntakeError as error:
+        print("Открытие прервано.", error)
+        raise SystemExit(2)
     except (Exception, KeyboardInterrupt):
         print("Открытие прервано. Проверьте состав папки, исходник для пары, квитанцию, её SHA256 и браузер. "
               "При сомнениях повторите подготовку через Own.cmd.")

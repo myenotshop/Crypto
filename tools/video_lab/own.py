@@ -77,7 +77,9 @@ def plan(ui):
             cue = align(sub.read_bytes(), sub.suffix.lower(), clocks[clock], video, audio, offset)
         except UnicodeDecodeError:
             raise IntakeError("Для субтитров нужна кодировка UTF-8.") from None
-        except ValueError:
+        except ValueError as error:
+            if sub.suffix.lower() == ".tsv":
+                raise IntakeError("TSV: " + str(error)) from None
             raise IntakeError("Проверьте формат, время и нумерацию субтитров от 1.") from None
         if not cue["rows"] or any("outside_video" in row["flags"] for row in cue["rows"]):
             raise IntakeError("Пустой текст или метки за пределами видео. Проверьте файл и отсчёт.")
@@ -85,6 +87,15 @@ def plan(ui):
         expected["caption_sha256"] = cue["sha256"]
         detail = (f"Текст — {sub}\n{cue['sha256'][:12]} · {len(cue['rows'])} реплик · "
                   f"{CLOCKS[clock]} {offset:+} мс\nДаже при совпадении времени текст может быть чужим.")
+        if sub.suffix.lower() == ".tsv":
+            digest, count = ui.reference()
+            opts.update(tsv_sha256=digest, tsv_count=count)
+            if digest is not None and digest.lower() != cue["sha256"]:
+                raise IntakeError("TSV отличается от заданного SHA256.")
+            if count is not None and count != len(cue["rows"]):
+                raise IntakeError("Число строк TSV отличается от заданного.")
+            detail += ("\nSHA256 совпал с заданным." if digest else
+                       "\nНет внешней суммы. Полнота TSV не подтверждена.")
     elif mode == "asr":
         cli = pick(ui, "Только доверенный whisper-cli.exe", "whisper-cli.exe", (".exe",))
         if cli.name.lower() != "whisper-cli.exe":
@@ -196,6 +207,19 @@ class Dialogs:
     def stamp(self):
         return self.simple.askstring(TITLE, "Вставьте полный SHA256 квитанции от владельца.",
                                      parent=self.root)
+
+    def reference(self):
+        digest = self.simple.askstring(TITLE, "SHA256 эталонного TSV, полученный заранее. "
+                                       "Если неизвестен, оставьте пустым.", parent=self.root)
+        if digest is None:
+            raise Cancelled
+        count = self.simple.askstring(TITLE, "Известное число строк TSV или пустое поле.",
+                                      parent=self.root)
+        if count is None:
+            raise Cancelled
+        if count.strip() and not (count.strip().isascii() and count.strip().isdigit()):
+            raise IntakeError("Нужно целое число строк.")
+        return digest.strip() or None, int(count) if count.strip() else None
 
     def offset(self):
         return self.simple.askinteger(TITLE, "Поправка в мс. Плюс сдвигает текст позже.",
