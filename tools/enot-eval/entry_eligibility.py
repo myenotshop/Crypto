@@ -187,7 +187,7 @@ def _choices(times, requests, refused, credits, permissions, receipts, messages=
     return options
 
 
-def _rounds(plans, keys, requests, cuts, credits, linked):
+def _rounds(plans, keys, requests, cuts, credits, linked, uncertain=None):
     """Freeze each batch at its own feed and credit cut."""
     reserved, rows, excluded = {}, [], set()
     for plan,(cut,prior) in zip(plans,cuts,strict=True):
@@ -211,6 +211,14 @@ def _rounds(plans, keys, requests, cuts, credits, linked):
         # and only if this role actually reserved the corresponding purchase.
         free += sum(x.price-x.fee for k,x in credits.items() if k in reserved
                     and (x.available_ms < at or k in prior))
+        if uncertain and candidates - denied:
+            # Stop BEFORE allocation. A different earlier purchase can make
+            # even a future skip depend on the missing proceeds.
+            gaps = sorted(k for k in reserved if k in uncertain and uncertain[k] <= at)
+            if gaps:
+                # Synthetic exits cannot debit cash (price >= fee).
+                stop = dict(snapshot=sid, at_ms=at, unresolved=gaps, free_floor=free)
+                return rows, set(reserved), excluded, stop
         batch = _allocate(plan,candidates,denied,free,linked.FEE)
         for row in batch:
             row["at_ms"] = at
@@ -218,7 +226,36 @@ def _rounds(plans, keys, requests, cuts, credits, linked):
             if row["action"]=="reserve":
                 reserved[row["key"]] = row["amount"]
         rows.extend(batch)
-    return rows, set(reserved), excluded
+    return rows, set(reserved), excluded, None
+
+
+def _role_prefix(plans, keys, requests, options, credits, linked, uncertain):
+    """Only the identical reservation prefix across all allowed message cuts.
+
+    The verified record fixes credit time: a later permission cannot
+    fund a decision even when the price has arrived. This describes
+    spendable cash under that clock, not a claim about a pending sale.
+    A floor belongs to the start of the first unresolved batch only. Never
+    deduce a fill, fees paid, or a settlement from these reservation facts.
+    """
+    common = None
+    differs = False
+    for cuts in product(*options):
+        rows, _, denied, stop = _rounds(plans, keys, requests, cuts, credits, linked, uncertain)
+        if common is None:
+            common, exclusions, boundary = rows, denied, stop
+            continue
+        if rows != common or denied != exclusions or stop != boundary:
+            differs = True
+            # Keep only facts that are identical even in receipt order ties.
+            limit = next((i for i, (a, b) in enumerate(zip(common, rows)) if a != b),
+                         min(len(common), len(rows)))
+            del common[limit:]
+            exclusions.intersection_update(denied)
+            boundary = None
+    status = "order_dependent" if differs else "unresolved_credit" if boundary else "complete"
+    return dict(status=status, decisions=common, known_denials=sorted(exclusions),
+                blocked_before=boundary, settled=None)
 
 
 def reservations(requests, sales, sessions, linked):
@@ -245,7 +282,7 @@ def reservations(requests, sales, sessions, linked):
         intents[role] = keys
 
     permissions = {(r["snapshot"],r["uid"]):r for r in sales}
-    credits, receipts, messages = {}, {}, {}
+    credits, receipts, messages, uncertain = {}, {}, {}, {}
     for plan,result,_ in sessions:
         sid = plan["source"][1]["id"]
         future = result["future"]
@@ -256,7 +293,7 @@ def reservations(requests, sales, sessions, linked):
             price = future["prices"][symbol]
             if got is None or price is None or key in unknown or key in uncertain_sales:
                 if future["through_ms"] <= times[-1]:
-                    return dict(status="possible_sale_before_or_at_decision",variants=None)
+                    uncertain[key] = future["through_ms"]
                 continue
             receipt = future["received_ms"][symbol]
             proof = permissions[key]["permission_ms"] if key in permissions else receipt
@@ -270,13 +307,18 @@ def reservations(requests, sales, sessions, linked):
     options = _choices(times,by_key,refused,credits,permissions,receipts,messages)
     if options is None:
         return dict(status="reservation_path_limit",variants=None)
+    if uncertain:
+        prefixes = {role: _role_prefix(plans, keys, by_key, options, credits, linked, uncertain)
+                    for role, keys in intents.items()}
+        return dict(status="possible_sale_before_or_at_decision", variants=None,
+                    prefix_basis="recorded_spendable_cash", reservation_prefixes=prefixes)
     joint = any(x.available_ms <= times[-1] for x in credits.values())
     variants = []
     for cuts in product(*options):
         accounts, excluded = {}, set()
         prior = {t:keys for t,(_,keys) in zip(times,cuts,strict=True)}
         for role,keys in intents.items():
-            rows,reserved,denied = _rounds(plans,keys,by_key,cuts,credits,linked)
+            rows,reserved,denied,_ = _rounds(plans,keys,by_key,cuts,credits,linked)
             excluded.update(denied)
             released = [dict(key=k,at_ms=by_key[k]["proof_ms"],fee=0)
                         for k in sorted(reserved & refused,key=lambda k:(by_key[k]["proof_ms"],k))]
