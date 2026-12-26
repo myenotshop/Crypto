@@ -1,5 +1,5 @@
 # HQ-ENOT-01-LINKED-ADMISSION · продолжение
 
-26.12.2026 · [ASK №170](https://github.com/myenotshop/Crypto/pull/170) `undefined` → [ACK №171](https://github.com/myenotshop/Crypto/pull/171) `undefined`.
+26.12.2026 · [ASK №170](https://github.com/myenotshop/Crypto/pull/170) `e52293af1b6cd8056efdb1a8e24a636a379aa5e1` → [ACK №171](https://github.com/myenotshop/Crypto/pull/171) `18547682d796899eee2328c1e4ccf38b25afb50e`.
 
 Приоритет 1 · высокая сложность · максимальная ответственность. Людочка — высокий, Светочка — основная на high. Потеря отзыва создаёт вымышленную проводку. Один цикл enot-01-admission-ack171 от [результата №169](https://github.com/myenotshop/Crypto/commit/0f06ec2b5253f5073c24d7474e640fc3a7f21465). Проверить на `cc0a0c524e882335ef1e077b5726a082474a163d` и его продолжении межсрезовый отзыв и несовпадающее действие. Защитить чтение и расчёт, проверить контроли и восстановление на синтетике. Следующий независимый опыт выбрать только после проверки очереди.
