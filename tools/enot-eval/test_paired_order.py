@@ -47,7 +47,7 @@ class Paired(TestCase):
                 for s,p,_ in group:
                     choice = roles.get(role,{}).get((i,s),"pass")
                     card = decision(choice,d,p)
-                    if choice == "now":
+                    if choice in ("now", "wait"):
                         card["cancel"]["level"] = max(1,p//2)
                     answers[s] = card
                 trial.run(folder,pin,role,lambda _: answers)
@@ -102,6 +102,13 @@ class Paired(TestCase):
         self.assertEqual(partial["status"],"incomplete")
         self.assertIsNone(partial["shared"])
         self.assertIsNone(partial["separate"])
+
+    def test_low_price_wait_is_not_an_invalid_card(self):
+        group = self.prepare([[(A,9,75)]],{"local":{(0,A):"wait"}})
+        result = linked.compare_pair(*group,"local","A")
+        self.assertEqual(result["accounts"]["local"]["counts"]["wait"],1)
+        self.assertEqual(result["shared"]["net_differences"],[0])
+        self.assertEqual(result["separate"]["net_differences"],[0])
 
     def test_limit_before_matching(self):
         group = self.one()
