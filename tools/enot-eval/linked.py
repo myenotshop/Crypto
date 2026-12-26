@@ -8,6 +8,7 @@ Separate accounts for separate actors. No inferred stop/target path.
 from pathlib import Path
 import capital
 import partial_results
+import paired_order
 import tick_horizon
 import trial
 from costs import require
@@ -61,7 +62,7 @@ def freeze(refs):
 def _receipt(folder, pin, plan):
     return dict(pin=pin, answers={k:trial.digest((folder/(k+".json")).read_bytes())
                                  for k in plan["versions"]},
-                code=[trial.digest(Path(m.__file__).read_bytes()) for m in (capital,trial,partial_results)]
+                code=[trial.digest(Path(m.__file__).read_bytes()) for m in (capital,trial,partial_results,paired_order)]
                      + [trial.digest(Path(__file__).read_bytes())])
 
 
@@ -100,7 +101,7 @@ def release_next(refs, frozen, receipts, loader):
     return result["receipt"]
 
 
-def evaluate(refs, frozen, receipts):
+def _verified(refs, frozen, receipts):
     """Only a complete group with all external receipts can be accounted."""
     inputs, sessions = _restore(refs, frozen, receipts)
     require(len(inputs) == len(sessions), "Missing outcome receipts")
@@ -110,7 +111,27 @@ def evaluate(refs, frozen, receipts):
              result["tape_messages"].get(symbol, []))
             for plan, result, _ in sessions
             for symbol, stream in plan["tape"]["streams"].items())
-    return {role:_account(role,sessions) for role in inputs[0][2]["versions"]}
+    return sessions
+
+
+def evaluate(refs, frozen, receipts):
+    sessions = _verified(refs, frozen, receipts)
+    return {role:_account(role,sessions) for role in sessions[0][0]["versions"]}
+
+
+def compare_pair(refs, frozen, receipts, left, right):
+    """Both accounts share one verified group. Differences are left minus right.
+
+    Both models share exit events. Only 'shared' synchronizes the decisions.
+    Neither model is selected by realized net. No third account is implied.
+    """
+    sessions = _verified(refs, frozen, receipts)
+    plans = [plan for plan, _, _ in sessions]
+    roles = plans[0]["versions"]
+    require(left != right and left in roles and right in roles, "Need two different trial roles")
+    accounts = {role: _account(role, sessions) for role in (left, right)}
+    comparison = paired_order.compare(plans, accounts[left], accounts[right])
+    return dict(frozen=frozen, left=left, right=right, accounts=accounts, **comparison)
 
 
 def _account(role,sessions):
