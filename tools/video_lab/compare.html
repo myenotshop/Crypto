@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Енот · Сверка двух разборов</title>
+<style>
+body{max-width:72rem;margin:auto;padding:2rem;background:#101e27;color:#e9f4fa;font:17px/1.5 system-ui}
+h1,h2{color:#83e5cf}section{padding:1rem;background:#193341;border-radius:1rem;margin:1rem 0}
+input,button,select{font:inherit;max-width:95%;margin:.25rem;padding:.35rem;border:0;border-radius:.3rem}
+button{background:#8ae8ce;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
+#status{color:#ffd388;overflow-wrap:anywhere}label{display:inline-block}summary{cursor:pointer}
+</style>
+<h1>Сверка двух разборов</h1>
+Только после двух самостоятельных записей. Для продолжения сначала восстановите последнюю сверку.
+Данные остаются локально. Храните файлы вне папок подготовки.
+<section>
+<details><summary>Восстановить сверку в чистой вкладке</summary>
+<input type="file" id="old"><input id="oldPin" placeholder="SHA256 сверки"><button id="restore">Восстановить</button></details>
+<p>Выберите два файла own и вставьте заранее сохранённые суммы. Для обновления повторно укажите обе стороны.</p>
+<label>A <input type="file" id="A"><input id="pinA" placeholder="SHA256 A"></label><br>
+<label>B <input type="file" id="B"><input id="pinB" placeholder="SHA256 B"></label><br>
+<button id="load">Проверить и показать обе записи</button>
+</section>
+<p role="status" id="status"></p>
+<div id="panel" hidden>
+<section>
+<label>Запись <input id="left" size="6" placeholder="A1"></label>
+<label>Вторая <input id="right" size="6" placeholder="B2"></label>
+<select id="kind"><option>Расхождение</option><option>Согласие</option><option>Только у одной</option><option>Повтор</option><option>Снять связь</option></select>
+<p>Что проверили у двух мест</p>
+<label>Слова <select id="words"></select></label>
+<label>Экран <select id="screen"></select></label>
+<label>Звук <select id="sound"></select></label><br>
+<input id="by" placeholder="Кто проверил"><input id="why" size="44" placeholder="Основание и отличия">
+<button id="add">Записать решение</button>
+<button id="save">Сохранить сверку</button>
+<p>Для пересмотра укажите те же номера. Для одиночной находки оставьте второе поле пустым. Повтор связывает места и не заменяет сверку сторон.</p>
+</section>
+<h2>История решений</h2><pre id="history"></pre>
+<h2>Все записи · секунды PTS</h2>
+<p>Указаны пробелы другой стороны. Точка не описывает интервал. Даже сплошная заметка может скрывать пропуск обеих участниц.</p>
+<pre id="rows"></pre>
+<h2>Остатки по всему источнику</h2><pre id="summary"></pre>
+</div>
+<script>
+"use strict";
+const field=id=>document.getElementById(id),json=JSON.stringify;
+function requireData(ok){if(!ok)throw Error("Сверьте файлы, суммы, версии и стороны. Нужны две самостоятельные записи без отката.")}
+async function digest(bytes){
+ const hash=await crypto.subtle.digest("SHA-256",bytes);
+ return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
+}
+async function read(file,pin,max){
+ requireData(file&&file.size<=max);
+ const bytes=await file.arrayBuffer();
+ requireData(await digest(bytes)===pin.trim().toLowerCase());
+ return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
+}
+function inspectPair(pair){
+ const ids=new Set();
+ for(const side of "AB"){
+  const {type,person,binding:b,scale:s,notes,gaps}=pair[side];
+  requireData(type==="own-1"&&person===(side==="A"?"Людочка":"Светочка")&&
+   Array.isArray(b)&&b.length===8&&b[0]===1&&b[2]===side&&/^[a-f0-9]{32}$/.test(b[1])&&/^[a-f0-9]{64}$/.test(b[3])&&
+   Array.isArray(s)&&s.length===5&&Number.isFinite(s[1])&&Number.isFinite(s[2])&&s[1]<=s[2]&&
+   Array.isArray(notes)&&notes.length&&notes.length<=10000);
+  const seen=new Set();
+  for(const n of notes){
+   requireData(typeof n.id==="string"&&!ids.has(n.id)&&n.id.length===36&&(n.ref===null||seen.has(n.ref))&&
+    Number.isFinite(n.from)&&Number.isFinite(n.to)&&n.from<=n.to&&typeof n.text==="string"&&n.text.trim());
+   seen.add(n.id);ids.add(n.id);
+  }
+  for(const k of ["screen","sound","cross","frames","text"])
+   requireData(Array.isArray(gaps[k])&&gaps[k].every(([a,z])=>Number.isFinite(a)&&Number.isFinite(z)&&a<z));
+ }
+ requireData(signature(pair.A)===signature(pair.B));
+}
+function signature(x){return json([x.binding.filter((_,i)=>i!==2),x.scale])}
+function counts(pair){return [pair.A.notes.length,pair.B.notes.length]}
+function gapIndex(runs,t){
+ let lo=0,hi=runs.length;
+ while(lo<hi){
+  const mid=(lo+hi)>>>1;
+  if(runs[mid][1]<=t)lo=mid+1;else hi=mid;
+ }
+ return lo;
+}
+function missingAt(runs,n){
+ const row=runs[gapIndex(runs,n.from)];
+ return row&&(n.from===n.to?row[0]<=n.from:row[0]<n.to);
+}
+function advance(pair,old){
+ inspectPair(pair);
+ const sizes=counts(pair);
+ if(!old)return {version:1,pair,first:sizes,links:[]};
+ requireData(signature(pair.A)===signature(old.pair.A));
+ for(const side of "AB"){
+  const prior=old.pair[side].notes;
+  for(const k of ["screen","sound","frames","text","cross"]){
+   const before=old.pair[side].gaps[k];
+   for(const [a,b] of pair[side].gaps[k]){
+    const run=before[gapIndex(before,a)];
+    requireData(run&&run[0]<=a&&b<=run[1]);
+   }
+  }
+  requireData(json(prior)===json(pair[side].notes.slice(0,prior.length)));
+ }
+ return {...old,pair};
+}
+const options=["не проверено","совпадает","отличается"];
+function decision(state,a,b,kind,by,why,channels){
+ if(kind==="Снять связь"&&!state.links.some(l=>l.keys.join("/")===[a,b].filter(Boolean).sort().join("/")))
+  throw Error("Нет такой связи.");
+ const keys=[a,b].filter(Boolean).sort(),sizes=counts(state.pair);
+ if(!a||a===b||keys.some(k=>!/^([AB])[1-9]\d*$/.test(k)||+k.slice(1)>state.pair[k[0]].notes.length)||
+   !by.trim()||!why.trim()||!channels.every(x=>options.includes(x))||
+   (kind==="Только у одной"&&b)||(kind!=="Только у одной"&&kind!=="Снять связь"&&!b)||
+   (["Согласие","Расхождение"].includes(kind)&&a[0]===b[0]))
+  throw Error("Проверьте номера, стороны, автора и основание.");
+ if(kind==="Повтор"){
+  const note=k=>state.pair[k[0]].notes[+k.slice(1)-1];
+  if(channels.includes(options[0])||!channels.includes(options[1])||note(a).from===note(b).from)
+   throw Error("Для повтора нужны разные места, проверка всех каналов и хотя бы одно совпадение.");
+ }
+ const link={keys,kind,by,why,channels,sizes};
+ return {...state,links:[...state.links,link]};
+}
+// A correction anywhere in a thread changes its version, including parallel branches.
+// Union-find is used only for warnings. It never creates agreement or a new link.
+function analyse(state){
+ const parent=new Map(),threads=new Map(),rows=[],latest=new Map();
+ function root(k){
+  while(parent.get(k)!==k){parent.set(k,parent.get(parent.get(k)));k=parent.get(k)}
+  return k;
+ }
+ for(const side of "AB"){
+  const origins=new Map();
+  state.pair[side].notes.forEach((n,i)=>{
+   const key=side+(i+1),line=origins.get(n.ref)??key;
+   origins.set(n.id,line);parent.set(key,line);
+   threads.set(line,i+1);rows.push({key,n,line,after:i>=state.first[side==="A"?0:1]});
+  });
+ }
+ state.links.forEach((l,i)=>latest.set(l.keys.join("/"),i));
+ const active=(l,i)=>latest.get(l.keys.join("/"))===i&&l.kind!=="Снять связь";
+ state.links.forEach((l,i)=>{
+  if(active(l,i)&&l.keys.length===2)parent.set(root(l.keys[0]),root(l.keys[1]));
+ });
+ const versions=new Map(),lines=new Map();
+ for(const {key,line} of rows){
+  lines.set(key,line);
+  const group=root(key),v=versions.get(group)??[0,0];
+  const j=key[0]==="A"?0:1;v[j]=Math.max(v[j],threads.get(line));versions.set(group,v);
+ }
+ const flags=new Map();
+ const history=state.links.map((l,i)=>{
+  if(!active(l,i))return "архив";
+  const direct=l.keys.some(k=>threads.get(lines.get(k))>l.sizes[k[0]==="A"?0:1]);
+  const near=versions.get(root(l.keys[0])).some((n,j)=>n>l.sizes[j]);
+  const status=direct?"пересмотреть":near?"проверить цепочку":"записано";
+  for(const k of l.keys){
+   if(!flags.has(k))flags.set(k,[]);
+   flags.get(k).push(status==="записано"?l.kind:status);
+  }
+  return status;
+ });
+ return {rows,flags,history};
+}
+function display(state){
+ const {rows,flags,history}=analyse(state);
+ const log=state.links.map((l,i)=>[i+1,l.keys.join(" ↔ "),l.kind,history[i],l.by,l.why,
+  "слова / экран / звук — "+l.channels.join(" / "),"на версии A/B "+l.sizes.join("/")].join(" · "));
+ const records=rows.map(({key,n,line,after})=>{
+  const other=state.pair[key[0]==="A"?"B":"A"],f=flags.get(key)??[];
+  const doubts=f.some(x=>x==="пересмотреть"||x==="проверить цепочку");
+  const answers=new Set(f.filter(x=>x!=="Повтор"));
+  const status=(doubts||answers.size>1?"Проверить · ":!answers.size?"Открыто · ":"")+f.join(", ");
+  const missing=["screen","sound","cross"].filter(k=>missingAt(other.gaps[k],n));
+  if(n.from<other.scale[1]||n.to>other.scale[2]||n.from>=other.scale[2])missing.push("outside");
+  const labels={screen:"экран",sound:"звук",cross:"сверка",outside:"вне шкалы"};
+  return key+" · "+n.from+"–"+n.to+" · проход "+n.pass+(n.cue?" · строка "+n.cue:"")+
+    (after?" · после обмена":" · до обмена")+(n.ref?" · ветка "+line+" ← "+n.ref:"")+" · "+status+
+    "\n"+n.text+"\n"+n.id+" · пробелы другой стороны здесь — "+(missing.map(k=>labels[k]).join(", ")||"не отмечены");
+ });
+ let cursor=state.pair.A.scale[1],end=state.pair.A.scale[2];
+ const empty=[];
+ for(const {n} of rows.slice().sort((a,b)=>a.n.from-b.n.from)){
+  if(n.to<=n.from)continue;
+  if(n.from>cursor)empty.push([cursor,n.from]);
+  cursor=Math.max(cursor,n.to);
+ }
+ if(cursor<end)empty.push([cursor,end]);
+ const summary=["Без интервальных заметок у обеих — "+json(empty)];
+ for(const side of "AB"){
+  const x=state.pair[side],g=x.gaps;
+  summary.push(side+" · "+x.notes.length+" записей · CRC журнала "+x.crc+"\n"+x.warnings+
+   "\nПробелы PTS · экран "+json(g.screen)+" · звук "+json(g.sound)+" · сверка "+json(g.cross)+
+   "\nИндексы с нуля, правая граница исключена · кадры "+json(g.frames)+" · текст "+json(g.text));
+ }
+ field("summary").textContent=summary.join("\n\n");
+ field("rows").textContent=records.join("\n\n");
+ field("history").textContent=log.join("\n")||"Нет решений";
+ field("panel").hidden=false;
+}
+let current=null,busy=false,unsaved=false;
+function accept(next,changed=true){
+ requireData(next.version===1&&Array.isArray(next.links)&&next.first.length===2&&
+  counts(next.pair).every((n,i)=>Number.isInteger(next.first[i])&&next.first[i]>0&&next.first[i]<=n));
+ if(new Blob([json(next)]).size>80000000)throw Error("Сверка превышает 80 МБ.");
+ display(next);current=next;unsaved=changed;
+ field("status").textContent=changed?"Изменения во вкладке. Сохраните сверку.":"Восстановлена сохранённая версия.";
+}
+function handle(id,fn){
+ field(id).onclick=async()=>{
+  if(busy)return;
+  busy=true;
+  try{await fn()}catch(e){field("status").textContent="Действие отклонено. Предыдущая версия сохранена во вкладке. "+e.message}
+  finally{busy=false}
+ };
+}
+function reset(){
+ for(const id of ["words","screen","sound"])field(id).value=options[0];
+ for(const id of ["left","right","why","by"])field(id).value="";
+ field("kind").value="Расхождение";
+}
+for(const id of ["words","screen","sound"])for(const label of options){
+ const opt=document.createElement("option");opt.textContent=label;field(id).append(opt);
+}
+handle("load",async()=>{
+ const [A,B]=await Promise.all(["A","B"].map(s=>read(field(s).files[0],field("pin"+s).value,32000000)));
+ accept(advance({A,B},current));reset();
+});
+handle("restore",async()=>{
+ requireData(!current);
+ const state=await read(field("old").files[0],field("oldPin").value,80000000);
+ inspectPair(state.pair);accept(state,false);reset();
+});
+handle("add",()=>{
+ const value=id=>field(id).value.trim();
+ accept(decision(current,value("left"),value("right"),value("kind"),value("by"),value("why"),
+  ["words","screen","sound"].map(value)));reset();
+});
+handle("save",async()=>{
+ const bytes=new TextEncoder().encode(json(current)),hash=await digest(bytes);
+ const link=document.createElement("a");
+ link.download="compare-"+hash.slice(0,12)+".json";
+ link.href=URL.createObjectURL(new Blob([bytes],{type:"application/json"}));
+ try{link.click()}finally{setTimeout(()=>URL.revokeObjectURL(link.href),30000)}
+ field("status").textContent=link.download+" · SHA256 "+hash+" · Запишите сумму отдельно. Проверьте восстановление в новой вкладке.";
+ unsaved=false;
+});
+if(typeof window!=="undefined")window.addEventListener("beforeunload",e=>{
+ if(unsaved){e.preventDefault();e.returnValue=true}
+});
+</script></html>

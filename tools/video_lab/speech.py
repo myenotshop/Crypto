@@ -84,7 +84,6 @@ def align(raw, suffix, origin, video, audio, offset_ms=0):
     """All *_pts_s fields are on the input clock. Do not clip or merge cues."""
     rows = parse(raw, suffix)
     first, last = video["first_pts_s"], video["last_end_s"]
-    previous_text = None
     seen = set()
     previous_end = None
     for row in rows:
@@ -100,9 +99,6 @@ def align(raw, suffix, origin, video, audio, offset_ms=0):
             flags.append("whole_second_start_only")
         elif end-start >= 7 and len(row["text"].split()) < end-start:
             flags.append("check_sparse_text")
-        if row["text"] == previous_text:
-            flags.append("repeated_text")
-        previous_text = row["text"]
         for gap in video.get("intervals", []):
             if start < gap["to_s"] and (start >= gap["from_s"] or
                                          (end is not None and end > gap["from_s"])):

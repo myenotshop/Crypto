@@ -111,6 +111,8 @@ a{color:#95e4d8}figure{margin:0}img{display:block}figcaption{color:#b5cbdc}[hidd
 <p>Заявления совместимы с журналом 0.2. В охват и проходы не входят.</p>
 <details><summary>Только заявления в пределах дорожек</summary><pre id="remaining"></pre></details>
 <p id="markStatus" role="status"></p>
+<button id="finishOwn">Мой разбор закончен · выгрузить для сверки</button>
+<p id="receipt" style="overflow-wrap:anywhere"></p>
 <textarea id="journal" autocomplete="off" spellcheck="false" rows="6" readonly style="width:100%" aria-label="Личные отметки"></textarea>
 </details>
 <p><a href="screen/frames.jsonl">Все кадры</a> · <a href="screen/events.jsonl">Серии изменений</a> · <a href="speech/result.json">Звук и текст</a></p>
@@ -131,7 +133,7 @@ put("identity","Видео · SHA256 "+(m.sha256||"—").slice(0,12)+" · дли
 const v=el("movie"), a=el("audio"), cues=s.captions?.rows||[], zero=m.start_s;
 const words={gap:"разрыв",overlap:"наложение",unknown:"неизвестна",continuous:"стык",
  whole_second_start_only:"только начало, до секунды",manual_offset_unverified:"ручная поправка",
- check_sparse_text:"редкий текст",repeated_text:"повтор",same_start:"одинаковое начало",
+ check_sparse_text:"редкий текст",same_start:"одинаковое начало",
  outside_video:"за границами видео",no_audio:"нет звука",outside_audio:"за границами звука",
  video_discontinuity:"разрыв изображения",audio_discontinuity:"разрыв звука"};
 const labels={mix_loss:"Провал звука",no_audio:"нет дорожки",model_missing:"нет модели",external_captions:"внешний текст",
@@ -796,6 +798,31 @@ el("save").onclick=()=>{
   put("markStatus","Выгрузка запрошена. Выберите скачанный файл в «Проверить запись», не закрывая страницу.");
  }catch(e){put("markStatus",e.message)}
 };
+// Only a locally re-read journal can produce a declared review.
+let verifiedRevision=-1;
+function declaration(){
+ if(!notes.length||dirty||draft()||verifiedRevision!==revision||!["A","B"].includes(side)||
+    v.paused===false||a.paused===false)throw Error("Нужны свои заметки. Остановите плееры, сохраните и проверьте запись.");
+ const total=blank();
+ for(const k of kinds)total[k]=union(Object.values(book).flatMap(p=>p[k]));
+ return JSON.stringify({type:"own-1",binding,scale,person,notes,gaps:gaps(total),
+  warnings:el("coverage").textContent.split("\nКадры №")[0],crc:JSON.parse(snapshot()).crc32});
+}
+el("finishOwn").onclick=async()=>{
+ try{
+  const raw=declaration(),stamp=revision;
+  const bytes=new TextEncoder().encode(raw);
+  if(bytes.length>32000000)throw Error("Слишком большая выгрузка.");
+  const digest=await crypto.subtle.digest("SHA-256",bytes);
+  if(stamp!==revision||dirty)throw Error("Запись изменилась.");
+  const hex=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(new Blob([bytes],{type:"application/json"}));
+  link.download="own-"+side+"-"+hex.slice(0,12)+".json";
+  try{link.click()}finally{setTimeout(()=>URL.revokeObjectURL(link.href),30000)}
+  put("receipt",link.download+" · SHA256 "+hex+" · Сохраните сумму отдельно. Файл содержит личные заметки. Охват не меняется.");
+ }catch(e){put("receipt",e.message)}
+};
 function readFile(event,verify){
  const field=event.target,file=field.files[0],before=revision;
  if(!file)return;
@@ -809,6 +836,7 @@ function readFile(event,verify){
    if(!verify){restore(raw);return}
    if(raw!==snapshot())throw Error("Файл не совпадает с текущим журналом. Выгрузите новую копию.");
    dirty=false;
+   verifiedRevision=revision;
    put("markStatus","Файл прочитан и совпал с текущим журналом. Контрольная сумма "+JSON.parse(raw).crc32+".");
   }catch(e){put("markStatus",e instanceof TypeError?"Не удалось прочитать журнал.":e.message)}
  })();

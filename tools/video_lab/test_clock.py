@@ -44,7 +44,7 @@ class Clock(unittest.TestCase):
         data = speech.align(cue(0, 8)+cue(8, 9, number=2), ".srt", 0, video, None, 10)
         self.assertTrue({"manual_offset_unverified", "check_sparse_text", "video_discontinuity"}
                         <= set(data["rows"][0]["flags"]))
-        self.assertIn("repeated_text", data["rows"][1]["flags"])
+        self.assertNotIn("repeated_text", data["rows"][1]["flags"])
         self.assertEqual(speech.align(b"1\t0:02\tx", ".tsv", 0, video, None)["stamp_step_ms"], 1000)
 
     def test_unusable_output(self):
