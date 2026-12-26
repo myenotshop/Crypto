@@ -76,8 +76,10 @@ class Efficiency(TestCase):
 
     def test_overlapping_add_is_not_a_retry(self):
         args=experience(self.folder(),["now","now"],[55,56],["a","a"],delay=10000,price=40)
-        with self.assertRaisesRegex(ValueError,"Overlapping"):
-            ef.report(*args)
+        m = ef.report(*args)["local"]["paths"][0]
+        self.assertEqual((m["idea_status"],m["ideas"],m["by_idea"],m["net_per_idea"]),
+                         ("overlap",None,None,None))
+        self.assertEqual((m["trades"], m["fees"], m["net"], m["net_per_trade"]),(2,4,27,"27/2"))
 
     def test_known_zero_still_counts_as_trade(self):
         p=self.probe(["now","pass"],[92,98],["a","b"])["paths"][0]
