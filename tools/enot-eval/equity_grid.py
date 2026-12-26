@@ -716,12 +716,15 @@ def annotate_reserves(grid, sessions, batch, requests):
                                        due, settled["ledger"])
                 if bound is not None:
                     curve["pending_joint"] = [bound]
+            balances = {p["at_ms"]: p["free_end_ms"] for p in account["cash_checkpoints"]}
             for node in curve["nodes"]:
                 h = node["at_ms"]
                 pending = {k for k in amounts if start[k] <= h < proofs[k]}
                 reserved = sum(amounts[k] for k in pending)
                 free = node["cash"]-sum(amounts[k] for k in pending if k in returned)
                 require(free>=0, "Overdrawn reserve")
+                if h in balances:
+                    require(free == balances[h], "Reservation checkpoint disagrees with grid")
                 proof = max((proofs[k] for k in amounts if start[k]<=h),default=None)
                 late = proof is not None and proof>h+grid.wait_ms
                 node.update(free=free,reserved=reserved,entry_proof_ms=proof,
