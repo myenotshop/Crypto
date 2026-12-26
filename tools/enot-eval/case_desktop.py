@@ -1,7 +1,7 @@
 """Енот v0.1 «Разведчик». One local writer, one fixed synthetic example.
 
-Keep the separate receipts directory trusted. It detects accidental changes
-to the sessions, not replacement of the entire local profile.
+Keep receipts and disclosures separate from sessions. A disclosure claim
+survives loss of both outcome copies. Whole-profile rollback is out of scope.
 """
 from datetime import datetime
 from pathlib import Path
@@ -41,16 +41,17 @@ class Episodes:
         self.home = Path(home)
         self.receipts = self.home / "receipts"
         self.sessions = self.home / "sessions"
+        self.disclosures = self.home / "disclosures"
 
     def paths(self, name):
         require(EPISODE.fullmatch(name), "Bad episode")
         return self.sessions / name, self.receipts / name
 
     def names(self):
-        # Only the two index levels may contain unrelated names. Keep
+        # Only index directories may contain unrelated names. Keep
         # one-sided or damaged episodes visible so read can reject them.
         names = set()
-        for parent in (self.home, self.receipts, self.sessions):
+        for parent in (self.home, self.receipts, self.sessions, self.disclosures):
             try:
                 parent.lstat()
             except FileNotFoundError:
@@ -79,8 +80,19 @@ class Episodes:
         generated.rename(stage / "screen")
         generated.parent.rmdir()
         case.export(journal, pin, result, check=stage / "screen")
-        receipt = as_bytes([pin, result, inventory(stage)])
+        receipt = as_bytes([pin, result, inventory(stage), anchors.name])
         persist(anchors / stage.name, receipt)
+
+    def _claim(self, name):
+        """A separate, exclusive directory records the attempt before reveal."""
+        claim = self.disclosures / name
+        for path in (self.disclosures, claim):
+            try:
+                path.lstat()
+            except FileNotFoundError:
+                return None
+            _directory(path)
+        return claim
 
     def read(self, name):
         folder, anchors = self.paths(name)
@@ -89,7 +101,10 @@ class Episodes:
         stages = {p.name for p in folder.iterdir()}
         require(stages == {p.name for p in anchors.iterdir()} and
                 stages in ({"plan"}, {"plan","outcome"}), "Incomplete save")
+        claim = self._claim(name)
+        require(claim is None or "outcome" in stages, "Lost disclosure")
         original = None
+        legacy_plan = False
         for step in ("plan","outcome"):
             if step not in stages:
                 break
@@ -97,14 +112,28 @@ class Episodes:
             require(stage.is_dir() and not stage.is_symlink() and not anchor.is_symlink()
                     and not getattr(stage,"is_junction",lambda: False)(), "Linked stage")
             raw = anchor.read_bytes()
-            pin, result, expected = json.loads(raw)
-            require(raw == as_bytes([pin, result, expected]) and inventory(stage) == expected,
+            fields = json.loads(raw)
+            require(type(fields) is list and len(fields) in (3, 4), "Bad receipt")
+            pin, result, expected = fields[:3]
+            legacy = len(fields) == 3
+            require(legacy or fields[3] == name, "Wrong episode")
+            require(raw == as_bytes(fields) and inventory(stage) == expected,
                     "Changed episode")
             if step == "plan":
                 require(result is None, "Premature disclosure")
                 original = pin
+                legacy_plan = legacy
             else:
                 require(pin == original and result, "Mismatched outcome")
+                if legacy:
+                    require(legacy_plan and claim is None, "Mixed receipt versions")
+                else:
+                    require(claim is not None and
+                            {p.name for p in claim.iterdir()} == {"complete"},
+                            "Unfinished disclosure")
+                    seal = claim / "complete"
+                    require(not seal.is_symlink() and seal.is_file() and
+                            seal.read_bytes() == raw, "Disclosure mismatch")
             case.export(stage / "journal", pin, result, check=stage / "screen")
         before, report = case.view(stage / "journal", original, result)
         return original, result, before, report
@@ -113,14 +142,18 @@ class Episodes:
         folder, anchors = self.paths(name)
         pin, result, _, _ = self.read(name)
         require(result is None, "Already revealed")
+        self.disclosures.mkdir(exist_ok=True)
+        _directory(self.disclosures)
+        claim = self.disclosures / name
+        # Reserve before accessing the future. Never remove on failure.
+        claim.mkdir()
         stage = folder / "outcome"
-        # Exclusive claim. An interrupted save is visible, never silently
-        # rolled back to an old plan or another previously successful case.
         stage.mkdir()
         journal = stage / "journal"
         shutil.copytree(folder / "plan" / "journal", journal)
         result = case.reveal(journal, pin, "demo")
         self._commit(stage, anchors, pin, result)
+        persist(claim / "complete", (anchors / "outcome").read_bytes())
 
 
 def content(before, report):
