@@ -24,7 +24,8 @@ def quote(symbol=A, value=100.1, age=300):
 
 
 def future():
-    return dict(snapshot=SNAP, through_ms=D + 60_000, prices={A:102.0, B:None, C:49.0})
+    return dict(snapshot=SNAP, through_ms=D + 60_000, prices={A:102.0, B:None, C:49.0},
+                received_ms={A:D+60_000, B:None, C:D+60_001})
 
 
 def choice(action):
