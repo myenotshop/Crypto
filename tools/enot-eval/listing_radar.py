@@ -617,6 +617,9 @@ def compare(plan, expected, evidence, scans, receipt, outcomes):
                      for uid, message in sorted(result["future"].get("price_message_ids", {}).items())])
         report["entry_round"] = entry.reservations(
             requests,sales,linked._scheduled(sessions,sales),linked)
+        if plan.exit_wait_ms is not None and len(plan.moments) == 1:
+            report["snapshot_exit_evidence"] = closing.snapshot_evidence(
+                report["entry_round"], requests, sales, sessions)
         if plan.grid is not None:
             equity.annotate_reserves(plan.grid,sessions,report["entry_round"],requests)
         if len(scenarios) > 1:
