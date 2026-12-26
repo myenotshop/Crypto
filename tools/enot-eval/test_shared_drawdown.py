@@ -102,3 +102,51 @@ class SharedPrice(TestCase):
         self.assertIsNone(eq._same_trade(rows,LEFT,RIGHT,LEFT+1000,CUT-1))
         self.assertIsNotNone(eq._same_trade(rows,LEFT,RIGHT,LEFT+1000,CUT))
         self.assertIsNone(eq._same_trade(rows,LEFT,LEFT+tape.AGE,LEFT+1000,CUT))
+
+
+def series(values, *, delay=0):
+    step=500
+    grid=eq.Grid(P,P+(len(values)+1)*step,step,0)
+    sessions=[]
+    for sid,sym,price in (("a","A",45),("b","B",42)):
+        stream="synthetic/trade/v1/"+sym
+        rows=[]
+        for j,v in enumerate([42,*values,42]):
+            h=P+step*j
+            if sym=="A":
+                n=0 if j==0 else 2 if j==len(values)+1 else 1
+                if j==0 or j==len(values)+1:
+                    rows.append(dict(kind="trade",seq=n,event_ms=h-1,price=45,received_ms=h,stream=stream))
+            else:
+                n=j
+                rows.append(dict(kind="trade",seq=n,event_ms=h-1,price=v,received_ms=h,stream=stream))
+            rows.append(dict(kind="mark",last_seq=n,through_ms=h,received_ms=h+(delay if j==len(values) and sym=="A" else 0),stream=stream))
+        tape.verify_group([(stream,P-1,P+60000,rows)])
+        sessions.append((dict(source=[{},dict(id=sid)],tape=tape.contract(P,0,[dict(symbol=sym)])),
+                         dict(future=dict(through_ms=P+60000,prices={sym:price}),tape_messages={sym:rows}),None))
+    ledger=[dict(action="enter",at_ms=P,before=101,after=55,key=("a","A")),
+            dict(action="enter",at_ms=P,before=55,after=14,key=("b","B"))]
+    return eq._curve(grid,dict(cash=14,ledger=ledger),*eq._reader(sessions))
+
+def exhaustive(values):
+    def dd(x):
+        path=[101]+[14+v+x for v in values]+[101]
+        return max(max(path[:i+1])-v for i,v in enumerate(path))
+    return min(map(dd,range(1,120)))
+
+class SharedRun(TestCase):
+    def test_run_and_break(self):
+        for values in [(60,40,20),(20,40,60),(20,80,50,42),(20,60,40,80)]:
+            c = series(values)
+            self.assertEqual(c["drawdown"]["lower"],exhaustive(values))
+            self.assertEqual(c["shared_marks"][-1]["left_ms"],P+500)
+            self.assertEqual(c["shared_marks"][-1]["right_ms"],P+500*len(values))
+            self.assertIsNone(c["drawdown"]["exact"])
+        late = series([60,40,20],delay=1)
+        self.assertEqual(late["drawdown"]["lower"],20)
+        self.assertEqual(len(late["shared_marks"]),1)
+
+    def test_all_short_runs(self):
+        for size in (3,4):
+            for values in product((1,20,40,60,85,115),repeat=size):
+                self.assertEqual(series(values)["drawdown"]["lower"],exhaustive(values),values)
