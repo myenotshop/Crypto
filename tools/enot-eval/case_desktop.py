@@ -376,6 +376,20 @@ def _drawdown_lines(valuation):
     return lines
 
 
+def _comparison_lines(report, cards):
+    """Only compare pairs established by the verified one-decision report."""
+    names = {role: card[0] for role, card in zip(case.ROLES, cards, strict=True)}
+    pairs = report["single_case"]["pairs"]
+    if not pairs:
+        return ["Нет подтверждённых пар."]
+    lines = []
+    for pair in pairs:
+        left, right = names[pair["left"]], names[pair["right"]]
+        suffix = " только при общей цене исполнения" if pair["conditional"] else ""
+        lines.append(f"{left} − {right} = {pair['delta']:+d}{suffix}")
+    return lines
+
+
 def content(before, report):
     """Presentation derived only from the verified fixture, in decision order."""
     row = before["row"]
@@ -687,6 +701,10 @@ class Window:
             line("План сохранён. Нажмите «Раскрыть», чтобы увидеть исход.",12,TEAL,True)
             return
         line("02    Итог по журналу   /   после комиссий     ·     " + result[:12],14,NAVY,True)
+        reserve = case._reserve_lines(report)
+        if reserve:
+            line("Карточки восстановлены с учётом позднего запрета. "
+                 "Отдельно ниже показано, что было доступно в момент решения.", 10, NAVY, True)
         for panel,(role,title,detail,net) in zip(grid(),results,strict=True):
             wrapped(panel,role,11,NAVY,True)
             wrapped(panel,title,16,TEAL if net and net>0 else "#a63521" if net else NAVY,True)
@@ -696,6 +714,15 @@ class Window:
             line("Время от входа по журналу. Между сделками цены неизвестны. "
                  "Исполнение по уровню отмены не моделируется.",10)
         line(case._entry_note(report),10)
+        line("Разница чистых итогов по карточкам · без общего рейтинга", 11, NAVY, True)
+        for comparison in _comparison_lines(report, results):
+            line(comparison, 10)
+        if reserve:
+            line(reserve[0], 12, NAVY, True)
+            for detail in reserve[1:]:
+                line(detail, 10)
+            line("Резерв снят после запрета. В этом варианте покупок не было. "
+                 "Пропущенная заявка B не повторялась.", 10)
         line("Оценка счёта восстановлена по журналу. Между шагами падение могло быть глубже. "
              "Один пример не доказывает прибыльность.",10)
 
