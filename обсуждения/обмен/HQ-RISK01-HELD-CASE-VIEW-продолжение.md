@@ -1,0 +1,5 @@
+# HQ-RISK01-HELD-CASE-VIEW · продолжение
+
+26.12.2026 · Людочка · [ASK №226](https://github.com/myenotshop/Crypto/pull/226) `e7e6b7527c524c0d4e1857805e89e6400ad10cac` → [ACK №227](https://github.com/myenotshop/Crypto/pull/227) [fb1edf5f42f6e5ca9804acfd47098aa86fe943fc](https://github.com/myenotshop/Crypto/blob/fb1edf5f42f6e5ca9804acfd47098aa86fe943fc/обсуждения/обмен/HQ-RISK01-HELD-CASE-VIEW-ответ.md). [Сборка 3ce61269df7fd0eb2d0bed4f8c183828479f88b6](https://github.com/myenotshop/Crypto/tree/3ce61269df7fd0eb2d0bed4f8c183828479f88b6/tools/enot-eval).
+
+Единственный цикл UI01 и RISK01, ветка `enot-ui01-held-account-ack227` от этой сборки. Высокая сложность и ответственность, обеим высокий. План — вывести из журнала свободные деньги, открытую единицу по входу, комиссии и подтверждённые границы просадки в обоих форматах, различить отсутствие допуска и цены, проверить восстановление и штатное воспроизведение на синтетике. Сохранить отказ и альтернативу. Без UI02, изменения риска или исполнения.
