@@ -261,8 +261,31 @@ def _verified(refs, frozen, receipts):
     return sessions
 
 
-def evaluate(refs, frozen, receipts, *, denied=frozenset()):
-    sessions = _verified(refs, frozen, receipts)
+def _scheduled(sessions, sales):
+    """Overlay permission times without changing any verified price evidence.
+
+    An unproven permission has no unconditional credit. Its hypothetical
+    allowed branch retains the price clock under the scenario envelope.
+    """
+    if not sales:
+        return sessions
+    clocks = {(r["snapshot"],r["uid"]):r["permission_ms"] for r in sales
+              if r["status"] == "allowed"}
+    scheduled = []
+    for plan, result, log in sessions:
+        sid = plan["source"][1]["id"]
+        future = result["future"]
+        times = dict(future["received_ms"])
+        for symbol, price_time in times.items():
+            proof = clocks.get((sid,symbol))
+            if proof is not None and price_time is not None and future["prices"][symbol] is not None:
+                times[symbol] = max(price_time, proof)
+        scheduled.append((plan,dict(result,credit_ms=times),log))
+    return scheduled
+
+
+def evaluate(refs, frozen, receipts, *, denied=frozenset(), sales=()):
+    sessions = _scheduled(_verified(refs, frozen, receipts), sales)
     return {role:_account(role,sessions,denied=denied) for role in sessions[0][0]["versions"]}
 
 
@@ -281,14 +304,14 @@ def compare_pair(refs, frozen, receipts, left, right):
     return dict(frozen=frozen, left=left, right=right, accounts=accounts, **comparison)
 
 
-def compare_three(refs, frozen, receipts, *, denied=frozenset()):
+def compare_three(refs, frozen, receipts, *, denied=frozenset(), sales=()):
     """Simultaneous results for three separately funded synthetic accounts.
 
     run_triples and net_triples follow roles. Index 0 for no_entry is the
     unique empty ledger. All charges remain in accounts[role].diagnostic.runs
     for active accounts. No role is imputed or ranked.
     """
-    sessions = _verified(refs, frozen, receipts)
+    sessions = _scheduled(_verified(refs, frozen, receipts), sales)
     plans = [plan for plan, _, _ in sessions]
     roles = ("local", "A", "B")
     require(set(plans[0]["versions"]) == set(roles), "Need local, A and B")
