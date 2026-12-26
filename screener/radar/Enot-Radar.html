@@ -92,6 +92,12 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <div id="paperWarn" class="wake" role="status"></div>
 <button id="paperOriginal" hidden>Скачать исходную строку без изменений (.txt)</button>
 <div id="paperRows"></div>
+<div class="wake" id="altWarning" role="status"></div>
+<details><summary>Лидер и второй кандидат · сравнение после расходов</summary>
+<p id="altSummary"></p>
+<small>Второй кандидат зафиксирован при выборе. Сравниваем первые прочитанные закрытия через 2 и 5 минут. Разница в процентных пунктах равна результату второго минус результат лидера. В среднем только полные пары, включая поздние. Без повторной сверки цен второго и без обучения. Храним сравнения в пределах последних 256 объяснений.</small>
+<div id="altRecent" style="white-space:pre-line;overflow-wrap:anywhere;margin:10px 0"></div>
+<button id="altFile" disabled>Скачать наблюдения второго кандидата JSON</button></details>
 <details><summary>История проходов · <span id="runCounts"></span></summary>
 <small>Последние 256 событий в этом браузере. Пауза между проходами не считается прерыванием. Старые сделки без истории проходов не проверены.</small>
 <div id="runWarning" class="wake" role="status"></div>
@@ -376,10 +382,11 @@ const Paper=(()=>{
      log[i]={...x,exitAudit:{...audit,review:{T,now,price}}};
    }
  }
- function step(state,snap,historical=false,report){
+ function step(state,snap,historical=false,report,observeRows){
    const {T,now}=snap;
    if(!Number.isSafeInteger(T)||T%M||T<=state.last||!Number.isFinite(now)||now<T)return state;
    const log=state.log.slice(),current=currentRows(snap.res,T);
+   if(!historical&&observeRows)observeRows(current.rows);
    if(!historical)reviewExits(log,snap,current.rows);
    if(open(log.at(-1)))log[log.length-1]=settle(log.at(-1),snap,current.rows);
    if(!open(log.at(-1))){
@@ -1554,7 +1561,8 @@ function paperChoices(state,allowStorage){
    set('selectionWarning',warning);
  }
  show();
- return {dump,add(row,item,saved){
+ return {dump,get:t=>items.get(t),saved:()=>!warning&&allowStorage&&localStorage.getItem(key)===raw,
+   add(row,item,saved){
    if(!valid(row,item))return;
    items.set(item.T,item);
    if(items.size>limit)items.delete(items.keys().next().value);
@@ -1582,6 +1590,120 @@ function paperChoices(state,allowStorage){
  }};
 }
 
+// Shadow comparison only. It never opens a position or changes a decision.
+// Attach rank two on the decision scan only. Old ledgers cannot be backfilled.
+function paperAlternatives(initial,choices,allowStorage){
+ const key='enot-paper-alternative-v1',M=Radar.MIN,items=new Map();
+ const version='rank2-close-2-5-v1';
+ const stamp=new Intl.DateTimeFormat('ru-RU',{dateStyle:'short',timeStyle:'medium',timeZone:'Europe/Kyiv'});
+ const scans=new Map(initial.log.map(x=>[x.T,x]));
+ const dump=()=>JSON.stringify({version,rule:Paper.selectionRule,cost:Paper.costRule,
+   training_eligible:false,records:[...items.values()]});
+ let raw=null,warning='';
+ const exact=(x,names)=>x&&typeof x==='object'&&Object.keys(x).length===names.length&&
+   names.every(k=>Object.hasOwn(x,k));
+ function valid(x){
+   if(!exact(x,['T','now','leader','symbol','side','entry','exit']))return false;
+   const choice=choices.get(x.T),second=choice?.top[1];
+   if(!second||x.now!==choice.now||x.leader!==choice.top[0].symbol||
+      x.symbol!==second.symbol||x.side!==second.side)return false;
+   function point(p,at){
+     if(!exact(p,['T','now','price','source']))return false;
+     const scan=scans.get(p.T),c=scan?.coverage;
+     if(scan&&scan.now!==p.now||c&&(p.source==='rest'?c.usable<=c.streamed:!c.streamed))return false;
+     return Number.isSafeInteger(p.T)&&p.T%M===0&&
+       p.T>=at&&p.T<at+Radar.N*M&&p.T<=initial.last&&Number.isSafeInteger(p.now)&&
+       p.now>=p.T&&p.now<=p.T+90000&&p.now<=Date.now()+90000&&
+       Number.isFinite(p.price)&&p.price>0&&
+       (p.source==='rest'||p.source===(p.T===at?'stream':'carried'));
+   }
+   if(x.entry===null)return x.exit===null;
+   if(!point(x.entry,x.T+2*M))return false;
+   if(x.exit===null)return x.entry.T<x.T+5*M;
+   return point(x.exit,x.T+5*M)&&x.exit.T>=x.entry.T&&
+     (x.entry.T<x.T+5*M||x.exit.T===x.entry.T&&x.exit.now===x.entry.now&&
+      x.exit.source===(x.entry.source==='rest'?'rest':x.exit.T===x.T+5*M?'stream':'carried'));
+ }
+ if(allowStorage)try{
+   raw=localStorage.getItem(key);
+   if(raw!==null){
+     const db=JSON.parse(raw);
+     if(!exact(db,['version','rule','cost','training_eligible','records'])||
+        db.version!==version||db.rule!==Paper.selectionRule||db.cost!==Paper.costRule||
+        db.training_eligible!==false||!Array.isArray(db.records)||db.records.length>256)throw Error();
+     let last=0;
+     for(const x of db.records){
+       if(!valid(x)||x.T<=last)throw Error();
+       items.set(x.T,x);last=x.T;
+     }
+   }
+ }catch{
+   items.clear();
+   warning='Сравнения не прошли проверку. Исходные данные не перезаписаны.';
+ }
+ scans.clear();
+ function observe(snap,rows,choice,saved){
+   const {T,now,streamSymbols}=snap;
+   let changed=false;
+   for(const [t,x] of items){
+     if(!choices.get(t)){items.delete(t);changed=true;continue}
+     if(!streamSymbols||x.exit||T<t+2*M||T>=(x.entry?t+5*M:t+2*M)+Radar.N*M)continue;
+     const row=rows.get(x.symbol);
+     if(!row)continue;
+     const point=at=>({T,now,price:row.c[Radar.N-1-(T-at)/M],
+       source:streamSymbols.has(x.symbol)?(T===at?'stream':'carried'):'rest'});
+     if(!x.entry){x.entry=point(t+2*M);changed=true}
+     if(T>=t+5*M){x.exit=point(t+5*M);changed=true}
+   }
+   if(choice?.top[1]&&choice===choices.get(T)){
+     const {symbol,side}=choice.top[1];
+     items.set(T,{T,now,leader:choice.top[0].symbol,symbol,side,entry:null,exit:null});
+     changed=true;
+   }
+   if(!changed||warning)return;
+   try{
+     if(!allowStorage||!saved||!choices.saved()||localStorage.getItem(key)!==raw)throw Error();
+     const next=dump();
+     localStorage.setItem(key,next);raw=next;
+   }catch{warning='Новые сравнения только в этой вкладке. Скачай JSON до закрытия.'}
+ }
+ function render(attempts,last){
+   let eligible=0,missing=0,waiting=0,full=0,late=0,sum=0,unknown=0;
+   const lines=[];
+   for(const {row,end,seen} of attempts){
+     if(row.eligible<2)continue;
+     eligible++;
+     const x=items.get(row.T);
+     if(!x){unknown++;continue}
+     const prefix=stamp.format(row.T)+' · '+
+       row.symbol+' / '+x.symbol+(x.side>0?' лонг':' шорт')+' · ';
+     const expired=(!x.entry&&last>=row.entryAt+Radar.N*M)||(!x.exit&&last>=row.exitAt+Radar.N*M);
+     if(row.status==='gap'||expired){
+       missing++;lines.push(prefix+'нет наблюдения');continue;
+     }
+     if(!x.exit||row.status!=='closed'){
+       waiting++;lines.push(prefix+'ждём данные');continue;
+     }
+     const net=Paper.account(x.side,x.entry.price,x.exit.price).net,diff=net-row.net;
+     if(!Number.isFinite(diff)){missing++;lines.push(prefix+'ошибка расчёта');continue}
+     const delayed=x.entry.now>=row.entryAt+M||x.exit.now>=row.exitAt+M||
+       row.entryAudit?.first?.now>=row.entryAt+M||seen>=row.exitAt+M;
+     const disputed=entryQuality(row,end)==='changed'||row.exitAudit?.review&&row.exitAudit.review.price!==row.exit;
+     full++;sum+=diff;if(delayed)late++;
+     lines.push(prefix+fmt(row.net,3)+'% / '+fmt(net,3)+'% · разница '+fmt(diff,3)+' п.п.'+
+       (delayed?' · позднее чтение':'')+(disputed?' · расхождение у лидера':''));
+   }
+   set('altWarning',warning);
+   $('altFile').disabled=!items.size;
+   set('altSummary','С выбором из двух и более — '+eligible+' · полных сравнений '+full+
+     ' · из них поздних '+late+' · ждём '+waiting+' · нет наблюдения '+missing+
+     ' · без записи сравнения '+unknown+' · один кандидат '+(attempts.length-eligible)+
+     (full?' · средняя разница '+fmt(sum/full,3)+' п.п.':''));
+   set('altRecent',lines.slice(-5).reverse().join('\n'));
+ }
+ return {observe,render,dump};
+}
+
 const paperUI=(()=>{
  const key='enot-paper-v1', num=x=>Number.isFinite(x)&&x>0;
  let state=Paper.fresh(),raw=null,warn='',unreadable=false;
@@ -1597,6 +1719,7 @@ const paperUI=(()=>{
    warn='Не удалось прочесть журнал. Старые данные не перезаписываются. Новые записи хранятся только в этой вкладке до её закрытия или перезагрузки.';
  }
  const choices=paperChoices(state,!unreadable);
+ const alternatives=paperAlternatives(state,choices,!unreadable);
  const stamp=t=>new Date(t).toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',timeZone:'Europe/Kyiv'})+' '+time(t);
  const signed=x=>(x>0?'+':'')+fmt(x,3)+'%';
  // Chart x coordinates are candle opens. A recorded close belongs to the
@@ -1674,6 +1797,7 @@ const paperUI=(()=>{
      const end=state.log[i+1]?.T??state.last;
      if(row.symbol&&Paper.valid(row.symbol))attempts.push({row,end,seen:state.log[i+1]?.now});
    }
+   alternatives.render(attempts,state.last);
    const gaps=state.log.filter(x=>x.status==='gap').length;
    const skipped=state.log.filter(x=>x.status==='skip'||x.status==='stale').length;
    const labels={matched:'Вход совпал при закрытии',changed:'Расхождение входа',late:'Позднее чтение',
@@ -1741,6 +1865,7 @@ const paperUI=(()=>{
    const link=document.createElement('a');link.href=url;link.download=prefix+Date.now()+suffix;link.click();
    setTimeout(()=>URL.revokeObjectURL(url),5000);
  }
+ $('altFile').onclick=()=>download(alternatives.dump(),'enot-alternative-','.json','application/json');
  $('selectionFile').onclick=()=>download(choices.dump(),'enot-selection-','.json','application/json');
  $('paperOriginal').onclick=()=>{
    if(unreadable&&raw!==null)download(raw,'enot-paper-original-','.txt','text/plain;charset=utf-8');
@@ -1750,8 +1875,8 @@ const paperUI=(()=>{
  };
  render();
  return {chart,chartLabel,record(snap){
-   let choice;
-   const next=Paper.step(state,snap,false,item=>{choice=item});
+   let choice,rows;
+   const next=Paper.step(state,snap,false,item=>{choice=item},data=>{rows=data});
    if(next===state)return false;
    // Only a new decision owns this scan. Never replace plan evidence at entry or exit.
    const decision=next.log.at(-1);
@@ -1762,6 +1887,7 @@ const paperUI=(()=>{
      else{const s=JSON.stringify(state);localStorage.setItem(key,s);raw=s;}
    }catch{warn='Журнал в памяти вкладки. Скачай JSON до закрытия.'}
    if(choice)choices.add(decision,choice,!warn);
+   alternatives.observe(snap,rows,choice,!warn);
    render();
    return true;
  }};

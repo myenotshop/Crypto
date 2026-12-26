@@ -92,6 +92,12 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <div id="paperWarn" class="wake" role="status"></div>
 <button id="paperOriginal" hidden>Скачать исходную строку без изменений (.txt)</button>
 <div id="paperRows"></div>
+<div class="wake" id="altWarning" role="status"></div>
+<details><summary>Лидер и второй кандидат · сравнение после расходов</summary>
+<p id="altSummary"></p>
+<small>Второй кандидат зафиксирован при выборе. Сравниваем первые прочитанные закрытия через 2 и 5 минут. Разница в процентных пунктах равна результату второго минус результат лидера. В среднем только полные пары, включая поздние. Без повторной сверки цен второго и без обучения. Храним сравнения в пределах последних 256 объяснений.</small>
+<div id="altRecent" style="white-space:pre-line;overflow-wrap:anywhere;margin:10px 0"></div>
+<button id="altFile" disabled>Скачать наблюдения второго кандидата JSON</button></details>
 <details><summary>История проходов · <span id="runCounts"></span></summary>
 <small>Последние 256 событий в этом браузере. Пауза между проходами не считается прерыванием. Старые сделки без истории проходов не проверены.</small>
 <div id="runWarning" class="wake" role="status"></div>

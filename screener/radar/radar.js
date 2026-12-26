@@ -231,10 +231,11 @@ const Paper=(()=>{
      log[i]={...x,exitAudit:{...audit,review:{T,now,price}}};
    }
  }
- function step(state,snap,historical=false,report){
+ function step(state,snap,historical=false,report,observeRows){
    const {T,now}=snap;
    if(!Number.isSafeInteger(T)||T%M||T<=state.last||!Number.isFinite(now)||now<T)return state;
    const log=state.log.slice(),current=currentRows(snap.res,T);
+   if(!historical&&observeRows)observeRows(current.rows);
    if(!historical)reviewExits(log,snap,current.rows);
    if(open(log.at(-1)))log[log.length-1]=settle(log.at(-1),snap,current.rows);
    if(!open(log.at(-1))){
