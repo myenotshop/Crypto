@@ -4,6 +4,7 @@ A stop affects new entries only. A delisting is permanent for that UID.
 Every initial listing starts enabled. No policy for forced exits.
 """
 from itertools import product
+from sys import float_info
 
 from costs import require
 from memory import as_bytes
@@ -310,6 +311,88 @@ def _role_prefix(plans, keys, requests, options, credits, linked, queues, uncert
                 blocked_before=boundary, settled=None)
 
 
+def _price_examples(conditions, keys, fee):
+    """One integer price vector per feasible reserve set, with no price scan.
+
+    A role depends on neither credit, one, or their sum. Intersect all
+    inclusive integer intervals. The smallest feasible sum can be split
+    greedily because there are no holes between either pair of bounds.
+    """
+    roles = ("local", "A", "B")
+    examples = []
+    # trial._validate_outcome accepts supplied prices through float_info.max.
+    limit = int(float_info.max) - fee
+    for flags in product((False, True), repeat=3):
+        # Mask 0 has no proceeds, 1 and 2 are the axes, 3 is their sum.
+        low = [0, 0, 0, 0]
+        high = [0, limit, limit if len(keys) == 2 else 0, 2*limit]
+        selected = []
+        for role, buy in zip(roles, flags, strict=True):
+            mask, need = conditions[role]
+            if buy:
+                low[mask] = max(low[mask], need)
+                selected.append(role)
+            else:
+                high[mask] = min(high[mask], need-1)
+        total = max(low[3], low[1]+low[2])
+        if any(a > b for a, b in zip(low, high)) or total > min(high[3], high[1]+high[2]):
+            continue
+        first = max(low[1], total-high[2])
+        proceeds = (first, total-first)
+        prices = [v+fee for v in proceeds[:len(keys)]]
+        examples.append(dict(reserve=selected, prices=prices))
+    return examples
+
+
+def _joint_funding(sessions, queues, requests, permissions, lost, variants, fee):
+    """Counterfactual timely supplied prices. Never post hypothetical money."""
+    if len(sessions) != 2 or len(variants) != 1 or not 1 <= len(lost) <= 2:
+        return None
+    if any(p["outcome_source"] != "supplied" or p["source"][1]["mode"] != "fixture"
+           for p, _, _ in sessions):
+        return None
+    first, result, _ = sessions[0]
+    second = sessions[1][0]
+    start = first["source"][1]["id"]
+    target = second["source"][1]["id"]
+    at = second["input"]["decision_ms"]
+    if len(queues[target]) != 1 or result["future"]["through_ms"] >= at:
+        return None
+    (key, required), = queues[target]
+    roles = ("local", "A", "B")
+    accounts = variants[0]["accounts"]
+    if (set(accounts) != set(roles) or set(requests[key]["roles"]) != set(roles)
+            or requests[key]["status"] != "allowed"):
+        return None
+    # The only variables here are the missing sale prices. A late or
+    # ambiguous proof or quote needs a distinct ordering calculation.
+    for prior, _ in queues[start]:
+        sale = permissions.get(prior)
+        entry = requests[prior]
+        if (entry["status"] != "allowed" or entry["proof_ms"] >= at
+                or not sale or sale["status"] != "allowed" or sale["permission_ms"] >= at):
+            return None
+        if prior not in lost and result["future"]["received_ms"][prior[1]] >= at:
+            return None
+
+    missing = sorted(lost)
+    conditions = {}
+    for role in roles:
+        account = accounts[role]
+        rows = account["decisions"]
+        if not rows or rows[-1]["key"] != key:
+            return None
+        reserved = {r["key"] for r in rows[:-1] if r["action"] == "reserve"}
+        mask = sum(1 << i for i, k in enumerate(missing) if k in reserved)
+        conditions[role] = mask, required-rows[-1]["free_before"]
+    examples = _price_examples(conditions, missing, fee)
+    recorded = [r for r in roles if accounts[r]["decisions"][-1]["action"] == "reserve"]
+    require(any(row["reserve"] == recorded and row["prices"] == [fee]*len(missing)
+                for row in examples), "Missing zero-proceeds funding case")
+    return dict(basis="if_supplied_sales_arrive_before_decision", key=key,
+                required=required, missing=missing, examples=examples)
+
+
 def _funding_check(prefix, keys, queues, requests, permissions, lost_prices, fee):
     """Affordability at the first stable stop, not a fill or a ledger row.
 
@@ -526,9 +609,14 @@ def reservations(requests, sales, sessions, linked):
         # missing evidence. Replay the recorded policy separately, with the
         # same cut for every role. Never mix their independent projections.
         recorded = dict(basis="confirmed_credits_only", paths=variants)
-        return dict(recorded_reservations=recorded,
-                    status="possible_sale_before_or_at_decision", variants=None,
-                    prefix_basis="recorded_spendable_cash", reservation_prefixes=prefixes)
+        report = dict(recorded_reservations=recorded,
+                      status="possible_sale_before_or_at_decision", variants=None,
+                      prefix_basis="recorded_spendable_cash", reservation_prefixes=prefixes)
+        funding = _joint_funding(sessions, queues, by_key, permissions, lost_prices,
+                                 variants, linked.FEE)
+        if funding is not None:
+            report["joint_funding"] = funding
+        return report
     if len(times)==1:
         return dict(status="atomic_batch",at_ms=times[0],variants=variants)
     return dict(status="credit_batches" if joint else "pre_credit_batches",
