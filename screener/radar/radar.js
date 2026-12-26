@@ -5,15 +5,25 @@ const Radar=(()=>{
     const s=a.slice().sort((x,y)=>x-y);
     return (s[s.length/2]+s[s.length/2-1])/2;
   }
+  // JSON numbers have no spelling after parsing. Strings must be plain
+  // decimals. Never coerce booleans, arrays or other objects into prices.
+  function candleNumber(value){
+    if(typeof value==='number')return Number.isFinite(value)&&value>=0?value:null;
+    if(typeof value!=='string'||!/^\d+(\.\d+)?$/.test(value))return null;
+    const n=Number(value);
+    if(!Number.isFinite(n)||(n===0&&/[1-9]/.test(value)))return null;
+    return n;
+  }
   function series(k,T){
     if(T%MIN || !Array.isArray(k) || k.length!==N) return null;
     const c=[],v=[],r=[];
     for(const [i,b] of k.entries()){
       const t=T-(N-i)*MIN;
-      if(!Array.isArray(b)||b[0]!==t||b[6]!==t+MIN-1||
-        !(+b[4]>0)||!Number.isFinite(+b[4])||!/^\d+(\.\d+)?$/.test(b[7])||!Number.isFinite(+b[7]))return null;
-      if(i) r.push(b[4]/c.at(-1)-1);
-      c.push(+b[4]);v.push(+b[7]);
+      if(!Array.isArray(b)||b[0]!==t||b[6]!==t+MIN-1)return null;
+      const price=candleNumber(b[4]),volume=candleNumber(b[7]);
+      if(!price||volume===null)return null;
+      if(i)r.push(price/c.at(-1)-1);
+      c.push(price);v.push(volume);
     }
     return {c,v,r,T};
   }
@@ -157,7 +167,7 @@ const Radar=(()=>{
     if(![start,end].every(x=>Number.isFinite(x)&&x>0)||start===end)return null;
     return {mid:start+(end-start)/2,depth:Number.isFinite(price)?100*(end-price)/(end-start):null};
   }
-  return {MIN,N,movement,series,analyze,quote,bookIndex,coins,corr,signal,impulse};
+  return {MIN,N,candleNumber,movement,series,analyze,quote,bookIndex,coins,corr,signal,impulse};
 })();
 
 // PAPER-01. Reference returns only. Separate immutable rule and journal from SCR-008.

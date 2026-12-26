@@ -4,10 +4,11 @@ const MinuteFeed=(()=>{
  const {N,MIN}=Radar;
  function append(prev,k,T){
    if(prev?.T!==T-MIN||prev.c.length!==N||prev.v.length!==N||!k||k.t!==T-MIN||
-      k.T!==T-1||k.x!==true||k.i!=='1m'||!/^\d+(\.\d+)?$/.test(k.c)||!/^\d+(\.\d+)?$/.test(k.q)||
-      !(+k.c>0)||!Number.isFinite(+k.c)||!Number.isFinite(+k.q))return null;
-   return {T,c:prev.c.slice(1).concat(+k.c),v:prev.v.slice(1).concat(+k.q),
-     r:prev.r.slice(1).concat(+k.c/prev.c.at(-1)-1)};
+      k.T!==T-1||k.x!==true||k.i!=='1m')return null;
+   const price=Radar.candleNumber(k.c),volume=Radar.candleNumber(k.q);
+   if(!price||volume===null)return null;
+   return {T,c:prev.c.slice(1).concat(price),v:prev.v.slice(1).concat(volume),
+     r:prev.r.slice(1).concat(price/prev.c.at(-1)-1)};
  }
  function make(){
    let socket=null,signature='',symbols=new Set(),buckets=new Map(),next=0;

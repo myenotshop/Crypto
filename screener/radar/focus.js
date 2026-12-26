@@ -3,6 +3,11 @@
 const FocusM1=(()=>{
  const M=60000;
  const validPrice=p=>Number.isFinite(p)&&p>0;
+ // The focused chart also runs standalone, without the scanner.
+ function tickPrice(v){
+   if(typeof v==='string'&&/^\d+(\.\d+)?$/.test(v))v=Number(v);
+   return validPrice(v)?v:null;
+ }
  function side(c){
    const mean=n=>c.slice(-n).reduce((a,b)=>a+b,0)/n;
    const fast=mean(9),slow=mean(50),diff=fast-slow;
@@ -26,16 +31,17 @@ const FocusM1=(()=>{
    function ingest(d,now){
      const k=d?.k;
      if(ended||d?.e!=='kline'||d.s!==symbol||k?.s!==symbol||k.i!=='1m')return null;
+     const v=tickPrice(k.c);
      if(!Number.isSafeInteger(k.t)||k.t%M||k.T!==k.t+M-1||typeof k.x!=='boolean'||
         !Number.isSafeInteger(d.E)||d.E<k.t||!Number.isFinite(now)||d.E>now+2000||
-        !/^\d+(\.\d+)?$/.test(k.c)||!validPrice(+k.c))return {events:gap(),bad:true};
+        v===null)return {events:gap(),bad:true};
      if(k.t<bar){
-       if(k.x&&k.t===bar-M&&+k.c!==values.at(-1))return {events:[{status:'unknown',dir:0,bar:k.t},...gap()],bad:true};
+       if(k.x&&k.t===bar-M&&v!==values.at(-1))return {events:[{status:'unknown',dir:0,bar:k.t},...gap()],bad:true};
        return null;
      }
      if(k.t!==bar||now-d.E>10000||d.E-k.t> M+10000||
         (k.x&&d.E<k.T))return {events:gap(),bad:true};
-     const v=+k.c,events=[];
+     const events=[];
      if(lastE===d.E&&last===v&&!k.x)return null;
      if(d.E<lastE||(last!==null&&d.E===lastE&&last!==v&&!k.x))return {events:gap(),bad:true};
      if((lastE<0?d.E-bar:d.E-lastE)>10000){
@@ -49,7 +55,7 @@ const FocusM1=(()=>{
      const next=values.slice(1).concat(v),dir=side(next);
      const candidate=dir&&dir!==prev?dir:0;
      // A new cumulative extreme can disprove continuity, but its absence cannot prove it.
-     const h=Number(k.h),l=Number(k.l);
+     const h=tickPrice(k.h),l=tickPrice(k.l);
      if(validPrice(h)&&validPrice(l)&&h>=v&&l<=v&&h>=l){
        const edge=pending>0?l:h;
        const fresh=pending>0?lo!==null&&l<lo:hi!==null&&h>hi;
