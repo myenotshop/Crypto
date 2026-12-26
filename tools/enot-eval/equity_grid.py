@@ -135,17 +135,17 @@ def annotate(grid, sessions, reports):
 
 
 def annotate_reserves(grid, sessions, batch, requests):
-    """Revalue each one-round settlement. Never borrow another path's curve.
+    """Revalue each reservation settlement. Never borrow another path's curve.
 
     cash and equity reflect the reconstructed fills. free and reserved describe
     the end of the millisecond, after all messages timestamped there. For a
     pending fill the amount is already absent from reconstructed cash. For a
     pending refusal it must still be subtracted from freely available cash.
     """
-    if batch["status"] != "atomic_batch":
+    if batch["status"] not in ("atomic_batch","pre_credit_batches"):
         return
     read, due = _reader(sessions)
-    at = batch["at_ms"]
+    start = {(r["snapshot"],r["uid"]):r["at_ms"] for r in requests}
     proofs = {(r["snapshot"],r["uid"]):r["proof_ms"] for r in requests}
     for variant in batch["variants"]:
         for account in variant["accounts"].values():
@@ -165,14 +165,13 @@ def annotate_reserves(grid, sessions, batch, requests):
                     all(proofs[k]==t for k,t in returned.items()), "Inconsistent reserve")
             curve = _curve(grid,settled,read,due)
             account["valuation"] = curve
-            last = max((proofs[k] for k in amounts),default=None)
             for node in curve["nodes"]:
                 h = node["at_ms"]
-                pending = {k for k in amounts if at <= h < proofs[k]}
+                pending = {k for k in amounts if start[k] <= h < proofs[k]}
                 reserved = sum(amounts[k] for k in pending)
                 free = node["cash"]-sum(amounts[k] for k in pending if k in returned)
                 require(free>=0, "Overdrawn reserve")
-                proof = last if h>=at else None
+                proof = max((proofs[k] for k in amounts if start[k]<=h),default=None)
                 late = proof is not None and proof>h+grid.wait_ms
                 node.update(free=free,reserved=reserved,entry_proof_ms=proof,
                             entry_after_deadline=late,
