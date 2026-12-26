@@ -17,6 +17,7 @@ from review import card_view, confirmed_price
 from memory import as_bytes
 from panel import packet, _finite
 from costs import require
+import m1_horizon
 
 FIELDS = ("price", "oi")
 EMPTY = dict(side=None, expires_ms=None, **{k:dict(text="", level=None)
@@ -53,7 +54,7 @@ def plain(row):
 
 def _engine():
     return [j.app_version(), *[digest(Path(__file__).with_name(s).read_bytes().replace(b"\r\n", b"\n"))
-                              for s in ("panel.py", "trial.py")]]
+                              for s in ("panel.py", "trial.py", "m1_horizon.py")]]
 
 
 def _source(export, head, key, d):
@@ -153,7 +154,8 @@ def _project(snap, d, limits, quotes, revoked, needs):
     return dict(at_ms=snap["at_ms"], decision_ms=d, limits=limits, needs=list(needs), candidates=out), audit
 
 
-def start(folder, export, head, snapshot_id, decision_ms, versions, quotes, style="scalp", *, needs=()):
+def start(folder, export, head, snapshot_id, decision_ms, versions, quotes, style="scalp", *, needs=(),
+          outcome_source="supplied"):
     """The keys of versions are the entire predeclared set of active participants."""
     require(isinstance(versions, dict) and {"local"} <= versions.keys() <= {"local","A","B"}
             and all(map(j.word, versions.values())), "Bad participant list")
@@ -161,8 +163,12 @@ def start(folder, export, head, snapshot_id, decision_ms, versions, quotes, styl
     needs = tuple(needs)
     require(needs in ((), ("oi",)), "Unsupported required field")
     source, revoked = _source(export, head, snapshot_id, decision_ms)
+    require(outcome_source in ("supplied", m1_horizon.SOURCE), "Unknown outcome source")
+    if outcome_source == m1_horizon.SOURCE:
+        require(source[1]["mode"] == "fixture", "Synthetic M1 only")
+        m1_horizon.preflight(decision_ms)
     payload, audit = _project(source[1], decision_ms, j.LIMITS[style], tuple(quotes), revoked, needs)
-    plan = dict(source=source, audit=audit, head=head, versions=versions, style=style, engine=_engine(),
+    plan = dict(outcome_source=outcome_source, source=source, audit=audit, head=head, versions=versions, style=style, engine=_engine(),
                 input=payload, input_sha256=digest(as_bytes(payload)))
     raw = as_bytes(plan)
     folder.mkdir(parents=True, exist_ok=False)
@@ -387,20 +393,27 @@ def _release(folder, pin, loader, cohort, expected_receipt, expected_head=None, 
         require(expected_receipt == dict(head=head, outcome_sha256=digest(raw)),
                 "External outcome receipt mismatch")
         saved = json.loads(raw)
-        future = saved["future"]
-        require(saved == dict(binding, future=future, sha256=digest(as_bytes(future))),
+        evidence = saved["future"]
+        require(saved == dict(binding, future=evidence, sha256=digest(as_bytes(evidence))),
                 "Outcome changed")
     else:
         # A crash, invalid value or loader failure leaves a terminal marker.
         # There is no safe retry without evidence of the first observation.
         persist(marker, as_bytes(binding))
-        future = loader()
+        evidence = loader()
+    future = evidence
+    reasons = {}
+    if plan["outcome_source"] == m1_horizon.SOURCE:
+        # Persist the exact JSON evidence, including any ambiguous rows.
+        # Interpret the same representation on first release and recovery.
+        evidence = json.loads(as_bytes(evidence))
+        future, reasons = m1_horizon.resolve(plan, evidence)
     _validate_outcome(future, plan, horizon_ms)
     if expected_receipt is None:
-        raw = as_bytes(dict(binding, future=future, sha256=digest(as_bytes(future))))
+        raw = as_bytes(dict(binding, future=evidence, sha256=digest(as_bytes(evidence))))
         persist(path, raw)
     return dict(head=head, receipt=dict(head=head, outcome_sha256=digest(raw)),
-                cards=[dict(x["row"], status=x["status"]) for x in items], future=future)
+                cards=[dict(x["row"], status=x["status"]) for x in items], future=future, exit_reasons=reasons)
 
 
 def _validate_outcome(future, plan, horizon_ms):
