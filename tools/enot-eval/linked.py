@@ -366,9 +366,15 @@ def _account(role,sessions,*,denied=frozenset(),blocked_exits=frozenset()):
         # A missing price of a different, potentially executed sale remains unknown.
         ledger = partial_results._compare(sessions,known,INITIAL,FEE,blocked_exits=blocked_exits)
         partial = None
-        if ledger:
-            require(all(set(run["open_keys"]) <= blocked_exits for run in ledger["runs"]),
+        if ledger and any(set(run["open_keys"])-blocked_exits for run in ledger["runs"]):
+            # Single decision: no later order can use unresolved proceeds.
+            # The ordinary missing-price prefix is safe only if this role
+            # never bought a restricted unit under ANY compatible ordering.
+            require(len(sessions)==1 and all(not (set(run["open_keys"]) & blocked_exits)
+                                             for run in ledger["runs"]),
                     "Missing unrelated exit price")
+            ledger, partial = partial_results.calculate(sessions, known, [], INITIAL, FEE)
+            require(partial and partial["reason"]=="missing_exit","Expected missing sale")
     else:
         ledger, partial = partial_results.calculate(sessions, known, gaps, INITIAL, FEE)
     status = "incomplete" if partial else ledger["status"] if ledger else "no_entry"
