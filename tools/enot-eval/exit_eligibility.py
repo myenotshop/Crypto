@@ -19,9 +19,10 @@ def decisions(plan, messages, requests, read):
         events,marks,prefix = read(plan,messages,deadline)
         uid = req["uid"]
         state,reason = entry.verdict(plan.initial,events,marks,uid,q,closing=True)
+        proof,index = entry._proof(prefix,q,uid) if state=="allowed" else (None,None)
         rows.append(dict(snapshot=req["snapshot"], uid=uid, at_ms=q, deadline_ms=deadline,
                          roles=req["roles"], status=state, reason=reason,
-                         permission_ms=entry._proof(prefix,q,uid)[0] if state=="allowed" else None))
+                         permission_ms=proof, permission_index=index))
     return rows
 
 
