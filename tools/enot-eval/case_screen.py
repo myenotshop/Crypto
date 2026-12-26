@@ -62,7 +62,8 @@ def _policy(role, candidates, values):
     return answers
 
 
-def prepare(root):
+def prepare(root,permission="normal"):
+    require(permission in ("normal","held","held-b","unconfirmed"),"Bad fixture")
     root.mkdir()
     pin = lr.pin(PLAN)
     names, prefix = lr.before(PLAN,pin,SID,[])
@@ -97,9 +98,16 @@ def prepare(root):
     for role in ROLES:
         answers = _policy(role,candidates,values)
         trial.run(folder,key,role,lambda _:answers)
-    # Fixed synthetic permissions, no outcomes or market paths in the decision.
-    raw = as_bytes([dict(kind="mark",source=SOURCE,through_ms=t,last=0,got_ms=t+100)
-                    for t in (D,Q)])
+    # Synthetic permissions are sealed after decisions and before any outcome.
+    permissions = [dict(kind="mark",source=SOURCE,through_ms=D,last=0,got_ms=D+100)]
+    if permission in ("held","held-b"):
+        permissions.append(dict(kind="stop_exit",source=SOURCE,seq=1,
+                                uid=A if permission=="held" else B,
+                                effective_ms=D+30000,got_ms=D+30100))
+    if permission!="unconfirmed":
+        permissions.append(dict(kind="mark",source=SOURCE,through_ms=Q,
+                                last=len(permissions)-1,got_ms=Q+100))
+    raw = as_bytes(permissions)
     trial.persist(root/"listings",raw)
     evidence = lr.Evidence(root/"listings",trial.digest(raw),{SID:prefix})
     scans = {SID:radar.Scan(root/"source",head,(folder,key),root/"minute")}
@@ -136,15 +144,16 @@ def _world(name):
         for uid in { "gap": [A], "gap-b": [B], "gap-both": [A,B] }[name]:
             paths[uid].pop()
     else:
-        require(name=="demo","Unknown fixture")
+        require(name in ("demo","mid-gap","mid-gap-b"),"Unknown fixture")
     messages = {}
     for s,prices in paths.items():
         rows = messages[s] = []
         stream = "synthetic/trade/v1/"+s
         for i,p in enumerate(prices):
             h = D+10000*i
-            rows.append(dict(kind="trade",stream=stream,seq=i,event_ms=h-1,
-                             received_ms=h,price=p))
+            if i!=2 or (name,s) not in (("mid-gap",A),("mid-gap-b",B)):
+                rows.append(dict(kind="trade",stream=stream,seq=i,event_ms=h-1,
+                                 received_ms=h,price=p))
             rows.append(dict(kind="mark",stream=stream,through_ms=h,
                              received_ms=h+500,last_seq=i))
     return dict(snapshot=SID,messages=messages)
@@ -194,71 +203,102 @@ def _chart(symbol, points):
             +chart.drawing(symbol,points)+'</svg>')
 
 
-def _partial(report):
+def _drawdown(dd):
+    if not dd:
+        return "Просадка неизвестна"
+    if dd["exact"] is not None:
+        return f'Просадка {dd["exact"]}'
+    if dd["upper"] is None:
+        return f'Просадка от {dd["lower"]} · верх неизвестен'
+    return f'Просадка от {dd["lower"]} до {dd["upper"]}'
+
+
+def _accounts(report):
+    """Use only the verified single-case ledger and its own valuation."""
     summary = report["single_case"]
-    states = {"missing_exit":"Нет цены выхода", "withheld":"Выход запрещён",
-              "pass":"Отказ по правилу", "capital":"Не хватило средств",
-              "denied":"Вход запрещён", "closed":"Закрыта"}
+    accounts = {}
+    if report["shared"] is not None:
+        require(report["shared"]==report["separate"] and len(report["shared"])==1,
+                "Ambiguous result")
+        accounts = dict(zip(report["roles"],report["shared"][0]["accounts"],strict=True))
     cards = []
     for role in ROLES:
         v = summary["values"][role]
-        name = v["key"][1]+" · " if v["key"] else ""
-        net = "Итог неизвестен" if v["net"] is None else f'{v["net"]:+d} чистыми'
-        details = [name+states[v["state"]],f'Учтено комиссий {v["fees"]}']
-        for key in v["skipped"]:
-            details.append(key[1]+" · мало средств")
-        for key in v["denied"]:
-            details.append(key[1]+" · вход запрещён")
-        cards.append((NAMES[role],net,details))
+        ledger = v["ledger"]
+        tail = ledger[-1] if ledger else None
+        cash = tail["after"] if tail else linked.INITIAL
+        locked = tail["locked"] if tail else 0
+        dd = None
+        if role in accounts:
+            account = accounts[role]
+            require(account["cash"]==cash and account.get("locked",0)==locked,
+                    "Position mismatch")
+            dd = account["valuation"]["drawdown"]
+        elif not v["key"]:
+            dd = dict(exact=0)
+        net = v["net"]
+        title = "Итог неизвестен" if net is None else f"{net:+d} чистыми" if net else "0 чистыми"
+        lines = [f'Свободно {cash} · комиссии {v["fees"]}']
+        name = v["key"][1] if v["key"] else None
+        if v["state"]=="withheld":
+            require(locked>0,"No open unit")
+            lines += ["Выход запрещён",f"{name} · открыта 1 по {locked}"]
+        elif v["state"]=="missing_exit":
+            lines += ["Нет цены выхода",f"{name} · вход по {locked}"]
+        elif v["state"]=="closed":
+            sale, = (r for r in ledger if r["action"]=="exit")
+            px = sale["after"]-sale["before"]+sale["fee"]
+            lines += [f"{name} · выход {px}",f'Зачислено +{sale["at_ms"]-D} мс']
+        elif v["state"]=="pass":
+            lines.append("Отказ по правилу")
+        lines += [_drawdown(dd)]
+        for _,symbol in v["denied"]:
+            lines.append(f"{symbol} · вход запрещён")
+        for r in ledger:
+            if r["action"]=="skip" and r["reason"]=="capital":
+                lines.append(f'{r["key"][1]} · пропуск, доступно {r["before"]}')
+        cards.append((NAMES[role],title,lines,net))
     pairs = []
     for pair in summary["pairs"]:
         suffix = " при общей цене исполнения" if pair["conditional"] else ""
         pairs.append(f'{NAMES[pair["left"]]} − {NAMES[pair["right"]]} = {pair["delta"]:+d}'+suffix)
-    return cards,pairs
+    return cards,"Без общего рейтинга. "+(" · ".join(pairs) or "Нет подтверждённых пар.")
+
+
+def _unresolved(report):
+    if report["status"] in ("unproven_exit","unproven_entry"):
+        reason = ("Допуск выхода не подтверждён" if report["status"]=="unproven_exit"
+                  else "Допуск входа не подтверждён")
+        checks = (report["planned_exits"] or [])+(report["attempts"] or [])
+        if any(r["status"]=="unproven" and r["reason"]=="no_mark" for r in checks):
+            reason += " · нет отметки"
+        # validate_choices checked the refusal for every candidate.
+        return reason,f"Полный отказ · свободно {linked.INITIAL}, комиссий 0, открытых позиций 0, просадка 0."
+    return "Сравнение недоступно","Не хватает данных или не установлен порядок исполнения."
 
 
 def _results(report):
     if report is None:
         return ('<section><h2>Исход закрыт</h2>Решения сохранены. Для раскрытия запустите '
                 'reveal с контрольной суммой исходного среза.</section>')
-    if report["status"]!="complete" and report["single_case"]:
-        cards,pairs = _partial(report)
-        html = "".join(f'<article><h2>{escape(name)}</h2><b>{net}</b><div>'+
-                       "<br>".join(map(escape,details))+"</div></article>"
-                       for name,net,details in cards)
-        return ('<div class="grid">'+html+'</div><section class="alert">Без общего рейтинга. '+
-                escape(" · ".join(pairs) or "Нет подтверждённых пар.")+"</section>")
-    if report["status"] != "complete" or any(len(report[m] or []) != 1
-                                              for m in ("shared","separate")):
-        return ('<section class="alert"><h2>Сравнение недоступно</h2>'
-                'Неполные данные или неоднозначный порядок. Общего итога нет. '
-                'Пропуск цены нельзя заменить нулём.</section>')
-    witness = report["shared"][0]
-    require(witness == report["separate"][0],"Different execution paths")
-    cards = []
-    for role,account in zip(report["roles"],witness["accounts"],strict=True):
-        net,fee = account["net"],account["fees"]
-        shade = "good" if net>0 else "bad" if net<0 else ""
-        lines = []
-        for event in account["ledger"]:
-            symbol = escape(event["key"][1])
-            change = event["after"]-event["before"]
-            if event["action"] == "enter":
-                text = f'вход { -change-event["fee"]}, осталось {event["after"]}'
-            elif event["action"] == "exit":
-                text = f'выход {change+event["fee"]}, зачислено +{event["at_ms"]-D} мс'
-            else:
-                require(event["action"]=="skip" and event["reason"]=="capital","Unexpected skip")
-                text = f'пропуск, доступно {event["before"]}'
-            lines.append(f"<div>{symbol} · {text}</div>")
-        detail = "".join(lines) or "Ни одной заявки"
-        dd = account["valuation"]["drawdown"]
-        draw = dd["exact"] if dd and dd["exact"] is not None else "неизвестна"
-        cards.append(f'<article><h2>{NAMES[role]} <span class="{shade}">{net:+d}</span></h2>'
-                     f'<p>До затрат {net+fee:+d} · комиссии {fee}</p>'
-                     f'<p>Итог счёта <b>{account["cash"]}</b> · просадка {draw}</p>'
-                     f'<div class="line"><small>{detail}</small></div></article>')
-    return '<div class="grid">'+"".join(cards)+'</div>'
+    if not report["single_case"]:
+        reason,known = _unresolved(report)
+        return f'<section class="alert"><h2>{escape(reason)}</h2>{escape(known)} Без общего рейтинга.</section>'
+    cards,note = _accounts(report)
+    html = []
+    for role,(name,title,lines,net) in zip(ROLES,cards,strict=True):
+        shade = "bad" if net and net<0 else "good" if net else ""
+        detail = "<br>".join(map(escape,lines))
+        v = report["single_case"]["values"][role]
+        if net is not None:
+            detail += f'<div>До затрат {net+v["fees"]:+d}</div>'
+        if v["key"]:
+            entry = next(r for r in v["ledger"] if r["action"]=="enter")
+            detail += f'<small>Вход {entry["locked"]}, осталось {entry["after"]}</small>'
+        html.append(f'<article><h2>{escape(name)}</h2><p class="{shade}"><strong>{title}</strong></p>'
+                    f'<div class="line">{detail}</div></article>')
+    alert = "" if report["status"]=="complete" else f'<section class="alert">{escape(note)}</section>'
+    return '<div class="grid">'+"".join(html)+'</div>'+alert
 
 
 def render(root,digest,disclosure=None):
@@ -305,9 +345,9 @@ def _html(before,report,digest,disclosure):
 Оборот подтверждён за {D-row["selection"]["selected"][A]["available_ms"]} мс до решения.</small></section>
 <div class="grid">{"".join(cards)}</div>
 <section><h2>Один счёт на вариант · старт {linked.INITIAL}</h2>
-<p>Покупка одной единицы. Комиссия {linked.FEE} за сторону. После входа в A остаётся {linked.INITIAL-cost[A]}, на B нужно {cost[B]}.
-Уровни описывают план. В этой проверке выход через 60 с, без исполнения по уровням.</p>
-<small>Результат после обеих комиссий. Просадка на сетке 10 с в условных единицах.
+<p>Покупка одной единицы. Комиссия {linked.FEE} за сторону. Если купить A, останется {linked.INITIAL-cost[A]}, на B нужно {cost[B]}.
+Уровни описывают план. Выход запланирован через 60 с, без исполнения по уровням.</p>
+<small>Комиссия списывается только при исполнении. Просадка на сетке 10 с в условных единицах.
 Деньги освобождаются при зачислении.</small></section>
 {_results(report)}
 <footer>Статическая копия. Открытие файла не проверяет журнал. Сверьте квитанции через read --check.
@@ -325,7 +365,7 @@ def _svg(before,report,digest,disclosure):
     inputs = {c["symbol"]:c["inputs"] for c in before["snapshot"]["candidates"]}
     navy,muted,teal = "#152f49","#466077","#007566"
     extra = max(chart.height(v) for v in before["minutes"].values())-92
-    total = 744+extra
+    total = 744+extra+(60 if report else 0)
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="{total}" viewBox="0 0 1080 {total}">',
            f'<rect width="1080" height="{total}" fill="#eff4f8"/>']
 
@@ -361,50 +401,33 @@ def _svg(before,report,digest,disclosure):
             label(x+16,332+extra,row["rejected"][s],16,muted)
     out.append(f'<g transform="translate(0 {16+extra})">')
     label(28,375,"Енот проверяет входы по убыванию открытого интереса (OI). Альтернатива берёт лидера оборота.",16)
-    label(28,400,f"Старт {linked.INITIAL} на вариант. Одна единица, комиссия {linked.FEE} за сторону. Выход через 60 с, без исполнения по уровням.",16)
-    if report and report["status"]=="complete":
-        require(len(report["shared"])==1 and report["shared"]==report["separate"],"Ambiguous result")
-        for i,(role,a) in enumerate(zip(report["roles"],report["shared"][0]["accounts"],strict=True)):
+    label(28,400,f"Старт {linked.INITIAL} на вариант. Одна единица, комиссия {linked.FEE} за сторону. План выхода через 60 с, без сделок по уровням.",16)
+    if report and report["single_case"]:
+        cards,note = _accounts(report)
+        for i,(name,title,lines,net) in enumerate(cards):
             x = 22+i*350
-            rect(x,420,336,168)
-            label(x+16,451,NAMES[role],18,navy,True)
-            net = a["net"]
-            label(x+16,484,f"{net:+d} чистыми" if net else "0 чистыми",22,
-                  teal if net>=0 else "#ac3c28",True)
-            label(x+16,514,f'Счёт {a["cash"]}   /   комиссии {a["fees"]}',16)
-            entries = [r for r in a["ledger"] if r["action"]=="enter"]
-            if entries:
-                entry = entries[0]
-                sale = next(r for r in a["ledger"] if r["action"]=="exit")
-                px = sale["after"]-sale["before"]+sale["fee"]
-                label(x+16,542,f'{entry["key"][1]}   •   выход {px}',16,muted)
-                if a["capital_skips"]:
-                    label(x+16,570,f'B пропущен, осталось {entry["after"]}',16,muted)
-            else:
-                label(x+16,542,"Оба входа пропущены",16,muted)
-    elif report and report["single_case"]:
-        cards,pairs = _partial(report)
-        for i,(name,net,details) in enumerate(cards):
-            x = 22+i*350
-            rect(x,420,336,168)
-            label(x+16,450,name,18,navy,True)
-            label(x+16,482,net,20,navy,True)
-            for j,line in enumerate(details):
-                label(x+16,511+22*j,line,15,muted)
-        label(28,620,"Без общего рейтинга. "+(" · ".join(pairs) or "Нет подтверждённых пар."),16,muted)
+            rect(x,420,336,212)
+            label(x+16,449,name,18,navy,True)
+            color = "#ac3c28" if net and net<0 else teal if net else navy
+            label(x+16,480,title,21,color,True)
+            for j,line in enumerate(lines):
+                label(x+16,509+22*j,line,15,muted)
+        if report["status"]!="complete":
+            label(28,660,note,15,muted)
     else:
         rect(22,420,1036,168)
-        label(44,474,"Сравнение недоступно" if report else "Планы зафиксированы",22,navy,True)
-        label(44,515,"Не хватает данных для общего результата." if report else
-              "У каждой стратегии свой счёт. Третий вариант пропускает оба входа.",18,muted)
-        label(44,550,"Пропуск цены не означает нулевой результат." if report else
-              "Будущие цены в этот экран не входят.",17,muted)
-    if not report or not report["single_case"] or report["status"]=="complete":
-        label(28,623,"Одно наблюдение не доказывает прибыльность. Время зачисления и просадка доступны в HTML при полном исходе.",15,muted)
+        title,known = _unresolved(report) if report else (
+            "Планы зафиксированы","У каждой стратегии свой счёт. Третий вариант пропускает оба входа.")
+        label(44,474,title,22,navy,True)
+        label(44,515,known,18,muted)
+        label(44,550,"Без общего рейтинга." if report else "Будущие цены в этот экран не входят.",17,muted)
+    if report:
+        label(28,686,"Просадка на сетке 10 с. Для открытой позиции указана цена входа. Один случай не доказывает прибыльность.",15,muted)
+    out.append('<g transform="translate(0 60)">' if report else "<g>")
     label(28,654,"Статическая копия. Открытие файла не проверяет журнал. Сверьте квитанции через read --check.",15,navy,True)
     label(28,681,"Срез   "+digest,14,muted)
     label(28,705,"Исход   "+disclosure if disclosure else "Исход не раскрыт",14,muted)
-    return "".join(out)+"</g></svg>\n"
+    return "".join(out)+"</g></g></svg>\n"
 
 
 def export(root,digest,disclosure=None,check=None):
@@ -425,18 +448,24 @@ def main():
     parser.add_argument("root",type=Path)
     parser.add_argument("digest",nargs="?")
     parser.add_argument("disclosure",nargs="?")
-    parser.add_argument("--world",choices=("demo","reverse","gap","gap-b","gap-both"),default="demo")
+    parser.add_argument("--world",choices=("demo","reverse","gap","gap-b","gap-both","mid-gap","mid-gap-b"))
+    parser.add_argument("--permission",choices=("normal","held","held-b","unconfirmed"),
+                        help="synthetic exit evidence for prepare only")
     parser.add_argument("--check",type=Path,help="verify the exact set of exported files")
     args = parser.parse_args()
+    if args.permission is not None and args.action!="prepare":
+        parser.error("--permission is only available with prepare")
+    if args.world is not None and args.action!="reveal":
+        parser.error("--world is only available with reveal")
     if args.check is not None and args.action!="read":
         parser.error("--check is only available with read")
     digest,disclosure = args.digest,args.disclosure
     if args.action=="prepare":
         require(not digest,"New directory only")
-        digest = prepare(args.root)
+        digest = prepare(args.root,args.permission or "normal")
     elif args.action=="reveal":
         require(digest and not disclosure,"Need registration only")
-        disclosure = reveal(args.root,digest,args.world)
+        disclosure = reveal(args.root,digest,args.world or "demo")
     else:
         require(digest,"Missing original digest")
     try:
