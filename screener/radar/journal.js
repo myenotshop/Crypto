@@ -559,6 +559,78 @@ function paperChoices(state,allowStorage,observeStart){
  }};
 }
 
+// Only the final closed minute at selection. The previous 94 closes can
+// have different sources. Never attach metadata to strict v1 ledger rows.
+function paperPlanSources(initial,choices,allowStorage){
+ const key='enot-paper-plan-sources-v1',limit=128,items=new Map();
+ let raw=null,warning='';
+ const shape=(x,names)=>x&&typeof x==='object'&&!Array.isArray(x)&&
+   Object.keys(x).length===names.length&&names.every(k=>Object.hasOwn(x,k));
+ const dump=()=>JSON.stringify({version:1,rule:Paper.selectionRule,training_eligible:false,records:[...items.values()]});
+ function valid(row,x){
+   const c=row?.coverage,pick=choices.get(row?.T);
+   if(!c||!pick||!shape(x,['T','now','top'])||row.T!==x.T||row.now!==x.now||
+      !Array.isArray(x.top)||x.top.length!==Math.min(2,pick.top.length))return false;
+   let count=0;
+   for(const [i,p] of x.top.entries()){
+     if(!shape(p,['symbol','source'])||p.symbol!==pick.top[i].symbol||
+        !['stream','rest'].includes(p.source))return false;
+     if(p.source==='stream')count++;
+   }
+   return count<=c.streamed&&x.top.length-count<=c.usable-c.streamed;
+ }
+ if(allowStorage)try{
+   raw=localStorage.getItem(key);
+   if(raw!==null){
+     const db=JSON.parse(raw);
+     if(!shape(db,['version','rule','training_eligible','records'])||
+        db.version!==1||db.rule!==Paper.selectionRule||db.training_eligible!==false||
+        !Array.isArray(db.records)||db.records.length>limit)throw Error();
+     const rows=new Map(initial.log.map(x=>[x.T,x]));
+     let last=0;
+     for(const x of db.records){
+       if(!valid(rows.get(x.T),x)||x.T<=last)throw Error();
+       items.set(x.T,x);
+       last=x.T;
+     }
+   }
+ }catch{
+   items.clear();
+   warning='Источники M1 не удалось сверить с планом и выбором. Старые данные не изменены. Новые источники доступны только в этой вкладке.';
+ }
+ function show(){
+   $('planSourcesFile').disabled=!items.size;
+   set('planSourcesWarning',warning);
+ }
+ show();
+ function add(row,snap,saved){
+   const pick=choices.get(row.T);
+   if(!pick||!snap.streamSymbols||row.T!==snap.T||row.now!==snap.now)return;
+   const x={T:row.T,now:row.now,top:pick.top.slice(0,2).map(({symbol})=>({
+     symbol,source:snap.streamSymbols.has(symbol)?'stream':'rest'
+   }))};
+   if(!valid(row,x))return;
+   items.set(row.T,x);
+   if(items.size>limit)items.delete(items.keys().next().value);
+   if(!warning)try{
+     if(!allowStorage||!saved||!choices.saved()||localStorage.getItem(key)!==raw)throw Error();
+     const next=dump();
+     localStorage.setItem(key,next);
+     raw=next;
+   }catch{warning='Источники M1 не сохранены. Скачай их до закрытия вкладки.'}
+   show();
+ }
+ function describe(row){
+   const item=items.get(row.T),c=row.coverage;
+   const label='Последняя M1 при выборе · ';
+   const known=c?.usable>0&&(c.streamed===0||c.streamed===c.usable);
+   if(known&&row.eligible===1)return '<small>'+label+row.symbol+(c.streamed?' поток':' REST')+' по охвату</small>';
+   if(item)return '<small>'+label+item.top.map(p=>p.symbol+' '+(p.source==='stream'?'поток':'REST')).join(' · ')+'</small>';
+   return '<small>'+label+(known?(c.streamed?'поток':'REST')+' для всех по охвату':'источник неизвестен')+'</small>';
+ }
+ return {add,describe,dump};
+}
+
 // Shadow comparison only. It never opens a position or changes a decision.
 // Attach rank two on the decision scan only. Old ledgers cannot be backfilled.
 function paperAlternatives(initial,choices,allowStorage,observeStart){
@@ -1261,6 +1333,7 @@ const paperUI=(()=>{
  const tracking=paperTrackingLog(state,!unreadable,startEvidence.observe);
  const exclusions=paperExclusions(state,!unreadable,startEvidence.observe);
  const choices=paperChoices(state,!unreadable,startEvidence.observe);
+ const sources=paperPlanSources(state,choices,!unreadable);
  const alternatives=paperAlternatives(state,choices,!unreadable,startEvidence.observe);
  const quotes=paperQuotes(state,!unreadable,startEvidence.observe);
  const stamp=kyivStamp;
@@ -1415,7 +1488,7 @@ const paperUI=(()=>{
      const note=entryNote(x,end);
      const status=expired&&Paper.open(x)?'Нужен новый проход M1':
        ({planned:'План записан',entered:'Ждём выхода',gap:'Нет данных'})[x.status];
-     return '<div class="attempt"><div><b>'+x.symbol+' · '+(x.side===1?'Лонг':'Шорт')+'</b><small>Срез '+stamp(x.T)+' · план к '+exactTime(x.now)+' · при выборе · '+coverageText(x.coverage)+'</small>'+choices.repeatNote(x,repeats.byTime.get(x.T))+choices.describe(x)+'</div>'+
+     return '<div class="attempt"><div><b>'+x.symbol+' · '+(x.side===1?'Лонг':'Шорт')+'</b><small>Срез '+stamp(x.T)+' · план к '+exactTime(x.now)+' · при выборе · '+coverageText(x.coverage)+'</small>'+choices.repeatNote(x,repeats.byTime.get(x.T))+choices.describe(x)+sources.describe(x)+'</div>'+
        '<div>'+leg('Вход',x.entryAt,x.entry,x.entryAudit?.first?.now,gap)+
        '<div>'+leg('Выход',x.exitAt,x.exit,seen,gap)+'</div>'+
        '<small>'+(gap?'Пробел обнаружен к '+exactTime(seen):closed?'Между закрытиями 3 мин':'По плану 3 мин')+'</small>'+
@@ -1438,6 +1511,7 @@ const paperUI=(()=>{
  };
  $('altReviewFile').onclick=()=>download(alternatives.reviewDump(),'enot-alternative-review-','.json','application/json');
  $('altFile').onclick=()=>download(alternatives.dump(),'enot-alternative-','.json','application/json');
+ $('planSourcesFile').onclick=()=>download(sources.dump(),'enot-plan-m1-sources-','.json','application/json');
  $('selectionFile').onclick=()=>download(choices.dump(),'enot-selection-','.json','application/json');
  $('paperOriginal').onclick=()=>{
    if(unreadable&&raw!==null)download(raw,'enot-paper-original-','.txt','text/plain;charset=utf-8');
@@ -1484,6 +1558,7 @@ const paperUI=(()=>{
    quotes.observe(previous,decision,snap,saved);
    tracking.observe(previous.log.at(-1),snap,saved);
    exclusions.add(decision,evidence,saved);
+   if(choice)sources.add(decision,snap,saved);
    render();
    return true;
  }};

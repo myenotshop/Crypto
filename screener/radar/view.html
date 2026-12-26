@@ -81,8 +81,10 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <small>Пересечения SMA9 и SMA50 · Киев. Оценка кадра по двум вызовам браузера. Последние 500 событий вкладки. Только наблюдение.</small>
 </article>
 <article id="paper">
-<div class="line"><strong>ВИРТУАЛЬНЫЕ СДЕЛКИ · М1</strong><button id="paperFile">Скачать журнал JSON</button><button id="selectionFile" disabled>Скачать выбор JSON</button></div>
+<div class="line"><strong>ВИРТУАЛЬНЫЕ СДЕЛКИ · М1</strong><button id="paperFile">Скачать журнал JSON</button><button id="selectionFile" disabled>Скачать выбор JSON</button><button id="planSourcesFile" disabled>Источники M1 при выборе · JSON</button></div>
 <div class="sub">План выбирает по баллу среди растущих и падающих пар со свежим спредом до 0,05%. Сортировка и фильтры таблицы на план не влияют. Отдельно сохраняем до 256 объяснений выбора.</div>
+<div class="sub">Источники последней закрытой минуты для первых двух кандидатов · до 128 планов. Предыдущие свечи могли прийти другим путём.</div>
+<div class="wake" id="planSourcesWarning" role="status"></div>
 <div class="wake" id="selectionWarning" role="status"></div>
 <div id="paperTotals"></div>
 <div class="blue" id="costTotal"></div>
