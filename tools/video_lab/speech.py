@@ -142,7 +142,14 @@ def execute(args, reason):
 def extract(source, audio, path):
     # Keep leading delay in the explicit origin, fill internal holes on the PCM clock.
     duration = audio["last_end_s"] - audio["first_pts_s"]
-    if not 0 < duration <= 12 * 3600 or audio["overlaps"] or set(audio["flags"]) & {
+    # An AAC remux through a millisecond timebase can alternate short gaps
+    # and overlaps. Require both bounded individual errors and no drift
+    # relative to the cumulative sample count. Keep all discrepancies.
+    jitter = bool(audio["overlaps"] and audio.get("codec") == "aac"
+                  and audio.get("max_sample_skew_s", 1) <= .001
+                  and audio.get("intervals") and all(
+                      r["to_s"] - r["from_s"] <= .001000001 for r in audio["intervals"]))
+    if not 0 < duration <= 12 * 3600 or (audio["overlaps"] and not jitter) or set(audio["flags"]) & {
             "non_increasing_pts", "missing_pts", "unknown_frame_duration"}:
         raise IntakeError("audio_clock")
     execute(["ffmpeg", "-nostdin", "-n", "-v", "error", "-xerror", "-copyts", *LIMITS,
@@ -159,7 +166,7 @@ def extract(source, audio, path):
         if len(wav.readframes(1)) != 2:
             raise IntakeError("wav_truncated")
     return dict(origin_pts_s=audio["first_pts_s"], duration_s=length, sha256=fingerprint(path),
-                gaps=audio["intervals"], gap_fill_requested=bool(audio["gaps"]))
+                timing_jitter=jitter, gaps=audio["intervals"], gap_fill_requested=bool(audio["gaps"]))
 
 
 def _has_model(model):

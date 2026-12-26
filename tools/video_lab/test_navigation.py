@@ -8,7 +8,7 @@ import unittest
 DOM = """
 const assert=require("node:assert/strict");
 function element(){
- return {children:[],dataset:{},append(b){this.children.push(b)},querySelector(){return null},
+ return {requestVideoFrameCallback(cb){this.frame=cb},children:[],dataset:{},append(b){this.children.push(b)},querySelector(){return null},
  classList:{toggle(k,t){this.active=t}},pause(){this.paused=true},play(){this.paused=false},
  removeAttribute(k){delete this[k]},videoWidth:64,readyState:1,duration:12,reportValidity(){return true},
  get valueAsNumber(){return Number(this.value)}};
@@ -30,6 +30,8 @@ document.getElementById("data").textContent=JSON.stringify({
  captions:{rows:[cue,{...cue,number:2,end_pts_s:null,text:"дубль"}]}},base:"1/1000"});
 """
         checks = """
+assert.equal(playerOrigin(),null);
+v.frame(0,{presentedFrames:1,mediaTime:4});
 el("cues").children[0].onclick();
 assert.equal(v.currentTime,4.375);assert.equal(a.currentTime,3.75);
 assert.ok(el("selected").textContent.includes("№2"));
@@ -46,7 +48,7 @@ el("filter").oninput({target:{value:"дубль"}});
 assert.equal(el("cues").children[0].hidden,true);
 assert.equal(el("cues").children[1].hidden,false);
 el("cues").children[1].onclick();assert.match(el("range").textContent,/неизвестен/);
-v.duration=20;v.onloadedmetadata();assert.match(el("problem").textContent,/сопоставить/);
+v.duration=3;v.onloadedmetadata();assert.match(el("problem").textContent,/сопоставить/);
 v.currentTime=9;v.ontimeupdate();assert.match(el("live").textContent,/9.000/);
 assert.equal(target,5.25);
 """

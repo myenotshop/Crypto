@@ -26,8 +26,8 @@ a{color:#95e4d8}figure{margin:0}img{display:block}figcaption{color:#b5cbdc}[hidd
 </nav>
 <main>
 <section>
-<video controls preload="metadata" id="movie"></video>
-<p id="problem" role="alert"></p>
+<video controls preload="auto" id="movie"></video>
+<p id="orientation"></p><p id="problem" role="alert"></p>
 <label>Время PTS, с <input id="time" type="number" step="any" required></label>
 <button id="jump">Перейти</button> <button class="primary" id="clip">▶ Реплика с запасом</button>
 <p id="position" aria-live="polite"></p>
@@ -94,19 +94,26 @@ function seek(player,t){
  if(!Number.isFinite(t)||t<0||!player.readyState||t>=player.duration)return false;
  player.currentTime=t;return true;
 }
-// Time on an HTML media element may retain PTS or be rebased.
-// Compare the browser's end with the decoded tracks. Never infer from
-// format.duration alone (some containers include the leading offset).
+// Duration can describe a span OR a final PTS. Never use it to infer origin.
+// Observe the first presented frame before allowing any programmatic seek.
+let observed=null, disturbed=false;
 function playerOrigin(){
- if(!v.readyState || !v.videoWidth || !Number.isFinite(v.duration))return null;
- if(zero===0)return 0;
- const ends=(m.streams||[]).map(r=>r.last_end_s);
- if(!Number.isFinite(zero)||!ends.length||!ends.every(Number.isFinite))return null;
- const last=Math.max(...ends);
- const choices=[0,zero].filter(o=>Math.abs(last-o-v.duration)<0.08);
- if(choices.length===1)return choices[0];
- return null;
+ if(!v.readyState||!v.videoWidth||!Number.isFinite(v.duration))return null;
+ return observed;
 }
+const rotation=m.streams?.find(r=>r.kind==="video")?.rotation;
+if(rotation)put("orientation","Поворот в файле "+rotation+"°. PNG сохранены без поворота, плеер может их развернуть.");
+if(s.sound?.timing_jitter)el("sound").textContent+=" Метки AAC колеблются в пределах 1 мс. Проверьте WAV.";
+v.onseeking=()=>{if(observed===null)disturbed=true};
+v.requestVideoFrameCallback?.((_,info)=>{
+ const offset=f[0][0]-info.mediaTime;
+ if(disturbed||info.presentedFrames!==1||!Number.isFinite(offset))return;
+ // Accept original PTS or an identifiable shift only.
+ const possible=[0,zero,f[0][0]].filter(Number.isFinite);
+ if(!possible.some(x=>Math.abs(x-offset)<.0005))return;
+ observed=offset;
+ sync();
+});
 let expected=null, covered=false, clipEnd=null;
 function sync(){
  stop=null;
@@ -123,19 +130,28 @@ function sync(){
  const ok=seek(v,expected);
  if(!v.error)put("problem",!v.readyState?"Ожидание видео":!v.videoWidth?
   "Нет изображения. Возможен неподдерживаемый кодек. Сверьте PNG и WAV.":
-  !ok?"Не удалось сопоставить время с плеером. Используйте журналы и кадры.":
-  "Переход приблизительный. Ноль плеера соответствует PTS "+origin+" с. Сверьте выбранный кадр.");
+  !ok?"Не удалось сопоставить время с плеером. Изображение может быть чужим. Сверьте PNG и журнал. Если первый кадр ещё загружается, дождитесь его.":
+  "Переход приблизительный. По первому кадру ноль плеера около PTS "+origin+" с. Сверьте выбранный кадр.");
  if(s.sound)put("audioNote",seek(a,target-s.sound.origin_pts_s)?"WAV от PTS "+s.sound.origin_pts_s+" с":"Вне доступного WAV или звук ещё загружается");
  return ok;
 }
-v.onloadedmetadata=sync;v.onplay=()=>a.pause();a.onplay=()=>{v.pause();stop=null};a.onloadedmetadata=()=>seek(a,target-s.sound.origin_pts_s);
+v.onloadedmetadata=sync;v.onplay=()=>{if(observed===null)disturbed=true;a.pause()};a.onplay=()=>{v.pause();stop=null};a.onloadedmetadata=()=>seek(a,target-s.sound.origin_pts_s);
 v.onseeked=()=>{
  if(expected!==null&&Math.abs(v.currentTime-expected)>.002)
   put("problem","Плеер ушёл от выбранного времени. Разметка осталась на метке.");
 };
+function limitClip(){
+ if(stop!==null&&v.currentTime>=stop){v.pause();stop=null}
+}
+let clipSerial=0;
+function monitor(serial){
+ if(serial!==clipSerial||stop===null)return;
+ limitClip();
+ if(stop!==null)v.requestVideoFrameCallback?.(()=>monitor(serial));
+}
 v.ontimeupdate=()=>{
  put("live","Сейчас в плеере "+v.currentTime.toFixed(3)+" с по его шкале. Ниже — кадры выбранной метки.");
- if(stop!==null&&v.currentTime>=stop){v.pause();stop=null}
+ limitClip();
 };
 v.onended=()=>{stop=null};
 function show(t,chosen=null){
@@ -185,12 +201,12 @@ el("clip").onclick=async()=>{
  if(!el("time").reportValidity())return;
  if(target!==el("time").valueAsNumber)show(el("time").valueAsNumber);
  const origin=playerOrigin();
- if(origin===null||target<zero||target-origin>=v.duration||clipEnd-origin>v.duration+.001){
+ if(origin===null||!Number.isFinite(zero)||target<zero||target<origin||target-origin>=v.duration||clipEnd-origin>v.duration+.001){
   put("range","Фрагмент недоступен целиком. Проверьте шкалу, изображение и границы файла.");return;
  }
  expected=null;
  v.currentTime=Math.max(0,zero-origin,target-origin-2);stop=Math.min(v.duration,clipEnd-origin+2);
- try{await v.play()}catch{put("problem","Фрагмент недоступен в этом браузере")}
+ try{const serial=++clipSerial;await v.play();monitor(serial)}catch{stop=null;put("problem","Фрагмент недоступен в этом браузере")}
 };
 el("journal").value="SHA256 "+m.sha256+"\nДорожка\tОт PTS\tДо PTS\n";
 function mark(kind){

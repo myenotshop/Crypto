@@ -37,6 +37,7 @@ class Playback(unittest.TestCase):
 
 CHECKS = """
 for(const origin of new Set([0, m.start_s])){
+ v.frame(0,{presentedFrames:1,mediaTime:f[0][0]-origin});
  v.duration=f.at(-1)[5]-origin;
  v.seekable={length:1,start:()=>m.start_s-origin,end:()=>v.duration};
  v.onloadedmetadata();

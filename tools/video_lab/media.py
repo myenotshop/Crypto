@@ -11,7 +11,7 @@ import sys
 
 LIMITS = ["-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm"]
 META = ("stream=index,codec_type,codec_name,time_base,sample_rate,start_time,duration,nb_frames"
-        ":stream_disposition=attached_pic:format=format_name,start_time,duration")
+        ":stream_side_data=rotation:stream_disposition=attached_pic:format=format_name,start_time,duration")
 
 
 class IntakeError(ValueError):
@@ -89,6 +89,8 @@ class Track:
         self.first = self.last = self.end = None
         self.count = self.gaps = self.overlaps = 0
         self.max_gap = Fraction(0)
+        self.samples_duration = Fraction(0)
+        self.max_skew = Fraction(0)
         self.flags = set()
         self.intervals = []
         self.padding = Fraction(0)
@@ -106,6 +108,10 @@ class Track:
             length = Fraction(int(frame["nb_samples"]), int(self.info["sample_rate"]))
         else:
             length = duration * self.tick if duration else None
+        if self.audio and length:
+            if self.first is not None:
+                self.max_skew = max(self.max_skew, abs(t-self.first-self.samples_duration))
+            self.samples_duration += length
         if self.audio and length and self.info.get("codec_name") in ("aac", "opus"):
             self.padding = max(self.padding, min(length, Fraction(1, 20)))
         if self.count == 1:
@@ -140,7 +146,9 @@ class Track:
             self.flags.add("start_mismatch")
         if None not in (self.end, start, duration) and abs(self.end-start-duration) > max(self.tick, self.padding, Fraction(1, 1000)):
             self.flags.add("duration_mismatch")
-        return dict(index=i["index"], kind=i["codec_type"], codec=i.get("codec_name"),
+        rotation = next((item["rotation"] for item in i.get("side_data_list", [])
+                         if "rotation" in item), 0)
+        return dict(index=i["index"], rotation=rotation, max_sample_skew_s=sec(self.max_skew), kind=i["codec_type"], codec=i.get("codec_name"),
                     time_base=i["time_base"], declared_start_s=sec(start),
                     declared_duration_s=sec(duration), frames=self.count,
                     first_pts_s=sec(self.first), last_pts_s=sec(self.last),
