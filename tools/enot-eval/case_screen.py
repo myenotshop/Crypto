@@ -10,6 +10,7 @@ from html import escape
 import json
 from pathlib import Path
 
+import case_pairs
 import equity_grid as eq
 import linked
 import listing_radar as lr
@@ -31,6 +32,11 @@ M = lr.Moment(SID,T,T+1000,D,D+500,replace(RULE,end_ms=T,reject_below=150))
 PLAN = lr.Plan("one-screen",SOURCE,(A,B,C),(M,),exit_wait_ms=1000,
                grid=eq.Grid(D,Q+10000,10000,5000))
 NAMES = {"local":"Енот · выше OI","A":"Лидер оборота","B":"Полный отказ"}
+
+
+def _engine():
+    return trial.digest(as_bytes([trial.digest(Path(p).read_bytes())
+                                  for p in (__file__,case_pairs.__file__)]))
 
 
 def _policy(role, candidates, values):
@@ -91,7 +97,7 @@ def prepare(root):
     evidence = lr.Evidence(root/"listings",trial.digest(raw),{SID:prefix})
     scans = {SID:radar.Scan(root/"source",head,(folder,key),root/"minute")}
     receipt = lr.freeze(PLAN,pin,evidence,scans,[(SID,s,s) for s in (A,B)])
-    data = as_bytes([pin,head,key,evidence.head,prefix,receipt,trial.digest(Path(__file__).read_bytes())])
+    data = as_bytes([pin,head,key,evidence.head,prefix,receipt,_engine()])
     trial.persist(root/"frozen",data)
     return trial.digest(data)
 
@@ -100,13 +106,14 @@ def _restore(root, digest):
     data = (root/"frozen").read_bytes()
     require(trial.digest(data)==digest,"Wrong external registration")
     pin,head,key,listing,prefix,receipt,code = json.loads(data)
-    require(code==trial.digest(Path(__file__).read_bytes()),"Screen changed")
+    require(code==_engine(),"Screen changed")
     evidence = lr.Evidence(root/"listings",listing,{SID:prefix})
     ref = root/"trial",key
     scans = {SID:radar.Scan(root/"source",head,ref,root/"minute")}
     schedule,k,binding,_,requests,sales = lr._bind(PLAN,pin,evidence,scans)
     lr._validate(PLAN,receipt,binding,requests,sales)
     rows,_,_ = radar._restore(schedule,k,scans,receipt[1])
+    case_pairs.validate_choices(rows[0])
     plan = trial._plan(*ref)
     snap = plan["source"][1]
     raw = (root/"minute").read_bytes()
@@ -118,8 +125,9 @@ def _world(name):
     paths = {A:[60,54,52,56,63,64,68],B:[70,71,72,65,67,63,65]}
     if name=="reverse":
         paths[A][-1],paths[B][-1] = 53,82
-    elif name=="gap":
-        paths[A].pop()
+    elif name in ("gap","gap-b","gap-both"):
+        for uid in { "gap": [A], "gap-b": [B], "gap-both": [A,B] }[name]:
+            paths[uid].pop()
     else:
         require(name=="demo","Unknown fixture")
     messages = {}
@@ -153,6 +161,8 @@ def view(root,digest,disclosure=None):
     source,receipt = json.loads(raw)
     require(source==digest,"Wrong decision")
     report = lr.compare(*args,[receipt])
+    sessions = linked._verified([args[3][SID].ref],args[4][1][1][1],[receipt])
+    report["single_case"] = case_pairs.summarize(report,sessions)
     return before,report
 
 
@@ -181,10 +191,40 @@ def _chart(prices):
             f'<g font-size="13" fill="#39556a">{labels}</g></svg>')
 
 
+def _partial(report):
+    summary = report["single_case"]
+    states = {"missing_exit":"Нет цены выхода", "withheld":"Выход запрещён",
+              "pass":"Отказ по правилу", "capital":"Не хватило средств",
+              "denied":"Вход запрещён", "closed":"Закрыта"}
+    cards = []
+    for role in ROLES:
+        v = summary["values"][role]
+        name = v["key"][1]+" · " if v["key"] else ""
+        net = "Итог неизвестен" if v["net"] is None else f'{v["net"]:+d} чистыми'
+        details = [name+states[v["state"]],f'Учтено комиссий {v["fees"]}']
+        for key in v["skipped"]:
+            details.append(key[1]+" · мало средств")
+        for key in v["denied"]:
+            details.append(key[1]+" · вход запрещён")
+        cards.append((NAMES[role],net,details))
+    pairs = []
+    for pair in summary["pairs"]:
+        suffix = " при общей цене исполнения" if pair["conditional"] else ""
+        pairs.append(f'{NAMES[pair["left"]]} − {NAMES[pair["right"]]} = {pair["delta"]:+d}'+suffix)
+    return cards,pairs
+
+
 def _results(report):
     if report is None:
         return ('<section><h2>Исход закрыт</h2>Решения сохранены. Для раскрытия запустите '
                 'reveal с контрольной суммой исходного среза.</section>')
+    if report["status"]!="complete" and report["single_case"]:
+        cards,pairs = _partial(report)
+        html = "".join(f'<article><h2>{escape(name)}</h2><b>{net}</b><div>'+
+                       "<br>".join(map(escape,details))+"</div></article>"
+                       for name,net,details in cards)
+        return ('<div class="grid">'+html+'</div><section class="alert">Без общего рейтинга. '+
+                escape(" · ".join(pairs) or "Нет подтверждённых пар.")+"</section>")
     if report["status"] != "complete" or any(len(report[m] or []) != 1
                                               for m in ("shared","separate")):
         return ('<section class="alert"><h2>Сравнение недоступно</h2>'
@@ -249,7 +289,7 @@ def render(root,digest,disclosure=None):
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <title>Енот · M1 · {stage}</title><style>{STYLE}</style><main>
-<header><div><h1>Енот / Один момент M1</h1>Синтетика · 3 инструмента · 2 кандидата</div>
+<header><div><h1>Енот / Один момент M1</h1>Синтетика · имитация решений · 3 инструмента · 2 кандидата</div>
 <strong>{stage} · без торговли</strong></header>
 <section><h2>Что было известно</h2>
 <p>Оборот от {M.rule.reject_below} за минуту. Енот проверяет оба входа по убыванию открытого интереса (OI).
@@ -286,9 +326,9 @@ def poster(root,digest,disclosure=None):
 
     rect(22,18,1036,82,navy)
     label(44,54,"Енот   /   Один момент M1",26,"white",True)
-    label(44,81,"Синтетика   •   3 инструмента   /   2 кандидата   •   Без торговли",15,"white")
+    label(44,81,"Синтетика   •   Имитация решений   •   3 инструмента   /   2 кандидата   •   Без торговли",15,"white")
     label(813,63,"После раскрытия" if report else "До раскрытия",20,"#84efcc",True)
-    label(28,130,"Оборот от 150 за минуту. Четыре сделки с шагом 15 с. Конец минуты за 1,5 с до решения.",17)
+    label(28,130,f"Оборот от {M.rule.reject_below} за минуту. Четыре сделки с шагом 15 с. Конец минуты за 1,5 с до решения.",17)
     for i,s in enumerate(PLAN.initial):
         x = 22+i*350
         rect(x,148,336,194)
@@ -331,6 +371,16 @@ def poster(root,digest,disclosure=None):
                     label(x+16,570,f'B пропущен, осталось {entry["after"]}',16,muted)
             else:
                 label(x+16,542,"Оба входа пропущены",16,muted)
+    elif report and report["single_case"]:
+        cards,pairs = _partial(report)
+        for i,(name,net,details) in enumerate(cards):
+            x = 22+i*350
+            rect(x,420,336,168)
+            label(x+16,450,name,18,navy,True)
+            label(x+16,482,net,20,navy,True)
+            for j,line in enumerate(details):
+                label(x+16,511+22*j,line,15,muted)
+        label(28,620,"Без общего рейтинга. "+(" · ".join(pairs) or "Нет подтверждённых пар."),16,muted)
     else:
         rect(22,420,1036,168)
         label(44,474,"Сравнение недоступно" if report else "Планы зафиксированы",22,navy,True)
@@ -338,7 +388,8 @@ def poster(root,digest,disclosure=None):
               "У каждой стратегии свой счёт. Третий вариант пропускает оба входа.",18,muted)
         label(44,550,"Пропуск цены не означает нулевой результат." if report else
               "Будущие цены в этот экран не входят.",17,muted)
-    label(28,623,"Одно наблюдение не доказывает прибыльность. Время зачисления и просадка доступны в HTML при полном исходе.",15,muted)
+    if not report or not report["single_case"] or report["status"]=="complete":
+        label(28,623,"Одно наблюдение не доказывает прибыльность. Время зачисления и просадка доступны в HTML при полном исходе.",15,muted)
     label(28,655,"Срез   "+digest,13,muted)
     return "".join(out)+"</svg>\n"
 
@@ -349,7 +400,7 @@ def main():
     parser.add_argument("root",type=Path)
     parser.add_argument("digest",nargs="?")
     parser.add_argument("disclosure",nargs="?")
-    parser.add_argument("--world",choices=("demo","reverse","gap"),default="demo")
+    parser.add_argument("--world",choices=("demo","reverse","gap","gap-b","gap-both"),default="demo")
     args = parser.parse_args()
     digest,disclosure = args.digest,args.disclosure
     if args.action=="prepare":
