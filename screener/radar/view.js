@@ -261,8 +261,14 @@ async function scan(signal,trace=null){
  const order=priority.concat(rotation.filter(s=>!first.has(s)));
  const res=order.filter(s=>fast.has(s)).map(s=>[s,fast.get(s)]);
  const queue=order.filter(s=>!fast.has(s)),streamed=res.length;
+ const leg=paperUI.dueLeg(T),target=leg?.symbol;
+ const pos=leg?queue.indexOf(target):-1;
+ // Move, never add. A streamed or absent contract consumes no REST slot.
+ if(pos>0){queue.splice(pos,1);queue.unshift(target)}
+ let observation=fast.has(target)?'ряд из потока':pos<0?'нет в списке контрактов':'не запрошена';
  let sent=0,next=0,done=streamed,errors=0,halt=false;
- const budget=info.rateLimits?.find(x=>x.rateLimitType==='REQUEST_WEIGHT'&&x.interval==='MINUTE'&&x.intervalNum===1)?.limit||1200;
+ const limit=info.rateLimits?.find(x=>x.rateLimitType==='REQUEST_WEIGHT'&&x.interval==='MINUTE'&&x.intervalNum===1)?.limit;
+ const budget=limit===undefined?1200:Number.isFinite(limit)&&limit>0?limit:0;
  const cap=Math.min(queue.length,Math.max(0,Math.floor(budget*.65)-15));
  const gap=Math.max(22,Math.ceil(12000/Math.max(1,budget*.65-15)));
  bar.value=done;
@@ -274,9 +280,11 @@ async function scan(signal,trace=null){
     const symbol=queue[sent++];
     try{
      const a=await series(symbol);
+     if(symbol===target)observation=a?'ряд по запросу':'непригодный ряд M1';
      if(a)res.push([symbol,a]);
     }catch(e){
      if(e.fatal||signal.aborted){halt=true;throw e}
+     if(symbol===target)observation='ошибка запроса'+(e.http?' HTTP '+e.http:'');
      if(++errors>=12&&errors>sent/3){halt=true;throw Object.assign(Error('Много ошибок загрузки минутных свечей. Проход остановлен.'),{http:e.http})}
     }
     bar.value=++done;
@@ -297,6 +305,11 @@ async function scan(signal,trace=null){
    streamSymbols:new Set(fast.keys()),btcStream:fast.has('BTCUSDT')};
  trace?.progress('paper',T);
  const accepted=paperUI.record(snap);
+ if(accepted){
+   if(pos>=0&&sent===0)observation=cap?'не хватило времени на запрос':'нет доступных запросов';
+   set('paperTracking',leg?'Срез '+kyivStamp(T)+' · '+target+' · '+(leg.entry?'вход':'выход')+
+     ' на '+kyivStamp(leg.at)+' · '+observation:'');
+ }
  trace?.finish(accepted?'accepted':'ignored');
  draw(true);
  snap.elapsed=now()-T;

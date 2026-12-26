@@ -936,7 +936,7 @@ const paperUI=(()=>{
      x.status==='stale'?stamp(x.T)+' · сканирование дольше минуты, пропуск':
      (x.status==='entered'?'Виртуальная позиция':'План')+' · '+x.symbol+' · ход 15 мин '+signed(x.drift)+
       ' · спред '+fmt(x.spread,3)+'%'+(state.last>=x.exitAt?' · ждём недостающую свечу':''))+issues+waiting+
-      (x?' · '+coverageText(x.coverage):''));
+      (x?(Paper.open(x)?' · при выборе · ':' · ')+coverageText(x.coverage):''));
    $('paperRows').innerHTML=attempts.slice(-5).reverse().map(({row:x,end,seen})=>{
      const closed=x.status==='closed',gap=x.status==='gap';
      const note=entryNote(x,end);
@@ -968,7 +968,16 @@ const paperUI=(()=>{
    if(!unreadable||state.log.length)download(JSON.stringify(state),unreadable?'enot-paper-session-':uncertain?'enot-paper-incomplete-':'enot-paper-','.json','application/json');
  };
  render();
- return {chart,chartLabel,checkHistory(events){
+ // Only a due, still recoverable leg may displace another REST request.
+ // Read the validated ledger, including a plan restored on this page.
+ function dueLeg(T){
+   const row=state.log.at(-1);
+   if(!Paper.open(row)||T<=state.last)return null;
+   const entry=row.status==='planned',at=entry?row.entryAt:row.exitAt;
+   if(T<at||T>=at+Radar.N*Radar.MIN)return null;
+   return {symbol:row.symbol,at,entry};
+ }
+ return {chart,chartLabel,dueLeg,checkHistory(events){
    // A trace is diagnostic evidence only. Never manufacture a missing trade.
    if(!unreadable&&events.some(e=>e.outcome==='accepted'&&e.T>savedThrough)){
      uncertain=true;

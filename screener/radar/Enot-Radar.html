@@ -103,6 +103,7 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <small>Полный охват означает, что у всех пар из списка были данные M1 и свежая котировка. Задержку считаем от закрытия свечи выхода до конца прохода. Саму цену могли получить раньше. Прочерк означает, что попыток нет.</small>
 </div>
 <div id="paperStatus" class="blue"></div>
+<div id="paperTracking" role="status" class="sub"></div>
 <div id="paperWarn" class="wake" role="status"></div>
 <button id="paperOriginal" hidden>Скачать исходную строку без изменений (.txt)</button>
 <div id="paperRows"></div>
@@ -1172,8 +1173,14 @@ async function scan(signal,trace=null){
  const order=priority.concat(rotation.filter(s=>!first.has(s)));
  const res=order.filter(s=>fast.has(s)).map(s=>[s,fast.get(s)]);
  const queue=order.filter(s=>!fast.has(s)),streamed=res.length;
+ const leg=paperUI.dueLeg(T),target=leg?.symbol;
+ const pos=leg?queue.indexOf(target):-1;
+ // Move, never add. A streamed or absent contract consumes no REST slot.
+ if(pos>0){queue.splice(pos,1);queue.unshift(target)}
+ let observation=fast.has(target)?'ряд из потока':pos<0?'нет в списке контрактов':'не запрошена';
  let sent=0,next=0,done=streamed,errors=0,halt=false;
- const budget=info.rateLimits?.find(x=>x.rateLimitType==='REQUEST_WEIGHT'&&x.interval==='MINUTE'&&x.intervalNum===1)?.limit||1200;
+ const limit=info.rateLimits?.find(x=>x.rateLimitType==='REQUEST_WEIGHT'&&x.interval==='MINUTE'&&x.intervalNum===1)?.limit;
+ const budget=limit===undefined?1200:Number.isFinite(limit)&&limit>0?limit:0;
  const cap=Math.min(queue.length,Math.max(0,Math.floor(budget*.65)-15));
  const gap=Math.max(22,Math.ceil(12000/Math.max(1,budget*.65-15)));
  bar.value=done;
@@ -1185,9 +1192,11 @@ async function scan(signal,trace=null){
     const symbol=queue[sent++];
     try{
      const a=await series(symbol);
+     if(symbol===target)observation=a?'ряд по запросу':'непригодный ряд M1';
      if(a)res.push([symbol,a]);
     }catch(e){
      if(e.fatal||signal.aborted){halt=true;throw e}
+     if(symbol===target)observation='ошибка запроса'+(e.http?' HTTP '+e.http:'');
      if(++errors>=12&&errors>sent/3){halt=true;throw Object.assign(Error('Много ошибок загрузки минутных свечей. Проход остановлен.'),{http:e.http})}
     }
     bar.value=++done;
@@ -1208,6 +1217,11 @@ async function scan(signal,trace=null){
    streamSymbols:new Set(fast.keys()),btcStream:fast.has('BTCUSDT')};
  trace?.progress('paper',T);
  const accepted=paperUI.record(snap);
+ if(accepted){
+   if(pos>=0&&sent===0)observation=cap?'не хватило времени на запрос':'нет доступных запросов';
+   set('paperTracking',leg?'Срез '+kyivStamp(T)+' · '+target+' · '+(leg.entry?'вход':'выход')+
+     ' на '+kyivStamp(leg.at)+' · '+observation:'');
+ }
  trace?.finish(accepted?'accepted':'ignored');
  draw(true);
  snap.elapsed=now()-T;
@@ -2205,7 +2219,7 @@ const paperUI=(()=>{
      x.status==='stale'?stamp(x.T)+' · сканирование дольше минуты, пропуск':
      (x.status==='entered'?'Виртуальная позиция':'План')+' · '+x.symbol+' · ход 15 мин '+signed(x.drift)+
       ' · спред '+fmt(x.spread,3)+'%'+(state.last>=x.exitAt?' · ждём недостающую свечу':''))+issues+waiting+
-      (x?' · '+coverageText(x.coverage):''));
+      (x?(Paper.open(x)?' · при выборе · ':' · ')+coverageText(x.coverage):''));
    $('paperRows').innerHTML=attempts.slice(-5).reverse().map(({row:x,end,seen})=>{
      const closed=x.status==='closed',gap=x.status==='gap';
      const note=entryNote(x,end);
@@ -2237,7 +2251,16 @@ const paperUI=(()=>{
    if(!unreadable||state.log.length)download(JSON.stringify(state),unreadable?'enot-paper-session-':uncertain?'enot-paper-incomplete-':'enot-paper-','.json','application/json');
  };
  render();
- return {chart,chartLabel,checkHistory(events){
+ // Only a due, still recoverable leg may displace another REST request.
+ // Read the validated ledger, including a plan restored on this page.
+ function dueLeg(T){
+   const row=state.log.at(-1);
+   if(!Paper.open(row)||T<=state.last)return null;
+   const entry=row.status==='planned',at=entry?row.entryAt:row.exitAt;
+   if(T<at||T>=at+Radar.N*Radar.MIN)return null;
+   return {symbol:row.symbol,at,entry};
+ }
+ return {chart,chartLabel,dueLeg,checkHistory(events){
    // A trace is diagnostic evidence only. Never manufacture a missing trade.
    if(!unreadable&&events.some(e=>e.outcome==='accepted'&&e.T>savedThrough)){
      uncertain=true;
