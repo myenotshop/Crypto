@@ -55,12 +55,12 @@ class Admission(TestCase):
         folder, pin = self.prep(**kwargs)
         refs = [(folder, pin)]
         frozen = linked.freeze(refs)
-        result = trial.release(folder, pin, lambda: dict(
+        receipt = linked.release_next(refs, frozen, [], lambda: dict(
             snapshot="new:snap", through_ms=D+60000, prices={A: 100}))
-        heads = [result["head"]]
-        accounts = linked.evaluate(refs, frozen, heads)
-        self.assertEqual(accounts, linked.evaluate(refs, frozen, heads))
-        log = trial.j.load(folder/"brain.jsonl", heads[0])
+        receipts = [receipt]
+        accounts = linked.evaluate(refs, frozen, receipts)
+        self.assertEqual(accounts, linked.evaluate(refs, frozen, receipts))
+        log = trial.j.load(folder/"brain.jsonl", receipt["head"])
         self.assertEqual(len([r for r in log if r["kind"]=="recheck"]), 3 if blocked and kwargs.get("field") else 0)
         self.assertEqual(set(accounts), set(ROLES))
         for entry in accounts.values():
