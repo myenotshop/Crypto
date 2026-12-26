@@ -90,3 +90,15 @@ class Balance(TestCase):
         (normal/"listings").write_bytes((held/"listings").read_bytes())
         with self.assertRaises(ValueError):
             c.export(normal,pin,rc)
+
+    def test_held_and_unpriced_are_different_accounts(self):
+        for permission,world in (("held","gap-b"),("held-b","gap"),("held","gap-both"),
+                                 ("held-b","gap-both")):
+            for raw in self.sample(permission,world):
+                self.assertEqual(raw.count("Итог неизвестен"),2)
+                self.assertEqual(raw.count("Выход запрещён"),1)
+                self.assertEqual(raw.count("Нет цены выхода"),1)
+                self.assertIn("Свободно 40 · комиссии 1",raw)
+                self.assertIn("Свободно 30 · комиссии 1",raw)
+                self.assertIn("Без общего рейтинга",raw)
+                self.assertIn("открыта 1 по "+("60" if permission=="held" else "70"),raw)
