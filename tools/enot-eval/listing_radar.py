@@ -294,6 +294,8 @@ def compare(plan, expected, evidence, scans, receipt, outcomes):
         report["ledger_basis"] = "retrospective"
         report["entry_round"] = entry.reservations(
             requests,sales,linked._scheduled(sessions,sales),linked)
+        if plan.grid is not None:
+            equity.annotate_reserves(plan.grid,sessions,report["entry_round"],requests)
     report["exit_checks"] = plan.exit_wait_ms is not None
     report["planned_exits"] = sales if plan.exit_wait_ms is not None else None
     report["entry_checks"] = plan.check_entries
