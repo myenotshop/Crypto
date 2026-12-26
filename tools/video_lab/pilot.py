@@ -157,7 +157,47 @@ def check(root, name):
                 files_per_copy=files)
 
 
-def dashboard(root, results):
+def clock_examples(root):
+    """Extra playback probes, not included in the three detector benchmarks."""
+    cards = []
+    for delay in (0, 3):
+        path = root / f"clock-{delay}.webm"
+        # 8 seconds. Exactly one white flash on the right at frame 40.
+        frames = bytearray()
+        for n in range(80):
+            frame = bytearray([32]) * (128*72)
+            x = 96 if n == 40 else 12
+            for y in range(20, 52):
+                frame[y*128+x:y*128+x+20] = bytes([235])*20
+            frames.extend(frame)
+        subprocess.run(["ffmpeg", "-nostdin", "-n", "-v", "error", "-f", "rawvideo",
+                        "-pixel_format", "gray", "-video_size", "128x72", "-framerate", "10",
+                        "-i", "-", "-f", "lavfi", "-i",
+                        r"aevalsrc=0.15*sin(2*PI*550*t)*between(t\,4\,4.1):s=48000:d=8",
+                        "-pix_fmt", "yuv420p", "-c:v", "libvpx-vp9", "-lossless", "1",
+                        "-c:a", "libopus", "-output_ts_offset", str(delay), str(path)],
+                       input=frames, timeout=40, check=True)
+        mark = path.with_suffix(".srt")
+        mark.write_bytes("1\n00:00:04,000 --> 00:00:04,100\nСправа\n".encode())
+        ready = build(path, root, captions=mark, clock="video")
+        verify(ready, path)
+        a = ready / "A"
+        speech = json.loads((a/"speech/result.json").read_bytes())
+        rows = [json.loads(line) for line in (a/"screen/frames.jsonl").read_bytes().splitlines()]
+        pts = speech["captions"]["rows"][0]["start_pts_s"]
+        if (len(rows) != 80 or abs(pts-rows[40]["from_s"]) > .00001
+                or [r["index"] for r in rows if r["after"]] != [40, 41]):
+            raise IntakeError("clock_example")
+        link = (a/"index.html").relative_to(root).as_posix()
+        cards.append(f'<section><h2>{path.name} · WebM со звуком</h2>'
+                     f'<p>Нажмите «Справа» после загрузки. На PTS {pts:g} с кадр №40. '
+                     'Столбик должен быть справа и в плеере, и на PNG «После». '
+                     'На соседних кадрах он слева. Включите «Реплика с запасом» и послушайте тон.</p>'
+                     f'<a href="{link}">Открыть A</a></section>')
+    return "".join(cards)
+
+
+def dashboard(root, results, extra):
     # Only the fixed CASES and internally generated review folder names.
     hints = {
         "reference.mp4": "Перейдите на 1,1 с. Кадр №11, столбик сместился вправо. "
@@ -185,15 +225,16 @@ def dashboard(root, results):
 font:16px/1.5 system-ui}section{background:#192734;padding:1rem;margin:1rem 0;border-radius:12px}
 h2{margin:0;color:#88e4cf}a{display:inline-block;padding:.5rem 1rem;color:#102431;
 border-radius:6px;background:#92e4cd;font-weight:650}</style>
-<h1>Енот · Пробный запуск</h1><p>Три искусственных ролика. При сборке сверены обе копии.
+<h1>Енот · Пробный запуск</h1><p>Три основных искусственных ролика. При сборке сверены обе копии.
 Начните с A. Сравните видео с картинками и проверьте звук отдельно.
 Просмотр и понимание не проверены. Перед уходом со страницы сохраните свои отметки.</p>"""
-                    + "".join(cards) + '<a href="metrics.json">Все измерения</a></html>', encoding="utf8")
+                    + "".join(cards) + extra + '<a href="metrics.json">Все измерения</a></html>', encoding="utf8")
     return page
 
 
 def main():
     parser = argparse.ArgumentParser(description="Создать три коротких контрольных примера")
+    parser.add_argument("--clocks", action="store_true", help="Ещё два примера WebM с Opus")
     parser.add_argument("--open", action="store_true", help="Открыть стартовую страницу в Windows")
     parser.add_argument("folder", nargs="?", help="Существующая личная папка на локальном диске")
     args = parser.parse_args()
@@ -210,7 +251,14 @@ def main():
     results = [check(root, name) for name in CASES]
     report = json.dumps(results, indent=2)
     (root/"metrics.json").write_text(report, encoding="utf8")
-    page = dashboard(root, results)
+    extra = ""
+    if args.clocks:
+        try:
+            extra = clock_examples(root)
+        except (IntakeError, subprocess.SubprocessError, OSError) as exc:
+            print("Дополнительная проверка WebM не завершена", type(exc).__name__)
+            extra = "<p>Дополнительная проверка WebM не завершена. Проверьте поддержку libopus и свободное место. Не используйте незавершённые примеры.</p>"
+    page = dashboard(root, results, extra)
     print(report)
     print("Смотрите missed, extra и without_pair. Завершение команды не означает отсутствие потерь.")
 
