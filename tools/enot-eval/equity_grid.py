@@ -619,6 +619,64 @@ def annotate(grid, sessions, reports):
                         witness["drawdown_pairs"] = pairings
 
 
+def _pending_joint(grid, clock, decisions, start, due, ledger):
+    """Two full paths before the second reservation's answer can be used.
+
+    Only the fixed-cost, all-or-nothing model of the synthetic reserve ledger.
+    A third attempt or an exit inside the prefix invalidates this calculation.
+    """
+    if len(clock) < 2:
+        return None
+    held, order = sorted(clock, key=lambda r: (r.start, r.key))[:2]
+    last = order.proof - grid.wait_ms - 1
+    if not (grid.first_ms <= held.start < order.start <= last <= grid.last_ms
+            and held.bought and held.proof <= held.start + grid.wait_ms
+            and last < min(due[held.key], due[order.key])):
+        return None
+    if any(start[d["key"]] <= last and d["key"] not in (held.key, order.key)
+           for d in decisions):
+        return None
+    if any(row["at_ms"] <= last and row["action"] == "exit" for row in ledger):
+        return None
+    if any(type(r.amount) is not int or r.amount <= 0 for r in (held, order)):
+        return None
+    cash = linked.INITIAL - held.amount
+    if cash < order.amount:
+        return None
+
+    def track():
+        return dict(peak=linked.INITIAL, peak_ms=None, lower=0, witness=None)
+
+    def update(state, h, floor, value):
+        if value is not None and state["peak"]-value > state["lower"]:
+            state.update(lower=state["peak"]-value, witness=dict(
+                peak_ms=state["peak_ms"], peak_floor=state["peak"],
+                trough_ms=h, equity=value))
+        if floor > state["peak"]:
+            state.update(peak=floor, peak_ms=h)
+
+    refused, filled, frame = track(), track(), track()
+    covered = 0
+    books = [(r.key, r.spans) for r in (held, order)]
+    for h, length, marks in _segments(held.start-1, last+1, books, (order.start,)):
+        prices = {m["key"]: m["price"] for m in marks}
+        base = prices.get(held.key)
+        other = prices.get(order.key)
+        r = cash + (base if base is not None else 1)
+        f = r if h < order.start else r - order.amount + (other if other is not None else 1)
+        complete = base is not None and (h < order.start or other is not None)
+        update(refused, h, r, r if base is not None else None)
+        update(filled, h, f, f if complete else None)
+        update(frame, h, min(r, f), max(r, f) if complete else None)
+        if complete:
+            covered += length
+    return dict(model="one_fixed_reserve", key=order.key, amount=order.amount,
+                first_ms=held.start, start_ms=order.start, last_ms=last,
+                covered_ms=covered, total_ms=last-held.start+1,
+                lower=min(refused["lower"], filled["lower"]), frame_lower=frame["lower"],
+                refused=refused, filled=filled)
+
+
 def annotate_reserves(grid, sessions, batch, requests):
     """Revalue each reservation settlement. Never borrow another path's curve.
 
@@ -653,6 +711,11 @@ def annotate_reserves(grid, sessions, batch, requests):
                      for k in sorted(amounts)]
             curve = _curve(grid, settled, read, due, clock)
             account["valuation"] = curve
+            if curve["nodes"]:
+                bound = _pending_joint(grid, clock, account["decisions"], start,
+                                       due, settled["ledger"])
+                if bound is not None:
+                    curve["pending_joint"] = [bound]
             for node in curve["nodes"]:
                 h = node["at_ms"]
                 pending = {k for k in amounts if start[k] <= h < proofs[k]}
