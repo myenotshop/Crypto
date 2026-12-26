@@ -814,6 +814,9 @@ function paperQuotes(initial,allowStorage,observeStart){
    if(T!==at)return {...result,state:'missed'};
    const b=books?.get(symbol);
    if(b===undefined||b===null)return {...result,state:b===null?'conflict':'missing'};
+   // Equal rounded prices can hide a crossed book. Keep the v1 format
+   // and its decimal-only string policy, but reject the raw pair first.
+   if(!Radar.orderedBook(b))return {...result,state:'invalid'};
    const number=v=>typeof v==='number'||typeof v==='string'&&/^\d+(\.\d+)?$/.test(v)?Number(v):NaN;
    const book={bid:number(b.bidPrice),ask:number(b.askPrice),time:b.time};
    if(!validBook(book))return {...result,state:'invalid'};

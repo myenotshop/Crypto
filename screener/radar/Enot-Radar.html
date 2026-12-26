@@ -133,6 +133,7 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <div class="wake" id="quoteWarning" role="status"></div>
 <details><summary>Котировки на входе и выходе · <span id="quoteSummary"></span></summary>
 <p>Лонг считаем по ask на входе и bid на выходе, шорт наоборот. Комиссия 0,05% с каждой стороны. Дополнительное ухудшение цены здесь не вычитаем. В разницу с исходным итогом M1 входит и движение цены за время ожидания. Объём и исполнение не проверены.</p>
+<small>Для новых записей проверяем порядок bid и ask до округления. Если в старой записи цены равны, восстановить их исходный порядок нельзя.</small>
 <small>Время плана по Киеву. Задержка метки котировки и конца прохода от нужного закрытия M1. Берём только котировки от закрытия до конца того же прохода, возрастом до 5 секунд, при задержке прохода меньше минуты. У одной попытки бывает несколько причин пропуска. Храним до 256 планов, ниже последние пять.</small>
 <p id="quoteRecent" style="white-space:pre-line;overflow-wrap:anywhere"></p>
 <button id="quoteFile" disabled>Скачать котировки JSON</button></details>
@@ -321,13 +322,21 @@ const Radar=(()=>{
     const [whole,fraction='']=m[1].split('.');
     return {units:BigInt(whole+fraction),power:Number(m[2]||0)-fraction.length};
   }
-  function quote(b,now){
-    if(!b||!Number.isFinite(b.time)||b.time>now+1000||now-b.time>5000)return null;
+  // Both selection and the paper quote log need the original price order.
+  // They have different time windows, so age is checked by each caller.
+  function orderedBook(b){
+    if(!b)return null;
     const bid=bookPrice(b.bidPrice),ask=bookPrice(b.askPrice);
     if(!bid||!ask)return null;
     const power=Math.min(bid.power,ask.power);
     const lo=bid.units*10n**BigInt(bid.power-power),hi=ask.units*10n**BigInt(ask.power-power);
-    if(hi<lo)return null;
+    return hi<lo?null:{lo,hi};
+  }
+  function quote(b,now){
+    if(!b||!Number.isFinite(b.time)||b.time>now+1000||now-b.time>5000)return null;
+    const ordered=orderedBook(b);
+    if(!ordered)return null;
+    const {lo,hi}=ordered;
     const sum=hi+lo,diff=hi-lo;
     // With bounded inputs an overflowing sum means the smaller price is negligible.
     if(!Number.isFinite(Number(sum)))return 200;
@@ -365,7 +374,7 @@ const Radar=(()=>{
     if(![start,end].every(x=>Number.isFinite(x)&&x>0)||start===end)return null;
     return {mid:start+(end-start)/2,depth:Number.isFinite(price)?100*(end-price)/(end-start):null};
   }
-  return {MIN,N,candleNumber,movement,series,analyze,quote,bookIndex,coins,corr,signal,impulse};
+  return {MIN,N,candleNumber,movement,series,analyze,quote,orderedBook,bookIndex,coins,corr,signal,impulse};
 })();
 
 // PAPER-01. Reference returns only. Separate immutable rule and journal from SCR-008.
@@ -2186,6 +2195,9 @@ function paperQuotes(initial,allowStorage,observeStart){
    if(T!==at)return {...result,state:'missed'};
    const b=books?.get(symbol);
    if(b===undefined||b===null)return {...result,state:b===null?'conflict':'missing'};
+   // Equal rounded prices can hide a crossed book. Keep the v1 format
+   // and its decimal-only string policy, but reject the raw pair first.
+   if(!Radar.orderedBook(b))return {...result,state:'invalid'};
    const number=v=>typeof v==='number'||typeof v==='string'&&/^\d+(\.\d+)?$/.test(v)?Number(v):NaN;
    const book={bid:number(b.bidPrice),ask:number(b.askPrice),time:b.time};
    if(!validBook(book))return {...result,state:'invalid'};

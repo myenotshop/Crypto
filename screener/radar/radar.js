@@ -123,13 +123,21 @@ const Radar=(()=>{
     const [whole,fraction='']=m[1].split('.');
     return {units:BigInt(whole+fraction),power:Number(m[2]||0)-fraction.length};
   }
-  function quote(b,now){
-    if(!b||!Number.isFinite(b.time)||b.time>now+1000||now-b.time>5000)return null;
+  // Both selection and the paper quote log need the original price order.
+  // They have different time windows, so age is checked by each caller.
+  function orderedBook(b){
+    if(!b)return null;
     const bid=bookPrice(b.bidPrice),ask=bookPrice(b.askPrice);
     if(!bid||!ask)return null;
     const power=Math.min(bid.power,ask.power);
     const lo=bid.units*10n**BigInt(bid.power-power),hi=ask.units*10n**BigInt(ask.power-power);
-    if(hi<lo)return null;
+    return hi<lo?null:{lo,hi};
+  }
+  function quote(b,now){
+    if(!b||!Number.isFinite(b.time)||b.time>now+1000||now-b.time>5000)return null;
+    const ordered=orderedBook(b);
+    if(!ordered)return null;
+    const {lo,hi}=ordered;
     const sum=hi+lo,diff=hi-lo;
     // With bounded inputs an overflowing sum means the smaller price is negligible.
     if(!Number.isFinite(Number(sum)))return 200;
@@ -167,7 +175,7 @@ const Radar=(()=>{
     if(![start,end].every(x=>Number.isFinite(x)&&x>0)||start===end)return null;
     return {mid:start+(end-start)/2,depth:Number.isFinite(price)?100*(end-price)/(end-start):null};
   }
-  return {MIN,N,candleNumber,movement,series,analyze,quote,bookIndex,coins,corr,signal,impulse};
+  return {MIN,N,candleNumber,movement,series,analyze,quote,orderedBook,bookIndex,coins,corr,signal,impulse};
 })();
 
 // PAPER-01. Reference returns only. Separate immutable rule and journal from SCR-008.
