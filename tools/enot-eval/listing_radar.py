@@ -1,0 +1,209 @@
+"""Synthetic roster changes for the pre-filter radar, with two clocks.
+
+Trust a complete initial roster at sequence zero with no pending changes.
+Each mark promises all changes effective through w have number <= last.
+The caller retains the registration, each pre-filter receipt, then the
+final feed digest and freeze receipt externally. Single immutable writer.
+"""
+from dataclasses import asdict, dataclass
+import json
+from pathlib import Path
+import re
+
+import audit_schedule as audit
+import m1_turnover
+import radar_rehearsal as radar
+import trial
+from costs import require
+from memory import as_bytes
+
+
+@dataclass(frozen=True)
+class Moment:
+    snapshot: str
+    open_ms: int
+    at_ms: int
+    decision_ms: int
+    deadline_ms: int
+    rule: m1_turnover.Minute
+
+
+@dataclass(frozen=True)
+class Plan:
+    experiment: str
+    source: str
+    initial: tuple[str, ...]
+    moments: tuple[Moment, ...]
+
+
+@dataclass(frozen=True)
+class Evidence:
+    path: Path
+    head: str
+    prefixes: dict
+
+
+def _ticker(uid):
+    require(type(uid) is str and re.fullmatch(r"[A-Z0-9-]+#[1-9][0-9]*",uid),
+            "Missing listing identity")
+    return uid.split("#")[0]
+
+
+def _window(plan, moment, names):
+    return radar.Window(moment.snapshot, moment.decision_ms, tuple(names),
+                        moment.open_ms, plan.source, moment.open_ms, moment.rule)
+
+
+def pin(plan):
+    require(type(plan) is Plan and type(plan.initial) is tuple and plan.initial
+            and len(set(map(_ticker, plan.initial))) == len(plan.initial)
+            and tuple(sorted(plan.initial)) == plan.initial
+            and type(plan.moments) is tuple and plan.moments, "Bad initial roster")
+    for m in plan.moments:
+        require(type(m) is Moment and all(trial.j.stamp(x) for x in
+                (m.at_ms, m.deadline_ms, m.decision_ms))
+                and type(m.open_ms) is int and m.open_ms < m.at_ms <= m.decision_ms
+                and m.at_ms <= m.deadline_ms and type(m.rule) is m1_turnover.Minute
+                and m.rule.end_ms <= m.at_ms < m.rule.end_ms + m1_turnover.MINUTE,
+                "Bad listing schedule")
+    # Validate and pin the engine and windows with the initial names only.
+    seed = audit.Schedule(plan.experiment,tuple(_window(plan,m,plan.initial)
+                                               for m in plan.moments))
+    return trial.digest(as_bytes(["fixture-listing-v1",asdict(plan),radar.pin(seed),
+                                  trial.digest(Path(__file__).read_bytes())]))
+
+
+def _read(plan, messages, cut):
+    events, marks, prefix = {}, [], []
+    last_got = 0
+    for r in messages:
+        require(type(r) is dict and trial.j.stamp(r.get("got_ms")), "Bad receipt clock")
+        got = r["got_ms"]
+        if got > cut:
+            continue
+        require(got >= last_got and r.get("source") == plan.source, "Bad feed order or source")
+        last_got = got
+        prefix.append(r)
+        common = {"kind","source","got_ms"}
+        if r.get("kind") == "mark":
+            require(set(r) == common | {"through_ms","last"}
+                    and trial.j.stamp(r["through_ms"]) and r["through_ms"] <= got
+                    and type(r["last"]) is int and 0 <= r["last"] < 2**63,
+                    "Invalid mark")
+            marks.append((r["through_ms"],r["last"]))
+        else:
+            require(set(r) == common | {"seq","uid","effective_ms"}
+                    and r["kind"] in ("list","delist") and trial.j.stamp(r["seq"])
+                    and trial.j.stamp(r["effective_ms"]), "Bad change")
+            _ticker(r["uid"])
+            event = (r["effective_ms"], r["seq"], r["kind"], r["uid"])
+            require(events.setdefault(r["seq"], event) == event, "Conflicting sequence")
+    # A late event may disprove a previous guarantee, never repair a past cut.
+    for w,n in marks:
+        require(not any(e[0] <= w and e[1] > n for e in events.values()), "Broken mark")
+    listed = list(plan.initial) + [e[3] for e in events.values() if e[2] == "list"]
+    require(len(set(listed)) == len(listed), "Reused listing identity")
+    return events, marks, prefix
+
+
+def _members(initial, events, at, strict):
+    live = {_ticker(uid):(uid,0) for uid in initial}
+    for effective, _, kind, uid in sorted(events.values()):
+        if effective > at:
+            break
+        ticker = _ticker(uid)
+        if kind == "list":
+            require(not strict or ticker not in live, "Overlapping listings")
+            live[ticker] = (uid,effective)
+        elif ticker in live and live[ticker][0] == uid:
+            del live[ticker]
+        else:
+            require(not strict, "Unknown delisting")
+    return dict(sorted(live.values()))
+
+
+def before(plan, expected, snapshot, messages):
+    """Call at A with the received prefix, before selecting any candidates."""
+    require(pin(plan) == expected, "Registration changed")
+    match = [m for m in plan.moments if m.snapshot == snapshot]
+    require(len(match) == 1, "Unscheduled listing snapshot")
+    at = match[0].at_ms
+    events, _, prefix = _read(plan,messages,at)
+    names = tuple(_members(plan.initial, events, at, False))
+    return names, trial.digest(as_bytes([expected,snapshot,at,prefix,names]))
+
+
+def resolve(plan, expected, evidence):
+    """Report unavailable denominators explicitly, independent of scan files."""
+    require(pin(plan) == expected, "Registration changed")
+    raw = Path(evidence.path).read_bytes()
+    require(trial.digest(raw) == evidence.head, "Listing journal changed")
+    msgs = json.loads(raw)
+    require(type(msgs) is list and raw == as_bytes(msgs)
+            and set(evidence.prefixes) == {m.snapshot for m in plan.moments},
+            "Incomplete listing capture")
+    deadline = max(m.deadline_ms for m in plan.moments)
+    _, _, kept = _read(plan,msgs,deadline)
+    require(len(kept) == len(msgs), "Outside registered capture")
+    rows = []
+    for m in plan.moments:
+        names, receipt = before(plan,expected,m.snapshot,msgs)
+        require(receipt == evidence.prefixes[m.snapshot], "Changed pre-filter feed")
+        events, marks, _ = _read(plan,msgs,m.deadline_ms)
+        covers = [n for w,n in marks if w >= m.at_ms]
+        row = dict(snapshot=m.snapshot, at_ms=m.at_ms, deadline_ms=m.deadline_ms,
+                   known=list(names), actual=None, missed=None, gone=None,
+                   prefix=receipt, status="no_mark")
+        rows.append(row)
+        if not covers:
+            continue
+        need = min(covers)
+        if sum(n <= need for n in events) != need:
+            row["status"] = "gap"
+            continue
+        live = _members(plan.initial,events,m.at_ms,True)
+        row.update(actual=list(live), missed=sorted(set(live)-set(names)),
+                   gone=sorted(set(names)-set(live)), status="verified")
+        if list(live) != list(names):
+            row["status"] = "different"
+        elif not names:
+            row["status"] = "empty_universe"
+        elif any(start > m.rule.end_ms-m1_turnover.MINUTE for start in live.values()):
+            row["status"] = "partial_listing_minute"
+    return rows
+
+
+def _bind(plan, expected, evidence, scans):
+    rows = resolve(plan,expected,evidence)
+    require(all(r["status"] == "verified" for r in rows), "Unverified listing coverage")
+    schedule = audit.Schedule(plan.experiment,tuple(
+        _window(plan,m,r["known"]) for m,r in zip(plan.moments,rows,strict=True)))
+    key = radar.pin(schedule)
+    observed = radar.inspect(schedule,key,scans)
+    for m, r in zip(plan.moments,observed,strict=True):
+        require(r["at_ms"] == m.at_ms and r.get("roster_at_ms") == m.at_ms
+                and r.get("roster_recorded_ms") == m.at_ms, "Wrong roster capture time")
+    digest = trial.digest(as_bytes([expected,evidence.head,rows,key]))
+    return schedule,key,digest,rows
+
+
+def freeze(plan, expected, evidence, scans, assignments):
+    schedule,key,digest,_ = _bind(plan,expected,evidence,scans)
+    return digest,radar.freeze(schedule,key,scans,assignments)
+
+
+def release_next(plan, expected, evidence, scans, receipt, outcomes, loader):
+    schedule,key,digest,_ = _bind(plan,expected,evidence,scans)
+    require(receipt[0] == digest, "Listing receipt changed")
+    return radar.release_next(schedule,key,scans,receipt[1],outcomes,loader)
+
+
+def compare(plan, expected, evidence, scans, receipt, outcomes):
+    schedule,key,digest,rows = _bind(plan,expected,evidence,scans)
+    require(receipt[0] == digest, "Listing receipt changed")
+    report = radar.compare(schedule,key,scans,receipt[1],outcomes)
+    report["listings"] = rows
+    report["actual_pairs"] = sum(len(r["actual"]) for r in rows)
+    require(report["actual_pairs"] == report["counts"]["pairs"]["planned"],
+            "Unbalanced listing denominator")
+    return report
