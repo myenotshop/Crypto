@@ -37,7 +37,7 @@ def definition(rule):
     return dict(version="fixture-m1-count-v1", **asdict(rule))
 
 
-def _measure(rule, rows, at):
+def _measure(rule, rows, at, *, trace=None):
     lo, hi = rule.end_ms - MINUTE, rule.end_ms
     trades = {}
     count = known = None
@@ -81,6 +81,12 @@ def _measure(rule, rows, at):
         return dict(status="no_data", reason="missing_trades")
     if at - hi > rule.max_age_ms:
         return dict(status="no_data", reason="stale")
+    if trace is not None:
+        # Exactly the same sequence as turnover. Event time is nondecreasing
+        # by sequence and equal timestamps retain the source order.
+        for i in inside:
+            event,price,qty = trades[i][0]
+            trace.append((event-lo,i,price,qty))
     return dict(status="complete", event_ms=hi, count=count,
                 available_ms=max([known] + [trades[i][1] for i in inside]),
                 value=sum(trades[i][0][1] * trades[i][0][2] for i in inside))
