@@ -13,6 +13,9 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "brain02"))
 import journal as j
+import costs
+import memory
+import panel
 from review import card_view, confirmed_price
 from memory import as_bytes
 from panel import packet, _finite
@@ -54,9 +57,25 @@ def plain(row):
     return {k:v for k,v in row.items() if not k.startswith("_")}
 
 
+def _engine_files():
+    # Bind the actual local modules, not an unrelated file of the same name.
+    root = Path(__file__).resolve().parent
+    paths = []
+    for module in (panel, sys.modules[__name__], m1_horizon, tick_horizon, memory, costs):
+        path = Path(module.__file__).resolve()
+        require(path.parent == root, "Unexpected engine module location")
+        paths.append(digest(path.read_bytes().replace(b"\r\n", b"\n")))
+    return [j.app_version(), *paths]
+
+
+_IMPORTED_ENGINE = tuple(_engine_files())
+
+
 def _engine():
-    return [j.app_version(), *[digest(Path(__file__).with_name(s).read_bytes().replace(b"\r\n", b"\n"))
-                              for s in ("panel.py", "trial.py", "m1_horizon.py", "tick_horizon.py")]]
+    # A long-lived writer must not attest to newer files with stale imports.
+    current = _engine_files()
+    require(tuple(current) == _IMPORTED_ENGINE, "Version changed since import")
+    return current
 
 
 def _journal_quote(plan, card):
