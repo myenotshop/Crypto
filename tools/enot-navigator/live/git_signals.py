@@ -7,13 +7,14 @@ from live.git_source import _FETCH
 
 _DIR = "обсуждения/обмен"
 _REF = re.compile(rb"([a-f0-9]{40})\trefs/(?:pull/([1-9][0-9]{0,9})/head|"
-                  rb"heads/(enot-(?:hm-)?ask-[A-Z0-9-]{1,48}|claude/.+))")
+                  rb"heads/(enot-(?:hm-|video-)?ask-[A-Z0-9-]{1,48}|claude/.+))")
 _COURSE_DIR = "обсуждения/обучение"
-_FILE = re.compile((r"(?:обсуждения/обмен|обсуждения/обучение)" + r"/([A-Z0-9-]{1,48})(-ответ)?\.md").encode())
+_VIDEO_DIR = "обсуждения/видеолаборатория"
+_FILE = re.compile((r"(?:обсуждения/обмен|обсуждения/обучение|обсуждения/видеолаборатория)" + r"/([A-Z0-9-]{1,48})(-ответ)?\.md").encode())
 
 
 def _exchange(source, sha):
-    entries = source._run("ls-tree", "-r", "-z", sha, "--", _DIR, _COURSE_DIR)
+    entries = source._run("ls-tree", "-r", "-z", sha, "--", _DIR, _COURSE_DIR, _VIDEO_DIR)
     files = {}
     for entry in entries.split(b"\0"):
         if entry:
@@ -31,7 +32,7 @@ def git_signals(source) -> list[dict]:
         return []
     try:
         refs = source._run("ls-remote", "--refs", "origin", "refs/pull/*/head",
-                           "refs/heads/enot-ask-*", "refs/heads/enot-hm-ask-*", "refs/heads/claude/*", capabilities=True)
+                           "refs/heads/enot-ask-*", "refs/heads/enot-hm-ask-*", "refs/heads/enot-video-ask-*", "refs/heads/claude/*", capabilities=True)
         pulls, branches = [], {}
         for line in refs.splitlines():
             m = _REF.fullmatch(line)
@@ -66,17 +67,20 @@ def git_signals(source) -> list[dict]:
                 if not match or not trees[sha][path]:
                     continue
                 study = path.startswith((_COURSE_DIR+"/").encode())
+                video = path.startswith((_VIDEO_DIR+"/").encode())
+                if video and not re.fullmatch(rb"V0[1-6]",match[1]):continue
                 if match[2]:
                     if not any(b.startswith(b"claude/") for b in branches[sha]):
                         continue
                     kind = "ACK"
                 else:
-                    if (b"enot-hm-ask-" if study else b"enot-ask-") + match[1] not in branches[sha]:
+                    if (b"enot-video-ask-" if video else b"enot-hm-ask-" if study else b"enot-ask-") + match[1] not in branches[sha]:
                         continue
                     kind = "ASK"
                 source._tips[num] = (sha, path.decode("utf-8"))
                 signals.append({"kind": kind, "id": match[1].decode("ascii"), "num": num})
                 if study: signals[-1]["study"]=True
+                if video: signals[-1]["video"]=True
                 if len(signals) == 6:
                     return signals
         return signals
@@ -91,6 +95,7 @@ def enrich(source,signals):
     cache={}
     seen=set()
     for signal in signals:
+        if signal.get("video"):continue  # Use the stage title, never PR prose as a verdict.
         role=signal["kind"]
         key=role,signal.get("study",False)
         if key in seen: continue

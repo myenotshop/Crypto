@@ -12,6 +12,7 @@ from urllib.parse import quote
 from live.model import REPO, SHA, FILES, pairs, main_view, resolve, outcome_path, MODES, STUDY, EXCHANGE, recommendations, enrich_event, SYLLABUS, lesson_topics
 from live.git_source import GitSource
 from live.git_signals import git_signals, enrich
+from live.model import VIDEO, VIDEO_STAGES, video_report
 
 class GhSource:
     def __init__(self, folder):
@@ -52,13 +53,20 @@ class GhSource:
             if obj["type"]!="commit" or not SHA.fullmatch(sha): raise KeyError
         except (KeyError,TypeError): raise RuntimeError("gh_format") from None
         try:
-            prs=self.get("pulls?state=all&sort=created&direction=desc&base=main&per_page=30")
+            prs=self.get("pulls?state=all&sort=created&direction=desc&base=main&per_page=60")
             self.pr_ok=isinstance(prs,list)
         except RuntimeError: prs=[]
         return sha, prs if self.pr_ok else []
 
     def read(self,sha,paths):
         if not SHA.fullmatch(sha): raise ValueError
+        if len(paths)>1 and all(p.startswith(VIDEO) for p in paths):
+            # Avoid a separate failing CLI call per unpublished stage.
+            listing=self.get("contents/"+quote(VIDEO.rstrip("/"),safe="/")+"?ref="+sha,optional=True)
+            if listing is None:return {}
+            if not isinstance(listing,list):raise RuntimeError("gh_format")
+            existing={f.get("path") for f in listing if isinstance(f,dict) and f.get("type")=="file"}
+            paths=[p for p in paths if p in existing]
         out={}
         for path in paths:
             val=self.get("contents/"+quote(path,safe="/")+"?ref="+sha,raw=True,optional=True)
@@ -109,22 +117,26 @@ class Monitor:
         if not self.core or self.core["sha"]!=sha:
             self.core=main_view(source.read(sha,FILES),sha)
             self.reviews={}
-        view=dict(self.core,exchanges=[],study=[],signals=[],studySignals=[],review_error=False,modes={})
+        view=dict(self.core,exchanges=[],study=[],video=[],signals=[],studySignals=[],videoSignals=[],
+                  videoHistory=[],videoStages=VIDEO_STAGES,review_error=False,modes={})
         gh=isinstance(source,GhSource)
         view["mode"]=("gh" if source.pr_ok else "no-pr") if gh else "git"
         if not gh:
             try:
                 signals=enrich(source,git_signals(source))
-                for x in signals: view["studySignals" if x.get("study") else "signals"].append(x)
+                for x in signals: view["videoSignals" if x.get("video") else "studySignals" if x.get("study") else "signals"].append(x)
             except (RuntimeError,OSError,ValueError): pass
         if MODES not in self.reviews:
             try:self.reviews[MODES]=source.read(sha,[MODES]).get(MODES,"")
             except RuntimeError:pass
         view["modes"]=recommendations(self.reviews.get(MODES,""))
         tips={}
-        for study,key,hints in ((False,"exchanges","signals"),(True,"study","studySignals")):
+        for study,key,hints in ((False,"exchanges","signals"),(True,"study","studySignals"),("video","video","videoSignals")):
             records=pairs(prs,study) if gh else []
             ids=[r["id"] for r in records]
+            if study=="video":
+                # main retains pilot reports even after PRs leave the recent window.
+                ids=list(VIDEO_STAGES)
             if not records and not study:
                 ids=list(dict.fromkeys([s["id"] for s in view[hints] if s["kind"]=="ACK"]+
                              [v["id"] for v in self.core["log"] if v["id"]][:1]))[:3]
@@ -134,7 +146,16 @@ class Monitor:
                     docs=source.read(sha,paths)
                     self.reviews.update({p:docs.get(p,"") for p in paths})
                 view[key]=resolve(records,self.reviews,sha,study)
-                if not records and ids:
+                if study=="video":
+                    current={rec["id"]:rec for rec in view[key]}
+                    for code in reversed(ids):
+                        if code in current:
+                            report=current[code]
+                        else:
+                            report=video_report(code,self.reviews.get(outcome_path(code,study),""),sha)
+                        if report and report["status"] in ("reviewed","blocked"):
+                            view["videoHistory"].append(report)
+                if not study and not records and ids:
                     fallback=resolve([dict(id=ids[0],ASK={"num":0})],self.reviews,sha)[0]
                     if fallback["status"] in ("closed","blocked"):view["recent"]=fallback
             except RuntimeError:
@@ -145,7 +166,7 @@ class Monitor:
                 for role,suffix in (("ASK",".md"),("ACK","-ответ.md")):
                     ref=item.get(role,{}).get("sha")
                     if not ref or item.get("duplicate"):continue
-                    path=(STUDY if study else EXCHANGE)+item["id"]+suffix
+                    path=(VIDEO if study=="video" else STUDY if study else EXCHANGE)+item["id"]+suffix
                     try:
                         doc=self.tips.get((ref,path))
                         if doc is None:doc=source.read(ref,[path]).get(path,"")

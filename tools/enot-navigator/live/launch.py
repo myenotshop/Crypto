@@ -14,7 +14,7 @@ import webbrowser
 from live.sync import Monitor, read_json, write_json
 
 PAGE = Path(__file__).with_name("page.html").read_text(encoding="utf-8")
-APP_VERSION = "v3"
+APP_VERSION = "v4"
 PING = ("EnotLive" + APP_VERSION.upper()).encode("ascii")
 
 class ViewHandler(BaseHTTPRequestHandler):
@@ -99,7 +99,7 @@ def run():
     if resume(active): return
     with LocalPage(folder) as s:
         if s.monitor.data is None:
-            s.monitor.data=Monitor(root/"v2").data or Monitor(root).data
+            s.monitor.data=Monitor(root/"v3").data or Monitor(root/"v2").data or Monitor(root).data
         write_json(active,dict(port=s.server_port,key=s.key))
         try:
             launch_url("http://"+s.host+s.key)

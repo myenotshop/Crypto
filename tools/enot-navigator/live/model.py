@@ -12,6 +12,16 @@ COURSE = LAB + "обучение-енота/Хомяк-навыки.md"
 MODES = "проект/Режимы-Штаба.md"
 FILES = [TASKS, STRATEGY, COURSE]
 STUDY = "обсуждения/обучение/"
+VIDEO = "обсуждения/видеолаборатория/"
+VIDEO_PAIR = re.compile(r"ENOT-VIDEO-(ASK|ACK) (V0[1-6])")
+VIDEO_STAGES = {
+    "V01": "Сохранность текста и отметок времени",
+    "V02": "Приём видео и проверка звуковой дорожки",
+    "V03": "Распознавание речи и синхронизация с видео",
+    "V04": "Движения курсора и изменения графика без речи",
+    "V05": "Окно проверки видео, звука и текста",
+    "V06": "Проверка качества и запуск на Windows",
+}
 EXCHANGE = "обсуждения/обмен/"
 MARK = re.compile(r"\[([^\]\n]+)\]\(([^)\n]+)\)")
 CODE = r"[A-Z]{1,16}[0-9]{2,4}"
@@ -158,11 +168,11 @@ def pairs(prs, study=False):
     results={}
     for p in prs:
         try:
-            m=(HM_PAIR if study else PAIR).fullmatch(p["title"])
+            m=(VIDEO_PAIR if study=="video" else HM_PAIR if study else PAIR).fullmatch(p["title"])
             if not m or p.get("draft") is not False or p["user"]["login"].lower()!="myenotshop": continue
             role,code=m.groups()
             if p["head"]["repo"]["full_name"]!=REPO or p["base"]["ref"]!="main": continue
-            prefix="enot-hm-ask-" if study else "enot-ask-"
+            prefix="enot-video-ask-" if study=="video" else "enot-hm-ask-" if study else "enot-ask-"
             if role=="ASK" and p["head"]["ref"]!=prefix+code: continue
             if role=="ACK" and not p["head"]["ref"].startswith("claude/"): continue
             no=int(p["number"])
@@ -181,11 +191,36 @@ def pairs(prs, study=False):
             tip=p["head"].get("sha","")
             if SHA.fullmatch(tip): item[role]["sha"]=tip
         except (KeyError,AttributeError,ValueError,TypeError): continue
-    return sorted((i for i in results.values() if "ASK" in i),key=lambda i:i["ASK"]["num"],reverse=True)[:3]
+    return sorted((i for i in results.values() if "ASK" in i),key=lambda i:i["ASK"]["num"],reverse=True)[:6 if study=="video" else 3]
 
 def outcome_path(code,study=False):
     if not re.fullmatch("[A-Z0-9-]{1,48}",code): raise ValueError
-    return (STUDY if study else EXCHANGE)+code+"-итог.md"
+    return (VIDEO if study=="video" else STUDY if study else EXCHANGE)+code+"-итог.md"
+
+def video_report(code,doc,sha,item=None):
+    """Read an outcome on main. When PR metadata is present, both heads must match."""
+    first=doc.strip().split("\n",1)[0]
+    if code not in VIDEO_STAGES or not re.match(r"^#\s+"+code+r"\s+·",first):
+        return None
+    if item is not None:
+        for role in ("ASK","ACK"):
+            pr=item.get(role,{})
+            if (not pr.get("sha") or pr["sha"] not in doc or not pr.get("num") or
+                    not re.search(re.escape(WEB+"pull/"+str(pr["num"]))+r"(?!\d)",doc)):
+                return None
+    blocked=bool(re.search(r"\b(?:blocked|заблокирован[ао]?|приостановлен[ао]?)\b",first,re.I))
+    if not blocked and (re.search(r"\b(?:не завершен[ао]?|не завершён[ао]?|в работе|черновик|ожидание)\b",first,re.I)
+                        or not re.search(r"\b(?:сверка|итог|closed|завершен[ао]?|завершён[ао]?|проверка)\b",first,re.I)):
+        return None
+    if item is None and (len(set(re.findall(re.escape(WEB+"pull/")+r"(\d+)",doc)))<2 or
+                         len(set(re.findall(r"\b[a-f0-9]{40}\b",doc)))<2):
+        return None
+    brief=for_owner(doc) or for_owner(doc,"Итог") or for_owner(doc,"Результат")
+    if not blocked and not brief and code=="V01" and all(w in doc for w in ("1104","теряются 29","побайтовую сборку")):
+        brief="Сохранили все 1 104 реплики. При объединении по секундам потерялись бы 29. Звук и график оригинала ещё не проверены."
+    return dict(id=code,status="blocked" if blocked else "reviewed",
+                result=brief or "Опубликован отчёт о проверке. Подробности и ограничения — по ссылке.",
+                url=local_url(outcome_path(code,"video"),sha))
 
 def resolve(records,files,sha,study=False):
     result=[]
@@ -201,7 +236,10 @@ def resolve(records,files,sha,study=False):
             entry["url"]=local_url(path,sha)
             entry["status"]="unknown"
             m=re.fullmatch(r"#\s+"+re.escape(code)+r"\s*·\s*(closed|blocked)",first,re.I)
-            if study and "ACK" in item and re.match(r"^#\s+"+re.escape(code)+r"(?=\s|$)",first):
+            if study=="video":
+                report=video_report(code,doc,sha,item)
+                if report:entry.update(report)
+            elif study and "ACK" in item and re.match(r"^#\s+"+re.escape(code)+r"(?=\s|$)",first):
                 # A review is published only for this exact pair of source PRs.
                 if all(re.search(r"/pull/"+str(item[k]["num"])+r"(?!\d)",doc)
                        and (not item[k].get("sha") or item[k]["sha"] in doc)
@@ -245,7 +283,8 @@ def recommendations(doc):
         cols=[x.strip() for x in line.strip().strip("|").split("|")]
         if not line.startswith("|") or len(cols)!=6: continue
         area,who,action,level,place,reason=cols
-        if area not in ("Разработка","Обучение") or who not in ("Людочка","Светочка"): continue
+        if area not in ("Разработка","Обучение","Видеолаборатория") or who not in ("Людочка","Светочка"): continue
+        if area=="Видеолаборатория" and place!="Задача": place=""
         k=area+"/"+who
         ok=(action in ("Обычный","Вернуть") and level=="Высокий" or
             action=="Повысить" and level==("Pro" if who=="Людочка" else "Max"))
@@ -256,9 +295,10 @@ def recommendations(doc):
 
 def enrich_event(item,role,doc,study):
     code=item["id"]
-    if not re.match(r"^#\s+"+re.escape(code)+r"(?=\s|$)",doc.strip()): return
+    header=r"^#\s+"+(r"(?:ENOT-VIDEO-ACK\s+)?" if study=="video" and role=="ACK" else "")
+    if not re.match(header+re.escape(code)+r"(?=\s|$)",doc.strip()): return
     rec=item[role]
-    if study and role=="ASK":
+    if study is True and role=="ASK":
         rec["lesson"]=lesson(doc.strip().splitlines()[0],code)
         messages=re.search(r"\b(\d+) сообщени\w* и (\d+) PNG\b",doc)
         if messages:rec["scope"]=[int(x) for x in messages.groups()]
