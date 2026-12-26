@@ -23,7 +23,7 @@ from test_intent import decision
 P = FIRST.decision_ms
 F = P + 5000
 M = replace(FIRST,deadline_ms=F)
-PLAN = lr.Plan("entry",SOURCE,(A,B),(M,),True)
+PLAN = lr.Plan("entry",SOURCE,(A,B),(M,),True,exit_wait_ms=None)
 
 
 def seal(n):
