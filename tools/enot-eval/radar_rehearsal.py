@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import audit_schedule as audit
+import filter_evidence as evidence
 import linked
 import trial
 from costs import require
@@ -22,6 +23,7 @@ class Window(audit.Slot):
     # matching source observation must also be newer than this cut.
     roster_source: str
     roster_open_ms: int | None
+    rule: evidence.Rule | None = None  # None: diagnostic decisions only
 
 
 @dataclass(frozen=True)
@@ -29,6 +31,7 @@ class Scan:
     path: Path
     head: str
     ref: tuple | None = None
+    proof: Path | None = None
 
 
 def _slot(w):
@@ -49,9 +52,11 @@ def pin(plan):
                 and w.roster_source and (w.roster_open_ms is None or
                 (type(w.roster_open_ms) is int and 0 <= w.roster_open_ms < w.decision_ms)),
                 "Invalid roster policy")
-        bounds.append([w.snapshot, w.open_ms, w.roster_source, w.roster_open_ms])
+        bounds.append([w.snapshot, w.open_ms, w.roster_source, w.roster_open_ms,
+                       evidence.definition(w.rule) if w.rule is not None else None])
     inner = audit.Schedule(plan.experiment, tuple(_slot(w) for w in plan.slots))
-    return trial.digest(as_bytes(["radar-v3", audit.pin(inner), bounds,
+    return trial.digest(as_bytes(["radar-v4", audit.pin(inner), bounds,
+                                  trial.digest(Path(evidence.__file__).read_bytes()),
                                   trial.digest(Path(__file__).read_bytes()), trial._engine()]))
 
 
@@ -103,7 +108,11 @@ def _one(slot, scan):
         return dict(row, status="unverified_roster", reason="stale_roster")
     if slot.roster_open_ms is not None and roster["_recorded_ms"] > snap["at_ms"]:
         return dict(row, status="unverified_roster", reason="roster_after_snapshot")
-    row.update(candidates=names, rejected=snap["rejected"])
+    proof = evidence.replay(slot.rule, slot.symbols, snap, scan.proof)
+    row.update(candidates=names, rejected=snap["rejected"], selection=proof)
+    expected_class = "confirmed" if slot.rule is not None else "unproven"
+    if any(c != expected_class for c in proof["classes"].values()):
+        return dict(row, status="filter_blocked")
     if not names:
         require(scan.ref is None, "Unexpected decisions on empty scan")
         return dict(row, status="empty")
@@ -144,9 +153,10 @@ def inspect(plan, expected, scans):
 def _counts(rows):
     """Count each scheduled opportunity once, outside the path enumeration."""
     total = sum(len(r["symbols"]) for r in rows)
+    selection = {k:dict.fromkeys(evidence.CLASSES,0) for k in ("rejected","candidates")}
     roles = {k:dict(valid=0, passed=0, waiting=0, requested=0, unresolved=0)
              for k in ("local","A","B")}
-    slots = dict(planned=len(rows), missing=0, stale=0, late=0, unverified_roster=0, empty=0,
+    slots = dict(planned=len(rows), missing=0, stale=0, late=0, unverified_roster=0, empty=0, filter_blocked=0,
                  missing_decisions=0, no_signal=0, decided=0)
     pairs = dict(planned=total, missing=0, stale=0, late=0, unverified_roster=0, rejected=0, candidates=0)
     for row in rows:
@@ -155,6 +165,9 @@ def _counts(rows):
         if status in ("missing","stale","late","unverified_roster"):
             pairs[status] += len(row["symbols"])
             continue
+        for symbol, tag in row["selection"]["classes"].items():
+            side = "rejected" if symbol in row["rejected"] else "candidates"
+            selection[side][tag] += 1
         pairs["rejected"] += len(row["rejected"])
         pairs["candidates"] += len(row["candidates"])
         answers = {(a["actor"], a["symbol"]): a["status"] for a in row.get("answers", [])}
@@ -170,7 +183,13 @@ def _counts(rows):
                     counts["unresolved"] += 1
     require(total == sum(pairs[k] for k in ("missing","stale","late","unverified_roster","rejected","candidates")),
             "Incomplete opportunity accounting")
-    return dict(slots=slots, pairs=pairs, roles=roles)
+    # pairs describes routing only. Quality is reported separately for
+    # both sides. Missing observations are never counted as proven rejects.
+    require(all(sum(selection[k].values()) == pairs[k] for k in selection),
+            "Unbalanced filter evidence")
+    verified = sum(c["confirmed"] for c in selection.values()) == total
+    return dict(slots=slots, pairs=pairs, roles=roles, selection=selection,
+                selection_verified=verified)
 
 
 def coverage_counts(plan, expected, scans):
