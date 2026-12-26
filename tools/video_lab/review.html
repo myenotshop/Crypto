@@ -58,16 +58,39 @@ a{color:#95e4d8}figure{margin:0}img{display:block}figcaption{color:#b5cbdc}[hidd
 <details><summary>Интервалы без покрытия метками и предупреждения</summary><p id="holes"></p><pre id="gaps"></pre></details>
 </aside>
 </main>
-<details><summary>Журнал проверки и возврат к метке</summary>
+<section>
+<h2>Охват записи · личный журнал</h2>
+<label>Участница <select id="who"><option>Людочка</option><option>Светочка</option></select></label>
+<label>Проход <input id="round" type="number" min="1" max="9999" value="1"></label>
+<button id="switchRound">Открыть проход</button>
+<p id="scope"></p>
+<p>До начала выберите своё имя. Для другой участницы нужна чистая вкладка и её копия.
+Посмотрите оригинал и отдельно прослушайте WAV со звуком в видимой вкладке на обычной скорости.
+Приостановите плееры и подтвердите полученные данные. Пропущенные кадры остаются открытыми.</p>
+<button id="confirmScreen">Подтверждаю показанные кадры</button>
+<button id="confirmSound">Подтверждаю проигранный WAV</button>
+<button id="readCue">Прочитала выбранную строку</button>
+<p>Для сверки экрана со звуком введите границы PTS ниже. Доступны только подтверждённые участки этого прохода.</p>
+<button id="cross">Сверила интервал</button>
+<p id="activity" role="status"></p>
+<pre id="coverage"></pre>
+К первому пропуску
+<button id="toScreen">Экран</button> <button id="toSound">Звук</button>
+<button id="toText">Текст</button> <button id="toCross">Сверка</button>
+<details><summary>Все проходы этой участницы вместе</summary><pre id="overall"></pre></details>
+<small>Браузер сообщает о выводе кадров и ходе WAV. Внимание, слышимость и понимание этим не подтверждаются.
+Сохраните файл перед выходом. Время в секундах PTS, интервалы без правого края.</small>
+</section>
+<details open><summary>Сохранение и ручные заявления</summary>
 <p id="side"></p>
 <p>Сохраняется выбранная метка, а не позиция плеера. Для спорной реплики нажмите её строку. Сохраните JSON в личной локальной папке вне ready и single. После перерыва откройте эту же копию и загрузите файл.</p>
 <button id="save">Сохранить точку и журнал</button>
 <label>Восстановить <input type="file" id="load" accept=".json"></label><br>
 <label>От PTS <input id="begin" type="number" step="any" required></label>
 <label>До PTS <input id="finish" type="number" step="any" required></label>
-<button id="markVideo">Проверил экран</button> <button id="markAudio">Проверил звук</button>
-<p>Отметки — ваши заявления. Сохранение не доказывает просмотр.</p>
-<details><summary>Что осталось без отметок</summary><pre id="remaining"></pre></details>
+<button id="markVideo">Заявление об экране</button> <button id="markAudio">Заявление о звуке</button>
+<p>Заявления совместимы с журналом 0.2. В охват и проходы не входят.</p>
+<details><summary>Только заявления в пределах дорожек</summary><pre id="remaining"></pre></details>
 <p id="markStatus" role="status"></p>
 <textarea id="journal" rows="6" readonly style="width:100%" aria-label="Личные отметки"></textarea>
 </details>
@@ -166,6 +189,7 @@ v.requestVideoFrameCallback?.((_,info)=>{
  const possible=[0,zero,f[0][0]].filter(Number.isFinite);
  if(!possible.some(x=>Math.abs(x-offset)<.0005))return;
  observed=offset;
+ presented(_,info);
  sync();
 });
 let expected=null, covered=false, clipEnd=null;
@@ -314,13 +338,230 @@ let marks=[],savedAt=null,dirty=false;
 if(typeof window!=="undefined")window.addEventListener("beforeunload",e=>{
  if(dirty){e.preventDefault();e.returnValue=true}
 });
+// V11. Sorted disjoint half-open runs. Never round two different endpoints together.
+function union(ranges){
+ const out=[];
+ for(const [l,r] of ranges.slice().sort((x,y)=>x[0]-y[0])){
+  const tail=out.at(-1);
+  if(!tail||tail[1]<l)out.push([l,r]);
+  else tail[1]=Math.max(tail[1],r);
+ }
+ return out;
+}
+function minus(base,holes){
+ const out=[];
+ let j=0;
+ for(let [l,r] of base){
+  while(j<holes.length&&holes[j][1]<=l)j++;
+  for(let k=j;k<holes.length&&holes[k][0]<r;k++){
+   const [a,b]=holes[k];
+   if(l<a)out.push([l,a]);
+   l=Math.max(l,b);
+  }
+  if(l<r)out.push([l,r]);
+ }
+ return out;
+}
+const finite=Number.isFinite, streams=m.streams||[];
+const videoTrack=streams.find(x=>x.kind==="video"),audioTrack=streams.find(x=>x.kind==="audio");
+const startPTS=Math.min(f[0][0],...[zero,...streams.map(t=>t.first_pts_s)].filter(finite));
+const endPTS=Math.max(f.at(-1)[0],...[f.at(-1)[5],...streams.flatMap(t=>[t.last_end_s,t.last_pts_s])].filter(finite));
+const domain=startPTS<endPTS?[[startPTS,endPTS]]:[];
+const numbers=n=>n?[[0,n]]:[];
+const breaks=t=>(t?.intervals||[]).map(g=>[g.from_s,g.to_s]);
+const screenBlocks=union([...breaks(videoTrack),...holds.map(r=>[r[0],r[5]])]);
+const audioBlocks=union([...breaks(audioTrack),...losses]);
+const audioEnd=audioTrack?.last_end_s??audioTrack?.last_pts_s;
+const audioBase=audioTrack&&s.sound&&audioTrack.first_pts_s<audioEnd?
+ minus([[audioTrack.first_pts_s,audioEnd]],audioBlocks):[];
+function screenTime(runs){
+ const spans=[];
+ for(const [l,r] of runs)for(let i=l;i<r;i++){
+  const row=f[i];
+  if(finite(row[5])&&row[5]>row[0])spans.push([row[0],row[5]]);
+ }
+ return minus(union(spans),screenBlocks);
+}
+const availableScreen=screenTime(numbers(f.length));
+const kinds=["frames","screen","played","heard","read","checked"];
+function blank(){return {frames:[],screen:[],played:[],heard:[],read:[],checked:[]}}
+let person=side==="B"?"Светочка":"Людочка",pass=1,book={},sample=null;
+el("who").value=person;
+function page(){return book[pass]??blank()}
+function jointly(p){return minus(p.heard,minus(domain,screenTime(p.screen)))}
+function validBook(log){
+ if(log?.version!==3||log.person!==person||!Number.isInteger(log.pass)||log.pass<1||log.pass>9999||
+    !log.book||typeof log.book!=="object"||Array.isArray(log.book))return false;
+ for(const [id,p] of Object.entries(log.book)){
+  if(!/^[1-9]\d{0,3}$/.test(id)||!p||Object.keys(p).length!==kinds.length)return false;
+  for(const k of kinds){
+   const indexed=["frames","screen","read"].includes(k);
+   if(!Array.isArray(p[k])||!p[k].every((x,i)=>Array.isArray(x)&&x.length===2&&
+     x.every(indexed?Number.isSafeInteger:finite)&&x[0]<x[1]&&(!i||p[k][i-1][1]<x[0])))return false;
+  }
+  for(const [k,allowed] of Object.entries({frames:numbers(f.length),screen:p.frames,played:audioBase,
+       heard:p.played,read:numbers(cues.length),checked:jointly(p)})){
+   if(minus(p[k],allowed).length)return false;
+  }
+ }
+ return true;
+}
+function rangesText(runs){return runs.map(([l,r])=>l+"–"+r).join(", ")||"нет"}
+function ids(runs,offset){return runs.map(([l,r])=>l+offset===r-1+offset?String(l+offset):
+ (l+offset)+"…"+(r-1+offset)).join(", ")||"нет"}
+function gaps(p){
+ return {frames:minus(numbers(f.length),p.screen),screen:minus(domain,screenTime(p.screen)),
+  sound:minus(domain,p.heard),text:minus(numbers(cues.length),p.read),cross:minus(domain,p.checked)};
+}
+function summary(p){
+ const g=gaps(p);
+ return [
+  "Кадры № с нуля · показаны "+ids(p.frames,0)+" · подтверждены "+ids(p.screen,0)+" · осталось "+ids(g.frames,0),
+  "Экран · подтверждено "+rangesText(screenTime(p.screen))+" · пропуски "+rangesText(g.screen),
+  "WAV · воспроизведено "+rangesText(p.played)+" · подтверждено "+rangesText(p.heard)+" · пропуски "+rangesText(g.sound),
+  cues.length?"Строки № · прочитаны "+ids(p.read,1)+" · осталось "+ids(g.text,1):"Текст · нет строк",
+  "Сверка · подтверждено "+rangesText(p.checked)+" · пропуски "+rangesText(g.cross)
+ ].join("\n");
+}
+function report(){
+ const total=blank();
+ for(const k of kinds)total[k]=union(Object.values(book).flatMap(p=>p[k]));
+ const state=t=>!t?"нет дорожки":t.frames===0||t.first_pts_s===t.last_end_s?"пусто":
+  !finite(t.last_end_s)?"конец неизвестен":t.first_pts_s+"–"+t.last_end_s;
+ const warnings=["По декодированным меткам "+startPTS+"–"+endPTS+" с. Границы контейнера требуют сверки.",
+  "Экран · "+state(videoTrack)+" · вне данных или сбой "+rangesText(minus(domain,availableScreen)),
+  "Звук · "+state(audioTrack)+" · вне данных или сбой "+rangesText(minus(domain,audioBase))];
+ if(uncertainFrames.length)warnings.push("Без длительности, только точки PTS "+uncertainFrames.map(r=>r[0]).join(", "));
+ if(!finite(m.duration_s)||!finite(zero))warnings.push("Границы записи неизвестны.");
+ else if(zero+m.duration_s>endPTS)warnings.push("Возможный остаток контейнера "+endPTS+"–"+(zero+m.duration_s)+" с. Проверьте отсчёт.");
+ if(v.error)warnings.push("Ошибка видео. Сверьте оригинал.");
+ if(a.error)warnings.push("Ошибка WAV. Сверьте оригинал.");
+ if(!v.requestVideoFrameCallback)warnings.push("Браузер не сообщает о показе кадров.");
+ put("scope",person+" · проход "+pass+" · записи в проходах "+(Object.keys(book).join(", ")||"нет"));
+ put("coverage",warnings.join("\n")+"\n"+summary(page()));
+ put("overall",summary(total));
+ el("who").disabled=!!Object.keys(book).length||!!marks.length;
+}
+function changed(){
+ savedAt=null;dirty=true;el("who").disabled=true;
+}
+function record(k,l,r){
+ if(!(l<r))return;
+ const p=book[pass]??=blank(),list=p[k],tail=list.at(-1);
+ if(!tail||l>tail[1])list.push([l,r]);
+ else if(l>=tail[0])tail[1]=Math.max(tail[1],r);
+ else p[k]=union([...list,[l,r]]);
+ changed();
+}
+function refresh(){
+ report();
+ try{el("journal").value=snapshot()}catch{el("journal").value=""}
+}
+let still=null;
+function takeStill(){
+ const i=still;
+ still=null;
+ if(i===null||document.hidden||v.error||v.seeking||playerOrigin()===null)return;
+ const t=v.currentTime+playerOrigin(), row=f[i];
+ if(t===row[0]||(t>=row[0]&&t<Math.min(row[5]??row[0],f[i+1]?.[0]??Infinity)))
+  record("frames",i,i+1);
+}
+function presented(_,info){
+ still=null;
+ v.requestVideoFrameCallback(presented);
+ const origin=playerOrigin();
+ if(origin===null||document.hidden||v.seeking||v.error||v.readyState<2)return;
+ const t=info.mediaTime+origin;
+ // Only a unique matching PTS. No credit for skipped callbacks.
+ let lo=0,hi=f.length;
+ while(lo<hi){const i=(lo+hi)>>1;if(f[i][0]<t-.000001)lo=i+1;else hi=i}
+ if(lo<f.length&&Math.abs(f[lo][0]-t)<=.000001&&!(f[lo+1]?.[0]<=t+.000001))
+  if(v.paused)still=lo;
+  else record("frames",lo,lo+1);
+}
+function listen(now,closing=false){
+ const prev=sample;
+ sample=null;
+ if(!s.sound||document.hidden||a.error||a.seeking||a.muted||!(a.volume>0)||a.playbackRate!==1||
+    (!closing&&(a.paused||a.readyState<2)))return;
+ const t=a.currentTime;
+ if(!finite(t))return;
+ if(!closing)sample={t,now};
+ if(!prev||t<=prev.t||now<prev.now||now-prev.now>1000||t-prev.t>(now-prev.now)/1000+.025)return;
+ const l=s.sound.origin_pts_s+prev.t,r=s.sound.origin_pts_s+t;
+ for(const [x,y] of minus([[l,r]],minus(domain,audioBase))){
+  const left=Math.max(x,startPTS),right=Math.min(y,endPTS);
+  if(left<right)record("played",left,right);
+ }
+}
+function wire(){
+ if(!a.addEventListener)return;
+ v.addEventListener("playing",takeStill);
+ v.addEventListener("seeking",()=>{still=null});
+ for(const key of ["seeking","seeked","volumechange","ratechange","waiting","stalled","error","emptied"])
+  a.addEventListener(key,()=>{sample=null});
+ for(const key of ["playing","timeupdate","pause","ended"])
+  a.addEventListener(key,()=>listen(performance.now(),key==="pause"||key==="ended"));
+ document.addEventListener("visibilitychange",()=>{sample=null;still=null});
+ for(const player of [a,v])for(const key of ["pause","ended","error"])player.addEventListener(key,refresh);
+}
+function action(id,fn){
+ el(id).onclick=()=>{
+  if(v.paused===false||a.paused===false){put("activity","Сначала приостановите оба плеера.");return}
+  put("activity",fn()||"Сохраните журнал перед выходом.");
+  refresh();
+ };
+}
+el("who").onchange=()=>{
+ if(!el("who").disabled&&v.paused!==false&&a.paused!==false){person=el("who").value;sample=null;still=null;refresh()}
+ else el("who").value=person;
+};
+action("switchRound",()=>{
+ const n=el("round").valueAsNumber;
+ if(!Number.isInteger(n)||n<1||n>9999)return "Укажите проход от 1 до 9999.";
+ pass=n;sample=null;still=null;changed();
+});
+for(const [id,key,proof] of [["confirmScreen","screen","frames"],["confirmSound","heard","played"]]){
+ action(id,()=>{
+  if(key==="screen")takeStill();
+  const p=page();
+  if(!p[proof].length)return "Нет данных плеера для подтверждения.";
+  p[key]=p[proof].map(x=>x.slice());changed();
+ });
+}
+action("readCue",()=>{
+ const i=cues.indexOf(chosenCue);
+ if(i<0)return "Выберите исходную строку.";
+ record("read",i,i+1);
+});
+action("cross",()=>{
+ const l=el("begin").valueAsNumber,r=el("finish").valueAsNumber;
+ if(!finite(l)||!finite(r)||l>=r||minus([[l,r]],jointly(page())).length)
+  return "Нужен интервал с подтверждением обоих каналов.";
+ record("checked",l,r);
+});
+for(const [id,key] of [["toScreen","screen"],["toSound","sound"],["toText","text"],["toCross","cross"]]){
+ action(id,()=>{
+  const g=gaps(page());
+  let t=g[key][0]?.[0];
+  if(key==="screen"&&g.frames.length)t=Math.min(t??Infinity,f[g.frames[0][0]][0]);
+  if(t===undefined)return "В известных пределах пропусков нет. Проверьте границы и предупреждения.";
+  if(key==="text"){
+   el("filter").value="";filterCues();show(cues[t].start_pts_s,cues[t]);
+  }else show(t);
+  return "Выбрано начало пропуска. Если данных нет, сверьте оригинал.";
+ });
+}
+
 function remaining(){
+ report();
  const lines=[];
  for(const [label,kind] of [["Экран","video"],["Звук","audio"]]){
   const track=m.streams?.find(r=>r.kind===kind);
-  if(!track)continue;
+  if(!track){lines.push(label+" · нет дорожки");continue}
   let cursor=track.first_pts_s;
   const end=track.last_end_s;
+  if(end===cursor){lines.push(label+" · пусто");continue}
   if(!Number.isFinite(cursor)){lines.push(label+" · начало неизвестно");continue}
   const spans=[];
   for(const [,left,right] of marks.filter(x=>x[0]===label).sort((x,y)=>x[1]-y[1])){
@@ -348,33 +589,41 @@ function validPoint(t){
  const last=f.at(-1);
  return Number.isFinite(t)&&t>=f[0][0]&&(last[5]==null?t<=last[0]:t<last[5]);
 }
+function validResume(t){
+ return validPoint(t)||(finite(t)&&t>=startPTS&&t<endPTS);
+}
 function snapshot(){
- if(!validPoint(target)&&!chosenCue)throw Error("Выберите точку записи или исходную реплику.");
- return JSON.stringify({binding,savedAt,pts:target,cue:chosenCue?.number??null,marks});
+ if(!validResume(target)&&!chosenCue)throw Error("Выберите точку записи или исходную реплику.");
+ const raw=JSON.stringify({format:3,binding,savedAt,pts:target,cue:chosenCue?.number??null,marks,log:{version:3,person,pass,book}});
+ if(new Blob([raw]).size>16000000)throw Error("Журнал больше 16 МБ. Не закрывайте вкладку.");
+ return raw;
 }
 function restore(raw){
- if(typeof raw!=="string"||raw.length>2000000)throw Error("Слишком большой журнал.");
+ if(typeof raw!=="string"||raw.length>16000000)throw Error("Слишком большой журнал.");
  let item;
  try{item=JSON.parse(raw)}catch{throw Error("Неверный формат журнала.")}
  if(!d.reviewId||!m.sha256||!item||JSON.stringify(item.binding)!==JSON.stringify(binding))
   throw Error("Другая запись, подготовка, разметка или копия.");
  const cue=item.cue===null?null:cues.find(c=>c.number===item.cue);
  if((item.cue!==null&&(!cue||cue.start_pts_s!==item.pts))||
-    (!cue&&!validPoint(item.pts))||!Array.isArray(item.marks)||
+    (!cue&&!validResume(item.pts))||!Array.isArray(item.marks)||
     item.marks.length>limit||!item.marks.every(validMark))
   throw Error("Недопустимая точка или интервал журнала.");
- if(marks.length)throw Error("Есть отметки. Сохраните их и откройте чистую вкладку.");
+ if((Object.hasOwn(item,"format")||Object.hasOwn(item,"log"))&&(item.format!==3||!validBook(item.log)))throw Error("Другая участница или повреждён журнал охвата.");
+ if(marks.length||Object.keys(book).length||a.paused===false||v.paused===false)throw Error("Есть отметки. Сохраните их и откройте чистую вкладку.");
  const stamp=item.savedAt??null;
  if(stamp!==null&&(typeof stamp!=="string"||!Number.isFinite(Date.parse(stamp))||
     new Date(stamp).toISOString()!==stamp))throw Error("Неверное время сохранения.");
  marks=item.marks;
+ book=item.log?.book??{};pass=item.log?.pass??1;sample=null;still=null;
+ el("round").value=pass;
 
  remaining();
  el("filter").value="";
  filterCues();
  show(item.pts,cue);
  savedAt=stamp;el("journal").value=snapshot();
- put("markStatus","Файл от "+(stamp??"неизвестной даты")+". Возможно, есть более свежий. Восстановлено отметок — "+marks.length+". Сверьте выбранную точку.");
+ put("markStatus",(item.log?"":"Старые заявления без подтверждения и имени. ")+"Файл от "+(stamp??"неизвестной даты")+". Возможно, есть более свежий. Восстановлено отметок — "+marks.length+". Сверьте выбранную точку.");
 }
 function mark(label){
  if(el("begin").value===""||el("finish").value===""){
@@ -410,12 +659,13 @@ el("markAudio").disabled=!s.sound;
 el("markAudio").onclick=()=>mark("Звук");
 el("save").onclick=()=>{
  try{
+  if(v.paused===false||a.paused===false)throw Error("Перед сохранением приостановите оба плеера.");
   savedAt=new Date().toISOString();
   const raw=snapshot();
   el("journal").value=raw;
   const url=URL.createObjectURL(new Blob([raw],{type:"application/json"}));
   const link=document.createElement("a");
-  link.href=url;link.download="journal-"+m.sha256.slice(0,12)+"-"+d.reviewId.slice(0,8)+"-"+side+"-"+savedAt.replace(/:/g,"-")+".json";
+  link.href=url;link.download="journal-"+person+"-"+pass+"-"+m.sha256.slice(0,12)+"-"+d.reviewId.slice(0,8)+"-"+side+"-"+savedAt.replace(/:/g,"-")+".json";
   link.click();dirty=false;setTimeout(()=>URL.revokeObjectURL(url),30000);
   put("markStatus","Проверьте сохранение файла вне ready и single. Можно скопировать JSON из поля ниже.");
  }catch(e){put("markStatus",e.message)}
@@ -425,11 +675,12 @@ el("load").onchange=async event=>{
  if(!file)return;
  field.value="";
  try{
-  if(file.size>2000000)throw Error("Слишком большой журнал.");
+  if(file.size>16000000)throw Error("Слишком большой журнал.");
   restore(await file.text());
  }catch(e){put("markStatus",e.message)}
 };
 put("side","Копия "+side+" · отметок другой стороны здесь быть не должно.");
+wire();
 remaining();
 show(target);
 </script></html>
