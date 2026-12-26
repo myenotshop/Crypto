@@ -4,6 +4,7 @@ Prices and fees are integer minor units. No order placement. A snapshot has
 BRAIN fixture shape. Settlement times mean funds available, not candle open.
 """
 from collections import defaultdict
+from copy import deepcopy
 from dataclasses import dataclass
 from itertools import product
 import json
@@ -20,6 +21,9 @@ class Batch:
     entry_fee: int
     # Only gaps known before the selection. Later reviews must not rewrite it.
     revoked: frozenset = frozenset()
+    resolution_ms: int = 1
+    # When two snapshots share a bucket, flight order must be supplied.
+    sequence: int | None = None
 
 
 @dataclass(frozen=True)
@@ -28,6 +32,7 @@ class Exit:
     available_ms: int
     price: int
     fee: int
+    resolution_ms: int = 1
 
 
 def integer(x, low=0):
@@ -71,103 +76,155 @@ def select(batch):
     return rows
 
 
-def replay(initial, batches, exits, *, release_first):
-    """Replay the same entry proposals under one explicit tie convention.
-
-    Every timestamp is processed once. Skipped candidates never free cash.
-    Missing exit means still held, not a zero return. No mark-to-market.
-    """
-    cash = integer(initial)
-    if type(release_first) not in (bool, frozenset):
-        raise ValueError("Ordering required")
+def _timeline(batches, exits):
     entries, releases = defaultdict(dict), defaultdict(list)
-    decisions, closed, held = {}, set(), {}
-    ledger = []
-    incomplete = False
-    gross = fees = 0
-    snapshots = set()
+    decisions, closed, snapshots = {}, set(), set()
+    order = defaultdict(dict)
+    resolution = None
     for batch in batches:
         proposals = select(batch)
+        t = batch.decision_ms
+        step = integer(batch.resolution_ms, 1)
+        if (resolution is not None and resolution != step) or t % step:
+            raise ValueError("Mixed or unaligned time resolution")
+        resolution = step
         sid = batch.snapshot["id"]
         if sid in snapshots:
             raise ValueError("Repeated snapshot")
         snapshots.add(sid)
+        seq = batch.sequence
+        if seq is not None:
+            integer(seq)
+        if order[t] and (seq is None or None in order[t].values() or seq in order[t].values()):
+            raise ValueError("Need explicit snapshot sequence")
+        order[t][sid] = seq
         for key, (issue, price, score) in proposals.items():
-            decisions[key] = batch.decision_ms
-            entries[batch.decision_ms][key] = issue, price, score, batch.entry_fee
+            decisions[key] = t
+            entries[t][key] = issue, price, score, batch.entry_fee
     if not decisions:
         raise ValueError("No proposals")
     for x in exits:
         if x.key in closed or x.key not in decisions:
             raise ValueError("Duplicate or unknown exit")
         integer(x.available_ms, decisions[x.key] + 1)
+        if integer(x.resolution_ms, 1) != resolution or x.available_ms % resolution:
+            raise ValueError("Mixed or unaligned time resolution")
         integer(x.fee)
         integer(x.price, max(1, x.fee))
         closed.add(x.key)
         releases[x.available_ms].append(x)
 
-    def record(action, key, before, fee=0, pnl=None, reason=None):
-        locked = sum(price for price, _ in held.values())
-        if cash < 0 or cash + locked != initial + gross - fees:
-            raise ArithmeticError("Unbalanced ledger")
-        ledger.append(dict(at_ms=t, key=key, action=action, before=before,
-                           after=cash, locked=locked, fee=fee, net=pnl, reason=reason))
-
     for t in sorted(entries.keys() | releases.keys()):
-        first = release_first if type(release_first) is bool else t in release_first
-        for release in (first, not first):
-            if release:
-                for x in sorted(releases[t], key=lambda item: item.key):
-                    if x.key not in held:
-                        continue
-                    before = cash
-                    cost, paid = held.pop(x.key)
-                    gross += x.price - cost
-                    fees += x.fee
-                    cash += x.price - x.fee
-                    record("exit", x.key, before, x.fee, x.price-cost-paid-x.fee)
+        rows = entries[t]
+        keys = sorted(rows, key=lambda k: (order[t][k[0]], rows[k][0] is not None,
+                                            -(rows[k][2] or 0), k))
+        yield t, [(k, rows[k]) for k in keys], sorted(releases[t], key=lambda x:x.key)
+
+
+class _Account:
+    def __init__(self, initial):
+        self.initial = self.cash = integer(initial)
+        self.held = {}
+        self.ledger = []
+        self.incomplete = False
+        self.gross = self.fees = 0
+
+    def record(self, t, action, key, before, fee=0, pnl=None, reason=None):
+        locked = sum(price for price, _ in self.held.values())
+        if self.cash < 0 or self.cash + locked != self.initial + self.gross - self.fees:
+            raise ArithmeticError("Unbalanced ledger")
+        self.ledger.append(dict(at_ms=t, key=key, action=action, before=before,
+                                after=self.cash, locked=locked, fee=fee, net=pnl, reason=reason))
+
+    def apply(self, t, rows, sales, slots):
+        groups = defaultdict(list)
+        for x, slot in zip(sales, slots, strict=True):
+            groups[slot].append(x)
+        for i in range(len(rows)+1):
+            for x in groups[i]:
+                before = self.cash
+                cost, paid = self.held.pop(x.key)
+                self.gross += x.price - cost
+                self.fees += x.fee
+                self.cash += x.price - x.fee
+                self.record(t,"exit",x.key,before,x.fee,x.price-cost-paid-x.fee)
+            if i == len(rows):
+                break
+            key,(issue,price,_,fee) = rows[i]
+            before = self.cash
+            if issue:
+                self.incomplete = True
+                self.record(t,"unknown",key,before,reason=issue)
+            elif price + fee > self.cash:
+                self.record(t,"skip",key,before,pnl=0,reason="capital")
             else:
-                # Eligible first, descending OI, then a stable id and symbol.
-                for key in sorted(entries[t], key=lambda k: (
-                        entries[t][k][0] is not None, -(entries[t][k][2] or 0), k)):
-                    issue, price, score, fee = entries[t][key]
-                    before = cash
-                    if issue:
-                        incomplete = True
-                        record("unknown", key, before, reason=issue)
-                    elif price + fee > cash:
-                        record("skip", key, before, pnl=0, reason="capital")
-                    else:
-                        cash -= price + fee
-                        fees += fee
-                        held[key] = price, fee
-                        record("enter", key, before, fee)
-    return dict(ledger=ledger, cash=cash, open_keys=sorted(held), fees=fees,
-                gross_closed=gross, net=None if held or incomplete else cash-initial)
+                self.cash -= price + fee
+                self.fees += fee
+                self.held[key] = price,fee
+                self.record(t,"enter",key,before,fee)
+
+    def result(self):
+        return dict(ledger=self.ledger, cash=self.cash, open_keys=sorted(self.held),
+                    fees=self.fees, gross_closed=self.gross,
+                    net=None if self.held or self.incomplete else self.cash-self.initial)
+
+
+def replay(initial, batches, exits, *, release_first):
+    """One explicit convention for controls. For bounds use compare."""
+    if type(release_first) not in (bool, frozenset):
+        raise ValueError("Ordering required")
+    account = _Account(initial)
+    for t, rows, exits_at_t in _timeline(batches, exits):
+        first = release_first if type(release_first) is bool else t in release_first
+        sales = [x for x in exits_at_t if x.key in account.held]
+        account.apply(t, rows, sales, [0 if first else len(rows)]*len(sales))
+    return account.result()
+
+
+MAX_PATHS = 4096
 
 
 def compare(initial, batches, exits):
-    batches, exits = tuple(batches), tuple(exits)
-    # One atomic decision batch and one release batch per millisecond.
-    # Uniform orders are not bounds if different ties resolve differently.
-    ties = sorted({b.decision_ms for b in batches} & {x.available_ms for x in exits})
-    if len(ties) > 8:
-        raise ValueError("More than 8 potential ties: supply finer execution times")
+    """All distinct placements of held exits between fixed entry decisions.
 
-    def path(result):
-        return [(r["key"], r["action"], r["reason"]) for r in result["ledger"]
-                if r["action"] != "exit"]
+    Exits in the same gap commute. Skipped positions generate no release.
+    Fail before publishing any partial range if the search exceeds its limit.
+    """
+    frontier = [_Account(initial)]
+    ties = []
+    for t, rows, exits_at_t in _timeline(batches, exits):
+        if rows and exits_at_t:
+            ties.append(t)
+            if len(ties) > 8:
+                raise ValueError("More than 8 potential ties: supply finer execution times")
+        following = []
+        for account in frontier:
+            sales = [x for x in exits_at_t if x.key in account.held]
+            if not rows or not sales:
+                account.apply(t, rows, sales, [0]*len(sales))
+                following.append(account)
+                continue
+            count = 1
+            for _ in sales:
+                count *= len(rows)+1
+                if count+len(following) > MAX_PATHS:
+                    raise ValueError("Too many paths: supply finer execution times")
+            for slots in product(range(len(rows),-1,-1), repeat=len(sales)):
+                child = deepcopy(account)
+                child.apply(t, rows, sales, slots)
+                following.append(child)
+        if len(following) > MAX_PATHS:
+            raise ValueError("Too many paths: supply finer execution times")
+        frontier = following
 
-    scenarios = []
-    sensitive = incomplete = False
-    for flags in product((False, True), repeat=len(ties)):
-        early = [t for t, flag in zip(ties, flags) if flag]
-        run = replay(initial, batches, exits, release_first=frozenset(early))
-        if not scenarios:
-            before = run
-        sensitive |= path(run) != path(before) or run["net"] != before["net"]
-        incomplete |= run["net"] is None
-        scenarios.append(dict(release_first_ms=early, net=run["net"], fees=run["fees"]))
-    status = "incomplete" if incomplete else "order_sensitive" if sensitive else "same_in_all_runs"
-    return dict(entry_first=before, exit_first=run, status=status,
-                tie_ms=ties, scenarios=scenarios)
+    runs = [account.result() for account in frontier]
+    paths = {tuple((r["key"],r["action"],r["reason"]) for r in a["ledger"]
+                   if r["action"]!="exit") for a in runs}
+    totals = {a["net"] for a in runs}
+    sensitive = len(paths)>1 or len(totals)>1
+    status = "incomplete" if None in totals else "order_sensitive" if sensitive else "same_in_all_runs"
+    scenarios = [dict(net=a["net"], fees=a["fees"],
+                      entered=[r["key"] for r in a["ledger"] if r["action"]=="enter"])
+                 for a in runs]
+    return dict(entry_first=runs[0], exit_first=runs[-1], status=status,
+                tie_ms=ties, scenarios=scenarios, runs=runs)
