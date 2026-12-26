@@ -29,6 +29,12 @@ function elapsedLabel(ms){
  return (ms>=60000?Math.floor(ms/60000)+' мин ':'')+String(ms%60000/1000).replace('.',',')+' с';
 }
 const fmt=(x,d=2)=>x==null?'—':x.toFixed(d).replace('.',',');
+function spreadLabel(value,limit=.05){
+ if(value===null)return '—';
+ const printed=fmt(value,3);
+ const near=value!==limit&&printed===fmt(limit,3);
+ return (near?(value>limit?'выше ':'ниже '):'')+printed+'%';
+}
 const turnover=x=>x>=1e6?fmt(x/1e6,2)+' млн':x>=1e3?fmt(x/1e3,1)+' тыс.':fmt(x,0);
 const set=(id,value)=>$(id).textContent=value;
 let snap=null, running=false, ctrl=null, timer, offset=0, lastStart=0, cooldown=0, data=[], busy=false;
@@ -88,7 +94,7 @@ function watch(){
    const x=data.find(a=>a.symbol===symbol);
    const label=!snap?'Ждёт сканирования':!snap.universe.includes(symbol)?'Нет пары в списке Binance':'Нет свежего ряда свечей';
    return '<div class="pin"><div class="line"><a target="_blank" rel="noopener noreferrer" href="https://digash.live/app/coins-view/BINANCE_FUTURES/'+encodeURIComponent(symbol)+'">'+symbol.slice(0,-4)+' ↗</a><button class="icon" aria-label="Убрать '+symbol+'" data-pin="'+symbol+'">×</button></div>'+
-    measured(symbol,x)+(x?'<small>Закрытие М1 · '+price(x.close)+'</small><div class="'+x.phase+'">'+waveLabel(x)+' · '+(x.delta>0?'+':'')+fmt(x.delta)+'% за 5м</div><small>1м '+turnover(x.q)+' · '+fmt(x.r1,1)+'×</small><small>5м '+turnover(x.q5)+' · '+fmt(x.r5,1)+'×</small><small>BTC 15м / 1ч / лаг · '+fmt(x.fast)+' / '+fmt(x.hour)+' / '+fmt(x.lag)+'</small>'+btcNote(x,x.thresholds)+'<small>Спред '+(x.spread===null?'—':fmt(x.spread,3)+'%')+'</small>':'<small>'+label+'</small>')+'</div>';
+    measured(symbol,x)+(x?'<small>Закрытие М1 · '+price(x.close)+'</small><div class="'+x.phase+'">'+waveLabel(x)+' · '+(x.delta>0?'+':'')+fmt(x.delta)+'% за 5м</div><small>1м '+turnover(x.q)+' · '+fmt(x.r1,1)+'×</small><small>5м '+turnover(x.q5)+' · '+fmt(x.r5,1)+'×</small><small>BTC 15м / 1ч / лаг · '+fmt(x.fast)+' / '+fmt(x.hour)+' / '+fmt(x.lag)+'</small>'+btcNote(x,x.thresholds)+'<small>Спред '+spreadLabel(x.spread,x.tableSpreadLimit)+'</small>':'<small>'+label+'</small>')+'</div>';
  }).join('');
 }
 $('edit').onsubmit=e=>{
@@ -169,7 +175,7 @@ function draw(capture=false){
     '<td>'+fmt(x.band)+'% / '+fmt(x.recent)+'%<small>'+(x.moving?movement:'вне отбора')+'</small></td>'+
     '<td class="'+x.phase+'">'+waveLabel(x)+'</td>'+ratio(x.q,x.r1)+ratio(x.q5,x.r5)+
     '<td>'+bars(x.history)+'</td><td class="'+(x.delta>0?'yes':x.delta<0?'no':'fade')+'">'+(x.delta>0?'+':'')+fmt(x.delta)+'%</td>'+
-    cc(x.fast,p.f)+cc(x.hour,p.h)+cc(x.lag,.45)+'<td class="'+(x.ok?'':'fade')+'">'+(x.spread===null?'—':fmt(x.spread,3)+'%')+'</td></tr>';
+    cc(x.fast,p.f)+cc(x.hour,p.h)+cc(x.lag,.45)+'<td class="'+(x.ok?'':'fade')+'">'+spreadLabel(x.spread,x.tableSpreadLimit)+'</td></tr>';
  }).join('');
  $('empty').hidden=!!list.length;
  set('empty',!attempts?'Ни одна пара не попала в проход.':

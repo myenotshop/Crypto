@@ -103,10 +103,38 @@ const Radar=(()=>{
     const delta=(a.c.at(-1)/a.c.at(-6)-1)*100;
     return {...s,close:a.c.at(-1),...full,withoutLast,weakSensitive:full.weak!==withoutLast.weak,delta,history:a.v.slice(-20)};
   }
+  // Keep bookTicker strings intact until bid and ask share one decimal unit.
+  function bookPrice(value){
+    if(typeof value!=='string'&&typeof value!=='number')return null;
+    const s=String(value);
+    if(s.length>128||!(+s>0)||!Number.isFinite(+s))return null;
+    const m=/^\+?(\d*\.?\d+|\d+\.)(?:e([+-]?\d+))?$/i.exec(s);
+    if(!m)return null;
+    const [whole,fraction='']=m[1].split('.');
+    return {units:BigInt(whole+fraction),power:Number(m[2]||0)-fraction.length};
+  }
   function quote(b,now){
-    if(!b||!(+b.bidPrice>0&&+b.askPrice>=+b.bidPrice)||!Number.isFinite(+b.askPrice)||
-       !Number.isFinite(b.time)||b.time>now+1000||now-b.time>5000)return null;
-    return 200*(b.askPrice-b.bidPrice)/(+b.askPrice + +b.bidPrice);
+    if(!b||!Number.isFinite(b.time)||b.time>now+1000||now-b.time>5000)return null;
+    const bid=bookPrice(b.bidPrice),ask=bookPrice(b.askPrice);
+    if(!bid||!ask)return null;
+    const power=Math.min(bid.power,ask.power);
+    const lo=bid.units*10n**BigInt(bid.power-power),hi=ask.units*10n**BigInt(ask.power-power);
+    if(hi<lo)return null;
+    const sum=hi+lo,diff=hi-lo;
+    // With bounded inputs an overflowing sum means the smaller price is negligible.
+    if(!Number.isFinite(Number(sum)))return 200;
+    const spread=200*(Number(diff)/Number(sum));
+    // Table limits are multiples of 0.001%, including PAPER-01's 0.050%.
+    // Decide the side in integers. Preserve it in the numeric journal even
+    // when conversion to Number would collapse a neighbour onto the limit.
+    const tick=Math.round(spread*1000),limit=tick/1000;
+    if(tick<1||tick>2000)return spread;
+    const delta=200000n*diff-BigInt(tick)*sum;
+    if(delta===0n)return limit;
+    const unit=2**(Math.floor(Math.log2(limit))-52);
+    if(delta>0n&&spread<=limit)return limit+unit;
+    if(delta<0n&&spread>=limit)return limit-unit;
+    return spread;
   }
   function bookIndex(quotes){
     // A disputed quote stays unavailable even if another copy arrives later in the batch.

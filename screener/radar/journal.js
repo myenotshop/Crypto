@@ -65,7 +65,7 @@ const historyUI=(()=>{
    $('eventInfo').innerHTML='<div class="eventGrid"><div><div class="line">'+link+'<span>'+waveLabel(m)+'</span></div>'+
     '<div class="sub">'+stamp(r.T)+' · Киев</div><div>Проверка в '+kyivStamp(r.seen)+' · прошло '+fmt((r.seen-r.T)/1000,1)+' с</div>'+
     '<p>Закрытие '+price(m.close)+' USDT<br>1м · '+turnover(m.q)+' USDT · '+fmt(m.r1,1)+'×<br>5м · '+turnover(m.q5)+' USDT · '+fmt(m.r5,1)+'×</p>'+
-    '<p>Связь с BTC · 15м / 1ч / лаг<br>'+[m.fast,m.hour,m.lag].map(v=>fmt(v)).join(' / ')+btcNote(m,r.p)+'<br>Спред при проверке · '+(r.spread===null?'—':fmt(r.spread,3)+'%')+'</p>'+
+    '<p>Связь с BTC · 15м / 1ч / лаг<br>'+[m.fast,m.hour,m.lag].map(v=>fmt(v)).join(' / ')+btcNote(m,r.p)+'<br>Спред при проверке · '+spreadLabel(r.spread,r.p.sp)+'</p>'+
     '<div class="sub">Пороги М1 и М5 · '+turnover(r.p.q)+' / '+fmt(r.p.m,1)+'× · '+turnover(r.p.q5)+' / '+fmt(r.p.m5,1)+'×</div>'+
     '<div class="sub">'+(r.weakOnly?'|BTC| &lt; '+fmt(r.p.f)+' / '+fmt(r.p.h):'Без отбора BTC')+' · '+(r.liquidOnly?'Спред ≤ '+fmt(r.p.sp,3)+'%':'Без отбора спреда')+'</div>'+
     '<b>'+status(r,m)+'</b>'+availability(m)+'<div class="sub">'+info+
@@ -517,13 +517,13 @@ function paperChoices(state,allowStorage){
    return '<small class="wake">Повтор №'+n+' на срезе закрытия той же пары. '+queue+only+'</small>';
  },describe(row){
    // The original ledger alone proves this case.
-   if(row.eligible===1)return '<small>Единственный кандидат среди проверенных · балл '+fmt(row.score,4)+' · спред '+fmt(row.spread,3)+'%</small>';
+   if(row.eligible===1)return '<small>Единственный кандидат среди проверенных · балл '+fmt(row.score,4)+' · спред '+spreadLabel(row.spread)+'</small>';
    const item=items.get(row.T);
    if(!item)return '<small>Состав отбора не сохранён</small>';
    const why=item.ties>1?'Равных лидеров '+item.ties+' · выбран по тикеру':
      'Выше остальных по баллу среди проверенных';
    const ranking=item.top.map((x,i)=>(i+1)+'. '+x.symbol+' · '+(x.side===1?'рост':'снижение')+
-     ' · '+fmt(x.score,4)+' · спред '+fmt(x.spread,3)+'%').join('<br>');
+     ' · '+fmt(x.score,4)+' · спред '+spreadLabel(x.spread)).join('<br>');
    return '<details class="pick"><summary>'+why+' · из '+item.eligible+'</summary>'+
      '<small>Первые '+item.top.length+' по баллу<br>'+ranking+
      '<br>Сравниваем до округления. При равенстве сортируем по тикеру по возрастанию.</small></details>';
@@ -1010,7 +1010,7 @@ const paperUI=(()=>{
      x.status==='skip'?stamp(x.T)+' · '+skip:
      x.status==='stale'?stamp(x.T)+' · сканирование дольше минуты, пропуск':
      (x.status==='entered'?'Виртуальная позиция':'План')+' · '+x.symbol+' · ход 15 мин '+signed(x.drift)+
-      ' · спред '+fmt(x.spread,3)+'%'+(state.last>=x.exitAt?' · ждём недостающую свечу':''))+issues+waiting+
+      ' · спред '+spreadLabel(x.spread)+(state.last>=x.exitAt?' · ждём недостающую свечу':''))+issues+waiting+
       (x?(Paper.open(x)?' · при выборе · ':' · ')+coverageText(x.coverage):''));
    $('paperRows').innerHTML=attempts.slice(-5).reverse().map(({row:x,end,seen})=>{
      const closed=x.status==='closed',gap=x.status==='gap';

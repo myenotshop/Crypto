@@ -278,10 +278,38 @@ const Radar=(()=>{
     const delta=(a.c.at(-1)/a.c.at(-6)-1)*100;
     return {...s,close:a.c.at(-1),...full,withoutLast,weakSensitive:full.weak!==withoutLast.weak,delta,history:a.v.slice(-20)};
   }
+  // Keep bookTicker strings intact until bid and ask share one decimal unit.
+  function bookPrice(value){
+    if(typeof value!=='string'&&typeof value!=='number')return null;
+    const s=String(value);
+    if(s.length>128||!(+s>0)||!Number.isFinite(+s))return null;
+    const m=/^\+?(\d*\.?\d+|\d+\.)(?:e([+-]?\d+))?$/i.exec(s);
+    if(!m)return null;
+    const [whole,fraction='']=m[1].split('.');
+    return {units:BigInt(whole+fraction),power:Number(m[2]||0)-fraction.length};
+  }
   function quote(b,now){
-    if(!b||!(+b.bidPrice>0&&+b.askPrice>=+b.bidPrice)||!Number.isFinite(+b.askPrice)||
-       !Number.isFinite(b.time)||b.time>now+1000||now-b.time>5000)return null;
-    return 200*(b.askPrice-b.bidPrice)/(+b.askPrice + +b.bidPrice);
+    if(!b||!Number.isFinite(b.time)||b.time>now+1000||now-b.time>5000)return null;
+    const bid=bookPrice(b.bidPrice),ask=bookPrice(b.askPrice);
+    if(!bid||!ask)return null;
+    const power=Math.min(bid.power,ask.power);
+    const lo=bid.units*10n**BigInt(bid.power-power),hi=ask.units*10n**BigInt(ask.power-power);
+    if(hi<lo)return null;
+    const sum=hi+lo,diff=hi-lo;
+    // With bounded inputs an overflowing sum means the smaller price is negligible.
+    if(!Number.isFinite(Number(sum)))return 200;
+    const spread=200*(Number(diff)/Number(sum));
+    // Table limits are multiples of 0.001%, including PAPER-01's 0.050%.
+    // Decide the side in integers. Preserve it in the numeric journal even
+    // when conversion to Number would collapse a neighbour onto the limit.
+    const tick=Math.round(spread*1000),limit=tick/1000;
+    if(tick<1||tick>2000)return spread;
+    const delta=200000n*diff-BigInt(tick)*sum;
+    if(delta===0n)return limit;
+    const unit=2**(Math.floor(Math.log2(limit))-52);
+    if(delta>0n&&spread<=limit)return limit+unit;
+    if(delta<0n&&spread>=limit)return limit-unit;
+    return spread;
   }
   function bookIndex(quotes){
     // A disputed quote stays unavailable even if another copy arrives later in the batch.
@@ -943,6 +971,12 @@ function elapsedLabel(ms){
  return (ms>=60000?Math.floor(ms/60000)+' мин ':'')+String(ms%60000/1000).replace('.',',')+' с';
 }
 const fmt=(x,d=2)=>x==null?'—':x.toFixed(d).replace('.',',');
+function spreadLabel(value,limit=.05){
+ if(value===null)return '—';
+ const printed=fmt(value,3);
+ const near=value!==limit&&printed===fmt(limit,3);
+ return (near?(value>limit?'выше ':'ниже '):'')+printed+'%';
+}
 const turnover=x=>x>=1e6?fmt(x/1e6,2)+' млн':x>=1e3?fmt(x/1e3,1)+' тыс.':fmt(x,0);
 const set=(id,value)=>$(id).textContent=value;
 let snap=null, running=false, ctrl=null, timer, offset=0, lastStart=0, cooldown=0, data=[], busy=false;
@@ -1002,7 +1036,7 @@ function watch(){
    const x=data.find(a=>a.symbol===symbol);
    const label=!snap?'Ждёт сканирования':!snap.universe.includes(symbol)?'Нет пары в списке Binance':'Нет свежего ряда свечей';
    return '<div class="pin"><div class="line"><a target="_blank" rel="noopener noreferrer" href="https://digash.live/app/coins-view/BINANCE_FUTURES/'+encodeURIComponent(symbol)+'">'+symbol.slice(0,-4)+' ↗</a><button class="icon" aria-label="Убрать '+symbol+'" data-pin="'+symbol+'">×</button></div>'+
-    measured(symbol,x)+(x?'<small>Закрытие М1 · '+price(x.close)+'</small><div class="'+x.phase+'">'+waveLabel(x)+' · '+(x.delta>0?'+':'')+fmt(x.delta)+'% за 5м</div><small>1м '+turnover(x.q)+' · '+fmt(x.r1,1)+'×</small><small>5м '+turnover(x.q5)+' · '+fmt(x.r5,1)+'×</small><small>BTC 15м / 1ч / лаг · '+fmt(x.fast)+' / '+fmt(x.hour)+' / '+fmt(x.lag)+'</small>'+btcNote(x,x.thresholds)+'<small>Спред '+(x.spread===null?'—':fmt(x.spread,3)+'%')+'</small>':'<small>'+label+'</small>')+'</div>';
+    measured(symbol,x)+(x?'<small>Закрытие М1 · '+price(x.close)+'</small><div class="'+x.phase+'">'+waveLabel(x)+' · '+(x.delta>0?'+':'')+fmt(x.delta)+'% за 5м</div><small>1м '+turnover(x.q)+' · '+fmt(x.r1,1)+'×</small><small>5м '+turnover(x.q5)+' · '+fmt(x.r5,1)+'×</small><small>BTC 15м / 1ч / лаг · '+fmt(x.fast)+' / '+fmt(x.hour)+' / '+fmt(x.lag)+'</small>'+btcNote(x,x.thresholds)+'<small>Спред '+spreadLabel(x.spread,x.tableSpreadLimit)+'</small>':'<small>'+label+'</small>')+'</div>';
  }).join('');
 }
 $('edit').onsubmit=e=>{
@@ -1083,7 +1117,7 @@ function draw(capture=false){
     '<td>'+fmt(x.band)+'% / '+fmt(x.recent)+'%<small>'+(x.moving?movement:'вне отбора')+'</small></td>'+
     '<td class="'+x.phase+'">'+waveLabel(x)+'</td>'+ratio(x.q,x.r1)+ratio(x.q5,x.r5)+
     '<td>'+bars(x.history)+'</td><td class="'+(x.delta>0?'yes':x.delta<0?'no':'fade')+'">'+(x.delta>0?'+':'')+fmt(x.delta)+'%</td>'+
-    cc(x.fast,p.f)+cc(x.hour,p.h)+cc(x.lag,.45)+'<td class="'+(x.ok?'':'fade')+'">'+(x.spread===null?'—':fmt(x.spread,3)+'%')+'</td></tr>';
+    cc(x.fast,p.f)+cc(x.hour,p.h)+cc(x.lag,.45)+'<td class="'+(x.ok?'':'fade')+'">'+spreadLabel(x.spread,x.tableSpreadLimit)+'</td></tr>';
  }).join('');
  $('empty').hidden=!!list.length;
  set('empty',!attempts?'Ни одна пара не попала в проход.':
@@ -1352,7 +1386,7 @@ const historyUI=(()=>{
    $('eventInfo').innerHTML='<div class="eventGrid"><div><div class="line">'+link+'<span>'+waveLabel(m)+'</span></div>'+
     '<div class="sub">'+stamp(r.T)+' · Киев</div><div>Проверка в '+kyivStamp(r.seen)+' · прошло '+fmt((r.seen-r.T)/1000,1)+' с</div>'+
     '<p>Закрытие '+price(m.close)+' USDT<br>1м · '+turnover(m.q)+' USDT · '+fmt(m.r1,1)+'×<br>5м · '+turnover(m.q5)+' USDT · '+fmt(m.r5,1)+'×</p>'+
-    '<p>Связь с BTC · 15м / 1ч / лаг<br>'+[m.fast,m.hour,m.lag].map(v=>fmt(v)).join(' / ')+btcNote(m,r.p)+'<br>Спред при проверке · '+(r.spread===null?'—':fmt(r.spread,3)+'%')+'</p>'+
+    '<p>Связь с BTC · 15м / 1ч / лаг<br>'+[m.fast,m.hour,m.lag].map(v=>fmt(v)).join(' / ')+btcNote(m,r.p)+'<br>Спред при проверке · '+spreadLabel(r.spread,r.p.sp)+'</p>'+
     '<div class="sub">Пороги М1 и М5 · '+turnover(r.p.q)+' / '+fmt(r.p.m,1)+'× · '+turnover(r.p.q5)+' / '+fmt(r.p.m5,1)+'×</div>'+
     '<div class="sub">'+(r.weakOnly?'|BTC| &lt; '+fmt(r.p.f)+' / '+fmt(r.p.h):'Без отбора BTC')+' · '+(r.liquidOnly?'Спред ≤ '+fmt(r.p.sp,3)+'%':'Без отбора спреда')+'</div>'+
     '<b>'+status(r,m)+'</b>'+availability(m)+'<div class="sub">'+info+
@@ -1804,13 +1838,13 @@ function paperChoices(state,allowStorage){
    return '<small class="wake">Повтор №'+n+' на срезе закрытия той же пары. '+queue+only+'</small>';
  },describe(row){
    // The original ledger alone proves this case.
-   if(row.eligible===1)return '<small>Единственный кандидат среди проверенных · балл '+fmt(row.score,4)+' · спред '+fmt(row.spread,3)+'%</small>';
+   if(row.eligible===1)return '<small>Единственный кандидат среди проверенных · балл '+fmt(row.score,4)+' · спред '+spreadLabel(row.spread)+'</small>';
    const item=items.get(row.T);
    if(!item)return '<small>Состав отбора не сохранён</small>';
    const why=item.ties>1?'Равных лидеров '+item.ties+' · выбран по тикеру':
      'Выше остальных по баллу среди проверенных';
    const ranking=item.top.map((x,i)=>(i+1)+'. '+x.symbol+' · '+(x.side===1?'рост':'снижение')+
-     ' · '+fmt(x.score,4)+' · спред '+fmt(x.spread,3)+'%').join('<br>');
+     ' · '+fmt(x.score,4)+' · спред '+spreadLabel(x.spread)).join('<br>');
    return '<details class="pick"><summary>'+why+' · из '+item.eligible+'</summary>'+
      '<small>Первые '+item.top.length+' по баллу<br>'+ranking+
      '<br>Сравниваем до округления. При равенстве сортируем по тикеру по возрастанию.</small></details>';
@@ -2297,7 +2331,7 @@ const paperUI=(()=>{
      x.status==='skip'?stamp(x.T)+' · '+skip:
      x.status==='stale'?stamp(x.T)+' · сканирование дольше минуты, пропуск':
      (x.status==='entered'?'Виртуальная позиция':'План')+' · '+x.symbol+' · ход 15 мин '+signed(x.drift)+
-      ' · спред '+fmt(x.spread,3)+'%'+(state.last>=x.exitAt?' · ждём недостающую свечу':''))+issues+waiting+
+      ' · спред '+spreadLabel(x.spread)+(state.last>=x.exitAt?' · ждём недостающую свечу':''))+issues+waiting+
       (x?(Paper.open(x)?' · при выборе · ':' · ')+coverageText(x.coverage):''));
    $('paperRows').innerHTML=attempts.slice(-5).reverse().map(({row:x,end,seen})=>{
      const closed=x.status==='closed',gap=x.status==='gap';
