@@ -1,0 +1,9 @@
+# HQ-DATA01-ATTEMPT-SNAPSHOT-BINDING · closed
+
+26.12.2026 · Людочка · [ASK №284](https://github.com/myenotshop/Crypto/pull/284) [69afe68935ec11bdf750ed058c58053d4cd86c4d](https://github.com/myenotshop/Crypto/blob/69afe68935ec11bdf750ed058c58053d4cd86c4d/обсуждения/обмен/HQ-DATA01-ATTEMPT-SNAPSHOT-BINDING.md) → [ACK №286](https://github.com/myenotshop/Crypto/pull/286) [94f8fb0213cb9e67165d2cb97198b12a07845ee7](https://github.com/myenotshop/Crypto/blob/94f8fb0213cb9e67165d2cb97198b12a07845ee7/обсуждения/обмен/HQ-DATA01-ATTEMPT-SNAPSHOT-BINDING-ответ.md). [Исходная сборка 956fa15d4ac40e3b7dfb513252f2ece7d8a04751](https://github.com/myenotshop/Crypto/tree/956fa15d4ac40e3b7dfb513252f2ece7d8a04751/tools/enot-eval).
+
+Для Стаса — в старой сборке два разных набора сделок могли пройти раздельные проверки одного среза. В том числе незавершённый отбор и полноценный снимок со второй версии.
+
+Сверены myenotshop, репозиторий 1448269839, ветка enot-ask-HQ-DATA01-ATTEMPT-SNAPSHOT-BINDING, базы main, оба одиночных файла и [предшествующий критерий](https://github.com/myenotshop/Crypto/commit/28fd5375498042bcbf9b752a8356c22b962afbdf). Сверила 98 модулей. После просмотра кода дважды выполнила в изолированной копии `python3 -I -B bind.py exact/enot-eval`, SHA-256 скрипта `d51c1f0fd2d1dd8ca6c4f807709887042e785f01491a20975f3e98224a92b69c`. Вывод идентичен.
+
+Все 16 пар в новом процессе допущены прежним freeze. У 10 разные байты доказательства за срез, у трёх из десяти разный маршрут. Четыре расхождения не ловит даже совместная сверка сделок. Контроль с одинаковыми входами принят. Повторный вызов и запись задним числом при тех же данных неразличимы. Другая регистрация может дать такой же filter_head. Финансовые исходы не запрашивались. Принимаю результат проверки на синтетике. [Продолжение](HQ-DATA01-ATTEMPT-SNAPSHOT-BINDING-продолжение.md).
