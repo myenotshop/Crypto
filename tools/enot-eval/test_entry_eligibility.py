@@ -57,6 +57,7 @@ def prepare(root,messages,requests=(A,B)):
         head = db.export(path)
     finally:
         db.close()
+    prefix = lr.seal_snapshot(root, key, M.snapshot, prefix, path, head)
     folder = root/"ideas"
     quotes = [dict(fx.obs(90,at+100),symbol=s) for s in names]
     pin = trial.start(folder,path,head,M.snapshot,P,dict.fromkeys(ROLES,"test"),quotes,needs=["oi"])
