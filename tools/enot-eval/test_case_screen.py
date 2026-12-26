@@ -1,6 +1,7 @@
 """Isolated checks of the actual offline decision screen and its external pins."""
 from pathlib import Path
 import subprocess
+import json
 from shutil import copytree
 import sys
 from tempfile import TemporaryDirectory
@@ -84,13 +85,17 @@ class Screen(TestCase):
             cmd = [sys.executable,"-I","-B","-c",
                    "import sys;sys.path.insert(0,'.');import case_screen;case_screen.main()",
                    action,str(p),*args]
-            return subprocess.check_output(cmd,text=True,cwd=Path(__file__).parent).strip()
-        pin = run("prepare")
-        rc = run("reveal",pin)
-        for stage,args in [("before",[pin]),("after",[pin,rc])]:
-            files = [p/(stage+ext) for ext in (".html",".svg")]
-            raw = [f.read_bytes() for f in files]
-            for f in files:
-                f.unlink()
-            self.assertEqual(run("read",*args),args[-1])
-            self.assertEqual([f.read_bytes() for f in files],raw)
+            proc = subprocess.run(cmd,text=True,cwd=Path(__file__).parent,
+                                  capture_output=True,check=True)
+            return proc.stdout.strip(),Path(json.loads(proc.stderr)["verified"])
+        pin,first = run("prepare")
+        rc,second = run("reveal",pin)
+        for stage,args,original in [("before",[pin],first),("after",[pin,rc],second)]:
+            token,fresh = run("read",*args)
+            self.assertEqual(token,args[-1])
+            self.assertNotEqual(original,fresh)
+            for ext in (".html",".svg"):
+                name = stage+ext
+                self.assertFalse((p/name).exists())
+                self.assertEqual((original/name).read_bytes(),(fresh/name).read_bytes())
+            self.assertEqual(run("read",*args,"--check",str(fresh)),(token,fresh))
