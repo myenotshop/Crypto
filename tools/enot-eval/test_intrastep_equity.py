@@ -68,7 +68,9 @@ class TapeInside(TestCase):
         self.assertEqual(one["nodes"],two["nodes"])
         self.assertEqual([x["intrastep"]["lower"] for x in (one,two)],[42,22])
         info = one["intrastep"]
-        self.assertEqual((info["proven_ms"],info["eligible_ms"]),(2999,20*2999))
+        self.assertEqual((info["proven_ms"],info["eligible_ms"]),(2*2999,21*2999))
+        # Includes the last interval with two proceeds credited together.
+        self.assertEqual(info["exit_intervals"],1)
         trough = info["witness"]["trough"]
         self.assertEqual((trough["at_ms"],trough["proof_ms"]),(H0+1006,H0+1020))
         self.assertEqual([(m["seq"],m["price"]) for m in trough["marks"]],[(2,25),(2,20)])
@@ -92,7 +94,7 @@ class TapeInside(TestCase):
         for edge, expected in [(1005,22),(1006,42)]:
             c = self.replay(la=(3,),ma=((edge,0),)+QUIET)
             self.assertEqual(c["intrastep"]["lower"],expected)
-        self.assertEqual(self.replay(b=ASYNC,ma=(),mb=())["intrastep"]["proven_ms"],1986)
+        self.assertEqual(self.replay(b=ASYNC,ma=(),mb=())["intrastep"]["proven_ms"],1986+2999)
 
     def test_internal_peak_is_chronological(self):
         c = self.replay([(1000,60),(1010,45)],[(1005,40)])
@@ -125,7 +127,7 @@ class TapeInside(TestCase):
                 actual = [(x,t) for a,b,n,x,t in spans if a <= h <= b]
                 self.assertEqual(actual,[] if p is None else [(p,proof)])
 
-    def test_exclude_posting_or_horizon_inside(self):
+    def test_exclude_new_entry_but_include_exit_inside(self):
         _, rows = world(DA,SYNC)
         account, _ = grid_curve(rows)
         sessions = [(dict(source=[{},dict(id="s"+s)],tape=tape.contract(P,WAIT,[dict(symbol=s)])),
@@ -136,8 +138,10 @@ class TapeInside(TestCase):
         account["ledger"][1]["at_ms"] = H0+1
         c = eq._curve(GRID,account,read,due)
         self.assertEqual(c["intrastep"]["lower"],2)
-        self.assertEqual(c["intrastep"]["intervals"],19)
+        self.assertEqual(c["intrastep"]["intervals"],20)
         account["ledger"][1]["at_ms"] = P
         due[KEY["B"]] = H0+1
         c = eq._curve(GRID,account,read,due)
-        self.assertEqual(c["intrastep"]["intervals"],1)
+        self.assertEqual(c["intrastep"]["intervals"],21)
+        self.assertEqual(c["intrastep"]["exit_intervals"],20)
+        self.assertEqual(c["intrastep"]["lower"],2)
