@@ -11,6 +11,8 @@ from pathlib import Path
 import re
 
 import audit_schedule as audit
+import equity_grid as equity
+import linked
 import m1_turnover
 import entry_eligibility as entry
 import exit_eligibility as closing
@@ -38,6 +40,7 @@ class Plan:
     moments: tuple[Moment, ...]
     check_entries: bool = True
     exit_wait_ms: int | None = 0  # None only for legacy admission diagnostics
+    grid: equity.Grid | None = None
 
 
 @dataclass(frozen=True)
@@ -77,10 +80,13 @@ def pin(plan):
                 "Bad listing schedule")
         if plan.exit_wait_ms is not None:
             require(trial.j.stamp(m.decision_ms+60000+plan.exit_wait_ms),"Exit cutoff overflow")
+    if plan.grid is not None:
+        equity.validate(plan.grid, plan.moments)
     # Validate and pin the engine and windows with the initial names only.
     seed = audit.Schedule(plan.experiment,tuple(_window(plan,m,plan.initial)
                                                for m in plan.moments))
-    return trial.digest(as_bytes(["fixture-listing-v3",asdict(plan),radar.pin(seed),
+    return trial.digest(as_bytes(["fixture-listing-v4",asdict(plan),radar.pin(seed),
+                                  trial.digest(Path(equity.__file__).read_bytes()),
                                   trial.digest(Path(closing.__file__).read_bytes()),
                                   trial.digest(Path(entry.__file__).read_bytes()),
                                   trial.digest(Path(__file__).read_bytes())]))
@@ -259,6 +265,15 @@ def compare(plan, expected, evidence, scans, receipt, outcomes):
             scenarios.append(dict(denied=sorted(denied),blocked_exits=sorted(blocked),
                                   status=report["status"],shared=report["shared"],
                                   separate=report["separate"]))
+    if plan.grid is not None:
+        _, group, refs = radar._restore(schedule,key,scans,receipt[1])
+        sessions = []
+        if refs:
+            _, frozen, _, _ = audit._verify(group,audit.pin(group),refs,receipt[1][1])
+            sessions = linked._verified(refs,frozen,outcomes)
+        equity.annotate(plan.grid, sessions, scenarios)
+        report["equity_grid"] = dict(**asdict(plan.grid), age_ms=equity.tape.AGE,
+                                     initial=linked.INITIAL, unit="synthetic_minor")
     if len(scenarios) > 1:
         gap = "unproven_exit" if any(r["status"]=="unproven" for r in sales) else "unproven_entry"
         report.update(status=gap,shared=None,separate=None,conditional_envelope=scenarios)
