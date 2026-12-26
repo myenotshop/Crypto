@@ -93,7 +93,9 @@ class Integration(TestCase):
         self.assertTrue(all(v["status"]=="incomplete" for v in r.values()))
         self.assertEqual(r["local"]["decisions"][0]["status"],"insufficient")
         self.assertEqual(r["B"]["decisions"][1]["status"],"unavailable")
-        self.assertTrue(all(x["key"][1]==B for x in r["local"]["diagnostic"]["entry_first"]["ledger"]))
+        self.assertIsNone(r["local"]["diagnostic"])
+        self.assertIsNone(r["local"]["partial"]["net"])
+        self.assertIn(("two:snap", B), [d["key"] for d in r["local"]["decisions"] if d["status"]=="idea"])
 
     def test_no_inferred_fill(self):
         r=linked.evaluate(*self.prepare(shifted=True))
