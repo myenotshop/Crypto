@@ -59,6 +59,14 @@ def _reader(sessions):
         cut = cfg["cut_ms"]
         return _same_trade(rows, left, right, min(left+wait, cut), min(right+wait, cut))
 
+    @cache
+    def fresh(key, h, wait):
+        plan, result = by_key[key]
+        cut = min(h+wait, plan["tape"]["cut_ms"])
+        rows = result["tape_messages"].get(key[1], [])
+        return _fresh_gap(rows, h, cut), cut
+
+    read.fresh = fresh
     read.shared = shared
     return read, {k: r["future"]["through_ms"] for k, (_, r) in by_key.items()}
 
@@ -216,18 +224,120 @@ def _curve(grid, account, read, due):
     return result
 
 
+def _fresh_gap(rows, h, cut):
+    """Sufficient evidence of a trade in [h-AGE,h) in a validated gap.
+
+    An increase between exact marks proves existence without needing the
+    missing trade's price or number. A successor alone does not suffice.
+    """
+    seqs = []
+    for row in rows:
+        if row["received_ms"] > cut:
+            continue
+        if row["kind"] == "trade":
+            if h-tape.AGE <= row["event_ms"] < h:
+                return "recent_trade"
+        elif h-tape.AGE <= row["through_ms"] <= h:
+            seqs.append(row["last_seq"])
+    if seqs and max(seqs) > min(seqs):
+        return "advanced_marks"
+    return None
+
+
+def _profile(curve):
+    """Represent D(x) as max(base, down-x, up+x) on a settled path."""
+    if curve["status"] != "gaps":
+        return None
+    nodes = curve["nodes"]
+    holes = [i for i, v in enumerate(nodes) if v["missing"]]
+    if len(holes) != 1 or holes[0] == len(nodes)-1:
+        return None
+    i = holes[0]
+    v = nodes[i]
+    if len(v["missing"]) != 1 or v["missing"][0]["reason"] != "gap":
+        return None
+    peak, base = linked.INITIAL, 0
+    for node in nodes:
+        if node["equity"] is not None:
+            peak = max(peak, node["equity"])
+            base = max(base, peak-node["equity"])
+        else:
+            down = peak-v["known"]
+    up = v["known"]-min(node["equity"] for node in nodes[i+1:])
+    return (v["missing"][0]["key"], v["at_ms"]), (base, down, up)
+
+
+def _difference(first, second):
+    """Extremes of left minus right, conditional on one free integer mark."""
+    limit = 2**63-1
+    knots = {1, limit}
+    for base, down, up in (first, second):
+        # base already includes the drop from the earlier peak to the
+        # later minimum. The flat segment thus covers [down-base,base-up].
+        knots.update(x for x in (down-base, base-up) if 1 < x < limit)
+
+    def value(profile, x):
+        base, down, up = profile
+        return max(base, down-x, up+x)
+
+    points = [(x, value(first,x)-value(second,x)) for x in sorted(knots)]
+    lo = min(d for _,d in points)
+    hi = max(d for _,d in points)
+    # Opposite slopes can skip zero between consecutive integer prices.
+    tie = any(d == 0 for _, d in points)
+    for (x,a), (y,b) in zip(points, points[1:]):
+        if a*b < 0 and (a*(y-x)) % (b-a) == 0:
+            tie = True
+    if lo == hi == 0:
+        relation = "equal"
+    elif lo >= 0:
+        relation = "left_greater" if lo else "left_at_least"
+    elif hi <= 0:
+        relation = "right_greater" if hi else "right_at_least"
+    else:
+        relation = "both_signs"
+    return dict(lower=lo, upper=hi, tie_possible=tie, relation=relation)
+
+
+def _pairs(profiles, read, wait):
+    # Indices refer to accounts in this witness only, in report role order.
+    result = []
+    for i, a in enumerate(profiles):
+        for j in range(i+1, len(profiles)):
+            b = profiles[j]
+            if a is None or b is None or a[0] != b[0]:
+                continue
+            key, h = a[0]
+            proof, cut = read.fresh(key, h, wait)
+            if proof is None:
+                continue
+            result.append(dict(left=i, right=j, key=key, at_ms=h, cut_ms=cut,
+                               evidence=proof, model="one_free_integer_mark",
+                               **_difference(a[1], b[1])))
+    return result
+
+
 def annotate(grid, sessions, reports):
     """Attach marks to actual joint witnesses only, including conditional ones."""
     read, due = _reader(sessions)
     for report in reports:
-        paths = {}
+        paths, profiles = {}, {}
+        settled = len(reports) == 1 and report.get("status") in ("complete", "partial_ideas")
         for mode in ("shared", "separate"):
             for witness in report[mode] or ():
                 for role, (index, account) in enumerate(zip(witness["indices"],
                                                             witness["accounts"], strict=True)):
                     if (role, index) not in paths:
                         paths[role, index] = _curve(grid, account, read, due)
+                        if settled:
+                            profiles[role, index] = _profile(paths[role, index])
                     account["valuation"] = paths[role, index]
+                witness.pop("drawdown_pairs", None)
+                if settled:
+                    pairings = _pairs([profiles[r, ix] for r, ix in enumerate(witness["indices"])],
+                                      read, grid.wait_ms)
+                    if pairings:
+                        witness["drawdown_pairs"] = pairings
 
 
 def annotate_reserves(grid, sessions, batch, requests):
