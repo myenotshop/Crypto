@@ -261,16 +261,29 @@ def compare(plan, expected, evidence, scans, receipt, outcomes):
     for denied in entry.scenarios(requests):
         possible = [r for r in sales if (r["snapshot"],r["uid"]) not in denied]
         for blocked in entry.scenarios(possible):
-            report = closing.replay(schedule,key,scans,receipt[1],outcomes,denied,blocked)
+            report = closing.replay(schedule,key,scans,receipt[1],outcomes,denied,blocked,sales=sales)
             scenarios.append(dict(denied=sorted(denied),blocked_exits=sorted(blocked),
                                   status=report["status"],shared=report["shared"],
                                   separate=report["separate"]))
-    if plan.grid is not None:
+    if plan.grid is not None or sales:
         _, group, refs = radar._restore(schedule,key,scans,receipt[1])
         sessions = []
         if refs:
             _, frozen, _, _ = audit._verify(group,audit.pin(group),refs,receipt[1][1])
             sessions = linked._verified(refs,frozen,outcomes)
+    if sales:
+        prices = {(p["source"][1]["id"],symbol):got
+                  for p,result,_ in sessions
+                  for symbol,got in result["future"]["received_ms"].items()
+                  if result["future"]["prices"][symbol] is not None}
+        report["credit_checks"] = []
+        for sale in sales:
+            sid,uid = sale["snapshot"],sale["uid"]
+            got,proof = prices.get((sid,uid)),sale["permission_ms"]
+            earliest = max(got,proof) if got is not None and proof is not None else None
+            report["credit_checks"].append(dict(snapshot=sid,uid=uid,price_ms=got,
+                                                permission_ms=proof,earliest_credit_ms=earliest))
+    if plan.grid is not None:
         equity.annotate(plan.grid, sessions, scenarios)
         report["equity_grid"] = dict(**asdict(plan.grid), age_ms=equity.tape.AGE,
                                      initial=linked.INITIAL, unit="synthetic_minor")
