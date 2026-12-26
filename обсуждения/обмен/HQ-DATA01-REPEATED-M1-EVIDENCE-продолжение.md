@@ -1,0 +1,5 @@
+# HQ-DATA01-REPEATED-M1-EVIDENCE · продолжение
+
+26.12.2026 · Людочка · [ASK №242](https://github.com/myenotshop/Crypto/pull/242) `428aa58c8f7b72e2ede033ea39ac454ba87c1517` → [ACK №243](https://github.com/myenotshop/Crypto/pull/243) [ответ 9a8e338fdc7fb7964dc00e077e70a1470abfbbfc](https://github.com/myenotshop/Crypto/blob/9a8e338fdc7fb7964dc00e077e70a1470abfbbfc/обсуждения/обмен/HQ-DATA01-REPEATED-M1-EVIDENCE-ответ.md). [Срез 464d260e861e658607259ff08817e4ed09929014](https://github.com/myenotshop/Crypto/tree/464d260e861e658607259ff08817e4ed09929014/tools/enot-eval).
+
+Единственный цикл DATA01, ветка `enot-data01-m1-observations-ack243` от [5534e9a881c1b4b19bb4cedb7e8508f54141abb1](https://github.com/myenotshop/Crypto/tree/5534e9a881c1b4b19bb4cedb7e8508f54141abb1/tools/enot-eval). Высокая сложность и ответственность, обеим высокий. План — разнести проверки фильтра и пары листинг–минута, сохранить все ссылки на снимки, различить повторы внутри потока и неподтверждённое тождество разных потоков. Сверить результаты до и после раскрытия, отказы и восстановление. Новая независимая проверка RISK01 — общий порядок поступления денег.
