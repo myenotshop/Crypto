@@ -1,4 +1,5 @@
 """Fixed-horizon fixture only. A quote is not evidence of permission to sell."""
+from itertools import combinations
 from math import prod
 
 import audit_schedule as audit
@@ -137,6 +138,69 @@ def _role_evidence(account, denied, instruments):
                 fees_min=min_fees, fees_max=max_fees, net=net)
 
 
+def _pair_deltas(accounts, instruments, uncertain):
+    """Within ONE verified session only. Never join reports by plan or UID.
+
+    An unproven entry may be refused or remain open. Missing prices permit
+    a hold or a sale. Keep conditional cancellation separate from facts
+    that survive independent execution. All amounts are left minus right.
+    """
+    books = {}
+    for role, account in accounts.items():
+        book = {}
+        for row in account["decisions"]:
+            uid = row["key"][1]
+            if row["action"] != "reserve" or uid not in instruments:
+                continue
+            require(uid not in book, "Repeated unit in one snapshot")
+            book[uid] = row["amount"]
+        books[role] = book
+
+    def contribution(uid, debit):
+        if uid in uncertain:
+            return None, None, False
+        item = instruments[uid]
+        state, proceeds = item["state"], item["credit_if_sold"]
+        if state == "closed":
+            return proceeds-debit, 2*linked.FEE, True
+        if state == "held":
+            return -debit, linked.FEE, False
+        # If the fee consumes the sale, cash alone cannot prove a fill.
+        return (-debit if proceeds == 0 else None), None, False
+
+    def add(total, value, sign):
+        return None if total is None or value is None else total + sign*value
+
+    rows = []
+    order = [r for r in ("local", "A", "B") if r in books]
+    for left, right in combinations(order, 2):
+        a, b = books[left], books[right]
+        shared = a.keys() & b.keys()
+        require(all(a[k] == b[k] for k in shared), "Unequal cost of common unit")
+        cash = fees = 0
+        closed = True
+        shared_cash, shared_fees = [], []
+        for uid in sorted(a.keys() | b.keys()):
+            money, cost, sold = contribution(uid, a.get(uid, b.get(uid)))
+            closed &= sold
+            if uid in shared:
+                if money is None:
+                    shared_cash.append(uid)
+                if cost is None:
+                    shared_fees.append(uid)
+                continue
+            sign = 1 if uid in a else -1
+            cash = add(cash, money, sign)
+            fees = add(fees, cost, sign)
+        rows.append(dict(left=left, right=right, common_reserves=sorted(shared),
+                         cash=None if shared_cash else cash, fees=None if shared_fees else fees,
+                         net=cash if closed else None,
+                         if_same_execution=dict(cash=cash, fees=fees,
+                                                cash_depends_on=shared_cash,
+                                                fees_depend_on=shared_fees)))
+    return rows
+
+
 def snapshot_evidence(batch, requests, sales, sessions):
     """Retrospective one-snapshot evidence, never a new source of spending power.
 
@@ -147,10 +211,9 @@ def snapshot_evidence(batch, requests, sales, sessions):
     (plan, result, _), = sessions
     sid = plan["source"][1]["id"]
     def unavailable(reason):
-        return dict(snapshot=sid, status=reason, roles=None, instruments=None)
+        return dict(snapshot=sid, status=reason, roles=None, instruments=None, pair_deltas=None)
 
-    if any(r["status"] == "unproven" for r in requests):
-        return unavailable("entry_unproven")
+    uncertain = {r["uid"] for r in requests if r["status"] == "unproven"}
     if batch["status"] != "atomic_batch" or not batch["variants"]:
         return unavailable("no_reservation_path")
     first, *others = batch["variants"]
@@ -165,7 +228,13 @@ def snapshot_evidence(batch, requests, sales, sessions):
     instruments = {s["uid"]: _instrument(s["status"], prices[s["uid"]])
                    for s in sales if s["snapshot"] == sid and s["uid"] in purchased}
     require(instruments.keys() == purchased, "Missing exit observation")
+    pairs = _pair_deltas(accounts, instruments, uncertain)
+    if uncertain:
+        # Fixed reservations still support comparisons. Do not claim
+        # any uncertain reservation as a purchase in the role ledgers.
+        return dict(unavailable("entry_unproven"), pair_deltas=pairs,
+                    basis="retrospective_outer_bounds", unproven_entries=sorted(uncertain))
     roles = {role: _role_evidence(a, denied, instruments) for role, a in accounts.items()}
     status = "settled" if all(r["net"] is not None for r in roles.values()) else "partial"
     return dict(snapshot=sid, status=status, basis="retrospective_outer_bounds",
-                instruments=instruments, roles=roles)
+                instruments=instruments, roles=roles, pair_deltas=pairs)
