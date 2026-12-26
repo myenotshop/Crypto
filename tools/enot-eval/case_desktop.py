@@ -49,6 +49,23 @@ class PlanChanged(ValueError):
     """The displayed plan no longer identifies the selected episode."""
 
 
+class RegistrationMismatch(ValueError):
+    """The saved registration does not match the current reader."""
+
+
+def _check_registration(journal, pin):
+    # Diagnostic only. Do not change case_screen or its engine fingerprint.
+    # No version number is stored, and mismatch alone cannot prove integrity.
+    data = (journal / "frozen").read_bytes()
+    require(digest(data) == pin, "Wrong external registration")
+    record = json.loads(data)
+    require(type(record) is list and len(record) == 7 and
+            all(isinstance(x, str) and re.fullmatch(r"[a-f0-9]{64}", x)
+                for x in (record[0], record[-1])), "Bad registration")
+    if record[-1] != case._engine() or record[0] != case.lr.pin(case.PLAN):
+        raise RegistrationMismatch("Registration changed")
+
+
 class Episodes:
     def __init__(self, home):
         self.home = Path(home)
@@ -120,6 +137,7 @@ class Episodes:
         require((claim is None and not guarded) or "outcome" in stages, "Lost disclosure")
         if guarded:
             require(claim is not None, "Missing disclosure claim")
+        checked = []
         original = None
         legacy_plan = False
         for step in ("plan","outcome"):
@@ -155,7 +173,12 @@ class Episodes:
                     seal = claim / "complete"
                     require(not seal.is_symlink() and seal.is_file() and
                             seal.read_bytes() == confirmation(raw, guarded), "Disclosure mismatch")
-            case.export(stage / "journal", pin, result, check=stage / "screen")
+            checked.append((stage, result))
+        # A foreign plan may also have a damaged outcome. Check both inventories
+        # and the disclosure seal before diagnosing a registration mismatch.
+        _check_registration(folder / "plan" / "journal", original)
+        for stage, result in checked:
+            case.export(stage / "journal", original, result, check=stage / "screen")
         before, report = case.view(stage / "journal", original, result)
         return original, result, before, report
 
@@ -385,6 +408,11 @@ class Window:
             if not result:
                 self.shown_pin = pin
                 self.show_button.configure(state="normal")
+        except RegistrationMismatch:
+            self.clear()
+            self.label(self.body,"Версия плана не совпадает. Результат скрыт.",15,"#a63521",True).pack(pady=24)
+            self.label(self.body,"Откройте запись в той версии программы, где её создали, "
+                       "или выберите другой пример.").pack()
         except PlanChanged:
             self.clear()
             self.label(self.body,"План изменился. Результат скрыт.",15,"#a63521",True).pack(pady=24)
