@@ -349,6 +349,40 @@ def _cash_lines(account, checks, rows, contract):
     return lines
 
 
+def _withheld_lines(journal, listing_pin, exits, role, entry):
+    """A negative verdict has no sale permission timestamp. Replay its proof."""
+    snapshot, symbol = entry["key"]
+    sale, = (r for r in exits if (r["snapshot"], r["uid"]) == (snapshot, symbol))
+    due = sale["at_ms"]
+    start = entry["at_ms"]
+    require(role in sale["roles"] and sale["status"] == "denied" and due == case.Q
+            and sale["deadline_ms"] == due + case.PLAN.exit_wait_ms, "Wrong blocked exit")
+    raw = (journal / "listings").read_bytes()
+    require(digest(raw) == listing_pin, "Changed exit evidence")
+    events, marks, prefix = case.lr._read(case.PLAN, json.loads(raw), sale["deadline_ms"])
+    decision = case.lr.entry.verdict(case.PLAN.initial, events, marks, symbol, due, closing=True)
+    require(decision == ("denied", sale["reason"]), "Disputed exit evidence")
+    proof, _ = case.lr.entry._proof(prefix, due, symbol)
+    # For a reinstated and then stopped instrument, show the last active stop.
+    # Repeated deliveries of that exact change are not new notifications.
+    kind = "delist" if sale["reason"] == "delisted" else "stop_exit"
+    effective, seq = max((at, n) for at, n, action, uid in events.values()
+                         if uid == symbol and action == kind and at <= due)
+    got = next(r["got_ms"] for r in prefix if r.get("seq") == seq)
+    require(got <= proof, "Verdict precedes notice")
+    label = "Снятие с торгов" if kind == "delist" else "Запрет выхода"
+    if got < due:
+        when = f"за {due-got} мс до планового выхода"
+    elif got > due:
+        when = f"через {got-due} мс после планового выхода"
+    else:
+        when = "в ту же миллисекунду, порядок неизвестен"
+    return [f"{symbol} · {label} с {effective-start:+d} мс",
+            f"Сообщение получено {got-start:+d} мс · {when}",
+            f"Итог запрета подтверждён {proof-start:+d} мс",
+            "Продажи и зачисления нет"]
+
+
 def _position_notes(journal, result, before, report):
     """Read only an acknowledged outcome. Never invoke the future provider."""
     released = (journal / "released").read_bytes()
@@ -356,7 +390,8 @@ def _position_notes(journal, result, before, report):
     pin, receipt = json.loads(released)
     frozen = (journal / "frozen").read_bytes()
     require(digest(frozen) == pin, "Changed registration")
-    contract = case.trial._plan(journal / "trial", json.loads(frozen)[2])["tape"]
+    registration = json.loads(frozen)
+    contract = case.trial._plan(journal / "trial", registration[2])["tape"]
     raw = (journal / "trial" / "outcome.json").read_bytes()
     require(digest(raw) == receipt["outcome_sha256"], "Changed observation path")
     tape = json.loads(raw)["future"]["messages"]
@@ -372,6 +407,9 @@ def _position_notes(journal, result, before, report):
                  and a["symbol"] == symbol and a["status"] == "idea")
         rows = tape.get(symbol, [])
         notes[role] = _cash_lines(account, report["credit_checks"], rows, contract)
+        if account["state"] == "withheld":
+            notes[role].extend(_withheld_lines(journal, registration[3], report["planned_exits"],
+                                               role, entry))
         observed = [r for r in rows if r["received_ms"] <= contract["cut_ms"]]
         notes[role].extend(_observed_prices(symbol, observed, entry["at_ms"],
                                             idea["cancel"]["level"], idea["target"]["level"]))
