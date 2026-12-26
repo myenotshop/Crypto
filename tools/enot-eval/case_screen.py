@@ -222,6 +222,7 @@ def view(root,digest,disclosure=None):
     report = lr.compare(*args,[receipt])
     sessions = linked._verified([args[3][SID].ref],args[4][1][1][1],[receipt])
     report["single_case"] = case_pairs.summarize(report,sessions,PLAN.grid)
+    report["exit_facts"] = case_pairs.conditional_facts(report,sessions)
     return before,report
 
 
@@ -309,8 +310,11 @@ def _accounts(report):
 
 def _unresolved(report):
     if report["status"] in ("unproven_exit","unproven_entry"):
-        reason = ("Допуск выхода не подтверждён" if report["status"]=="unproven_exit"
-                  else "Допуск входа не подтверждён")
+        entry_gap = any(r["status"]=="unproven" for r in report["attempts"])
+        if entry_gap and report["status"]=="unproven_exit":
+            reason = "Допуск входа и выхода не подтверждён"
+        else:
+            reason = "Допуск входа не подтверждён" if entry_gap else "Допуск выхода не подтверждён"
         checks = (report["planned_exits"] or [])+(report["attempts"] or [])
         if any(r["status"]=="unproven" and r["reason"]=="no_mark" for r in checks):
             reason += " · нет отметки"
@@ -319,13 +323,57 @@ def _unresolved(report):
     return "Сравнение недоступно","Не хватает данных или не установлен порядок исполнения."
 
 
+def _conditional_lines(report):
+    facts = report["exit_facts"]
+    lines = []
+    for role,label in (("local","Енот"),("A","Лидер оборота")):
+        proof = facts["entries"][role]
+        rows = proof["rows"]
+        buy = next((r for r in rows if r["action"]=="enter"),None)
+        notes = [s+" · вход запрещён" for _,s in proof["denied"]]
+        notes += [r["key"][1]+" · мало средств" for r in rows if r["action"]=="skip"]
+        if not buy:
+            notes = notes or ["Пропуск по плану"]
+            lines.append((label+" · "+", ".join(notes),f"Входов нет · свободно {linked.INITIAL}, комиссий 0"))
+            continue
+        key = buy["key"]
+        first = (f'{label} · {key[1]} по {buy["locked"]}, комиссия {buy["fee"]}. '
+                 f'После входа свободно {buy["after"]}.')
+        if notes:
+            first += " "+", ".join(notes)
+        states = [branch[role] for branch in facts["branches"].values()]
+        # Group outcomes under one permission for the unit actually held.
+        by_state = {}
+        for state in states:
+            require(by_state.setdefault(state["state"],state)==state,"Non-unique role outcome")
+        floor = min(v["minimum"] for v in states)
+        if "missing_exit" in by_state:
+            last = f"Нет цены выхода. Свободно от {floor}. Состояние позиции и итог неизвестны."
+        elif len(by_state)==2:
+            held,sold = by_state["withheld"],by_state["closed"]
+            last = (f'Возможны два исхода · открыта, свободно {held["cash"]}, комиссия {held["fees"]} '
+                    f'или закрыта, свободно {sold["cash"]}, комиссии {sold["fees"]}.')
+        else:
+            state = states[0]
+            title = "Открыта · выход запрещён" if state["state"]=="withheld" else "Закрыта"
+            last = f'{title} · свободно {state["cash"]}, комиссии {state["fees"]}.'
+        lines.append((first,last))
+    return lines
+
+
 def _results(report):
     if report is None:
         return ('<section><h2>Исход закрыт</h2>Решения сохранены. Для раскрытия запустите '
                 'reveal с контрольной суммой исходного среза.</section>')
     if not report["single_case"]:
         reason,known = _unresolved(report)
-        return f'<section class="alert"><h2>{escape(reason)}</h2>{escape(known)} Без общего рейтинга.</section>'
+        detail = ""
+        if report.get("exit_facts"):
+            detail = "".join(f'<p><b>{escape(first)}</b><br>{escape(last)}</p>'
+                             for first,last in _conditional_lines(report))
+            detail += "<p>Для одного инструмента допуск общий.</p>"
+        return (f'<section class="alert"><h2>{escape(reason)}</h2>{detail}'
+                f'{escape(known)} Без общего рейтинга.</section>')
     cards,note = _accounts(report)
     html = []
     for role,(name,title,lines,net) in zip(ROLES,cards,strict=True):
@@ -464,6 +512,15 @@ def _svg(before,report,digest,disclosure):
                 label(x+16,509+22*j,line,15,muted)
         if report["status"]!="complete":
             label(28,660,note,15,muted)
+    elif report and report.get("exit_facts"):
+        reason,known = _unresolved(report)
+        rect(22,420,1036,223,"#fff7e6")
+        label(44,451,reason,20,navy,True)
+        for i,(first,last) in enumerate(_conditional_lines(report)):
+            label(44,483+i*60,first,16,navy,True)
+            label(44,506+i*60,last,16,muted)
+        label(44,596,known,16,navy,True)
+        label(44,622,"Для одного инструмента допуск общий. Без общего рейтинга.",15,muted)
     else:
         rect(22,420,1036,168)
         title,known = _unresolved(report) if report else (
