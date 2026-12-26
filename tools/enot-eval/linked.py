@@ -320,7 +320,7 @@ def compare_three(refs, frozen, receipts, *, denied=frozenset(), sales=()):
     return dict(frozen=frozen, roles=roles, accounts=accounts, **comparison)
 
 
-def _account(role,sessions,*,denied=frozenset(),blocked_exits=frozenset()):
+def _intents(role,sessions):
     decisions, known, gaps = [], set(), []
     intents = {"idea": "now", "wait": "wait", "unspecified": None}
     counts = dict.fromkeys(("now", "excluded", "wait", "pass", "unspecified", "unknown"), 0)
@@ -376,6 +376,11 @@ def _account(role,sessions,*,denied=frozenset(),blocked_exits=frozenset()):
     require(sum(counts.values()) == len(decisions) == len(expected_keys)
             and {record["key"] for record in decisions} == expected_keys,
             "Decision coverage mismatch")
+    return decisions, known, gaps, counts, expected_keys
+
+
+def _account(role,sessions,*,denied=frozenset(),blocked_exits=frozenset()):
+    decisions, known, gaps, counts, expected_keys = _intents(role,sessions)
     # The listing layer fixes the same unavailable keys for all roles.
     # Keep the original card, even when it produces no cash posting.
     require(denied <= expected_keys, "Unscheduled entry decision")
