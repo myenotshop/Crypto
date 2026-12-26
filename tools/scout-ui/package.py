@@ -29,7 +29,7 @@ def pack(path,html,rev):
         z.extractall(target)
         for k,v in files.items():
             assert (target/k).read_bytes()==v
-        for action in ('new','reopen','result','failure'):
+        for action in ('new','reopen','result','failure','loss','restart'):
             subprocess.run([sys.executable,'-I','-B',str(here/'verify.py'),action],cwd=target,check=True)
     print('OK',len(files),path.stat().st_size)
 if __name__=='__main__':
