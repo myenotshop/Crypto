@@ -221,7 +221,7 @@ def view(root,digest,disclosure=None):
     require(source==digest,"Wrong decision")
     report = lr.compare(*args,[receipt])
     sessions = linked._verified([args[3][SID].ref],args[4][1][1][1],[receipt])
-    report["single_case"] = case_pairs.summarize(report,sessions)
+    report["single_case"] = case_pairs.summarize(report,sessions,PLAN.grid)
     return before,report
 
 
@@ -263,6 +263,9 @@ def _accounts(report):
         require(report["shared"]==report["separate"] and len(report["shared"])==1,
                 "Ambiguous result")
         accounts = dict(zip(report["roles"],report["shared"][0]["accounts"],strict=True))
+    names = dict(NAMES)
+    if any(a["actor"]=="local" and a["status"]=="pass" for a in report["coverage"][0]["answers"]):
+        names["local"] = "Енот · выбор по плану"
     cards = []
     for role in ROLES:
         v = summary["values"][role]
@@ -270,14 +273,11 @@ def _accounts(report):
         tail = ledger[-1] if ledger else None
         cash = tail["after"] if tail else linked.INITIAL
         locked = tail["locked"] if tail else 0
-        dd = None
+        dd = v["valuation"]["drawdown"]
         if role in accounts:
             account = accounts[role]
             require(account["cash"]==cash and account.get("locked",0)==locked,
                     "Position mismatch")
-            dd = account["valuation"]["drawdown"]
-        elif not v["key"]:
-            dd = dict(exact=0)
         net = v["net"]
         title = "Итог неизвестен" if net is None else f"{net:+d} чистыми" if net else "0 чистыми"
         lines = [f'Свободно {cash} · комиссии {v["fees"]}']
@@ -299,11 +299,11 @@ def _accounts(report):
         for r in ledger:
             if r["action"]=="skip" and r["reason"]=="capital":
                 lines.append(f'{r["key"][1]} · пропуск, доступно {r["before"]}')
-        cards.append((NAMES[role],title,lines,net))
+        cards.append((names[role],title,lines,net))
     pairs = []
     for pair in summary["pairs"]:
         suffix = " при общей цене исполнения" if pair["conditional"] else ""
-        pairs.append(f'{NAMES[pair["left"]]} − {NAMES[pair["right"]]} = {pair["delta"]:+d}'+suffix)
+        pairs.append(f'{names[pair["left"]]} − {names[pair["right"]]} = {pair["delta"]:+d}'+suffix)
     return cards,"Без общего рейтинга. "+(" · ".join(pairs) or "Нет подтверждённых пар.")
 
 
@@ -361,12 +361,14 @@ def _html(before,report,digest,disclosure):
             item = data[uid]
             answers = {a["actor"]:a for a in row["answers"] if a["symbol"]==uid}
             local = answers["local"]
-            require(local["status"]=="idea" and local["entry"]=="now","Unexpected intent")
             simple = "вход" if answers["A"]["status"]=="idea" else "пропуск"
-            plan = (f'<p>Цена {item["price"]["value"]} · OI <b>{item["oi"]["value"]}</b></p>'
-                    f'<div>План Енота · вход {local["trigger"]["level"]}</div>'
-                    f'<div>Отмена {local["cancel"]["level"]} · цель {local["target"]["level"]}</div>'
-                    f'<small>По обороту · {simple} · отказ без входа</small>')
+            plan = f'<p>Цена {item["price"]["value"]} · OI <b>{item["oi"]["value"]}</b></p>'
+            if local["status"]=="pass":
+                plan += '<div>План Енота · пропуск</div>'
+            else:
+                plan += (f'<div>План Енота · вход {local["trigger"]["level"]}</div>'
+                         f'<div>Отмена {local["cancel"]["level"]} · цель {local["target"]["level"]}</div>')
+            plan += f'<small>По обороту · {simple} · отказ без входа</small>'
         cards.append(f'<article>{intro}{plan}</article>')
     cost = {s: data[s]["price"]["value"]+linked.FEE for s in (A,B)}
     require(data[A]["oi"]["value"] > data[B]["oi"]["value"] and
@@ -381,7 +383,7 @@ def _html(before,report,digest,disclosure):
 <header><div><h1>Енот / Один момент M1</h1>Синтетика · имитация решений · 3 инструмента · 2 кандидата</div>
 <div><strong>{stage} · без торговли</strong><br>{identity}</div></header>
 <section><h2>Что было известно</h2>
-<p>Оборот от {M.rule.reject_below} за минуту. Енот проверяет оба входа по убыванию открытого интереса (OI).
+<p>Оборот от {M.rule.reject_below} за минуту. Енот проверяет запланированные входы по убыванию открытого интереса (OI).
 Простое правило берёт лидера оборота. Третий вариант пропускает оба входа.</p>
 <small>Цена и секунды от начала M1, совпадения по номеру · своя шкала у каждого графика · конец M1 за 1500 мс до решения.
 <br>{_timing(before)}</small></section>
@@ -438,8 +440,12 @@ def _svg(before,report,digest,disclosure):
                    +chart.drawing(s,before["minutes"][s])+'</g>')
         if s in inputs:
             a = next(a for a in row["answers"] if a["symbol"]==s and a["actor"]=="local")
-            label(x+16,305+extra,'План входа '+str(a["trigger"]["level"])+'   •   OI '+str(inputs[s]["oi"]["value"]),17,navy,True)
-            label(x+16,332+extra,'Отмена '+str(a["cancel"]["level"])+'   /   цель '+str(a["target"]["level"]),16,muted)
+            if a["status"]=="pass":
+                label(x+16,305+extra,"План Енота · пропуск",17,navy,True)
+                label(x+16,332+extra,"OI "+str(inputs[s]["oi"]["value"]),16,muted)
+            else:
+                label(x+16,305+extra,'План входа '+str(a["trigger"]["level"])+'   •   OI '+str(inputs[s]["oi"]["value"]),17,navy,True)
+                label(x+16,332+extra,'Отмена '+str(a["cancel"]["level"])+'   /   цель '+str(a["target"]["level"]),16,muted)
         else:
             label(x+16,305+extra,"Отсев радара",17,navy,True)
             label(x+16,332+extra,row["rejected"][s],16,muted)
