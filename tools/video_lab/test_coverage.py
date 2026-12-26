@@ -37,6 +37,8 @@ for(const e of [document,document.getElementById('movie'),document.getElementByI
  e.emit=k=>(e.events[k]||[]).forEach(cb=>cb());e.paused=true;
  e.readyState=4;e.volume=1;e.playbackRate=1;
 }
+document.documentElement={clientWidth:800,clientHeight:600};
+document.getElementById("movie").getBoundingClientRect=()=>({left:0,top:0,right:800,bottom:600,width:800,height:600});
 function click(id){el(id).onclick()}
 """
         return subprocess.check_output(["node", "-"], input=(setup+script+checks).encode(),
@@ -58,6 +60,24 @@ console.log(JSON.stringify(old));
 restore(saved);assert.equal(marks.length,2);assert.deepEqual(page(),blank());
 assert.match(el("markStatus").textContent,/Старые/);
 """, saved=raw)
+
+    def test_visible_normal_speed_only(self):
+        self.run_page("""
+const normal=v.getBoundingClientRect;
+const showBox=b=>{v.getBoundingClientRect=()=>({...normal(),...b})};
+v.frame(0,{mediaTime:0,presentedFrames:1});
+v.currentTime=0;showBox({top:-601,bottom:-1});v.play();v.emit("playing");
+v.frame(1,{mediaTime:.25});assert.match(el("viewState").textContent,/не учитываются/);
+showBox({bottom:601});v.frame(2,{mediaTime:.5});
+showBox({width:0});v.frame(3,{mediaTime:.75});
+showBox({});v.playbackRate=2;v.frame(4,{mediaTime:1});
+v.playbackRate=1;v.frame(5,{mediaTime:1.25});
+global.visualViewport={offsetLeft:10,offsetTop:0,width:400,height:300};
+v.frame(6,{mediaTime:1.5});v.pause();click("confirmScreen");
+assert.deepEqual(page().screen,[[5,6]]);
+assert.match(el("exportScope").textContent,/осталось 0…4, 6…7/);
+assert.match(el("coverage").textContent,/вне звуковой дорожки · 3–3.125, 4.625–5/);
+""")
 
     def test_round_trip(self):
         raw = self.run_page("""

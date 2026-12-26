@@ -1,5 +1,6 @@
 """Use fresh folders, fake dialogs and real generated files."""
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -30,6 +31,20 @@ class Release(unittest.TestCase):
             with self.assertRaises(ValueError):
                 package(root/"missing.zip", root)
 
+    def test_documented_files(self):
+        with tempfile.TemporaryDirectory() as temp:
+            archive = Path(temp)/"pilot.zip"
+            package(archive)
+            with ZipFile(archive) as z:
+                folder = "Enot-Video-0.3/"
+                docs = [z.read(folder+name).decode("utf8") for name in ("README.md", "СТАРТ.txt")]
+                for doc in docs:
+                    self.assertIn("Видеолаборатория 0.3", doc.splitlines()[0])
+                required = {"action.html", "action.py", "compare.html", "review.html"}
+                required.update(re.findall(r"\b[\w-]+\.(?:cmd|py|html)\b", " ".join(docs)))
+                for name in required - {"index.html", "start.html"}:
+                    self.assertIn(folder+name, z.namelist())
+
     def test_clean(self):
         with tempfile.TemporaryDirectory(prefix="Проба 100% & ") as folder:
             root = Path(folder)
@@ -56,6 +71,7 @@ import sys
 from pathlib import Path
 from unittest.mock import Mock
 sys.path.insert(0,str(Path.cwd()))
+from action import export, verify_action
 from own import run, Cancelled
 from pilot import fixture
 from reopen import reopen

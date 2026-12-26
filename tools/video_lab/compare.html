@@ -33,6 +33,9 @@ button{background:#8ae8ce;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:
 <input id="by" placeholder="Кто проверил"><input id="why" size="44" placeholder="Основание и отличия">
 <button id="add">Записать решение</button>
 <button id="save">Сохранить сверку</button>
+<p id="outHash" style="overflow-wrap:anywhere"></p>
+<label>Скачанный файл сверки <input id="copy" type="file" accept=".json"></label>
+<button id="checkCopy">Проверить сохранение</button>
 <p>Для пересмотра укажите те же номера. Для одиночной находки оставьте второе поле пустым. Повтор связывает места и не заменяет сверку сторон.</p>
 </section>
 <h2>История решений</h2><pre id="history"></pre>
@@ -207,6 +210,7 @@ function accept(next,changed=true){
   counts(next.pair).every((n,i)=>Number.isInteger(next.first[i])&&next.first[i]>0&&next.first[i]<=n));
  if(new Blob([json(next)]).size>80000000)throw Error("Сверка превышает 80 МБ.");
  display(next);current=next;unsaved=changed;
+ field("copy").value="";field("outHash").textContent="";
  field("status").textContent=changed?"Изменения во вкладке. Сохраните сверку.":"Восстановлена сохранённая версия.";
 }
 function handle(id,fn){
@@ -245,7 +249,17 @@ handle("save",async()=>{
  link.download="compare-"+hash.slice(0,12)+".json";
  link.href=URL.createObjectURL(new Blob([bytes],{type:"application/json"}));
  try{link.click()}finally{setTimeout(()=>URL.revokeObjectURL(link.href),30000)}
- field("status").textContent=link.download+" · SHA256 "+hash+" · Запишите сумму отдельно. Проверьте восстановление в новой вкладке.";
+ field("copy").value="";
+ field("outHash").textContent=link.download+" · SHA256 "+hash;
+ field("status").textContent="Запрошено скачивание. Запишите сумму отдельно. Выберите скачанный файл и нажмите «Проверить сохранение».";
+});
+handle("checkCopy",async()=>{
+ requireData(current);
+ const expected=await digest(new TextEncoder().encode(json(current)));
+ const restored=await read(field("copy").files[0],expected,80000000);
+ inspectPair(restored.pair);
+ requireData(json(restored)===json(current));
+ field("status").textContent="Файл совпадает с текущей сверкой. Проверьте восстановление в новой вкладке.";
  unsaved=false;
 });
 if(typeof window!=="undefined")window.addEventListener("beforeunload",e=>{
