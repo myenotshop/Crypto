@@ -132,6 +132,12 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <button id="trackingFile" disabled>Скачать сопровождение M1 JSON</button></details>
 <div id="paperWarn" class="wake" role="status"></div>
 <button id="paperOriginal" hidden>Скачать исходную строку без изменений (.txt)</button>
+<div id="planClosesPanel" hidden>
+<div class="line"><b>Закрытие M1 при выборе плана</b><button id="planClosesFile" disabled>Цены при выборе · JSON</button></div>
+<small>До пяти последних планов. Сначала лидер, затем второй кандидат. Виртуальный вход учитывается отдельно через две минуты. В выгрузке до 128 планов.</small>
+<div id="planClosesRecent" style="white-space:pre-line;overflow-wrap:anywhere;margin:8px 0"></div>
+</div>
+<div id="planClosesWarning" class="wake" role="status"></div>
 <div id="paperRows"></div>
 <div class="wake" id="quoteWarning" role="status"></div>
 <details><summary>Котировки на входе и выходе · <span id="quoteSummary"></span></summary>

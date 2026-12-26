@@ -263,7 +263,13 @@ const Radar=(()=>{
     if(![start,end].every(x=>Number.isFinite(x)&&x>0)||start===end)return null;
     return {mid:start+(end-start)/2,depth:Number.isFinite(price)?100*(end-price)/(end-start):null};
   }
-  return {MIN,N,candleNumber,appendValue,movement,series,analyze,quote,orderedBook,bookIndex,coins,corr,signal,impulse};
+  // Preserve a decimal string from the accepted candle when available.
+  // A parsed numeric input has no additional recoverable digits.
+  function lastClose(prices){
+    const value=prices?.at(-1),raw=inputDecimals.get(prices)?.at(-1);
+    return typeof raw==='string'&&candleNumber(raw)===value?raw:value;
+  }
+  return {MIN,N,candleNumber,appendValue,lastClose,movement,series,analyze,quote,orderedBook,bookIndex,coins,corr,signal,impulse};
 })();
 
 // PAPER-01. Reference returns only. Separate immutable rule and journal from SCR-008.

@@ -561,8 +561,11 @@ function paperChoices(state,allowStorage,observeStart){
 
 // Only the final closed minute at selection. The previous 94 closes can
 // have different sources. Never attach metadata to strict v1 ledger rows.
-function paperPlanSources(initial,choices,allowStorage){
- const key='enot-paper-plan-sources-v1',limit=128,items=new Map();
+function paperPlanEvidence(initial,choices,allowStorage,field){
+ const prices=field==='close',limit=128,items=new Map();
+ const key=prices?'enot-paper-plan-closes-v1':'enot-paper-plan-sources-v1';
+ const controls=prices?'planCloses':'planSources';
+ const title=prices?'Цены закрытия M1':'Источники M1';
  let raw=null,warning='';
  const shape=(x,names)=>x&&typeof x==='object'&&!Array.isArray(x)&&
    Object.keys(x).length===names.length&&names.every(k=>Object.hasOwn(x,k));
@@ -573,11 +576,15 @@ function paperPlanSources(initial,choices,allowStorage){
       !Array.isArray(x.top)||x.top.length!==Math.min(2,pick.top.length))return false;
    let count=0;
    for(const [i,p] of x.top.entries()){
-     if(!shape(p,['symbol','source'])||p.symbol!==pick.top[i].symbol||
-        !['stream','rest'].includes(p.source))return false;
-     if(p.source==='stream')count++;
+     if(!shape(p,['symbol',field])||p.symbol!==pick.top[i].symbol)return false;
+     if(prices){
+       if(!Radar.candleNumber(p.close))return false;
+     }else{
+       if(!['stream','rest'].includes(p.source))return false;
+       if(p.source==='stream')count++;
+     }
    }
-   return count<=c.streamed&&x.top.length-count<=c.usable-c.streamed;
+   return prices||(count<=c.streamed&&x.top.length-count<=c.usable-c.streamed);
  }
  if(allowStorage)try{
    raw=localStorage.getItem(key);
@@ -596,19 +603,20 @@ function paperPlanSources(initial,choices,allowStorage){
    }
  }catch{
    items.clear();
-   warning='Источники M1 не удалось сверить с планом и выбором. Старые данные не изменены. Новые источники доступны только в этой вкладке.';
+   warning=title+' не удалось сверить с планом и выбором. Старые данные не изменены. Новые записи доступны только в этой вкладке.';
  }
  function show(){
-   $('planSourcesFile').disabled=!items.size;
-   set('planSourcesWarning',warning);
+   $(controls+'File').disabled=!items.size;
+   set(controls+'Warning',warning);
  }
  show();
- function add(row,snap,saved){
+ function add(row,snap,saved,rows){
    const pick=choices.get(row.T);
-   if(!pick||!snap.streamSymbols||row.T!==snap.T||row.now!==snap.now)return;
-   const x={T:row.T,now:row.now,top:pick.top.slice(0,2).map(({symbol})=>({
-     symbol,source:snap.streamSymbols.has(symbol)?'stream':'rest'
-   }))};
+   if(!pick||row.T!==snap.T||row.now!==snap.now||(!prices&&!snap.streamSymbols))return;
+   const x={T:row.T,now:row.now,top:pick.top.slice(0,2).map(({symbol})=>{
+     if(prices)return {symbol,close:Radar.lastClose(rows.get(symbol)?.c)};
+     return {symbol,source:snap.streamSymbols.has(symbol)?'stream':'rest'};
+   })};
    if(!valid(row,x))return;
    items.set(row.T,x);
    if(items.size>limit)items.delete(items.keys().next().value);
@@ -617,7 +625,7 @@ function paperPlanSources(initial,choices,allowStorage){
      const next=dump();
      localStorage.setItem(key,next);
      raw=next;
-   }catch{warning='Источники M1 не сохранены. Скачай их до закрытия вкладки.'}
+   }catch{warning=title+' не сохранены. Скачай их до закрытия вкладки.'}
    show();
  }
  function describe(row){
@@ -628,7 +636,16 @@ function paperPlanSources(initial,choices,allowStorage){
    if(item)return '<small>'+label+item.top.map(p=>p.symbol+' '+(p.source==='stream'?'поток':'REST')).join(' · ')+'</small>';
    return '<small>'+label+(known?(c.streamed?'поток':'REST')+' для всех по охвату':'источник неизвестен')+'</small>';
  }
- return {add,describe,dump};
+ function renderCloses(attempts){
+   const lines=attempts.slice(-5).reverse().map(({row})=>{
+     const item=items.get(row.T);
+     const text=item?item.top.map(p=>p.symbol+' '+p.close).join(' · '):row.symbol+' · цена при выборе неизвестна';
+     return kyivStamp(row.T)+' · '+text;
+   });
+   set('planClosesRecent',lines.join('\n'));
+   $('planClosesPanel').hidden=!lines.length;
+ }
+ return prices?{add,renderCloses,dump}:{add,describe,dump};
 }
 
 // Shadow comparison only. It never opens a position or changes a decision.
@@ -1378,7 +1395,8 @@ const paperUI=(()=>{
  const tracking=paperTrackingLog(state,!unreadable,startEvidence.observe);
  const exclusions=paperExclusions(state,!unreadable,startEvidence.observe);
  const choices=paperChoices(state,!unreadable,startEvidence.observe);
- const sources=paperPlanSources(state,choices,!unreadable);
+ const sources=paperPlanEvidence(state,choices,!unreadable,'source');
+ const closes=paperPlanEvidence(state,choices,!unreadable,'close');
  const alternatives=paperAlternatives(state,choices,!unreadable,startEvidence.observe);
  const quotes=paperQuotes(state,!unreadable,startEvidence.observe);
  const stamp=kyivStamp;
@@ -1462,6 +1480,7 @@ const paperUI=(()=>{
      const end=state.log[i+1]?.T??state.last;
      if(row.symbol&&Paper.valid(row.symbol))attempts.push({row,end,seen:state.log[i+1]?.now});
    }
+   closes.renderCloses(attempts);
    alternatives.render(attempts,state.last);
    quotes.render(attempts,state.last);
    const gaps=state.log.filter(x=>x.status==='gap').length;
@@ -1556,6 +1575,7 @@ const paperUI=(()=>{
  };
  $('altReviewFile').onclick=()=>download(alternatives.reviewDump(),'enot-alternative-review-','.json','application/json');
  $('altFile').onclick=()=>download(alternatives.dump(),'enot-alternative-','.json','application/json');
+ $('planClosesFile').onclick=()=>download(closes.dump(),'enot-plan-m1-closes-','.json','application/json');
  $('planSourcesFile').onclick=()=>download(sources.dump(),'enot-plan-m1-sources-','.json','application/json');
  $('selectionFile').onclick=()=>download(choices.dump(),'enot-selection-','.json','application/json');
  $('paperOriginal').onclick=()=>{
@@ -1603,7 +1623,10 @@ const paperUI=(()=>{
    quotes.observe(previous,decision,snap,saved);
    tracking.observe(previous.log.at(-1),snap,saved);
    exclusions.add(decision,evidence,saved);
-   if(choice)sources.add(decision,snap,saved);
+   if(choice){
+     sources.add(decision,snap,saved);
+     closes.add(decision,snap,saved,rows);
+   }
    render();
    return true;
  }};
