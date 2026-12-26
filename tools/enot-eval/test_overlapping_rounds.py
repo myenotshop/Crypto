@@ -106,7 +106,10 @@ class Overlap(TestCase):
         self.assertEqual(nodes[D1]["entry_proof_ms"],D2+300)
         self.assertIsNone(nodes[D1]["equity_by_deadline"])
 
-    def test_no_silent_sale_order(self):
-        r = run_pair(deny=False,second=D1+60200)
-        self.assertEqual(r["entry_round"]["status"],"possible_sale_before_or_at_decision")
-        self.assertIsNone(r["entry_round"]["variants"])
+    def test_both_sale_orders(self):
+        r = run_pair(deny=False,second=D1+60200,restart=True)
+        self.assertEqual(r["entry_round"]["status"],"credit_batches")
+        for role in ROLES:
+            accounts = [v["accounts"][role] for v in r["entry_round"]["variants"]]
+            self.assertEqual([(a["decisions"][1]["free_before"],a["settled"]["cash"])
+                              for a in accounts],[(10,109),(109,97)])
