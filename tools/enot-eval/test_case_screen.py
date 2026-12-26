@@ -45,8 +45,9 @@ class Screen(TestCase):
                 self.assertIn("TEST-C#1",raw)
                 self.assertIn("объём ниже порога",raw)
             if expected is None:
-                self.assertIn("Сравнение недоступно",after)
-                self.assertNotIn("чистыми",image)
+                self.assertIn("Итог неизвестен",after)
+                self.assertIn("-7 чистыми",image)
+                self.assertIn("Без общего рейтинга",image)
                 self.assertNotIn("Итог счёта",after)
                 continue
             _,report = case.view(p,pin,rc)
