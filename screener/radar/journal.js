@@ -413,13 +413,47 @@ function comparePaperCopies(a,b){
 
 // Separate from the strict paper v1 format. A missing explanation never implies
 // there was no tie. Only a matching, persisted decision can own a saved summary.
+// Count adjacent choices of the same symbol, even if direction changed.
+// A gap, a skip or another symbol breaks the chain. No outcomes are removed.
+function paperRepeats(log){
+ let repeats=0,partial=0,single=0,closed=0,unknown=0,chain=0,longest=0,plans=0;
+ const byTime=new Map();
+ for(const [i,row] of log.entries()){
+   const prior=log[i-1];
+   if(row.symbol)plans++;
+   if(prior?.status!=='closed'||prior.symbol!==row.symbol){chain=0;continue}
+   repeats++;
+   longest=Math.max(longest,++chain);
+   byTime.set(row.T,chain);
+   if(row.status==='closed')closed++;
+   if(!row.coverage)unknown++;
+   else if(row.coverage.quoted<row.coverage.total){
+     partial++;
+     if(row.eligible===1)single++;
+   }
+ }
+ const summary=!repeats?'':'Повторный выбор той же пары на срезе закрытия — '+repeats+' из '+plans+
+   ' планов · из повторов закрыто '+closed+' · подряд до '+longest+
+   ' · неполный охват у '+partial+' повторов, из них с одним кандидатом '+single+
+   (unknown?' · охват неизвестен у '+unknown:'')+
+   '. В итогах каждая попытка учтена отдельно. Повторы могут зависеть друг от друга.';
+ return {byTime,summary};
+}
 function paperChoices(state,allowStorage){
  const key='enot-paper-selection-v1',limit=256;
  let raw=null,warning='';
  const items=new Map();
  const keys=(x,names)=>x&&typeof x==='object'&&Object.keys(x).length===names.length&&names.every(k=>Object.hasOwn(x,k));
- function valid(row,item){
-   if(!row?.symbol||!keys(item,['T','now','eligible','ties','top'])||
+ function valid(row,item,prior){
+   const fields=['T','now','eligible','ties','top'];
+   if(item&&Object.hasOwn(item,'followRank')){
+     const c=row?.coverage;
+     if(!c||c.attempts>=c.total||c.attempts<=c.streamed||c.usable<=c.streamed||
+        prior?.status!=='closed'||prior.symbol!==row.symbol||prior.exitAudit?.source!=='rest'||
+        !Number.isSafeInteger(item.followRank)||item.followRank<1||item.followRank>c.total-c.streamed)return false;
+     fields.push('followRank');
+   }
+   if(!row?.symbol||!keys(item,fields)||
       row.T!==item.T||row.now!==item.now||row.eligible!==item.eligible||
       !Number.isSafeInteger(item.ties)||item.ties<1||item.ties>row.eligible||
       !Array.isArray(item.top)||item.top.length!==Math.min(3,row.eligible))return false;
@@ -438,12 +472,13 @@ function paperChoices(state,allowStorage){
  if(allowStorage)try{
    raw=localStorage.getItem(key);
    if(raw!==null){
-     const d=JSON.parse(raw),rows=new Map(state.log.map(x=>[x.T,x]));
+     const d=JSON.parse(raw),index=new Map(state.log.map((x,i)=>[x.T,i]));
      if(!keys(d,['rule','training_eligible','records'])||d.rule!==Paper.selectionRule||
         d.training_eligible!==false||!Array.isArray(d.records)||d.records.length>limit)throw Error();
      let last=0;
      for(const item of d.records){
-       if(!valid(rows.get(item.T),item)||item.T<=last)throw Error();
+       const i=index.get(item.T);
+       if(!valid(state.log[i],item,state.log[i-1])||item.T<=last)throw Error();
        items.set(item.T,item);
        last=item.T;
      }
@@ -460,8 +495,8 @@ function paperChoices(state,allowStorage){
  return {dump,get:t=>items.get(t),
    evicted:t=>items.size===limit&&t<items.keys().next().value,
    saved:()=>!warning&&allowStorage&&localStorage.getItem(key)===raw,
-   add(row,item,saved){
-   if(!valid(row,item))return;
+   add(row,item,saved,prior){
+   if(!valid(row,item,prior))return;
    items.set(item.T,item);
    if(items.size>limit)items.delete(items.keys().next().value);
    if(!saved||!allowStorage||warning){
@@ -473,13 +508,20 @@ function paperChoices(state,allowStorage){
      raw=next;
    }catch{warning='Объяснения не сохранены. Скачай их до закрытия вкладки.'}
    show();
+ },repeatNote(row,n){
+   if(!n)return '';
+   const rank=items.get(row.T)?.followRank;
+   const queue=rank===1?'Запрос сопровождения уже был первым.':
+     rank?'Запрос сопровождения перенесён с места '+rank+' на первое.':'';
+   const only=rank&&row.coverage.attempts===1?' Единственный запрос альта ушёл на эту пару.':'';
+   return '<small class="wake">Повтор №'+n+' на срезе закрытия той же пары. '+queue+only+'</small>';
  },describe(row){
    // The original ledger alone proves this case.
-   if(row.eligible===1)return '<small>Единственный кандидат · балл '+fmt(row.score,4)+' · спред '+fmt(row.spread,3)+'%</small>';
+   if(row.eligible===1)return '<small>Единственный кандидат среди проверенных · балл '+fmt(row.score,4)+' · спред '+fmt(row.spread,3)+'%</small>';
    const item=items.get(row.T);
    if(!item)return '<small>Состав отбора не сохранён</small>';
    const why=item.ties>1?'Равных лидеров '+item.ties+' · выбран по тикеру':
-     'Выше остальных по баллу';
+     'Выше остальных по баллу среди проверенных';
    const ranking=item.top.map((x,i)=>(i+1)+'. '+x.symbol+' · '+(x.side===1?'рост':'снижение')+
      ' · '+fmt(x.score,4)+' · спред '+fmt(x.spread,3)+'%').join('<br>');
    return '<details class="pick"><summary>'+why+' · из '+item.eligible+'</summary>'+
@@ -909,6 +951,8 @@ const paperUI=(()=>{
  }
  function render(){
    const groups=paperCohorts(state.log);
+   const repeats=paperRepeats(state.log);
+   set('paperRepeats',repeats.summary);
    const attempts=[];
    const closedCount=groups.reduce((n,[,g])=>n+g.count,0);
    for(const [i,row] of state.log.entries()){
@@ -971,7 +1015,7 @@ const paperUI=(()=>{
    $('paperRows').innerHTML=attempts.slice(-5).reverse().map(({row:x,end,seen})=>{
      const closed=x.status==='closed',gap=x.status==='gap';
      const note=entryNote(x,end);
-     return '<div class="attempt"><div><b>'+x.symbol+' · '+(x.side===1?'Лонг':'Шорт')+'</b><small>Срез '+stamp(x.T)+' · план к '+exactTime(x.now)+' · '+coverageText(x.coverage)+'</small>'+choices.describe(x)+'</div>'+
+     return '<div class="attempt"><div><b>'+x.symbol+' · '+(x.side===1?'Лонг':'Шорт')+'</b><small>Срез '+stamp(x.T)+' · план к '+exactTime(x.now)+' · '+coverageText(x.coverage)+'</small>'+choices.repeatNote(x,repeats.byTime.get(x.T))+choices.describe(x)+'</div>'+
        '<div>'+leg('Вход',x.entryAt,x.entry,x.entryAudit?.first?.now,gap)+
        '<div>'+leg('Выход',x.exitAt,x.exit,seen,gap)+'</div>'+
        '<small>'+(gap?'Пробел обнаружен к '+exactTime(seen):closed?'Между закрытиями 3 мин':'По плану 3 мин')+'</small>'+
@@ -1024,7 +1068,14 @@ const paperUI=(()=>{
    const previous=state;
    state={...next,costRule:Paper.costRule};
    const saved=saveLedger();
-   if(choice)choices.add(decision,choice,saved);
+   if(choice){
+     const prior=state.log.at(-2);
+     if(prior?.status==='closed'&&prior.symbol===decision.symbol&&
+        snap.followRequest?.symbol===decision.symbol&&prior.exitAudit?.source==='rest'){
+       choice.followRank=snap.followRequest.rank;
+     }
+     choices.add(decision,choice,saved,prior);
+   }
    alternatives.observe(snap,rows,choice,saved);
    quotes.observe(previous,decision,snap,saved);
    render();

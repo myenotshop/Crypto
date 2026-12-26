@@ -303,6 +303,8 @@ async function scan(signal,trace=null){
  if(now()-T>90000)throw Object.assign(Error('Загрузка заняла слишком долго. Данные устарели.'),{issue:'expired'});
  snap={T,now:now(),local:Date.now(),res,btc,books,total,attempts,errors,universe,streamed,sent,
    streamSymbols:new Set(fast.keys()),btcStream:fast.has('BTCUSDT')};
+ // Keep the original REST rank only when a due request competed for space.
+ if(pos>=0&&sent>0&&attempts<total)snap.followRequest={symbol:target,rank:pos+1};
  trace?.progress('paper',T);
  const accepted=paperUI.record(snap);
  if(accepted){
