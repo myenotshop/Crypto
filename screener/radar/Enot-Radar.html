@@ -125,13 +125,15 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <small>Время плана по Киеву. Задержка метки котировки и конца прохода от нужного закрытия M1. Берём только котировки от закрытия до конца того же прохода, возрастом до 5 секунд, при задержке прохода меньше минуты. У одной попытки бывает несколько причин пропуска. Храним до 256 планов, ниже последние пять.</small>
 <p id="quoteRecent" style="white-space:pre-line;overflow-wrap:anywhere"></p>
 <button id="quoteFile" disabled>Скачать котировки JSON</button></details>
+<div class="wake" id="altReviewWarning" role="status"></div>
 <div class="wake" id="altWarning" role="status"></div>
 <button type="button" id="altOriginal" hidden>Скачать исходную строку сравнений (.txt)</button>
 <details><summary>Лидер и второй кандидат · сравнение после расходов</summary>
 <p id="altSummary"></p>
-<small>Второй кандидат зафиксирован при выборе. Сравниваем первые прочитанные закрытия через 2 и 5 минут. Разница в процентных пунктах равна результату второго минус результат лидера. В среднем только полные пары, включая поздние. Без повторной сверки цен второго и без обучения. Храним сравнения в пределах последних 256 объяснений.</small>
+<small>Второй кандидат зафиксирован при выборе. Сравниваем первые прочитанные закрытия через 2 и 5 минут. Разница в процентных пунктах равна результату второго минус результат лидера. В среднем только полные пары, включая поздние. В среднее входят исходные цены, в том числе при расхождениях. Повторные запросы проверяют каждую цену второго кандидата отдельно. Сохраняем первое совпадение до первого расхождения. В пересчёте заменяем только цены с расхождением, оставляем первый результат лидера. Сверки могут относиться к разным минутам. Без обучения. Храним сравнения в пределах последних 256 объяснений.</small>
 <div id="altRecent" style="white-space:pre-line;overflow-wrap:anywhere;margin:10px 0"></div>
-<button id="altFile" disabled>Скачать наблюдения второго кандидата JSON</button></details>
+<button id="altFile" disabled>Скачать наблюдения второго кандидата JSON</button>
+<button id="altReviewFile" disabled>Скачать сверки второго кандидата JSON</button></details>
 <details><summary>История проходов · <span id="runCounts"></span></summary>
 <small>Последние 256 событий в этом браузере. Пауза между проходами не считается прерыванием. Старые сделки без истории проходов не проверены.</small>
 <div id="runWarning" class="wake" role="status"></div>
@@ -1936,8 +1938,94 @@ function paperAlternatives(initial,choices,allowStorage){
    original=raw;evicted=0;
    warning='Сравнения не прошли проверку. Исходные данные не перезаписаны.';
  }
+ // Separate record so a missing or damaged review cannot invalidate first prices.
+ const reviewKey='enot-paper-alt-review-v1',reviews=new Map(),legs=['entry','exit'];
+ let reviewRaw=null,reviewWarning='';
+ const reviewDump=()=>JSON.stringify({version,training_eligible:false,records:[...reviews.values()].sort((a,b)=>a.T-b.T)});
+ const at=(x,k)=>x.T+(k==='entry'?2:5)*M;
+ function validReview(r,x){
+   if(!x||!exact(r,['T','now','leader','symbol','side','entry','exit'])||
+      r.now!==x.now||r.leader!==x.leader||r.symbol!==x.symbol||r.side!==x.side||(!r.entry&&!r.exit))return false;
+   for(const k of legs){
+     const p=r[k],first=x[k];
+     if(p===null)continue;
+     if(!first||!exact(p,['first','T','now','price'])||!exact(p.first,['T','now','price','source'])||
+        !Object.keys(first).every(name=>p.first[name]===first[name])||
+        !Number.isSafeInteger(p.T)||p.T%M||p.T<=first.T||p.T>=at(x,k)+Radar.N*M||p.T>initial.last||
+        !Number.isSafeInteger(p.now)||p.now<=first.now||p.now<p.T||p.now>Math.min(p.T+90000,Date.now()+90000)||
+        !Number.isFinite(p.price)||p.price<=0)return false;
+     const scan=scans.get(p.T),c=scan?.coverage;
+     if(scan&&scan.now!==p.now||c&&c.usable<=c.streamed)return false;
+     if(x.exit?.T===p.T&&(x.exit.now!==p.now||x.exit.source!=='rest'))return false;
+   }
+   return !r.entry||!r.exit||r.entry.T!==r.exit.T||r.entry.now===r.exit.now;
+ }
+ if(allowStorage)try{
+   reviewRaw=localStorage.getItem(reviewKey);
+   if(reviewRaw!==null){
+     const d=JSON.parse(reviewRaw);
+     if(!exact(d,['version','training_eligible','records'])||d.version!==version||
+        d.training_eligible!==false||!Array.isArray(d.records)||d.records.length>256)throw Error();
+     let previous=0;
+     for(const r of d.records){
+       if(!Number.isSafeInteger(r.T)||r.T<=previous)throw Error();
+       previous=r.T;
+       if(choices.evicted(r.T))continue;
+       if(!validReview(r,items.get(r.T)))throw Error();
+       reviews.set(r.T,r);
+     }
+   }
+ }catch{
+   reviews.clear();
+   reviewWarning='Не удалось сверить повторные чтения второй пары. Исходный файл не изменён.';
+ }
+ function review({T,now,streamSymbols},rows,saved){
+   let changed=false;
+   for(const t of reviews.keys())if(!items.has(t)){reviews.delete(t);changed=true}
+   if(streamSymbols)for(const [t,x] of items){
+     if(!x.entry||T<=x.entry.T||T>=at(x,'exit')+Radar.N*M||streamSymbols.has(x.symbol))continue;
+     const row=rows.get(x.symbol);
+     if(!row)continue;
+     const r=reviews.get(t)??{T:t,now:x.now,leader:x.leader,symbol:x.symbol,side:x.side,entry:null,exit:null};
+     for(const k of legs){
+       const first=x[k],old=r[k];
+       if(!first||T<=first.T||now<=first.now||T>=at(x,k)+Radar.N*M)continue;
+       const price=row.c[Radar.N-1-(T-at(x,k))/M];
+       // First match is sufficient until the first discrepancy. Never erase a discrepancy.
+       if(old&&(old.price!==first.price||price===first.price||now<=old.now))continue;
+       r[k]={first:{...first},T,now,price};
+       reviews.set(t,r);changed=true;
+     }
+   }
+   if(!changed||reviewWarning)return;
+   try{
+     if(!allowStorage||!saved||warning||!choices.saved()||localStorage.getItem(key)!==raw||
+        localStorage.getItem(reviewKey)!==reviewRaw)throw Error();
+     const next=reviewDump();
+     localStorage.setItem(reviewKey,next);reviewRaw=next;
+   }catch{reviewWarning='Новые сверки второй пары только в этой вкладке. Скачай их до закрытия.'}
+ }
+ function describeReview(x,last,leaderNet,diff){
+   const r=reviews.get(x.T);
+   let changed=false;
+   const notes=legs.map(k=>{
+     const p=r?.[k],name=k==='entry'?'вход':'выход';
+     if(!x[k])return name+' без первой цены';
+     if(!p)return name+(last>=at(x,k)+Radar.N*M?' не сверен, окно истекло':' не сверен');
+     const mismatch=p.price!==x[k].price;
+     if(mismatch)changed=true;
+     return name+(mismatch?' '+x[k].price+' → '+p.price:' совпал')+' к '+kyivExact(p.now);
+   });
+   let line='\nСверка второй пары · '+notes.join(' · ');
+   if(changed&&Number.isFinite(diff)){
+     const revised=Paper.account(x.side,r.entry?.price??x.entry.price,r.exit?.price??x.exit.price).net-leaderNet;
+     line+=Number.isFinite(revised)?' · пересчёт разницы '+paperResult(revised,' п.п.')+
+       (paperSign(revised)*paperSign(diff)<0?' · знак разницы изменился':''):' · пересчёт недоступен';
+   }
+   return {line,changed};
+ }
  scans.clear();
- function observe(snap,rows,choice,saved){
+ function capture(snap,rows,choice,saved){
    const {T,now,streamSymbols}=snap;
    let changed=false;
    for(const [t,x] of items){
@@ -1962,7 +2050,12 @@ function paperAlternatives(initial,choices,allowStorage){
      localStorage.setItem(key,next);raw=next;
    }catch{warning='Новые сравнения только в этой вкладке. Скачай JSON до закрытия.'}
  }
+ function observe(snap,rows,choice,saved){
+   capture(snap,rows,choice,saved);
+   review(snap,rows,saved);
+ }
  function render(attempts,last){
+   let disagreements=0;
    let eligible=0,missing=0,waiting=0,late=0,unknown=0;
    const differences=paperSum();
    const lines=[];
@@ -1978,33 +2071,38 @@ function paperAlternatives(initial,choices,allowStorage){
        missing++;
        const leader=row.status==='gap'?'пробел M1 у лидера':'нет полного сравнения';
        const other=x.exit?'обе цены второй пары записаны':x.entry?'нет выхода второй пары':'нет входа второй пары';
-       lines.push(prefix+leader+' · '+other);continue;
+       lines.push(prefix+leader+' · '+other+describeReview(x,last).line);continue;
      }
      if(!x.exit||row.status!=='closed'){
-       waiting++;lines.push(prefix+'ждём данные');continue;
+       waiting++;lines.push(prefix+'ждём данные'+describeReview(x,last).line);continue;
      }
      const net=Paper.account(x.side,x.entry.price,x.exit.price).net,diff=net-row.net;
      if(!Number.isFinite(diff)){missing++;lines.push(prefix+'ошибка расчёта');continue}
      const delayed=x.entry.now>=row.entryAt+M||x.exit.now>=row.exitAt+M||
        row.entryAudit?.first?.now>=row.entryAt+M||seen>=row.exitAt+M;
      const disputed=entryQuality(row,end)==='changed'||row.exitAudit?.review&&row.exitAudit.review.price!==row.exit;
+     const check=describeReview(x,last,row.net,diff);
+     if(check.changed)disagreements++;
      differences.add(diff);if(delayed)late++;
      lines.push(prefix+paperResult(row.net)+' / '+paperResult(net)+' · разница '+paperResult(diff,' п.п.')+
-       (delayed?' · позднее чтение':'')+(disputed?' · расхождение у лидера':''));
+       (delayed?' · позднее чтение':'')+(disputed?' · расхождение у лидера':'')+check.line);
    }
    const full=differences.count;
    const notice=evicted?'Вне окна выбора осталось записей — '+evicted+
      '. Они исключены из сравнения. Исходник доступен до закрытия вкладки.':'';
+   set('altReviewWarning',reviewWarning);
+   $('altReviewFile').disabled=!reviews.size;
    set('altWarning',[notice,warning].filter(Boolean).join(' '));
    $('altOriginal').hidden=original===null;
    $('altFile').disabled=!items.size;
    set('altSummary','С выбором из двух и более — '+eligible+' · полных сравнений '+full+
      ' · из них поздних '+late+' · ждём '+waiting+' · нет наблюдения '+missing+' (для полного сравнения)'+
      ' · без записи сравнения '+unknown+' · один кандидат '+(attempts.length-eligible)+
+     ' · полных пар с расхождением у второго '+disagreements+
      (full?' · средняя разница '+paperResult(differences.sum/full,' п.п.'):''));
    set('altRecent',lines.slice(-5).reverse().join('\n'));
  }
- return {observe,render,dump,original:()=>original};
+ return {observe,render,dump,reviewDump,original:()=>original};
 }
 
 // Independent observations for PAPER-01. A new quote cannot price an older pass.
@@ -2515,7 +2613,7 @@ const paperUI=(()=>{
      if(review.price===row.exit)matched++;
      else conflicts.push(row);
    }
-   set('exitCounts','Повторная сверка выхода · совпало '+matched+' · расхождений '+conflicts.length+
+   set('exitCounts','Повторная сверка выхода лидера · совпало '+matched+' · расхождений '+conflicts.length+
      ' · без сверки '+(closedCount-matched-conflicts.length));
    $('exitDetails').hidden=!conflicts.length;
    $('exitList').innerHTML=conflicts.slice().reverse().map(row=>
@@ -2581,6 +2679,7 @@ const paperUI=(()=>{
    const original=alternatives.original();
    if(original!==null)download(original,'enot-alternative-original-','.txt','text/plain;charset=utf-8');
  };
+ $('altReviewFile').onclick=()=>download(alternatives.reviewDump(),'enot-alternative-review-','.json','application/json');
  $('altFile').onclick=()=>download(alternatives.dump(),'enot-alternative-','.json','application/json');
  $('selectionFile').onclick=()=>download(choices.dump(),'enot-selection-','.json','application/json');
  $('paperOriginal').onclick=()=>{
