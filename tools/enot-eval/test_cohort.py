@@ -15,7 +15,8 @@ from test_trial import A, B, C, T
 
 def price(i):
     return dict(snapshot=("one", "two")[i]+":snap", through_ms=T+500+(i+1)*60000,
-                prices={A: 100, B: 103, C: 40})
+                prices={A: 100, B: 103, C: 40},
+                received_ms=dict.fromkeys((A,B,C), T+500+(i+1)*60000))
 
 
 def start(root):
