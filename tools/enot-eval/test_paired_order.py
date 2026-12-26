@@ -15,14 +15,14 @@ from test_trial import fx, A, B, C, T, ROLES
 
 
 class Paired(TestCase):
-    def prepare(self, groups, roles, shift=0):
+    def prepare(self, groups, roles, shift=0, *, offsets=None):
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
         refs, outcomes = [], []
         for i, group in enumerate(groups):
             sid = str(i)
-            at = T + i * (60000 + shift)
+            at = T + (offsets[i] if offsets is not None else i * (60000 + shift))
             d = at + 500
             roster, snap = fx.market(sid, at)
             roster["symbols"] = sorted(s for s, _, _ in group)
