@@ -6,6 +6,7 @@ from pathlib import Path
 from costs import require
 from memory import as_bytes
 import trial
+import m1_turnover as m1
 
 LABEL = "объём ниже порога"
 CLASSES = ("confirmed", "refuted", "no_data", "after_decision", "invalid_evidence", "unproven")
@@ -23,6 +24,8 @@ def _uint(n):
 
 
 def definition(rule):
+    if type(rule) is m1.Minute:
+        return m1.definition(rule)
     require(type(rule) is Rule and type(rule.source) is str and rule.source.strip()
             and rule.source == rule.source.strip() and _uint(rule.reject_below)
             and _uint(rule.max_age_ms), "Invalid volume rule")
@@ -73,7 +76,7 @@ def _classify(symbol, used, index, snap, rule):
     return "confirmed" if rejected == (row["value"] < rule.reject_below) else "refuted"
 
 
-def replay(rule, symbols, snap, path):
+def replay(rule, symbols, snap, path, *, include_prefix=False):
     """Bind the whole input log, including unused observations, to this snapshot."""
     digest = snap.get("filter_head")
     def failed(status):
@@ -86,6 +89,26 @@ def replay(rule, symbols, snap, path):
         raw = Path(path).read_bytes()
         require(trial.digest(raw) == digest, "Filter evidence changed")
         data = json.loads(raw)
+        if type(rule) is m1.Minute:
+            require(type(data) is dict and type(data.get("messages")) is list,
+                    "Missing source tape")
+            rebuilt = m1.select(rule, snap["id"], snap["at_ms"], symbols,
+                                data["messages"], LABEL)
+            require(raw == rebuilt["proof"], "Changed minute or derived evidence")
+            classes = {}
+            for s in symbols:
+                if s in rebuilt["unresolved"]:
+                    classes[s] = rebuilt["unresolved"][s]
+                elif s in snap["rejected"] and snap["rejected"][s] != LABEL:
+                    classes[s] = "invalid_evidence"
+                else:
+                    agree = (s in snap["rejected"]) == (s in rebuilt["rejected"])
+                    classes[s] = "confirmed" if agree else "refuted"
+            result = dict(head=digest, classes=classes, rule=definition(rule),
+                          selected=rebuilt["measured"])
+            if include_prefix:
+                result["_minute_prefix"] = data["messages"]
+            return result
         require(type(data) is dict and set(data) ==
                 {"rule","snapshot","at_ms","observations","used"}
                 and type(data["used"]) is dict and set(data["used"]) == set(symbols),
