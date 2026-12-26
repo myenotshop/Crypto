@@ -24,7 +24,7 @@ class Window(audit.Slot):
     # matching source observation must also be newer than this cut.
     roster_source: str
     roster_open_ms: int | None
-    rule: evidence.Rule | None = None  # None: diagnostic decisions only
+    rule: evidence.Rule | evidence.m1.Minute | None = None  # None: diagnostic decisions only
 
 
 @dataclass(frozen=True)
@@ -56,8 +56,9 @@ def pin(plan):
         bounds.append([w.snapshot, w.open_ms, w.roster_source, w.roster_open_ms,
                        evidence.definition(w.rule) if w.rule is not None else None])
     inner = audit.Schedule(plan.experiment, tuple(_slot(w) for w in plan.slots))
-    return trial.digest(as_bytes(["radar-v4", audit.pin(inner), bounds,
+    return trial.digest(as_bytes(["radar-v5", audit.pin(inner), bounds,
                                   trial.digest(Path(evidence.__file__).read_bytes()),
+                                  trial.digest(Path(evidence.m1.__file__).read_bytes()),
                                   trial.digest(Path(volume_scan.__file__).read_bytes()),
                                   trial.digest(Path(__file__).read_bytes()), trial._engine()]))
 
@@ -110,7 +111,7 @@ def _one(slot, scan):
         return dict(row, status="unverified_roster", reason="stale_roster")
     if slot.roster_open_ms is not None and roster["_recorded_ms"] > snap["at_ms"]:
         return dict(row, status="unverified_roster", reason="roster_after_snapshot")
-    proof = evidence.replay(slot.rule, slot.symbols, snap, scan.proof)
+    proof = evidence.replay(slot.rule, slot.symbols, snap, scan.proof, include_prefix=True)
     row.update(candidates=names, rejected=snap["rejected"], selection=proof)
     expected_class = "confirmed" if slot.rule is not None else "unproven"
     if any(c != expected_class for c in proof["classes"].values()):
@@ -149,7 +150,9 @@ def _one(slot, scan):
 def inspect(plan, expected, scans):
     require(pin(plan) == expected, "Schedule changed")
     require(set(scans) <= {s.snapshot for s in plan.slots}, "Unscheduled scan")
-    return [_one(s, scans.get(s.snapshot)) for s in plan.slots]
+    rows = [_one(s, scans.get(s.snapshot)) for s in plan.slots]
+    evidence.m1.reconcile(rows)
+    return rows
 
 
 def _counts(rows):
