@@ -65,8 +65,10 @@ class Intent(TestCase):
         for (folder, pin), price in zip(refs, exits, strict=True):
             x = trial._plan(folder, pin)["input"]
             def loader():
-                return dict(snapshot=folder.name+":snap", through_ms=x["decision_ms"]+60000,
-                            prices={c["symbol"]:price for c in x["candidates"]})
+                end = x["decision_ms"]+60000
+                prices = {c["symbol"]:price for c in x["candidates"]}
+                return dict(snapshot=folder.name+":snap", through_ms=end, prices=prices,
+                            received_ms=dict.fromkeys(prices, end if price is not None else None))
             receipts.append(linked.release_next(refs, frozen, receipts, loader))
         accounts = linked.evaluate(refs, frozen, receipts)
         for account in accounts.values():
