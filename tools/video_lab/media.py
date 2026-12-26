@@ -6,6 +6,8 @@ from fractions import Fraction
 from pathlib import Path
 import subprocess
 import threading
+import tempfile
+import sys
 
 LIMITS = ["-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm"]
 META = ("stream=index,codec_type,codec_name,time_base,sample_rate,start_time,duration,nb_frames"
@@ -38,10 +40,10 @@ def fingerprint(path):
     return h.hexdigest()
 
 
-def run(args, stage, consume, timeout):
+def run(args, stage, consume, timeout, warnings=None):
     # No shell, no raw diagnostic text in reports, bounded memory even for long recordings.
-    with subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                          stderr=subprocess.STDOUT) as proc:
+    with tempfile.TemporaryFile() as err, subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                          stderr=err) as proc:
         timer = threading.Timer(timeout, proc.kill)
         timer.start()
         try:
@@ -52,7 +54,18 @@ def run(args, stage, consume, timeout):
                 if len(line) > 65536:
                     raise IntakeError(stage)
                 consume(line)
-            if proc.wait() or not timer.is_alive():
+            code = proc.wait()
+            if not timer.is_alive():
+                raise IntakeError("timeout")
+            if stage == "frames" and err.tell():
+                err.seek(0)
+                for line in err:
+                    if not (line.startswith(b"Unsupported codec with id ") or
+                            b"] Using non-standard frame rate " in line):
+                        raise IntakeError(stage)
+            if err.tell() and warnings is not None:
+                warnings.add(stage + "_diagnostic")
+            if code or (err.tell() and warnings is None):
                 raise IntakeError(stage)
         finally:
             timer.cancel()
@@ -77,6 +90,8 @@ class Track:
         self.count = self.gaps = self.overlaps = 0
         self.max_gap = Fraction(0)
         self.flags = set()
+        self.intervals = []
+        self.padding = Fraction(0)
 
     def add(self, frame):
         self.count += 1
@@ -91,12 +106,17 @@ class Track:
             length = Fraction(int(frame["nb_samples"]), int(self.info["sample_rate"]))
         else:
             length = duration * self.tick if duration else None
+        if self.audio and length and self.info.get("codec_name") in ("aac", "opus"):
+            self.padding = max(self.padding, min(length, Fraction(1, 20)))
         if self.count == 1:
             self.first = t
         if self.last is not None and t <= self.last:
             self.flags.add("non_increasing_pts")
         if self.end is not None:
             delta = t - self.end
+            if abs(delta) > self.tick:
+                self.intervals.append(dict(kind="gap" if delta > 0 else "overlap",
+                                           from_s=sec(min(t, self.end)), to_s=sec(max(t, self.end))))
             if delta > self.tick:
                 self.gaps += 1
                 self.max_gap = max(self.max_gap, delta)
@@ -116,16 +136,17 @@ class Track:
             raise IntakeError("empty_stream")
         if not self.audio and num(i.get("nb_frames")) not in (None, self.count):
             self.flags.add("frame_count_mismatch")
-        if start is not None and self.first is not None and abs(start-self.first) > self.tick:
+        if start is not None and self.first is not None and abs(start-self.first) > max(self.tick, self.padding):
             self.flags.add("start_mismatch")
-        if None not in (self.end, start, duration) and abs(self.end-start-duration) > max(self.tick, Fraction(1, 1000)):
+        if None not in (self.end, start, duration) and abs(self.end-start-duration) > max(self.tick, self.padding, Fraction(1, 1000)):
             self.flags.add("duration_mismatch")
         return dict(index=i["index"], kind=i["codec_type"], codec=i.get("codec_name"),
                     time_base=i["time_base"], declared_start_s=sec(start),
                     declared_duration_s=sec(duration), frames=self.count,
                     first_pts_s=sec(self.first), last_pts_s=sec(self.last),
                     last_end_s=sec(self.end), gaps=self.gaps, max_gap_s=sec(self.max_gap),
-                    overlaps=self.overlaps, flags=sorted(self.flags))
+                    overlaps=self.overlaps, intervals=self.intervals,
+                    padding_tolerance_s=sec(self.padding), flags=sorted(self.flags))
 
 
 def inspect_media(name, *, timeout=7200, expected_sha256=None):
@@ -134,6 +155,12 @@ def inspect_media(name, *, timeout=7200, expected_sha256=None):
     if expected_sha256 is not None and digest != expected_sha256.lower():
         raise IntakeError("source_mismatch")
     probe = ["ffprobe", "-v", "warning", *LIMITS]
+    diagnostics = set()
+    versions = {"module": "V02.1"}
+    for program in ("ffmpeg", "ffprobe"):
+        lines = []
+        run([program, "-version"], "version", lines.append, timeout)
+        versions[program] = lines[0].decode("utf8", "replace").split()[2]
     data = bytearray()
 
     def collect(line):
@@ -141,7 +168,7 @@ def inspect_media(name, *, timeout=7200, expected_sha256=None):
             raise IntakeError("metadata_size")
         data.extend(line)
 
-    run([*probe, "-show_entries", META, "-of", "json", str(path)], "metadata", collect, timeout)
+    run([*probe, "-show_entries", META, "-of", "json", str(path)], "metadata", collect, timeout, diagnostics)
     try:
         meta = json.loads(data)
     except ValueError:
@@ -150,10 +177,13 @@ def inspect_media(name, *, timeout=7200, expected_sha256=None):
     wanted = "mp4" if Path(name).suffix.lower() == ".mp4" else "webm"
     if wanted not in fmt["format_name"].split(","):
         raise IntakeError("container_family")
-    tracks = {s["index"]: Track(s) for s in meta["streams"] if s["codec_type"] in ("audio", "video")}
+    tracks = {s["index"]: Track(s) for s in meta["streams"] if
+              s["codec_type"] in ("audio", "video") and not s.get("disposition", {}).get("attached_pic")}
+    extras = [dict(index=s["index"], kind=s["codec_type"], codec=s.get("codec_name"))
+              for s in meta["streams"] if s["index"] not in tracks]
     video = [t for t in tracks.values() if not t.audio]
     audio = [t for t in tracks.values() if t.audio]
-    if not video or any(t.info.get("disposition", {}).get("attached_pic") for t in video):
+    if not video:
         raise IntakeError("video_required")
 
     def decode(line):
@@ -161,9 +191,11 @@ def inspect_media(name, *, timeout=7200, expected_sha256=None):
             raise IntakeError("decode")
 
     run(["ffmpeg", "-nostdin", "-v", "error", "-xerror", *LIMITS, "-i", str(path),
-         "-map", "0:v", "-map", "0:a?", "-f", "null", "-"], "decode", decode, timeout)
+         *[arg for i in tracks for arg in ("-map", f"0:{i}")], "-f", "null", "-"], "decode", decode, timeout)
 
     def consume(line):
+        if line.startswith(b"subtitle|"):
+            return
         if not line.startswith(b"frame|"):
             if line.strip() and not line.startswith(b"side_data|"):
                 raise IntakeError("frames")
@@ -176,11 +208,13 @@ def inspect_media(name, *, timeout=7200, expected_sha256=None):
 
     run([*probe, "-show_frames", "-show_entries",
          "frame=stream_index,pts,duration,pkt_duration,nb_samples", "-of", "compact", str(path)],
-        "frames", consume, timeout)
+        "frames", consume, timeout, diagnostics)
     if fingerprint(path) != digest:
         raise IntakeError("source_changed")
     reports = [t.report() for t in tracks.values()]
     flags = {flag for t in tracks.values() for flag in t.flags}
+    flags.update(diagnostics)
+    padding = max(t.padding for t in tracks.values())
     if len(video) != 1 or len(audio) > 1:
         flags.add("choose_streams")
     offset = tail = None
@@ -190,22 +224,28 @@ def inspect_media(name, *, timeout=7200, expected_sha256=None):
             flags.add("av_offset")
     if len(video) == len(audio) == 1 and None not in (audio[0].end, video[0].end):
         tail = audio[0].end - video[0].end
-        if abs(tail) > max(audio[0].tick, video[0].tick):
+        if abs(tail) > max(audio[0].tick, video[0].tick, padding):
             flags.add("av_end_difference")
     start, duration = num(fmt.get("start_time")), num(fmt.get("duration"))
     if start is None or not duration or duration < 0 or any(t.end is None for t in tracks.values()):
         flags.add("unknown_bounds")
     else:
         # Container clocks may include a leading offset or encoder padding.
-        if abs(max(t.end for t in tracks.values()) - (start + duration)) > Fraction(1, 1000):
+        if abs(max(t.end for t in tracks.values()) - (start + duration)) > max(padding, Fraction(1, 1000)):
             flags.add("container_end_discrepancy")
     return dict(status="review" if flags else "decoded", sha256=digest,
+                readable=True, end_confirmed=None, versions=versions, unprocessed=extras,
+                reference_match=True if expected_sha256 is not None else None,
+                timestamps="discontinuous" if any(t.intervals for t in tracks.values())
+                else "unknown" if flags.intersection({"missing_pts", "unknown_frame_duration",
+                                                       "non_increasing_pts"}) else "no_gap_detected",
                 container_family=fmt["format_name"], start_s=sec(start), duration_s=sec(duration),
                 audio="present" if audio else "absent", audio_minus_video_s=sec(offset),
                 audio_end_minus_video_s=sec(tail), streams=reports, flags=sorted(flags), screen_checked=False, audio_checked=False)
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(errors="backslashreplace")
     parser = argparse.ArgumentParser(description="Проверить локальную запись без изменения оригинала")
     parser.add_argument("file")
     parser.add_argument("--sha256")
