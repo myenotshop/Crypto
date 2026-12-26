@@ -79,17 +79,33 @@ def _source(export, head, key, d):
     symbols = [x["symbol"] for x in snap["candidates"]]
     require(set(roster["symbols"]) == set(symbols) | set(snap["rejected"]), "Roster mismatch")
     revoked = {s:{} for s in symbols}
+    current = {c["symbol"]: c["inputs"] for c in snap["candidates"]}
     for r in rows:
-        if r["kind"] != "recheck" or max(r["at_ms"], r["_recorded_ms"]) > d:
+        if (r["kind"] != "recheck" or r["verdict"] != "gap"
+                or max(r["at_ms"], r["_recorded_ms"]) > d):
             continue
         parent = by_id[r["card"]]
-        if parent.get("snapshot") == key and r["verdict"] == "gap":
-            key_for_gap = (quote_key(parent["confirmation"]) if r["input"] == "confirmation"
-                           else r["input"])
-            require(parent["kind"] == "card" and parent["_seq"] < r["_seq"]
-                    and parent["at_ms"] <= r["at_ms"] and parent["_recorded_ms"] <= d,
-                    "Invalid recheck parent")
-            revoked[parent["symbol"]].setdefault(key_for_gap, []).append(r["id"])
+        symbol, field = parent["symbol"], r["input"]
+        if symbol not in current or field not in (*FIELDS, "confirmation") or parent["mode"] != snap["mode"]:
+            continue
+        require(parent["kind"] == "card" and parent["_seq"] < r["_seq"]
+                and parent["at_ms"] <= r["at_ms"] and parent["_recorded_ms"] <= d,
+                "Invalid recheck parent")
+        # A recheck follows the observation across snapshots in this export.
+        # Verification time is evidence about a tick, not part of its identity.
+        if field == "confirmation":
+            key_for_gap = quote_key(parent["confirmation"])
+        else:
+            origin = by_id[parent["snapshot"]]
+            require(origin["kind"] == "snapshot" and origin["mode"] == parent["mode"]
+                    and origin["_seq"] < parent["_seq"] and origin["_recorded_ms"] <= d
+                    and origin["at_ms"] <= parent["at_ms"], "Invalid recheck snapshot")
+            old = next(c["inputs"] for c in origin["candidates"] if c["symbol"] == symbol)
+            now = current[symbol].get(field)
+            if now is None or quote_key(dict(now, symbol=symbol)) != quote_key(dict(old[field], symbol=symbol)):
+                continue
+            key_for_gap = field
+        revoked[symbol].setdefault(key_for_gap, []).append(r["id"])
     return source, revoked
 
 
@@ -100,8 +116,18 @@ def _project(snap, d, limits, quotes, revoked, needs):
         x = json.loads(packet(snap, s, FIELDS, limits=limits, decision_ms=d))
         row = dict(kind="card", symbol=s, at_ms=d, limits=limits)
         try:
-            q = j.with_confirmation(row, [v for v in quotes if isinstance(v,dict)
-                and v.get("symbol") == s and j.stamp(v.get("available_ms")) and v["available_ms"] <= d])
+            # Select by time first. A timestamped empty or zero update is a
+            # break in this trial, never permission to reuse an earlier price.
+            latest = None
+            for tick in quotes:
+                if not isinstance(tick, dict) or tick.get("symbol") != s:
+                    continue
+                event, received = tick.get("event_ms"), tick.get("available_ms")
+                if not (j.stamp(event) and j.stamp(received) and event <= received <= d):
+                    continue
+                if latest is None or (event, received) >= (latest["event_ms"], latest["available_ms"]):
+                    latest = tick
+            q = j.with_confirmation(row, [] if latest is None else [latest])
         except OverflowError:
             q = dict(row, confirmation=None)
         state = confirmed_price(q)["state"]
@@ -175,13 +201,16 @@ def _read(folder, pin, plan):
         expected = plan["input"]["candidates"]
         require(len(obj["cards"]) == len(expected) and (role == "local" or rows),
                 "Missing participant")
+        failure = obj["failure"]
+        encoded = obj["response_json"]
+        require(failure is None or failure in ERRORS, "Invalid failure")
+        require((encoded is not None) == (failure != "invalid"), "Missing raw answer")
+        response = json.loads(encoded) if encoded is not None else {}
+        require(not failure or response == {}, "Conflicting answer")
         for i, (x, item) in enumerate(zip(expected, obj["cards"])):
-            r = item["row"]
-            j.check(r)
-            require(r["actor"] == role and r["symbol"] == x["symbol"]
-                    and r["id"] == f"{pin}-{role}-{i}" and r["snapshot"] == plan["source"][1]["id"]
-                    and r["at_ms"] == plan["input"]["decision_ms"]
-                    and r["confirmation"] == x["confirmation"], "Wrong card")
+            canonical = _card(plan, pin, role, i, x, response, failure)
+            require(as_bytes(item) == as_bytes(canonical), "Answer and card disagree")
+            j.check(item["row"])
             rows.append(item)
     return rows
 
@@ -254,14 +283,15 @@ def run(folder, pin, role, callback):
         except Exception:
             failure = "error"
     ended_ns = time.time_ns()
+    try:
+        encoded = as_bytes(response).decode()
+        response = json.loads(encoded)
+    except (TypeError, ValueError, OverflowError, RecursionError):
+        encoded, response, failure = None, {}, "invalid"
     cards = [_card(plan, pin, role, i, c, response, failure) for i,c in enumerate(x["candidates"])]
     body = dict(pin=pin, actor=role, version=plan["versions"][role], input_sha256=plan["input_sha256"],
-                cards=cards, began_ns=began_ns, ended_ns=ended_ns)
-    body["interrupted"] = interrupted
-    try:
-        body["response_json"] = as_bytes(response).decode()
-    except (TypeError, ValueError, OverflowError, RecursionError):
-        body["response_json"] = None
+                cards=cards, began_ns=began_ns, ended_ns=ended_ns, interrupted=interrupted,
+                response_json=encoded, failure=failure)
     raw = as_bytes(dict(body=body, sha256=digest(as_bytes(body))))
     persist(_path(folder, role), raw)
     persist(folder/(role+".receipt"), digest(raw).encode())
