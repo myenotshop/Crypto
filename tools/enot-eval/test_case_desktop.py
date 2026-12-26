@@ -204,6 +204,95 @@ class Desktop(TestCase):
             self.assertEqual(card[3][1:4],[f"Вход {price}",f"Отмена {price-20}",f"Цель {price+20}"])
 
 
+    def test_double_loss_does_not_reopen_future(self):
+        other = self.store.new()
+        self.store.reveal(self.name)
+        shutil.rmtree(self.folder / "outcome")
+        (self.seals / "outcome").unlink()
+        fresh = desktop.Episodes(self.home)
+        self.assertIn(self.name, fresh.names())
+        with patch.object(desktop.case,"reveal") as future:
+            for op in (fresh.read, fresh.reveal):
+                with self.assertRaises(ValueError):
+                    op(self.name)
+            future.assert_not_called()
+        self.assertIsNone(fresh.read(other)[1])
+        fresh.reveal(other)
+        self.assertTrue(fresh.read(other)[1])
+        shutil.rmtree(self.folder)
+        shutil.rmtree(self.seals)
+        self.assertIn(self.name, fresh.names())
+
+    def test_claim_before_any_outcome_file(self):
+        original = Path.mkdir
+        def interrupt(path,*args,**kwargs):
+            if path == self.folder / "outcome":
+                raise OSError("stop before copy")
+            return original(path,*args,**kwargs)
+        with patch.object(Path,"mkdir",interrupt), patch.object(desktop.case,"reveal") as future:
+            with self.assertRaises(OSError):
+                self.store.reveal(self.name)
+            future.assert_not_called()
+        self.assertFalse((self.folder / "outcome").exists())
+        for action in (self.store.read, self.store.reveal):
+            with self.assertRaises(ValueError):
+                action(self.name)
+
+    def test_incomplete_or_damaged_confirmation(self):
+        publish = desktop.persist
+        def interrupt(path,raw):
+            if path.name == "complete":
+                raise OSError("stop before confirmation")
+            publish(path,raw)
+        with patch.object(desktop,"persist",interrupt):
+            with self.assertRaises(OSError):
+                self.store.reveal(self.name)
+        claim = self.store.disclosures / self.name
+        raw = (self.seals / "outcome").read_bytes()
+        for value in (None,b"",raw+b"x",(self.seals / "plan").read_bytes()):
+            if value is not None:
+                (claim/"complete").write_bytes(value)
+            with self.assertRaises(ValueError):
+                self.store.read(self.name)
+            with self.assertRaises(ValueError):
+                self.store.reveal(self.name)
+        (claim/"complete").write_bytes(raw)
+        self.assertTrue(self.store.read(self.name)[1])
+        shutil.rmtree(claim)
+        with self.assertRaises(ValueError):
+            self.store.read(self.name)
+
+    def test_other_name_cannot_inherit_an_intact_copy(self):
+        self.store.reveal(self.name)
+        new = self.name[:-1]+("0" if self.name[-1]!="0" else "1")
+        for parent in (self.store.sessions,self.store.receipts,self.store.disclosures):
+            shutil.copytree(parent/self.name,parent/new)
+        with self.assertRaises(ValueError):
+            self.store.read(new)
+        self.assertTrue(self.store.read(self.name)[1])
+
+    def test_original_receipts_read_only_and_upgrade_on_reveal(self):
+        import json
+        def original(path):
+            fields = json.loads(path.read_bytes())
+            path.write_bytes(desktop.as_bytes(fields[:3]))
+        original(self.seals/"plan")
+        first = (self.seals/"plan").read_bytes()
+        self.assertIsNone(self.store.read(self.name)[1])
+        self.store.reveal(self.name)
+        verified = self.store.read(self.name)
+        self.assertEqual(first,(self.seals/"plan").read_bytes())
+        original(self.seals/"outcome")
+        with self.assertRaises(ValueError):
+            self.store.read(self.name)
+        shutil.rmtree(self.store.disclosures)
+        before = desktop.inventory(self.home)
+        self.assertEqual(verified,desktop.Episodes(self.home).read(self.name))
+        self.assertEqual(before,desktop.inventory(self.home))
+        with self.assertRaises(ValueError):
+            self.store.reveal(self.name)
+
+
 class Navigation(TestCase):
     def test_page_arrows_and_edges_do_not_consume_picker_events(self):
         root, canvas, picker = Mock(), Mock(), Mock()
