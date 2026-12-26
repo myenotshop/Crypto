@@ -80,9 +80,15 @@ def freeze(refs, assignments):
     """Call before releasing any outcome. Retain the returned pair externally."""
     refs = list(refs)
     groups = _index(refs, assignments)
-    frozen = linked.freeze(refs)
+    inputs, frozen = linked._prepare_freeze(refs)
+    # Commit the key mapping before any cohort marker. On interruption the
+    # same assignment may finish the remaining files, but no other may win.
+    binding = refs[0][0]/"efficiency.json"
+    require(binding.is_file() or not any((f/"cohort.json").exists() for f,_ in refs),
+            "Missing prior grouping")
     raw = _binding(refs, groups, frozen)
-    trial.persist(refs[0][0]/"efficiency.json", raw)
+    trial.persist(binding, raw)
+    linked._publish_cohort(inputs, frozen)
     return frozen, trial.digest(raw)
 
 
