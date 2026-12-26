@@ -265,7 +265,7 @@ def compare(plan, expected, evidence, scans, receipt, outcomes):
             scenarios.append(dict(denied=sorted(denied),blocked_exits=sorted(blocked),
                                   status=report["status"],shared=report["shared"],
                                   separate=report["separate"]))
-    if plan.grid is not None or sales:
+    if plan.grid is not None or sales or requests:
         _, group, refs = radar._restore(schedule,key,scans,receipt[1])
         sessions = []
         if refs:
@@ -290,6 +290,10 @@ def compare(plan, expected, evidence, scans, receipt, outcomes):
     if len(scenarios) > 1:
         gap = "unproven_exit" if any(r["status"]=="unproven" for r in sales) else "unproven_entry"
         report.update(status=gap,shared=None,separate=None,conditional_envelope=scenarios)
+    if requests:
+        report["ledger_basis"] = "retrospective"
+        report["entry_round"] = entry.reservations(
+            requests,sales,linked._scheduled(sessions,sales),linked)
     report["exit_checks"] = plan.exit_wait_ms is not None
     report["planned_exits"] = sales if plan.exit_wait_ms is not None else None
     report["entry_checks"] = plan.check_entries
