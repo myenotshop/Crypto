@@ -111,28 +111,59 @@ def _source(export, head, key, d):
     return source, revoked
 
 
-def _project(snap, d, limits, quotes, revoked, needs):
+ORDER_GAP = "confirmation_order_unknown"
+
+
+def _latest_quote(row, quotes, revoked):
+    """No arrival-order contract. Keep a multiset of the last observable updates."""
+    latest, options = None, {}
+    for tick in quotes:
+        if not isinstance(tick, dict) or tick.get("symbol") != row["symbol"]:
+            continue
+        event, received = tick.get("event_ms"), tick.get("available_ms")
+        if not (j.stamp(event) and j.stamp(received) and event <= received <= row["at_ms"]):
+            continue
+        key = event, received
+        if latest is not None and key < latest:
+            continue
+        if key != latest:
+            latest, options = key, {}
+        # Project as of D before comparing. Invalid updates count as breaks.
+        # Compare encoded bytes: equal Python numbers may encode differently.
+        try:
+            quote = j.with_confirmation(row, [tick])["confirmation"]
+            encoded = as_bytes(quote)
+        except (OverflowError, UnicodeEncodeError):
+            quote, encoded = None, as_bytes(None)
+        if encoded not in options:
+            refs = revoked.get(quote_key(quote), []) if quote else []
+            options[encoded] = dict(quote=quote, refs=refs, count=0)
+        options[encoded]["count"] += 1
+    if not options:
+        return None, None
+    choices = [options[k] for k in sorted(options)]
+    evidence = dict(event_ms=latest[0], available_ms=latest[1], alternatives=choices)
+    return choices[0]["quote"] if len(choices) == 1 else None, evidence
+
+
+def _role_input(payload):
+    """Keep disputed symbols in the attempt ledger, outside the role request."""
+    return dict(payload, candidates=[c for c in payload["candidates"]
+                                     if c["confirmation_state"] != ORDER_GAP])
+
+
+def _project(snap, d, limits, quotes, revoked, needs, *, evidence=None):
     out, audit = [], {}
     for candidate in snap["candidates"]:
         s = candidate["symbol"]
         x = json.loads(packet(snap, s, FIELDS, limits=limits, decision_ms=d))
         row = dict(kind="card", symbol=s, at_ms=d, limits=limits)
-        try:
-            # Select by time first. A timestamped empty or zero update is a
-            # break in this trial, never permission to reuse an earlier price.
-            latest = None
-            for tick in quotes:
-                if not isinstance(tick, dict) or tick.get("symbol") != s:
-                    continue
-                event, received = tick.get("event_ms"), tick.get("available_ms")
-                if not (j.stamp(event) and j.stamp(received) and event <= received <= d):
-                    continue
-                if latest is None or (event, received) >= (latest["event_ms"], latest["available_ms"]):
-                    latest = tick
-            q = j.with_confirmation(row, [] if latest is None else [latest])
-        except OverflowError:
-            q = dict(row, confirmation=None)
-        state = confirmed_price(q)["state"]
+        quote, proof = _latest_quote(row, quotes, revoked[s])
+        if evidence is not None:
+            evidence[s] = proof
+        q = dict(row, confirmation=quote)
+        state = (ORDER_GAP if proof and len(proof["alternatives"]) > 1
+                 else confirmed_price(q)["state"])
         # Keep the original evidence out of the bytes delivered to participants.
         audit[s] = {}
         for field in sorted(revoked[s].keys() & set(FIELDS)):
@@ -147,7 +178,8 @@ def _project(snap, d, limits, quotes, revoked, needs):
         if x["confirmation"]:
             x["confirmation"] = dict(x["confirmation"], source="replay-quote")
         x["confirmation_state"] = state
-        x["gap"] = ("Исходная цена отозвана" if "price" in revoked[s] else
+        x["gap"] = ("Не установлен порядок подтверждений цены" if state == ORDER_GAP else
+                    "Исходная цена отозвана" if "price" in revoked[s] else
                     "Нет пригодной цены среза" if x["inputs"]["price"] is None else
                     "Нет обязательного OI" if "oi" in needs and x["inputs"]["oi"] is None else
                     "Нет подтверждения цены на момент решения" if state != "ok" else None)
@@ -168,9 +200,15 @@ def start(folder, export, head, snapshot_id, decision_ms, versions, quotes, styl
     if outcome_source == m1_horizon.SOURCE:
         require(source[1]["mode"] == "fixture", "Synthetic M1 only")
         m1_horizon.preflight(decision_ms)
-    payload, audit = _project(source[1], decision_ms, j.LIMITS[style], tuple(quotes), revoked, needs)
+    evidence = {}
+    # A reader may reuse one dictionary for all ticks. Capture scalar fields
+    # as each record is yielded, before the reader fills its buffer again.
+    received = tuple(dict(q) for q in quotes if isinstance(q, dict))
+    payload, audit = _project(source[1], decision_ms, j.LIMITS[style], received, revoked, needs,
+                              evidence=evidence)
     plan = dict(outcome_source=outcome_source, source=source, audit=audit, head=head, versions=versions, style=style, engine=_engine(),
-                input=payload, input_sha256=digest(as_bytes(payload)))
+                input=payload, quote_evidence=evidence,
+                input_sha256=digest(as_bytes(_role_input(payload))))
     if outcome_source == tick_horizon.SOURCE:
         require(source[1]["mode"] == "fixture", "Synthetic tape only")
         plan["tape"] = tick_horizon.contract(decision_ms, tape_wait_ms, payload["candidates"])
@@ -187,6 +225,8 @@ def _plan(folder, pin):
     require(digest(raw) == pin, "Changed trial")
     plan = json.loads(raw)
     require(plan["engine"] == _engine(), "Version changed")
+    require(plan["input_sha256"] == digest(as_bytes(_role_input(plan["input"]))),
+            "Role input changed")
     return plan
 
 
@@ -295,7 +335,7 @@ def run(folder, pin, role, callback):
         require(not interrupted, "Prior call unfinished, record unavailable")
         persist(intent, as_bytes(dict(pin=pin, role=role, began_ns=began_ns)))
         try:
-            response = callback(as_bytes(x))
+            response = callback(as_bytes(_role_input(x)))
         except TimeoutError:
             failure = "timeout"
         except Exception:
