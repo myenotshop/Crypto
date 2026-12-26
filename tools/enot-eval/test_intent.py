@@ -126,8 +126,10 @@ print(json.dumps(res['local'],sort_keys=True))
         self.assertEqual(account["counts"], dict(now=1, wait=1, unspecified=1,
                                                 excluded=1, unknown=1, **{"pass":1}))
         self.assertEqual(account["status"], "incomplete")
-        run = account["diagnostic"]["entry_first"]
-        self.assertEqual((run["net"],run["fees"]), (-12,2))
+        self.assertIsNone(account["diagnostic"])
+        self.assertFalse(account["partial"]["bounded"])
+        self.assertIsNone(account["partial"]["nets"])
+        self.assertEqual(account["partial"]["sure"], [])
 
     def test_permission_is_not_a_fill(self):
         account, _, _ = self.finish([self.prepare(["now","now","wait"])], [100])
