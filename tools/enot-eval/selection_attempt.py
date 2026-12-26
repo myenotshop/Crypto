@@ -79,6 +79,56 @@ def _witness(m, result):
                 _minute_prefix=[x for x in messages if x["symbol"] in complete]))
 
 
+def _boundary_findings(records):
+    """Compare complete claims with trades retained outside their own window.
+
+    A trade in another prefix can withdraw a claim, never add a measurement.
+    Only a valid local prefix is evidence. Identity never crosses epochs.
+    """
+    outside = {}
+    claims = []
+    for m, result in records:
+        rule = m.rule
+        local = {}
+        for msg in json.loads(result["proof"])["messages"]:
+            uid = msg["symbol"]
+            if msg["kind"] != "trade" or result["measured"][uid]["status"] == "invalid_evidence":
+                continue
+            end = (msg["event_ms"] // m1.MINUTE + 1) * m1.MINUTE
+            trade = (msg["seq"], msg["event_ms"], msg["price"], msg["qty"])
+            if end == rule.end_ms:
+                local.setdefault(uid, set()).add(trade)
+            else:
+                streams = outside.setdefault((rule.source, uid, end), {})
+                streams.setdefault(rule.epoch, {}).setdefault(trade, set()).add(m.snapshot)
+        for uid, measurement in result["measured"].items():
+            if measurement["status"] == "complete":
+                claims.append((m, uid, local.get(uid, set())))
+
+    findings = {}
+    for m, uid, local in claims:
+        rule = m.rule
+        streams = outside.get((rule.source, uid, rule.end_ms), {})
+        # The full local proof already accounts for every trade in the count.
+        # Any absent identity or changed tuple contradicts that proof.
+        bad = set()
+        uncertain = set()
+        for epoch, trades in streams.items():
+            if epoch == rule.epoch:
+                for trade, ids in trades.items():
+                    if trade not in local:
+                        bad.update(ids)
+            elif not local:
+                for ids in trades.values():
+                    uncertain.update(ids)
+        if bad or uncertain:
+            findings[m.snapshot, uid] = dict(
+                source=rule.source, epoch=rule.epoch, uid=uid, end_ms=rule.end_ms,
+                snapshots=[m.snapshot], witnesses=sorted(bad or uncertain),
+                reason="refuted_by_witness" if bad else "zero_unproven_other_epoch")
+    return findings
+
+
 def _review_minute_cuts(observations):
     """Compare valid prefixes inside one stream/uid/minute, even without a count.
 
@@ -126,6 +176,20 @@ def _review_minute_cuts(observations):
             if len(group["clocks"]) > 1:
                 deliveries.append(dict(context, available_ms=sorted(group["clocks"])))
 
+    boundary = _boundary_findings((m, result) for m, result, _ in observations)
+    for m, _, facts in observations:
+        for fact in facts:
+            key = m.snapshot, fact["uid"]
+            if key in boundary and key not in excluded:
+                finding = boundary[key]
+                excluded.add(key)
+                fact["tape_route"] = None
+                if finding["reason"] == "refuted_by_witness":
+                    fact["conflict"] = finding["reason"]
+                    conflicts.append(finding)
+                else:
+                    fact["uncertainty"] = finding["reason"]
+
     # Keep the existing cross-minute consistency checks on trusted facts.
     # Normalize only a diagnostic copy. Execution still uses the original
     # availability clocks and the strict witness in selection_binding.
@@ -143,7 +207,7 @@ def _review_minute_cuts(observations):
                                    if x["symbol"] in proof["selected"]]
         witnesses.append(witness)
     m1.reconcile(witnesses)
-    return conflicts, deliveries
+    return conflicts, deliveries, list(boundary.values())
 
 
 def diagnose(folder, archive, plan, expected, evidence):
@@ -164,15 +228,15 @@ def diagnose(folder, archive, plan, expected, evidence):
             if measure and measure["status"] == "complete":
                 route = "rejected" if uid in result["rejected"] else "candidate"
             facts.append(dict(uid=uid, known=uid in known, measurement=measure,
-                              recorded_route=route, tape_route=route, conflict=None))
+                              recorded_route=route, tape_route=route, conflict=None, uncertainty=None))
         if result is not None:
             observations.append((m, result, facts))
         slots.append(dict(snapshot=m.snapshot, status=status, listing=row, facts=facts))
-    conflicts, deliveries = _review_minute_cuts(observations)
+    conflicts, deliveries, boundary = _review_minute_cuts(observations)
     verified = all(row["status"] == "verified" for row in listings)
     return dict(mode="fixture_selection_only", slots=slots,
                 recorded_attempts=len(observations), conflicts=conflicts,
-                delivery_differences=deliveries,
+                delivery_differences=deliveries, boundary_findings=boundary,
                 planned=sum(len(s["facts"]) for s in slots) if verified else None,
                 measured=sum(f["tape_route"] is not None for s in slots
                              for f in s["facts"]) if verified else None)
