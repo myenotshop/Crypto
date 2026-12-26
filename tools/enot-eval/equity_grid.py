@@ -5,6 +5,7 @@ Deadlines apply to price evidence. First bound unknown marks as independent
 nonnegative integers, positive before the horizon. Tighten the lower bound
 for proven chains of adjacent pairs. Other dependencies may still make it conservative.
 """
+from bisect import bisect_left
 from dataclasses import dataclass
 from functools import cache
 
@@ -66,9 +67,116 @@ def _reader(sessions):
         rows = result["tape_messages"].get(key[1], [])
         return _fresh_gap(rows, h, cut), cut
 
+    @cache
+    def spans(key, wait):
+        plan, result = by_key[key]
+        if "tape" not in plan:
+            return None
+        cfg = plan["tape"]
+        return _price_spans(cfg["streams"][key[1]], cfg["cut_ms"], wait,
+                            result["tape_messages"].get(key[1], []))
+
+    read.spans = spans
     read.fresh = fresh
     read.shared = shared
     return read, {k: r["future"]["through_ms"] for k, (_, r) in by_key.items()}
+
+
+def _price_spans(stream, cut, wait, rows):
+    """Inclusive integer times where tick_horizon.read proves a local price."""
+    reason = tape.read(1, cut, stream, rows)[2]
+    require(reason in (None, "gap", "stale", "no_boundary"), "Invalid intrastep tape")
+    trades, edges = {}, {}
+    for row in rows:
+        got = row["received_ms"]
+        if got > cut:
+            continue
+        if row["kind"] == "trade":
+            seq = row["seq"]
+            if seq not in trades or got < trades[seq]["received_ms"]:
+                trades[seq] = row
+        else:
+            edges.setdefault(row["last_seq"], []).append((got, row["through_ms"]))
+
+    spans = []
+    for seq in sorted(trades):
+        trade = trades[seq]
+        event = trade["event_ms"]
+        proofs = edges.get(seq, [])
+        successor = trades.get(seq+1)
+        if successor:
+            proofs.append((successor["received_ms"], successor["event_ms"]))
+        # Earlier receipts win wherever the intervals overlap. A later
+        # receipt can only extend the right edge, never the left.
+        covered = event
+        for got, edge in sorted(proofs):
+            proof = max(trade["received_ms"], got)
+            start = max(covered+1, proof-wait)
+            end = min(edge, event+tape.AGE)
+            if start <= end:
+                spans.append((start, end, seq, trade["price"], proof))
+                covered = end
+    return spans
+
+
+def _segments(left, right, books):
+    """Split the open grid interval at changes in proven prices or coverage."""
+    changes = {left+1: {}, right: {}}
+    for key, spans in books:
+        i = bisect_left(spans, left+1, key=lambda s: s[1])
+        while i < len(spans):
+            start, end, seq, price, proof = spans[i]
+            if start >= right:
+                break
+            changes.setdefault(max(start, left+1), {})[key] = dict(
+                key=key, seq=seq, price=price, proof_ms=proof)
+            changes.setdefault(min(end+1, right), {})[key] = None
+            i += 1
+    active = {}
+    times = sorted(changes)
+    for h, stop in zip(times, times[1:]):
+        for key, mark in changes[h].items():
+            if mark is None:
+                active.pop(key, None)
+            else:
+                active[key] = mark
+        yield h, stop-h, [active[k] for k,_ in books if k in active]
+
+
+def _intrastep(nodes, windows, grid_lower):
+    """Retrospective evidence only. Never alter grid values or spendable cash."""
+    peak = dict(kind="initial", at_ms=None, floor=linked.INITIAL)
+    lower, witness = grid_lower, None
+    eligible = proven = 0
+
+    def observe(point):
+        nonlocal lower, witness, peak
+        value = point["equity"]
+        if value is not None and peak["floor"]-value > lower:
+            lower = peak["floor"]-value
+            witness = dict(peak=peak, trough=point)
+        if point["floor"] > peak["floor"]:
+            peak = point
+
+    for node in nodes:
+        left = node["at_ms"]
+        observe(dict(kind="grid", at_ms=left, floor=node["floor"], equity=node["equity"]))
+        if left not in windows:
+            continue
+        right, books = windows[left]
+        eligible += right-left-1
+        for h, length, marks in _segments(left, right, books):
+            missing = len(books)-len(marks)
+            known = node["cash"]+sum(m["price"] for m in marks)
+            if not missing:
+                proven += length
+            # One positive integer per unknown pre-horizon unit, as on the grid.
+            observe(dict(kind="inside", at_ms=h, floor=known+missing,
+                         equity=None if missing else known, cash=node["cash"],
+                         marks=marks, missing_units=missing,
+                         proof_ms=max((m["proof_ms"] for m in marks), default=None)))
+    return dict(basis="retrospective_before_exit", lower=lower, witness=witness,
+                eligible_ms=eligible, proven_ms=proven, intervals=len(windows))
 
 
 def _same_trade(rows, left, right, cut1, cut2):
@@ -175,7 +283,7 @@ def _curve(grid, account, read, due):
     if ledger and ledger[-1]["at_ms"] > grid.last_ms:
         return dict(status="posting_after_grid", drawdown=None, nodes=[])
     exits = {r["key"]: r for r in ledger if r["action"] == "exit"}
-    held, nodes = set(), []
+    held, nodes, windows = set(), [], {}
     cash, cursor = linked.INITIAL, 0
     for h in range(grid.first_ms, grid.last_ms+1, grid.step_ms):
         while cursor < len(ledger) and ledger[cursor]["at_ms"] <= h:
@@ -187,6 +295,13 @@ def _curve(grid, account, read, due):
                 held.add(row["key"])
             elif row["action"] == "exit":
                 held.remove(row["key"])
+        right = h + grid.step_ms
+        if (grid.step_ms > 1 and right <= grid.last_ms and 1 <= len(held) <= 2
+                and (cursor == len(ledger) or ledger[cursor]["at_ms"] >= right)
+                and all(right <= due[k] for k in held) and hasattr(read, "spans")):
+            books = [(k, read.spans(k, grid.wait_ms)) for k in sorted(held)]
+            if all(spans is not None for _, spans in books):
+                windows[h] = right, books
         known, minimum, missing = cash, 0, []
         marks = []
         for key in sorted(held):
@@ -221,6 +336,9 @@ def _curve(grid, account, read, due):
             # Two consecutive gaps always leave upper and exact open.
             result.update(independent_lower=bounds["lower"], shared_marks=pairs)
             bounds["lower"] = max(bounds["lower"], max(p["lower"] for p in pairs))
+    if windows:
+        result["drawdown_scope"] = "grid_nodes"
+        result["intrastep"] = _intrastep(nodes, windows, bounds["lower"])
     return result
 
 
