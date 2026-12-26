@@ -10,7 +10,7 @@ import capital
 MAX_GAPS = 6
 
 
-def _compare(sessions, selected, initial, fee, before=None):
+def _compare(sessions, selected, initial, fee, before=None, *, blocked_exits=frozenset()):
     batches, exits = [], []
     for plan, result, _ in sessions:
         snap, inp = plan["source"][1], plan["input"]
@@ -26,6 +26,9 @@ def _compare(sessions, selected, initial, fee, before=None):
         future = result["future"]
         for candidate in candidates:
             symbol = candidate["symbol"]
+            # A known refusal keeps the buy and the original price evidence.
+            if (snap["id"],symbol) in blocked_exits:
+                continue
             value = future["prices"][symbol]
             # Horizon end alone never releases funds, even in a partial prefix.
             available = future["received_ms"][symbol]
