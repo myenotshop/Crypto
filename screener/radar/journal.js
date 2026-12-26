@@ -764,7 +764,24 @@ function paperAlternatives(initial,choices,allowStorage,observeStart){
      localStorage.setItem(reviewKey,next);reviewRaw=next;
    }catch{reviewWarning='Новые сверки второй пары только в этой вкладке. Скачай их до закрытия.'}
  }
- function describeReview(x,last,leaderNet,diff){
+ // Compare both exits only when the stored readings belong to one pass.
+ // Freeze the original entries, even if a later entry review disagrees.
+ function jointExits(leader,x,second,diff){
+   const first=leader.exitAudit?.review;
+   if(!first&&!second)return '';
+   const label='\nОба выхода · первые входы · ';
+   if(!first||!second||first.T!==second.T||first.now!==second.now){
+     return label+'нет общего среза в сохранённых сверках';
+   }
+   const a=Paper.account(leader.side,leader.entry,first.price).net;
+   const b=Paper.account(x.side,x.entry.price,second.price).net;
+   const delta=b-a;
+   if(!Number.isFinite(delta))return label+'расчёт недоступен';
+   const flip=paperSign(diff)*paperSign(delta)<0;
+   return label+'разница '+paperResult(delta,' п.п.')+' · проход к '+kyivExact(first.now)+
+     (flip?' · знак изменился относительно первых выходов':'');
+ }
+ function describeReview(x,last,leader,diff){
    const r=reviews.get(x.T);
    let changed=false;
    const notes=legs.map(k=>{
@@ -777,10 +794,12 @@ function paperAlternatives(initial,choices,allowStorage,observeStart){
    });
    let line='\nСверка второй пары · '+notes.join(' · ');
    if(changed&&Number.isFinite(diff)){
-     const revised=Paper.account(x.side,r.entry?.price??x.entry.price,r.exit?.price??x.exit.price).net-leaderNet;
+     const revised=Paper.account(x.side,r.entry?.price??x.entry.price,r.exit?.price??x.exit.price).net-leader.net;
+     line+=' · только второй после сверок, лидер по первым ценам';
      line+=Number.isFinite(revised)?' · пересчёт разницы '+paperResult(revised,' п.п.')+
-       (paperSign(revised)*paperSign(diff)<0?' · знак разницы изменился':''):' · пересчёт недоступен';
+       (paperSign(revised)*paperSign(diff)<0?' · в этом сценарии знак разницы изменился':''):' · пересчёт недоступен';
    }
+   if(Number.isFinite(diff))line+=jointExits(leader,x,r?.exit,diff);
    return {line,changed};
  }
  scans.clear();
@@ -840,7 +859,7 @@ function paperAlternatives(initial,choices,allowStorage,observeStart){
      const delayed=x.entry.now>=row.entryAt+M||x.exit.now>=row.exitAt+M||
        row.entryAudit?.first?.now>=row.entryAt+M||seen>=row.exitAt+M;
      const disputed=entryQuality(row,end)==='changed'||row.exitAudit?.review&&row.exitAudit.review.price!==row.exit;
-     const check=describeReview(x,last,row.net,diff);
+     const check=describeReview(x,last,row,diff);
      if(check.changed)disagreements++;
      differences.add(diff);if(delayed)late++;
      lines.push(prefix+paperResult(row.net)+' / '+paperResult(net)+' · разница '+paperResult(diff,' п.п.')+
