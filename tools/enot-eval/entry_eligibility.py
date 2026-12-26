@@ -141,42 +141,94 @@ def _allocate(plan, keys, denied, initial, fee):
                  amount=r["before"]-r["after"],free=r["after"]) for r in rows]
 
 
-def reservations(requests, sales, sessions, linked):
-    """One synthetic snapshot. The decision is atomic across candidates.
+def _rounds(plans, keys, requests, cuts, linked):
+    """Allocate before any proceeds. Freeze each batch at its own feed cut."""
+    reserved, rows, excluded = {}, [], set()
+    for plan,cut in zip(plans,cuts,strict=True):
+        at = plan["input"]["decision_ms"]
+        sid = plan["source"][1]["id"]
 
-    A later refusal releases a reservation without revisiting skips. Tied
-    messages can precede or follow the batch in recorded feed order.
+        def refused(key):
+            req = requests[key]
+            if req["status"] != "denied":
+                return False
+            proof = req["proof_ms"]
+            return proof < at or (proof == at and cut is not None and req["proof_index"] <= cut)
+
+        candidates = {k for k in keys if k[0]==sid}
+        denied = {k for k in candidates if refused(k)}
+        excluded.update(denied)
+        # Keep every earlier reservation, including its fee, until refusal.
+        # A positive response converts it to a purchase without freeing cash.
+        free = linked.INITIAL-sum(v for k,v in reserved.items() if not refused(k))
+        batch = _allocate(plan,candidates,denied,free,linked.FEE)
+        for row in batch:
+            row["at_ms"] = at
+            row["free_before"] = row["free"]+row["amount"]
+            if row["action"]=="reserve":
+                reserved[row["key"]] = row["amount"]
+        rows.extend(batch)
+    return rows, set(reserved), excluded
+
+
+def reservations(requests, sales, sessions, linked):
+    """Atomic decisions across snapshots before the first sale credit.
+
+    Every role shares the same cut of the listing feed at each decision.
+    Price-credit ordering remains in the separate retrospective replay.
     """
-    if len(sessions)!=1:
-        return dict(status="multiple_snapshots",variants=None)
-    plan = sessions[0][0]
-    at = plan["input"]["decision_ms"]
+    plans = [p for p,_,_ in sessions]
+    times = [p["input"]["decision_ms"] for p in plans]
+    if not times or times!=sorted(set(times)):
+        return dict(status="unordered_snapshots",variants=None)
     by_key = {(r["snapshot"],r["uid"]):r for r in requests}
-    require(len(by_key)==len(requests) and all(r["at_ms"]==at for r in requests),
+    clocks = {p["source"][1]["id"]:t for p,t in zip(plans,times,strict=True)}
+    require(len(by_key)==len(requests) and
+            all(clocks.get(r["snapshot"])==r["at_ms"] for r in requests),
             "Invalid entry round")
     refused = {k for k,r in by_key.items() if r["status"]=="denied"}
     held = {(r["snapshot"],r["uid"]) for r in sales if r["status"]=="denied"}
     unknown = {k for k,r in by_key.items() if r["status"]=="unproven"}
     uncertain_sales = {(r["snapshot"],r["uid"]) for r in sales if r["status"]=="unproven"}
-    known = {k for k in refused if by_key[k]["proof_ms"]<at}
-    ties = sorted({by_key[k]["proof_index"] for k in refused if by_key[k]["proof_ms"]==at})
     intents = {}
-    for role in plan["versions"]:
+    for role in plans[0]["versions"]:
         _,keys,gaps,_,_ = linked._intents(role,sessions)
         if gaps:
             return dict(status="incomplete_intent",variants=None)
         require(keys<=by_key.keys(),"Missing entry request")
         intents[role] = keys
+
+    # Do not silently ignore a sale which could fund a later batch. Even
+    # equality needs a distinct ordering policy for the two input streams.
+    for plan,result,_ in sessions:
+        sid = plan["source"][1]["id"]
+        future = result["future"]
+        if future["through_ms"] > times[-1]:
+            continue
+        for symbol,got in result.get("credit_ms",future["received_ms"]).items():
+            key = (sid,symbol)
+            if key not in by_key or key in refused or key in held:
+                continue
+            if (got is None or got<=times[-1] or key in unknown or key in uncertain_sales
+                    or future["prices"][symbol] is None):
+                return dict(status="possible_sale_before_or_at_decision",variants=None)
+
+    options, bound = [], 1
+    for at in times:
+        tied = sorted({by_key[k]["proof_index"] for k in refused
+                       if by_key[k]["proof_ms"]==at and by_key[k]["at_ms"]<=at})
+        options.append([None]+tied)
+        bound *= len(tied)+1
+        if bound>capital.MAX_PATHS:
+            return dict(status="reservation_path_limit",variants=None)
     variants = []
-    for index in [None]+ties:
-        if index is not None:
-            known.update(k for k in refused if by_key[k]["proof_index"]==index)
-        accounts = {}
+    for cuts in product(*options):
+        accounts, excluded = {}, set()
         for role,keys in intents.items():
-            rows = _allocate(plan,keys,known,linked.INITIAL,linked.FEE)
-            reserved = {r["key"] for r in rows if r["action"]=="reserve"}
+            rows,reserved,denied = _rounds(plans,keys,by_key,cuts,linked)
+            excluded.update(denied)
             released = [dict(key=k,at_ms=by_key[k]["proof_ms"],fee=0)
-                        for k in sorted(reserved & refused)]
+                        for k in sorted(reserved & refused,key=lambda k:(by_key[k]["proof_ms"],k))]
             accepted = reserved-refused
             result = None
             if not accepted:
@@ -190,5 +242,13 @@ def reservations(requests, sales, sessions, linked):
                 if not set(run["open_keys"])-held:
                     result = run
             accounts[role] = dict(decisions=rows,released=released,settled=result)
-        variants.append(dict(after_tied_index=index,known_denials=sorted(known),accounts=accounts))
-    return dict(status="atomic_batch",at_ms=at,variants=variants)
+        variant = dict(known_denials=sorted(excluded),accounts=accounts)
+        if len(times)==1:
+            variant["after_tied_index"] = cuts[0]
+        else:
+            variant["cuts"] = [dict(at_ms=t,after_tied_index=i)
+                               for t,i in zip(times,cuts,strict=True)]
+        variants.append(variant)
+    if len(times)==1:
+        return dict(status="atomic_batch",at_ms=times[0],variants=variants)
+    return dict(status="pre_credit_batches",decision_ms=times,variants=variants)
