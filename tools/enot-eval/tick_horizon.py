@@ -1,0 +1,108 @@
+"""One synthetic trade stream per symbol. No venue or execution assumptions.
+
+Within each stream, trades are immutable, consecutively numbered from 0
+and nondecreasing in event time. A mark names the EXACT last sequence
+strictly before through_ms. Receipt times belong to a synchronized reader.
+These guarantees are inputs to the simulation, not inferred from silence.
+"""
+from bisect import bisect_left
+from costs import require
+
+SOURCE = "synthetic_tape_before"
+AGE = 2000
+HORIZON = 60000
+COMMON = {"kind", "stream", "received_ms"}
+TRADE = COMMON | {"seq", "event_ms", "price"}
+MARK = COMMON | {"last_seq", "through_ms"}
+
+
+def _int(x, low=1):
+    return type(x) is int and low <= x < 2**63
+
+
+def contract(d, wait_ms, candidates):
+    require(_int(d) and _int(wait_ms, 0) and _int(d + HORIZON + wait_ms),
+            "Need an explicit nonnegative tape wait")
+    return dict(cut_ms=d + HORIZON + wait_ms, age_ms=AGE,
+                streams={c["symbol"]: "synthetic/trade/v1/" + c["symbol"] for c in candidates})
+
+
+def _no(reason):
+    return None, None, reason
+
+
+def read(h, cut, stream, messages):
+    """The first proof time is the later receipt of the price and its boundary."""
+    if type(messages) is not list:
+        return _no("bad_fields")
+    trades, marks = {}, {}
+    for row in messages:
+        if type(row) is not dict or not _int(row.get("received_ms")):
+            return _no("bad_fields")
+        got = row["received_ms"]
+        if got > cut:
+            continue
+        if row.get("stream") != stream:
+            return _no("bad_stream")
+        if row.get("kind") == "trade" and row.keys() == TRADE:
+            seq, event, price = row["seq"], row["event_ms"], row["price"]
+            if not _int(price):
+                return _no("bad_fields")
+            table, key, value = trades, seq, (event, price)
+        elif row.get("kind") == "mark" and row.keys() == MARK:
+            seq, event = row["last_seq"], row["through_ms"]
+            table, key, value = marks, event, seq
+        else:
+            return _no("bad_fields")
+        if not _int(seq, 0) or not _int(event):
+            return _no("bad_fields")
+        if got < event:
+            return _no("clock")
+        if key in table:
+            previous, first = table[key]
+            if value != previous:
+                return _no("conflict")
+            got = min(got, first)
+        table[key] = value, got
+
+    numbers = sorted(trades)
+    events = [trades[n][0][0] for n in numbers]
+    if any(a > b for a, b in zip(events, events[1:])):
+        return _no("disorder")
+    # Exact marks must partition observed trades identically by time and number.
+    previous = -1
+    for edge in sorted(marks):
+        last, _ = marks[edge]
+        if last < previous or bisect_left(events, edge) != bisect_left(numbers, last + 1):
+            return _no("conflict")
+        previous = last
+
+    i = bisect_left(events, h)
+    if i == len(events) and not any(edge >= h for edge in marks):
+        return _no("no_boundary")
+    if not i:
+        return _no("gap")
+    n = numbers[i - 1]
+    (event, price), got = trades[n]
+    proof = [arrival for edge, (last, arrival) in marks.items() if edge >= h and last == n]
+    if n + 1 in trades:
+        proof.append(trades[n + 1][1])
+    if not proof:
+        return _no("gap")
+    if h - event > AGE:
+        return _no("stale")
+    return price, max(got, min(proof)), None
+
+
+def resolve(plan, evidence):
+    cfg = plan["tape"]
+    snapshot = plan["source"][1]["id"]
+    h = plan["input"]["decision_ms"] + HORIZON
+    require(type(evidence) is dict and set(evidence) == {"snapshot", "messages"}
+            and evidence["snapshot"] == snapshot and type(evidence["messages"]) is dict
+            and evidence["messages"].keys() <= cfg["streams"].keys(), "Expected tape batch")
+    prices, times, reasons = {}, {}, {}
+    for symbol, stream in cfg["streams"].items():
+        rows = evidence["messages"].get(symbol, [])
+        prices[symbol], times[symbol], reasons[symbol] = read(h, cfg["cut_ms"], stream, rows)
+    return dict(snapshot=snapshot, through_ms=h, prices=prices, received_ms=times), reasons
