@@ -221,6 +221,7 @@ def view(root,digest,disclosure=None):
     require(source==digest,"Wrong decision")
     report = lr.compare(*args,[receipt])
     sessions = linked._verified([args[3][SID].ref],args[4][1][1][1],[receipt])
+    sessions = linked._scheduled(sessions,report["planned_exits"])
     report["single_case"] = case_pairs.summarize(report,sessions,PLAN.grid)
     report["exit_facts"] = case_pairs.conditional_facts(report,sessions)
     return before,report
