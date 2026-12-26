@@ -473,7 +473,7 @@ def _svg(before,report,digest,disclosure):
     inputs = {c["symbol"]:c["inputs"] for c in before["snapshot"]["candidates"]}
     navy,muted,teal = "#152f49","#466077","#007566"
     extra = max(chart.height(v) for v in before["minutes"].values())-92
-    total = 773+extra+(60 if report else 0)
+    total = 773+extra+(84 if report else 0)
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="{total}" viewBox="0 0 1080 {total}">',
            f'<rect width="1080" height="{total}" fill="#eff4f8"/>']
 
@@ -547,7 +547,7 @@ def _svg(before,report,digest,disclosure):
     if report:
         label(28,708,_entry_note(report),15,navy,True)
         label(28,686,"Просадка на сетке 10 с. Для открытой позиции указана цена входа. Один случай не доказывает прибыльность.",15,muted)
-    out.append('<g transform="translate(0 60)">' if report else "<g>")
+    out.append('<g transform="translate(0 84)">' if report else "<g>")
     label(28,654,"Статическая копия. Открытие файла не проверяет журнал. Сверьте квитанции через read --check.",15,navy,True)
     label(28,681,"Срез   "+digest,14,muted)
     label(28,705,"Исход   "+disclosure if disclosure else "Исход не раскрыт",14,muted)
