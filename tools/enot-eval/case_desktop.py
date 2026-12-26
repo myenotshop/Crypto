@@ -7,6 +7,8 @@ to old readers that ignore disclosures. Whole-profile rollback is out of scope.
 from datetime import datetime
 from pathlib import Path
 import json
+import os
+from tempfile import TemporaryDirectory
 import re
 import shutil
 import uuid
@@ -47,6 +49,24 @@ def confirmation(raw, guarded):
 
 class PlanChanged(ValueError):
     """The displayed plan no longer identifies the selected episode."""
+
+
+class IncompleteSave(ValueError):
+    """Missing or unexpected stage. This does not identify the cause."""
+
+
+def _publish_plan(anchors, receipt):
+    """Publish once, with no cleanup pending inside the strict episode index.
+
+    Use the same filesystem and the existing durable file writer. A process
+    exit after the final link leaves only an unrelated index-level directory.
+    Never reclaim or trust an old temporary directory during recovery.
+    """
+    with TemporaryDirectory(dir=anchors.parent, prefix=".plan-") as tmp:
+        staged = Path(tmp) / "receipt"
+        persist(staged, receipt)
+        require(staged.read_bytes() == receipt, "Incomplete plan receipt")
+        os.link(staged, anchors / "plan")
 
 
 class RegistrationMismatch(ValueError):
@@ -111,7 +131,10 @@ class Episodes:
         generated.parent.rmdir()
         case.export(journal, pin, result, check=stage / "screen")
         receipt = as_bytes([pin, result, inventory(stage), anchors.name])
-        persist(anchors / stage.name, receipt)
+        if stage.name == "plan":
+            _publish_plan(anchors, receipt)
+        else:
+            persist(anchors / stage.name, receipt)
 
     def _claim(self, name):
         """A separate, exclusive directory records the attempt before reveal."""
@@ -127,12 +150,16 @@ class Episodes:
     def read(self, name):
         folder, anchors = self.paths(name)
         for p in (self.home, self.sessions, self.receipts, folder, anchors):
+            try:
+                p.lstat()
+            except FileNotFoundError as exc:
+                raise IncompleteSave("Incomplete save") from exc
             _directory(p)
         stages = {p.name for p in folder.iterdir()}
         receipts = {p.name for p in anchors.iterdir()}
         guarded = LEGACY_GUARD in receipts
-        require(stages == receipts - {LEGACY_GUARD} and
-                stages in ({"plan"}, {"plan","outcome"}), "Incomplete save")
+        if stages != receipts - {LEGACY_GUARD} or stages not in ({"plan"}, {"plan","outcome"}):
+            raise IncompleteSave("Incomplete save")
         claim = self._claim(name)
         require((claim is None and not guarded) or "outcome" in stages, "Lost disclosure")
         if guarded:
@@ -408,6 +435,10 @@ class Window:
             if not result:
                 self.shown_pin = pin
                 self.show_button.configure(state="normal")
+        except IncompleteSave:
+            self.clear()
+            self.label(self.body,"Неполная запись. Результат скрыт.",15,"#a63521",True).pack(pady=24)
+            self.label(self.body,"Выберите другой пример в списке или создайте новый.").pack()
         except RegistrationMismatch:
             self.clear()
             self.label(self.body,"Версия плана не совпадает. Результат скрыт.",15,"#a63521",True).pack(pady=24)
@@ -418,7 +449,13 @@ class Window:
             self.label(self.body,"План изменился. Результат скрыт.",15,"#a63521",True).pack(pady=24)
             self.label(self.body,"Нажмите «Открыть прежний» и проверьте план.").pack()
         except Exception:
-            self.error()
+            if action != "new":
+                self.error()
+                return
+            self.clear()
+            self.label(self.body,"Создание не подтверждено. Результат скрыт.",15,"#a63521",True).pack(pady=24)
+            self.label(self.body,"Проверьте список через «Открыть прежний». "
+                       "Повторное нажатие «Новый пример» создаст отдельную запись.").pack()
 
     def draw(self, pin, result, before, report):
         cards, notes, results = content(before, report)
