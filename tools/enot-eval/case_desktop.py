@@ -115,6 +115,15 @@ class Episodes:
         self.names()  # Don't start a write when the index cannot be read.
         name = datetime.now().strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:10]
         folder, anchors = self.paths(name)
+        # A partial episode owns the name, including a disclosure on its
+        # own. Probe exact paths before writing, using native case rules.
+        # lstat sees dangling links too. Only absence permits creation.
+        for entry in (anchors, folder, self.disclosures / name):
+            try:
+                entry.lstat()
+            except FileNotFoundError:
+                continue
+            raise FileExistsError("Reserved episode name")
         anchors.mkdir(parents=True)
         folder.mkdir(parents=True)
         stage = folder / "plan"
