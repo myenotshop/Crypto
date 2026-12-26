@@ -60,10 +60,33 @@ def verdict(initial, events, marks, uid, attempt, *, closing=False):
     return "allowed", "open"
 
 
+def _proof(prefix, q, uid):
+    """First covering mark with its full sequence, in validated receipt order.
+
+    Final exclusions need no covering mark. Broken guarantees have already
+    been rejected by the reader. Replays of a sequence cannot fill a gap.
+    """
+    seen = set()
+    through, need = 0, None
+    for index, row in enumerate(prefix):
+        if row["kind"] == "mark":
+            if row["through_ms"] >= q:
+                need = row["last"] if need is None else min(need, row["last"])
+        else:
+            if row["kind"]=="delist" and row["uid"]==uid and row["effective_ms"]<=q:
+                return row["got_ms"], index
+            seen.add(row["seq"])
+            while through + 1 in seen:
+                through += 1
+        if need is not None and through >= need:
+            return row["got_ms"], index
+    raise ValueError("Verdict without evidence")
+
+
 def decisions(plan, messages, observed, read):
     records = []
     for m,row in zip(plan.moments,observed,strict=True):
-        events,marks,_ = read(plan,messages,m.deadline_ms)
+        events,marks,prefix = read(plan,messages,m.deadline_ms)
         p = m.decision_ms
         for uid in row["candidates"]:
             actors = sorted(a["actor"] for a in row.get("answers",[])
@@ -71,10 +94,11 @@ def decisions(plan, messages, observed, read):
             if not actors:
                 continue
             state,why = verdict(plan.initial,events,marks,uid,p)
+            proof,seq = (None,None) if state=="unproven" else _proof(prefix,p,uid)
             later = sorted([at,kind] for at,_,kind,u in events.values()
                            if u == uid and kind in ("stop","delist") and at > p)
             records.append(dict(snapshot=m.snapshot,uid=uid,at_ms=p,deadline_ms=m.deadline_ms,
-                                roles=actors,status=state,reason=why,changes_after=later))
+                                proof_ms=proof,proof_index=seq,roles=actors,status=state,reason=why,changes_after=later))
     return records
 
 
@@ -99,3 +123,72 @@ def scenarios(records):
     for mask in product((False,True),repeat=len(uncertain)):
         extra = {k for k,blocked in zip(uncertain,mask,strict=True) if blocked}
         yield frozenset(refused | extra)
+
+
+def _allocate(plan, keys, denied, initial, fee):
+    """Freeze all reservations for one batch. No outcomes or later rejections."""
+    snap, inp = plan["source"][1], plan["input"]
+    selected = [c for c in snap["candidates"]
+                if (snap["id"],c["symbol"]) in keys-denied]
+    if not selected:
+        return []
+    limits = inp["limits"]
+    batch = capital.Batch(dict(snap,candidates=selected),inp["decision_ms"],
+                          limits["price"],limits["oi"],fee)
+    rows = capital.replay(initial,[batch],[],release_first=False)["ledger"]
+    require(all(r["action"] in ("enter","skip") for r in rows),"Invalid reservation")
+    return [dict(key=r["key"],action="reserve" if r["action"]=="enter" else "skip",
+                 amount=r["before"]-r["after"],free=r["after"]) for r in rows]
+
+
+def reservations(requests, sales, sessions, linked):
+    """One synthetic snapshot. The decision is atomic across candidates.
+
+    A later refusal releases a reservation without revisiting skips. Tied
+    messages can precede or follow the batch in recorded feed order.
+    """
+    if len(sessions)!=1:
+        return dict(status="multiple_snapshots",variants=None)
+    plan = sessions[0][0]
+    at = plan["input"]["decision_ms"]
+    by_key = {(r["snapshot"],r["uid"]):r for r in requests}
+    require(len(by_key)==len(requests) and all(r["at_ms"]==at for r in requests),
+            "Invalid entry round")
+    refused = {k for k,r in by_key.items() if r["status"]=="denied"}
+    held = {(r["snapshot"],r["uid"]) for r in sales if r["status"]=="denied"}
+    unknown = {k for k,r in by_key.items() if r["status"]=="unproven"}
+    uncertain_sales = {(r["snapshot"],r["uid"]) for r in sales if r["status"]=="unproven"}
+    known = {k for k in refused if by_key[k]["proof_ms"]<at}
+    ties = sorted({by_key[k]["proof_index"] for k in refused if by_key[k]["proof_ms"]==at})
+    intents = {}
+    for role in plan["versions"]:
+        _,keys,gaps,_,_ = linked._intents(role,sessions)
+        if gaps:
+            return dict(status="incomplete_intent",variants=None)
+        require(keys<=by_key.keys(),"Missing entry request")
+        intents[role] = keys
+    variants = []
+    for index in [None]+ties:
+        if index is not None:
+            known.update(k for k in refused if by_key[k]["proof_index"]==index)
+        accounts = {}
+        for role,keys in intents.items():
+            rows = _allocate(plan,keys,known,linked.INITIAL,linked.FEE)
+            reserved = {r["key"] for r in rows if r["action"]=="reserve"}
+            released = [dict(key=k,at_ms=by_key[k]["proof_ms"],fee=0)
+                        for k in sorted(reserved & refused)]
+            accepted = reserved-refused
+            result = None
+            if not accepted:
+                result = dict(cash=linked.INITIAL,fees=0,net=0,ledger=[],open_keys=[])
+            elif not accepted & (unknown | uncertain_sales):
+                replay = partial_results._compare(sessions,accepted,linked.INITIAL,linked.FEE,
+                                                  blocked_exits=held)
+                run, = replay["runs"]
+                require({r["key"] for r in run["ledger"] if r["action"]=="enter"}==accepted,
+                        "Wrong reserved entries")
+                if not set(run["open_keys"])-held:
+                    result = run
+            accounts[role] = dict(decisions=rows,released=released,settled=result)
+        variants.append(dict(after_tied_index=index,known_denials=sorted(known),accounts=accounts))
+    return dict(status="atomic_batch",at_ms=at,variants=variants)
