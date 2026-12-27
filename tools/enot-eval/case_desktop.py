@@ -1277,10 +1277,40 @@ def _protection(report, *, branch_states=True):
     return lines
 
 
+_NO_FILL = {"pass": "без входа", "denied": "вход запрещён", "capital": "мало средств"}
+
+
+def _leader_reserve(report):
+    """Show only a verified release, never a reconstructed purchase."""
+    leader = report["single_case"]["values"]["A"]
+    variants = report["entry_round"]["variants"]
+    if leader["state"] != "denied" or len(variants) != 1:
+        return []
+    account = variants[0]["accounts"]["A"]
+    if not account["released"]:
+        return []
+    hold, = account["decisions"]
+    release, = account["released"]
+    settled = account["settled"]
+    key, = leader["denied"]
+    attempt, = (r for r in report["attempts"] if "A" in r["roles"]
+                and (r["snapshot"], r["uid"]) == key)
+    lag = release["at_ms"] - case.D
+    require(hold["action"] == "reserve" and hold["key"] == key == release["key"]
+            and hold["at_ms"] == case.D and lag > 0 and attempt["status"] == "denied"
+            and release["at_ms"] == attempt["proof_ms"] and release["fee"] == 0
+            and not leader["ledger"] and not settled["ledger"] and settled["fees"] == 0
+            and hold["free_before"] == hold["amount"] + hold["free"]
+            == settled["cash"] == case.linked.INITIAL, "Disputed leader release")
+    return [f"Лидер оборота · резерв на {key[1]} · отложено {hold['amount']}, свободно {hold['free']}",
+            f"Через {lag} мс запрет подтверждён · резерв снят · свободно {settled['cash']} · покупок нет"]
+
+
 def _net_title(account, title):
     if account["net"] != 0:
         return title
-    return {"closed": "0 · сделка", "pass": "0 · без входа"}[account["state"]]
+    state = account["state"]
+    return "0 · сделка" if state == "closed" else "0 · " + _NO_FILL[state]
 
 
 def _net_line(account):
@@ -1438,6 +1468,7 @@ def _outcome_context(report):
     lines = _unfinished_pair(report)
     if "unused_quotes" not in report:  # Saved screens through version 35
         return lines
+    lines.extend(report.get("leader_reserve", ()))
     lines.extend(report.get("permission_notes", ()))
     if report.get("unused_permission"):
         lines.extend(report["exit_reason"]["lines"])
@@ -1702,11 +1733,11 @@ def _desktop_export(journal, pin, result, *, check=None):
         if metadata.get("version") == 1:
             return case.export(journal, pin, result, check=check)
         version = metadata.get("version")
-        require(version in range(2, 38), "Unknown desktop screen")
+        require(version in range(2, 39), "Unknown desktop screen")
 
     before, report = case.view(journal, pin, result)
     if version is None:
-        version = 37
+        version = 38
     if version >= 37 and result is not None:
         report = _desktop_settlements(journal, result, report)
     summary = report and report["single_case"]
@@ -1724,6 +1755,8 @@ def _desktop_export(journal, pin, result, *, check=None):
         if version >= 32:
             report["mixed_exit"] = _mixed_exit_lines(journal, result, report)
     if version >= 14 and result is not None and summary:
+        if version >= 38:
+            report["leader_reserve"] = _leader_reserve(report)
         if version >= 37:
             report["permission_notes"] = _unused_permissions(report)
         if version >= 36:
@@ -2075,6 +2108,7 @@ class Episodes:
         if result is not None:
             report = _desktop_settlements(stage / "journal", result, report)
         if result is not None and report["single_case"] is not None:
+            report["leader_reserve"] = _leader_reserve(report)
             report["permission_notes"] = _unused_permissions(report)
             report["entry_proofs"] = _entry_proofs(report)
             report["unused_quotes"] = _unused_quotes(stage / "journal", result, report)
@@ -3128,7 +3162,7 @@ def _copy_value(account):
     total = "итог неизвестен" if net is None else f"чистыми {net:+d}" if net else "чистыми 0"
     valuation = account["valuation"]
     grid = valuation["drawdown"]
-    state = {"pass": "без покупки", "closed": "закрыта", "withheld": "выход запрещён",
+    state = {**_NO_FILL, "pass": "без покупки", "closed": "закрыта", "withheld": "выход запрещён",
              "missing_exit": "нет цены выхода"}[account["state"]]
     text = f"{total} · {case._drawdown(grid)} · {state}"
     inside = valuation.get("intrastep")
@@ -3408,22 +3442,34 @@ def _episode_status(store, name):
                     return "open", "Открыто · " + ", ".join(held) + " | " + reason
                 return "unknown", reason
             return "unknown", "Неизвестно · исход не подтверждён"
-        opened, missing = [], []
+        reserve = case._reserve_lines(report)
+        opened, missing, skipped = [], [], []
         for role in case.ROLES:
             account = summary["values"][role]
             state = account["state"]
             if state in ("withheld", "missing_exit"):
                 target = opened if state == "withheld" else missing
-                target.append(f'{case.NAMES[role]} / {account["key"][1]}')
+                who = _RETRO if reserve and role == "local" else case.NAMES[role]
+                target.append(f'{who} / {account["key"][1]}')
             else:
-                require(state in ("closed", "pass"), "Unexpected position state")
+                require(state == "closed" or state in _NO_FILL, "Unexpected position state")
+                if state in ("denied", "capital"):
+                    skipped.append(f"{case.NAMES[role]} · {_NO_FILL[state]}")
         messages = []
         if opened:
             messages.append("Открыто · " + ", ".join(opened))
         if missing:
             messages.append("Неизвестно · " + ", ".join(missing))
         if messages:
-            return ("open" if opened else "unknown"), " | ".join(messages)
+            if reserve:
+                messages.append("Енот с резервом без покупки")
+            return ("open" if opened else "unknown"), " | ".join(messages + skipped)
+        if skipped:
+            closed = any(v["state"] == "closed" for v in summary["values"].values())
+            label = "Закрыто" if closed else "Без входа"
+            if reserve:
+                label += " в пересчёте · Енот с резервом без покупки"
+            return ("closed" if closed else "none"), " | ".join([label, *skipped])
         if all(summary["values"][r]["state"] == "pass" for r in case.ROLES):
             return "none", "Без входа"
         if report.get("unused_permission"):
