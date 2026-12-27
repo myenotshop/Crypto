@@ -328,6 +328,27 @@ def _turnover_html(text, before, deadlines=None):
 
 
 _PROTECTION_NOTE = "Уровень отмены — часть плана. Защитное действие не моделируется."
+_EXIT_LIMIT = "При запрете выхода позиция останется открытой. В плане только одна попытка."
+_NO_RETRY = "Повторный выход не задан. Следующая проверка не назначена."
+
+
+def _open_balances(report):
+    """Confirmed residuals in the single-unit demo, never inferred from missing quotes."""
+    summary = report and report.get("single_case")
+    balances = {}
+    if summary:
+        for role in case.ROLES:
+            account = summary["values"][role]
+            if account["state"] != "withheld":
+                continue
+            rows = account["ledger"]
+            entry, = [row for row in rows if row["action"] == "enter"]
+            require(entry["key"] == account["key"] and account["net"] is None
+                    and not any(row["action"] == "exit" for row in rows)
+                    and rows[-1]["after"] == entry["after"], "Inconsistent open balance")
+            balances[role] = (f'Открыта 1 ед. {entry["key"][1]}. Свободно {entry["after"]}. '
+                              f'Комиссия за вход {entry["fee"]}. Итог неизвестен.')
+    return balances
 
 
 def _protection(report):
@@ -364,9 +385,14 @@ def _protection(report):
     return lines
 
 
-def _protection_panel(text, ext, report):
+def _protection_panel(text, ext, report, *, followup=False):
     lines = [_PROTECTION_NOTE]
     lines.extend(f"{case.NAMES[role]} · {value}" for role, value in _protection(report).items())
+    if followup:
+        if report is None:
+            lines.append(_EXIT_LIMIT)
+        for role, balance in _open_balances(report).items():
+            lines.extend((f"{case.NAMES[role]} · {balance}", _NO_RETRY))
     if ext == "html":
         require(text.count("</header>") == 1, "Unexpected HTML header")
         panel = '<section class="alert">' + "".join(f"<p>{escape(s)}</p>" for s in lines)
@@ -416,14 +442,14 @@ def _desktop_export(journal, pin, result, *, check=None):
         if metadata.get("version") == 1:
             return case.export(journal, pin, result, check=check)
         version = metadata.get("version")
-        require(version in (2, 3, 4, 5, 6, 7, 8), "Unknown desktop screen")
+        require(version in (2, 3, 4, 5, 6, 7, 8, 9), "Unknown desktop screen")
 
     before, report = case.view(journal, pin, result)
     summary = report and report["single_case"]
     missing = [account for account in summary["values"].values()
                if account["state"] == "missing_exit"] if summary else []
     if version is None:
-        version = 8
+        version = 9
     deadlines = _idea_deadlines(journal, before) if version >= 7 else None
     require(version != 3 or bool(missing), "Unexpected missing-price screen")
 
@@ -441,7 +467,8 @@ def _desktop_export(journal, pin, result, *, check=None):
                 if version >= 6:
                     text = _turnover_html(text, before, deadlines)
             if version >= 8:
-                text = _protection_panel(text, ext, report if outcome else None)
+                text = _protection_panel(text, ext, report if outcome else None,
+                                         followup=version >= 9)
             return text.replace("Сверьте квитанции через read --check.",
                                 "Для проверки нажмите «Открыть прежний».")
         return text.replace("Сверьте квитанции через read --check.",
@@ -963,12 +990,14 @@ def content(before, report):
         "Плановый выход через 60 секунд. Зачисление требует подтверждения цены и допуска. Исполнение по уровням отмены и цели не моделируется. Нет данных о стакане и проскальзывании.",
         case._timing(before),
         _PROTECTION_NOTE,
+        _EXIT_LIMIT,
         "Уровень входа и затраты рассчитаны по цене среза. Котировка нужна для сверки. "
         "В примере цены графика в последней точке, среза и котировки заданы одним числом для каждого кандидата. "
         "OI задан вручную. Независимого подтверждения рынка нет."]
     results = case._accounts(report)[0] if report is not None and report["single_case"] else []
     if results:
         protection = _protection(report)
+        balances = _open_balances(report)
         for role, card in zip(case.ROLES, results, strict=True):
             account = report["single_case"]["values"][role]
             valuation = account["valuation"]
@@ -982,6 +1011,8 @@ def content(before, report):
             details[index:index+1] = _drawdown_lines(valuation)
             details.extend(report.get("position_notes", {}).get(role, []))
             details.append(protection[role])
+            if role in balances:
+                details.extend((balances[role], _NO_RETRY))
     return cards, notes, results
 
 
@@ -1240,6 +1271,8 @@ class Window:
             return panels
         state = "Исход уже открыт" if result else "Исход скрыт"
         line(f"{name}    ·    {state}", 11, NAVY, True)
+        for role, balance in _open_balances(report).items():
+            line(f"{case.NAMES[role]} · {balance} {_NO_RETRY}", 11, "#a63521", True)
         line("01    План до исхода" + ("     /     " + pin[:12] if result else ""),14,NAVY,True)
         line("«Новый пример» повторяет один учебный сюжет. Повторы не измеряют навык.", 10)
         line(_EXPIRY_NOTE, 10)
