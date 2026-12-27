@@ -1,0 +1,84 @@
+"""SIM/M1 only. Keep the receipt with the trusted first decision, apart from the vote file."""
+from collections import Counter
+from pathlib import Path
+import json
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import check_anchors as a
+from check_vote_replay import decode
+
+SCHEMA = 'ai03.bound/1'
+POLICY = '1ad39bca'
+DECISION = '1.1'
+
+
+def _unique(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError('duplicate field')
+        result[key] = value
+    return result
+
+
+def _context(run, first, label):
+    ep, p, out = first['ep'], first['packet'], first['answer']
+    if not all(type(s) is str and s.strip() for s in (run, ep)) or label not in ('A','B','AB'):
+        raise ValueError('identity')
+    t = p['t']
+    if (type(t) is not int or t <= 0 or type(out['t']) is not int or out['t'] != t
+            or out['version'] != DECISION or a.enot.VERSION != DECISION):
+        raise ValueError('clock or decision version')
+    return dict(schema=SCHEMA, policy=POLICY, decision=DECISION, run=run, ep=ep,
+                at=t, mode='bound/'+label, first=a.digest(first))
+
+
+def record(run, first, label, calls: Counter):
+    """Write-time only. Bind at source, before any extraction from a log."""
+    context = _context(run, first, label)
+    action, groups = a.consult(first['packet'], first['answer'], context['mode'], calls)
+    ballots = None if groups is None else [
+        dict(source=name, records=items) for name, items in zip(label, groups, strict=True)]
+    body = dict(context=context, ballots=ballots, action=action)
+    return a.c.encode(body), a.digest(body)
+
+
+def restore(run, first, label, at, receipt, data):
+    """Read one stored vote set for exactly the requested historical cut.
+
+    run, first, label, at and receipt must come from the caller's separate index.
+    A refusal to read is distinct from a successfully replayed abstention.
+    """
+    try:
+        context = _context(run, first, label)
+        if type(at) is not int or at != context['at']:
+            return 'abstain', 'wrong_cut'
+        if type(data) is not str or len(data) > 65536:
+            return 'abstain', 'invalid_record'
+        body = json.loads(data, object_pairs_hook=_unique)
+        if type(body) is not dict or set(body) != {'context','action','ballots'}:
+            return 'abstain', 'schema'
+        if a.c.encode(body['context']) != a.c.encode(context):
+            return 'abstain', 'context'
+        if type(receipt) is not str or receipt != a.digest(body):
+            return 'abstain', 'receipt'
+        view, out = a.snapshot(first['packet']), first['answer']
+        groups = body['ballots']
+        raw = None
+        if groups is not None:
+            if type(groups) is not list or len(groups) != len(label):
+                return 'abstain', 'count'
+            raw = []
+            for source, group in zip(label, groups, strict=True):
+                if (type(group) is not dict or set(group) != {'source','records'}
+                        or group['source'] != source):
+                    return 'abstain', 'source'
+                raw.append(group['records'])
+        votes = decode(view, out, label, raw)
+        action = 'abstain' if view is None else a.combine(view, out, votes)
+        if action != body['action']:
+            return 'abstain', 'action'
+        return action, 'ok'
+    except (ValueError, TypeError, KeyError, IndexError, OverflowError, RecursionError):
+        return 'abstain', 'invalid_record'
