@@ -63,11 +63,24 @@ class IncompleteSave(ValueError):
     """Missing or unexpected stage. This does not identify the cause."""
 
 
+def _tied_pair(selection):
+    scores = selection["measured"]
+    return (selection["candidates"] == [case.A, case.B]
+            and scores[case.A]["value"] == scores[case.B]["value"])
+
+
+def _refuse_selection(selection):
+    # The comparison requires a unique leader. Do not let input order break ties.
+    return not selection["unresolved"] and (
+        selection["candidates"] != [case.A, case.B] or _tied_pair(selection))
+
+
 class SelectionRefused(ValueError):
-    """A complete M1 selection outside this two-candidate teaching case."""
+    """A complete M1 selection that cannot enter the teaching comparison."""
 
     def __init__(self, name, selection):
-        super().__init__("Unsupported fixture candidates")
+        self.tied = _tied_pair(selection)
+        super().__init__("No unique M1 leader" if self.tied else "Unsupported fixture candidates")
         self.name = name
         self.selected = tuple(selection["candidates"])
         self.turnovers = {s: row["value"] for s, row in selection["measured"].items()}
@@ -98,8 +111,8 @@ def _selection_problem(stage):
             {p.name for p in journal.iterdir()} == {"minute"}, "Unexpected selection files")
     raw = (journal / "minute").read_bytes()
     selection = _select_minute(json.loads(raw)["messages"])
-    require(selection["proof"] == raw and not selection["unresolved"]
-            and selection["candidates"] != [case.A, case.B], "Unverified selection refusal")
+    require(selection["proof"] == raw and _refuse_selection(selection),
+            "Unverified selection refusal")
     return selection
 
 
@@ -649,7 +662,7 @@ class Episodes:
         stage = folder / "plan"
         stage.mkdir()
         minute = _fixture_minute()
-        if not minute["unresolved"] and minute["candidates"] != [case.A, case.B]:
+        if _refuse_selection(minute):
             journal = stage / "journal"
             journal.mkdir()
             persist(journal / "minute", minute["proof"])
@@ -1127,8 +1140,11 @@ def content(before, report):
         cards.append((symbol, turnover, prices, lines))
     fee, start = case.linked.FEE, case.linked.INITIAL
     first, second = [data[s]["price"]["value"] + fee for s in (case.A, case.B)]
+    leader = {case.A: "A", case.B: "B"}[case.case_pairs.validate_choices(row)]
+    oi_a, oi_b = (data[s]["oi"]["value"] for s in (case.A, case.B))
+    oi = "одинаков у A и B" if oi_a == oi_b else ("выше у A" if oi_a > oi_b else "выше у B")
     notes = [
-        f"Открытый интерес (OI) выше у A, оборот выше у B. Порог отбора {case.M.rule.reject_below}.",
+        f"Открытый интерес (OI) {oi}, оборот выше у {leader}. Порог отбора {case.M.rule.reject_below}.",
         f"На каждом счёте {start}. Если купить A с комиссией за {first}, останется {start-first}. На B нужно {second}.",
         f"Причины в кавычках записаны до движения. Фактические входы и пропуски видны после раскрытия. Комиссия за сторону {fee}.",
         "Плановый выход через 60 секунд. Зачисление требует подтверждения цены и допуска. Исполнение по уровням отмены и цели не моделируется. Нет данных о стакане и проскальзывании.",
@@ -1251,6 +1267,8 @@ def _episode_status(store, name):
             return "none", "Без входа"
         return "closed", "Закрыто · открытых позиций нет"
     except SelectionRefused as exc:
+        if exc.tied:
+            return "none", f"Одинаковый оборот M1 у A и B · {exc.turnovers[case.A]} · без входа"
         return "none", f"Отбор M1 · кандидатов {len(exc.selected)} · состав вне примера · без входа"
     except (QuoteMismatch, ExpiredIdea):
         return "none", "Попытка отклонена · без списания"
@@ -1491,14 +1509,16 @@ class Window:
             if action == "new" and not self.refresh():
                 return
             if isinstance(exc, SelectionRefused):
-                self.label(self.body, "Состав кандидатов вне учебного примера.",
-                           14, "#a63521", True).pack(pady=16)
+                reason = ("Оборот M1 у A и B одинаков. Единственного лидера нет."
+                          if exc.tied else "Состав кандидатов вне учебного примера.")
+                self.label(self.body, reason, 14, "#a63521", True).pack(pady=16)
                 self.label(self.body, f"Порог оборота M1 от {case.M.rule.reject_below}. "
                            f"Прошли отбор: {', '.join(exc.selected) or 'никто'}.").pack()
                 for symbol, turnover in exc.turnovers.items():
                     self.label(self.body, f"{symbol} · оборот {turnover}").pack()
-                self.label(self.body, f"Пример рассчитан на {case.A} и {case.B}. "
-                           "План не создан. Списания нет.").pack()
+                rule = ("Для сравнения нужен один лидер оборота." if exc.tied else
+                        f"Пример рассчитан на {case.A} и {case.B}.")
+                self.label(self.body, rule + " План не создан. Списания нет.").pack()
             elif isinstance(exc, ExpiredIdea):
                 self.label(self.body, "К моменту решения срок идеи истёк. Списания нет.",
                            14, "#a63521", True).pack(pady=20)
