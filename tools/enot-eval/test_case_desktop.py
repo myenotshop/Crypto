@@ -656,6 +656,96 @@ class Desktop(TestCase):
             return item
         return patch.object(c.fx, "obs", change)
 
+    def quote_clock(self, offsets):
+        c = desktop.case
+        original = c.fx.obs
+
+        def observe(value, event, *args, **kwargs):
+            tick = original(value, event, *args, **kwargs)
+            if event == c.T+1100 and value in offsets:
+                delta = offsets[value]
+                if delta == "missing":
+                    tick["available_ms"] = c.D+1
+                else:
+                    tick["verified_ms"] = c.D+delta if delta is not None else None
+            return tick
+        return patch.object(c.fx, "obs", observe)
+
+    def test_quote_clock_at_decision_and_reopened_gaps(self):
+        c = desktop.case
+        with patch.object(c, "_world", side_effect=AssertionError) as future:
+            with self.quote_clock({70: 0}):
+                accepted = self.store.new()
+            self.assertEqual(desktop._episode_status(self.store, accepted)[0], "plan")
+            received = "котировка получена за 280 мс до решения, но к решению не подтверждена"
+            missing = "к решению нет пригодной котировки"
+            for offsets, expected in (({70: 1}, [(c.B, received)]),
+                                      ({70: None}, [(c.B, received)]),
+                                      ({70: -281}, [(c.B, received)]),
+                                      ({70: "missing"}, [(c.B, missing)]),
+                                      ({60: None, 70: "missing"}, [(c.A, received), (c.B, missing)])):
+                w = self.controller()
+                with self.quote_clock(offsets):
+                    w.new()
+                name = w.picker.get()
+                stamp = desktop.inventory(self.home)
+                for restart in (False, True):
+                    if restart:
+                        w = self.controller()
+                        w.store = desktop.Episodes(self.home)
+                        w.picker.set(name)
+                        w.open()
+                    status, label = desktop._episode_status(w.store, name)
+                    self.assertEqual(status, "none")
+                    lines = [f"{symbol} · {message}" for symbol, message in expected]
+                    self.assertEqual(label, " | ".join(lines) + " · план не создан · без входа")
+                    labels = [call.args[1] for call in w.label.call_args_list]
+                    for line in lines:
+                        self.assertIn(line, labels)
+                    self.assertIn("План не создан. Входа и списания нет.", labels)
+                    self.assertIsNone(w.active)
+                    w.draw.assert_not_called()
+                    w.show_button.configure.assert_called_with(state="disabled")
+                with self.assertRaises(desktop.QuoteUnconfirmed):
+                    w.store.reveal(name)
+                self.assertEqual(stamp, desktop.inventory(self.home))
+            future.assert_not_called()
+
+    def test_quote_gap_needs_receipt_and_replayed_evidence(self):
+        import json
+        c = desktop.case
+        with self.quote_clock({70: 1}), patch.object(desktop, "_publish_receipt", side_effect=OSError):
+            with self.assertRaises(OSError):
+                self.store.new()
+        name, = set(self.store.names()) - {self.name}
+        with self.assertRaises(desktop.IncompleteSave):
+            self.store.read(name)
+        with self.quote_clock({70: None}), self.assertRaises(desktop.QuoteUnconfirmed) as error:
+            self.store.new()
+        name = error.exception.name
+        folder, anchors = self.store.paths(name)
+        receipt = anchors/desktop.QUOTE_GAP
+        raw = receipt.read_bytes()
+        forged = json.loads(raw)
+        forged[3][0][4] += 1
+        receipt.write_bytes(desktop.as_bytes(forged))
+        self.assertEqual(desktop._episode_status(self.store, name)[0], "failed")
+        receipt.write_bytes(raw)
+        journal = folder/"plan"/"journal"
+        trial = journal/"trial"
+        pin = desktop.digest((trial/"plan.json").read_bytes())
+        plan = c.trial._plan(trial, pin)
+        cards = c.trial._read(trial, pin, plan)
+        proof = plan["quote_evidence"][c.B]
+        proof["alternatives"][0]["quote"]["verified_ms"] = c.D
+        with self.assertRaisesRegex(ValueError, "Changed quote projection"):
+            desktop._quote_gaps(journal, plan, cards)
+        (trial/"plan.json").write_bytes(desktop.as_bytes(plan))
+        fields = json.loads(raw)
+        fields[2] = desktop.inventory(folder/"plan")
+        receipt.write_bytes(desktop.as_bytes(fields))
+        self.assertEqual(desktop._episode_status(self.store, name)[0], "failed")
+
     def test_input_refusal_reopens_without_ranking_or_reveal(self):
         c = desktop.case
         for changes, lines in (
