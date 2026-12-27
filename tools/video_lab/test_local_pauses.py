@@ -65,7 +65,7 @@ mixed[8]=60;assert.deepEqual(possiblePauses(rows(mixed)),[]);
 mixed[8]=61;assert.equal(possiblePauses(rows(mixed)).length,1);
 const cut=rows(mixed);
 cut[8][5]=cut[8][0]+.04;cut[9][4]="gap";
-assert.deepEqual(possiblePauses(cut),[]);
+assert.deepEqual(possiblePauses(cut).map(r=>r[2]),["localStep"]);
 const noise=possiblePauses(rows(jitter));
 console.log(JSON.stringify(["spacing","localSpacing"].map(k=>noise.filter(r=>r[2]===k).length)));
 """)

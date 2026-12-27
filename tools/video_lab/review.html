@@ -366,6 +366,9 @@ function show(t,chosen=null){
   if(pause)el("note").textContent+=" Медленнее соседних кадров. Местный порог ≈ "+
    Number(pause[3].toPrecision(6))+" с. Сверьте оригинал.";
  }
+ const step=row&&localPause(f,current,startStep);
+ if(step)el("note").textContent+=" Шаг между началами "+step[0]+"–"+step[1]+" с превышает местный порог ≈ "+
+  Number(step[3].toPrecision(6))+" с. Это не доказательство потери.";
  if(held.has(f[current-1]))el("note").textContent+=" Предыдущий кадр долгий, соседство не подтверждено.";
  // Keep the original cue and audio clock. Do not shift a caption across a cut.
  const next=f[current+1];
@@ -967,13 +970,16 @@ function sampleLength(rows,i){
  if(r[5]!=null)return r[5]-r[0];
  return next?.[4]==="unknown"?next[0]-r[0]:0;
 }
-function localPause(rows,i){
- const duration=sampleLength(rows,i);
+function startStep(rows,i){
+ return i+1<rows.length?rows[i+1][0]-rows[i][0]:0;
+}
+function localPause(rows,i,measure=sampleLength){
+ const duration=measure(rows,i);
  if(!(duration>0))return null;
  const nearby=[];
  for(let j=Math.max(0,i-5);j<=Math.min(rows.length-1,i+5);j++){
   if(j===i)continue;
-  const step=sampleLength(rows,j);
+  const step=measure(rows,j);
   if(step>0)nearby.push(step);
  }
  if(nearby.length<4)return null;
@@ -982,6 +988,7 @@ function localPause(rows,i){
  const limit=1.5*nearby[Math.floor(nearby.length/2)];
  if(duration<=limit+1e-9)return null;
  const row=rows[i];
+ if(measure===startStep)return [row[0],rows[i+1][0],"localStep",limit];
  return [row[0],row[5]??rows[i+1][0],row[5]==null?"localSpacing":"localFrame",limit];
 }
 function possiblePauses(rows){
@@ -1002,6 +1009,17 @@ function possiblePauses(rows){
   }else{
    const local=localPause(rows,i);
    if(local)suspects.push(local);
+  }
+  // A demuxer can infer duration. Preserve a different end as separate
+  // evidence on the same row, keeping one ordered record per start.
+  const step=localPause(rows,i,startStep);
+  if(step){
+   const last=suspects.at(-1);
+   if(last?.[0]!==r[0])suspects.push(step);
+   else if(last[1]!==step[1]){
+    if(last.length===3)last.push(null);
+    last.push(step[1],step[3]);
+   }
   }
   if(suspects.length>200000)return undefined;
  }
