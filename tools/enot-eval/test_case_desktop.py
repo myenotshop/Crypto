@@ -880,6 +880,99 @@ class Desktop(TestCase):
         window.picker.set.side_effect = select
         return window
 
+    def test_overview_does_not_reveal_or_guess_outcome(self):
+        stamp = desktop.inventory(self.home)
+        with patch.object(desktop.case, "_world", side_effect=AssertionError) as future:
+            self.assertEqual(desktop._episode_status(self.store, self.name)[0], "plan")
+            future.assert_not_called()
+        self.assertEqual(stamp, desktop.inventory(self.home))
+        c = desktop.case
+        prepare = c.prepare
+        for mode, world, kind, labels in (
+                ("held", "demo", "open", ("Енот", c.A)),
+                ("held-b", "demo", "open", ("Лидер оборота", c.B)),
+                ("held", "gap-b", "open", (c.A, "Неизвестно", c.B)),
+                ("normal", "gap", "unknown", (c.A,)),
+                ("unconfirmed", "demo", "unknown", ("не подтверждён",)),
+                ("normal", "demo", "closed", ("Закрыто",))):
+            with self.subTest(mode=mode, world=world):
+                with patch.object(c, "prepare", lambda p: prepare(p, mode)):
+                    name = self.store.new()
+                with patch.object(c, "_world", return_value=c._world(world)):
+                    self.store.reveal(name)
+                with patch.object(c, "_world", side_effect=AssertionError) as future:
+                    status, text = desktop._episode_status(self.store, name)
+                    future.assert_not_called()
+                self.assertEqual(status, kind)
+                for label in labels:
+                    self.assertIn(label, text)
+
+    def test_overview_isolates_error_and_hides_unverified_content(self):
+        for err, status in ((desktop.QuoteMismatch(self.name, []), "none"),
+                            (desktop.ExpiredIdea(self.name, []), "none"),
+                            (desktop.IncompleteSave(), "failed"),
+                            (desktop.RegistrationMismatch(), "failed"),
+                            (PermissionError("private"), "failed"),
+                            (ValueError("private"), "failed")):
+            with patch.object(self.store, "read", side_effect=err):
+                kind, text = desktop._episode_status(self.store, self.name)
+                self.assertEqual(kind, status)
+                self.assertNotIn("private", text)
+                if kind == "failed":
+                    self.assertIn("остаток возможен", text)
+
+    def test_overview_stale_row_rechecks_damage_and_cancels_queued_work(self):
+        w = self.controller()
+        w.tk = Mock()
+        first, second = sorted([self.name, self.store.new()], reverse=True)
+        w.overview()
+        with patch.object(self.store, "read", wraps=self.store.read) as read:
+            read.assert_not_called()
+            w.body.after.call_args.args[1]()
+            read.assert_called_once_with(first)
+            callback = w.body.after.call_args.args[1]
+            row = w.tk.Button.call_args.kwargs
+            self.assertIn(first, row["text"])
+            self.assertIn("исход скрыт", row["text"])
+            self.store.paths(first)[1].joinpath("plan").unlink()
+            row["command"]()
+            self.assertEqual(read.call_count, 2)
+            self.assertIsNone(w.active)
+            self.assertIsNone(w.shown_pin)
+            w.show_button.configure.assert_called_with(state="disabled")
+            w.picker.set(second)
+            callback()
+            row["command"]()
+            self.assertEqual(w.picker.get(), second)
+            self.assertEqual(read.call_count, 2)
+            w.draw.assert_not_called()
+
+    def test_overview_progress_and_explicit_open_keep_name_and_pin_together(self):
+        w = self.controller()
+        w.tk = Mock()
+        other = self.store.new()
+        w.overview()
+        first_run = w.body.after.call_args.args[1]
+        w.overview()
+        first_run()
+        w.tk.Button.assert_not_called()
+        for left in (2, 1, 0):
+            message = w.label.return_value.configure.call_args.kwargs["text"]
+            self.assertIn(f"В очереди {left}", message)
+            if left:
+                w.body.after.call_args.args[1]()
+        self.assertIn("План 2", message)
+        self.assertEqual(w.picker.get(), "")
+        self.assertIsNone(w.shown_pin)
+        rows = w.tk.Button.call_args_list
+        self.assertEqual(len(rows), 2)
+        target = next(r for r in rows if other in r.kwargs["text"])
+        target.kwargs["command"]()
+        self.assertEqual(w.active, other)
+        self.assertEqual(w.shown_pin, self.store.read(other)[0])
+        self.assertEqual(w.picker.get(), other)
+        w.show_button.configure.assert_called_with(state="normal")
+
     def test_incompatible_registration_is_not_a_corruption_verdict(self):
         pin = self.store.read(self.name)[0]
         before = desktop.inventory(self.home)
