@@ -158,3 +158,62 @@ const savedTime=f[6][0];f[6][0]=f[5][0];el("nearFirst").onclick();
 assert.equal(current,0);assert.match(el("nearInfo").textContent,/Одинаковое время/);
 f[6][0]=savedTime;assert.equal(nearSnapshot(),oldNear);
 """,side=side)
+
+    @unittest.skipUnless(all(map(shutil.which, ("node","ffmpeg","ffprobe"))), "Node and codecs")
+    def test_walk_in_both_directions(self):
+        with TemporaryDirectory() as tmp:
+            video = Path(tmp)/"steps.mp4"
+            frames = []
+            for i in range(50):
+                rgb = bytearray([52 if i < 35 else 95, 64, 96])*(160*96)
+                if i >= 4:
+                    rgb[0] += 1
+                if i == 13:
+                    rgb[1::3] = bytes([65])*(160*96)
+                if i >= 29:
+                    for y in range(10,90):
+                        rgb[3*(y*160+145)+2] += 2
+                if i >= 37:
+                    rgb[-1] += 1
+                frames.append(rgb)
+            subprocess.run(["ffmpeg","-v","error","-f","rawvideo","-s","160x96",
+                            "-pix_fmt","rgb24","-r","25","-i","-","-c:v","libx264rgb",
+                            "-qp","0",str(video)],input=b"".join(frames),check=True,timeout=20)
+            for threshold in (1,3):
+                folder = build(video,Path(tmp),budget=0,threshold=threshold)
+                for side in "AB":
+                    page = folder/side/"index.html"
+                    journal = page.parent/"screen"/"frames.jsonl"
+                    before = journal.read_bytes()
+                    js(page,r"""
+const snapSteps=()=>JSON.stringify([book,notes,marks,f,screenChanges(f,1)]);
+const originalSteps=snapSteps();
+function goStep(action,idx,ordinal,total=4){
+ el("near"+action).onclick();
+ assert.equal(current,idx);
+ assert.equal(target,idx/25);
+ if(ordinal)assert.ok(el("nearInfo").textContent.includes("Изменение "+ordinal+" из "+total+"."));
+}
+goStep("Forward",4,1);
+el("memo").value="Сохранить";goStep("Forward",4);
+assert.equal(el("memo").value,"Сохранить");el("memo").value="";
+el("begin").value="0";goStep("Forward",4);el("begin").value="";
+a.paused=false;goStep("Forward",4);a.paused=true;
+v.paused=false;goStep("Forward",4);v.paused=true;
+goStep("Forward",13,2);goStep("Forward",14,3);goStep("Forward",29,4);
+assert.match(el("nearInfo").textContent,/ячейки 3, 7, 11, 15/);
+goStep("Forward",29);assert.match(el("nearInfo").textContent,/больше нет/);
+goStep("Back",14,3);goStep("Back",13,2);goStep("Back",4,1);goStep("Back",4);
+show(f[20][0]);goStep("Back",14,3);
+show(f[20][0]);goStep("Forward",29,4);
+el("nearNum").value="02";goStep("Back",29);
+el("nearNum").value="2";goStep("Forward",37,1,1);
+goStep("Back",37);goStep("Forward",37);
+el("nearNum").value="1";goStep("Back",29,4);
+goStep("Area",13,2);goStep("First",4,1);
+const prevPTS=f[12][0];f[12][0]=f[13][0];goStep("Forward",4);
+assert.match(el("nearInfo").textContent,/Одинаковое время/);
+f[12][0]=prevPTS;
+assert.equal(snapSteps(),originalSteps);
+""",side=side)
+                    self.assertEqual(journal.read_bytes(),before)
