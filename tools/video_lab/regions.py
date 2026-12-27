@@ -24,12 +24,24 @@ class Grid:
     def compare(self, a, b):
         np = self.np
         if np is not None:
-            diff = np.abs(np.subtract(a, b, dtype=np.int16))
-            return int(diff.max()), int(np.count_nonzero(diff.any(axis=2)))
+            # Compare every byte. A static chart tile needs no difference arrays.
+            if not np.any(a != b):
+                return 0, 0
+            diff = np.subtract(a, b, dtype=np.int16)
+            np.abs(diff, out=diff)
+            changed = (diff[:, :, 0] | diff[:, :, 1] | diff[:, :, 2])
+            return int(diff.max()), int(np.count_nonzero(changed))
         if a == b:
             return 0, 0
-        pixels = sum(a[j:j+3] != b[j:j+3] for j in range(0, len(a), 3))
-        return max(abs(x-y) for x, y in zip(a, b)), pixels
+        # Whole RGB pixels only. Equal blocks can be skipped without sampling.
+        peak = pixels = 0
+        block = 3 * 256
+        for i in range(0, len(a), block):
+            u, v = a[i:i+block], b[i:i+block]
+            if u != v:
+                pixels += sum(u[j:j+3] != v[j:j+3] for j in range(0, len(u), 3))
+                peak = max(peak, max(abs(x-y) for x, y in zip(u, v)))
+        return peak, pixels
 
     def scan(self, rgb):
         cells, hits, score = [], [], 0
