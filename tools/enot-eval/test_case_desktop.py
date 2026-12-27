@@ -1350,6 +1350,46 @@ class Desktop(TestCase):
             self.assertEqual(status, "unchecked")
             read.assert_not_called()
 
+    def test_equal_net_copy_dialog_explains_drawdown_and_reopens_current(self):
+        c = desktop.case
+        other = desktop.Episodes(shutil.copytree(self.home, self.home.parent / "flat"))
+        for store, value in ((self.store, 30), (other, 70)):
+            world = c._world("even")
+            world["messages"][c.B][4]["price"] = value
+            with patch.object(c, "_world", return_value=world):
+                store.reveal(self.name)
+        stamp = desktop.inventory(self.home.parent)
+        for first, second, x, y in ((self.store, other, 41, 1), (other, self.store, 1, 41)):
+            w = self.controller()
+            w.store = first
+            w.picker.set(self.name)
+            with patch.object(c, "_world", side_effect=AssertionError) as future, patch(
+                    "tkinter.filedialog.askdirectory", return_value=str(second.home.resolve())):
+                w.open()
+                pin, result = w.draw.call_args.args[:2]
+                w.compare_copy(self.name, pin, result)
+                message = w.label.call_args_list[-2].args[1]
+                self.assertIn("Лидер оборота", message)
+                self.assertIn(f"Текущая · чистыми 0 · Просадка {x} ·", message)
+                self.assertIn(f"Вторая · чистыми 0 · Просадка {y} ·", message)
+                self.assertNotIn("Полный отказ", message)
+                self.assertIn("Сверка не определяет", w.label.call_args.args[1])
+                self.assertIsNone(w.active)
+                w.open()
+                self.assertEqual(w.draw.call_args.args[:2], (pin, result))
+                future.assert_not_called()
+        self.assertEqual(desktop.inventory(self.home.parent), stamp)
+
+    def test_copy_labels_explain_intrastep_and_unknown_results(self):
+        value = dict(state="closed", net=0, valuation=dict(
+            drawdown=dict(exact=9, lower=9, upper=9), intrastep=dict(lower=22)))
+        self.assertIn("между шагами ≥ 22", desktop._copy_value(value))
+        value.update(state="missing_exit", net=None, valuation=dict(
+            drawdown=dict(exact=None, lower=1, upper=None)))
+        self.assertEqual(desktop._copy_value(value),
+                         "итог неизвестен · Просадка от 1 · верх неизвестен · нет цены выхода")
+        self.assertIn("Недостаточно", desktop._copy_differences({"single_case": None}, None))
+
     def test_copy_dialog_distinguishes_outcomes_without_writes(self):
         other = desktop.Episodes(self.home.parent / "copy")
         shutil.copytree(self.home, other.home)
