@@ -1600,14 +1600,14 @@ def _desktop_export(journal, pin, result, *, check=None):
         if metadata.get("version") == 1:
             return case.export(journal, pin, result, check=check)
         version = metadata.get("version")
-        require(version in range(2, 35), "Unknown desktop screen")
+        require(version in range(2, 36), "Unknown desktop screen")
 
     before, report = case.view(journal, pin, result)
     summary = report and report["single_case"]
     missing = [account for account in summary["values"].values()
                if account["state"] == "missing_exit"] if summary else []
     if version is None:
-        version = 34
+        version = 35
     origin_lines = _origin_lines(before, _origins(journal, before)) if version >= 22 else ()
     if version >= 30 and result is not None and report["status"] == "unproven_exit":
         report["exit_reason"] = _exit_reason(journal, result, report)
@@ -1632,7 +1632,7 @@ def _desktop_export(journal, pin, result, *, check=None):
                                                            level_clock=version >= 23, sequence=version >= 24,
                                                            delivery=version >= 25, exit_evidence=version >= 27,
                                                            permission_clock=version >= 29,
-                                                           partial=version >= 34)
+                                                           partial=version >= 34, levels=version >= 35)
     deadlines = _idea_deadlines(journal, before) if version >= 7 else None
     require(version != 3 or bool(missing), "Unexpected missing-price screen")
 
@@ -2155,7 +2155,48 @@ def _overlapping_trades(trades, rows, slots, scheduled):
     return covered, lines
 
 
-def _held_prefix(trades, rows, entry_ms):
+def _prefix_levels(samples, decision, level, target, permission):
+    """Only consecutive, verified post-decision trades before the first gap."""
+    require(level < target, "Invalid observation levels")
+    lines = [f"Уровни на проверенном участке · отмена {level} · цель {target}"]
+    hits = []
+    touched = set()
+    seen = set()
+    known = decision
+    for trade in samples:
+        # A late intervening number can change which threshold came first.
+        known = max(known, trade["received_ms"])
+        price, seq = trade["price"], trade["seq"]
+        if price in (level, target) and price not in touched:
+            touched.add(price)
+            lines.append(f"Касание {price} · сделка №{seq} · правило равенства не задано")
+            continue
+        label = "выше цели" if price > target else "ниже отмены" if price < level else None
+        if not label or label in seen:
+            continue
+        seen.add(label)
+        hits.append((label, trade))
+        lines.extend([f"Первая цена {label} · {price} · сделка №{seq}",
+                      f"Событие +{trade['event_ms']-decision} мс · получено +{trade['received_ms']-decision} мс"])
+        lines.extend(_level_clock(trade, label, decision, permission))
+        if len(hits) == 2:
+            (first, a), (second, b) = hits
+            if a["event_ms"] == b["event_ms"]:
+                lines.append("События в одну миллисекунду · порядок по номерам сделок")
+            if a["received_ms"] > b["received_ms"]:
+                lines.append(_DELIVERY_RULE)
+            lines.extend([f"Порядок наблюдений · сначала {first}, затем {second}",
+                          f"Порядок доказан +{known-decision} мс"])
+            break
+    if len(hits) < 2:
+        lines.append("До разрыва цена вышла за один уровень." if hits else
+                     "До разрыва цены оставались в пределах уровней.")
+        lines.append("После разрыва порядок неизвестен.")
+    lines.append("Это наблюдения. Продажи по уровням нет.")
+    return lines
+
+
+def _held_prefix(trades, rows, entry_ms, *, level=None, target=None, permission=None):
     """Retrospective only. Stop at the first grid interval without complete evidence."""
     if (entry_ms != case.D or not trades or trades[0]["seq"] != 0
             or not trades[0]["event_ms"] < entry_ms == trades[0]["received_ms"]):
@@ -2197,17 +2238,20 @@ def _held_prefix(trades, rows, entry_ms):
         return []
     if not last:
         return [reason]
-    low = min(trades[1:last+1], key=lambda t: t["price"])
+    samples = trades[1:last+1]
+    low = min(samples, key=lambda t: t["price"])
+    observations = (_prefix_levels(samples, entry_ms, level, target, permission)
+                    if target is not None else [])
     return [f"Проверено до +{end-entry_ms} мс · сделок после решения {last}",
             f"Минимум проверенного участка {low['price']} · сделка №{low['seq']}",
             f"Событие +{low['event_ms']-entry_ms} мс · получено +{low['received_ms']-entry_ms} мс",
             f"Участок подтверждён +{known-entry_ms} мс", reason,
-            f"Минимум всей минуты неизвестен, не выше {low['price']}"]
+            f"Минимум всей минуты неизвестен, не выше {low['price']}", *observations]
 
 
 def _observed_prices(symbol, rows, entry_ms, level, target=None, *, successor=True, edge=True,
                      permission=None, receipts=True, level_clock=True, sequence=True, delivery=True,
-                     partial=False):
+                     partial=False, levels=True):
     """Only the synthetic minute with all scheduled samples and confirmed extra trades."""
     prefix = f"{symbol} · уровень отмены {level}"
     unique = _unique_trades(symbol, rows)
@@ -2278,7 +2322,9 @@ def _observed_prices(symbol, rows, entry_ms, level, target=None, *, successor=Tr
                        and not (i in covered and i-1 in covered)
                        and not (boundary and received[i-1] >= case.Q))
                    or not confirmed(i) for i, t in enumerate(trades))):
-        detail = _held_prefix(unique[0], rows, entry_ms) if partial else []
+        detail = (_held_prefix(unique[0], rows, entry_ms, level=level,
+                               target=target if levels else None, permission=permission)
+                  if partial else [])
         return [prefix, "Данных недостаточно для проверки всей минуты.", *detail]
     # Trade 0 occurred before the decision, although received exactly at D.
     samples = trades[1:]
@@ -2648,7 +2694,7 @@ def _held_price(account, checks, contract, rows):
 
 def _position_notes(journal, result, before, report, *, observations_only=False, successor=True,
                     edge=True, receipts=True, level_clock=True, sequence=True, delivery=True,
-                    exit_evidence=True, permission_clock=True, held_quotes=None, partial=True):
+                    exit_evidence=True, permission_clock=True, held_quotes=None, partial=True, levels=True):
     registration, contract, tape = _released_tape(journal, result)
     notes = {}
     for role, account in report["single_case"]["values"].items():
@@ -2691,7 +2737,7 @@ def _position_notes(journal, result, before, report, *, observations_only=False,
         notes[role].extend(_observed_prices(symbol, observed, entry["at_ms"],
                                             idea["cancel"]["level"], idea["target"]["level"],
                                             successor=successor, edge=edge, receipts=receipts,
-                                            partial=partial and account["state"] == "withheld",
+                                            partial=partial and account["state"] == "withheld", levels=levels,
                                             level_clock=level_clock, sequence=sequence, delivery=delivery,
                                             permission=report.get("entry_proofs", {}).get(role)))
     return notes
