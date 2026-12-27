@@ -48,6 +48,7 @@ START = "started"
 REFUSAL = "quote-refused"
 EXPIRED = "idea-expired"
 INPUT_REFUSAL = "input-refused"
+QUOTE_GAP = "quote-gap"
 SELECTION = "selection-refused"
 UNRESOLVED = "m1-unresolved"
 PRIORITY = "oi-refused"
@@ -370,8 +371,7 @@ def _field_reason(field, raw, at, decision, limits, revoked):
     return "stale", age
 
 
-def _input_problems(journal, plan, cards):
-    """Replay the sealed source and masked inputs. Do not rank missing fields."""
+def _checked_snapshot(journal, plan):
     payload = plan["input"]
     limits = case.trial.j.LIMITS["scalp"]
     require(plan["style"] == "scalp" and payload["needs"] == ["oi"]
@@ -383,6 +383,14 @@ def _input_problems(journal, plan, cards):
             and snap["at_ms"] == case.M.at_ms
             and digest((journal/"minute").read_bytes()) == snap["filter_head"],
             "Changed input source")
+    return snap, revoked
+
+
+def _input_problems(journal, plan, cards):
+    """Replay the sealed source and masked inputs. Do not rank missing fields."""
+    snap, revoked = _checked_snapshot(journal, plan)
+    payload = plan["input"]
+    limits = case.trial.j.LIMITS["scalp"]
     problems = []
     for candidate, item in zip(snap["candidates"], payload["candidates"], strict=True):
         symbol = candidate["symbol"]
@@ -411,6 +419,64 @@ def _input_problems(journal, plan, cards):
     return problems
 
 
+class QuoteUnconfirmed(ValueError):
+    """Only report facts observable at the time of the decision."""
+    def __init__(self, name, differences):
+        super().__init__("No usable confirmation at decision")
+        self.name = name
+        self.differences = differences
+        self.lines = []
+        for symbol, state, value, event, received, decision in differences:
+            if state == "missing":
+                message = "к решению нет пригодной котировки"
+            else:
+                message = (f"котировка получена за {decision-received} мс до решения, "
+                           "но к решению не подтверждена")
+            self.lines.append(f"{symbol} · {message}")
+
+
+def _quote_gaps(journal, plan, cards):
+    """Replay only single observations. Never infer a late verification time."""
+    snap, revoked = _checked_snapshot(journal, plan)
+    quotes = []
+    for symbol in (case.A, case.B):
+        proof = plan["quote_evidence"][symbol]
+        if proof is None:
+            continue
+        option, = proof["alternatives"]
+        tick = option["quote"]
+        require(option["count"] == 1 and not option["refs"] and tick
+                and tick["symbol"] == symbol and type(tick["value"]) is int
+                and tick["value"] > 0, "Unsupported quote evidence")
+        quotes.append(tick)
+    evidence = {}
+    payload, audit = case.trial._project(snap, case.D, case.trial.j.LIMITS["scalp"],
+                                         quotes, revoked, ["oi"], evidence=evidence)
+    require(as_bytes(payload) == as_bytes(plan["input"])
+            and as_bytes(audit) == as_bytes(plan["audit"])
+            and as_bytes(evidence) == as_bytes(plan["quote_evidence"]),
+            "Changed quote projection")
+    gaps = []
+    for item in payload["candidates"]:
+        symbol, state = item["symbol"], item["confirmation_state"]
+        if state == "ok":
+            continue
+        group = [x for x in cards if x["row"]["symbol"] == symbol]
+        require(state in ("unverified", "missing") and item["confirmation"] is None
+                and {x["row"]["actor"] for x in group} == set(case.ROLES)
+                and all(x["status"] == "insufficient" and x["row"]["action"] == "unknown"
+                        and x["row"]["confirmation"] is None and x["row"]["reason"] == item["gap"]
+                        for x in group), "Unverified quote gap")
+        proof = evidence[symbol]
+        if state == "missing":
+            require(proof is None, "Ambiguous missing quote")
+            gaps.append((symbol, state, None, None, None, case.D))
+        else:
+            tick = proof["alternatives"][0]["quote"]
+            gaps.append((symbol, state, tick["value"], tick["event_ms"], tick["available_ms"], case.D))
+    return gaps
+
+
 def _admission_problem(stage):
     """Classify only a recorded discrepancy. Never turn a refusal into a plan."""
     journal = stage / "journal"
@@ -427,6 +493,8 @@ def _admission_problem(stage):
         problems = _input_problems(journal, plan, cards)
         require(problems, "Missing input evidence")
         return INPUT_REFUSAL, problems
+    if any(item["confirmation_state"] in ("missing", "unverified") for item in candidates):
+        return QUOTE_GAP, _quote_gaps(journal, plan, cards)
     invalid = [card["row"] for card in cards if card["status"] == "invalid"]
     if invalid:
         # Invalid cards lose their deadline. _read has verified the raw response
@@ -1119,6 +1187,8 @@ class Episodes:
                 raise
             require(inventory(stage) == stamp, "Changed refused attempt")
             _publish_receipt(anchors / kind, as_bytes([kind, name, stamp, differences]))
+            if kind == QUOTE_GAP:
+                raise QuoteUnconfirmed(name, differences)
             if kind == INPUT_REFUSAL:
                 raise InputRefused(name, differences) from exc
             if kind == EXPIRED:
@@ -1168,7 +1238,7 @@ class Episodes:
             _directory(p)
         stages = {p.name for p in folder.iterdir()}
         receipts = {p.name for p in anchors.iterdir()}
-        refused = receipts & {REFUSAL, EXPIRED, INPUT_REFUSAL, SELECTION, UNRESOLVED, PRIORITY, BUDGET, ORIGIN}
+        refused = receipts & {REFUSAL, EXPIRED, INPUT_REFUSAL, QUOTE_GAP, SELECTION, UNRESOLVED, PRIORITY, BUDGET, ORIGIN}
         if refused:
             require(len(refused) == 1, "Conflicting refusal types")
             kind, = refused
@@ -1200,6 +1270,8 @@ class Episodes:
             actual, differences = _admission_problem(stage)
             require(actual == kind and differences and raw == as_bytes([kind, name, stamp, differences])
                     and inventory(stage) == stamp, "Changed refusal")
+            if kind == QUOTE_GAP:
+                raise QuoteUnconfirmed(name, differences)
             if kind == INPUT_REFUSAL:
                 raise InputRefused(name, differences)
             if kind == EXPIRED:
@@ -2141,7 +2213,7 @@ def _episode_status(store, name):
         if exc.tied:
             return "none", f"Одинаковый оборот M1 у A и B · {exc.turnovers[case.A]} · без входа"
         return "none", f"Отбор M1 · кандидатов {len(exc.selected)} · состав вне примера · без входа"
-    except InputRefused as exc:
+    except (InputRefused, QuoteUnconfirmed) as exc:
         return "none", " | ".join(exc.lines) + " · план не создан · без входа"
     except (QuoteMismatch, ExpiredIdea):
         return "none", "Попытка отклонена · без списания"
@@ -2377,7 +2449,7 @@ class Window:
             self.label(self.body, "Не удалось проверить запись. Проверьте длину пути "
                        "и доступ к папке Enot-M1-v01.").pack()
         except (SelectionRefused, MinuteUnresolved, PriorityRefused, BudgetRefused, QuoteMismatch, ExpiredIdea,
-                PriceOriginRefused, InputRefused) as exc:
+                PriceOriginRefused, InputRefused, QuoteUnconfirmed) as exc:
             self.clear()
             self.picker.set(exc.name)
             if action == "new" and not self.refresh():
@@ -2418,7 +2490,7 @@ class Window:
                 rule = ("Для сравнения нужен один лидер оборота." if exc.tied else
                         f"Пример рассчитан на {case.A} и {case.B}.")
                 self.label(self.body, rule + " План не создан. Списания нет.").pack()
-            elif isinstance(exc, InputRefused):
+            elif isinstance(exc, (InputRefused, QuoteUnconfirmed)):
                 self.label(self.body, "Не хватает обязательных данных", 14, "#a63521", True).pack(pady=16)
                 for line in exc.lines:
                     self.label(self.body, line).pack()
