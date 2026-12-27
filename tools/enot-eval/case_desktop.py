@@ -5,6 +5,7 @@ survives loss of both outcome copies. A start receipt survives a files-only
 transfer and blocks old readers. Whole-profile rollback is out of scope.
 """
 from datetime import datetime
+from typing import NamedTuple
 from html import escape
 from pathlib import Path
 import json
@@ -49,6 +50,7 @@ EXPIRED = "idea-expired"
 SELECTION = "selection-refused"
 PRIORITY = "oi-refused"
 BUDGET = "budget-refused"
+ORIGIN = "price-origin"
 
 
 def confirmation(raw, marker):
@@ -195,6 +197,61 @@ class BudgetRefused(ValueError):
                        else "Средств хватает на обе покупки.")
 
 
+class PriceOriginRefused(ValueError):
+    def __init__(self, name, evidence):
+        super().__init__("Inconsistent synthetic reference price")
+        self.name = name
+        self.symbol, self.seq, self.price, self.received, self.value, self.available = evidence
+        self.reason = (f"Цена среза {self.value} отличается от цены сделки {self.price}."
+                       if self.price != self.value else
+                       f"Срез опережает получение сделки на {self.received-self.available} мс.")
+
+
+class _Origin(NamedTuple):
+    symbol: str
+    seq: int
+    price: int
+    received: int
+    value: int
+    available: int
+
+    def problem(self):
+        return self.price != self.value or self.received > self.available
+
+
+def _origins(journal, before):
+    """Only this generator reuses the last M1 price. No rule for independent feeds."""
+    raw = (journal / "minute").read_bytes()
+    require(digest(raw) == before["snapshot"]["filter_head"], "Changed minute")
+    messages = json.loads(raw)["messages"]
+    origins = []
+    for candidate in before["snapshot"]["candidates"]:
+        symbol = candidate["symbol"]
+        field = candidate["inputs"]["price"]
+        offset, seq, price, qty = before["minutes"][symbol][-1]
+        event = before["row"]["m1_end_ms"] - 60000 + offset
+        arrivals = [r["got_ms"] for r in messages if r["kind"] == "trade"
+                    and r["symbol"] == symbol and r["seq"] == seq and r["price"] == price
+                    and r["qty"] == qty and r["event_ms"] == event and r["got_ms"] <= before["row"]["at_ms"]]
+        require(arrivals and field["source"] == "synthetic", "Unverified synthetic reference")
+        origins.append(_Origin(symbol, seq, price, min(arrivals), field["value"], field["available_ms"]))
+    return origins
+
+
+def _origin_lines(before, origins):
+    decision = before["row"]["decision_ms"]
+    lines = ["Синтетика · срез повторяет цену последней сделки M1. Времена указаны до решения.",
+             "Возраст среза относится к учебной записи. Свежесть рыночной цены не подтверждена."]
+    for item in origins:
+        offset = before["minutes"][item.symbol][-1][0]
+        age = decision - (before["row"]["m1_end_ms"] - 60000 + offset)
+        lines.append(f"{item.symbol} · сделка №{item.seq} по {item.price} · возраст {age} мс · "
+                     f"получена {decision-item.received} мс · срез {item.value} получен {decision-item.available} мс")
+        if item.problem():
+            lines.append(f"{item.symbol} · Нарушение в записи. " + PriceOriginRefused("", item).reason)
+    return lines
+
+
 def _fixture_limit(stage, pin):
     # Only the sealed, pre-outcome journal can support this diagnosis. Do not
     # infer it from a rendering exception (the budget check shares its message).
@@ -227,6 +284,9 @@ def _fixture_limit(stage, pin):
         costs[symbol] = price + fee
     if costs[case.A] > start or sum(costs.values()) <= start:
         return BUDGET, (start, fee, costs[case.A], costs[case.B]), BudgetRefused
+    for item in _origins(journal, before):
+        if item.problem():
+            return ORIGIN, item, PriceOriginRefused
     return None
 
 
@@ -724,8 +784,8 @@ def _opening_gap(account):
 
 def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=None, priority=False,
                       budget=False, evidence=False, exit_age=False, observations=False,
-                      intrastep=False, edge=False, entry_clock=False, scenarios=False, receipts=False):
-    lines = [_PROTECTION_NOTE]
+                      intrastep=False, edge=False, entry_clock=False, scenarios=False, receipts=False, origin_lines=()):
+    lines = [_PROTECTION_NOTE, *origin_lines]
     lines.extend(f"{case.NAMES[role]} · {value}" for role, value in _protection(report).items())
     if followup:
         if report is None:
@@ -820,14 +880,15 @@ def _desktop_export(journal, pin, result, *, check=None):
         if metadata.get("version") == 1:
             return case.export(journal, pin, result, check=check)
         version = metadata.get("version")
-        require(version in range(2, 22), "Unknown desktop screen")
+        require(version in range(2, 23), "Unknown desktop screen")
 
     before, report = case.view(journal, pin, result)
     summary = report and report["single_case"]
     missing = [account for account in summary["values"].values()
                if account["state"] == "missing_exit"] if summary else []
     if version is None:
-        version = 21
+        version = 22
+    origin_lines = _origin_lines(before, _origins(journal, before)) if version >= 22 else ()
     if version >= 14 and result is not None and summary:
         if version >= 19:
             report["entry_proofs"] = _entry_proofs(report)
@@ -862,7 +923,8 @@ def _desktop_export(journal, pin, result, *, check=None):
                                          evidence=version >= 14, exit_age=version >= 15,
                                          observations=version >= 16, intrastep=version >= 17,
                                          edge=version >= 18, entry_clock=version >= 19,
-                                         scenarios=version >= 20, receipts=version >= 21)
+                                         scenarios=version >= 20, receipts=version >= 21,
+                                         origin_lines=origin_lines)
                 if version >= 20 and outcome and summary:
                     text = _scenario_export(text, report)
             return text.replace("Сверьте квитанции через read --check.",
@@ -994,7 +1056,7 @@ class Episodes:
             _directory(p)
         stages = {p.name for p in folder.iterdir()}
         receipts = {p.name for p in anchors.iterdir()}
-        refused = receipts & {REFUSAL, EXPIRED, SELECTION, PRIORITY, BUDGET}
+        refused = receipts & {REFUSAL, EXPIRED, SELECTION, PRIORITY, BUDGET, ORIGIN}
         if refused:
             require(len(refused) == 1, "Conflicting refusal types")
             kind, = refused
@@ -1008,7 +1070,7 @@ class Episodes:
             fields = json.loads(raw)
             require(type(fields) is list and fields[:3] == [kind, name, stamp],
                     "Wrong refusal receipt")
-            if kind in (PRIORITY, BUDGET):
+            if kind in (PRIORITY, BUDGET, ORIGIN):
                 require(len(fields) == 5, "Wrong fixture receipt")
                 pin = fields[3]
                 limit = _fixture_limit(stage, pin)
@@ -1103,6 +1165,9 @@ class Episodes:
             raise error
         before, report = case.view(stage / "journal", original, result)
         before["input_notes"] = _input_notes(stage / "journal", before)
+        origins = _origins(stage / "journal", before)
+        before["origin_lines"] = _origin_lines(before, origins)
+        before["origin_problem"] = next((item for item in origins if item.problem()), None)
         before["deadlines"] = _idea_deadlines(stage / "journal", before)
         if result is not None and report["single_case"] is not None:
             report["entry_proofs"] = _entry_proofs(report)
@@ -1114,10 +1179,12 @@ class Episodes:
     def reveal(self, name, *, expected_pin=None):
         """Window callers must supply the full pin of the displayed plan."""
         folder, anchors = self.paths(name)
-        pin, result, _, _ = self.read(name)
+        pin, result, before, _ = self.read(name)
         if expected_pin is not None and pin != expected_pin:
             raise PlanChanged("Reopen the restored plan")
         require(result is None, "Already revealed")
+        if before.get("origin_problem"):
+            raise PriceOriginRefused(name, before["origin_problem"])
         _probe_paths(self.home)
         # Publish the first irreversible step as a regular file. Empty
         # directories can disappear in transit. Keep the old three-field
@@ -1789,8 +1856,8 @@ def content(before, report):
         _EXIT_LIMIT,
         _THRESHOLD_NOTE,
         "Уровень входа и затраты рассчитаны по цене среза. Котировка нужна для сверки. "
-        "В примере цены графика в последней точке, среза и котировки заданы одним числом для каждого кандидата. "
-        "OI задан вручную. Независимого подтверждения рынка нет."]
+        "OI задан вручную. Независимого подтверждения рынка нет.",
+        *before.get("origin_lines", [])]
     results = case._accounts(report)[0] if report is not None and report["single_case"] else []
     if results:
         protection = _protection(report)
@@ -1918,7 +1985,9 @@ def _compare_episode(current, other, name, *, displayed=None):
 def _episode_status(store, name):
     """Summarize only a verified read. Never reveal, repair or trust a cached result."""
     try:
-        _, result, _, report = store.read(name)
+        _, result, before, report = store.read(name)
+        if result is None and before and before.get("origin_problem"):
+            raise PriceOriginRefused(name, before["origin_problem"])
         if result is None:
             return "plan", "План · исход скрыт"
         summary = report["single_case"]
@@ -1945,6 +2014,8 @@ def _episode_status(store, name):
         return "closed", "Закрыто · открытых позиций нет"
     except TapeConflict as exc:
         return "failed", f"Лента · конфликт цен {exc.symbol} №{exc.seq} · остаток возможен"
+    except PriceOriginRefused as exc:
+        return "none", f"{exc.symbol} №{exc.seq} · {exc.reason} Без входа"
     except BudgetRefused as exc:
         return "none", f"{exc.reason} Всего {sum(exc.costs)}, на счёте {exc.start} · без входа"
     except PriorityRefused as exc:
@@ -2177,7 +2248,7 @@ class Window:
                 require(pin == shown and result and result == saved, "Changed after save")
             self.draw(pin, result, before, report, name=name)
             self.active = name
-            if not result:
+            if not result and not before.get("origin_problem"):
                 self.shown_pin = pin
                 self.show_button.configure(state="normal")
         except StorageProbeFailed:
@@ -2187,12 +2258,19 @@ class Window:
             self.label(self.body, message, 15, "#a63521", True).pack(pady=24)
             self.label(self.body, "Не удалось проверить запись. Проверьте длину пути "
                        "и доступ к папке Enot-M1-v01.").pack()
-        except (SelectionRefused, PriorityRefused, BudgetRefused, QuoteMismatch, ExpiredIdea) as exc:
+        except (SelectionRefused, PriorityRefused, BudgetRefused, QuoteMismatch, ExpiredIdea,
+                PriceOriginRefused) as exc:
             self.clear()
             self.picker.set(exc.name)
             if action == "new" and not self.refresh():
                 return
-            if isinstance(exc, BudgetRefused):
+            if isinstance(exc, PriceOriginRefused):
+                self.label(self.body, f"{exc.symbol} · сделка M1 №{exc.seq}", 14, "#a63521", True).pack(pady=16)
+                self.label(self.body, exc.reason).pack()
+                self.label(self.body, f"От конца M1 · сделка получена {exc.received-case.T:+d} мс · "
+                           f"срез {exc.available-case.T:+d} мс").pack()
+                self.label(self.body, "План не допущен. Входа и списания нет.").pack()
+            elif isinstance(exc, BudgetRefused):
                 first, second = exc.costs
                 self.label(self.body, exc.reason, 14, "#a63521", True).pack(pady=16)
                 self.label(self.body, f"С комиссией {exc.fee} за вход · A {first} + B {second} "
