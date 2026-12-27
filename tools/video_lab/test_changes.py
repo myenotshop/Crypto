@@ -53,7 +53,7 @@ const restored=JSON.parse(json(state));
 inspectPair(restored.pair);
 display(restored);
 assert.match(rows(),/№11 /);
-for(const mutate of [p=>delete p.B.changes,p=>p.B.changes.entries=null]){
+for(const mutate of [p=>delete p.B.changes,p=>{delete p.B.changes.details;p.B.changes.entries=null}]){
  const p=structuredClone(pair);mutate(p);
  display(advance(p));assert.match(info(),/неизвестны/);assert.equal(rows(),"");
  assert.throws(()=>advance(p,state));
@@ -67,9 +67,12 @@ point.from=point.to=.37500001;
 display(advance(pair));assert.match(info(),/у обеих 5/);
 point.from=point.to=.375;
 display(advance(pair));assert.match(info(),/у обеих 4/);
-assert.doesNotMatch(rows(),/№3 /);
-field("allChanges").checked=true;field("allChanges").onchange();
+
 assert.match(rows(),/№3 · 0.375 с · без пары PNG · точки A/);
+field("allChanges").checked=true;field("allChanges").onchange();
+assert.doesNotMatch(rows(),/№3 /);
+assert.match(info(),/скрыто фильтром 1/);
+field("allChanges").checked=false;field("allChanges").onchange();
 for(const x of [pair.A,pair.B]){
  x.scale[1]=-1;x.scale[2]=80;x.scale[3]=82;
  x.changes={count:81,entries:Array.from({length:81},(_,i)=>[i+1,i-1,1])};
