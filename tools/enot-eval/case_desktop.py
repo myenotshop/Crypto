@@ -1029,16 +1029,111 @@ def _joint_exit_lines(report):
     return [*lines, "Чистый итог каждого счёта неизвестен."]
 
 
+def _branch_state(facts, role):
+    """A permission gap for another instrument need not affect this account."""
+    key = facts["entries"][role]["key"]
+    rows = [b[role] for b in facts["branches"].values()]
+    require(rows and all(r["key"] == key for r in rows), "Inconsistent branch keys")
+    states = {r["state"] for r in rows}
+    return rows[0]["state"] if len(states) == 1 else "conditional"
+
+
+def _verified_settlement(journal, result, report, role):
+    facts = report["exit_facts"]
+    entry = facts["entries"][role]
+    buy, = (r for r in entry["rows"] if r["action"] == "enter")
+    key = entry["key"]
+    sid, symbol = key
+    snapshot = report["snapshot_exit_evidence"]
+    unit, balance = snapshot["instruments"][symbol], snapshot["roles"][role]
+    check, = (r for r in report["credit_checks"] if (r["snapshot"], r["uid"]) == key)
+    allowed, = (r for r in report["planned_exits"] if (r["snapshot"], r["uid"]) == key)
+    _, contract, tape = _released_tape(journal, result)
+    price, proof, reason = case.tape.read(case.Q, contract["cut_ms"], contract["streams"][symbol],
+                                          tape.get(symbol, []))
+    permit = check["permission_ms"]
+    require(sid == case.SID == snapshot["snapshot"] and buy["key"] == key
+            and allowed["status"] == "allowed" and role in allowed["roles"]
+            and permit is not None and permit == allowed["permission_ms"]
+            and reason is None and price is not None and proof == check["price_ms"]
+            and unit["state"] == "closed", "Unverified settled exit")
+    at = max(proof, permit)
+    fee = case.linked.FEE
+    credit = price - fee
+    cash = buy["after"] + credit
+    fees = buy["fee"] + fee
+    net = cash - buy["before"]
+    require(at == check["earliest_credit_ms"] and credit == unit["credit_if_sold"]
+            and cash == balance["cash"] == balance["cash_min"] == balance["cash_max"]
+            and fees == balance["fees_min"] == balance["fees_max"]
+            and net == balance["net"] and buy["before"] == case.linked.INITIAL,
+            "Inconsistent settled balance")
+    for branch in facts["branches"].values():
+        row = branch[role]
+        require(row["state"] == "closed" and row["key"] == key and row["cash"] == cash
+                and row["fees"] == fees, "Settlement differs between branches")
+    # A missing quote on the other account can prevent a complete joint ledger.
+    for variant in report["conditional_envelope"]:
+        if variant["shared"] is None:
+            continue
+        run, = variant["shared"]
+        account = run["accounts"][case.ROLES.index(role)]
+        sale, = (r for r in account["ledger"] if r["action"] == "exit")
+        require(sale["key"] == key and sale["before"] == buy["after"] and sale["after"] == cash
+                and sale["at_ms"] == at and sale["fee"] == fee and sale["net"] == net
+                and account["net"] == net and account["fees"] == fees, "Disputed settled ledger")
+    value = f"{net:+d}" if net else "0"
+    return [f"{symbol} · выход {price} · зачислено {credit} в {at-case.D:+d} мс",
+            f"Допуск выхода {permit-case.D:+d} мс · цена подтверждена {proof-case.D:+d} мс",
+            f"свободно {cash} · комиссии {fees} · чистыми {value}",
+            f"Разница чистого итога с полным отказом {value}"]
+
+
+def _mixed_exit_lines(journal, result, report):
+    facts = report["exit_facts"]
+    roles = ("local", "A")
+    states = {role: _branch_state(facts, role) for role in roles}
+    if "closed" not in states.values() or "conditional" not in states.values():
+        return []
+    known, = (role for role in roles if states[role] == "closed")
+    other, = (role for role in roles if role != known)
+    symbol = facts["entries"][other]["key"][1]
+    details = _verified_settlement(journal, result, report, known)
+    lines = [f"{case.NAMES[known]} · {line}" for line in details]
+    lines.extend([f"{case.NAMES[other]} · {symbol} · чистый итог неизвестен",
+                  "Енот − Лидер оборота · Разница чистых итогов неизвестна."])
+    # Keep the condition attached to each difference. Cash alone is not profit.
+    pairs = {}
+    for branch in facts["branches"].values():
+        a, b = (branch[r] for r in roles)
+        status = branch[other]["state"]
+        if status == "missing_exit":
+            continue
+        delta = (a["cash"] - b["cash"], a["fees"] - b["fees"])
+        require(pairs.setdefault(status, delta) == delta, "Disputed branch delta")
+    for state, condition in (("withheld", "запрещён"), ("closed", "разрешён")):
+        if state not in pairs:
+            continue
+        amount, fees = pairs[state]
+        label = f"Если выход {symbol} {condition}"
+        lines.append(f"{label} · разница свободных средств {amount:+d} · комиссий {fees:d}")
+        if state == "closed":
+            # Both accounts started with the same cash and have no remaining position.
+            lines.append(f"{label} · разница чистых итогов {amount:+d}")
+    return lines
+
+
 def _conditional_labels(report, names):
     if not report:
         return []
     if report.get("joint_exit"):
         return report["joint_exit"]
-    return [f"{names[role]} · {note}" for role, lines in report.get("conditional_prices", {}).items()
-            for note in lines]
+    lines = [f"{names[role]} · {note}" for role, notes in report.get("conditional_prices", {}).items()
+             for note in notes]
+    return lines + report.get("mixed_exit", [])
 
 
-def _protection(report):
+def _protection(report, *, branch_states=True):
     """This synthetic engine has no protection acknowledgements. Never infer
     them from a quote, a profitable exit, or an exit permission event.
     """
@@ -1054,7 +1149,7 @@ def _protection(report):
         elif facts:
             account = facts["entries"][role]
             rows = account["rows"]
-            state = "conditional"
+            state = _branch_state(facts, role) if branch_states else "conditional"
         else:
             lines[role] = "Нет данных для проверки позиции и защиты."
             continue
@@ -1351,7 +1446,8 @@ def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=No
     if decisions is not None:
         names = _role_names(report, decisions)
         lines.extend(_plan_context(decisions, include_reasons=True))
-    lines.extend(f"{names[role]} · {value}" for role, value in _protection(report).items())
+    protection = _protection(report, branch_states=bool(report and "mixed_exit" in report))
+    lines.extend(f"{names[role]} · {value}" for role, value in protection.items())
     if report and report.get("exit_reason"):
         lines.extend(report["exit_reason"]["lines"])
     lines.extend(_conditional_labels(report, names))
@@ -1457,14 +1553,14 @@ def _desktop_export(journal, pin, result, *, check=None):
         if metadata.get("version") == 1:
             return case.export(journal, pin, result, check=check)
         version = metadata.get("version")
-        require(version in range(2, 32), "Unknown desktop screen")
+        require(version in range(2, 33), "Unknown desktop screen")
 
     before, report = case.view(journal, pin, result)
     summary = report and report["single_case"]
     missing = [account for account in summary["values"].values()
                if account["state"] == "missing_exit"] if summary else []
     if version is None:
-        version = 31
+        version = 32
     origin_lines = _origin_lines(before, _origins(journal, before)) if version >= 22 else ()
     if version >= 30 and result is not None and report["status"] == "unproven_exit":
         report["exit_reason"] = _exit_reason(journal, result, report)
@@ -1472,6 +1568,8 @@ def _desktop_export(journal, pin, result, *, check=None):
         report["conditional_prices"] = _conditional_prices(journal, result, report)
         if version >= 31:
             report["joint_exit"] = _joint_exit_lines(report)
+        if version >= 32:
+            report["mixed_exit"] = _mixed_exit_lines(journal, result, report)
     if version >= 14 and result is not None and summary:
         if version >= 19:
             report["entry_proofs"] = _entry_proofs(report)
@@ -1807,6 +1905,7 @@ class Episodes:
         if result is not None and report.get("exit_facts"):
             report["conditional_prices"] = _conditional_prices(stage / "journal", result, report)
             report["joint_exit"] = _joint_exit_lines(report)
+            report["mixed_exit"] = _mixed_exit_lines(stage / "journal", result, report)
         return original, result, before, report
 
     def reveal(self, name, *, expected_pin=None):
