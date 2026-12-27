@@ -164,7 +164,7 @@ class Desktop(TestCase):
             self.assertIn(f"Свободно {certain} · комиссии 1", lines)
             folder = self.store.paths(name)[0]
             screen = folder / "outcome" / "screen"
-            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 6)
+            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 7)
             for ext in ("html", "svg"):
                 raw = (screen / ("after." + ext)).read_text(encoding="utf-8")
                 self.assertEqual(raw.count("Комиссия за вход 1, за выход — ?"), 1)
@@ -863,7 +863,7 @@ class Desktop(TestCase):
         for step in ("plan", "outcome"):
             screen = self.folder / step / "screen"
             receipt = json.loads((screen / "receipts.json").read_bytes())
-            self.assertEqual(receipt["version"], 6)
+            self.assertEqual(receipt["version"], 7)
             self.assertEqual(receipt["decision"], pin)
             self.assertEqual(receipt["outcome"], result if step == "outcome" else None)
             for ext in ("html", "svg"):
@@ -903,7 +903,7 @@ class Desktop(TestCase):
         pin = self.store.read(self.name)[0]
         manifest = screen / "receipts.json"
         raw = manifest.read_bytes()
-        for version in (1, 2, 3, 4, 5, 7):
+        for version in (1, 2, 3, 4, 5, 6, 8):
             manifest.write_text(json.dumps(dict(json.loads(raw), version=version)), encoding="utf-8")
             with self.assertRaises(ValueError):
                 desktop._desktop_export(journal, pin, None, check=screen)
@@ -1063,6 +1063,76 @@ class Desktop(TestCase):
             w.open()
             self.assertEqual(w.active, name)
             future.assert_not_called()
+
+    def idea_end(self, delta):
+        c = desktop.case
+        make = c._policy
+        def changed(role, *args):
+            answers = make(role, *args)
+            if role == "local":
+                answers[c.A]["expires_ms"] = c.D + delta
+            return answers
+        return patch.object(c, "_policy", changed)
+
+    def test_registered_deadlines_follow_actor_and_symbol(self):
+        c = desktop.case
+        with self.idea_end(1), patch.object(c, "_world", side_effect=AssertionError):
+            name = self.store.new()
+            pin, _, before, _ = self.store.read(name)
+        lines = before["deadlines"]
+        self.assertEqual(lines[c.C], [])
+        self.assertEqual(len(lines[c.A]), 1)
+        self.assertEqual(len(lines[c.B]), 2)
+        self.assertIn("Енот · срок идеи до +1 мс", lines[c.A][0])
+        self.assertIn("Лидер оборота · срок идеи до +60001 мс", str(lines[c.B]))
+        folder = self.store.paths(name)[0]
+        screen = folder / "plan" / "screen"
+        page = screen / "before.html"
+        raw = page.read_bytes()
+        self.assertIn(lines[c.A][0].encode(), raw)
+        page.write_bytes(raw.replace(b"+1 ", b"+2 "))
+        with self.assertRaises(ValueError):
+            desktop._desktop_export(folder / "plan" / "journal", pin, None, check=screen)
+        page.write_bytes(raw)
+        self.store.reveal(name)
+        self.assertIn(lines[c.A][0], self.rendered(name))
+        self.assertEqual(self.store.read(name)[2], before)
+
+    def test_expiry_rejection_survives_restart_without_price_diagnosis(self):
+        with patch.object(desktop.case, "_world") as future:
+            for shift in (0, -1):
+                w = self.controller()
+                with self.idea_end(shift):
+                    w.new()
+                name = w.picker.get()
+                self.assertIn("срок идеи истёк", str(w.label.call_args_list))
+                self.assertNotIn("Котировка не совпала", str(w.label.call_args_list))
+                other = desktop.Episodes(self.home)
+                stamp = desktop.inventory(self.home)
+                for op in (other.read, other.reveal):
+                    with self.assertRaises(desktop.ExpiredIdea) as err:
+                        op(name)
+                    self.assertEqual(err.exception.differences, [(desktop.case.A, "local", shift)])
+                self.assertEqual(stamp, desktop.inventory(self.home))
+                receipt = other.paths(name)[1] / desktop.EXPIRED
+                receipt.rename(receipt.with_name(desktop.REFUSAL))
+                with self.assertRaisesRegex(ValueError, "Wrong refusal receipt"):
+                    other.read(name)
+            future.assert_not_called()
+
+    def test_absent_deadline_is_not_a_proven_expiry(self):
+        with self.idea_end(100) as make:
+            c = desktop.case
+            def missing(role, *args):
+                answers = make(role, *args)
+                if role == "local":
+                    answers[c.A]["expires_ms"] = None
+                return answers
+            with patch.object(c, "_policy", missing), self.assertRaisesRegex(ValueError, "incomplete_decisions"):
+                self.store.new()
+        name, = set(self.store.names()) - {self.name}
+        with self.assertRaises(desktop.IncompleteSave):
+            self.store.read(name)
 
     def mismatched_quotes(self):
         c = desktop.case
