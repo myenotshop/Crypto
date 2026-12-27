@@ -1,5 +1,6 @@
 """One local run. Publish two isolated, byte-identical review folders."""
 import argparse
+from bisect import bisect_left, bisect_right
 import json
 import os
 from pathlib import Path
@@ -19,6 +20,27 @@ def manifest(folder):
             for p in sorted(folder.rglob("*")) if p.is_file()}
 
 
+def mark_stretches(frames, speech):
+    """Index half-open PTS intervals, including overlaps. TSV gives points only."""
+    captions = speech.get("captions")
+    if not captions:
+        return
+    track = next(t for t in speech["media"]["streams"] if t["kind"] == "video")
+    limit = min(track["hold_threshold_s"], track["stretch_threshold_s"]) if track.get("stretch_threshold_s") is not None else None
+    if limit is None:
+        return
+    starts, ends = [], []
+    for start, _, _, _, _, end, _ in frames:
+        if end is not None and end-start > limit+1e-9:
+            starts.append(start)
+            ends.append(max(end, ends[-1]) if ends else end)
+    for cue in captions["rows"]:
+        start, end = cue["start_pts_s"], cue["end_pts_s"]
+        n = bisect_right(starts, start) if end is None else bisect_left(starts, end)
+        if n and ends[n-1] > start and "possible_video_hold" not in cue["flags"]:
+            cue["flags"].append("possible_video_hold")
+
+
 def page(folder, speech, screen):
     # Keep only navigation keys in memory. Full evidence stays in JSONL.
     frames = []
@@ -31,6 +53,7 @@ def page(folder, speech, screen):
                            r.get("boundary"), r["to_s"], r.get("peak_rgb")])
     if len(frames) != screen["frames"]:
         raise IntakeError("frame_count")
+    mark_stretches(frames, speech)
     data = dict(reviewId=uuid.uuid4().hex, frames=frames, speech=speech, base=screen["time_base"],
                 missing=screen["incomplete_pairs"], counts=screen["cell_candidates"],
                 threshold=screen["threshold"])
@@ -67,6 +90,8 @@ def build(name, folder, *, budget=512*1024**2, threshold=1, before_publish=None,
     if any(report["media"]["sha256"] != digest for report in (speech, screen)):
         raise IntakeError("source_changed")
     (a / "index.html").write_text(page(a, speech, screen), encoding="utf8")
+    # Only the private staging copy, before sealing either side.
+    (a / "speech/result.json").write_text(json.dumps(speech, ensure_ascii=False, indent=2), encoding="utf8")
     files = manifest(a)
     if files[movie.name] != digest or files["screen/frames.jsonl"] != screen["log_sha256"] or (
             files["screen/events.jsonl"] != screen["events_sha256"]):
