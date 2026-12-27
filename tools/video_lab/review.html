@@ -1177,18 +1177,40 @@ function rgbIndex(rows){
  return {steps:steps.subarray(0,count),risks,missing};
 }
 function rgbRisk(rows,risks,pauses,origin,dest){
- // Include the destination pair even on a backward jump, and skipped stills.
- const lo=Math.min(origin+1,dest),hi=Math.max(origin,dest);
- const edge=risks[nearPosition(risks,lo)],pause=pauses[nearPosition(pauses,lo-1)];
- const kind={gap:"разрыв",overlap:"наложение"}[rows[edge]?.[4]]||"неизвестная граница";
- return (edge<=hi?" Внимание, "+kind+
-  " перед №"+edge+". Проверьте время.":"")+
-  (pause<=hi?" Возможный перерыв у №"+pause+". Проверьте время.":"");
+ // Backward jumps also compare dest with dest-1. At the end inspect the
+ // remaining tail, without repeating the boundary before the current frame.
+ const lo=Math.max(1,dest>origin?origin+1:dest),hi=Math.max(origin,dest);
+ const messages=[];
+ const buckets={gap:[],overlap:[],unknown:[]};
+ if(origin!==dest)for(let n=nearPosition(risks,lo);risks[n]<=hi;n++){
+  const i=risks[n],kind=rows[i][4];
+  const bucket=kind==="gap"?buckets.gap:kind==="overlap"?buckets.overlap:buckets.unknown;
+  bucket[0]=(bucket[0]||0)+1;
+  const end=rows[i-1][5];
+  const width=Number.isFinite(end)?Math.abs(rows[i][0]-end):-1;
+  if(bucket[1]===undefined||width>bucket[2]){bucket[1]=i;bucket[2]=width}
+ }
+ const seconds=w=>w<0.000001?"<0.000001":Number(w.toFixed(6));
+ for(const [kind,single,many] of [["gap","разрыв","разрывов"],["overlap","наложение","наложений"],
+                                  ["unknown","неизвестная граница","неизвестных границ"]]){
+  const [count,i,width]=buckets[kind];
+  if(!count)continue;
+  const measured=kind!=="unknown"&&width>=0;
+  messages.push((count>1?many+" "+count+", "+(measured?"максимум":"первая по времени"):single)+
+   " перед №"+i+(measured?" ("+seconds(width)+" с)":""));
+ }
+ const start=nearPosition(pauses,origin===dest?origin:lo-1);
+ const count=nearPosition(pauses,hi+1)-start;
+ if(count)messages.push(count===1?"Возможный перерыв у №"+pauses[start]:
+  "Возможных перерывов "+count+", первый по времени у №"+pauses[start]);
+ return messages.length?" Внимание, "+messages.join(". ")+". Проверьте время по спискам границ и перерывов.":"";
 }
 function wireRGB(pauses){
  const {steps,risks,missing}=rgbIndex(f);
- put("rgbCount","Отличий соседних кадров во всей записи — "+steps.length+"."+
-  (missing?" Неполные данные, не сравнено пар — "+missing+".":""));
+ const pairs=Math.max(0,f.length-1);
+ put("rgbCount","Отличий соседних кадров во всей записи — "+steps.length+" из "+pairs+" пар."+
+  (pairs&&steps.length===pairs?" Обход равен покадровому просмотру по числу шагов.":"")+
+  (missing?" Неполные данные, не сравнено пар — "+missing+".":"")+rgbRisk(f,risks,pauses,0,pairs));
  for(const mode of ["back","forward"]){
   const button=el(mode==="back"?"rgbBack":"rgbForward");
   button.disabled=!steps.length;
@@ -1199,7 +1221,8 @@ function wireRGB(pauses){
    }
    const k=nearPosition(steps,current,mode);
    if(k<0||k>=steps.length){
-    put("rgbInfo",(k<0?"Назад":"Вперёд")+" от выбранного кадра других известных отличий нет. Проверьте звук и неподвижные участки.");
+    put("rgbInfo",(k<0?"Назад":"Вперёд")+" от выбранного кадра других известных отличий нет. Проверьте звук и неподвижные участки."+
+     rgbRisk(f,risks,pauses,current,k<0?0:pairs));
     return;
    }
    const i=steps[k],row=f[i];
