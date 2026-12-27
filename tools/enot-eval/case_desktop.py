@@ -1961,7 +1961,9 @@ class Episodes:
         before["deadlines"] = _idea_deadlines(stage / "journal", before)
         if result is not None and report["single_case"] is not None:
             report["entry_proofs"] = _entry_proofs(report)
-            report["position_notes"] = _position_notes(stage / "journal", result, before, report)
+            report["held_quotes"] = {}
+            report["position_notes"] = _position_notes(
+                stage / "journal", result, before, report, held_quotes=report["held_quotes"])
             report["mark_notes"], report["exit_notes"] = _tape_notes(
                 stage / "journal", result, report["single_case"], proofs=report["entry_proofs"])
         if result is not None and report["status"] == "unproven_exit":
@@ -2582,13 +2584,18 @@ def _held_price(account, checks, contract, rows):
             and check["earliest_credit_ms"] is None and check["permission_ms"] is None
             and proof == check["price_ms"], "Disputed blocked sale")
     if reason is not None:
-        return f"При запрете цена выхода также не доказана к +{cut-case.D} мс"
-    return f"Цена {price} подтверждена +{proof-case.D} мс · продажи нет"
+        return f"При запрете цена выхода также не доказана к +{cut-case.D} мс", None
+    # The boundary trade can prove completeness but is outside this minute.
+    last = max((r for r in rows if r["kind"] == "trade" and r["stream"] == contract["streams"][symbol]
+                and r["event_ms"] < case.Q and r["received_ms"] <= proof),
+               key=lambda r: (r["event_ms"], r["seq"]))
+    require(last["price"] == price, "Disputed held quote")
+    return f"Цена {price} подтверждена +{proof-case.D} мс · продажи нет", last["event_ms"]
 
 
 def _position_notes(journal, result, before, report, *, observations_only=False, successor=True,
                     edge=True, receipts=True, level_clock=True, sequence=True, delivery=True,
-                    exit_evidence=True, permission_clock=True):
+                    exit_evidence=True, permission_clock=True, held_quotes=None):
     registration, contract, tape = _released_tape(journal, result)
     notes = {}
     for role, account in report["single_case"]["values"].items():
@@ -2621,7 +2628,12 @@ def _position_notes(journal, result, before, report, *, observations_only=False,
             notes[role].extend(_withheld_lines(journal, registration[3], report["planned_exits"],
                                                role, entry))
             if exit_evidence:
-                notes[role].append(_held_price(account, report["credit_checks"], contract, rows))
+                quote, event = _held_price(account, report["credit_checks"], contract, rows)
+                notes[role].append(quote)
+                if held_quotes is not None:
+                    require(account["key"] == entry["key"] and account["net"] is None,
+                            "Inconsistent open position")
+                    held_quotes[role] = (quote, event, entry["after"], entry["fee"])
         observed = [r for r in rows if r["received_ms"] <= contract["cut_ms"]]
         notes[role].extend(_observed_prices(symbol, observed, entry["at_ms"],
                                             idea["cancel"]["level"], idea["target"]["level"],
@@ -3033,6 +3045,12 @@ def _conditional_copy_differences(left, right):
     return "\n".join(lines)
 
 
+def _held_quote_text(evidence):
+    quote, event, cash, fee = evidence
+    clock = "" if event is None else f" · событие {event-case.D:+d} мс"
+    return f"{quote}{clock}\nСвободно {cash} · комиссия за вход {fee}"
+
+
 def _copy_differences(left, right):
     """Only compare verified cards of the same plan. Preserve both full identifiers."""
     if not left or not right or not left["single_case"] or not right["single_case"]:
@@ -3044,6 +3062,12 @@ def _copy_differences(left, right):
         a, b = [report["single_case"]["values"][role] for report in (left, right)]
         first, second = _copy_value(a), _copy_value(b)
         label = _RETRO if role == "local" and reserve else names[role]
+        if a["state"] == b["state"] == "withheld" and a["key"] == b["key"]:
+            x, y = (r.get("held_quotes", {}).get(role) for r in (left, right))
+            if x and y and x != y:
+                lines.extend([f"{label} · {a['key'][1]} · выход запрещён",
+                              "Позиция открыта, продажи нет. Чистый итог неизвестен.",
+                              f"Текущая · {_held_quote_text(x)}", f"Вторая · {_held_quote_text(y)}"])
         if first != second:
             lines.extend([label, f"Текущая · {first}", f"Вторая · {second}"])
     if not lines:
