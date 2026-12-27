@@ -1347,12 +1347,50 @@ def _unfinished_pair(report):
     return []
 
 
+def _unused_quotes(journal, result, report):
+    """A skipped intention is not a position. Only describe released prices."""
+    bought = {row["key"] for account in report["single_case"]["values"].values()
+              for row in account["ledger"] if row["action"] == "enter"}
+    checks = [r for r in report.get("credit_checks", ()) if r["snapshot"] == case.SID
+              and (r["snapshot"], r["uid"]) not in bought]
+    if not checks:
+        return {}
+    _, contract, tape = _released_tape(journal, result)
+    notes = {}
+    for check in checks:
+        uid = check["uid"]
+        key = (case.SID, uid)
+        price, proof, reason = case.tape.read(case.Q, contract["cut_ms"],
+                                              contract["streams"][uid], tape.get(uid, []))
+        require(key not in notes and proof == check["price_ms"], "Inconsistent unused quote")
+        if reason is None:
+            detail = f"цена {price} подтверждена +{proof-case.D} мс"
+        else:
+            why = {"no_boundary": "нет отметки полноты", "gap": "пропуск в ленте",
+                   "stale": "сделка устарела"}.get(reason, "ошибка данных")
+            detail = f"цена не подтверждена · {why}"
+        notes[key] = f"{uid} · без покупки · {detail}"
+    return notes
+
+
+def _outcome_context(report):
+    lines = _unfinished_pair(report)
+    if "unused_quotes" not in report:  # Saved screens through version 35
+        return lines
+    if _SAME_PRICE in lines:
+        lines.append("Без цены выхода сравнение с полным отказом невозможно.")
+    if report.get("unused_quotes"):
+        lines.append("Цена к моменту выхода по монетам без покупки не влияет на итог счетов.")
+        lines.extend(report["unused_quotes"].values())
+    return lines
+
+
 def _pair_context(report, cards, *, named=False, shared=True):
     summary = report["single_case"]
     values = summary["values"]
     lines = _shared_purchase(report) if shared else []
     if named:
-        lines.extend(_unfinished_pair(report))
+        lines.extend(_outcome_context(report))
     if any(p["delta"] == 0 and {values[p[k]]["state"] for k in ("left", "right")}
            == {"closed", "pass"} for p in summary["pairs"]):
         lines.append(_equal_participants(report, cards) if named else _EQUAL)
@@ -1536,7 +1574,7 @@ def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=No
         if delivery:
             lines.append(_DELIVERY_RULE)
     if exit_evidence and report and report["single_case"]:
-        lines.extend(_unfinished_pair(report))
+        lines.extend(_outcome_context(report))
     if budget and report and report["single_case"]:
         for role, account in report["single_case"]["values"].items():
             lines.extend(f"{names[role]} · {line}" for line in _opening_gap(account))
@@ -1600,14 +1638,14 @@ def _desktop_export(journal, pin, result, *, check=None):
         if metadata.get("version") == 1:
             return case.export(journal, pin, result, check=check)
         version = metadata.get("version")
-        require(version in range(2, 36), "Unknown desktop screen")
+        require(version in range(2, 37), "Unknown desktop screen")
 
     before, report = case.view(journal, pin, result)
     summary = report and report["single_case"]
     missing = [account for account in summary["values"].values()
                if account["state"] == "missing_exit"] if summary else []
     if version is None:
-        version = 35
+        version = 36
     origin_lines = _origin_lines(before, _origins(journal, before)) if version >= 22 else ()
     if version >= 30 and result is not None and report["status"] == "unproven_exit":
         report["exit_reason"] = _exit_reason(journal, result, report)
@@ -1620,6 +1658,8 @@ def _desktop_export(journal, pin, result, *, check=None):
         if version >= 32:
             report["mixed_exit"] = _mixed_exit_lines(journal, result, report)
     if version >= 14 and result is not None and summary:
+        if version >= 36:
+            report["unused_quotes"] = _unused_quotes(journal, result, report)
         if version >= 19:
             report["entry_proofs"] = _entry_proofs(report)
         report["mark_notes"], report["exit_notes"] = _tape_notes(
@@ -1962,6 +2002,7 @@ class Episodes:
         before["deadlines"] = _idea_deadlines(stage / "journal", before)
         if result is not None and report["single_case"] is not None:
             report["entry_proofs"] = _entry_proofs(report)
+            report["unused_quotes"] = _unused_quotes(stage / "journal", result, report)
             report["held_quotes"] = {}
             report["position_notes"] = _position_notes(
                 stage / "journal", result, before, report, held_quotes=report["held_quotes"])
@@ -3205,6 +3246,14 @@ def _copy_differences(left, right):
         if first != second:
             heading = f"Просадка по шагам {case.PLAN.grid.step_ms/1000:g} с. Различия в карточках"
             lines.extend([label, f"Текущая · {first}", f"Вторая · {second}"])
+    current, other = (r.get("unused_quotes", {}) for r in (left, right))
+    differences = sorted(k for k in current.keys() & other.keys() if current[k] != other[k])
+    if differences:
+        if not lines:
+            heading = "Показанные итоги и границы просадки карточек совпадают."
+        lines.append("Различаются данные о цене без покупки. На итог счетов это не влияет.")
+        for key in differences:
+            lines.extend([f"Текущая · {current[key]}", f"Вторая · {other[key]}"])
     if not lines:
         return "Показанные итоги и границы просадки карточек совпадают. Записи исхода различаются."
     return "\n".join([heading, *lines])
