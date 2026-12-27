@@ -953,6 +953,28 @@ el("save").onclick=()=>{
  }catch(e){put("markStatus",e.message)}
 };
 // The index is auxiliary. Never drop notes or a tail silently to make it fit.
+// Duration evidence and spacing evidence are different. Never invent an end
+// for a frame with no duration, especially at the end of the recording.
+function possiblePauses(rows){
+ const suspects=[];
+ let limit=Infinity;
+ if(rows.some(r=>r[4]==="unknown")){
+  const steps=new Float64Array(Math.max(0,rows.length-1));
+  for(let i=1;i<rows.length;i++)steps[i-1]=rows[i][0]-rows[i-1][0];
+  steps.sort();
+  if(steps.length)limit=1.5*steps[Math.floor((steps.length-1)/2)];
+ }
+ for(let i=0;i<rows.length;i++){
+  const r=rows[i],next=rows[i+1];
+  if(held.has(r)||stretched.has(r)){
+   suspects.push([r[0],r[5],held.has(r)?"hold":"stretch"]);
+  }else if(next?.[4]==="unknown"&&next[0]-r[0]>limit+1e-9){
+   suspects.push([r[0],next[0],"spacing"]);
+  }
+  if(suspects.length>200000)return undefined;
+ }
+ return suspects;
+}
 function screenChanges(rows,threshold){
  const entries=[],details=[],breaks=[],cellPeaks=[];
  let count=0;
@@ -969,6 +991,8 @@ function screenChanges(rows,threshold){
  const result={count,entries:count===entries.length?entries:null};
  if(threshold!==undefined){
   result.threshold=threshold;
+  const suspects=possiblePauses(rows);
+  if(suspects&&suspects.every(r=>r[1]<=endPTS))result.suspects=suspects;
   if(breaks.length<=200000){
    result.breaks=breaks;
    result.uncertainTiming=rows.some(r=>r[4]==="unknown"||r[4]==="overlap"||held.has(r)||stretched.has(r));
@@ -987,8 +1011,16 @@ function declaration(){
  for(const k of kinds)total[k]=union(Object.values(book).flatMap(p=>p[k]));
  const output={type:"own-1",binding,scale,person,notes,audioScope,gaps:gaps(total),
   warnings:el("coverage").textContent.split("\nКадры №")[0],crc:JSON.parse(snapshot()).crc32,changes:screenChanges(f,d.threshold)};
+ return fitDeclaration(output);
+}
+function fitDeclaration(output){
  const raw=JSON.stringify(output);
  if(new TextEncoder().encode(raw).length<=32000000)return raw;
+ if(output.changes.suspects){
+  delete output.changes.suspects;
+  const prior=JSON.stringify(output);
+  if(new TextEncoder().encode(prior).length<=32000000)return prior;
+ }
  if(output.changes.cellPeaks)output.changes.peaksSource="size";
  delete output.changes.cellPeaks;
  const legacy=JSON.stringify(output);
@@ -1008,6 +1040,7 @@ el("finishOwn").onclick=async()=>{
  try{
   const raw=declaration(),stamp=revision;
   const {gaps:open,changes}=JSON.parse(raw);
+  if(!changes.suspects&&!confirm("Список возможных перерывов не поместился. Сверьте screen/frames.jsonl. Выгрузить без него?"))return;
   if(changes.peaksSource==="size"&&!confirm("Значения по ячейкам не поместились в 32 МБ. Сохраните прежнюю сверку и оба журнала. Выгрузить без значений?"))return;
   if(!changes.entries&&!confirm("Индекс изменений не поместился. Для сверки понадобится screen/frames.jsonl. Продолжить без индекса?"))return;
   const gapsLeft=Object.values(open).some(r=>r.length);
