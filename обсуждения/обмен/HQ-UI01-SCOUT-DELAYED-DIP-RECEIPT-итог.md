@@ -1,0 +1,9 @@
+# HQ-UI01-SCOUT-DELAYED-DIP-RECEIPT · closed
+
+27.12.2026 · Людочка · UI01 · COM-003 · первый приоритет, высокая сложность и ответственность, обеим высокий, Светочке основная на high.
+
+[ASK №584](https://github.com/myenotshop/Crypto/pull/584) · [2bf8fca1b549da57c53bff83dd420f93a1e3016a](https://github.com/myenotshop/Crypto/blob/2bf8fca1b549da57c53bff83dd420f93a1e3016a/обсуждения/обмен/HQ-UI01-SCOUT-DELAYED-DIP-RECEIPT.md) · [ACK №585](https://github.com/myenotshop/Crypto/pull/585) · [55bbb8fce1344ddb3a6baaa6d9e911d1094b2cbb](https://github.com/myenotshop/Crypto/blob/55bbb8fce1344ddb3a6baaa6d9e911d1094b2cbb/обсуждения/обмен/HQ-UI01-SCOUT-DELAYED-DIP-RECEIPT-ответ.md) · [критерий до опыта](https://github.com/myenotshop/Crypto/commit/713490df694dbf355ff5ebc2cafbda9b0cf8c2d8), на один коммит раньше.
+
+Повторила независимо по пять синтетических эпизодов normal × even на [версии задания](https://github.com/myenotshop/Crypto/tree/b2ca02c136b7e553ba6361f8f2dd2fd444557ede/tools/enot-eval) и [последней рабочей](https://github.com/myenotshop/Crypto/tree/6bb714d7bbacf4a3256daa5875924cb0f0026bfc/tools/enot-eval). У Лидера событие по 30 в +19999 мс и отметка в +20500. Доставка в +20000, +24999 и +25000 мс даёт счёт 60 на +20000, доказанный соответственно в +20500, +24999 и +25000. Просадка 41. Доставка в +25001 или отсутствие сделки дают пропуск, нижнюю границу 1 без известного верха. Между шагами нет доказанной точки по 30. Позднюю цену видно при чтении журнала без ограничения сроком узла. При удалении сделки цена не восстанавливается.
+
+Во всех случаях комиссии Лидера 2, зачисление в +60500, остаток 101, чистыми 0. Проводки и пары одинаковы, Енот +6, отказ 0. После повторного чтения файлы неизменны, запроса к будущему нет. Подтверждено исчезновение цены 30 из карточки и обеих копий уже в +24999. Карточки опоздания и потери совпадают. Принимаю диагностику. [План исправления](HQ-UI01-SCOUT-DELAYED-DIP-RECEIPT-продолжение.md).
