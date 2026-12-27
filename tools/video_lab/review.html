@@ -63,7 +63,9 @@ a{color:#95e4d8}figure{margin:0}img{display:block}figcaption{color:#b5cbdc}[hidd
 <a href="speech/right.wav" target="_blank" rel="noopener">Правый канал</a></p>
 <div id="wav" hidden><h2>Звук отдельно</h2><label hidden id="tracksLabel">Что слушаем
 <select id="channel"><option value="sound">Моно</option><option value="left">Левый канал</option><option value="right">Правый канал</option></select>
-</label><audio id="audio" controls preload="metadata"></audio><small id="audioNote"></small></div>
+</label><audio id="audio" controls preload="metadata"></audio><strong id="volumeWarning" role="status"></strong>
+<small>При паузе учитываем только измеренный ход плеера. Громкость ниже 5% не засчитываем. Проверьте звук на устройстве.</small>
+<small id="audioNote"></small></div>
 <details><summary>Интервалы без покрытия метками и предупреждения</summary><p id="holes"></p><pre id="gaps"></pre></details>
 </aside>
 </main>
@@ -407,8 +409,17 @@ const breaks=t=>(t?.intervals||[]).map(g=>[g.from_s,g.to_s]);
 const screenBlocks=union([...breaks(videoTrack),...holds.map(r=>[r[0],r[5]])]);
 const audioBlocks=union([...breaks(audioTrack),...(separate.length?[]:losses)]);
 const audioEnd=audioTrack?.last_end_s??audioTrack?.last_pts_s;
-const audioBase=audioTrack&&s.sound&&audioTrack.first_pts_s<audioEnd?
+const audioSource=audioTrack&&s.sound&&audioTrack.first_pts_s<audioEnd?
  minus([[audioTrack.first_pts_s,audioEnd]],audioBlocks):[];
+// PTS may outlast the rendered samples. Keep that difference in the full audit.
+const wavStart=s.sound?.origin_pts_s, wavLength=s.sound?.duration_s;
+const wavWindow=finite(wavStart)&&finite(wavLength)&&wavLength>0?[[wavStart,wavStart+wavLength]]:[];
+const audioBase=minus(audioSource,minus(domain,wavWindow));
+const outsideWav=minus(audioSource,audioBase);
+function wavNotice(){
+ return outsideWav.length?"Вне WAV · здесь прослушать нельзя. Сверьте оригинал · "+outsideWav.map(
+  ([l,r])=>l+"–"+r+" с ("+Number(((r-l)*1000).toPrecision(8))+" мс)").join(", "):"";
+}
 function screenTime(runs){
  const spans=[];
  for(const [l,r] of runs)for(let i=l;i<r;i++){
@@ -454,14 +465,16 @@ function gaps(p){
  return {frames:minus(numbers(f.length),p.screen),screen:minus(domain,screenTime(p.screen)),
   sound:minus(domain,p.heard),text:minus(numbers(cues.length),p.read),cross:minus(domain,p.checked)};
 }
-function summary(p){
+function summary(p,includeNotice=true){
  const g=gaps(p);
  return [
   "Кадры № с нуля · показаны "+ids(p.frames,0)+" · подтверждены "+ids(p.screen,0)+" · осталось "+ids(g.frames,0),
   "Экран · подтверждено "+rangesText(screenTime(p.screen))+" · пропуски "+rangesText(g.screen),
   ...(separate.length?["Стерео · нужны оба канала "+rangesText(separate),
   "Левый · воспроизведено "+rangesText(p.left)+" · правый "+rangesText(p.right)]:[]),
-  "WAV · воспроизведено "+rangesText(p.played)+" · подтверждено "+rangesText(p.heard)+" · пропуски "+rangesText(g.sound),
+  "WAV · воспроизведено "+rangesText(p.played)+" · подтверждено "+rangesText(p.heard)+" · осталось в WAV "+rangesText(minus(audioBase,p.heard)),
+  "Звук · вне доступных данных или разрыв "+rangesText(minus(domain,audioBase)),
+  ...(includeNotice&&outsideWav.length?[wavNotice()]:[]),
   cues.length?"Строки № · прочитаны "+ids(p.read,1)+" · осталось "+ids(g.text,1):"Текст · нет строк",
   "Сверка · подтверждено "+rangesText(p.checked)+" · пропуски "+rangesText(g.cross)
  ].join("\n");
@@ -480,6 +493,7 @@ function report(){
   "Вне дорожки экрана · "+outside(videoTrack)+" · вне звуковой дорожки · "+outside(audioTrack),
   "Экран · "+state(videoTrack)+" · вне данных или сбой "+rangesText(minus(domain,availableScreen)),
   "Звук · "+state(audioTrack)+" · вне данных или сбой "+rangesText(minus(domain,audioBase))];
+ if(outsideWav.length)warnings.push(wavNotice());
  if(uncertainFrames.length)warnings.push("Без длительности, только точки PTS "+uncertainFrames.map(r=>r[0]).join(", "));
  if(!finite(m.duration_s)||!finite(zero))warnings.push("Границы записи неизвестны.");
  else if(zero+m.duration_s>endPTS)warnings.push("Возможный остаток контейнера "+endPTS+"–"+(zero+m.duration_s)+" с. Проверьте отсчёт.");
@@ -487,7 +501,7 @@ function report(){
  if(a.error)warnings.push("Ошибка WAV. Сверьте оригинал.");
  if(!v.requestVideoFrameCallback)warnings.push("Браузер не сообщает о показе кадров.");
  put("scope",person+" · проход "+pass+" · записи в проходах "+(Object.keys(book).join(", ")||"нет"));
- put("coverage",warnings.join("\n")+"\n"+summary(page()));
+ put("coverage",warnings.join("\n")+"\n"+summary(page(),false));
  const all=summary(total);
  put("overall",all);
  put("exportScope",all);
@@ -553,15 +567,20 @@ if(separate.length)el("channel").onchange=()=>{
  a.src="speech/"+next+".wav";
  put("audioNote","Новая дорожка с начала. Перейдите к нужной точке и проверьте пропуски.");
 };
+function volumeNotice(){
+ put("volumeWarning",a.muted||a.volume===0?"Звук выключен. Повторите участок.":
+  a.volume<.05?"Громкость ниже 5%. Участок не засчитан, повторите его.":"");
+}
 function listen(now,closing=false){
  const prev=sample;
  sample=null;
- if(!s.sound||document.hidden||a.error||a.seeking||a.muted||!(a.volume>0)||a.playbackRate!==1||
-    (!closing&&((a.paused&&!a.ended)||a.readyState<2)))return;
+ if(!s.sound||document.hidden||a.error||a.seeking||a.muted||!(a.volume>=.05)||a.playbackRate!==1||
+    (!closing&&a.readyState<2))return;
  if(separate.length&&(!a.currentSrc||a.currentSrc!==a.src))return;
  const t=a.currentTime;
  if(!finite(t))return;
- if(!closing&&!a.ended)sample={t,now,sourceKey};
+ // A final timeupdate can already be paused. Consume the anchor once.
+ if(!closing&&!a.paused&&!a.ended)sample={t,now,sourceKey};
  if(!prev||prev.sourceKey!==sourceKey||t<=prev.t||now<prev.now||now-prev.now>1000||t-prev.t>(now-prev.now)/1000+.025)return;
  const l=s.sound.origin_pts_s+prev.t,r=s.sound.origin_pts_s+t;
  const allowed=sourceKey==="sound"?minus(audioBase,separate):audioBase;
@@ -572,6 +591,8 @@ function listen(now,closing=false){
 }
 function wire(){
  if(!a.addEventListener)return;
+ volumeNotice();
+ a.addEventListener("volumechange",volumeNotice);
  v.addEventListener("playing",takeStill);
  v.addEventListener("ratechange",()=>{still=null;inView()});
  for(const event of ["resize","scroll"])globalThis.addEventListener?.(event,()=>{if(!inView())still=null});
@@ -627,6 +648,13 @@ action("cross",()=>{
 for(const [id,key] of [["toScreen","screen"],["toSound","sound"],["toText","text"],["toCross","cross"]]){
  action(id,()=>{
   const g=gaps(page());
+  // Navigation only. The exported gaps still cover the complete PTS domain.
+  if(key==="sound"||key==="cross"){
+   const available=key==="sound"?audioBase:minus(audioBase,minus(domain,availableScreen));
+   const first=minus(available,key==="sound"?page().heard:page().checked)[0];
+   if(first){show(first[0]);return "Выбран доступный пропуск. Сверьте звук и границы."}
+   if(g[key].length)return "Доступных пропусков нет. Сверьте недоступные интервалы с оригиналом. "+wavNotice();
+  }
   let t=g[key][0]?.[0];
   if(key==="screen"&&g.frames.length)t=Math.min(t??Infinity,f[g.frames[0][0]][0]);
   if(t===undefined)return "В известных пределах пропусков нет. Проверьте границы и предупреждения.";
@@ -861,8 +889,11 @@ function declaration(){
 el("finishOwn").onclick=async()=>{
  try{
   const raw=declaration(),stamp=revision;
-  const gapsLeft=Object.values(JSON.parse(raw).gaps).some(r=>r.length);
-  if(gapsLeft&&!confirm("Остались пробелы. Проверьте охват всех проходов рядом с кнопкой. Выгрузить личный разбор с открытыми пропусками?")){
+  const open=JSON.parse(raw).gaps;
+  const gapsLeft=Object.values(open).some(r=>r.length);
+  const pending=minus(audioBase,minus(domain,open.sound));
+  const detail=pending.length?"Первый пропуск WAV "+rangesText([pending[0]])+" с. ":"В доступном WAV пропусков нет. ";
+  if(gapsLeft&&!confirm("Остались пробелы. "+detail+wavNotice()+" Проверьте охват всех проходов рядом с кнопкой. Выгрузить личный разбор с открытыми пропусками?")){
    put("receipt","Выгрузка отменена. Пробелы остаются открытыми.");return;
   }
   const bytes=new TextEncoder().encode(raw);
