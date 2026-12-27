@@ -48,6 +48,7 @@ START = "started"
 REFUSAL = "quote-refused"
 EXPIRED = "idea-expired"
 SELECTION = "selection-refused"
+UNRESOLVED = "m1-unresolved"
 PRIORITY = "oi-refused"
 BUDGET = "budget-refused"
 ORIGIN = "price-origin"
@@ -146,6 +147,29 @@ class SelectionRefused(ValueError):
         self.turnovers = {s: row["value"] for s, row in selection["measured"].items()}
 
 
+class MinuteUnresolved(ValueError):
+    """No decision is possible. Only report what was known at selection."""
+    def __init__(self, name, selection):
+        super().__init__("Unresolved M1 selection")
+        self.name = name
+        self.reasons = {s: selection["measured"][s]["reason"] for s in selection["unresolved"]}
+        labels = {"missing_trades": "Не хватает сделок M1 к отбору",
+                  "missing_count": "Нет итогового числа сделок M1 к отбору",
+                  "stale": "Минута устарела к отбору",
+                  "Changed trade": "Противоречивые данные сделки M1",
+                  "Inconsistent final count": "Противоречивые данные о числе сделок M1"}
+        self.lines = [f"{symbol} · {labels.get(reason, 'Данные M1 не прошли проверку')}"
+                      for symbol, reason in self.reasons.items()]
+
+
+def _selection_failure(selection):
+    if selection["unresolved"]:
+        return UNRESOLVED, MinuteUnresolved
+    if _refuse_selection(selection):
+        return SELECTION, SelectionRefused
+    return None
+
+
 def _select_minute(messages):
     names, _ = case.lr.before(case.PLAN, case.lr.pin(case.PLAN), case.SID, [])
     return case.volume_scan.select(case.M.rule, case.SID, case.M.at_ms, names, messages)
@@ -164,16 +188,27 @@ def _fixture_minute():
     return _select_minute(sorted(messages, key=lambda row: row["got_ms"]))
 
 
-def _selection_problem(stage):
+def _selection_problem(stage, kind):
     journal = stage / "journal"
     _directory(journal)
     require({p.name for p in stage.iterdir()} == {"journal"} and
             {p.name for p in journal.iterdir()} == {"minute"}, "Unexpected selection files")
     raw = (journal / "minute").read_bytes()
     selection = _select_minute(json.loads(raw)["messages"])
-    require(selection["proof"] == raw and _refuse_selection(selection),
+    failure = _selection_failure(selection)
+    require(selection["proof"] == raw and failure and failure[0] == kind,
             "Unverified selection refusal")
-    return selection
+    return selection, failure[1]
+
+
+def _selection_receipt(kind, name, stamp, selection):
+    # Keep the complete-selection format byte-exact. Missing evidence
+    # is not a rejection for low turnover, even with two valid leaders.
+    if kind == UNRESOLVED:
+        evidence = {s: selection["measured"][s] for s in selection["unresolved"]}
+    else:
+        evidence = selection["candidates"]
+    return as_bytes([kind, name, stamp, evidence])
 
 
 class PriorityRefused(ValueError):
@@ -986,17 +1021,18 @@ class Episodes:
         stage = folder / "plan"
         stage.mkdir()
         minute = _fixture_minute()
-        if _refuse_selection(minute):
+        failure = _selection_failure(minute)
+        if failure:
+            kind, _ = failure
             journal = stage / "journal"
             journal.mkdir()
             persist(journal / "minute", minute["proof"])
             stamp = inventory(stage)
-            checked = _selection_problem(stage)
+            checked, refusal = _selection_problem(stage, kind)
             require(checked["proof"] == minute["proof"] and inventory(stage) == stamp,
                     "Changed M1 at creation")
-            _publish_receipt(anchors / SELECTION,
-                             as_bytes([SELECTION, name, stamp, checked["candidates"]]))
-            raise SelectionRefused(name, checked)
+            _publish_receipt(anchors / kind, _selection_receipt(kind, name, stamp, checked))
+            raise refusal(name, checked)
         try:
             pin = case.prepare(stage / "journal")
         except ValueError as exc:
@@ -1056,7 +1092,7 @@ class Episodes:
             _directory(p)
         stages = {p.name for p in folder.iterdir()}
         receipts = {p.name for p in anchors.iterdir()}
-        refused = receipts & {REFUSAL, EXPIRED, SELECTION, PRIORITY, BUDGET, ORIGIN}
+        refused = receipts & {REFUSAL, EXPIRED, SELECTION, UNRESOLVED, PRIORITY, BUDGET, ORIGIN}
         if refused:
             require(len(refused) == 1, "Conflicting refusal types")
             kind, = refused
@@ -1080,11 +1116,11 @@ class Episodes:
                         raw == as_bytes([kind, name, stamp, pin, list(amounts)]),
                         "Changed fixture refusal")
                 raise refusal(name, amounts)
-            if kind == SELECTION:
-                selection = _selection_problem(stage)
-                require(raw == as_bytes([kind, name, stamp, selection["candidates"]])
+            if kind in (SELECTION, UNRESOLVED):
+                selection, refusal = _selection_problem(stage, kind)
+                require(raw == _selection_receipt(kind, name, stamp, selection)
                         and inventory(stage) == stamp, "Changed M1 refusal")
-                raise SelectionRefused(name, selection)
+                raise refusal(name, selection)
             actual, differences = _admission_problem(stage)
             require(actual == kind and differences and raw == as_bytes([kind, name, stamp, differences])
                     and inventory(stage) == stamp, "Changed refusal")
@@ -2021,6 +2057,8 @@ def _episode_status(store, name):
     except PriorityRefused as exc:
         a, b = exc.scores
         return "none", f"В примере нужен OI A выше B · A {a}, B {b} · без входа"
+    except MinuteUnresolved as exc:
+        return "none", " | ".join(exc.lines) + " · план не создан · без входа"
     except SelectionRefused as exc:
         if exc.tied:
             return "none", f"Одинаковый оборот M1 у A и B · {exc.turnovers[case.A]} · без входа"
@@ -2258,7 +2296,7 @@ class Window:
             self.label(self.body, message, 15, "#a63521", True).pack(pady=24)
             self.label(self.body, "Не удалось проверить запись. Проверьте длину пути "
                        "и доступ к папке Enot-M1-v01.").pack()
-        except (SelectionRefused, PriorityRefused, BudgetRefused, QuoteMismatch, ExpiredIdea,
+        except (SelectionRefused, MinuteUnresolved, PriorityRefused, BudgetRefused, QuoteMismatch, ExpiredIdea,
                 PriceOriginRefused) as exc:
             self.clear()
             self.picker.set(exc.name)
@@ -2283,6 +2321,12 @@ class Window:
                            14, "#a63521", True).pack(pady=16)
                 self.label(self.body, f"OI · A {a}, B {b}. Входа и списания нет.").pack()
                 self.label(self.body, "Срез и решения сохранены. Раскрытие недоступно.").pack()
+            elif isinstance(exc, MinuteUnresolved):
+                self.label(self.body, "Отбор не завершён", 14, "#a63521", True).pack(pady=16)
+                for line in exc.lines:
+                    self.label(self.body, line).pack()
+                self.label(self.body, f"Отбор через {case.M.at_ms-case.M.rule.end_ms} мс после конца M1. "
+                           "План не создан. Входа и списания нет.").pack()
             elif isinstance(exc, SelectionRefused):
                 reason = ("Оборот M1 у A и B одинаков. Единственного лидера нет."
                           if exc.tied else "Состав кандидатов вне учебного примера.")
