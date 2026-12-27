@@ -152,13 +152,18 @@ def stereo_check(source, audio, path, duration, frames):
         for pos in range(0,frames,800):
             count = min(frames-pos,800)
             levels = []
+            channels = []
             for w in (mono,left,right):
                 samples = array("h",w.readframes(count))
                 if len(samples) != count:
                     raise IntakeError("channel_truncated")
                 levels.append(sum(x*x for x in samples))
+                channels.append(samples)
             strong = max(levels[1:])
-            if strong >= count*16**2 and levels[0]*16 < strong:
+            # Mid energy alone hides opposite-phase detail carried over a common bed.
+            # A material side component requires separate review. Not proof of speech.
+            side4 = sum((l-r)**2 for l,r in zip(channels[1],channels[2]))
+            if (strong >= count*16**2 and levels[0]*16 < strong) or side4 >= 4*count*16**2:
                 start = audio["first_pts_s"]+pos/RATE
                 end = audio["first_pts_s"]+(pos+count)/RATE
                 if losses and losses[-1][1] == start:
