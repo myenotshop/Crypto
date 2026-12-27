@@ -147,7 +147,11 @@ function inspectChanges(x){
   for(const [i,g] of gaps.entries())requireData(Array.isArray(g)&&g.length===2&&g.every(Number.isFinite)&&
    lo<=g[0]&&g[0]<g[1]&&g[1]<=hi&&(!i||gaps[i-1][1]<=g[0]));
  }
- const suspects=x.changes.suspects;
+ const {suspects,pauseSource,outside}=x.changes;
+ if(pauseSource!==undefined)requireData(
+  (pauseSource==="size"&&suspects===undefined)||(pauseSource==="prior"&&Array.isArray(suspects)));
+ if(outside!==undefined)requireData(Number.isSafeInteger(outside)&&outside>0&&
+  (suspects?.length??0)+outside<=Math.min(200000,frames));
  if(suspects!==undefined){
   requireData(Array.isArray(suspects)&&suspects.length<=200000&&suspects.length<=frames);
   for(const [i,r] of suspects.entries())requireData(Array.isArray(r)&&r.length===3&&
@@ -189,7 +193,7 @@ function inspectPair(pair){
  }
  if(pair.A.changes&&pair.B.changes){
   requireData(pair.A.changes.count===pair.B.changes.count);
-  for(const key of ["threshold","entries","details","breaks","suspects","uncertainTiming","cellPeaks"]){
+  for(const key of ["threshold","entries","details","breaks","suspects","outside","uncertainTiming","cellPeaks"]){
    const a=pair.A.changes[key],b=pair.B.changes[key];
    if(a!=null&&b!=null)requireData(json(a)===json(b));
   }
@@ -213,7 +217,8 @@ function missingAt(runs,n){
 function advance(pair,old){
  inspectPair(pair);
  // Only a saved comparison can carry prior values, never a fresh declaration.
- for(const side of "AB")requireData(pair[side].changes?.peaksSource!=="prior");
+ for(const side of "AB")requireData(pair[side].changes?.peaksSource!=="prior"&&
+  pair[side].changes?.pauseSource!=="prior");
  const sizes=counts(pair);
  if(!old)return {version:1,pair,first:sizes,links:[]};
  requireData(signature(pair.A)===signature(old.pair.A));
@@ -224,7 +229,12 @@ function advance(pair,old){
    // Compare every remaining field below. Do not modify either input.
    pair={...pair,[side]:{...pair[side],changes:{...c,cellPeaks:previous,peaksSource:"prior"}}};
   }
-  for(const key of ["count","threshold","entries","details","breaks","suspects","uncertainTiming","cellPeaks"]){
+  const pauses=old.pair[side].changes?.suspects;
+  if(c?.pauseSource==="size"&&pauses){
+   const record=pair[side];
+   pair={...pair,[side]:{...record,changes:{...record.changes,suspects:pauses,pauseSource:"prior"}}};
+  }
+  for(const key of ["count","threshold","entries","details","breaks","suspects","outside","uncertainTiming","cellPeaks"]){
    const before=old.pair[side].changes?.[key];
    if(before!=null&&pair[side].changes?.[key]==null)
     throw Error(side+" · исчезло поле "+key+". Проверьте размер выгрузки и прежний индекс. Сверьте файлы с frames.jsonl.");
@@ -321,16 +331,22 @@ function showBreaks(ca,cb,possible=false){
  const go=control("Go"),longest=control("Longest"),context=control("Context");
  const info=control("Info"),range=control("Range");
  const gaps=ca?.[key]&&cb?.[key];
+ const notice=possible?[ca,cb].map((c,i)=>{
+  const source=c?.pauseSource==="prior"?"Взят список прежней сверки. ":
+   c?.pauseSource==="size"?"Список не поместился в 32 МБ. ":"";
+  const omitted=c?.outside?"Исключены интервалы за шкалой записи — "+c.outside+". Число неполное. ":"";
+  return source||omitted?" "+"AB"[i]+" · "+source+omitted:"";
+ }).join(""):"";
  num.value=range.textContent="";
  num.oninput=num.onkeydown=prev.onclick=next.onclick=go.onclick=longest.onclick=context.onclick=null;
  for(const el of [prev,next,num,go,longest,context])el.disabled=true;
  if(!gaps){
-  info.textContent="Нет двух списков "+(possible?"возможных перерывов":"разрывов")+". Число неизвестно. Сверьте screen/frames.jsonl в обеих копиях.";
+  info.textContent="Нет двух списков "+(possible?"возможных перерывов":"разрывов")+". Число неизвестно. Сверьте screen/frames.jsonl в обеих копиях."+notice;
   return;
  }
  const warning=ca.uncertainTiming!==false||cb.uncertainTiming!==false?
   "Границы могут быть неточными или кадры растянуты. В список могли не попасть даже длинные перерывы. Сверьте frames.jsonl. ":"";
- info.textContent=possible?"Интервалов для проверки по двум выгрузкам "+gaps.length+". Полнота записи неизвестна.":warning+"Отмеченных разрывов по двум выгрузкам "+gaps.length+". Непрерывность этим не подтверждена.";
+ info.textContent=possible?"Интервалов для проверки по двум выгрузкам "+gaps.length+". Полнота записи неизвестна."+notice:warning+"Отмеченных разрывов по двум выгрузкам "+gaps.length+". Непрерывность этим не подтверждена.";
  if(!gaps.length)return;
  let index=0,max=0;
  const length=i=>gaps[i][1]-gaps[i][0];

@@ -992,7 +992,11 @@ function screenChanges(rows,threshold){
  if(threshold!==undefined){
   result.threshold=threshold;
   const suspects=possiblePauses(rows);
-  if(suspects&&suspects.every(r=>r[1]<=endPTS))result.suspects=suspects;
+  if(suspects){
+   result.suspects=suspects.filter(r=>r[1]<=endPTS);
+   const outside=suspects.length-result.suspects.length;
+   if(outside)result.outside=outside;
+  }
   if(breaks.length<=200000){
    result.breaks=breaks;
    result.uncertainTiming=rows.some(r=>r[4]==="unknown"||r[4]==="overlap"||held.has(r)||stretched.has(r));
@@ -1016,7 +1020,8 @@ function declaration(){
 function fitDeclaration(output){
  const raw=JSON.stringify(output);
  if(new TextEncoder().encode(raw).length<=32000000)return raw;
- if(output.changes.suspects){
+ if(output.changes.suspects?.length){
+  output.changes.pauseSource="size";
   delete output.changes.suspects;
   const prior=JSON.stringify(output);
   if(new TextEncoder().encode(prior).length<=32000000)return prior;
@@ -1040,7 +1045,8 @@ el("finishOwn").onclick=async()=>{
  try{
   const raw=declaration(),stamp=revision;
   const {gaps:open,changes}=JSON.parse(raw);
-  if(!changes.suspects&&!confirm("Список возможных перерывов не поместился. Сверьте screen/frames.jsonl. Выгрузить без него?"))return;
+  if(changes.outside&&!confirm("За шкалой записи исключено интервалов — "+changes.outside+". Сверьте screen/frames.jsonl. Продолжить?"))return;
+  if(!changes.suspects&&!confirm((changes.pauseSource==="size"?"Список возможных перерывов не поместился в 32 МБ. Сохраните прежнюю сверку.":"Больше 200 000 возможных перерывов.")+" Сверьте screen/frames.jsonl. Выгрузить без списка?"))return;
   if(changes.peaksSource==="size"&&!confirm("Значения по ячейкам не поместились в 32 МБ. Сохраните прежнюю сверку и оба журнала. Выгрузить без значений?"))return;
   if(!changes.entries&&!confirm("Индекс изменений не поместился. Для сверки понадобится screen/frames.jsonl. Продолжить без индекса?"))return;
   const gapsLeft=Object.values(open).some(r=>r.length);
