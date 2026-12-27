@@ -1060,7 +1060,8 @@ def _opening_gap(account):
 
 def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=None, priority=False,
                       budget=False, evidence=False, exit_age=False, observations=False,
-                      intrastep=False, edge=False, entry_clock=False, scenarios=False, receipts=False, origin_lines=()):
+                      intrastep=False, edge=False, entry_clock=False, scenarios=False, receipts=False,
+                      origin_lines=(), level_clock=False):
     lines = [_PROTECTION_NOTE, *origin_lines]
     lines.extend(f"{case.NAMES[role]} · {value}" for role, value in _protection(report).items())
     if followup:
@@ -1094,6 +1095,8 @@ def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=No
             lines.append(_SCENARIO_RULE)
         if receipts:
             lines.append(_RECEIPT_RULE)
+        if level_clock:
+            lines.append(_LEVEL_RULE)
     if budget and report and report["single_case"]:
         for role, account in report["single_case"]["values"].items():
             lines.extend(f"{case.NAMES[role]} · {line}" for line in _opening_gap(account))
@@ -1101,7 +1104,8 @@ def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=No
                 notes = _missing_lines(account["valuation"]) + report["mark_notes"][role]
                 if intrastep:
                     notes.extend(_between_steps(account["valuation"],
-                                                report.get("entry_proofs", {}).get(role)))
+                                                report.get("entry_proofs", {}).get(role),
+                                                show_peak=level_clock))
                 if exit_age:
                     notes.extend(report["exit_notes"][role])
                 if observations:
@@ -1156,14 +1160,14 @@ def _desktop_export(journal, pin, result, *, check=None):
         if metadata.get("version") == 1:
             return case.export(journal, pin, result, check=check)
         version = metadata.get("version")
-        require(version in range(2, 23), "Unknown desktop screen")
+        require(version in range(2, 24), "Unknown desktop screen")
 
     before, report = case.view(journal, pin, result)
     summary = report and report["single_case"]
     missing = [account for account in summary["values"].values()
                if account["state"] == "missing_exit"] if summary else []
     if version is None:
-        version = 22
+        version = 23
     origin_lines = _origin_lines(before, _origins(journal, before)) if version >= 22 else ()
     if version >= 14 and result is not None and summary:
         if version >= 19:
@@ -1174,7 +1178,8 @@ def _desktop_export(journal, pin, result, *, check=None):
         if version >= 16:
             report["observation_notes"] = _position_notes(journal, result, before, report,
                                                            observations_only=True, successor=version >= 17,
-                                                           edge=version >= 18, receipts=version >= 21)
+                                                           edge=version >= 18, receipts=version >= 21,
+                                                           level_clock=version >= 23)
     deadlines = _idea_deadlines(journal, before) if version >= 7 else None
     require(version != 3 or bool(missing), "Unexpected missing-price screen")
 
@@ -1200,7 +1205,7 @@ def _desktop_export(journal, pin, result, *, check=None):
                                          observations=version >= 16, intrastep=version >= 17,
                                          edge=version >= 18, entry_clock=version >= 19,
                                          scenarios=version >= 20, receipts=version >= 21,
-                                         origin_lines=origin_lines)
+                                         origin_lines=origin_lines, level_clock=version >= 23)
                 if version >= 20 and outcome and summary:
                     text = _scenario_export(text, report)
             return text.replace("Сверьте квитанции через read --check.",
@@ -1590,8 +1595,28 @@ def _minute_edge(trades, rows):
     return minute, repeats, lines
 
 
+_LEVEL_RULE = "Время сделки и получения цены сравниваем с подтверждением входа отдельно."
+
+
+def _level_clock(trade, label, decision, permission):
+    """Entry permission is evidence about the position, not a sale."""
+    if permission is None or trade is None or trade["event_ms"] > permission:
+        return []
+    if trade["event_ms"] < permission:
+        event = f"Сделка {label} произошла до подтверждения входа"
+    else:
+        event = f"Сделка {label} и допуск в одну миллисекунду · порядок неизвестен"
+    received = trade["received_ms"]
+    if received == permission:
+        delivery = f"Цена {label} и допуск получены в одну миллисекунду · порядок неизвестен"
+    else:
+        order = "до" if received < permission else "после"
+        delivery = f"Цена {label} получена {order} подтверждения входа"
+    return [event, delivery, f"Допуск входа +{permission-decision} мс · продажа по уровню не задана"]
+
+
 def _observed_prices(symbol, rows, entry_ms, level, target=None, *, successor=True, edge=True,
-                     permission=None, receipts=True):
+                     permission=None, receipts=True, level_clock=True):
     """Only the synthetic minute with all scheduled samples and confirmed extra trades."""
     prefix = f"{symbol} · уровень отмены {level}"
     unique = _unique_trades(symbol, rows)
@@ -1672,7 +1697,9 @@ def _observed_prices(symbol, rows, entry_ms, level, target=None, *, successor=Tr
     below = next((t for t in samples if t["price"] < level), None)
     above = next((t for t in samples if t["price"] > target), None)
     touch = next((t for t in samples if t["price"] == target), None)
-    if below and permission is not None and below["received_ms"] <= permission:
+    if level_clock:
+        lines.extend(_level_clock(below, "ниже отмены", entry_ms, permission))
+    elif below and permission is not None and below["received_ms"] <= permission:
         if below["received_ms"] < permission:
             lines.append("Цена ниже отмены получена до подтверждения входа")
         else:
@@ -1690,6 +1717,8 @@ def _observed_prices(symbol, rows, entry_ms, level, target=None, *, successor=Tr
         lines.append("Среди наблюдений нет цены выше цели")
     else:
         lines.extend([f"Первая цена выше цели · {above['price']}", timing(above)])
+        if level_clock:
+            lines.extend(_level_clock(above, "выше цели", entry_ms, permission))
     if above is not None and below is not None:
         # Number order breaks ties in event time. Receipts here are strictly ordered.
         order = ("сначала выше цели, затем ниже отмены" if above["seq"] < below["seq"]
@@ -1949,7 +1978,7 @@ def _tape_notes(journal, result, summary, *, exit_age=True, proofs=None, receipt
 
 
 def _position_notes(journal, result, before, report, *, observations_only=False, successor=True,
-                    edge=True, receipts=True):
+                    edge=True, receipts=True, level_clock=True):
     registration, contract, tape = _released_tape(journal, result)
     notes = {}
     for role, account in report["single_case"]["values"].items():
@@ -1970,6 +1999,7 @@ def _position_notes(journal, result, before, report, *, observations_only=False,
         notes[role].extend(_observed_prices(symbol, observed, entry["at_ms"],
                                             idea["cancel"]["level"], idea["target"]["level"],
                                             successor=successor, edge=edge, receipts=receipts,
+                                            level_clock=level_clock,
                                             permission=report.get("entry_proofs", {}).get(role)))
     return notes
 
@@ -1977,7 +2007,7 @@ def _position_notes(journal, result, before, report, *, observations_only=False,
 _INSIDE_RULE = "Между шагами видна только доказанная часть просадки. Оценка счёта не означает выход."
 
 
-def _between_steps(valuation, permission=None):
+def _between_steps(valuation, permission=None, *, show_peak=True):
     """Show the stronger retrospective lower bound beside the original grid."""
     grid, inside = valuation["drawdown"], valuation.get("intrastep")
     if not grid or not inside or inside["lower"] <= grid["lower"]:
@@ -1985,6 +2015,15 @@ def _between_steps(valuation, permission=None):
     lines = [f"Просадка с учётом движения между шагами ≥ {inside['lower']}"]
     witness = inside.get("witness")
     if witness:
+        peak = witness.get("peak")
+        if show_peak and peak and peak["kind"] == "inside" and peak["equity"] is not None:
+            lines.append(f"Вершина {peak['equity']} на +{peak['at_ms']-case.D} мс · оценка без продажи")
+            for mark in peak["marks"]:
+                if "price" in mark:
+                    lines.append(f"{mark['key'][1]} · цена {mark['price']} · свободно {peak['cash']}")
+            if permission is not None and peak["proof_ms"] is not None:
+                known = max(permission, peak["proof_ms"])
+                lines.append(f"Оценка известна с +{known-case.D} мс · допуск входа +{permission-case.D} мс")
         trough = witness["trough"]
         if trough["kind"] == "inside" and trough["equity"] is not None:
             lines.append(f"Счёт {trough['equity']} на +{trough['at_ms']-case.D} мс · оценка задним числом")
@@ -2152,6 +2191,7 @@ def content(before, report):
         _ENTRY_RULE,
         _SCENARIO_RULE,
         _RECEIPT_RULE,
+        _LEVEL_RULE,
         f"Причины в кавычках записаны до движения. Фактические входы и пропуски видны после раскрытия. Комиссия за сторону {fee}.",
         "Плановый выход через 60 секунд. Зачисление требует подтверждения цены и допуска. Исполнение по уровням отмены и цели не моделируется. Нет данных о стакане и проскальзывании.",
         case._timing(before),
