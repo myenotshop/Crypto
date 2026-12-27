@@ -2,7 +2,7 @@
 <html lang="ru"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src 'self' file:; img-src 'self' file:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Енот 0.4-rc1 · Проверка записи</title>
+<title>Енот 0.4-rc3 · Проверка записи</title>
 <style>
 *{box-sizing:border-box}body{margin:0 auto;max-width:1460px;background:#101923;color:#edf3fb;font:16px/1.45 system-ui;padding:2vw}
 h1,h2,p{margin:.35em 0}h1{font-size:1.6rem}h2{font-size:1.12rem;color:#88e4cf}
@@ -17,7 +17,7 @@ a{color:#92e4cd}#gate{color:#ffce8a}#sound{overflow-wrap:anywhere}small,summary{
 a{color:#95e4d8}figure{margin:0}img{display:block}figcaption{color:#b5cbdc}[hidden]{display:none!important}
 @media(max-width:820px){main,nav{grid-template-columns:1fr}}
 </style>
-<h1>Енот 0.4-rc1 · Проверка записи</h1>
+<h1>Енот 0.4-rc3 · Проверка записи</h1>
 <p id="identity"></p>
 <section hidden id="audioMenu" aria-label="Выбор дорожки"></section>
 <strong>Соответствие текста звуку не проверено. Сверьте начало, середину и конец на слух.</strong><br>
@@ -947,14 +947,22 @@ el("save").onclick=()=>{
  }catch(e){put("markStatus",e.message)}
 };
 // The index is auxiliary. Never drop notes or a tail silently to make it fit.
-function screenChanges(rows){
- const entries=[];
+function screenChanges(rows,threshold){
+ const entries=[],details=[];
  let count=0;
- rows.forEach(([pts,,status],i)=>{
+ rows.forEach(([pts,,status,hits,,,peak],i)=>{
   if(status!=="candidate"&&status!=="incomplete_pair")return;
-  if(++count<=200000)entries.push([i,pts,status==="candidate"?1:0]);
+  if(++count<=200000){
+   entries.push([i,pts,status==="candidate"?1:0]);
+   if(threshold!==undefined)details.push([hits.reduce((mask,k)=>mask|(1<<k),0),peak]);
+  }
  });
- return {count,entries:count===entries.length?entries:null};
+ const result={count,entries:count===entries.length?entries:null};
+ if(threshold!==undefined){
+  result.threshold=threshold;
+  if(result.entries)result.details=details;
+ }
+ return result;
 }
 // Only a locally re-read journal can produce a declared review.
 let verifiedRevision=-1;
@@ -964,9 +972,12 @@ function declaration(){
  const total=blank();
  for(const k of kinds)total[k]=union(Object.values(book).flatMap(p=>p[k]));
  const output={type:"own-1",binding,scale,person,notes,audioScope,gaps:gaps(total),
-  warnings:el("coverage").textContent.split("\nКадры №")[0],crc:JSON.parse(snapshot()).crc32,changes:screenChanges(f)};
+  warnings:el("coverage").textContent.split("\nКадры №")[0],crc:JSON.parse(snapshot()).crc32,changes:screenChanges(f,d.threshold)};
  const raw=JSON.stringify(output);
  if(new TextEncoder().encode(raw).length<=32000000)return raw;
+ delete output.changes.details;
+ const compact=JSON.stringify(output);
+ if(new TextEncoder().encode(compact).length<=32000000)return compact;
  output.changes.entries=null;
  return JSON.stringify(output);
 }
