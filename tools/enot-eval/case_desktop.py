@@ -5,6 +5,7 @@ survives loss of both outcome copies. A start receipt survives a files-only
 transfer and blocks old readers. Whole-profile rollback is out of scope.
 """
 from datetime import datetime
+from html import escape
 from pathlib import Path
 import json
 import os
@@ -118,12 +119,41 @@ def _check_registration(journal, pin):
         raise RegistrationMismatch("Registration changed")
 
 
+def _missing_fee_labels(text, ext, missing):
+    """Revise only the three adjacent rows of a verified missing-price card.
+
+    Keep the pinned engine's renderer intact for earlier receipts. Preserve
+    the SVG coordinates and never replace a cash line on its own: a known
+    prohibition can have exactly the same recorded cash and fee.
+    """
+    boundary = r"(<br>)" if ext == "html" else r"(</text><text [^>]*>)"
+    for account in missing:
+        rows = account["ledger"]
+        entry, = (row for row in rows if row["action"] == "enter")
+        require(account["net"] is None and account["fees"] == entry["fee"]
+                and not any(row["action"] == "exit" for row in rows),
+                "Ambiguous missing-price fee")
+        cash, fee = rows[-1]["after"], entry["fee"]
+        symbol, price = account["key"][1], entry["locked"]
+        original = (f"Свободно {cash} · комиссии {fee}", "Нет цены выхода",
+                    f"{symbol} · вход по {price}")
+        revised = (f"По журналу свободно {cash}", f"Комиссия за вход {fee}, за выход — ?",
+                   f"{symbol} · вход {price}, нет цены выхода")
+        pattern = ">" + boundary.join(re.escape(escape(s)) for s in original) + "<"
+        a, b, c = map(escape, revised)
+        text, changed = re.subn(pattern, lambda m: ">" + a + m[1] + b + m[2] + c + "<",
+                                text, count=1)
+        require(changed == 1, "Missing fee label in export")
+    return text
+
+
 def _desktop_export(journal, pin, result, *, check=None):
     """Keep the registration in receipts, off the visible pre-outcome plan.
 
     The original engine and CLI format remain byte-exact for old profiles.
     A format tag selects a renderer, never a substitute for verification.
     """
+    version = None
     if check is not None:
         _directory(check)
         manifest = check / "receipts.json"
@@ -132,20 +162,29 @@ def _desktop_export(journal, pin, result, *, check=None):
         require(type(metadata) is dict, "Bad screen receipt")
         if metadata.get("version") == 1:
             return case.export(journal, pin, result, check=check)
-        require(metadata.get("version") == 2, "Unknown desktop screen")
+        version = metadata.get("version")
+        require(version in (2, 3), "Unknown desktop screen")
 
     before, report = case.view(journal, pin, result)
+    summary = report and report["single_case"]
+    missing = [account for account in summary["values"].values()
+               if account["state"] == "missing_exit"] if summary else []
+    if version is None:
+        version = 3 if missing else 2
+    require(version != 3 or bool(missing), "Unexpected missing-price screen")
 
     def render(ext, outcome):
         draw = case._html if ext == "html" else case._svg
         # The outcome folder contains its own copy of the original plan.
         text = draw(before, report if outcome else None, pin if outcome else "без кода", outcome)
+        if outcome and version == 3:
+            text = _missing_fee_labels(text, ext, missing)
         return text.replace("Сверьте квитанции через read --check.",
                             "Проверьте запись в приложении через «Открыть прежний».")
 
     files = case_export.bundle(render, pin, result)
     receipt = json.loads(files["receipts.json"])
-    receipt["version"] = 2
+    receipt["version"] = version
     files["receipts.json"] = (json.dumps(receipt, sort_keys=True, indent=2) + "\n").encode()
     if check is not None:
         case_export.check(check, files)
@@ -636,6 +675,7 @@ def content(before, report):
             if account["state"] == "missing_exit":
                 details[0] = "По журналу · " + details[0]
                 details[details.index("Нет цены выхода")] = "Зачисления нет · состояние позиции неизвестно"
+                details.insert(1, "Комиссия за выход неизвестна")
             index = details.index(case._drawdown(valuation["drawdown"]))
             details[index:index+1] = _drawdown_lines(valuation)
             details.extend(report.get("position_notes", {}).get(role, []))
