@@ -235,6 +235,72 @@ class Desktop(TestCase):
                 return prepare(root, "unconfirmed")
         return patch.object(c, "prepare", create)
 
+    def mixed_record(self, symbol, world):
+        c = desktop.case
+        notice = dict(kind="unclear", source=c.SOURCE, seq=1, uid=symbol,
+                      effective_ms=c.D+30000, got_ms=c.D+30100)
+        mark = dict(kind="mark", source=c.SOURCE, through_ms=c.Q, last=1, got_ms=c.Q+100)
+        with self.listing_prefix([notice, mark]):
+            name = self.store.new()
+        with patch.object(c, "_world", return_value=world):
+            self.store.reveal(name)
+        return name
+
+    def test_settlement_keeps_its_clock_and_net_when_peer_permission_is_unknown(self):
+        c = desktop.case
+        for unclear, role, known, price, cash, net, delta, fees in (
+                (c.B, "local", c.A, 68, 107, 6, 77, 1), (c.A, "A", c.B, 65, 94, -7, -54, -1)):
+            name = self.mixed_record(unclear, c._world("demo"))
+            stamp = desktop.inventory(self.home)
+            labels = self.rendered(name)
+            _, result, _, report = self.store.read(name)
+            stage = self.store.paths(name)[0]/"outcome"
+            views = ["\\n".join(labels)]
+            for ext in ("html", "svg"):
+                screen = stage/"screen"
+                before = (screen/("before."+ext)).read_text("utf8")
+                for line in report["mixed_exit"]:
+                    self.assertNotIn(line, before)
+                views.append((screen/("after."+ext)).read_text("utf8"))
+            for view in views:
+                self.assertIn(f"{known} · Позиция закрыта. Защита не подтверждена.", view)
+                self.assertNotIn(f"{known} · Исход зависит", view)
+                self.assertIn(f"{known} · выход {price} · зачислено {price-1} в +60500 мс", view)
+                self.assertIn(f"свободно {cash} · комиссии 2 · чистыми {net:+d}", view)
+                self.assertIn(f"Разница чистого итога с полным отказом {net:+d}", view)
+                self.assertIn(f"{unclear} · чистый итог неизвестен", view)
+                self.assertIn(f"Если выход {unclear} запрещён · разница свободных средств {delta:+d} · комиссий {fees}", view)
+                self.assertIn(f"Если выход {unclear} разрешён · разница чистых итогов +13", view)
+                self.assertIn("Разница чистых итогов неизвестна", view)
+            self.assertEqual(desktop.inventory(self.home), stamp)
+            check, = [x for x in report["credit_checks"] if x["uid"] == known]
+            check["earliest_credit_ms"] += 1
+            with self.assertRaisesRegex(ValueError, "Inconsistent settled balance"):
+                desktop._verified_settlement(stage/"journal", result, report, role)
+            check["earliest_credit_ms"] -= 1
+            witness = report["conditional_envelope"][-1]["shared"][0]
+            witness["accounts"][c.ROLES.index(role)]["ledger"][-1]["after"] += 1
+            with self.assertRaisesRegex(ValueError, "Disputed settled ledger"):
+                desktop._verified_settlement(stage/"journal", result, report, role)
+
+    def test_missing_peer_price_does_not_hide_a_settled_loss_or_imply_sale(self):
+        c = desktop.case
+        world = c._world("gap-b")
+        world["messages"][c.A][-2]["price"] = 61
+        world["messages"][c.A][-1]["received_ms"] = c.D+62000
+        name = self.mixed_record(c.B, world)
+        text = " ".join(self.rendered(name))
+        self.assertIn("TEST-A#1 · выход 61 · зачислено 60 в +62000 мс", text)
+        self.assertIn("свободно 100 · комиссии 2 · чистыми -1", text)
+        self.assertIn("TEST-B#1 · чистый итог неизвестен", text)
+        self.assertNotIn("Если выход TEST-B#1 разрешён · разница", text)
+        self.assertIn("Разница чистых итогов неизвестна", text)
+        name = self.mixed_record(c.A, c._world("gap-b"))
+        text = " ".join(self.rendered(name))
+        self.assertIn("TEST-B#1 · Состояние позиции неизвестно", text)
+        self.assertNotIn("Позиция закрыта", text)
+        self.assertNotIn(" · зачислено ", text)
+
     def test_unresolved_exit_reasons_bound_to_proof_in_all_views(self):
         c = desktop.case
         mark = dict(kind="mark", source=c.SOURCE, through_ms=c.Q, last=1, got_ms=c.Q+100)
@@ -403,7 +469,7 @@ class Desktop(TestCase):
             self.assertIn(f"Свободно {certain} · комиссии 1", lines)
             folder = self.store.paths(name)[0]
             screen = folder / "outcome" / "screen"
-            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 31)
+            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 32)
             for ext in ("html", "svg"):
                 raw = (screen / ("after." + ext)).read_text(encoding="utf-8")
                 self.assertEqual(raw.count("Комиссия за вход 1, за выход — ?"), 1)
@@ -2746,7 +2812,7 @@ class Desktop(TestCase):
         for step in ("plan", "outcome"):
             screen = self.folder / step / "screen"
             receipt = json.loads((screen / "receipts.json").read_bytes())
-            self.assertEqual(receipt["version"], 31)
+            self.assertEqual(receipt["version"], 32)
             self.assertEqual(receipt["decision"], pin)
             self.assertEqual(receipt["outcome"], result if step == "outcome" else None)
             for ext in ("html", "svg"):
@@ -2786,7 +2852,7 @@ class Desktop(TestCase):
         pin = self.store.read(self.name)[0]
         manifest = screen / "receipts.json"
         raw = manifest.read_bytes()
-        for version in (*range(1, 31), 32):
+        for version in (*range(1, 32), 33):
             manifest.write_text(json.dumps(dict(json.loads(raw), version=version)), encoding="utf-8")
             with self.assertRaises(ValueError):
                 desktop._desktop_export(journal, pin, None, check=screen)
