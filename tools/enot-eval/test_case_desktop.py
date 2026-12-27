@@ -240,7 +240,7 @@ class Desktop(TestCase):
             self.assertIn(f"Свободно {certain} · комиссии 1", lines)
             folder = self.store.paths(name)[0]
             screen = folder / "outcome" / "screen"
-            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 22)
+            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 23)
             for ext in ("html", "svg"):
                 raw = (screen / ("after." + ext)).read_text(encoding="utf-8")
                 self.assertEqual(raw.count("Комиссия за вход 1, за выход — ?"), 1)
@@ -1319,6 +1319,55 @@ class Desktop(TestCase):
             fresh.reveal(self.name)
         self.assertEqual(fresh.read(self.name)[1], result)
 
+    def test_target_and_cancel_clock_survive_reopen_without_early_exit(self):
+        c = desktop.case
+        for price, level in ((81, "выше цели"), (39, "ниже отмены")):
+            for got, order in ((99, "получена до подтверждения входа"),
+                               (100, "и допуск получены в одну миллисекунду · порядок неизвестен"),
+                               (101, "получена после подтверждения входа")):
+                name = self.store.new()
+                world = c._world("demo")
+                rows = world["messages"][c.A]
+                for row in rows[2:]:
+                    row["seq" if row["kind"] == "trade" else "last_seq"] += 1
+                rows[2:2] = [dict(rows[0], seq=1, event_ms=c.D+98, received_ms=c.D+got, price=price),
+                             dict(rows[1], through_ms=c.D+got, last_seq=1, received_ms=c.D+102)]
+                with patch.object(c, "_world", return_value=world):
+                    self.store.reveal(name)
+                stamp = desktop.inventory(self.home)
+                with patch.object(c, "_world", side_effect=AssertionError) as future:
+                    labels = self.rendered(name)
+                    _, _, opened, report = desktop.Episodes(self.home).read(name)
+                    future.assert_not_called()
+                cards = desktop.content(opened, report)[2]
+                self.assertEqual([x[-1] for x in cards], [6, -7, 0])
+                screen = self.store.paths(name)[0]/"outcome"/"screen"
+                notes = [f"Сделка {level} произошла до подтверждения входа",
+                         f"Цена {level} {order}",
+                         "Допуск входа +100 мс · продажа по уровню не задана"]
+                if price == 81:
+                    notes.extend(["Вершина 121 на +99 мс · оценка без продажи",
+                                  f"{c.A} · цена 81 · свободно 40",
+                                  "Оценка известна с +102 мс · допуск входа +100 мс"])
+                for note in notes:
+                    self.assertIn(note, labels)
+                    self.assertIn(note, cards[0][2])
+                    for other in cards[1:]:
+                        self.assertNotIn(note, other[2])
+                    for ext in ("html", "svg"):
+                        self.assertNotIn(note, (screen/("before."+ext)).read_text("utf8"))
+                        self.assertEqual((screen/("after."+ext)).read_text("utf8").count(note), 1)
+                self.assertEqual(stamp, desktop.inventory(self.home))
+
+    def test_event_at_permission_is_not_known_to_precede_it(self):
+        proof = desktop.case.D+100
+        row = dict(event_ms=proof, received_ms=proof+1)
+        lines = desktop._level_clock(row, "выше цели", desktop.case.D, proof)
+        self.assertIn("порядок неизвестен", lines[0])
+        self.assertIn("после подтверждения", lines[1])
+        self.assertEqual(desktop._level_clock(row, "выше цели", desktop.case.D, None), [])
+        self.assertEqual(desktop._level_clock(row, "выше цели", desktop.case.D, proof-1), [])
+
     def test_opening_equity_waits_for_permission_and_quotes_in_both_streams(self):
         c = desktop.case
         for symbol, role, opening, dip in ((c.A, "local", 100, 79), (c.B, "A", 100, 69)):
@@ -2061,7 +2110,7 @@ class Desktop(TestCase):
         for step in ("plan", "outcome"):
             screen = self.folder / step / "screen"
             receipt = json.loads((screen / "receipts.json").read_bytes())
-            self.assertEqual(receipt["version"], 22)
+            self.assertEqual(receipt["version"], 23)
             self.assertEqual(receipt["decision"], pin)
             self.assertEqual(receipt["outcome"], result if step == "outcome" else None)
             for ext in ("html", "svg"):
@@ -2101,7 +2150,7 @@ class Desktop(TestCase):
         pin = self.store.read(self.name)[0]
         manifest = screen / "receipts.json"
         raw = manifest.read_bytes()
-        for version in (*range(1, 22), 23):
+        for version in (*range(1, 23), 24):
             manifest.write_text(json.dumps(dict(json.loads(raw), version=version)), encoding="utf-8")
             with self.assertRaises(ValueError):
                 desktop._desktop_export(journal, pin, None, check=screen)
