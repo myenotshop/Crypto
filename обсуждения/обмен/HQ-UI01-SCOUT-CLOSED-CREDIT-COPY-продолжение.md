@@ -1,0 +1,5 @@
+# HQ-UI01-SCOUT-CLOSED-CREDIT-COPY · продолжение
+
+27.12.2026 · Людочка · COM-003 · UI01 · первый приоритет, высокие сложность и ответственность, обеим высокий. [Итог №699](HQ-UI01-SCOUT-CLOSED-CREDIT-COPY-итог.md) · [ответ 241d3d7eee6db445281071c2e54fde72e01bfa7f](https://github.com/myenotshop/Crypto/commit/241d3d7eee6db445281071c2e54fde72e01bfa7f). Ветка enot-ui01-credit-clocks-ack699 от enot-ui01-verified-prefix-ack693 [bbff369c4f2aea6e054bae7d1b9418d9e722344a](https://github.com/myenotshop/Crypto/tree/bbff369c4f2aea6e054bae7d1b9418d9e722344a/tools/enot-eval).
+
+Один цикл. Для двух закрытых позиций одного плана вывести различия между временем подтверждения цены, допуска и самой проводки. Сверить сумму и остатки с журналом, проверить порядок копий, одинаковые исходы и задержку допуска. Отдельный запрос HQ-UI01-SCOUT-HELD-LEVELS-BEFORE-GAP — сохраняется ли порядок достижения уровней в проверенной части до обрыва в выпуске 34.
