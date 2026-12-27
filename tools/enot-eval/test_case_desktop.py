@@ -164,7 +164,7 @@ class Desktop(TestCase):
             self.assertIn(f"Свободно {certain} · комиссии 1", lines)
             folder = self.store.paths(name)[0]
             screen = folder / "outcome" / "screen"
-            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 18)
+            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 19)
             for ext in ("html", "svg"):
                 raw = (screen / ("after." + ext)).read_text(encoding="utf-8")
                 self.assertEqual(raw.count("Комиссия за вход 1, за выход — ?"), 1)
@@ -776,6 +776,63 @@ class Desktop(TestCase):
         with self.assertRaises(ValueError):
             fresh.reveal(self.name)
         self.assertEqual(fresh.read(self.name)[1], result)
+
+    def test_opening_equity_waits_for_permission_and_quotes_in_both_streams(self):
+        c = desktop.case
+        for symbol, role, opening, dip in ((c.A, "local", 100, 79), (c.B, "A", 100, 69)):
+            for t in (99, 100, 101):
+                name = self.store.new()
+                world = c._world("demo")
+                rows = world["messages"][symbol]
+                for r in rows[2:]:
+                    r["seq" if r["kind"] == "trade" else "last_seq"] += 1
+                rows[2:2] = [dict(rows[0], seq=1, event_ms=c.D+98, received_ms=c.D+99, price=39),
+                             dict(rows[1], last_seq=1, through_ms=c.D+99, received_ms=c.D+t)]
+                with patch.object(c, "_world", return_value=world):
+                    self.store.reveal(name)
+                stamp = desktop.inventory(self.home)
+                labels = self.rendered(name)
+                _, _, opened, report = desktop.Episodes(self.home).read(name)
+                cards = desktop.content(opened, report)[2]
+                lines = cards[c.ROLES.index(role)][2]
+                self.assertEqual(report["entry_proofs"], {"local": c.D+100, "A": c.D+100})
+                self.assertEqual(("Цена и допуск в одну миллисекунду · порядок неизвестен" in lines), t == 100)
+                for other, card in zip(c.ROLES, cards):
+                    if other != role:
+                        self.assertNotIn("Цена ниже отмены получена до подтверждения входа", card[2])
+                screen = self.store.paths(name)[0]/"outcome"/"screen"
+                for ext in ("html", "svg"):
+                    blind = (screen/("before."+ext)).read_text("utf8")
+                    after = (screen/("after."+ext)).read_text("utf8")
+                    for line in ("Цена для оценки доказана +99 мс · допуск входа +100 мс",
+                                 f"Оценка счёта {opening} · подтверждена +100 мс · срок +5000 мс",
+                                 f"Счёт {dip} известен с +{max(t,100)} мс · допуск входа +100 мс",
+                                 "Цена ниже отмены получена до подтверждения входа"):
+                        self.assertIn(line, labels)
+                        self.assertIn(line, lines)
+                        self.assertNotIn(line, blind)
+                        self.assertEqual(after.count(line), 1)
+                    self.assertNotIn("Оценка счёта 100 · подтверждена +99 мс", after)
+                self.assertEqual(stamp, desktop.inventory(self.home))
+
+    def test_match_permission_by_position_not_first_attempt_or_latest_clock(self):
+        c = desktop.case
+        prepare = c.prepare
+        with patch.object(c, "prepare", lambda r: prepare(r, "late-entry")):
+            name = self.store.new()
+        self.store.reveal(name)
+        report = self.store.read(name)[3]
+        by_symbol = {r["uid"]: r for r in report["attempts"]}
+        by_symbol[c.A]["proof_ms"] = c.D+250
+        by_symbol[c.B]["proof_ms"] = c.D+150
+        self.assertEqual(desktop._entry_proofs(report), {"local": c.D+150, "A": c.D+150})
+        by_symbol[c.B]["status"] = "denied"
+        with self.assertRaises(ValueError):
+            desktop._entry_proofs(report)
+        by_symbol[c.B]["status"] = "allowed"
+        by_symbol[c.B]["roles"] = ["A"]
+        with self.assertRaises(ValueError):
+            desktop._entry_proofs(report)
 
     def test_minute_boundary_distinguishes_last_price_and_successor(self):
         c = desktop.case
@@ -1418,7 +1475,7 @@ class Desktop(TestCase):
         for step in ("plan", "outcome"):
             screen = self.folder / step / "screen"
             receipt = json.loads((screen / "receipts.json").read_bytes())
-            self.assertEqual(receipt["version"], 18)
+            self.assertEqual(receipt["version"], 19)
             self.assertEqual(receipt["decision"], pin)
             self.assertEqual(receipt["outcome"], result if step == "outcome" else None)
             for ext in ("html", "svg"):
@@ -1458,7 +1515,7 @@ class Desktop(TestCase):
         pin = self.store.read(self.name)[0]
         manifest = screen / "receipts.json"
         raw = manifest.read_bytes()
-        for version in (*range(1, 18), 19):
+        for version in (*range(1, 19), 20):
             manifest.write_text(json.dumps(dict(json.loads(raw), version=version)), encoding="utf-8")
             with self.assertRaises(ValueError):
                 desktop._desktop_export(journal, pin, None, check=screen)
