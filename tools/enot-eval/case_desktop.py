@@ -439,7 +439,26 @@ def _net_panel(text, ext, report):
     return text, lines + _pair_context(report, cards)
 
 
-def _protection_panel(text, ext, report, *, followup=False, costs=False):
+_THRESHOLD_NOTE = ("Одна единица по цене среза. Порог учитывает две комиссии. "
+                   "Исполнение требует допуска и цены.")
+
+
+def _plan_costs(before):
+    """One hypothetical purchase per candidate. Use only the original decision snapshot."""
+    fee = case.linked.FEE
+    lines = {}
+    for candidate in before["snapshot"]["candidates"]:
+        symbol = candidate["symbol"]
+        if symbol in before["row"]["rejected"]:
+            continue
+        price = candidate["inputs"]["price"]["value"]
+        debit = price + fee
+        lines[symbol] = (f"На вход с комиссией {debit} · "
+                         f"Выход в ноль {debit + fee} (+{2 * fee})")
+    return lines
+
+
+def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=None):
     lines = [_PROTECTION_NOTE]
     lines.extend(f"{case.NAMES[role]} · {value}" for role, value in _protection(report).items())
     if followup:
@@ -450,6 +469,9 @@ def _protection_panel(text, ext, report, *, followup=False, costs=False):
     if costs:
         text, notes = _net_panel(text, ext, report)
         lines.extend(notes)
+    if plan is not None:
+        lines.append(_THRESHOLD_NOTE)
+        lines.extend(f"{symbol} · {line}" for symbol, line in _plan_costs(plan).items())
     if ext == "html":
         require(text.count("</header>") == 1, "Unexpected HTML header")
         panel = '<section class="alert">' + "".join(f"<p>{escape(s)}</p>" for s in lines)
@@ -499,14 +521,14 @@ def _desktop_export(journal, pin, result, *, check=None):
         if metadata.get("version") == 1:
             return case.export(journal, pin, result, check=check)
         version = metadata.get("version")
-        require(version in (2, 3, 4, 5, 6, 7, 8, 9, 10), "Unknown desktop screen")
+        require(version in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11), "Unknown desktop screen")
 
     before, report = case.view(journal, pin, result)
     summary = report and report["single_case"]
     missing = [account for account in summary["values"].values()
                if account["state"] == "missing_exit"] if summary else []
     if version is None:
-        version = 10
+        version = 11
     deadlines = _idea_deadlines(journal, before) if version >= 7 else None
     require(version != 3 or bool(missing), "Unexpected missing-price screen")
 
@@ -525,7 +547,8 @@ def _desktop_export(journal, pin, result, *, check=None):
                     text = _turnover_html(text, before, deadlines)
             if version >= 8:
                 text = _protection_panel(text, ext, report if outcome else None,
-                                         followup=version >= 9, costs=version >= 10)
+                                         followup=version >= 9, costs=version >= 10,
+                                         plan=before if version >= 11 and not outcome else None)
             return text.replace("Сверьте квитанции через read --check.",
                                 "Для проверки нажмите «Открыть прежний».")
         return text.replace("Сверьте квитанции через read --check.",
@@ -1025,6 +1048,7 @@ def content(before, report):
     """Presentation derived only from the verified fixture, in decision order."""
     row = before["row"]
     data = {c["symbol"]: c["inputs"] for c in before["snapshot"]["candidates"]}
+    costs = _plan_costs(before)
     cards = []
     for symbol in case.PLAN.initial:
         turnover = row["selection"]["selected"][symbol]["value"]
@@ -1034,6 +1058,7 @@ def content(before, report):
         else:
             answers = {a["actor"]: a for a in row["answers"] if a["symbol"] == symbol}
             lines = _intent_lines(answers, data[symbol])
+            lines.append(costs[symbol])
             lines.extend(before.get("deadlines", {}).get(symbol, []))
         lines.extend(_turnover_lines(before, symbol))
         lines.extend(before.get("input_notes", {}).get(symbol, []))
@@ -1048,6 +1073,7 @@ def content(before, report):
         case._timing(before),
         _PROTECTION_NOTE,
         _EXIT_LIMIT,
+        _THRESHOLD_NOTE,
         "Уровень входа и затраты рассчитаны по цене среза. Котировка нужна для сверки. "
         "В примере цены графика в последней точке, среза и котировки заданы одним числом для каждого кандидата. "
         "OI задан вручную. Независимого подтверждения рынка нет."]
