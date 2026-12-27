@@ -473,7 +473,7 @@ class Desktop(TestCase):
             self.assertIn(f"Свободно {certain} · комиссии 1", lines)
             folder = self.store.paths(name)[0]
             screen = folder / "outcome" / "screen"
-            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 34)
+            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 35)
             for ext in ("html", "svg"):
                 raw = (screen / ("after." + ext)).read_text(encoding="utf-8")
                 self.assertEqual(raw.count("Комиссия за вход 1, за выход — ?"), 1)
@@ -2455,6 +2455,92 @@ class Desktop(TestCase):
                 desktop.Episodes(self.home).reveal(self.name)
             provider.assert_called_once()
 
+    def test_held_level_order_survives_reopen_without_filling_the_gap(self):
+        c = desktop.case
+        prepare = c.prepare
+        with patch.object(c, "prepare", lambda p: prepare(p, "held-b")):
+            name = self.store.new()
+        up = "Порядок наблюдений · сначала выше цели, затем ниже отмены"
+        down = "Порядок наблюдений · сначала ниже отмены, затем выше цели"
+        cases = [([91, 49, 65, 67, 63], up, 20000),
+                 ([49, 91, 65, 67, 63], down, 20000),
+                 ([71, 49, 92, 50, 63], down, 30000),
+                 ([49, 78, 50, 67, 63], None, None),
+                 ([91, None, 49, 67, 63], None, None),
+                 ([71, None, 91, 49, 63], None, None)]
+        for i, (prices, order, proof) in enumerate(cases):
+            with self.subTest(prices=prices):
+                store = desktop.Episodes(shutil.copytree(self.home, self.home.parent/f"path-{i}"))
+                world = c._world("gap-b")
+                rows = world["messages"][c.B]
+                for row in rows:
+                    if row.get("seq", 0):
+                        row["price"] = prices[row["seq"]-1]
+                rows[:] = [r for r in rows if r.get("price", 0) is not None]
+                with patch.object(c, "_world", return_value=world):
+                    store.reveal(name)
+                stamp = desktop.inventory(store.home)
+                with patch.object(c, "_world", side_effect=AssertionError):
+                    _, _, before, report = desktop.Episodes(store.home).read(name)
+                    account = report["single_case"]["values"]["A"]
+                    self.assertIsNone(account["net"])
+                    self.assertEqual([r["action"] for r in account["ledger"]], ["enter"])
+                    card = desktop.content(before, report)[2][1][2]
+                    screen = store.paths(name)[0]/"outcome"/"screen"
+                    views = ["\n".join(card)]
+                    for ext in ("html", "svg"):
+                        self.assertNotIn("Порядок доказан", (screen/f"before.{ext}").read_text("utf8"))
+                        views.append((screen/f"after.{ext}").read_text("utf8"))
+                    for view in views:
+                        self.assertIn("Уровни на проверенном участке · отмена 50 · цель 90", view)
+                        self.assertIn("Это наблюдения. Продажи по уровням нет.", view)
+                        if order:
+                            self.assertIn(order, view)
+                            self.assertIn(f"Порядок доказан +{proof} мс", view)
+                            self.assertIn("Участок подтверждён +50500 мс", view)
+                        else:
+                            self.assertNotIn("Порядок доказан", view)
+                            self.assertIn("После разрыва порядок неизвестен.", view)
+                        if None in prices:
+                            self.assertIn("Сделки №2 нет в записи", view)
+                            self.assertNotIn("Первая цена ниже отмены · 49", view)
+                        if i in (3, 5):
+                            self.assertNotIn("Первая цена выше цели · 91", view)
+                self.assertEqual(stamp, desktop.inventory(store.home))
+
+    def test_held_level_order_waits_for_intervening_receipt_and_ignores_repeats(self):
+        c = desktop.case
+        tape = c._world("gap-b")["messages"][c.B]
+        def show():
+            return desktop._observed_prices(c.B, tape, c.D, 50, 90, partial=True, permission=c.D+100)
+        rows = [r for r in tape if r["kind"] == "trade"]
+        rows[1].update(price=90, received_ms=c.D+42000)
+        rows[2].update(price=50)
+        rows[3].update(price=49, received_ms=c.D+41000)
+        rows[4].update(price=91)
+        tape.append(dict(rows[1], received_ms=c.D+48000))
+        tape.reverse()
+        lines = show()
+        self.assertIn("Порядок наблюдений · сначала ниже отмены, затем выше цели", lines)
+        self.assertIn("Порядок доказан +42000 мс", lines)
+        self.assertIn(desktop._DELIVERY_RULE, lines)
+        self.assertEqual(sum(s.startswith("Касание") for s in lines), 2)
+        rows[3]["price"] = 50
+        self.assertNotIn("Порядок доказан", str(show()))
+
+    def test_held_level_order_uses_sequence_for_tied_events(self):
+        c = desktop.case
+        tape = c._world("gap-b")["messages"][c.B]
+        tape[2]["price"] = 91
+        tape[2]["received_ms"] = c.D+10100
+        tape[4].update(event_ms=c.D+9999, price=49, received_ms=c.D+10000)
+        tape[3]["last_seq"] = 2
+        lines = desktop._observed_prices(c.B, tape, c.D, 50, 90, partial=True, permission=c.D+10000)
+        self.assertIn("События в одну миллисекунду · порядок по номерам сделок", lines)
+        self.assertIn("Порядок наблюдений · сначала выше цели, затем ниже отмены", lines)
+        self.assertIn("Порядок доказан +10100 мс", lines)
+        self.assertIn("Сделка выше цели произошла до подтверждения входа", lines)
+
     def test_held_verified_prefix_survives_reopen_and_export(self):
         c = desktop.case
         prepare = c.prepare
@@ -2596,7 +2682,7 @@ class Desktop(TestCase):
             old = self.store.reveal(name)
         self.assertEqual(modern.reveal(name), old)
         stamp = desktop.inventory(self.home.parent)
-        for first, second, a, b in ((self.store, modern, 1, 34), (modern, self.store, 34, 1)):
+        for first, second, a, b in ((self.store, modern, 1, 35), (modern, self.store, 35, 1)):
             w = self.controller()
             w.store = first
             w.picker.set(name)
@@ -3286,7 +3372,7 @@ class Desktop(TestCase):
         for step in ("plan", "outcome"):
             screen = self.folder / step / "screen"
             receipt = json.loads((screen / "receipts.json").read_bytes())
-            self.assertEqual(receipt["version"], 34)
+            self.assertEqual(receipt["version"], 35)
             self.assertEqual(receipt["decision"], pin)
             self.assertEqual(receipt["outcome"], result if step == "outcome" else None)
             for ext in ("html", "svg"):
@@ -3326,7 +3412,7 @@ class Desktop(TestCase):
         pin = self.store.read(self.name)[0]
         manifest = screen / "receipts.json"
         raw = manifest.read_bytes()
-        for version in (*range(1, 34), 35):
+        for version in (*range(1, 35), 36):
             manifest.write_text(json.dumps(dict(json.loads(raw), version=version)), encoding="utf-8")
             with self.assertRaises(ValueError):
                 desktop._desktop_export(journal, pin, None, check=screen)
