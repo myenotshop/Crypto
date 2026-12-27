@@ -164,7 +164,7 @@ class Desktop(TestCase):
             self.assertIn(f"Свободно {certain} · комиссии 1", lines)
             folder = self.store.paths(name)[0]
             screen = folder / "outcome" / "screen"
-            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 16)
+            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 17)
             for ext in ("html", "svg"):
                 raw = (screen / ("after." + ext)).read_text(encoding="utf-8")
                 self.assertEqual(raw.count("Комиссия за вход 1, за выход — ?"), 1)
@@ -777,6 +777,47 @@ class Desktop(TestCase):
             fresh.reveal(self.name)
         self.assertEqual(fresh.read(self.name)[1], result)
 
+    def test_between_steps_evidence_survives_restart_in_window_and_copies(self):
+        c = desktop.case
+        for marked, proof in ((True, 25500), (False, 30000)):
+            name = self.store.new()
+            world = c._world("demo")
+            rows = world["messages"][c.A]
+            for row in rows[6:]:
+                row["seq" if row["kind"] == "trade" else "last_seq"] += 1
+            rows.insert(6, dict(rows[0], seq=3, event_ms=c.D+24999, received_ms=c.D+25000, price=39))
+            if marked:
+                rows.insert(7, dict(rows[1], last_seq=3, through_ms=c.D+25000, received_ms=c.D+25500))
+            with patch.object(c, "_world", return_value=world):
+                self.store.reveal(name)
+            stamp = desktop.inventory(self.home)
+            labels = self.rendered(name)
+            folder = self.store.paths(name)[0]
+            for ext in ("html", "svg"):
+                screen = folder / "outcome" / "screen"
+                old = (screen / ("before."+ext)).read_text("utf8")
+                new = (screen / ("after."+ext)).read_text("utf8")
+                self.assertEqual(old, (folder / "plan" / "screen" / ("before."+ext)).read_text("utf8"))
+                for line in ("Просадка с учётом движения между шагами ≥ 22",
+                             "Просадка 9 · шаг 10 с", "Цена 39",
+                             "Событие +24999 мс · получено +25000 мс",
+                             "Счёт 79 на +25000 мс · оценка задним числом",
+                             f"{c.A} · цена 39 · доказано +{proof} мс"):
+                    self.assertIn(line, labels)
+                    self.assertEqual(new.count(line), 1)
+                    self.assertNotIn(line, old)
+            self.assertEqual(stamp, desktop.inventory(self.home))
+
+    def test_extra_price_does_not_prove_the_next_grid_valuation(self):
+        c = desktop.case
+        rows = c._world("demo")["messages"][c.A]
+        for row in rows[6:]:
+            row["seq" if row["kind"] == "trade" else "last_seq"] += 1
+        rows.insert(6, dict(rows[0], seq=3, event_ms=c.D+24999, received_ms=c.D+25000, price=39))
+        self.assertIn("Цена 39", desktop._observed_prices(c.A, rows, c.D, 40))
+        rows.pop(8)  # Scheduled mark missing, separate from proof of the extra trade.
+        self.assertIn("недостаточно", desktop._observed_prices(c.A, rows, c.D, 40)[1])
+
     def test_interior_dip_is_visible_beside_grid_without_changing_execution(self):
         case = desktop.case
         world = case._world("demo")
@@ -801,6 +842,10 @@ class Desktop(TestCase):
         self.assertIn("TEST-A#1 · выход 68", cards[0][2])
         self.assertNotIn("≥ 31", str(cards[1:]))
         self.assertIn("Просадка 0 · шаг 10 с", cards[2][2])
+        rows.pop(5)
+        self.assertIn("Цена 30", desktop._observed_prices(case.A, rows, case.D, 40))
+        self.assertIn("недостаточно", desktop._observed_prices(
+            case.A, rows, case.D, 40, successor=False)[1])
         rows.pop(5)
         self.assertIn("недостаточно", desktop._observed_prices(case.A, rows, case.D, 40)[1])
 
@@ -1318,7 +1363,7 @@ class Desktop(TestCase):
         for step in ("plan", "outcome"):
             screen = self.folder / step / "screen"
             receipt = json.loads((screen / "receipts.json").read_bytes())
-            self.assertEqual(receipt["version"], 16)
+            self.assertEqual(receipt["version"], 17)
             self.assertEqual(receipt["decision"], pin)
             self.assertEqual(receipt["outcome"], result if step == "outcome" else None)
             for ext in ("html", "svg"):
@@ -1358,7 +1403,7 @@ class Desktop(TestCase):
         pin = self.store.read(self.name)[0]
         manifest = screen / "receipts.json"
         raw = manifest.read_bytes()
-        for version in (*range(1, 16), 17):
+        for version in (*range(1, 17), 18):
             manifest.write_text(json.dumps(dict(json.loads(raw), version=version)), encoding="utf-8")
             with self.assertRaises(ValueError):
                 desktop._desktop_export(journal, pin, None, check=screen)
