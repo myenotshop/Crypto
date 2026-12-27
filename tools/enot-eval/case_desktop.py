@@ -620,7 +620,7 @@ def _opening_gap(account):
 
 
 def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=None, priority=False,
-                      budget=False, evidence=False, exit_age=False):
+                      budget=False, evidence=False, exit_age=False, observations=False):
     lines = [_PROTECTION_NOTE]
     lines.extend(f"{case.NAMES[role]} · {value}" for role, value in _protection(report).items())
     if followup:
@@ -642,6 +642,8 @@ def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=No
             lines.append(_GRID_WAIT)
         if exit_age:
             lines.append(_EXIT_AGE)
+        if observations:
+            lines.append(_OBSERVATION_RULE)
     if budget and report and report["single_case"]:
         for role, account in report["single_case"]["values"].items():
             lines.extend(f"{case.NAMES[role]} · {line}" for line in _opening_gap(account))
@@ -649,6 +651,8 @@ def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=No
                 notes = _missing_lines(account["valuation"]) + report["mark_notes"][role]
                 if exit_age:
                     notes.extend(report["exit_notes"][role])
+                if observations:
+                    notes.extend(report["observation_notes"].get(role, []))
                 lines.extend(f"{case.NAMES[role]} · {line}" for line in notes)
     if ext == "html":
         require(text.count("</header>") == 1, "Unexpected HTML header")
@@ -699,17 +703,20 @@ def _desktop_export(journal, pin, result, *, check=None):
         if metadata.get("version") == 1:
             return case.export(journal, pin, result, check=check)
         version = metadata.get("version")
-        require(version in range(2, 16), "Unknown desktop screen")
+        require(version in range(2, 17), "Unknown desktop screen")
 
     before, report = case.view(journal, pin, result)
     summary = report and report["single_case"]
     missing = [account for account in summary["values"].values()
                if account["state"] == "missing_exit"] if summary else []
     if version is None:
-        version = 15
+        version = 16
     if version >= 14 and result is not None and summary:
         report["mark_notes"], report["exit_notes"] = _tape_notes(journal, result, summary,
                                                                  exit_age=version >= 15)
+        if version >= 16:
+            report["observation_notes"] = _position_notes(journal, result, before, report,
+                                                           observations_only=True)
     deadlines = _idea_deadlines(journal, before) if version >= 7 else None
     require(version != 3 or bool(missing), "Unexpected missing-price screen")
 
@@ -731,7 +738,8 @@ def _desktop_export(journal, pin, result, *, check=None):
                                          followup=version >= 9, costs=version >= 10,
                                          plan=before if version >= 11 and not outcome else None,
                                          priority=version >= 12, budget=version >= 13,
-                                         evidence=version >= 14, exit_age=version >= 15)
+                                         evidence=version >= 14, exit_age=version >= 15,
+                                         observations=version >= 16)
             return text.replace("Сверьте квитанции через read --check.",
                                 "Для проверки нажмите «Открыть прежний».")
         return text.replace("Сверьте квитанции через read --check.",
@@ -987,10 +995,47 @@ class Episodes:
         return result
 
 
+_OBSERVATION_RULE = ("Повторы одной сделки считаются один раз. Наблюдение цены "
+                     "не подтверждает исполнение по уровню.")
+
+
+def _unique_trades(symbol, rows):
+    """Use the earliest receipt of each immutable event. Keep the journal intact."""
+    stream = "synthetic/trade/v1/" + symbol
+    first = {}
+    repeats = 0
+    for row in rows:
+        if row.get("stream") != stream:
+            return None
+        if row["kind"] != "trade":
+            continue
+        if row.keys() != case.tape.TRADE:
+            return None
+        seq = row["seq"]
+        previous = first.get(seq)
+        if previous is not None:
+            if any(row[k] != previous[k] for k in case.tape.TRADE if k != "received_ms"):
+                return None
+            repeats += 1
+            if row["received_ms"] >= previous["received_ms"]:
+                continue
+        first[seq] = row
+    # Validate the original deliveries, including clocks and mark consistency.
+    if rows:
+        cut = max(r["received_ms"] for r in rows)
+        _, _, reason = case.tape.read(case.Q, cut, stream, rows)
+        if reason not in (None, "stale", "gap", "no_boundary"):
+            return None
+    return [first[n] for n in sorted(first)], repeats
+
+
 def _observed_prices(symbol, rows, entry_ms, level, target=None):
     """Only the synthetic minute with all scheduled samples and confirmed extra trades."""
-    trades = [r for r in rows if r["kind"] == "trade"]
     prefix = f"{symbol} · уровень отмены {level}"
+    unique = _unique_trades(symbol, rows)
+    if unique is None:
+        return [prefix, "Данных недостаточно для проверки всей минуты. Несогласованная лента."]
+    trades, repeats = unique
     # The exit quote alone does not establish coverage of the minute.
     # Each trade must fall in its own confirmed interval. A fixed transport
     # delay is not evidence of coverage. Keep ambiguous entry timing out.
@@ -1018,7 +1063,8 @@ def _observed_prices(symbol, rows, entry_ms, level, target=None):
         return (f"Событие +{t['event_ms']-entry_ms} мс · "
                 f"получено +{t['received_ms']-entry_ms} мс")
 
-    lines = [prefix, description]
+    lines = [prefix, description,
+             f"Уникальных сделок {len(trades)} · повторных доставок {repeats} · после решения {len(samples)}"]
     if first is not None:
         lines.extend([f"Цена {first['price']}", timing(first)])
     if first is not low:
@@ -1222,7 +1268,7 @@ def _tape_notes(journal, result, summary, *, exit_age=True):
     return notes, exits
 
 
-def _position_notes(journal, result, before, report):
+def _position_notes(journal, result, before, report, *, observations_only=False):
     registration, contract, tape = _released_tape(journal, result)
     notes = {}
     for role, account in report["single_case"]["values"].items():
@@ -1235,8 +1281,8 @@ def _position_notes(journal, result, before, report):
         idea, = (a for a in before["row"]["answers"] if a["actor"] == role
                  and a["symbol"] == symbol and a["status"] == "idea")
         rows = tape.get(symbol, [])
-        notes[role] = _cash_lines(account, report["credit_checks"], rows, contract)
-        if account["state"] == "withheld":
+        notes[role] = [] if observations_only else _cash_lines(account, report["credit_checks"], rows, contract)
+        if not observations_only and account["state"] == "withheld":
             notes[role].extend(_withheld_lines(journal, registration[3], report["planned_exits"],
                                                role, entry))
         observed = [r for r in rows if r["received_ms"] <= contract["cut_ms"]]
@@ -1392,6 +1438,7 @@ def content(before, report):
         _BUDGET_LIMIT,
         _GRID_WAIT,
         _EXIT_AGE,
+        _OBSERVATION_RULE,
         f"Причины в кавычках записаны до движения. Фактические входы и пропуски видны после раскрытия. Комиссия за сторону {fee}.",
         "Плановый выход через 60 секунд. Зачисление требует подтверждения цены и допуска. Исполнение по уровням отмены и цели не моделируется. Нет данных о стакане и проскальзывании.",
         case._timing(before),
