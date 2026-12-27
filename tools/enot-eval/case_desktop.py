@@ -14,6 +14,7 @@ from tempfile import TemporaryDirectory
 from xml.etree import ElementTree as ET
 import re
 import shutil
+from textwrap import wrap
 import uuid
 
 import case_export
@@ -954,10 +955,41 @@ def _scenario_export(text, report):
     return text
 
 
-def _pair_context(report, cards, *, named=False):
+_SHARED_TRADE = "Одна сделка на двух виртуальных счетах · одно наблюдение"
+
+
+def _shared_purchase(report):
+    """Compare verified fills within this decision. A skip is not a fill."""
+    summary = report["single_case"]
+    local, leader = (summary["values"][role] for role in ("local", "A"))
+    if local["state"] != "closed" or leader["state"] != "closed":
+        return []
+    if not any({p["left"], p["right"]} == {"local", "A"} and not p["conditional"]
+               for p in summary["pairs"]):
+        return []
+
+    def fills(account):
+        return [row for row in account["ledger"] if row["action"] in ("enter", "exit")]
+
+    trade = fills(local)
+    if (not local["key"] or local["key"] != leader["key"] or trade != fills(leader)
+            or [r["action"] for r in trade] != ["enter", "exit"]
+            or any(r["key"] != local["key"] for r in trade)):
+        return []
+    entry, sale = trade
+    price = sale["after"] - sale["before"] + sale["fee"]
+    reserve = case._reserve_lines(report)
+    who = _RETRO if reserve else "Енот"
+    context = ("Одно наблюдение в пересчёте. В варианте с резервом Енот не входил."
+               if reserve else _SHARED_TRADE)
+    return [f"{who} и Лидер оборота · {entry['key'][1]} · вход {entry['locked']} · выход {price}",
+            context, "Разница 0 из-за совпадения сделок. Комиссии учтены на каждом счёте."]
+
+
+def _pair_context(report, cards, *, named=False, shared=True):
     summary = report["single_case"]
     values = summary["values"]
-    lines = []
+    lines = _shared_purchase(report) if shared else []
     if any(p["delta"] == 0 and {values[p[k]]["state"] for k in ("left", "right")}
            == {"closed", "pass"} for p in summary["pairs"]):
         lines.append(_equal_participants(report, cards) if named else _EQUAL)
@@ -968,7 +1000,7 @@ def _pair_context(report, cards, *, named=False):
     return lines
 
 
-def _net_panel(text, ext, report):
+def _net_panel(text, ext, report, *, shared=False):
     if report is None:
         return text, ["В чистом итоге закрытой сделки учтены комиссии за вход и выход."]
     if not report["single_case"]:
@@ -987,7 +1019,7 @@ def _net_panel(text, ext, report):
     require(len(pattern.findall(text)) == len(zero_titles), "Unexpected zero titles")
     titles = iter(zero_titles)
     text = pattern.sub(lambda _: f">{next(titles)}</{tag}>", text)
-    return text, lines + _pair_context(report, cards)
+    return text, lines + _pair_context(report, cards, shared=shared)
 
 
 _THRESHOLD_NOTE = ("Одна единица по цене среза. Порог учитывает две комиссии. "
@@ -1058,19 +1090,54 @@ def _opening_gap(account):
     return lines
 
 
+def _plan_context(before, *, include_reasons=False):
+    local = [a for a in before["row"]["answers"] if a["actor"] == "local"]
+    passes = [a for a in local if a["status"] == "pass"]
+    if not passes:
+        return []
+    lines = []
+    if include_reasons:
+        for a in passes:
+            lines.append(f'Енот · {a["symbol"]} · отказ до движения')
+            lines.extend(wrap(f'Причина «{a["reason"]}»', 62, subsequent_indent="… "))
+    ideas = [a for a in local if a["status"] == "idea"]
+    if len(ideas) == 1:
+        lines.append(f"В плане только один вход · {ideas[0]['symbol']}")
+        if ideas[0]["reason"] == "Обе заявки по убыванию OI, пока хватает средств":
+            lines.append("Слова «Обе заявки» в записанной причине расходятся с планом.")
+    elif not ideas:
+        lines.append("Енот отказался от обоих входов до движения.")
+    return lines
+
+
+def _role_names(report, before=None):
+    if report and report["single_case"]:
+        cards, _ = case._accounts(report)
+        return {r: card[0] for r, card in zip(case.ROLES, cards, strict=True)}
+    if before and any(a["actor"] == "local" and a["status"] == "pass"
+                      for a in before["row"]["answers"]):
+        return dict(case.NAMES, local="Енот · выбор по плану")
+    return case.NAMES
+
+
 def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=None, priority=False,
                       budget=False, evidence=False, exit_age=False, observations=False,
                       intrastep=False, edge=False, entry_clock=False, scenarios=False, receipts=False,
-                      origin_lines=(), level_clock=False, sequence=False, delivery=False):
+                      origin_lines=(), level_clock=False, sequence=False, delivery=False,
+                      decisions=None):
     lines = [_PROTECTION_NOTE, *origin_lines]
-    lines.extend(f"{case.NAMES[role]} · {value}" for role, value in _protection(report).items())
+    names = case.NAMES
+    if decisions is not None:
+        names = _role_names(report, decisions)
+        lines.extend(_plan_context(decisions, include_reasons=True))
+    lines.extend(f"{names[role]} · {value}" for role, value in _protection(report).items())
     if followup:
         if report is None:
             lines.append(_EXIT_LIMIT)
         for role, balance in _open_balances(report).items():
-            lines.extend((f"{case.NAMES[role]} · {balance}", _NO_RETRY))
+            lines.extend((f"{names[role]} · {balance}", _NO_RETRY))
     if costs:
-        text, notes = _net_panel(text, ext, report)
+        text, notes = _net_panel(text, ext, report, shared=decisions is not None)
         lines.extend(notes)
     if plan is not None:
         lines.append(_THRESHOLD_NOTE)
@@ -1103,7 +1170,7 @@ def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=No
             lines.append(_DELIVERY_RULE)
     if budget and report and report["single_case"]:
         for role, account in report["single_case"]["values"].items():
-            lines.extend(f"{case.NAMES[role]} · {line}" for line in _opening_gap(account))
+            lines.extend(f"{names[role]} · {line}" for line in _opening_gap(account))
             if evidence:
                 notes = _missing_lines(account["valuation"]) + report["mark_notes"][role]
                 if intrastep:
@@ -1114,7 +1181,7 @@ def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=No
                     notes.extend(report["exit_notes"][role])
                 if observations:
                     notes.extend(report["observation_notes"].get(role, []))
-                lines.extend(f"{case.NAMES[role]} · {line}" for line in notes)
+                lines.extend(f"{names[role]} · {line}" for line in notes)
     if ext == "html":
         require(text.count("</header>") == 1, "Unexpected HTML header")
         panel = '<section class="alert">' + "".join(f"<p>{escape(s)}</p>" for s in lines)
@@ -1164,14 +1231,14 @@ def _desktop_export(journal, pin, result, *, check=None):
         if metadata.get("version") == 1:
             return case.export(journal, pin, result, check=check)
         version = metadata.get("version")
-        require(version in range(2, 26), "Unknown desktop screen")
+        require(version in range(2, 27), "Unknown desktop screen")
 
     before, report = case.view(journal, pin, result)
     summary = report and report["single_case"]
     missing = [account for account in summary["values"].values()
                if account["state"] == "missing_exit"] if summary else []
     if version is None:
-        version = 25
+        version = 26
     origin_lines = _origin_lines(before, _origins(journal, before)) if version >= 22 else ()
     if version >= 14 and result is not None and summary:
         if version >= 19:
@@ -1211,7 +1278,7 @@ def _desktop_export(journal, pin, result, *, check=None):
                                          edge=version >= 18, entry_clock=version >= 19,
                                          scenarios=version >= 20, receipts=version >= 21,
                                          origin_lines=origin_lines, level_clock=version >= 23, sequence=version >= 24,
-                                         delivery=version >= 25)
+                                         delivery=version >= 25, decisions=before if version >= 26 else None)
                 if version >= 20 and outcome and summary:
                     text = _scenario_export(text, report)
             return text.replace("Сверьте квитанции через read --check.",
@@ -2264,6 +2331,7 @@ def content(before, report):
     notes = [
         f"Открытый интерес (OI) {oi}, оборот выше у {leader}. Порог отбора {case.M.rule.reject_below}.",
         _priority_note(before),
+        *_plan_context(before),
         _OI_LIMIT,
         _BUDGET_LIMIT,
         _GRID_WAIT,
@@ -2370,10 +2438,11 @@ def _copy_differences(left, right):
         return "Недостаточно данных для сравнения карточек."
     lines = []
     reserve = case._reserve_lines(left) or case._reserve_lines(right)
+    names = _role_names(left)
     for role in case.ROLES:
         a, b = [report["single_case"]["values"][role] for report in (left, right)]
         first, second = _copy_value(a), _copy_value(b)
-        label = _RETRO if role == "local" and reserve else case.NAMES[role]
+        label = _RETRO if role == "local" and reserve else names[role]
         if first != second:
             lines.extend([label, f"Текущая · {first}", f"Вторая · {second}"])
     if not lines:
@@ -2830,8 +2899,9 @@ class Window:
             return panels
         state = "Исход уже открыт" if result else "Исход скрыт"
         line(f"{name}    ·    {state}", 11, NAVY, True)
+        names = _role_names(report, before)
         for role, balance in _open_balances(report).items():
-            line(f"{case.NAMES[role]} · {balance} {_NO_RETRY}", 11, "#a63521", True)
+            line(f"{names[role]} · {balance} {_NO_RETRY}", 11, "#a63521", True)
         if result:
             check = self.tk.Button(self.body, text="Сверить эпизод с другой копией",
                                    command=lambda: self.compare_copy(name, pin, result),
@@ -2883,7 +2953,7 @@ class Window:
                 line("Для одного инструмента допуск общий.")
             line(known + " Без общего рейтинга.")
             for role, value in _protection(report).items():
-                line(f"{case.NAMES[role]} · {value}", 10, NAVY, True)
+                line(f"{names[role]} · {value}", 10, NAVY, True)
             return
         if not results:
             line("План сохранён. Нажмите «Раскрыть», чтобы увидеть исход.",12,TEAL,True)
