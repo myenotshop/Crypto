@@ -43,6 +43,11 @@ button{background:#8ae8ce;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:
 <p>Сравните с оригиналом по номеру кадра и PTS. Учитываются только точечные заметки на этой же секунде без округления. Интервал не заменяет точку. Даже две точки не подтверждают смысл или просмотр. Первая выгрузка пары задаёт границу обмена. Для продолжения восстановите прежнюю сверку. Новая сверка с нуля не знает этой границы. Точка от реплики тоже считается. Ячейки сработавшего детектора нумеруются с 0 слева направо сверху вниз, до 4 × 4. В одной ячейке может быть несколько событий. Пик RGB — максимальная разница канала с предыдущим кадром, не важность.</p>
 <p id="changeInfo" role="status"></p>
 <label><input type="checkbox" id="allChanges">Только без точек у обеих до первого обмена</label>
+<label><input type="checkbox" id="byPeak">Сначала сильные изменения по пику RGB</label>
+<p>Слабое изменение тоже может быть важным. Поиск в текущем фильтре возвращает порядок по времени и отмечает первый переход на указанной секунде или позже.</p>
+<label>Секунды PTS <input type="text" inputmode="decimal" id="changeTime" size="12" maxlength="40"></label>
+<button id="changeJump">Найти в списке</button>
+<span id="changeResult" role="status"></span><br>
 <button id="changePrev">Назад</button><button id="changeNext">Дальше</button>
 <pre id="changeRows"></pre>
 </section>
@@ -234,6 +239,11 @@ function showChanges({pair,first}){
   (ca?.threshold!==cb?.threshold?"Порог только с одной стороны. ":""));
  const info=field("changeInfo"),out=field("changeRows"),all=field("allChanges");
  const prev=field("changePrev"),next=field("changeNext");
+ const rank=field("byPeak"),time=field("changeTime"),jump=field("changeJump"),result=field("changeResult");
+ rank.checked=false;
+ time.value=result.textContent="";
+ rank.disabled=time.disabled=jump.disabled=true;
+ rank.onchange=jump.onclick=null;
  const entries=pair.A.changes?.entries;
  if(!entries||!pair.B.changes?.entries){
   info.textContent=warning+"Нет двух полных индексов. Общие пропуски неизвестны. Проверьте screen/frames.jsonl в обеих копиях.";
@@ -247,42 +257,73 @@ function showChanges({pair,first}){
  const lateA=points(pair.A.notes.slice(first[0])),lateB=points(pair.B.notes.slice(first[1]));
  const sides=(l,r,t)=>[l.has(t)?"A":"",r.has(t)?"B":""].filter(Boolean).join(" + ")||"нет";
  const details=ca.details&&cb.details;
- function evidence(row){
+ function evidence(index){
   if(!details)return " · ячейки и пик неизвестны";
-  const [mask,peak]=details[gapIndexByFrame(row[0])];
+  const [mask,peak]=details[index];
   const ids=[];
   for(let k=0;k<16;k++)if(mask&(1<<k))ids.push(k);
   return " · ячеек "+ids.length+" ("+ids.join(", ")+") · пик RGB "+peak;
  }
- function gapIndexByFrame(id){
-  let lo=0,hi=entries.length;
-  while(lo<hi){
-   const mid=(lo+hi)>>>1;
-   if(entries[mid][0]<id)lo=mid+1;else hi=mid;
-  }
-  return lo;
- }
- const absent=entries.filter(([,t])=>!a.has(t)&&!b.has(t));
+ const chronological=entries.map((_,i)=>i);
+ const absent=chronological.filter(i=>!a.has(entries[i][1])&&!b.has(entries[i][1]));
  const size=40;
- let offset=0;
- function draw(){
-  const list=all.checked?absent:entries;
+ let offset=0,match=-1,list;
+ function resetList(){
+  list=all.checked?absent:chronological;
+  if(rank.checked&&details){
+   // Stable order for ties. Never sort the underlying evidence.
+   const buckets=Array.from({length:256},()=>[]);
+   for(const i of list)buckets[255-details[i][1]].push(i);
+   list=buckets.flat();
+  }
+  offset=0;
+  draw();
+ }
+ function draw(target=-1){
+  match=target;
+  result.textContent=match<0?"":"Найден кадр №"+entries[match][0]+" · "+entries[match][1]+" с";
   prev.disabled=offset===0;
   next.disabled=offset+size>=list.length;
-  info.textContent=warning+"По приложенным индексам · изменений "+entries.length+
+  info.textContent=warning+(details?(rank.checked?"По пику RGB. ":"По времени. "):"По времени. Нет двух наборов данных о силе. ")+"По приложенным индексам · изменений "+entries.length+
    " · до обмена без точки у обеих "+absent.length+" · скрыто фильтром "+(entries.length-list.length)+" · показано "+
    (list.length?(offset+1)+"–"+Math.min(offset+size,list.length):"0")+" из "+list.length;
-  out.textContent=list.slice(offset,offset+size).map(row=>{
-   const [i,t,png]=row;
-   return "Кадр №"+i+" · "+t+" с · "+(png?"пара PNG":"без пары PNG")+" · точки "+sides(a,b,t)+
-    " до обмена · после обмена "+sides(lateA,lateB,t)+evidence(row);
+  out.textContent=list.slice(offset,offset+size).map(index=>{
+   const [i,t,png]=entries[index];
+   return (index===match?"→ ":"")+"Кадр №"+i+" · "+t+" с · "+(png?"пара PNG":"без пары PNG")+" · точки "+sides(a,b,t)+
+    " до обмена · после обмена "+sides(lateA,lateB,t)+evidence(index);
   }).join("\n");
  }
  all.disabled=false;
- all.onchange=()=>{offset=0;draw()};
+ rank.disabled=!details;
+ time.disabled=jump.disabled=false;
+ all.onchange=rank.onchange=resetList;
+ jump.onclick=()=>{
+  const input=time.value.trim().replace(",",".");
+  const t=Number(input);
+  if(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(input)||!Number.isFinite(t)){
+   draw();
+   result.textContent="Укажите время числом в секундах.";
+   return;
+  }
+  const seq=all.checked?absent:chronological;
+  let lo=0,hi=seq.length;
+  while(lo<hi){
+   const mid=(lo+hi)>>>1;
+   if(entries[seq[mid]][1]<t)lo=mid+1;else hi=mid;
+  }
+  if(lo===seq.length){
+   draw();
+   result.textContent="В этом списке нет переходов с указанного времени.";
+   return;
+  }
+  rank.checked=false;
+  list=seq;
+  offset=lo-lo%size;
+  draw(seq[lo]);
+ };
  prev.onclick=()=>{offset=Math.max(0,offset-size);draw()};
  next.onclick=()=>{if(!next.disabled)offset+=size;draw()};
- draw();
+ resetList();
 }
 function display(state){
  const {rows,flags,history}=analyse(state);
