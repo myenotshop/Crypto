@@ -473,7 +473,7 @@ class Desktop(TestCase):
             self.assertIn(f"Свободно {certain} · комиссии 1", lines)
             folder = self.store.paths(name)[0]
             screen = folder / "outcome" / "screen"
-            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 33)
+            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 34)
             for ext in ("html", "svg"):
                 raw = (screen / ("after." + ext)).read_text(encoding="utf-8")
                 self.assertEqual(raw.count("Комиссия за вход 1, за выход — ?"), 1)
@@ -2455,6 +2455,67 @@ class Desktop(TestCase):
                 desktop.Episodes(self.home).reveal(self.name)
             provider.assert_called_once()
 
+    def test_held_verified_prefix_survives_reopen_and_export(self):
+        c = desktop.case
+        prepare = c.prepare
+        with patch.object(c, "prepare", lambda p: prepare(p, "held-b")):
+            name = self.store.new()
+        variants = ("demo", "gap-b", "missing", "mid-gap-b")
+        stores = [self.store] + [desktop.Episodes(shutil.copytree(self.home, self.home.parent/k))
+                                 for k in variants[1:]]
+        for store, mode in zip(stores, variants, strict=True):
+            world = c._world("demo" if mode == "missing" else mode)
+            if mode == "missing":
+                self.assertEqual(world["messages"][c.B].pop(-2)["seq"], 6)
+            with patch.object(c, "_world", return_value=world):
+                store.reveal(name)
+        stamp = desktop.inventory(self.home.parent)
+        with patch.object(c, "_world", side_effect=AssertionError):
+            for store, mode in zip(stores, variants, strict=True):
+                _, _, before, report = desktop.Episodes(store.home).read(name)
+                cards = desktop.content(before, report)[2]
+                self.assertNotIn("Минимум проверенного участка", str(cards[0]))
+                self.assertIsNone(cards[1][-1])
+                screen = store.paths(name)[0]/"outcome"/"screen"
+                views = ["\n".join(cards[1][2])]
+                for ext in ("html", "svg"):
+                    self.assertNotIn("Минимум проверенного участка",
+                                     (screen/f"before.{ext}").read_text("utf8"))
+                    views.append((screen/f"after.{ext}").read_text("utf8"))
+                for view in views:
+                    self.assertIn("Счёт 93 на +50000 мс", view)
+                    if mode == "demo":
+                        self.assertIn("Минимум наблюдений 63", view)
+                        self.assertNotIn("Минимум проверенного участка", view)
+                        continue
+                    point, low, n = (10000, 71, 1) if mode == "mid-gap-b" else (50000, 63, 5)
+                    self.assertIn(f"Проверено до +{point} мс · сделок после решения {n}", view)
+                    self.assertIn(f"Минимум проверенного участка {low} · сделка №{n}", view)
+                    self.assertIn(f"Событие +{point-1} мс · получено +{point} мс", view)
+                    self.assertIn(f"Участок подтверждён +{point+500} мс", view)
+                    self.assertIn(f"Минимум всей минуты неизвестен, не выше {low}", view)
+                    self.assertNotIn("Минимум наблюдений 63", view)
+                    reason = ("Нет отметки полноты на +60000 мс" if mode == "gap-b"
+                              else f"Сделки №{n+1} нет в записи")
+                    self.assertIn(reason, view)
+        self.assertEqual(stamp, desktop.inventory(self.home.parent))
+
+    def test_retrospective_prefix_waits_for_every_receipt(self):
+        c = desktop.case
+        def show(rows):
+            return desktop._observed_prices(c.B, rows, c.D, 50, 90, partial=True)
+        tape = c._world("gap-b")["messages"][c.B]
+        trade = next(r for r in tape if r.get("seq") == 2)
+        trade.update(price=41, received_ms=c.D+52000)
+        tape.extend([dict(trade, received_ms=c.D+54000), dict(tape[-1], received_ms=c.D+55500)])
+        lines = show(tape[::-1])
+        self.assertIn("Минимум проверенного участка 41 · сделка №2", lines)
+        self.assertIn("Событие +19999 мс · получено +52000 мс", lines)
+        self.assertIn("Участок подтверждён +52000 мс", lines)
+        self.assertNotIn("Минимум проверенного участка", str(show(tape+[dict(trade, price=43)])))
+        self.assertNotIn("Минимум проверенного участка", str(show([r for r in tape if r.get("seq") != 1])))
+        self.assertNotIn("Минимум проверенного участка", str(desktop._observed_prices(c.B, tape, c.D, 50)))
+
     def _held_profiles(self, mode, symbol, variants):
         c = desktop.case
         prepare = c.prepare
@@ -2535,7 +2596,7 @@ class Desktop(TestCase):
             old = self.store.reveal(name)
         self.assertEqual(modern.reveal(name), old)
         stamp = desktop.inventory(self.home.parent)
-        for first, second, a, b in ((self.store, modern, 1, 33), (modern, self.store, 33, 1)):
+        for first, second, a, b in ((self.store, modern, 1, 34), (modern, self.store, 34, 1)):
             w = self.controller()
             w.store = first
             w.picker.set(name)
@@ -3140,7 +3201,7 @@ class Desktop(TestCase):
         for step in ("plan", "outcome"):
             screen = self.folder / step / "screen"
             receipt = json.loads((screen / "receipts.json").read_bytes())
-            self.assertEqual(receipt["version"], 33)
+            self.assertEqual(receipt["version"], 34)
             self.assertEqual(receipt["decision"], pin)
             self.assertEqual(receipt["outcome"], result if step == "outcome" else None)
             for ext in ("html", "svg"):
@@ -3180,7 +3241,7 @@ class Desktop(TestCase):
         pin = self.store.read(self.name)[0]
         manifest = screen / "receipts.json"
         raw = manifest.read_bytes()
-        for version in (*range(1, 33), 34):
+        for version in (*range(1, 34), 35):
             manifest.write_text(json.dumps(dict(json.loads(raw), version=version)), encoding="utf-8")
             with self.assertRaises(ValueError):
                 desktop._desktop_export(journal, pin, None, check=screen)
