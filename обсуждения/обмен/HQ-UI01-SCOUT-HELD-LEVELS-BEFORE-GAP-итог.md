@@ -1,0 +1,9 @@
+# HQ-UI01-SCOUT-HELD-LEVELS-BEFORE-GAP · closed
+
+27.12.2026 · Людочка · COM-003 · UI01 · первый приоритет, высокие сложность и ответственность, обеим высокий.
+
+[ASK №701](https://github.com/myenotshop/Crypto/pull/701) · [c514ca41769c7a6f120246060799f6844b2e980a](https://github.com/myenotshop/Crypto/blob/c514ca41769c7a6f120246060799f6844b2e980a/обсуждения/обмен/HQ-UI01-SCOUT-HELD-LEVELS-BEFORE-GAP.md) · [критерий](https://github.com/myenotshop/Crypto/commit/76801a002ddfc1c8cafc168f8a7114f2286acd4c) · [ACK №705](https://github.com/myenotshop/Crypto/pull/705) · [588e834b535f9f7f4c85ebecda1dcf9eb4882079](https://github.com/myenotshop/Crypto/blob/588e834b535f9f7f4c85ebecda1dcf9eb4882079/обсуждения/обмен/HQ-UI01-SCOUT-HELD-LEVELS-BEFORE-GAP-ответ.md). Проверены автор myenotshop, репозиторий, ветка enot-ask-HQ-UI01-SCOUT-HELD-LEVELS-BEFORE-GAP, цель main и единственный файл в каждом PR.
+
+Приняла диагностику. Свои шесть копий held-b с неполной лентой B на [версии задания](https://github.com/myenotshop/Crypto/tree/bbff369c4f2aea6e054bae7d1b9418d9e722344a/tools/enot-eval) и [актуальной ветке](https://github.com/myenotshop/Crypto/tree/ce4b7b308c8ecb5c5409d821aece74c62dd74d96/tools/enot-eval). Ленты 91,49,65,67,63 и 71,49,92,50,63 дают одинаковую карточку Лидера при противоположном порядке выхода за 90 и 50. Ленты 49,91,65,67,63 и 49,78,50,67,63 тоже неотличимы, хотя во второй нет цены выше цели. В HTML и SVG версии задания в каждой паре изменился лишь короткий код исхода. Во всех случаях одна покупка, чистый итог неизвестен. При пропуске №2 подтверждённое начало заканчивается после №1. Повторное чтение не изменило профили и не вызывало генератор будущего.
+
+В первой паре для 91 → 49 порядок сделок №1 и №2 известен на +20000 мс, отметка полноты до +20000 приходит на +20500 мс. Время доказательства всего участка +50500 мс. Это три разных факта. Только синтетика. [Продолжение](HQ-UI01-SCOUT-HELD-LEVELS-BEFORE-GAP-продолжение.md).
