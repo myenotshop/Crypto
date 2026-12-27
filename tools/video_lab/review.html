@@ -989,6 +989,7 @@ function declaration(){
   warnings:el("coverage").textContent.split("\nКадры №")[0],crc:JSON.parse(snapshot()).crc32,changes:screenChanges(f,d.threshold)};
  const raw=JSON.stringify(output);
  if(new TextEncoder().encode(raw).length<=32000000)return raw;
+ if(output.changes.cellPeaks)output.changes.peaksSource="size";
  delete output.changes.cellPeaks;
  const legacy=JSON.stringify(output);
  if(new TextEncoder().encode(legacy).length<=32000000)return legacy;
@@ -996,6 +997,7 @@ function declaration(){
  delete output.changes.breaks;
  const noBreaks=JSON.stringify(output);
  if(new TextEncoder().encode(noBreaks).length<=32000000)return noBreaks;
+ delete output.changes.peaksSource;
  delete output.changes.details;
  const compact=JSON.stringify(output);
  if(new TextEncoder().encode(compact).length<=32000000)return compact;
@@ -1006,6 +1008,7 @@ el("finishOwn").onclick=async()=>{
  try{
   const raw=declaration(),stamp=revision;
   const {gaps:open,changes}=JSON.parse(raw);
+  if(changes.peaksSource==="size"&&!confirm("Значения по ячейкам не поместились в 32 МБ. Сохраните прежнюю сверку и оба журнала. Выгрузить без значений?"))return;
   if(!changes.entries&&!confirm("Индекс изменений не поместился. Для сверки понадобится screen/frames.jsonl. Продолжить без индекса?"))return;
   const gapsLeft=Object.values(open).some(r=>r.length);
   const pending=minus(audioBase,minus(domain,open.sound));
