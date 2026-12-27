@@ -319,18 +319,27 @@ function showChanges({pair,first}){
  const strength=i=>peaks?Math.max(...hitValues(peaks[i])):details[i][1];
  // Count transitions, not pixels. Keep the denominator independent of notes.
  const countsByCell=new Uint32Array(16);
- let rarity;
+ let rarity,rareNotice="";
  function prepareRare(){
   if(rarity)return;
   rarity=new Uint32Array(details.length);
   for(const [mask] of details){
    for(let k=0;k<16;k++)if(mask&(1<<k))countsByCell[k]++;
   }
+  let low=details.length,high=0;
   details.forEach(([mask],i)=>{
    let min=details.length;
    for(let k=0;k<16;k++)if(mask&(1<<k))min=Math.min(min,countsByCell[k]);
    rarity[i]=min;
+   low=Math.min(low,min);
+   high=Math.max(high,min);
   });
+  // Report the actual ranking keys, even when frequent cells never set the minimum.
+  if(!high)return;
+  rareNotice="Минимумы по строкам всего индекса от "+low+" до "+high+". ";
+  if(low===high)rareNotice+="Все значения одинаковы, порядок по времени сохранён. ";
+  else if(high-low===1)rareNotice+="Значения близки по счёту (разница 1). Важное может уйти ниже. Сверьте по времени. ";
+
  }
  function evidence(index){
   if(!details)return " · ячейки и пик неизвестны";
@@ -371,7 +380,7 @@ function showChanges({pair,first}){
   page.title="Страниц "+Math.ceil(list.length/size);
   prev.disabled=offset===0;
   next.disabled=offset+size>=list.length;
-  info.textContent=warning+(rare.checked?"По редкости ячеек. ":sortable?(rank.checked?"По силе срабатывания. ":"По времени. "):"По времени. Нет двух наборов данных о силе. ")+"По приложенным индексам · изменений "+entries.length+
+  info.textContent=warning+(rare.checked?"По редкости ячеек. "+rareNotice:sortable?(rank.checked?"По силе срабатывания. ":"По времени. "):"По времени. Нет двух наборов данных о силе. ")+"По приложенным индексам · изменений "+entries.length+
    " · до обмена без точки у обеих "+absent.length+" · скрыто фильтром "+(entries.length-list.length)+" · показано "+
    (list.length?(offset+1)+"–"+Math.min(offset+size,list.length):"0")+" из "+list.length;
   out.textContent=list.slice(offset,offset+size).map(index=>{
