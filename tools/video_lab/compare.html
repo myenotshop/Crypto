@@ -39,6 +39,18 @@ button{background:#8ae8ce;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:
 <p>Для пересмотра укажите те же номера. Для одиночной находки оставьте второе поле пустым. Повтор связывает места и не заменяет сверку сторон.</p>
 </section>
 <section>
+<h2>Разрывы видео</h2>
+<p id="breakInfo" role="status"></p>
+<button id="breakPrev">Предыдущий разрыв</button>
+<button id="breakNext">Следующий разрыв</button>
+<label>Номер по времени <input id="breakNumber" inputmode="numeric" size="7" maxlength="6"></label>
+<button id="breakGo">Показать</button>
+<button id="breakLongest">Самый длинный</button>
+<p id="breakRange" role="status"></p>
+<button id="breakContext">Найти изменения с конца этого разрыва</button>
+<p>Фильтр точек действует только на изменения ниже. Проверьте оригинал по обе стороны границы. Внутри разрыва нет кадров по данным выгрузок. Это ничего не говорит о звуке или действиях преподавателя.</p>
+</section>
+<section>
 <h2>Изменения экрана</h2>
 <p>Сравните с оригиналом по номеру кадра и PTS. Учитываются только точечные заметки на этой же секунде без округления. Интервал не заменяет точку. Даже две точки не подтверждают смысл или просмотр. Первая выгрузка пары задаёт границу обмена. Для продолжения восстановите прежнюю сверку. Новая сверка с нуля не знает этой границы. Точка от реплики тоже считается. Ячейки сработавшего детектора нумеруются с 0 слева направо сверху вниз, до 4 × 4. В одной ячейке может быть несколько событий. Пик RGB — максимальная разница канала по всему кадру с предыдущим, включая ячейки вне списка. Сила срабатывания — наибольшая разница по сработавшим ячейкам с предыдущим или опорным кадром своей ячейки. Опора обновляется при срабатывании. Это не мера важности.</p>
 <p id="changeInfo" role="status"></p>
@@ -282,8 +294,67 @@ function analyse(state){
  });
  return {rows,flags,history};
 }
+// Gaps are independent of detector hits. Never infer missing frames from a PTS delta.
+function showBreaks(ca,cb){
+ const prev=field("breakPrev"),next=field("breakNext"),num=field("breakNumber");
+ const go=field("breakGo"),longest=field("breakLongest"),context=field("breakContext");
+ const info=field("breakInfo"),range=field("breakRange");
+ const gaps=ca?.breaks&&cb?.breaks;
+ num.value=range.textContent="";
+ num.oninput=num.onkeydown=prev.onclick=next.onclick=go.onclick=longest.onclick=context.onclick=null;
+ for(const el of [prev,next,num,go,longest,context])el.disabled=true;
+ if(!gaps){
+  info.textContent="Нет двух списков разрывов. Число неизвестно. Сверьте screen/frames.jsonl в обеих копиях.";
+  return;
+ }
+ const warning=ca.uncertainTiming!==false||cb.uncertainTiming!==false?
+  "Границы могут быть неточными или кадры растянуты. Сверьте frames.jsonl. ":"";
+ info.textContent=warning+"Разрывов по двум выгрузкам "+gaps.length+". Непрерывность этим не подтверждена.";
+ if(!gaps.length)return;
+ let index=0,max=0;
+ const length=i=>gaps[i][1]-gaps[i][0];
+ for(let i=1;i<gaps.length;i++)if(length(i)>length(max))max=i;
+ const canSearch=!!(ca.entries&&cb.entries);
+ num.disabled=go.disabled=longest.disabled=false;
+ function select(i){
+  if(i<0||i>=gaps.length)return;
+  index=i;
+  num.value=String(i+1);
+  prev.disabled=i===0;
+  next.disabled=i===gaps.length-1;
+  context.disabled=!canSearch;
+  const [left,right]=gaps[i],duration=length(i);
+  range.textContent="Разрыв "+(i+1)+" из "+gaps.length+" · PTS "+left+"–"+right+" с"+
+   (Number.isFinite(duration)?" · длительность ≈ "+Number(duration.toPrecision(6))+" с":"")+
+   (canSearch?"":" · нет двух индексов изменений");
+ }
+ prev.onclick=()=>select(index-1);
+ next.onclick=()=>select(index+1);
+ longest.onclick=()=>select(max);
+ go.onclick=()=>{
+  const raw=num.value.trim(),n=Number(raw);
+  if(!/^\d{1,6}$/.test(raw)||n<1||n>gaps.length){
+   range.textContent="Укажите номер от 1 до "+gaps.length+". Выбран прежний разрыв "+(index+1)+".";
+   context.disabled=true;
+   return;
+  }
+  select(n-1);
+ };
+ num.oninput=()=>{context.disabled=true};
+ num.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();go.onclick()}};
+ if(canSearch)context.onclick=()=>{
+  if(context.disabled)return;
+  field("changeTime").value=String(gaps[index][1]);
+  field("changeJump").onclick();
+  const result=field("changeResult");
+  result.textContent=range.textContent+" · поиск от правой границы · "+result.textContent;
+  result.scrollIntoView?.({block:"nearest"});
+ };
+ select(0);
+}
 function showChanges({pair,first}){
  const ca=pair.A.changes,cb=pair.B.changes;
+ showBreaks(ca,cb);
  const threshold=ca?.threshold??cb?.threshold;
  const provenance=[ca,cb].map((c,i)=>c?.peaksSource?
   "AB"[i]+" · значения ячеек не поместились в 32 МБ. "+
