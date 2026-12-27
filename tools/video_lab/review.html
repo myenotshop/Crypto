@@ -138,7 +138,7 @@ const words={gap:"разрыв",overlap:"наложение",unknown:"неизв
  check_sparse_text:"редкий текст",same_start:"одинаковое начало",
  outside_video:"за границами видео",no_audio:"нет звука",outside_audio:"за границами звука",
  video_discontinuity:"разрыв изображения",audio_discontinuity:"разрыв звука"};
-const labels={mix_loss:"Провал звука",no_audio:"нет дорожки",model_missing:"нет модели",external_captions:"внешний текст",
+const labels={mix_loss:"Нужна проверка каналов",no_audio:"нет дорожки",model_missing:"нет модели",external_captions:"внешний текст",
  local_unverified:"локальное распознавание",invalid_engine_output:"ошибка распознавания",
  engine_or_model_missing:"нет программы или модели",engine_missing:"нет программы",
  engine_output_missing:"нет результата",no_speech_reported:"пустой ответ"};
@@ -149,7 +149,7 @@ const losses=s.sound?.mix_loss||[];
 if(m.unprocessed?.length)
  el("gate").textContent+=" Есть необработанные дорожки ("+m.unprocessed.map(x=>x.kind+" №"+x.index).join(", ")+"). Сверьте оригинал, включая встроенные субтитры.";
 if(losses.length){
- el("sound").textContent+=" Возможна потеря звука в моно. Слушайте оба канала отдельно. Распознавание отключено. Нельзя засчитать интервалы PTS (с) "+JSON.stringify(losses);
+ el("sound").textContent+=" Каналы различаются или при сведении пропадает звук. Проверьте левый и правый каналы отдельно. Распознавание отключено. Нельзя засчитать интервалы PTS (с) "+JSON.stringify(losses);
 }
 if(m.streams?.some(t=>t.kind==="audio"&&t.channels===2))el("channels").hidden=false;
 const holes=[];
