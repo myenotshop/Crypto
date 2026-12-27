@@ -2351,6 +2351,96 @@ class Desktop(TestCase):
                 self.assertEqual(stamp, desktop.inventory(self.home))
             future.assert_not_called()
 
+    def missing_minute(self, *symbols):
+        c = desktop.case
+        trade = c.trade
+
+        def delayed(*args, **kw):
+            tick = trade(*args, **kw)
+            if tick["symbol"] in symbols and tick["seq"] == 4:
+                tick["got_ms"] = c.M.at_ms + 1
+            return tick
+
+        return patch.object(c, "trade", delayed)
+
+    def test_incomplete_m1_reopened_by_symbol_without_reveal(self):
+        c = desktop.case
+        for symbols in ((c.C,), (c.A,), (c.B,), (c.A, c.B, c.C)):
+            w = self.controller()
+            with patch.object(c, "_world", side_effect=AssertionError) as future:
+                with self.missing_minute(*symbols), patch.object(c, "prepare") as prepare:
+                    w.new()
+                    prepare.assert_not_called()
+                name = w.picker.get()
+                stamp = desktop.inventory(self.home)
+                for restart in (False, True):
+                    if restart:
+                        w = self.controller()
+                        w.store = desktop.Episodes(self.home)
+                        w.picker.set(name)
+                        w.open()
+                    labels = [call.args[1] for call in w.label.call_args_list]
+                    status, description = desktop._episode_status(w.store, name)
+                    self.assertEqual(status, "none")
+                    self.assertIn("План не создан. Входа и списания нет.", str(labels))
+                    self.assertNotIn("оборот", str(labels))
+                    for symbol in c.PLAN.initial:
+                        line = f"{symbol} · Не хватает сделок M1 к отбору"
+                        self.assertEqual(line in labels, symbol in symbols)
+                        self.assertEqual(line in description, symbol in symbols)
+                    self.assertIsNone(w.active)
+                    w.show_button.configure.assert_called_with(state="disabled")
+                    w.draw.assert_not_called()
+                with self.assertRaises(desktop.MinuteUnresolved):
+                    w.store.reveal(name)
+                self.assertEqual(stamp, desktop.inventory(self.home))
+                future.assert_not_called()
+
+    def test_m1_count_and_conflicting_trade_are_not_missing_trades(self):
+        import json
+        c = desktop.case
+        rows = json.loads(desktop._fixture_minute()["proof"])["messages"]
+        rows = [r for r in rows if not (r["symbol"] == c.A and r["kind"] == "count")]
+        tick = next(r for r in rows if r["symbol"] == c.B and r.get("seq") == 1)
+        rows.insert(rows.index(tick), dict(tick, price=tick["price"]+1))
+        data = desktop._select_minute(rows)
+        with patch.object(desktop, "_fixture_minute", return_value=data), self.assertRaises(
+                desktop.MinuteUnresolved) as refused:
+            self.store.new()
+        name = refused.exception.name
+        status, message = desktop._episode_status(self.store, name)
+        self.assertEqual(status, "none")
+        self.assertIn(f"{c.A} · Нет итогового числа сделок M1", message)
+        self.assertIn(f"{c.B} · Противоречивые данные сделки M1", message)
+        self.assertNotIn("Не хватает сделок", message)
+
+    def test_incomplete_m1_requires_receipt_and_correct_kind(self):
+        import json
+        c = desktop.case
+        with self.missing_minute(c.C), patch.object(desktop, "_publish_receipt", side_effect=OSError):
+            with self.assertRaises(OSError):
+                self.store.new()
+        name, = set(self.store.names()) - {self.name}
+        folder, anchors = self.store.paths(name)
+        self.assertTrue((folder/"plan"/"journal"/"minute").is_file())
+        with self.assertRaises(desktop.IncompleteSave):
+            self.store.read(name)
+        self.assertEqual(desktop._episode_status(self.store, name)[0], "failed")
+        with self.missing_minute(c.C), self.assertRaises(desktop.MinuteUnresolved) as err:
+            self.store.new()
+        name = err.exception.name
+        folder, anchors = self.store.paths(name)
+        receipt = anchors / desktop.UNRESOLVED
+        fields = json.loads(receipt.read_bytes())
+        for replacement in ({}, {c.C: dict(status="no_data", reason="missing_count")}):
+            receipt.write_bytes(desktop.as_bytes([*fields[:3], replacement]))
+            self.assertEqual(desktop._episode_status(self.store, name)[0], "failed")
+        receipt.rename(anchors / desktop.SELECTION)
+        (anchors / desktop.SELECTION).write_bytes(desktop.as_bytes(
+            [desktop.SELECTION, name, fields[2], [c.A, c.B]]))
+        with self.assertRaisesRegex(ValueError, "Unverified selection"):
+            self.store.read(name)
+
     def test_selection_receipt_requires_recomputed_candidates_and_minute(self):
         import json
         with self.third_candidate(), self.assertRaises(desktop.SelectionRefused) as err:
