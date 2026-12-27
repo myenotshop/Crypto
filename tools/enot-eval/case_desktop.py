@@ -866,10 +866,56 @@ _EXIT_LIMIT = "При запрете выхода позиция останет�
 _NO_RETRY = "Повторный выход не задан. Следующая проверка не назначена."
 
 
+def _verified_holds(journal, result, report):
+    """Recover only positions held under every possible exit verdict."""
+    holds = {}
+    if report["status"] != "unproven_exit":
+        return holds
+    facts = report["exit_facts"]
+    for role in case.ROLES:
+        if _branch_state(facts, role) != "withheld":
+            continue
+        entry = facts["entries"][role]
+        key = entry["key"]
+        sid, symbol = key
+        buy, = (row for row in entry["rows"] if row["action"] == "enter")
+        cash, fee = buy["after"], buy["fee"]
+        evidence = report["snapshot_exit_evidence"]
+        unit = evidence["instruments"][symbol]
+        balance = evidence["roles"][role]
+        check, = (r for r in report["credit_checks"] if (r["snapshot"], r["uid"]) == key)
+        require(sid == evidence["snapshot"] == case.SID and buy["key"] == key
+                and buy["before"] == case.linked.INITIAL == cash + fee + buy["locked"]
+                and fee == case.linked.FEE and buy["at_ms"] == case.D
+                and all(r["action"] in ("enter", "skip") for r in entry["rows"])
+                and unit["state"] == "held" and unit["credit_if_sold"] is None
+                and check["permission_ms"] is None and check["earliest_credit_ms"] is None
+                and balance["cash_min"] == balance["cash_max"] == balance["cash"] == cash
+                and balance["fees_min"] == balance["fees_max"] == fee and balance["net"] is None,
+                "Disputed open position")
+        for blocked, branch in facts["branches"].items():
+            require(key in blocked and branch[role]["cash"] == cash and branch[role]["fees"] == fee,
+                    "Disputed holding across exit branches")
+        for variant in report["conditional_envelope"]:
+            if variant["shared"] is None:
+                continue
+            run, = variant["shared"]
+            account = run["accounts"][case.ROLES.index(role)]
+            require(account["ledger"] == entry["rows"] and account["net"] is None
+                    and account["cash"] == cash and account["fees"] == fee, "Disputed holding ledger")
+        registration, _, _ = _released_tape(journal, result)
+        notes = _withheld_lines(journal, registration[3], report["planned_exits"], role, buy)
+        holds[role] = (buy, notes)
+    return holds
+
+
 def _open_balances(report):
     """Confirmed residuals in the single-unit demo, never inferred from missing quotes."""
     summary = report and report.get("single_case")
     balances = {}
+    for role, (buy, _) in (report or {}).get("verified_holds", {}).items():
+        balances[role] = (f'Открыта 1 ед. {buy["key"][1]}. Свободно {buy["after"]}. '
+                          f'Комиссия за вход {buy["fee"]}. Чистый итог неизвестен.')
     if summary:
         for role in case.ROLES:
             account = summary["values"][role]
@@ -1093,12 +1139,13 @@ def _mixed_exit_lines(journal, result, report):
     facts = report["exit_facts"]
     roles = ("local", "A")
     states = {role: _branch_state(facts, role) for role in roles}
-    if "closed" not in states.values() or "conditional" not in states.values():
+    holds = report.get("verified_holds", {})
+    if "conditional" not in states.values() or ("closed" not in states.values() and not holds):
         return []
-    known, = (role for role in roles if states[role] == "closed")
+    known, = (role for role in roles if states[role] == "closed" or role in holds)
     other, = (role for role in roles if role != known)
     symbol = facts["entries"][other]["key"][1]
-    details = _verified_settlement(journal, result, report, known)
+    details = holds[known][1] if known in holds else _verified_settlement(journal, result, report, known)
     lines = [f"{case.NAMES[known]} · {line}" for line in details]
     lines.extend([f"{case.NAMES[other]} · {symbol} · чистый итог неизвестен",
                   "Енот − Лидер оборота · Разница чистых итогов неизвестна."])
@@ -1117,7 +1164,7 @@ def _mixed_exit_lines(journal, result, report):
         amount, fees = pairs[state]
         label = f"Если выход {symbol} {condition}"
         lines.append(f"{label} · разница свободных средств {amount:+d} · комиссий {fees:d}")
-        if state == "closed":
+        if state == "closed" and not holds:
             # Both accounts started with the same cash and have no remaining position.
             lines.append(f"{label} · разница чистых итогов {amount:+d}")
     return lines
@@ -1553,14 +1600,14 @@ def _desktop_export(journal, pin, result, *, check=None):
         if metadata.get("version") == 1:
             return case.export(journal, pin, result, check=check)
         version = metadata.get("version")
-        require(version in range(2, 33), "Unknown desktop screen")
+        require(version in range(2, 34), "Unknown desktop screen")
 
     before, report = case.view(journal, pin, result)
     summary = report and report["single_case"]
     missing = [account for account in summary["values"].values()
                if account["state"] == "missing_exit"] if summary else []
     if version is None:
-        version = 32
+        version = 33
     origin_lines = _origin_lines(before, _origins(journal, before)) if version >= 22 else ()
     if version >= 30 and result is not None and report["status"] == "unproven_exit":
         report["exit_reason"] = _exit_reason(journal, result, report)
@@ -1568,6 +1615,8 @@ def _desktop_export(journal, pin, result, *, check=None):
         report["conditional_prices"] = _conditional_prices(journal, result, report)
         if version >= 31:
             report["joint_exit"] = _joint_exit_lines(report)
+        if version >= 33:
+            report["verified_holds"] = _verified_holds(journal, result, report)
         if version >= 32:
             report["mixed_exit"] = _mixed_exit_lines(journal, result, report)
     if version >= 14 and result is not None and summary:
@@ -1905,6 +1954,7 @@ class Episodes:
         if result is not None and report.get("exit_facts"):
             report["conditional_prices"] = _conditional_prices(stage / "journal", result, report)
             report["joint_exit"] = _joint_exit_lines(report)
+            report["verified_holds"] = _verified_holds(stage / "journal", result, report)
             report["mixed_exit"] = _mixed_exit_lines(stage / "journal", result, report)
         return original, result, before, report
 
@@ -2863,6 +2913,16 @@ def _copy_role_value(report, role, key):
     floor, ceiling = balance["cash_min"], balance["cash_max"]
     states = {r["state"] for r in outcomes}
     fees = balance["fees_min"]
+    if unit["state"] == "held":
+        holding = report.get("verified_holds", {}).get(role)
+        if (not holding or holding[0] != entry or states != {"withheld"}
+                or any(x is not None for x in (credit, at, permit, balance["net"]))
+                or floor != ceiling or floor != balance["cash"] or floor != entry["after"]
+                or fees != balance["fees_max"] or fees != entry["fee"]
+                or any(r["cash"] != floor or r["fees"] != fees for r in outcomes)):
+            return None
+        return ("позиция открыта", " · ".join([*holding[1], f"свободно {floor}",
+                                               f"комиссия {fees}", "чистый итог неизвестен"]))
     if unit["state"] == "closed":
         net = balance["net"]
         if (states != {"closed"} or None in (proof, permit, credit, at, net)
@@ -2939,7 +2999,7 @@ def _conditional_copy_differences(left, right):
         other_status, alternative = other
         title = f"{name} · {key[1]}"
         if status == other_status:
-            if status == "продажа подтверждена":
+            if status in ("продажа подтверждена", "позиция открыта"):
                 title += f" · {status}"
             elif all(v and v[0] == status for group in (first, second) for _, v in group.values()):
                 title += " · Факт продажи и чистый итог неизвестны."
@@ -3016,7 +3076,12 @@ def _episode_status(store, name):
         summary = report["single_case"]
         if not summary:
             if report.get("exit_reason"):
-                return "unknown", "Допуск выхода не подтверждён · " + report["exit_reason"]["summary"]
+                reason = "Допуск выхода не подтверждён · " + report["exit_reason"]["summary"]
+                held = [f'{case.NAMES[role]} / {buy["key"][1]}'
+                        for role, (buy, _) in report.get("verified_holds", {}).items()]
+                if held:
+                    return "open", "Открыто · " + ", ".join(held) + " | " + reason
+                return "unknown", reason
             return "unknown", "Неизвестно · исход не подтверждён"
         opened, missing = [], []
         for role in case.ROLES:
