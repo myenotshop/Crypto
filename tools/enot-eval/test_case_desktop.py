@@ -164,7 +164,7 @@ class Desktop(TestCase):
             self.assertIn(f"Свободно {certain} · комиссии 1", lines)
             folder = self.store.paths(name)[0]
             screen = folder / "outcome" / "screen"
-            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 14)
+            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 15)
             for ext in ("html", "svg"):
                 raw = (screen / ("after." + ext)).read_text(encoding="utf-8")
                 self.assertEqual(raw.count("Комиссия за вход 1, за выход — ?"), 1)
@@ -220,7 +220,7 @@ class Desktop(TestCase):
                 self.assertEqual(after.count("Без общего рейтинга"), 1)
                 self.assertEqual("Енот с резервом" in after, mode == "late-entry")
             svg = ET.fromstring(after)
-            height = 1279 if mode == "late-entry" else 1161
+            height = 1323 if mode == "late-entry" else 1205
             self.assertEqual(svg.get("viewBox"), f"0 0 1080 {height}")
             self.assertEqual(svg[0].get("height"), str(height))
             self.assertEqual(svg.get("height"), str(height))
@@ -1215,7 +1215,7 @@ class Desktop(TestCase):
         for step in ("plan", "outcome"):
             screen = self.folder / step / "screen"
             receipt = json.loads((screen / "receipts.json").read_bytes())
-            self.assertEqual(receipt["version"], 14)
+            self.assertEqual(receipt["version"], 15)
             self.assertEqual(receipt["decision"], pin)
             self.assertEqual(receipt["outcome"], result if step == "outcome" else None)
             for ext in ("html", "svg"):
@@ -1255,7 +1255,7 @@ class Desktop(TestCase):
         pin = self.store.read(self.name)[0]
         manifest = screen / "receipts.json"
         raw = manifest.read_bytes()
-        for version in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15):
+        for version in (*range(1, 15), 16):
             manifest.write_text(json.dumps(dict(json.loads(raw), version=version)), encoding="utf-8")
             with self.assertRaises(ValueError):
                 desktop._desktop_export(journal, pin, None, check=screen)
@@ -1494,6 +1494,63 @@ class Desktop(TestCase):
                 value += 1 if value == 60 else -1
             return obs(value, at, *args, **kwargs)
         return patch.object(c.fx, "obs", move)
+
+    def test_exit_trade_age_and_missing_sequence_have_distinct_reasons(self):
+        c = desktop.case
+        for age in (1999, 2000, 2001, None):
+            name = self.store.new()
+            world = c._world("demo")
+            tape = world["messages"][c.A]
+            if age is None:
+                tape.pop(-2)
+            else:
+                tape[-2]["event_ms"] = c.Q - age
+            with patch.object(c, "_world", return_value=world):
+                self.store.reveal(name)
+            stamp = desktop.inventory(self.home)
+            report = desktop.Episodes(self.home).read(name)[3]
+            local = report["single_case"]["values"]["local"]
+            screen = self.store.paths(name)[0] / "outcome" / "screen"
+            lines = self.rendered(name)
+            notes = report["exit_notes"]["local"]
+            for line in notes:
+                self.assertIn(line, lines)
+                for ext in ("html", "svg"):
+                    self.assertNotIn(line, (screen / ("before."+ext)).read_text("utf8"))
+                    self.assertIn(line, (screen / ("after."+ext)).read_text("utf8"))
+            self.assertEqual(report["exit_notes"]["B"], [])
+            if age in (1999, 2000):
+                self.assertIn(f"Возраст сделки {age} мс", str(notes))
+                self.assertIn("Все 6 цен выше уровня", lines)
+                self.assertEqual((local["net"], local["fees"]), (6, 2))
+            else:
+                self.assertEqual((local["net"], local["fees"]), (None, 1))
+                self.assertNotIn("exit", [r["action"] for r in local["ledger"]])
+                if age is None:
+                    self.assertIn("Нет сообщения о последней сделке №6 · проверено +65000 мс", notes)
+                else:
+                    self.assertIn("Сделка устарела · цена 68 · событие +57999 мс", notes)
+                    self.assertIn("Возраст 2001 мс при пределе 2000 мс · известно +60500 мс", notes)
+                    self.assertNotIn("До +65000 мс включительно цена не подтверждена", lines)
+            self.assertEqual(stamp, desktop.inventory(self.home))
+
+    def test_variable_delivery_requires_confirmed_nonoverlapping_events(self):
+        c = desktop.case
+        tape = c._world("demo")["messages"][c.A]
+        trade = tape[-2]
+        trade["price"] = 81
+        trade["event_ms"] = c.Q - 2000
+        def notes():
+            return desktop._observed_prices(c.A, tape, c.D, 40, 80)
+        self.assertIn("Первая цена выше цели · 81", notes())
+        self.assertIn("Событие +58000 мс · получено +60000 мс", notes())
+        for event in (c.Q - 10001, c.Q, c.Q + 1):
+            trade["event_ms"] = event
+            self.assertIn("недостаточно", str(notes()))
+            self.assertNotIn("выше цели", str(notes()))
+        trade["event_ms"] = c.Q - 2000
+        tape.pop()
+        self.assertIn("недостаточно", str(notes()))
 
     def test_mark_deadline_and_loss_survive_restart_without_backfill(self):
         c = desktop.case
