@@ -240,7 +240,7 @@ class Desktop(TestCase):
             self.assertIn(f"Свободно {certain} · комиссии 1", lines)
             folder = self.store.paths(name)[0]
             screen = folder / "outcome" / "screen"
-            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 21)
+            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 22)
             for ext in ("html", "svg"):
                 raw = (screen / ("after." + ext)).read_text(encoding="utf-8")
                 self.assertEqual(raw.count("Комиссия за вход 1, за выход — ?"), 1)
@@ -296,7 +296,7 @@ class Desktop(TestCase):
                 self.assertEqual(after.count("Без общего рейтинга"), 1)
                 self.assertEqual("Енот с резервом" in after, mode == "late-entry")
             svg = ET.fromstring(after)
-            height = 1675 if mode == "late-entry" else 1557
+            height = 1763 if mode == "late-entry" else 1645
             self.assertEqual(svg.get("viewBox"), f"0 0 1080 {height}")
             self.assertEqual(svg[0].get("height"), str(height))
             self.assertEqual(svg.get("height"), str(height))
@@ -593,6 +593,51 @@ class Desktop(TestCase):
         stage = self.store.paths(name)[0] / "outcome"
         for ext, raw in saved.items():
             self.assertEqual(raw, (stage / "screen" / ("before." + ext)).read_bytes())
+
+    def test_last_m1_receipt_bound_to_each_symbol_before_reveal(self):
+        c = desktop.case
+        trade = c.trade
+        for symbol in (c.A, c.B):
+            for lag in (219, 220, 221, 1000):
+                def deliver(*args, **kw):
+                    tick = trade(*args, **kw)
+                    if tick["symbol"] == symbol and tick["seq"] == 4:
+                        tick["got_ms"] = c.T + lag
+                    return tick
+
+                w = self.controller()
+                with patch.object(c, "_world", side_effect=AssertionError) as future:
+                    with patch.object(c, "trade", deliver):
+                        w.new()
+                    name = w.picker.get()
+                    folder, anchors = self.store.paths(name)
+                    stamp = desktop.inventory(self.home)
+                    if lag <= 220:
+                        before = self.store.read(name)[2]
+                        self.assertIsNone(before["origin_problem"])
+                        line = next(t for t in before["origin_lines"] if t.startswith(symbol))
+                        self.assertIn(f"получена {1500-lag} мс", line)
+                        for ext in ("svg", "html"):
+                            self.assertIn(line, (folder/"plan"/"screen"/("before."+ext)).read_text("utf8"))
+                    else:
+                        self.assertIsNone(w.active)
+                        w.label.reset_mock()
+                        w.store = desktop.Episodes(self.home)
+                        w.open()
+                        labels = str(w.label.call_args_list)
+                        self.assertIn(f"{symbol} · сделка M1 №4", labels)
+                        self.assertIn(f"опережает получение сделки на {lag-220} мс", labels)
+                        with self.assertRaises(desktop.PriceOriginRefused):
+                            w.store.reveal(name)
+                        self.assertEqual(desktop.inventory(self.home), stamp)
+                        receipt = anchors / desktop.ORIGIN
+                        raw = receipt.read_bytes()
+                        receipt.write_bytes(raw.replace(b'"price-origin"', b'"other"'))
+                        with self.assertRaisesRegex(ValueError, "Wrong refusal"):
+                            w.store.read(name)
+                        receipt.write_bytes(raw)
+                    future.assert_not_called()
+                    self.assertEqual(stamp, desktop.inventory(self.home))
 
     def test_plan_evidence_is_available_before_outcome_and_stable_afterwards(self):
         with patch.object(desktop.case, "_world") as future:
@@ -1595,7 +1640,7 @@ class Desktop(TestCase):
         for step in ("plan", "outcome"):
             screen = self.folder / step / "screen"
             receipt = json.loads((screen / "receipts.json").read_bytes())
-            self.assertEqual(receipt["version"], 21)
+            self.assertEqual(receipt["version"], 22)
             self.assertEqual(receipt["decision"], pin)
             self.assertEqual(receipt["outcome"], result if step == "outcome" else None)
             for ext in ("html", "svg"):
@@ -1635,7 +1680,7 @@ class Desktop(TestCase):
         pin = self.store.read(self.name)[0]
         manifest = screen / "receipts.json"
         raw = manifest.read_bytes()
-        for version in (*range(1, 21), 22):
+        for version in (*range(1, 22), 23):
             manifest.write_text(json.dumps(dict(json.loads(raw), version=version)), encoding="utf-8")
             with self.assertRaises(ValueError):
                 desktop._desktop_export(journal, pin, None, check=screen)
