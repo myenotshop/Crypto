@@ -327,6 +327,79 @@ def _turnover_html(text, before, deadlines=None):
     return text
 
 
+_PROTECTION_NOTE = "Уровень отмены — часть плана. Защитное действие не моделируется."
+
+
+def _protection(report):
+    """This synthetic engine has no protection acknowledgements. Never infer
+    them from a quote, a profitable exit, or an exit permission event.
+    """
+    if not report:
+        return {}
+    summary, facts = report.get("single_case"), report.get("exit_facts")
+    lines = {}
+    for role in case.ROLES:
+        if summary:
+            account = summary["values"][role]
+            rows = account["ledger"]
+            state = account["state"]
+        elif facts:
+            account = facts["entries"][role]
+            rows = account["rows"]
+            state = "conditional"
+        else:
+            lines[role] = "Нет данных для проверки позиции и защиты."
+            continue
+        entries = [r for r in rows if r["action"] == "enter"]
+        if not entries:
+            require(account["key"] is None, "Position without entry")
+            lines[role] = "Входа не было. Защита не требуется."
+            continue
+        entry, = entries
+        require(entry["key"] == account["key"], "Entry instrument mismatch")
+        status = {"closed": "Позиция закрыта", "withheld": "Позиция открыта, выход запрещён",
+                  "missing_exit": "Состояние позиции неизвестно",
+                  "conditional": "Исход зависит от допуска и цены"}[state]
+        lines[role] = f'{entry["key"][1]} · {status}. Защита не подтверждена.'
+    return lines
+
+
+def _protection_panel(text, ext, report):
+    lines = [_PROTECTION_NOTE]
+    lines.extend(f"{case.NAMES[role]} · {value}" for role, value in _protection(report).items())
+    if ext == "html":
+        require(text.count("</header>") == 1, "Unexpected HTML header")
+        panel = '<section class="alert">' + "".join(f"<p>{escape(s)}</p>" for s in lines)
+        return text.replace("</header>", "</header>" + panel + "</section>")
+
+    # Insert a separate band below the header. Move the entire remainder,
+    # including any existing chart, comparisons and reserve, as a unit.
+    root = ET.fromstring(text)
+    ns = "http://www.w3.org/2000/svg"
+    for node in root.iter():
+        node.tag = node.tag.removeprefix("{" + ns + "}")
+    root.set("xmlns", ns)
+    first, = [i for i, node in enumerate(root)
+              if node.tag == "text" and node.get("y") == "130"]
+    tail = list(root)[first:]
+    del root[first:]
+    shift = 24 + 22 * len(lines)
+    height = int(root.get("height")) + shift
+    require(root[0].tag == "rect" and root[0].get("height") == root.get("height"),
+            "Unexpected SVG background")
+    root[0].set("height", str(height))
+    root.set("height", str(height))
+    root.set("viewBox", f"0 0 {root.get('width')} {height}")
+    ET.SubElement(root, "rect", x="22", y="108", width="1036", height=str(shift-4),
+                  rx="12", fill="#fff4e2")
+    for i, value in enumerate(lines):
+        ET.SubElement(root, "text", x="38", y=str(133+22*i), fill="#613516",
+                      attrib={"font-family": "DejaVu Sans,sans-serif", "font-size": "16",
+                              "font-weight": "400" if i else "700"}).text = value
+    ET.SubElement(root, "g", transform=f"translate(0 {shift})").extend(tail)
+    return ET.tostring(root, encoding="unicode") + "\n"
+
+
 def _desktop_export(journal, pin, result, *, check=None):
     """Keep the registration in receipts, off the visible pre-outcome plan.
 
@@ -343,15 +416,15 @@ def _desktop_export(journal, pin, result, *, check=None):
         if metadata.get("version") == 1:
             return case.export(journal, pin, result, check=check)
         version = metadata.get("version")
-        require(version in (2, 3, 4, 5, 6, 7), "Unknown desktop screen")
+        require(version in (2, 3, 4, 5, 6, 7, 8), "Unknown desktop screen")
 
     before, report = case.view(journal, pin, result)
     summary = report and report["single_case"]
     missing = [account for account in summary["values"].values()
                if account["state"] == "missing_exit"] if summary else []
     if version is None:
-        version = 7
-    deadlines = _idea_deadlines(journal, before) if version == 7 else None
+        version = 8
+    deadlines = _idea_deadlines(journal, before) if version >= 7 else None
     require(version != 3 or bool(missing), "Unexpected missing-price screen")
 
     def render(ext, outcome):
@@ -367,6 +440,8 @@ def _desktop_export(journal, pin, result, *, check=None):
                 text = _readable_html(text)
                 if version >= 6:
                     text = _turnover_html(text, before, deadlines)
+            if version >= 8:
+                text = _protection_panel(text, ext, report if outcome else None)
             return text.replace("Сверьте квитанции через read --check.",
                                 "Для проверки нажмите «Открыть прежний».")
         return text.replace("Сверьте квитанции через read --check.",
@@ -887,11 +962,13 @@ def content(before, report):
         f"Причины в кавычках записаны до движения. Фактические входы и пропуски видны после раскрытия. Комиссия за сторону {fee}.",
         "Плановый выход через 60 секунд. Зачисление требует подтверждения цены и допуска. Исполнение по уровням отмены и цели не моделируется. Нет данных о стакане и проскальзывании.",
         case._timing(before),
+        _PROTECTION_NOTE,
         "Уровень входа и затраты рассчитаны по цене среза. Котировка нужна для сверки. "
         "В примере цены графика в последней точке, среза и котировки заданы одним числом для каждого кандидата. "
         "OI задан вручную. Независимого подтверждения рынка нет."]
     results = case._accounts(report)[0] if report is not None and report["single_case"] else []
     if results:
+        protection = _protection(report)
         for role, card in zip(case.ROLES, results, strict=True):
             account = report["single_case"]["values"][role]
             valuation = account["valuation"]
@@ -904,6 +981,7 @@ def content(before, report):
             index = details.index(case._drawdown(valuation["drawdown"]))
             details[index:index+1] = _drawdown_lines(valuation)
             details.extend(report.get("position_notes", {}).get(role, []))
+            details.append(protection[role])
     return cards, notes, results
 
 
@@ -1202,6 +1280,8 @@ class Window:
                     line(last.replace("Нет цены выхода.", "Цена выхода не подтверждена."))
                 line("Для одного инструмента допуск общий.")
             line(known + " Без общего рейтинга.")
+            for role, value in _protection(report).items():
+                line(f"{case.NAMES[role]} · {value}", 10, NAVY, True)
             return
         if not results:
             line("План сохранён. Нажмите «Раскрыть», чтобы увидеть исход.",12,TEAL,True)
