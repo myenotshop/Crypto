@@ -164,7 +164,7 @@ class Desktop(TestCase):
             self.assertIn(f"Свободно {certain} · комиссии 1", lines)
             folder = self.store.paths(name)[0]
             screen = folder / "outcome" / "screen"
-            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 10)
+            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 11)
             for ext in ("html", "svg"):
                 raw = (screen / ("after." + ext)).read_text(encoding="utf-8")
                 self.assertEqual(raw.count("Комиссия за вход 1, за выход — ?"), 1)
@@ -462,6 +462,61 @@ class Desktop(TestCase):
         lines = self.rendered(name)
         self.assertIn("Нет подтверждённых пар.", lines)
         self.assertFalse(any(" − " in s for s in lines))
+
+    def test_threshold_uses_snapshot_and_both_fees_only_on_eligible_symbols(self):
+        from copy import deepcopy
+        c = desktop.case
+        with patch.object(c, "_world", side_effect=AssertionError) as future:
+            before = self.store.read(self.name)[2]
+            cards, notes, results = desktop.content(before, None)
+            future.assert_not_called()
+        self.assertFalse(results)
+        self.assertIn(desktop._THRESHOLD_NOTE, notes)
+        costs = desktop._plan_costs(before)
+        self.assertEqual(costs, {
+            c.A: "На вход с комиссией 61 · Выход в ноль 62 (+2)",
+            c.B: "На вход с комиссией 71 · Выход в ноль 72 (+2)"})
+        for symbol, _, _, details in cards:
+            if symbol == c.C:
+                self.assertNotIn("Выход в ноль", str(details))
+            else:
+                self.assertIn(costs[symbol], details)
+        copy = deepcopy(before)
+        a, = [r for r in copy["snapshot"]["candidates"] if r["symbol"] == c.A]
+        a["inputs"]["price"]["value"] = 87
+        with patch.object(c.linked, "FEE", 3):
+            self.assertEqual(desktop._plan_costs(copy)[c.A],
+                             "На вход с комиссией 90 · Выход в ноль 93 (+6)")
+        copy["row"]["rejected"][c.A] = "test"
+        self.assertNotIn(c.A, desktop._plan_costs(copy))
+
+    def test_threshold_blind_across_permissions_and_checked_on_disk(self):
+        c = desktop.case
+        prepare = c.prepare
+        saved = {}
+        for mode in ("normal", "held", "held-b", "unconfirmed", "late-entry"):
+            with patch.object(c, "prepare", lambda path: prepare(path, mode)):
+                name = self.store.new()
+            stage = self.store.paths(name)[0] / "plan"
+            pin = self.store.read(name)[0]
+            for ext in ("html", "svg"):
+                path = stage / "screen" / ("before." + ext)
+                raw = path.read_bytes()
+                self.assertEqual(saved.setdefault(ext, raw), raw)
+                for label in ("TEST-A#1 · На вход с комиссией 61 · Выход в ноль 62 (+2)",
+                              "TEST-B#1 · На вход с комиссией 71 · Выход в ноль 72 (+2)"):
+                    self.assertEqual(raw.count(label.encode()), 1)
+                if mode == "normal":
+                    try:
+                        path.write_bytes(raw.replace("ноль 62".encode(), "ноль 61".encode()))
+                        with self.assertRaises(ValueError):
+                            desktop._desktop_export(stage / "journal", pin, None, check=stage / "screen")
+                    finally:
+                        path.write_bytes(raw)
+        self.store.reveal(name)
+        stage = self.store.paths(name)[0] / "outcome"
+        for ext, raw in saved.items():
+            self.assertEqual(raw, (stage / "screen" / ("before." + ext)).read_bytes())
 
     def test_plan_evidence_is_available_before_outcome_and_stable_afterwards(self):
         with patch.object(desktop.case, "_world") as future:
@@ -1160,7 +1215,7 @@ class Desktop(TestCase):
         for step in ("plan", "outcome"):
             screen = self.folder / step / "screen"
             receipt = json.loads((screen / "receipts.json").read_bytes())
-            self.assertEqual(receipt["version"], 10)
+            self.assertEqual(receipt["version"], 11)
             self.assertEqual(receipt["decision"], pin)
             self.assertEqual(receipt["outcome"], result if step == "outcome" else None)
             for ext in ("html", "svg"):
@@ -1200,7 +1255,7 @@ class Desktop(TestCase):
         pin = self.store.read(self.name)[0]
         manifest = screen / "receipts.json"
         raw = manifest.read_bytes()
-        for version in (1, 2, 3, 4, 5, 6, 7, 8, 9, 11):
+        for version in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12):
             manifest.write_text(json.dumps(dict(json.loads(raw), version=version)), encoding="utf-8")
             with self.assertRaises(ValueError):
                 desktop._desktop_export(journal, pin, None, check=screen)
