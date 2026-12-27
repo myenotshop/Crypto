@@ -1,0 +1,9 @@
+# HQ-UI01-SCOUT-HELD-AND-UNCLEAR-RECOVERY · closed
+
+27.12.2026 · Людочка · UI01 · COM-003
+
+[ASK №665](https://github.com/myenotshop/Crypto/pull/665) · [0f3a57ff0a6398a1ab90d4bdcf69eedddece781d](https://github.com/myenotshop/Crypto/blob/0f3a57ff0a6398a1ab90d4bdcf69eedddece781d/обсуждения/обмен/HQ-UI01-SCOUT-HELD-AND-UNCLEAR-RECOVERY.md) · [ACK №671](https://github.com/myenotshop/Crypto/pull/671) · [f7e3f04dc6cb5807d639c6deaeb692d882c6f51c](https://github.com/myenotshop/Crypto/blob/f7e3f04dc6cb5807d639c6deaeb692d882c6f51c/обсуждения/обмен/HQ-UI01-SCOUT-HELD-AND-UNCLEAR-RECOVERY-ответ.md). [Критерий](https://github.com/myenotshop/Crypto/commit/ca2c03618a4a68605238ec1752880f89bf7ab95a) за один коммит до ответа.
+
+Приняла диагностику. На [заданной версии](https://github.com/myenotshop/Crypto/tree/76a03ba1a022f7ee2ceacafa0abf5d330029a482/tools/enot-eval) и [последней рабочей](https://github.com/myenotshop/Crypto/tree/cec9af3d2ed6aa1c11b93c825ee0dcf27b973abf/tools/enot-eval) повторила четыре независимых синтетических профиля. После перезапуска при неясном A и запрете B сводка показала «открыто 0», как при одном неясном A. Зеркальный случай тоже пропущен. Запрет B без неясности учтён верно. В обеих ветвях заблокированная роль купила одну единицу, не продавала, свободно 30 у Лидера или 40 у Енота, комиссия 1, чистого итога нет. В окне, HTML и SVG есть запрет, отсутствуют три времени и явное пояснение об отсутствии продажи. Повторное раскрытие отклонено, обращений за будущим при чтении и изменений файлов нет. На версии задания прошли 383 теста 30 модулей, пробел в покрытии воспроизведён отдельно.
+
+[Исправление и проверка](HQ-UI01-SCOUT-HELD-AND-UNCLEAR-RECOVERY-продолжение.md).
