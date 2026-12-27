@@ -118,14 +118,18 @@ def _read(path):
     return data.decode('utf-8')
 
 
+def storage_key(run, first, label, at):
+    """One local filename per captured context, never derived from a raw path."""
+    context = _context(run, first, label)
+    if type(at) is not int or at != context['at']:
+        raise ValueError('wrong cut')
+    return a.digest(context)
+
+
 def read_file(root, run, first, label, at):
     """Read from a local trusted SIM directory using the separate run index."""
     try:
-        ep = first['ep']
-        if (type(ep) is not str or not ep.isascii() or not ep.isdecimal()
-                or label not in ('A','B','AB')):
-            return 'abstain', 'identity'
-        key = ep + '-' + label
+        key = storage_key(run, first, label, at)
         index = json.loads(_read(root/'index.json'), object_pairs_hook=_unique)
         if type(index) is not dict or key not in index:
             return 'abstain', 'no_index_entry'
