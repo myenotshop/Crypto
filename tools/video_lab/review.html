@@ -416,6 +416,18 @@ const wavStart=s.sound?.origin_pts_s, wavLength=s.sound?.duration_s;
 const wavWindow=finite(wavStart)&&finite(wavLength)&&wavLength>0?[[wavStart,wavStart+wavLength]]:[];
 const audioBase=minus(audioSource,minus(domain,wavWindow));
 const outsideWav=minus(audioSource,audioBase);
+function channelNotice(){
+ if(!s.sound)return "";
+ const caution=" Тихая речь не проверена. Сверьте весь звук с оригиналом.";
+ if(audioTrack?.channels===1)return "Моно. Сравнить каналы невозможно."+caution;
+ if(audioTrack?.channels!==2)return "Состав каналов неизвестен."+caution;
+ if(!separate.length)return "Стерео. Различий выше порога не отмечено. Общая реплика или слабое отличие могут остаться незамеченными."+caution;
+ const extra=minus(audioBase,minus(audioBase,separate)).reduce((sum,[l,r])=>sum+(r-l),0);
+ return "Отличие может быть вызвано сжатием или фоном. Дополнительно при 1× около "+
+  Number(extra.toFixed(6))+" с за проход (два канала вместо одного, без разрывов и перемотки)."+caution;
+}
+const channelWarning=channelNotice();
+if(channelWarning)el("sound").textContent+=" "+channelWarning;
 function wavNotice(){
  return outsideWav.length?"Вне WAV · здесь прослушать нельзя. Сверьте оригинал · "+outsideWav.map(
   ([l,r])=>l+"–"+r+" с ("+Number(((r-l)*1000).toPrecision(8))+" мс)").join(", "):"";
@@ -493,6 +505,7 @@ function report(){
   "Вне дорожки экрана · "+outside(videoTrack)+" · вне звуковой дорожки · "+outside(audioTrack),
   "Экран · "+state(videoTrack)+" · вне данных или сбой "+rangesText(minus(domain,availableScreen)),
   "Звук · "+state(audioTrack)+" · вне данных или сбой "+rangesText(minus(domain,audioBase))];
+ if(channelWarning)warnings.push(channelWarning);
  if(outsideWav.length)warnings.push(wavNotice());
  if(uncertainFrames.length)warnings.push("Без длительности, только точки PTS "+uncertainFrames.map(r=>r[0]).join(", "));
  if(!finite(m.duration_s)||!finite(zero))warnings.push("Границы записи неизвестны.");
