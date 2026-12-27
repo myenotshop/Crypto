@@ -39,6 +39,18 @@ button{background:#8ae8ce;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:
 <p>Для пересмотра укажите те же номера. Для одиночной находки оставьте второе поле пустым. Повтор связывает места и не заменяет сверку сторон.</p>
 </section>
 <section>
+<h2>Возможные перерывы</h2>
+<p id="riskInfo" role="status"></p>
+<button id="riskPrev">Предыдущий интервал</button>
+<button id="riskNext">Следующий интервал</button>
+<label>Номер по времени <input id="riskNumber" inputmode="numeric" size="7" maxlength="6"></label>
+<button id="riskGo">Показать</button>
+<button id="riskLongest">Самый длинный из отмеченных</button>
+<p id="riskRange" role="status"></p>
+<button id="riskContext">Найти изменения с конца этого интервала</button>
+<p>Это повод проверить оригинал. При переменной частоте пауза может быть штатной. Для неизвестной длительности отмечен шаг между началами кадров больше 1,5 нижней медианы шагов. Без следующей метки оценить такой шаг нельзя. Повторы кадров и звук проверяйте отдельно. Эти интервалы не засчитываются как разрывы или просмотр.</p>
+</section>
+<section>
 <h2>Разрывы видео</h2>
 <p id="breakInfo" role="status"></p>
 <button id="breakPrev">Предыдущий разрыв</button>
@@ -135,6 +147,13 @@ function inspectChanges(x){
   for(const [i,g] of gaps.entries())requireData(Array.isArray(g)&&g.length===2&&g.every(Number.isFinite)&&
    lo<=g[0]&&g[0]<g[1]&&g[1]<=hi&&(!i||gaps[i-1][1]<=g[0]));
  }
+ const suspects=x.changes.suspects;
+ if(suspects!==undefined){
+  requireData(Array.isArray(suspects)&&suspects.length<=200000&&suspects.length<=frames);
+  for(const [i,r] of suspects.entries())requireData(Array.isArray(r)&&r.length===3&&
+   Number.isFinite(r[0])&&Number.isFinite(r[1])&&lo<=r[0]&&r[0]<r[1]&&r[1]<=hi&&
+   (!i||suspects[i-1][0]<r[0])&&["hold","stretch","spacing"].includes(r[2]));
+ }
  if(entries===null)return;
  requireData(Array.isArray(entries)&&entries.length===count&&count<=200000);
  let index=0,pts=-Infinity;
@@ -170,7 +189,7 @@ function inspectPair(pair){
  }
  if(pair.A.changes&&pair.B.changes){
   requireData(pair.A.changes.count===pair.B.changes.count);
-  for(const key of ["threshold","entries","details","breaks","uncertainTiming","cellPeaks"]){
+  for(const key of ["threshold","entries","details","breaks","suspects","uncertainTiming","cellPeaks"]){
    const a=pair.A.changes[key],b=pair.B.changes[key];
    if(a!=null&&b!=null)requireData(json(a)===json(b));
   }
@@ -205,7 +224,7 @@ function advance(pair,old){
    // Compare every remaining field below. Do not modify either input.
    pair={...pair,[side]:{...pair[side],changes:{...c,cellPeaks:previous,peaksSource:"prior"}}};
   }
-  for(const key of ["count","threshold","entries","details","breaks","uncertainTiming","cellPeaks"]){
+  for(const key of ["count","threshold","entries","details","breaks","suspects","uncertainTiming","cellPeaks"]){
    const before=old.pair[side].changes?.[key];
    if(before!=null&&pair[side].changes?.[key]==null)
     throw Error(side+" · исчезло поле "+key+". Проверьте размер выгрузки и прежний индекс. Сверьте файлы с frames.jsonl.");
@@ -295,21 +314,23 @@ function analyse(state){
  return {rows,flags,history};
 }
 // Gaps are independent of detector hits. Never infer missing frames from a PTS delta.
-function showBreaks(ca,cb){
- const prev=field("breakPrev"),next=field("breakNext"),num=field("breakNumber");
- const go=field("breakGo"),longest=field("breakLongest"),context=field("breakContext");
- const info=field("breakInfo"),range=field("breakRange");
- const gaps=ca?.breaks&&cb?.breaks;
+function showBreaks(ca,cb,possible=false){
+ const control=suffix=>field((possible?"risk":"break")+suffix);
+ const key=possible?"suspects":"breaks";
+ const prev=control("Prev"),next=control("Next"),num=control("Number");
+ const go=control("Go"),longest=control("Longest"),context=control("Context");
+ const info=control("Info"),range=control("Range");
+ const gaps=ca?.[key]&&cb?.[key];
  num.value=range.textContent="";
  num.oninput=num.onkeydown=prev.onclick=next.onclick=go.onclick=longest.onclick=context.onclick=null;
  for(const el of [prev,next,num,go,longest,context])el.disabled=true;
  if(!gaps){
-  info.textContent="Нет двух списков разрывов. Число неизвестно. Сверьте screen/frames.jsonl в обеих копиях.";
+  info.textContent="Нет двух списков "+(possible?"возможных перерывов":"разрывов")+". Число неизвестно. Сверьте screen/frames.jsonl в обеих копиях.";
   return;
  }
  const warning=ca.uncertainTiming!==false||cb.uncertainTiming!==false?
   "Границы могут быть неточными или кадры растянуты. В список могли не попасть даже длинные перерывы. Сверьте frames.jsonl. ":"";
- info.textContent=warning+"Отмеченных разрывов по двум выгрузкам "+gaps.length+". Непрерывность этим не подтверждена.";
+ info.textContent=possible?"Интервалов для проверки по двум выгрузкам "+gaps.length+". Полнота записи неизвестна.":warning+"Отмеченных разрывов по двум выгрузкам "+gaps.length+". Непрерывность этим не подтверждена.";
  if(!gaps.length)return;
  let index=0,max=0;
  const length=i=>gaps[i][1]-gaps[i][0];
@@ -324,8 +345,11 @@ function showBreaks(ca,cb){
   next.disabled=i===gaps.length-1;
   context.disabled=!canSearch;
   const [left,right]=gaps[i],duration=length(i);
-  range.textContent="Разрыв "+(i+1)+" из "+gaps.length+" · PTS "+left+"–"+right+" с"+
+  const reason=possible?{hold:"долгий кадр",stretch:"растянутый кадр",
+   spacing:"между началами кадров, конец первого неизвестен"}[gaps[i][2]]:"";
+  range.textContent=(possible?"Интервал ":"Разрыв ")+(i+1)+" из "+gaps.length+" · PTS "+left+"–"+right+" с"+
    (Number.isFinite(duration)?" · длительность ≈ "+Number(duration.toPrecision(6))+" с":"")+
+   (possible?" · "+reason:"")+
    (canSearch?"":" · нет двух индексов изменений");
  }
  prev.onclick=()=>select(index-1);
@@ -334,7 +358,7 @@ function showBreaks(ca,cb){
  go.onclick=()=>{
   const raw=num.value.trim(),n=Number(raw);
   if(!/^\d{1,6}$/.test(raw)||n<1||n>gaps.length){
-   range.textContent="Укажите номер от 1 до "+gaps.length+". Выбран прежний разрыв "+(index+1)+".";
+   range.textContent="Укажите номер от 1 до "+gaps.length+". Прежний номер "+(index+1)+".";
    context.disabled=true;
    return;
   }
@@ -354,6 +378,7 @@ function showBreaks(ca,cb){
 }
 function showChanges({pair,first}){
  const ca=pair.A.changes,cb=pair.B.changes;
+ showBreaks(ca,cb,true);
  showBreaks(ca,cb);
  const threshold=ca?.threshold??cb?.threshold;
  const provenance=[ca,cb].map((c,i)=>c?.peaksSource?
