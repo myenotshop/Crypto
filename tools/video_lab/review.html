@@ -392,11 +392,17 @@ el("jump").onclick=()=>{if(el("time").reportValidity())show(el("time").valueAsNu
 el("prev").onclick=()=>show(f[Math.max(0,current-1)][0]);
 el("next").onclick=()=>show(f[Math.min(f.length-1,current+1)][0]);
 el("change").onclick=()=>{for(let i=current+1;i<f.length;i++)if(f[i][3].length){show(f[i][0]);return}put("note","Дальше изменений по порогу нет")};
+function hitPower(row){
+ if(!row[7])return row[6];
+ let max=0;
+ for(let i=0;i<row[7].length;i+=2)max=Math.max(max,parseInt(row[7].slice(i,i+2),16));
+ return max;
+}
 el("peak").onclick=()=>{
  const end=cues.find(r=>r.start_pts_s>target)?.start_pts_s??Infinity;
  let best=null;
  for(let i=current+1;i<f.length&&f[i][0]<end;i++){
-  if(f[i][3].length&&(best===null||f[i][6]>best[6]))best=f[i];
+  if(f[i][3].length&&(best===null||hitPower(f[i])>hitPower(best)))best=f[i];
  }
  if(best)show(best[0]);else put("range","До следующей реплики или конца изменений по порогу нет.");
 };
@@ -948,14 +954,15 @@ el("save").onclick=()=>{
 };
 // The index is auxiliary. Never drop notes or a tail silently to make it fit.
 function screenChanges(rows,threshold){
- const entries=[],details=[],breaks=[];
+ const entries=[],details=[],breaks=[],cellPeaks=[];
  let count=0;
- rows.forEach(([pts,,status,hits,boundary,,peak],i)=>{
+ rows.forEach(([pts,,status,hits,boundary,,peak,values],i)=>{
   // A gap can end on an identical frame. Keep it independent of detections.
   if(boundary==="gap"&&breaks.length<=200000)breaks.push([rows[i-1][5],pts]);
   if(status!=="candidate"&&status!=="incomplete_pair")return;
   if(++count<=200000){
    entries.push([i,pts,status==="candidate"?1:0]);
+   if(values)cellPeaks.push(values);
    if(threshold!==undefined)details.push([hits.reduce((mask,k)=>mask|(1<<k),0),peak]);
   }
  });
@@ -967,6 +974,7 @@ function screenChanges(rows,threshold){
    result.uncertainTiming=rows.some(r=>r[4]==="unknown"||r[4]==="overlap"||held.has(r)||stretched.has(r));
   }
   if(result.entries)result.details=details;
+  if(result.entries&&cellPeaks.length===count)result.cellPeaks=cellPeaks;
  }
  return result;
 }
@@ -981,6 +989,9 @@ function declaration(){
   warnings:el("coverage").textContent.split("\nКадры №")[0],crc:JSON.parse(snapshot()).crc32,changes:screenChanges(f,d.threshold)};
  const raw=JSON.stringify(output);
  if(new TextEncoder().encode(raw).length<=32000000)return raw;
+ delete output.changes.cellPeaks;
+ const legacy=JSON.stringify(output);
+ if(new TextEncoder().encode(legacy).length<=32000000)return legacy;
  delete output.changes.uncertainTiming;
  delete output.changes.breaks;
  const noBreaks=JSON.stringify(output);
