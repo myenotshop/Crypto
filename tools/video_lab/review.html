@@ -65,6 +65,9 @@ a{color:#95e4d8}figure{margin:0}img{display:block}figcaption{color:#b5cbdc}[hidd
 <p>Сравниваются соседние кадры внутри группы. Вход в группу смотрите отдельно. При равной площади выбирается самый ранний шаг. Первое и самое большое изменения могут пропустить важную деталь. Время относится к кадрам файла, сжатие могло скрыть или задержать действие. Ячейки пронумерованы с нуля слева направо по строкам.</p>
 <button id="nearFirst">Первое изменение</button>
 <button id="nearArea">Больше всего изменённых пикселей</button>
+<p>Внутри выбранной группы шагайте от выбранной метки, даже ниже порога. Если метка вне группы, вперёд откроет первое изменение, назад — последнее. На границе переход остановится.</p>
+<button id="nearBack">Предыдущее слабое изменение</button>
+<button id="nearForward">Следующее слабое изменение</button>
 <p id="nearInfo" role="status"></p></fieldset>
 <fieldset><legend>Разрывы и наложения по меткам</legend>
 <p>Переход к кадру перед стыком. Неизвестная длительность не позволяет определить границу. Списки могут пересекаться.</p>
@@ -1104,10 +1107,23 @@ function nearRuns(rows){
  }
  return runs;
 }
+function nearPosition(steps,frame,mode){
+ // Lower bound, with strict movement past the selected frame in either direction.
+ let lo=0,hi=steps.length;
+ while(lo<hi){
+  const mid=(lo+hi)>>1;
+  if(steps[mid]<frame)lo=mid+1;else hi=mid;
+ }
+ if(mode==="back")return lo-1;
+ if(mode==="forward"&&steps[lo]===frame)return lo+1;
+ return lo;
+}
 function nearDetails(rows,[i,j]){
+ const steps=[];
  let first=null,largest=null,complete=true;
  for(let k=i+1;k<=j;k++){
   if(!rows[k][6])continue;
+  steps.push(k);
   first??=k;
   const area=rows[k][9];
   if(!Number.isSafeInteger(area)||area<=0)complete=false;
@@ -1121,7 +1137,7 @@ function nearDetails(rows,[i,j]){
    rows[largest][9]+" (кадр №"+largest+")")+
   " · максимум RGB между последним и первым "+rows[j][8]+
   (drift?". На границе слабое изменение, возможен дрейф":"");
- return {first,largest,label};
+ return {first,largest,label,steps};
 }
 function scanControls(name,n,longest,describe,shortcuts={}){
  const field=key=>el(name+key);
@@ -1201,14 +1217,33 @@ function wireScans(){
  }
  scanControls("edge",edges.length,maxEdge,k=>edgeDetail(f,edges[k]));
  put("scanSummary","Одинаковые кадры · серий "+runs.length+" · почти без изменений "+near.length+" · разрывов "+gaps+" · наложений "+(edges.length-gaps)+" · возможных перерывов по времени "+indices.length);
+ // The page's frame index is immutable. Retain only the last selected group.
+ let lastGroup=null,lastDetails=null;
  function describeRun(run,mode){
   const [i,j,uncertain,step,anchor,changes]=run,after=f[j+1];
-  const stats=changes?nearDetails(f,run):null;
-  const dest=mode?stats[mode]:i;
+  const moving=mode==="forward"||mode==="back";
+  if(changes&&(!moving||run!==lastGroup)){
+   lastDetails=nearDetails(f,run);
+   lastGroup=run;
+  }
+  const stats=changes?lastDetails:null;
+  let dest=i,ordinal;
+  if(moving){
+   const outside=current<i||current>j;
+   const origin=outside?(mode==="back"?j+1:i):current;
+   ordinal=nearPosition(stats.steps,origin,mode);
+   if(ordinal<0||ordinal>=changes)
+    return [null,(ordinal<0?"Назад":"Вперёд")+" в этой группе изменений больше нет. "+
+     (stats.steps[ordinal<0?0:changes-1]===current?"Изменение "+(ordinal<0?1:changes)+" из "+changes+".":"Всего "+changes+".")];
+   dest=stats.steps[ordinal];
+  }else if(mode){
+   dest=stats[mode];
+   if(dest!==null)ordinal=nearPosition(stats.steps,dest,mode);
+  }
   if(dest===null)return [null,"Нет полной площади изменений. Проверьте группу с начала."];
   if(mode&&(f[dest-1]?.[0]===f[dest][0]||f[dest+1]?.[0]===f[dest][0]))
    return [null,"Одинаковое время у нескольких кадров. Сверьте №"+dest+" в журнале."];
-  const jump=mode?"Выбран кадр №"+dest+" (PTS "+f[dest][0]+" с). Сравните с №"+(dest-1)+weakCells(f[dest])+". ":"";
+  const jump=mode?"Изменение "+(ordinal+1)+" из "+changes+". Выбран кадр №"+dest+" (PTS "+f[dest][0]+" с). Сравните с №"+(dest-1)+weakCells(f[dest])+". ":"";
   const detail=changes?"изменений "+changes+" · максимум RGB к соседнему "+step+
     ", к первому "+anchor+stats.label:"повторов "+(j-i);
   let lo=0,hi=indices.length;
@@ -1221,7 +1256,7 @@ function wireScans(){
  }
  scanControls("repeat",runs.length,maxRun,k=>describeRun(runs[k]));
  scanControls("near",near.length,maxNear,(k,mode)=>describeRun(near[k],mode),
-              {First:"first",Area:"largest"});
+              {First:"first",Area:"largest",Back:"back",Forward:"forward"});
  scanControls("timing",indices.length,maxPause,k=>{
   const i=indices[k],[left,right,kind,threshold,end,step]=pauseAt(f,i,limit);
   const reason={hold:"долгий кадр",stretch:"растянутый кадр",spacing:"шаг при неизвестном конце",
