@@ -62,7 +62,11 @@ class Integrity(unittest.TestCase):
             path = make(self.root, "whole."+ext, "-f", "lavfi", "-i",
                         "sine=r=48000:d=4", "-c:a", enc)
             r = inspect_media(path)
-            self.assertEqual(r["status"], "decoded")
+            if ext == "webm":
+                self.assertEqual(r["status"], "review")
+                self.assertIn("opus_unverified", r["flags"])
+            else:
+                self.assertEqual(r["status"], "decoded")
             self.assertTrue(r["versions"]["ffprobe"])
 
     def test_metadata(self):

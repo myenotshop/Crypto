@@ -41,7 +41,7 @@ def page(folder, speech, screen):
     return template.replace("@@DATA@@", payload)
 
 
-def build(name, folder, *, budget=512*1024**2, threshold=1, before_publish=None, selected=None, **options):
+def build(name, folder, *, budget=512*1024**2, threshold=1, before_publish=None, checkpoint=None, selected=None, **options):
     started = time.monotonic()
     source = local_path(name)
     digest = fingerprint(source)
@@ -110,6 +110,8 @@ def build(name, folder, *, budget=512*1024**2, threshold=1, before_publish=None,
     if fingerprint(point) != pin:
         raise IntakeError("checkpoint_changed")
     print("Точка восстановления", point, "\nСохраните отдельно SHA256", pin, flush=True)
+    if checkpoint is not None:
+        checkpoint(point, pin)
     reserve(stage, receipt["bytes_both"] // 2)
     shutil.copytree(a, stage / "B", copy_function=shutil.copyfile)
     publish(root, stage, source, caption, raw, before_publish)
@@ -151,7 +153,7 @@ def publish(root, stage, source, caption, raw, callback=None):
 def resume(point, pin, original, captions=None):
     """Rebuild from complete A only. No commands, paths or model from the checkpoint."""
     import hashlib
-    from verify import ordinary
+    from verify import ordinary, check_evidence
     point = Path(point)
     if point.name != "recover.json" or point.is_symlink() or point.parent.is_symlink():
         raise IntakeError("invalid_checkpoint")
@@ -181,6 +183,7 @@ def resume(point, pin, original, captions=None):
     a = pending / "A"
     if manifest(a) != info["files"]:
         raise IntakeError("checkpoint_A_changed")
+    check_evidence(a, info["files"])
     reserve(root, info["bytes_both"])
     stage = Path(tempfile.mkdtemp(dir=root, prefix="retry-"))
     for side in "AB":

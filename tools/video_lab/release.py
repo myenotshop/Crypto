@@ -7,7 +7,7 @@ from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parent
 FILES = ("СТАРТ.txt", "README.md", "Pilot.cmd", "Own.cmd", "Verify.cmd",
-         "pilot.py", "own.py", "reopen.py", "verify.py", "review.py", "review.html",
+         "Recover.cmd", "recover.py", "pilot.py", "own.py", "reopen.py", "verify.py", "review.py", "review.html",
          "media.py", "regions.py", "screen.py", "speech.py", "timeline.py",
          "action.py", "action.html", "compare.html")
 PREFIX = "Enot-Video-0.3.1/"

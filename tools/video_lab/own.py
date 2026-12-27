@@ -128,7 +128,7 @@ def run(ui, home, open_file):
         raise IntakeError("Нет места даже для двух копий видео.")
     if not ui.confirm(detail + f"\n\nПапка — {home / 'EnotVideo'}\nСвободно {free//MIB} МиБ. "
                       f"Две копии видео займут {minimum/MIB:.2f} МиБ плюс звук, журналы и до "
-                      "1024 МиБ на пары PNG. Начните с короткого фрагмента.\nПодготовить обе копии?"):
+                      f"1024 МиБ на пары PNG. Сумма восстановления отдельно в {home / 'EnotVideoPins'}. Начните с короткого фрагмента.\nПодготовить обе копии?"):
         raise Cancelled
     for key, field in (("cli", "engine_sha256"), ("model", "model_sha256"),
                        ("captions", "caption_sha256")):
@@ -154,11 +154,30 @@ def run(ui, home, open_file):
                 any(result.get(k) != v for k, v in expected.items() if k != "media")):
             raise IntakeError("Выбранные материалы изменились во время обработки.")
 
+    saved = []
+
+    def save_pin(point, pin):
+        vault = home / "EnotVideoPins"
+        vault.mkdir(exist_ok=True)
+        if vault.is_symlink() or vault.is_junction() or vault.resolve().parent != home:
+            raise IntakeError("Проверьте папку контрольных сумм.")
+        stamp = vault / (work.name + ".sha256")
+        with stamp.open("xb") as out:
+            out.write((pin + "\n").encode("ascii"))
+            out.flush()
+            os.fsync(out.fileno())
+        if stamp.read_bytes() != (pin + "\n").encode("ascii"):
+            raise IntakeError("Сумма не сохранена.")
+        saved.append(f"Recover.cmd → {point} → {stamp}")
+        print(saved[0], flush=True)
+
     try:
-        ready = build(movie, work, before_publish=check, selected=expected, **opts)
-    except BaseException:
-        size = sum(p.stat().st_size for p in work.rglob("*") if p.is_file())
-        print(f"Не использовать незавершённую папку {work} ({size} байт).")
+        ready = build(movie, work, before_publish=check, selected=expected,
+                      checkpoint=save_pin, **opts)
+    except (Exception, KeyboardInterrupt):
+        hint = (saved[0] if saved else "Нет подтверждённой суммы. Запустите Own.cmd заново.")
+        print(hint, flush=True)
+        ui.info("Подготовка прервана. Не открывайте pending. " + hint)
         raise
     data = json.loads((ready/"A/speech/result.json").read_bytes())
     if (data["sound"] or {}).get("mix_loss") or any(

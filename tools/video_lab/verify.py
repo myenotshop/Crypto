@@ -124,6 +124,18 @@ def verify_single(folder, trusted):
     return side,count
 
 
+def check_evidence(folder, expected):
+    dirs = {parent.as_posix() for name in expected for parent in Path(name).parents
+            if parent != Path(".")}
+    actual = {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_dir()}
+    if actual != dirs:
+        raise IntakeError("unexpected_contents")
+    screen = json.loads((folder/"screen/screen.json").read_bytes())
+    if (screen.get("log_sha256") != expected.get("screen/frames.jsonl") or
+            screen.get("events_sha256") != expected.get("screen/events.jsonl")):
+        raise IntakeError("evidence_changed")
+
+
 def check_set(root, source, labels, tsv=None, tsv_sha256=None):
     ordinary(root)
     if {p.name for p in root.iterdir()} != {"receipt.json",*labels}:
@@ -138,16 +150,14 @@ def check_set(root, source, labels, tsv=None, tsv_sha256=None):
             not {"index.html", "speech/result.json", "screen/frames.jsonl",
                  "screen/events.jsonl", "screen/screen.json"} <= expected.keys()):
         raise IntakeError("receipt_incomplete")
-    dirs = {parent.as_posix() for name in expected for parent in Path(name).parents
-            if parent != Path(".")}
     for label in labels:
         folder = root/label
         if ("speech/source.tsv" in expected or tsv is not None or tsv_sha256 is not None
                 or "tsv" in receipt or (folder/"speech/source.tsv").exists()):
             check_tsv(folder, receipt.get("tsv"), tsv, tsv_sha256)
-        actual = {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_dir()}
-        if actual != dirs or manifest(folder) != expected:
+        if manifest(folder) != expected:
             raise IntakeError("changed_" + label)
+        check_evidence(folder, expected)
     return len(expected)
 
 
