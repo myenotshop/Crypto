@@ -240,7 +240,7 @@ class Desktop(TestCase):
             self.assertIn(f"Свободно {certain} · комиссии 1", lines)
             folder = self.store.paths(name)[0]
             screen = folder / "outcome" / "screen"
-            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 25)
+            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 26)
             for ext in ("html", "svg"):
                 raw = (screen / ("after." + ext)).read_text(encoding="utf-8")
                 self.assertEqual(raw.count("Комиссия за вход 1, за выход — ?"), 1)
@@ -284,7 +284,8 @@ class Desktop(TestCase):
                 name = self.store.new()
             with patch.object(c, "_world", return_value=c._world(world)):
                 self.store.reveal(name)
-            lines = [s for s in self.rendered(name) if " − " in s]
+            rendered = self.rendered(name)
+            lines = [s for s in rendered if " − " in s]
             self.assertEqual(len(lines), 3)
             folder = self.store.paths(name)[0] / "outcome" / "screen"
             for ext in ("html", "svg"):
@@ -295,8 +296,16 @@ class Desktop(TestCase):
                     self.assertEqual(after.count(line), 1)
                 self.assertEqual(after.count("Без общего рейтинга"), 1)
                 self.assertEqual("Енот с резервом" in after, mode == "late-entry")
+                if mode == "late-entry":
+                    for line in ("Енот задним числом и Лидер оборота · TEST-B#1 · вход 70 · выход 72",
+                                 "Одно наблюдение в пересчёте. В варианте с резервом Енот не входил.",
+                                 "Разница 0 из-за совпадения сделок. Комиссии учтены на каждом счёте."):
+                        self.assertIn(line, rendered)
+                        self.assertEqual(after.count(line), 1)
+                        self.assertNotIn(line, before)
+                    self.assertNotIn(desktop._SHARED_TRADE, after)
             svg = ET.fromstring(after)
-            height = 1763 if mode == "late-entry" else 1645
+            height = 1763 + 3*22 if mode == "late-entry" else 1645
             self.assertEqual(svg.get("viewBox"), f"0 0 1080 {height}")
             self.assertEqual(svg[0].get("height"), str(height))
             self.assertEqual(svg.get("height"), str(height))
@@ -1319,6 +1328,64 @@ class Desktop(TestCase):
             fresh.reveal(self.name)
         self.assertEqual(fresh.read(self.name)[1], result)
 
+    def test_shared_purchase_is_one_observation_with_two_accounts(self):
+        c = desktop.case
+        policy = c._policy
+
+        def single(role, candidates, values):
+            answers = policy(role, candidates, values)
+            if role == "local":
+                answers[c.A] = c.decision("pass", c.D, 60, "Пропуск <A> & проверка")
+            return answers
+
+        for path, price, net in (("demo", 65, -7), ("even", 72, 0)):
+            with patch.object(c, "_policy", single):
+                name = self.store.new()
+            before = self.store.read(name)[2]
+            with patch.object(c, "_world", return_value=c._world(path)):
+                self.store.reveal(name)
+            stamp = desktop.inventory(self.home)
+            opened, report = desktop.Episodes(self.home).read(name)[2:]
+            self.assertEqual(opened, before)
+            cards, notes, results = desktop.content(opened, report)
+            self.assertEqual(desktop.content(before, None)[:2], (cards, notes))
+            self.assertEqual([x[-1] for x in results], [net, net, 0])
+            self.assertIn("Обе заявки по убыванию OI", str(cards))
+            self.assertIn("В плане только один вход · TEST-B#1", notes)
+            labels = self.rendered(name)
+            screen = self.store.paths(name)[0]/"outcome"/"screen"
+            for ext in ("html", "svg"):
+                blind = (screen/("before."+ext)).read_text("utf8")
+                after = (screen/("after."+ext)).read_text("utf8")
+                self.assertNotIn("Енот · выше OI", after)
+                self.assertIn("Енот · выбор по плану", after)
+                for text in (blind, after):
+                    self.assertIn("Пропуск &lt;A&gt; &amp; проверка", text)
+                    self.assertIn("В плане только один вход · TEST-B#1", text)
+                    self.assertIn("расходятся с планом", text)
+                for line in (desktop._SHARED_TRADE,
+                             f"Енот и Лидер оборота · TEST-B#1 · вход 70 · выход {price}"):
+                    self.assertEqual(labels.count(line), 1)
+                    self.assertEqual(after.count(line), 1)
+                    self.assertNotIn(line, blind)
+                self.assertEqual("Без покупки — Полный отказ" in after, net == 0)
+            self.assertEqual(stamp, desktop.inventory(self.home))
+
+    def test_equal_net_is_not_proof_of_shared_fills(self):
+        c = desktop.case
+        world = c._world("demo")
+        world["messages"][c.B][-2]["price"] = 78
+        with patch.object(c, "_world", return_value=world):
+            self.store.reveal(self.name)
+        report = self.store.read(self.name)[3]
+        summary = report["single_case"]
+        self.assertEqual([summary["values"][r]["net"] for r in c.ROLES], [6, 6, 0])
+        self.assertEqual(summary["pairs"][0]["delta"], 0)
+        self.assertNotIn(desktop._SHARED_TRADE, self.rendered(self.name))
+        for ext in ("html", "svg"):
+            after = self.folder/"outcome"/"screen"/("after."+ext)
+            self.assertNotIn(desktop._SHARED_TRADE, after.read_text("utf8"))
+
     def test_grid_delivery_reopens_without_backdating(self):
         c = desktop.case
         for got, note in ((19999, None),
@@ -2232,7 +2299,7 @@ class Desktop(TestCase):
         for step in ("plan", "outcome"):
             screen = self.folder / step / "screen"
             receipt = json.loads((screen / "receipts.json").read_bytes())
-            self.assertEqual(receipt["version"], 25)
+            self.assertEqual(receipt["version"], 26)
             self.assertEqual(receipt["decision"], pin)
             self.assertEqual(receipt["outcome"], result if step == "outcome" else None)
             for ext in ("html", "svg"):
@@ -2272,7 +2339,7 @@ class Desktop(TestCase):
         pin = self.store.read(self.name)[0]
         manifest = screen / "receipts.json"
         raw = manifest.read_bytes()
-        for version in (*range(1, 25), 26):
+        for version in (*range(1, 26), 27):
             manifest.write_text(json.dumps(dict(json.loads(raw), version=version)), encoding="utf-8")
             with self.assertRaises(ValueError):
                 desktop._desktop_export(journal, pin, None, check=screen)
