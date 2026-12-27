@@ -164,7 +164,7 @@ class Desktop(TestCase):
             self.assertIn(f"Свободно {certain} · комиссии 1", lines)
             folder = self.store.paths(name)[0]
             screen = folder / "outcome" / "screen"
-            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 8)
+            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 9)
             for ext in ("html", "svg"):
                 raw = (screen / ("after." + ext)).read_text(encoding="utf-8")
                 self.assertEqual(raw.count("Комиссия за вход 1, за выход — ?"), 1)
@@ -323,6 +323,62 @@ class Desktop(TestCase):
                 self.assertIn(wanted, after)
                 self.assertEqual(after.count("Защита не подтверждена"), 2)
                 self.assertEqual(after.count("Защита не требуется"), 1)
+
+    def test_single_attempt_warning_survives_reopen_only_for_the_affected_account(self):
+        c = desktop.case
+        prepare = c.prepare
+        for mode, role, symbol, cash in (("held", "local", c.A, 40), ("held-b", "A", c.B, 30)):
+            with patch.object(c, "prepare", lambda path: prepare(path, mode)):
+                name = self.store.new()
+            folder = self.store.paths(name)[0]
+            self.store.reveal(name)
+            stamp = desktop.inventory(self.home)
+            stage = folder / "outcome"
+            pin, result, before, report = desktop.Episodes(self.home).read(name)
+            wanted = (f"Открыта 1 ед. {symbol}. Свободно {cash}. "
+                      "Комиссия за вход 1. Итог неизвестен.")
+            label = f"{c.NAMES[role]} · {wanted}"
+            lines = self.rendered(name)
+            self.assertIn(label, lines[1])
+            self.assertIn(desktop._NO_RETRY, lines[1])
+            cards = desktop.content(before, report)[2]
+            for actor, card in zip(c.ROLES, cards, strict=True):
+                self.assertEqual(desktop._NO_RETRY in card[2], actor == role)
+                self.assertEqual(wanted in card[2], actor == role)
+            self.assertEqual(stamp, desktop.inventory(self.home))
+            for ext in ("html", "svg"):
+                pre = "before." + ext
+                blind = (folder / "plan" / "screen" / pre).read_bytes()
+                self.assertEqual(blind, (stage / "screen" / pre).read_bytes())
+                self.assertIn(desktop._EXIT_LIMIT.encode(), blind)
+                self.assertNotIn(wanted.encode(), blind)
+                self.assertNotIn(desktop._NO_RETRY.encode(), blind)
+                path = stage / "screen" / ("after." + ext)
+                raw = path.read_bytes()
+                self.assertIn(label.encode(), raw)
+                self.assertEqual(raw.count(desktop._NO_RETRY.encode()), 1)
+                try:
+                    path.write_bytes(raw.replace(desktop._NO_RETRY.encode(), b"OK"))
+                    with self.assertRaises(ValueError):
+                        desktop._desktop_export(stage / "journal", pin, result, check=stage / "screen")
+                finally:
+                    path.write_bytes(raw)
+            report["single_case"]["values"][role]["ledger"].append({"action": "exit"})
+            with self.assertRaises(ValueError):
+                desktop._open_balances(report)
+
+    def test_unknown_or_settled_exit_does_not_trigger_a_confirmed_balance(self):
+        c = desktop.case
+        prepare = c.prepare
+        for mode, world in (("normal", "gap"), ("unconfirmed", "demo"), ("normal", "demo")):
+            with patch.object(c, "prepare", lambda path: prepare(path, mode)):
+                name = self.store.new()
+            with patch.object(c, "_world", return_value=c._world(world)):
+                self.store.reveal(name)
+            self.assertNotIn(desktop._NO_RETRY, str(self.rendered(name)))
+            for ext in ("html", "svg"):
+                screen = self.store.paths(name)[0] / "outcome" / "screen"
+                self.assertNotIn(desktop._NO_RETRY.encode(), (screen / ("after." + ext)).read_bytes())
 
     def test_modified_protection_claim_invalidates_saved_copy(self):
         self.store.reveal(self.name)
@@ -906,7 +962,7 @@ class Desktop(TestCase):
         for step in ("plan", "outcome"):
             screen = self.folder / step / "screen"
             receipt = json.loads((screen / "receipts.json").read_bytes())
-            self.assertEqual(receipt["version"], 8)
+            self.assertEqual(receipt["version"], 9)
             self.assertEqual(receipt["decision"], pin)
             self.assertEqual(receipt["outcome"], result if step == "outcome" else None)
             for ext in ("html", "svg"):
@@ -946,7 +1002,7 @@ class Desktop(TestCase):
         pin = self.store.read(self.name)[0]
         manifest = screen / "receipts.json"
         raw = manifest.read_bytes()
-        for version in (1, 2, 3, 4, 5, 6, 7, 9):
+        for version in (1, 2, 3, 4, 5, 6, 7, 8, 10):
             manifest.write_text(json.dumps(dict(json.loads(raw), version=version)), encoding="utf-8")
             with self.assertRaises(ValueError):
                 desktop._desktop_export(journal, pin, None, check=screen)
