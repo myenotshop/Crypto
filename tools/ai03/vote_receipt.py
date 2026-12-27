@@ -9,7 +9,7 @@ import check_anchors as a
 import strict_advisors as strict
 from check_vote_replay import decode
 
-SCHEMA = 'ai03.bound/1'
+SCHEMA = 'ai03.bound/2'
 POLICY = strict.POLICY
 DECISION = '1.1'
 
@@ -23,10 +23,31 @@ def _unique(pairs):
     return result
 
 
-def _context(run, first, label):
-    ep, p, out = first['ep'], first['packet'], first['answer']
-    if not all(type(s) is str and s.strip() for s in (run, ep)) or label not in ('A','B','AB'):
+def _binding(run, ep, packet, answer):
+    if not all(type(s) is str and s.strip() for s in (run, ep)):
         raise ValueError('identity')
+    return a.digest(dict(schema=SCHEMA, run=run, ep=ep, packet=packet, answer=answer))
+
+
+def capture(run, ep, packet):
+    """Freeze the anonymous visible packet and its first reply before any consultation."""
+    p = json.loads(a.c.encode(packet), object_pairs_hook=_unique)
+    if (type(p) is not dict or set(p) != {'t','length','tolerance','shelf','rows'}
+            or type(p['t']) is not int or type(p['rows']) is not list
+            or any(type(r) is not dict or type(r.get('received')) is not int
+                   or r['received'] > p['t'] for r in p['rows'])):
+        raise ValueError('expected a visible packet')
+    out = a.c.answer(p)
+    return dict(ep=ep, packet=p, answer=out, binding=_binding(run, ep, p, out))
+
+
+def _context(run, first, label):
+    if (type(first) is not dict or set(first) != {'ep','packet','answer','binding'}
+            or label not in ('A','B','AB')):
+        raise ValueError('first record or mode')
+    ep, p, out = first['ep'], first['packet'], first['answer']
+    if first['binding'] != _binding(run, ep, p, out):
+        raise ValueError('first reply does not match the capture')
     t = p['t']
     if (type(t) is not int or t <= 0 or type(out['t']) is not int or out['t'] != t
             or out['version'] != DECISION or a.enot.VERSION != DECISION):
