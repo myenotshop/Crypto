@@ -134,11 +134,18 @@ if(typeof location!=="undefined" && !/\/(?:ready|single)\/[AB]\/index\.html$/.te
 put("gate","Перед просмотром выполните Verify.cmd. Страница не проверяет целостность файлов.");
 const d=JSON.parse(el("data").textContent), f=d.frames, s=d.speech, m=s.media;
 const originalStreams=m.streams||[];
+const audioRisks=t=>[
+ t.flags?.includes("opus_unverified")?"Opus · целость не подтверждена внешней суммой. Декодер может пропустить повреждение.":"",
+ t.flags?.includes("sample_clock_drift")?"Расхождение меток и отсчётов до "+Number((1000*t.max_sample_skew_s).toFixed(3))+" мс. Возможны вставки тишины. Сверьте с оригиналом.":""
+].filter(Boolean).join(" ");
+const risks=originalStreams.filter(t=>t.kind==="audio"&&audioRisks(t)).map(t=>"№"+t.index+" "+audioRisks(t)).join(" ");
+if(risks)el("gate").textContent+=" "+risks;
+let audioScope=null;
 let audioDir="speech/",trackWarning="";
 if(s.audio_tracks){
  const list=s.audio_tracks, menu=el("audioMenu");
  const query=new URLSearchParams(location.search);
- const index=query.has("audio")?query.get("audio"):String(list[0].index);
+ const index=query.has("audio")?query.get("audio"):String((originalStreams.find(t=>t.kind==="audio"&&t.default)||list[0]).index);
  const selected=list.find(t=>String(t.index)===index);
  if(!selected||query.getAll("audio").length>1){
   put("gate","Неверный номер дорожки. Откройте index.html без параметров.");
@@ -150,16 +157,17 @@ if(s.audio_tracks){
  s.review_by_track.audio=selected.audio_review;
  m.streams=originalStreams.filter(t=>t.kind!=="audio"||t.index===selected.index);
  audioDir="speech/audio-"+selected.index+"/";
- trackWarning="Звуковой поток №"+selected.index+" · всего дорожек "+list.length+". Охват и журнал относятся только к выбранной дорожке.";
+ audioScope={selected:selected.index,pending:list.filter(t=>t!==selected).map(t=>t.index)};
+ trackWarning=(query.has("audio")?"":"Автовыбор. Проверьте язык и звук. ")+"Звуковой поток №"+selected.index+" · всего дорожек "+list.length+". Охват и журнал относятся только к выбранной дорожке. Остаются вне этого разбора · №"+audioScope.pending.join(", №")+".";
  menu.hidden=false;
  menu.textContent=trackWarning+" Сохраните журнал перед переходом. У видео может звучать другая дорожка. Слушайте выбранный WAV отдельно. Тишину проверьте вручную.";
  for(const item of list){
   const t=originalStreams.find(x=>x.kind==="audio"&&x.index===item.index);
   const row=document.createElement("p"), link=document.createElement("a");
   link.href="index.html?audio="+item.index;
-  link.textContent=(item===selected?"Выбрана · ":"Открыть · ")+"№"+item.index+" · "+t.codec+" · каналов "+t.channels;
+  link.textContent=(item===selected?"Выбрана · ":"Открыть · ")+"№"+item.index+(t.default?" · основная":"")+" · "+(t.language||"язык неизвестен")+" · "+(t.title||"без названия")+" · "+t.codec+" · каналов "+t.channels;
   row.append(link," · PTS "+t.first_pts_s+"–"+t.last_end_s+" с · сдвиг от видео "+
-   Number(item.offset_s.toFixed(6))+" с · разрывов "+t.gaps+" · наложений "+t.overlaps);
+   Number(item.offset_s.toFixed(6))+" с · разрывов "+t.gaps+" · наложений "+t.overlaps+" "+audioRisks(t));
   menu.append(row);
  }
  for(const [i,node] of Array.from(el("channels").querySelectorAll("a")).entries())
@@ -539,6 +547,7 @@ function report(){
   "Вне дорожки экрана · "+outside(videoTrack)+" · вне звуковой дорожки · "+outside(audioTrack),
   "Экран · "+state(videoTrack)+" · вне данных или сбой "+rangesText(minus(domain,availableScreen)),
   "Звук · "+state(audioTrack)+" · вне данных или сбой "+rangesText(minus(domain,audioBase))];
+ if(risks)warnings.unshift(risks);
  if(trackWarning)warnings.unshift(trackWarning);
  if(channelWarning)warnings.push(channelWarning);
  if(outsideWav.length)warnings.push(wavNotice());
@@ -931,7 +940,7 @@ function declaration(){
     v.paused===false||a.paused===false)throw Error("Нужны свои заметки. Остановите плееры, сохраните и проверьте запись.");
  const total=blank();
  for(const k of kinds)total[k]=union(Object.values(book).flatMap(p=>p[k]));
- return JSON.stringify({type:"own-1",binding,scale,person,notes,gaps:gaps(total),
+ return JSON.stringify({type:"own-1",binding,scale,person,notes,audioScope,gaps:gaps(total),
   warnings:el("coverage").textContent.split("\nКадры №")[0],crc:JSON.parse(snapshot()).crc32});
 }
 el("finishOwn").onclick=async()=>{
@@ -941,7 +950,7 @@ el("finishOwn").onclick=async()=>{
   const gapsLeft=Object.values(open).some(r=>r.length);
   const pending=minus(audioBase,minus(domain,open.sound));
   const detail=pending.length?"Первый пропуск WAV "+rangesText([pending[0]])+" с. ":"В доступном WAV пропусков нет. ";
-  if(gapsLeft&&!confirm("Остались пробелы. "+detail+wavNotice()+" Проверьте охват всех проходов рядом с кнопкой. Выгрузить личный разбор с открытыми пропусками?")){
+  if((audioScope||gapsLeft)&&!confirm(trackWarning+" "+risks+" Остались пробелы. "+detail+wavNotice()+" Проверьте охват всех проходов рядом с кнопкой. Выгрузить личный разбор с открытыми пропусками?")){
    put("receipt","Выгрузка отменена. Пробелы остаются открытыми.");return;
   }
   const bytes=new TextEncoder().encode(raw);
