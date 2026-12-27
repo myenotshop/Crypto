@@ -1064,6 +1064,78 @@ class Desktop(TestCase):
             self.assertEqual(w.active, name)
             future.assert_not_called()
 
+    def mismatched_quotes(self):
+        c = desktop.case
+        obs = c.fx.obs
+        def move(value, at, *args, **kwargs):
+            if at == c.T + 1100:
+                value += 1 if value == 60 else -1
+            return obs(value, at, *args, **kwargs)
+        return patch.object(c.fx, "obs", move)
+
+    def test_quote_refusal_explains_both_prices_without_unlocking(self):
+        w = self.controller()
+        with patch.object(desktop.case, "_world") as future:
+            with self.mismatched_quotes():
+                w.new()
+            name = w.picker.get()
+            self.assertIn(name, self.store.names())
+            self.assertNotEqual(name, self.name)
+            stamp = desktop.inventory(self.home)
+            for attempt in range(2):
+                if attempt:
+                    w = self.controller()
+                    w.store = desktop.Episodes(self.home)
+                    w.picker.set(name)
+                    w.open()
+                labels = [call.args[1] for call in w.label.call_args_list]
+                self.assertIn("TEST-A#1 · план 60, котировка 61", labels)
+                self.assertIn("TEST-B#1 · план 70, котировка 69", labels)
+                self.assertIsNone(w.active)
+                self.assertIsNone(w.shown_pin)
+                w.show_button.configure.assert_called_with(state="disabled")
+                w.draw.assert_not_called()
+            with self.assertRaises(desktop.QuoteMismatch):
+                self.store.reveal(name)
+            future.assert_not_called()
+            self.assertEqual(stamp, desktop.inventory(self.home))
+
+    def test_quote_receipt_is_bound_to_attempt_and_evidence(self):
+        names = []
+        with self.mismatched_quotes():
+            for _ in range(2):
+                with self.assertRaises(desktop.QuoteMismatch) as cm:
+                    self.store.new()
+                names.append(cm.exception.name)
+        folder, anchors = self.store.paths(names[0])
+        receipt = anchors / desktop.REFUSAL
+        raw = receipt.read_bytes()
+        other = self.store.paths(names[1])[1] / desktop.REFUSAL
+        for wrong in (other.read_bytes(), raw.replace(b"61", b"62")):
+            receipt.write_bytes(wrong)
+            with self.assertRaisesRegex(ValueError, "Wrong refusal|Changed refusal"):
+                self.store.read(names[0])
+        receipt.write_bytes(raw)
+        (anchors / "plan").write_bytes(b"unexpected")
+        with self.assertRaisesRegex(ValueError, "Conflicting refusal"):
+            self.store.read(names[0])
+        (anchors / "plan").unlink()
+        (folder / "plan" / "journal" / "minute").write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "Wrong refusal receipt"):
+            self.store.read(names[0])
+
+    def test_interrupted_refusal_does_not_diagnose_from_partial_files(self):
+        with self.mismatched_quotes(), patch.object(desktop, "_publish_receipt", side_effect=OSError):
+            with self.assertRaises(OSError):
+                self.store.new()
+        name, = set(self.store.names()) - {self.name}
+        with self.assertRaises(desktop.IncompleteSave):
+            self.store.read(name)
+        with patch.object(desktop.case, "_world") as future:
+            with self.assertRaises(desktop.IncompleteSave):
+                self.store.reveal(name)
+            future.assert_not_called()
+
     def test_incomplete_plan_stays_blocked_and_visible(self):
         w = self.controller()
         w.open()
