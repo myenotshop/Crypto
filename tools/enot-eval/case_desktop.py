@@ -1135,6 +1135,67 @@ def _verified_settlement(journal, result, report, role):
             f"Разница чистого итога с полным отказом {value}"]
 
 
+def _desktop_settlements(journal, result, report):
+    """Project equal, fully verified account paths without deciding an unused permission."""
+    facts = report.get("exit_facts")
+    if (not facts or report["status"] != "unproven_exit" or report["single_case"]
+            or any(r["status"] != "allowed" for r in report["attempts"])
+            or any(_branch_state(facts, role) != "closed" for role in ("local", "A"))
+            or _branch_state(facts, "B") != "pass"):
+        return report
+    unknown = [r for r in report["planned_exits"] if r["status"] == "unproven"]
+    if len(unknown) != 1 or unknown[0]["reason"] != "unknown_scope":
+        return report
+    peer = (unknown[0]["snapshot"], unknown[0]["uid"])
+    if any(entry["key"] == peer for entry in facts["entries"].values()):
+        return report
+
+    variants = report["conditional_envelope"]
+    expected = {frozenset(), frozenset([peer])}
+    require(set(facts["branches"]) == expected and len(variants) == 2
+            and {frozenset(v["blocked_exits"]) for v in variants} == expected,
+            "Incomplete unused exit evidence")
+    runs = variants[0]["shared"]
+    require(runs and len(runs) == 1 and all(
+        not v["denied"] and v["status"] == "complete" and v["shared"] == v["separate"] == runs
+        for v in variants), "Disputed unused exit accounts")
+    values = {}
+    for role, account in zip(case.ROLES, runs[0]["accounts"], strict=True):
+        entry = facts["entries"][role]
+        rows = account["ledger"]
+        buy = None
+        if role == "B":
+            require(not rows and not account["net"] and not account["fees"]
+                    and account["cash"] == case.linked.INITIAL, "Disputed refusal")
+        else:
+            _verified_settlement(journal, result, report, role)
+            buy, = (r for r in rows if r["action"] == "enter")
+            require(rows[:-1] == entry["rows"] and rows[-1]["action"] == "exit"
+                    and rows[-1]["after"] == account["cash"], "Disputed settled path")
+        values[role] = dict(state="closed" if buy else "pass", key=entry["key"],
+                            net=account["net"], fees=account["fees"], ledger=rows,
+                            valuation=account["valuation"], denied=entry["denied"],
+                            paid=buy["before"]-buy["after"] if buy else None,
+                            skipped=[r["key"] for r in rows if r["action"] == "skip"])
+    summary = dict(leader=case.case_pairs.validate_choices(report["coverage"][0]),
+                   values=values, pairs=case.case_pairs._differences(values))
+    return dict(report, single_case=summary, unused_permission=peer)
+
+
+def _unused_permissions(report):
+    bought = {v["key"] for v in report["single_case"]["values"].values()}
+    notes = []
+    for sale in report["planned_exits"]:
+        key = sale["snapshot"], sale["uid"]
+        if key in bought:
+            continue
+        if key == report.get("unused_permission"):
+            notes.append(f"{key[1]} · без покупки · допуск продажи неизвестен · на итог не влияет")
+        elif sale["status"] == "denied":
+            notes.append(f"{key[1]} · без покупки · продажа запрещена · на итог не влияет")
+    return notes
+
+
 def _mixed_exit_lines(journal, result, report):
     facts = report["exit_facts"]
     roles = ("local", "A")
@@ -1377,6 +1438,9 @@ def _outcome_context(report):
     lines = _unfinished_pair(report)
     if "unused_quotes" not in report:  # Saved screens through version 35
         return lines
+    lines.extend(report.get("permission_notes", ()))
+    if report.get("unused_permission"):
+        lines.extend(report["exit_reason"]["lines"])
     if _SAME_PRICE in lines:
         lines.append("Без цены выхода сравнение с полным отказом невозможно.")
     if report.get("unused_quotes"):
@@ -1533,7 +1597,7 @@ def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=No
         lines.extend(_plan_context(decisions, include_reasons=True))
     protection = _protection(report, branch_states=bool(report and "mixed_exit" in report))
     lines.extend(f"{names[role]} · {value}" for role, value in protection.items())
-    if report and report.get("exit_reason"):
+    if report and report.get("exit_reason") and not report.get("unused_permission"):
         lines.extend(report["exit_reason"]["lines"])
     lines.extend(_conditional_labels(report, names))
     if followup:
@@ -1638,14 +1702,16 @@ def _desktop_export(journal, pin, result, *, check=None):
         if metadata.get("version") == 1:
             return case.export(journal, pin, result, check=check)
         version = metadata.get("version")
-        require(version in range(2, 37), "Unknown desktop screen")
+        require(version in range(2, 38), "Unknown desktop screen")
 
     before, report = case.view(journal, pin, result)
+    if version is None:
+        version = 37
+    if version >= 37 and result is not None:
+        report = _desktop_settlements(journal, result, report)
     summary = report and report["single_case"]
     missing = [account for account in summary["values"].values()
                if account["state"] == "missing_exit"] if summary else []
-    if version is None:
-        version = 36
     origin_lines = _origin_lines(before, _origins(journal, before)) if version >= 22 else ()
     if version >= 30 and result is not None and report["status"] == "unproven_exit":
         report["exit_reason"] = _exit_reason(journal, result, report)
@@ -1658,6 +1724,8 @@ def _desktop_export(journal, pin, result, *, check=None):
         if version >= 32:
             report["mixed_exit"] = _mixed_exit_lines(journal, result, report)
     if version >= 14 and result is not None and summary:
+        if version >= 37:
+            report["permission_notes"] = _unused_permissions(report)
         if version >= 36:
             report["unused_quotes"] = _unused_quotes(journal, result, report)
         if version >= 19:
@@ -1679,11 +1747,15 @@ def _desktop_export(journal, pin, result, *, check=None):
     def render(ext, outcome):
         draw = case._html if ext == "html" else case._svg
         # The outcome folder contains its own copy of the original plan.
-        text = draw(before, report if outcome else None, pin if outcome else "без кода", outcome)
+        # Only the account panel is complete. Preserve the unresolved feed in the report.
+        panel = report if outcome else None
+        if panel and panel.get("unused_permission"):
+            panel = dict(panel, status="complete")
+        text = draw(before, panel, pin if outcome else "без кода", outcome)
         if outcome and version >= 3 and missing:
             text = _missing_fee_labels(text, ext, missing)
         if version >= 4:
-            if outcome and summary and report["status"] == "complete":
+            if outcome and summary and panel["status"] == "complete":
                 text = _comparison_panel(text, ext, report)
             if version >= 5 and ext == "html":
                 text = _readable_html(text)
@@ -2000,7 +2072,10 @@ class Episodes:
         before["origin_lines"] = _origin_lines(before, origins)
         before["origin_problem"] = next((item for item in origins if item.problem()), None)
         before["deadlines"] = _idea_deadlines(stage / "journal", before)
+        if result is not None:
+            report = _desktop_settlements(stage / "journal", result, report)
         if result is not None and report["single_case"] is not None:
+            report["permission_notes"] = _unused_permissions(report)
             report["entry_proofs"] = _entry_proofs(report)
             report["unused_quotes"] = _unused_quotes(stage / "journal", result, report)
             report["held_quotes"] = {}
@@ -3323,6 +3398,10 @@ def _episode_status(store, name):
         if not summary:
             if report.get("exit_reason"):
                 reason = "Допуск выхода не подтверждён · " + report["exit_reason"]["summary"]
+                facts = report.get("exit_facts")
+                if facts and all(_branch_state(facts, r) == "missing_exit" for r in ("local", "A")):
+                    symbols = sorted({facts["entries"][r]["key"][1] for r in ("local", "A")})
+                    return "unknown", "Нет цены выхода · " + ", ".join(symbols) + " | " + reason
                 held = [f'{case.NAMES[role]} / {buy["key"][1]}'
                         for role, (buy, _) in report.get("verified_holds", {}).items()]
                 if held:
@@ -3347,6 +3426,8 @@ def _episode_status(store, name):
             return ("open" if opened else "unknown"), " | ".join(messages)
         if all(summary["values"][r]["state"] == "pass" for r in case.ROLES):
             return "none", "Без входа"
+        if report.get("unused_permission"):
+            return "closed", "Закрыто · " + report["permission_notes"][0]
         return "closed", "Закрыто · открытых позиций нет"
     except TapeConflict as exc:
         return "failed", f"Лента · конфликт цен {exc.symbol} №{exc.seq} · остаток возможен"
