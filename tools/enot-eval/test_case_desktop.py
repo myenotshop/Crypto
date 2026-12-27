@@ -656,6 +656,134 @@ class Desktop(TestCase):
             return item
         return patch.object(c.fx, "obs", change)
 
+    def fail_calls(self, modes, calls):
+        trial = desktop.case.trial
+        run = trial.run
+
+        def simulate(folder, pin, role, callback):
+            mode = modes.get(role)
+
+            def reply(payload):
+                calls.append(role)
+                if mode == "timeout":
+                    raise TimeoutError
+                if mode == "error":
+                    raise RuntimeError("private detail")
+                return callback(payload)
+
+            if mode == "interrupted":
+                # The process stopped after writing its intent, before callback.
+                trial.persist(folder/(role+".started"), desktop.as_bytes(
+                    dict(pin=pin, role=role, began_ns=1)))
+            missing = mode in ("unavailable", "interrupted")
+            return run(folder, pin, role, None if missing else reply)
+        return patch.object(trial, "run", simulate)
+
+    def test_role_failure_reopens_once_per_role_without_repeating_call(self):
+        c = desktop.case
+        cases = [
+            ({"A": "unavailable"}, ["вызова не было"]),
+            ({"A": "timeout"}, ["время ответа истекло"]),
+            ({"A": "interrupted"}, ["неизвестно, состоялся ли вызов"]),
+            ({"local": "error", "B": "timeout"}, ["завершился ошибкой", "время ответа истекло"]),
+        ]
+        with patch.object(c, "_world", side_effect=AssertionError) as future:
+            for modes, reasons in cases:
+                calls = []
+                w = self.controller()
+                with self.fail_calls(modes, calls):
+                    w.new()
+                name = w.picker.get()
+                self.assertEqual(calls, [r for r in c.ROLES if modes.get(r) not in
+                                         ("unavailable", "interrupted")])
+                stamp = desktop.inventory(self.home)
+                with patch.object(c.trial, "run", side_effect=AssertionError) as repeat:
+                    for restart in (False, True):
+                        if restart:
+                            w = self.controller()
+                            w.store = desktop.Episodes(self.home)
+                            w.picker.set(name)
+                            w.open()
+                        status, label = desktop._episode_status(w.store, name)
+                        self.assertEqual(status, "none")
+                        labels = str([x.args[1] for x in w.label.call_args_list])
+                        for text in (label, labels):
+                            for role in modes:
+                                self.assertEqual(text.count(c.NAMES[role]), 1)
+                            for reason in reasons:
+                                self.assertIn(reason, text)
+                            self.assertNotIn("отказ до движения", text)
+                            self.assertNotIn("private detail", text)
+                        self.assertIsNone(w.active)
+                        w.draw.assert_not_called()
+                        w.show_button.configure.assert_called_with(state="disabled")
+                    with self.assertRaises(desktop.RoleFailure) as error:
+                        w.store.reveal(name)
+                    self.assertEqual(len(error.exception.differences["roles"]), len(modes))
+                    repeat.assert_not_called()
+                self.assertEqual(stamp, desktop.inventory(self.home))
+            future.assert_not_called()
+
+    def test_role_failure_and_quote_mismatch_verify_both_receipt_versions(self):
+        import json
+        with self.fail_calls({"A": "timeout"}, []), self.mismatched_quotes():
+            with self.assertRaises(desktop.RoleFailure) as error:
+                self.store.new()
+        name = error.exception.name
+        folder, anchors = self.store.paths(name)
+        record = anchors/desktop.ROLE_FAILURE
+        kind, key, stamp, detail = json.loads(record.read_bytes())
+        self.assertEqual(detail["roles"], [["A", "timeout", False]])
+        self.assertEqual(detail["prices"], [[desktop.case.A, 60, 61], [desktop.case.B, 70, 69]])
+        detail["roles"][0][1] = "error"
+        record.write_bytes(desktop.as_bytes([kind, key, stamp, detail]))
+        self.assertEqual(desktop._episode_status(self.store, name)[0], "failed")
+        record.unlink()
+        old = anchors/desktop.REFUSAL
+        old.write_bytes(desktop.as_bytes([desktop.REFUSAL, key, stamp, detail["prices"]]))
+        before = desktop.inventory(self.home)
+        status, label = desktop._episode_status(self.store, name)
+        self.assertEqual(status, "none")
+        for part in ("время ответа истекло", "котировка 61", "котировка 69"):
+            self.assertIn(part, label)
+        self.assertEqual(before, desktop.inventory(self.home))
+        old.write_bytes(desktop.as_bytes([desktop.REFUSAL, key, stamp, detail["prices"][:1]]))
+        self.assertEqual(desktop._episode_status(self.store, name)[0], "failed")
+
+    def test_role_failure_requires_matching_start_and_published_receipt(self):
+        import json
+        with self.fail_calls({"A": "error"}, []), self.assertRaises(desktop.RoleFailure) as error:
+            self.store.new()
+        name = error.exception.name
+        folder, anchors = self.store.paths(name)
+        record = anchors/desktop.ROLE_FAILURE
+        fields = json.loads(record.read_bytes())
+        stage = folder/"plan"
+        marker = stage/"journal"/"trial"/"A.started"
+        data = json.loads(marker.read_bytes())
+        data["began_ns"] += 1
+        marker.write_bytes(desktop.as_bytes(data))
+        fields[2] = desktop.inventory(stage)
+        record.write_bytes(desktop.as_bytes(fields))
+        with self.assertRaisesRegex(ValueError, "Changed call marker"):
+            self.store.read(name)
+        old = set(self.store.names())
+        with self.fail_calls({"A": "timeout"}, []), patch.object(desktop, "_publish_receipt", side_effect=OSError):
+            with self.assertRaises(OSError):
+                self.store.new()
+        name, = set(self.store.names()) - old
+        with self.assertRaises(desktop.IncompleteSave):
+            self.store.read(name)
+
+    def test_unserializable_reply_is_one_role_failure_not_missing_decisions(self):
+        with self.omit_decisions({("B", desktop.case.B): "invalid"}):
+            with self.assertRaises(desktop.RoleFailure) as error:
+                self.store.new()
+        status, label = desktop._episode_status(self.store, error.exception.name)
+        self.assertEqual(status, "none")
+        self.assertEqual(label.count("ответ не удалось записать"), 1)
+        self.assertNotIn("нет ключа", label)
+
     def omit_decisions(self, changes):
         c = desktop.case
         policy = c._policy
@@ -718,7 +846,7 @@ class Desktop(TestCase):
 
     def test_decision_gap_excludes_malformed_failure_mixed_and_interrupted(self):
         c = desktop.case
-        for changes in ({("B", c.B): "malformed"}, {("B", c.B): "invalid"},
+        for changes in ({("B", c.B): "malformed"},
                         {("B", c.B): "absent", ("local", c.A): "expired"},
                         {("B", c.B): "null", ("A", c.A): "malformed"}):
             old = set(self.store.names())
