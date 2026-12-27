@@ -164,7 +164,7 @@ class Desktop(TestCase):
             self.assertIn(f"Свободно {certain} · комиссии 1", lines)
             folder = self.store.paths(name)[0]
             screen = folder / "outcome" / "screen"
-            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 9)
+            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 10)
             for ext in ("html", "svg"):
                 raw = (screen / ("after." + ext)).read_text(encoding="utf-8")
                 self.assertEqual(raw.count("Комиссия за вход 1, за выход — ?"), 1)
@@ -220,10 +220,48 @@ class Desktop(TestCase):
                 self.assertEqual(after.count("Без общего рейтинга"), 1)
                 self.assertEqual("Енот с резервом" in after, mode == "late-entry")
             svg = ET.fromstring(after)
-            height = 1169 if mode == "late-entry" else 1073
+            height = 1235 if mode == "late-entry" else 1117
             self.assertEqual(svg.get("viewBox"), f"0 0 1080 {height}")
             self.assertEqual(svg[0].get("height"), str(height))
             self.assertEqual(svg.get("height"), str(height))
+
+    def test_trade_zero_and_pass_zero_remain_distinct_after_reopening(self):
+        c = desktop.case
+        for world in ("even", "gap-b"):
+            name = self.store.new()
+            with patch.object(c, "_world", return_value=c._world(world)):
+                self.store.reveal(name)
+            stage = self.store.paths(name)[0] / "outcome"
+            pin, result, _, report = self.store.read(name)
+            expected = "0 · сделка" if world == "even" else "Итог неизвестен"
+            context = ("Сделка и отказ дали одинаковый чистый итог" if world == "even"
+                       else "Лидер оборота · без цены выхода нет сравнения")
+            cost = "До затрат +2 · комиссии 2 · чистыми 0"
+            for view in [str(self.rendered(name))] + [
+                    (stage / "screen" / ("after." + ext)).read_text(encoding="utf8")
+                    for ext in ("html", "svg")]:
+                self.assertIn(expected, view)
+                self.assertIn(context, view)
+                self.assertIn("0 · без входа", view)
+                self.assertNotIn("0 чистыми", view)
+                self.assertEqual(cost in view, world == "even")
+            for ext in ("html", "svg"):
+                screen = stage / "screen"
+                before = (screen / ("before." + ext)).read_text(encoding="utf8")
+                self.assertNotIn(context, before)
+                self.assertNotIn(cost, before)
+                path = screen / ("after." + ext)
+                raw = path.read_bytes()
+                try:
+                    path.write_bytes(raw.replace(expected.encode(), b"0"))
+                    with self.assertRaises(ValueError):
+                        desktop._desktop_export(stage / "journal", pin, result, check=screen)
+                finally:
+                    path.write_bytes(raw)
+            if world == "even":
+                account = report["single_case"]["values"]["A"]
+                with self.assertRaises(ValueError):
+                    desktop._net_line(dict(account, fees=0))
 
     def test_m1_quantity_is_visible_even_for_excluded_instrument(self):
         c = desktop.case
@@ -1122,7 +1160,7 @@ class Desktop(TestCase):
         for step in ("plan", "outcome"):
             screen = self.folder / step / "screen"
             receipt = json.loads((screen / "receipts.json").read_bytes())
-            self.assertEqual(receipt["version"], 9)
+            self.assertEqual(receipt["version"], 10)
             self.assertEqual(receipt["decision"], pin)
             self.assertEqual(receipt["outcome"], result if step == "outcome" else None)
             for ext in ("html", "svg"):
@@ -1162,7 +1200,7 @@ class Desktop(TestCase):
         pin = self.store.read(self.name)[0]
         manifest = screen / "receipts.json"
         raw = manifest.read_bytes()
-        for version in (1, 2, 3, 4, 5, 6, 7, 8, 10):
+        for version in (1, 2, 3, 4, 5, 6, 7, 8, 9, 11):
             manifest.write_text(json.dumps(dict(json.loads(raw), version=version)), encoding="utf-8")
             with self.assertRaises(ValueError):
                 desktop._desktop_export(journal, pin, None, check=screen)
