@@ -40,15 +40,17 @@ button{background:#8ae8ce;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:
 </section>
 <section>
 <h2>Изменения экрана</h2>
-<p>Сравните с оригиналом по номеру кадра и PTS. Учитываются только точечные заметки на этой же секунде без округления. Интервал не заменяет точку. Даже две точки не подтверждают смысл или просмотр. Первая выгрузка пары задаёт границу обмена. Для продолжения восстановите прежнюю сверку. Новая сверка с нуля не знает этой границы. Точка от реплики тоже считается. Ячейки сработавшего детектора нумеруются с 0 слева направо сверху вниз, до 4 × 4. В одной ячейке может быть несколько событий. Пик RGB — максимальная разница канала с предыдущим кадром, не важность.</p>
+<p>Сравните с оригиналом по номеру кадра и PTS. Учитываются только точечные заметки на этой же секунде без округления. Интервал не заменяет точку. Даже две точки не подтверждают смысл или просмотр. Первая выгрузка пары задаёт границу обмена. Для продолжения восстановите прежнюю сверку. Новая сверка с нуля не знает этой границы. Точка от реплики тоже считается. Ячейки сработавшего детектора нумеруются с 0 слева направо сверху вниз, до 4 × 4. В одной ячейке может быть несколько событий. Пик RGB — максимальная разница канала по всему кадру с предыдущим, включая ячейки вне списка. Накопление не учтено. Это не мера важности.</p>
 <p id="changeInfo" role="status"></p>
 <label><input type="checkbox" id="allChanges">Только без точек у обеих до первого обмена</label>
 <label><input type="checkbox" id="byPeak">Сначала сильные изменения по пику RGB</label>
-<p>Слабое изменение тоже может быть важным. Поиск в текущем фильтре возвращает порядок по времени и отмечает первый переход на указанной секунде или позже.</p>
+<p>Слабое изменение тоже может быть важным. Время внутри кадра может отличаться от его начала. Сверьте оба соседних перехода. Стрелка отмечает первую видимую строку с введённой секунды или позже. Поиск возвращает порядок по времени.</p>
 <label>Секунды PTS <input type="text" inputmode="decimal" id="changeTime" size="12" maxlength="40"></label>
 <button id="changeJump">Найти в списке</button>
 <span id="changeResult" role="status"></span><br>
 <button id="changePrev">Назад</button><button id="changeNext">Дальше</button>
+<label>Страница <input id="changePage" inputmode="numeric" size="6" maxlength="5"></label>
+<button id="pageGo">Перейти</button>
 <pre id="changeRows"></pre>
 </section>
 <h2>История решений</h2><pre id="history"></pre>
@@ -81,6 +83,13 @@ function inspectChanges(x){
   requireData(threshold!==undefined&&Array.isArray(entries)&&Array.isArray(details)&&details.length===count&&count<=200000);
   for(const r of details)requireData(Array.isArray(r)&&r.length===2&&Number.isInteger(r[0])&&r[0]>0&&r[0]<=65535&&
    Number.isInteger(r[1])&&r[1]>=0&&r[1]<=255&&(threshold>1||r[1]>0));
+ }
+ if(x.changes.uncertainTiming!==undefined)requireData(typeof x.changes.uncertainTiming==="boolean");
+ if(x.changes.breaks!==undefined){
+  const gaps=x.changes.breaks;
+  requireData(Array.isArray(gaps)&&gaps.length<=200000&&gaps.length<frames);
+  for(const [i,g] of gaps.entries())requireData(Array.isArray(g)&&g.length===2&&g.every(Number.isFinite)&&
+   lo<=g[0]&&g[0]<g[1]&&g[1]<=hi&&(!i||gaps[i-1][1]<=g[0]));
  }
  if(entries===null)return;
  requireData(Array.isArray(entries)&&entries.length===count&&count<=200000);
@@ -117,7 +126,7 @@ function inspectPair(pair){
  }
  if(pair.A.changes&&pair.B.changes){
   requireData(pair.A.changes.count===pair.B.changes.count);
-  for(const key of ["threshold","entries","details"]){
+  for(const key of ["threshold","entries","details","breaks","uncertainTiming"]){
    const a=pair.A.changes[key],b=pair.B.changes[key];
    if(a!=null&&b!=null)requireData(json(a)===json(b));
   }
@@ -145,7 +154,7 @@ function advance(pair,old){
  requireData(signature(pair.A)===signature(old.pair.A));
  for(const side of "AB"){
   const prior=old.pair[side].notes;
-  for(const key of ["count","threshold","entries","details"]){
+  for(const key of ["count","threshold","entries","details","breaks","uncertainTiming"]){
    const before=old.pair[side].changes?.[key];
    if(before!=null)requireData(json(before)===json(pair[side].changes?.[key]));
   }
@@ -240,8 +249,11 @@ function showChanges({pair,first}){
  const info=field("changeInfo"),out=field("changeRows"),all=field("allChanges");
  const prev=field("changePrev"),next=field("changeNext");
  const rank=field("byPeak"),time=field("changeTime"),jump=field("changeJump"),result=field("changeResult");
+ const page=field("changePage"),go=field("pageGo");
+ page.disabled=go.disabled=true;
+ page.onkeydown=time.onkeydown=go.onclick=null;
+ page.value=time.value=result.textContent="";
  rank.checked=false;
- time.value=result.textContent="";
  rank.disabled=time.disabled=jump.disabled=true;
  rank.onchange=jump.onclick=null;
  const entries=pair.A.changes?.entries;
@@ -277,11 +289,14 @@ function showChanges({pair,first}){
    list=buckets.flat();
   }
   offset=0;
+  match=-1;
+  result.textContent="";
   draw();
  }
- function draw(target=-1){
-  match=target;
-  result.textContent=match<0?"":"Найден кадр №"+entries[match][0]+" · "+entries[match][1]+" с";
+ function draw(){
+  page.disabled=go.disabled=!list.length;
+  page.value=list.length?String(1+offset/size):"";
+  page.title="Страниц "+Math.ceil(list.length/size);
   prev.disabled=offset===0;
   next.disabled=offset+size>=list.length;
   info.textContent=warning+(details?(rank.checked?"По пику RGB. ":"По времени. "):"По времени. Нет двух наборов данных о силе. ")+"По приложенным индексам · изменений "+entries.length+
@@ -298,6 +313,7 @@ function showChanges({pair,first}){
  time.disabled=jump.disabled=false;
  all.onchange=rank.onchange=resetList;
  jump.onclick=()=>{
+  match=-1;
   const input=time.value.trim().replace(",",".");
   const t=Number(input);
   if(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(input)||!Number.isFinite(t)){
@@ -306,20 +322,64 @@ function showChanges({pair,first}){
    return;
   }
   const seq=all.checked?absent:chronological;
-  let lo=0,hi=seq.length;
-  while(lo<hi){
-   const mid=(lo+hi)>>>1;
-   if(entries[seq[mid]][1]<t)lo=mid+1;else hi=mid;
+  function lower(order){
+   let l=0,r=order.length;
+   while(l<r){
+    const m=(l+r)>>>1;
+    if(entries[order[m]][1]<t)l=m+1;else r=m;
+   }
+   return l;
   }
-  if(lo===seq.length){
-   draw();
-   result.textContent="В этом списке нет переходов с указанного времени.";
-   return;
+  const full=lower(chronological),lo=lower(seq);
+  const exact=entries[full]?.[1]===t;
+  const visible=new Set(seq.slice(Math.max(0,lo-1),lo+2));
+  function label(i){
+   if(!entries[i])return "нет";
+   const [id,pts]=entries[i];
+   return "№"+id+" · "+pts+" с (Δ "+Number((pts-t).toPrecision(6))+" с)"+
+    (visible.has(i)?"":" [скрыто фильтром]");
+  }
+  const parts=[t+" с",exact?"точно "+label(full):"точного совпадения нет",
+   "до "+label(full-1),"после "+label(full+Number(exact))];
+  const target=seq[lo]??entries.length;
+  if(target>full)parts.push("скрыто фильтром от запроса до строки или конца: "+(target-full));
+  const gaps=ca.breaks&&cb.breaks;
+  if(!gaps)parts.push("данные о разрывах неполны, проверьте frames.jsonl");
+  else{
+   if(ca.uncertainTiming!==false||cb.uncertainTiming!==false)
+    parts.push("в записи возможны неясные границы или растянутые кадры, проверьте frames.jsonl");
+   const left=Math.min(t,entries[full-1]?.[1]??t);
+   const right=Math.max(t,entries[target]?.[1]??entries.at(-1)?.[1]??t,entries[full+Number(exact)]?.[1]??t);
+   const around=gaps.filter(([a,b])=>a<=right&&b>=left);
+   if(around.length){
+    const [a,b]=around.find(([a,b])=>a<=t&&t<b)??around[0];
+    parts.push("разрыв видео "+a+"–"+b+" с · разрывов в интервале "+around.length);
+   }
   }
   rank.checked=false;
   list=seq;
-  offset=lo-lo%size;
-  draw(seq[lo]);
+  if(lo===seq.length){
+   offset=Math.max(0,Math.floor((lo-1)/size)*size);
+   parts.push("в этом списке нет переходов с указанного времени");
+  }else{
+   offset=lo-lo%size;
+   match=target;
+   parts.push("стрелка "+label(match)+" · стр. "+(1+offset/size));
+  }
+  draw();
+  result.textContent=parts.join(" · ");
+ };
+ go.onclick=()=>{
+  const n=Number(page.value);
+  if(!Number.isSafeInteger(n)||n<1||n>Math.ceil(list.length/size)){
+   result.textContent="Укажите номер страницы от 1 до "+Math.ceil(list.length/size);
+   return;
+  }
+  offset=(n-1)*size;
+  draw();
+ };
+ for(const [input,button] of [[page,go],[time,jump]])input.onkeydown=e=>{
+  if(e.key==="Enter"){e.preventDefault();button.onclick()}
  };
  prev.onclick=()=>{offset=Math.max(0,offset-size);draw()};
  next.onclick=()=>{if(!next.disabled)offset+=size;draw()};
@@ -362,7 +422,8 @@ function display(state){
  field("summary").textContent=summary.join("\n\n");
  field("rows").textContent=records.join("\n\n");
  field("history").textContent=log.join("\n")||"Нет решений";
- showChanges(state);
+ // Decisions append a link without changing either index or the original cut.
+ if(current?.pair!==state.pair||current.first!==state.first)showChanges(state);
  field("panel").hidden=false;
 }
 let current=null,busy=false,unsaved=false;
