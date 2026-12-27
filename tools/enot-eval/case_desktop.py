@@ -10,6 +10,7 @@ from pathlib import Path
 import json
 import os
 from tempfile import TemporaryDirectory
+from xml.etree import ElementTree as ET
 import re
 import shutil
 import uuid
@@ -147,6 +148,47 @@ def _missing_fee_labels(text, ext, missing):
     return text
 
 
+def _comparison_panel(text, ext, report):
+    """The legacy renderer prints pairs only for partial results."""
+    cards, _ = case._accounts(report)
+    lines = _comparison_lines(report, cards)
+    title = "Разница чистых итогов. Без общего рейтинга."
+    if ext == "html":
+        panel = f"<section><h2>{title}</h2>"
+        panel += "".join(f"<p>{escape(line)}</p>" for line in lines) + "</section>"
+        require(text.count("<footer>") == 1, "Unexpected HTML footer")
+        return text.replace("<footer>", panel + "\n<footer>")
+
+    # Edit only our freshly generated SVG. Retain all nested chart offsets
+    # and shift the entire tail (including an optional reserve) as one unit.
+    root = ET.fromstring(text)
+    namespace = "http://www.w3.org/2000/svg"
+    for node in root.iter():
+        node.tag = node.tag.removeprefix("{" + namespace + "}")
+    root.set("xmlns", namespace)
+    entry_note = case._entry_note(report)
+    (parent, first), = [(g, i) for g in root.iter("g") for i, t in enumerate(g)
+                        if t.tag == "text" and t.text == entry_note]
+    tail = list(parent)[first:]
+    del parent[first:]
+    height = 38 + 22 * len(lines)
+    ET.SubElement(parent, "rect", x="22", y="644", width="1036", height=str(height),
+                  fill="#e4f6f2", rx="12")
+    for i, value in enumerate([title, *lines]):
+        label = ET.SubElement(parent, "text", x="38", y=str(668 + 22*i), fill="#152f49",
+                              attrib={"font-family": "DejaVu Sans,sans-serif", "font-size": "16",
+                                      "font-weight": "700" if not i else "400"})
+        label.text = value
+    ET.SubElement(parent, "g", transform=f"translate(0 {height})").extend(tail)
+    total = int(root.attrib["height"]) + height
+    require(root[0].tag == "rect" and root[0].get("height") == root.get("height"),
+            "Unexpected SVG background")
+    root[0].set("height", str(total))
+    root.set("height", str(total))
+    root.set("viewBox", f"0 0 {root.attrib['width']} {total}")
+    return ET.tostring(root, encoding="unicode") + "\n"
+
+
 def _desktop_export(journal, pin, result, *, check=None):
     """Keep the registration in receipts, off the visible pre-outcome plan.
 
@@ -163,22 +205,27 @@ def _desktop_export(journal, pin, result, *, check=None):
         if metadata.get("version") == 1:
             return case.export(journal, pin, result, check=check)
         version = metadata.get("version")
-        require(version in (2, 3), "Unknown desktop screen")
+        require(version in (2, 3, 4), "Unknown desktop screen")
 
     before, report = case.view(journal, pin, result)
     summary = report and report["single_case"]
     missing = [account for account in summary["values"].values()
                if account["state"] == "missing_exit"] if summary else []
     if version is None:
-        version = 3 if missing else 2
+        version = 4
     require(version != 3 or bool(missing), "Unexpected missing-price screen")
 
     def render(ext, outcome):
         draw = case._html if ext == "html" else case._svg
         # The outcome folder contains its own copy of the original plan.
         text = draw(before, report if outcome else None, pin if outcome else "без кода", outcome)
-        if outcome and version == 3:
+        if outcome and version >= 3 and missing:
             text = _missing_fee_labels(text, ext, missing)
+        if version == 4:
+            if outcome and summary and report["status"] == "complete":
+                text = _comparison_panel(text, ext, report)
+            return text.replace("Сверьте квитанции через read --check.",
+                                "Для проверки нажмите «Открыть прежний».")
         return text.replace("Сверьте квитанции через read --check.",
                             "Проверьте запись в приложении через «Открыть прежний».")
 
