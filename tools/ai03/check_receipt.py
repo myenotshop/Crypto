@@ -91,8 +91,9 @@ def save(root):
         data, receipt = vr.record(RUN, first[ep], label, calls)
         assert perf_counter() - start < 1
         assert json.loads(data)['action'] == mode['action']
-        key = ep+'-'+label
-        (folder/key).write_text(data)
+        key = vr.storage_key(RUN, first[ep], label, first[ep]['packet']['t'])
+        with (folder/key).open('x') as stream:
+            stream.write(data)
         index[key] = receipt
     assert len(index) == 36 and sum(calls.values()) == 40
     (root/'index.json').write_text(c.encode(index))
@@ -105,14 +106,14 @@ def verify(root):
     counts = Counter()
     folder = root/'votes'
     for (ep, label), mode in modes.items():
-        key = ep+'-'+label
-        data = (folder/key).read_text()
         row = first[ep]
+        key = vr.storage_key(RUN, row, label, row['packet']['t'])
+        data = (folder/key).read_text()
         ctx = dict(run=RUN, first=row, label=label, at=row['packet']['t'],
                    receipt=index[key], data=data)
         assert vr.restore(**ctx) == (mode['action'], 'ok')
         counts['ok'] += 1
-        print(c.encode([key, mode['action'], 'ok']))
+        print(c.encode([ep+'-'+label, mode['action'], 'ok']))
 
         def reject(case, **change):
             result, why = vr.restore(**dict(ctx, **change))
@@ -132,7 +133,7 @@ def verify(root):
         revised['packet']['rows'][0]['c'] += 1
         reject('changed_input', first=revised)
         reject('changed_answer', first=dict(row, answer=dict(row['answer'], version='1.2')))
-        other = ep+'-'+('A' if label != 'A' else 'B')
+        other = vr.storage_key(RUN, row, 'A' if label != 'A' else 'B', ctx['at'])
         reject('other_mode', data=(folder/other).read_text(), receipt=index[other])
         # Even with a matching checksum, incompatible records must not load.
         def invalid(case, body):
@@ -235,21 +236,23 @@ def files(root):
     with TemporaryDirectory() as tmp:
         test = Path(tmp)
         (test/'votes').mkdir()
-        index, vote = test/'index.json', test/'votes/1-AB'
-        original = (root/'votes/1-AB').read_bytes()
+        key = vr.storage_key(RUN, first['1'], 'AB', 10)
+        other = vr.storage_key(RUN, first['7'], 'AB', 10)
+        index, vote = test/'index.json', test/'votes'/key
+        original = (root/'votes'/key).read_bytes()
         ids = (root/'index.json').read_bytes()
         row = first['1']
         for name, manifest, data in [
                 ('missing_index',None,original),
                 ('invalid_index',ids[:10],original),
-                ('duplicate_index',b'{"1-AB":"other",'+ids[1:],original),
+                ('duplicate_index',b'{"'+key.encode()+b'":"other",'+ids[1:],original),
                 ('absent_key',b'{}',original),
                 ('missing_data',ids,None),
                 ('empty',ids,b''),
                 ('truncated',ids,original[:-1]),
                 ('bad_utf8',ids,b'\\xff'),
                 ('oversize',ids,original + b' '*65537),
-                ('wrong_file',ids,(root/'votes/7-AB').read_bytes()),
+                ('wrong_file',ids,(root/'votes'/other).read_bytes()),
                 ('two_records',ids,original+b'\\n'+original)]:
             for path, content in [(index, manifest),(vote,data)]:
                 path.unlink(missing_ok=True)
