@@ -235,13 +235,17 @@ class Desktop(TestCase):
                 return prepare(root, "unconfirmed")
         return patch.object(c, "prepare", create)
 
-    def mixed_record(self, symbol, world):
+    def mixed_plan(self, symbol):
         c = desktop.case
         notice = dict(kind="unclear", source=c.SOURCE, seq=1, uid=symbol,
                       effective_ms=c.D+30000, got_ms=c.D+30100)
         mark = dict(kind="mark", source=c.SOURCE, through_ms=c.Q, last=1, got_ms=c.Q+100)
         with self.listing_prefix([notice, mark]):
-            name = self.store.new()
+            return self.store.new()
+
+    def mixed_record(self, symbol, world):
+        c = desktop.case
+        name = self.mixed_plan(symbol)
         with patch.object(c, "_world", return_value=world):
             self.store.reveal(name)
         return name
@@ -2487,6 +2491,79 @@ class Desktop(TestCase):
             status, _ = desktop._compare_episode(self.store, other, self.name, displayed=(first, second))
             self.assertEqual(status, "unchecked")
             read.assert_not_called()
+
+    def mixed_copies(self, symbol, worlds):
+        name = self.mixed_plan(symbol)
+        stores = []
+        for i, world in enumerate(worlds):
+            home = shutil.copytree(self.home, self.home.parent/f"variant{i}")
+            store = desktop.Episodes(home)
+            with patch.object(desktop.case, "_world", return_value=world):
+                store.reveal(name)
+            stores.append(store)
+        return name, stores
+
+    def test_mixed_copies_window_reverses_both_sides_and_reopens_current(self):
+        c = desktop.case
+        changed = c._world("demo")
+        changed["messages"][c.A][-2]["price"] = 61
+        changed["messages"][c.B][-2]["price"] = 1
+        name, stores = self.mixed_copies(c.B, [c._world("demo"), changed])
+        settled = ("67 · свободно 107 · комиссии 2 · чистыми +6",
+                   "60 · свободно 100 · комиссии 2 · чистыми -1")
+        conditional = ("30 или 94 · цена выхода 65", "точно 30 · цена выхода 1")
+        stamp = desktop.inventory(self.home.parent)
+        codes = [store.read(name)[1] for store in stores]
+        for i, j in ((0, 1), (1, 0)):
+            w = self.controller()
+            w.store = stores[i]
+            w.picker.set(name)
+            with patch.object(c, "_world", side_effect=AssertionError) as future, patch(
+                    "tkinter.filedialog.askdirectory", return_value=str(stores[j].home.resolve())):
+                w.open()
+                pin, result = w.draw.call_args.args[:2]
+                w.compare_copy(name, pin, result)
+                msg = w.label.call_args_list[-2].args[1]
+                self.assertIn("Енот · TEST-A#1 · продажа подтверждена", msg)
+                self.assertIn("Лидер оборота · TEST-B#1 · продажа не доказана · чистый итог неизвестен", msg)
+                for side, k in (("Текущая", i), ("Вторая", j)):
+                    self.assertIn(f"{side} · зачислено {settled[k]}", msg)
+                    self.assertIn(f"{side} · свободно {conditional[k]} подтверждена +60500 мс · комиссии 1 или 2", msg)
+                self.assertIn("Текущий исход · " + codes[i], msg)
+                self.assertIn("Во второй папке · " + codes[j], msg)
+                self.assertIsNone(w.active)
+                w.open()
+                self.assertEqual(w.draw.call_args.args[:2], (pin, result))
+                future.assert_not_called()
+        left, right = [store.read(name)[3] for store in stores]
+        right["snapshot_exit_evidence"]["roles"]["local"]["net"] = 999
+        msg = desktop._copy_differences(left, right)
+        self.assertIn("Енот · Недостаточно данных", msg)
+        self.assertNotIn("999", msg)
+        self.assertIn("Вторая · свободно точно 30", msg)
+        self.assertEqual(stamp, desktop.inventory(self.home.parent))
+
+    def test_mixed_copies_mirror_missing_price_and_break_even(self):
+        c = desktop.case
+        even = c._world("demo")
+        even["messages"][c.B][-2]["price"] = 72
+        name, stores = self.mixed_copies(c.A, [c._world("demo"), c._world("gap-b"), even])
+        paid = "продажа подтверждена · зачислено 64 · свободно 94 · комиссии 2 · чистыми -7"
+        missing = ("продажа не доказана · свободно не ниже 30, верх неизвестен · "
+                   "цена выхода не подтверждена · допуск подтверждён +60100 мс · "
+                   "комиссии 1 или 2 · чистый итог неизвестен")
+        for i, j, a, b in ((0, 1, paid, missing), (1, 0, missing, paid)):
+            status, msg = desktop._compare_episode(stores[i], stores[j], name)
+            self.assertEqual(status, "conflict")
+            self.assertIn("Лидер оборота · TEST-B#1", msg)
+            self.assertNotIn("TEST-A#1", msg)
+            self.assertIn("Текущая · " + a, msg)
+            self.assertIn("Вторая · " + b, msg)
+        status, msg = desktop._compare_episode(stores[0], stores[2], name)
+        self.assertEqual(status, "conflict")
+        self.assertIn("Вторая · зачислено 71 · свободно 101 · комиссии 2 · чистыми 0", msg)
+        self.assertIn("цена выхода 72 подтверждена +60500 мс · зачисление +60500 мс", msg)
+        self.assertNotIn("TEST-A#1", msg)
 
     def test_unconfirmed_copy_dialog_names_both_sides_and_reopens_current(self):
         c = desktop.case
