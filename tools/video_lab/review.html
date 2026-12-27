@@ -61,7 +61,9 @@ a{color:#95e4d8}figure{margin:0}img{display:block}figcaption{color:#b5cbdc}[hidd
 <p id="channels" hidden>Стерео · WAV от начала звуковой дорожки.
 <a href="speech/left.wav" target="_blank" rel="noopener">Левый канал</a> ·
 <a href="speech/right.wav" target="_blank" rel="noopener">Правый канал</a></p>
-<div id="wav" hidden><h2>Звук отдельно</h2><audio id="audio" controls preload="metadata"></audio><small id="audioNote"></small></div>
+<div id="wav" hidden><h2>Звук отдельно</h2><label hidden id="tracksLabel">Что слушаем
+<select id="channel"><option value="sound">Моно</option><option value="left">Левый канал</option><option value="right">Правый канал</option></select>
+</label><audio id="audio" controls preload="metadata"></audio><small id="audioNote"></small></div>
 <details><summary>Интервалы без покрытия метками и предупреждения</summary><p id="holes"></p><pre id="gaps"></pre></details>
 </aside>
 </main>
@@ -145,11 +147,15 @@ const labels={mix_loss:"Нужна проверка каналов",no_audio:"н
 put("state",s.sound?"не проверен":"нет дорожки");
 put("sound",(labels[s.asr]||s.asr)+" · реплик "+cues.length+". Проверить речь и паузы отдельно.");
 put("screen",f.length+" кадров · без пары "+d.missing+" · порог "+d.threshold+". Изменение пикселей может быть шумом.");
-const losses=s.sound?.mix_loss||[];
+const losses=s.sound?.mix_loss||[], separate=s.sound?.separate_review||[];
+if(separate.length){
+ el("tracksLabel").hidden=false;
+ el("sound").textContent+=" На отмеченных участках моно недостаточно. Прослушайте левый и правый каналы по очереди в одном проходе. Распознанный текст может быть неполным.";
+}
 if(m.unprocessed?.length)
  el("gate").textContent+=" Есть необработанные дорожки ("+m.unprocessed.map(x=>x.kind+" №"+x.index).join(", ")+"). Сверьте оригинал, включая встроенные субтитры.";
 if(losses.length){
- el("sound").textContent+=" Каналы различаются или при сведении пропадает звук. Проверьте левый и правый каналы отдельно. Распознавание отключено. Нельзя засчитать интервалы PTS (с) "+JSON.stringify(losses);
+ el("sound").textContent+=" Каналы различаются или при сведении пропадает звук. Проверьте левый и правый каналы отдельно. Распознавание отключено. Потеря в моно, интервалы PTS (с) "+JSON.stringify(losses);
 }
 if(m.streams?.some(t=>t.kind==="audio"&&t.channels===2))el("channels").hidden=false;
 const holes=[];
@@ -399,7 +405,7 @@ const domain=startPTS<endPTS?[[startPTS,endPTS]]:[];
 const numbers=n=>n?[[0,n]]:[];
 const breaks=t=>(t?.intervals||[]).map(g=>[g.from_s,g.to_s]);
 const screenBlocks=union([...breaks(videoTrack),...holds.map(r=>[r[0],r[5]])]);
-const audioBlocks=union([...breaks(audioTrack),...losses]);
+const audioBlocks=union([...breaks(audioTrack),...(separate.length?[]:losses)]);
 const audioEnd=audioTrack?.last_end_s??audioTrack?.last_pts_s;
 const audioBase=audioTrack&&s.sound&&audioTrack.first_pts_s<audioEnd?
  minus([[audioTrack.first_pts_s,audioEnd]],audioBlocks):[];
@@ -413,12 +419,17 @@ function screenTime(runs){
 }
 const availableScreen=screenTime(numbers(f.length));
 const kinds=["frames","screen","played","heard","read","checked"];
-function blank(){return {frames:[],screen:[],played:[],heard:[],read:[],checked:[]}}
+function blank(){return Object.fromEntries(kinds.map(k=>[k,[]]))}
+if(separate.length)kinds.push("left","right");
 const person=side==="B"?"Светочка":"Людочка";
 let pass=1,book={},sample=null;
 el("who").value=person;
 function page(){return book[pass]??blank()}
 function jointly(p){return minus(p.heard,minus(domain,screenTime(p.screen)))}
+function bothPlayed(p){return minus(p.left,minus(domain,p.right))}
+function audibleProof(p){
+ return separate.length?union([...minus(p.played,separate),...bothPlayed(p)]):p.played;
+}
 function validBook(log){
  if(log?.version!==3||log.person!==person||!Number.isInteger(log.pass)||log.pass<1||log.pass>9999||
     !log.book||typeof log.book!=="object"||Array.isArray(log.book))return false;
@@ -429,8 +440,8 @@ function validBook(log){
    if(!Array.isArray(p[k])||!p[k].every((x,i)=>Array.isArray(x)&&x.length===2&&
      x.every(indexed?Number.isSafeInteger:finite)&&x[0]<x[1]&&(!i||p[k][i-1][1]<x[0])))return false;
   }
-  for(const [k,allowed] of Object.entries({frames:numbers(f.length),screen:p.frames,played:audioBase,
-       heard:p.played,read:numbers(cues.length),checked:jointly(p)})){
+  for(const [k,allowed] of Object.entries({frames:numbers(f.length),screen:p.frames,played:minus(audioBase,separate),
+       ...(separate.length?{left:audioBase,right:audioBase}:{}),heard:audibleProof(p),read:numbers(cues.length),checked:jointly(p)})){
    if(minus(p[k],allowed).length)return false;
   }
  }
@@ -448,6 +459,8 @@ function summary(p){
  return [
   "Кадры № с нуля · показаны "+ids(p.frames,0)+" · подтверждены "+ids(p.screen,0)+" · осталось "+ids(g.frames,0),
   "Экран · подтверждено "+rangesText(screenTime(p.screen))+" · пропуски "+rangesText(g.screen),
+  ...(separate.length?["Стерео · нужны оба канала "+rangesText(separate),
+  "Левый · воспроизведено "+rangesText(p.left)+" · правый "+rangesText(p.right)]:[]),
   "WAV · воспроизведено "+rangesText(p.played)+" · подтверждено "+rangesText(p.heard)+" · пропуски "+rangesText(g.sound),
   cues.length?"Строки № · прочитаны "+ids(p.read,1)+" · осталось "+ids(g.text,1):"Текст · нет строк",
   "Сверка · подтверждено "+rangesText(p.checked)+" · пропуски "+rangesText(g.cross)
@@ -530,19 +543,31 @@ function presented(_,info){
   if(v.paused)still=lo;
   else record("frames",lo,lo+1);
 }
+let sourceKey="sound";
+if(separate.length)el("channel").onchange=()=>{
+ const next=el("channel").value;
+ if(!["sound","left","right"].includes(next))return;
+ sample=null;
+ a.pause();
+ sourceKey=next;
+ a.src="speech/"+next+".wav";
+ put("audioNote","Новая дорожка с начала. Перейдите к нужной точке и проверьте пропуски.");
+};
 function listen(now,closing=false){
  const prev=sample;
  sample=null;
  if(!s.sound||document.hidden||a.error||a.seeking||a.muted||!(a.volume>0)||a.playbackRate!==1||
     (!closing&&(a.paused||a.readyState<2)))return;
+ if(separate.length&&(!a.currentSrc||a.currentSrc!==a.src))return;
  const t=a.currentTime;
  if(!finite(t))return;
- if(!closing)sample={t,now};
- if(!prev||t<=prev.t||now<prev.now||now-prev.now>1000||t-prev.t>(now-prev.now)/1000+.025)return;
+ if(!closing)sample={t,now,sourceKey};
+ if(!prev||prev.sourceKey!==sourceKey||t<=prev.t||now<prev.now||now-prev.now>1000||t-prev.t>(now-prev.now)/1000+.025)return;
  const l=s.sound.origin_pts_s+prev.t,r=s.sound.origin_pts_s+t;
- for(const [x,y] of minus([[l,r]],minus(domain,audioBase))){
+ const allowed=sourceKey==="sound"?minus(audioBase,separate):audioBase;
+ for(const [x,y] of minus([[l,r]],minus(domain,allowed))){
   const left=Math.max(x,startPTS),right=Math.min(y,endPTS);
-  if(left<right)record("played",left,right);
+  if(left<right)record(sourceKey==="sound"?"played":sourceKey,left,right);
  }
 }
 function wire(){
@@ -583,8 +608,9 @@ for(const [id,key,proof] of [["confirmScreen","screen","frames"],["confirmSound"
  action(id,()=>{
   if(key==="screen")takeStill();
   const p=page();
-  if(!p[proof].length)return "Нет данных плеера для подтверждения.";
-  p[key]=p[proof].map(x=>x.slice());changed();
+  const spans=proof==="played"?audibleProof(p):p[proof];
+  if(!spans.length)return "Недостаточно данных плеера для подтверждения. Проверьте оба канала стерео.";
+  p[key]=spans.map(x=>x.slice());changed();
  });
 }
 action("readCue",()=>{
