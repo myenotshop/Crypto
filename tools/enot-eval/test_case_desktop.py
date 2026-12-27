@@ -164,7 +164,7 @@ class Desktop(TestCase):
             self.assertIn(f"Свободно {certain} · комиссии 1", lines)
             folder = self.store.paths(name)[0]
             screen = folder / "outcome" / "screen"
-            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 15)
+            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 16)
             for ext in ("html", "svg"):
                 raw = (screen / ("after." + ext)).read_text(encoding="utf-8")
                 self.assertEqual(raw.count("Комиссия за вход 1, за выход — ?"), 1)
@@ -220,7 +220,7 @@ class Desktop(TestCase):
                 self.assertEqual(after.count("Без общего рейтинга"), 1)
                 self.assertEqual("Енот с резервом" in after, mode == "late-entry")
             svg = ET.fromstring(after)
-            height = 1323 if mode == "late-entry" else 1205
+            height = 1631 if mode == "late-entry" else 1513
             self.assertEqual(svg.get("viewBox"), f"0 0 1080 {height}")
             self.assertEqual(svg[0].get("height"), str(height))
             self.assertEqual(svg.get("height"), str(height))
@@ -1215,7 +1215,7 @@ class Desktop(TestCase):
         for step in ("plan", "outcome"):
             screen = self.folder / step / "screen"
             receipt = json.loads((screen / "receipts.json").read_bytes())
-            self.assertEqual(receipt["version"], 15)
+            self.assertEqual(receipt["version"], 16)
             self.assertEqual(receipt["decision"], pin)
             self.assertEqual(receipt["outcome"], result if step == "outcome" else None)
             for ext in ("html", "svg"):
@@ -1255,7 +1255,7 @@ class Desktop(TestCase):
         pin = self.store.read(self.name)[0]
         manifest = screen / "receipts.json"
         raw = manifest.read_bytes()
-        for version in (*range(1, 15), 16):
+        for version in (*range(1, 16), 17):
             manifest.write_text(json.dumps(dict(json.loads(raw), version=version)), encoding="utf-8")
             with self.assertRaises(ValueError):
                 desktop._desktop_export(journal, pin, None, check=screen)
@@ -1494,6 +1494,49 @@ class Desktop(TestCase):
                 value += 1 if value == 60 else -1
             return obs(value, at, *args, **kwargs)
         return patch.object(c.fx, "obs", move)
+
+    def test_redelivery_keeps_one_observation_in_window_and_copies(self):
+        c = desktop.case
+        for delay in (0, 250):
+            name = self.store.new()
+            world = c._world("even")
+            tape = world["messages"][c.B]
+            tick = tape[4]
+            tape.insert(5, dict(tick, received_ms=tick["received_ms"] + delay))
+            with patch.object(c, "_world", return_value=world):
+                self.store.reveal(name)
+            stamp = desktop.inventory(self.home)
+            labels = self.rendered(name)
+            # A's minimum occurs at the same time. Scope the count to B.
+            labels = labels[labels.index(f"{c.B} · уровень отмены 50"):]
+            screen = self.store.paths(name)[0] / "outcome" / "screen"
+            for line in ("Уникальных сделок 7 · повторных доставок 1 · после решения 6",
+                         "Первая цена ниже уровня", "Цена 30",
+                         "Событие +19999 мс · получено +20000 мс"):
+                self.assertEqual(labels.count(line), 1)
+                for ext in ("html", "svg"):
+                    self.assertNotIn(line, (screen / ("before."+ext)).read_text("utf8"))
+                    after = (screen / ("after."+ext)).read_text("utf8")
+                    self.assertEqual(after.count(f"{c.NAMES['A']} · {line}"), 1)
+            self.assertEqual(stamp, desktop.inventory(self.home))
+
+    def test_repeats_choose_earliest_without_hiding_conflict_or_gap(self):
+        c = desktop.case
+        rows = c._world("even")["messages"][c.B]
+        original = rows[4]
+        later = dict(original, received_ms=original["received_ms"] + 250)
+        def notes(tape):
+            return desktop._observed_prices(c.B, tape, c.D, 50, 90)
+        source = [later, *rows, later, dict(original)]
+        self.assertEqual(notes(source), notes([*rows, later, later, dict(original)]))
+        self.assertIn("Уникальных сделок 7 · повторных доставок 3 · после решения 6", notes(source))
+        self.assertIn("Событие +19999 мс · получено +20000 мс", notes(source))
+        for change in (dict(price=31), dict(event_ms=original["event_ms"]-1),
+                       dict(stream="other"), dict(extra=0), dict(received_ms=c.D)):
+            lines = notes([*rows, dict(original, **change)])
+            self.assertIn("недостаточно", lines[1])
+            self.assertNotIn("Цена 30", lines)
+        self.assertIn("недостаточно", notes([*rows[:6], *rows[7:], later])[1])
 
     def test_exit_trade_age_and_missing_sequence_have_distinct_reasons(self):
         c = desktop.case
