@@ -151,16 +151,19 @@ class Track:
         if None not in (self.end, start, duration) and abs(self.end-start-duration) > max(self.tick, self.padding, Fraction(1, 1000)):
             self.flags.add("duration_mismatch")
         # A muxer may extend one sample over lost frames. A hold is not proof of a gap.
-        threshold = None
+        threshold = advisory = None
         if self.video_ticks:
             middle = (sum(self.video_ticks.values()) + 1) // 2
             for ticks, count in sorted(self.video_ticks.items()):
                 middle -= count
                 if middle <= 0:
                     threshold = min(Fraction(1), ticks * self.tick * 3)
+                    advisory = ticks * self.tick * Fraction(3, 2)
                     break
             if max(self.video_ticks) * self.tick > threshold:
                 self.flags.add("possible_video_hold")
+            elif max(self.video_ticks) * self.tick > advisory:
+                self.flags.add("possible_short_hold")
         rotation = next((item["rotation"] for item in i.get("side_data_list", [])
                          if "rotation" in item), 0)
         if self.audio and self.max_skew > self.tick:
@@ -168,6 +171,7 @@ class Track:
         tags = i.get("tags", {})
         return dict(title=tags.get("title") or tags.get("handler_name"),
                     language=tags.get("language"), default=bool(i.get("disposition", {}).get("default")),
+                    stretch_threshold_s=sec(advisory),
                     channels=i.get('channels'), hold_threshold_s=sec(threshold), index=i["index"], rotation=rotation, max_sample_skew_s=sec(self.max_skew), kind=i["codec_type"], codec=i.get("codec_name"),
                     time_base=i["time_base"], declared_start_s=sec(start),
                     declared_duration_s=sec(duration), frames=self.count,
@@ -272,7 +276,7 @@ def inspect_media(name, *, timeout=7200, expected_sha256=None):
                 reference_match=True if expected_sha256 is not None else None,
                 timestamps="discontinuous" if any(t.intervals for t in tracks.values())
                 else "unknown" if flags.intersection({"missing_pts", "unknown_frame_duration",
-                                                       "non_increasing_pts", "possible_video_hold"}) else "no_gap_detected",
+                                                       "non_increasing_pts", "possible_video_hold", "possible_short_hold"}) else "no_gap_detected",
                 container_family=fmt["format_name"], start_s=sec(start), duration_s=sec(duration),
                 audio="present" if audio else "absent", audio_minus_video_s=sec(offset),
                 audio_end_minus_video_s=sec(tail), streams=reports, flags=sorted(flags), screen_checked=False, audio_checked=False)
