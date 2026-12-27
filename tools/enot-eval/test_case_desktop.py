@@ -1496,16 +1496,86 @@ class Desktop(TestCase):
         return patch.object(c.fx, "obs", move)
 
     def third_candidate(self, total=150):
+        return self.minute_total(desktop.case.C, total, 98)
+
+    def minute_total(self, symbol, total, original):
         c = desktop.case
         trade = c.trade
 
         def adjusted(*args, **kwargs):
             row = trade(*args, **kwargs)
-            if row["symbol"] == c.C and row["seq"] == 1:
-                row["price"] += total - 98
+            if row["symbol"] == symbol and row["seq"] == 1:
+                row["price"] += total - original
             return row
 
         return patch.object(c, "trade", adjusted)
+
+    def test_turnover_label_follows_verified_plan_and_execution(self):
+        c = desktop.case
+        for total, leader, label, net in [(286, c.B, "B", -7), (288, c.A, "A", 6)]:
+            with self.minute_total(c.A, total, 230):
+                name = self.store.new()
+            pin, _, before, _ = self.store.read(name)
+            self.assertEqual(c.case_pairs.validate_choices(before["row"]), leader)
+            line = desktop.content(before, None)[1][0]
+            self.assertIn("оборот выше у " + label, line)
+            self.store.reveal(name, expected_pin=pin)
+            self.assertIn(line, self.rendered(name))
+            result = self.store.read(name)[3]["single_case"]["values"]["A"]
+            self.assertEqual((result["key"], result["net"]), ((c.SID, leader), net))
+
+    def test_turnover_tie_stops_before_policy_and_reopens_without_debit(self):
+        c = desktop.case
+        w = self.controller()
+        with patch.object(c, "_world", side_effect=AssertionError) as future:
+            with self.minute_total(c.A, 287, 230), patch.object(c, "prepare") as prepare:
+                w.new()
+                prepare.assert_not_called()
+            name = w.picker.get()
+            stage = self.store.paths(name)[0] / "plan"
+            self.assertEqual(set(stage.rglob("*")), {stage / "journal", stage / "journal" / "minute"})
+            stamp = desktop.inventory(self.home)
+            for restart in (False, True):
+                if restart:
+                    w = self.controller()
+                    w.store = desktop.Episodes(self.home)
+                    w.picker.set(name)
+                    w.open()
+                labels = [call.args[1] for call in w.label.call_args_list]
+                for symbol in (c.A, c.B):
+                    self.assertIn(f"{symbol} · оборот 287", labels)
+                self.assertIn("Единственного лидера нет.", str(labels))
+                self.assertIn("План не создан. Списания нет.", str(labels))
+                self.assertIsNone(w.active)
+                w.show_button.configure.assert_called_with(state="disabled")
+                w.draw.assert_not_called()
+            with self.assertRaises(desktop.SelectionRefused) as err:
+                w.store.reveal(name)
+            self.assertTrue(err.exception.tied)
+            future.assert_not_called()
+            self.assertEqual(desktop.inventory(self.home), stamp)
+
+    def test_turnover_tie_needs_both_receipt_and_equal_measurements(self):
+        import json
+        c = desktop.case
+        with self.minute_total(c.B, 230, 287), self.assertRaises(desktop.SelectionRefused) as err:
+            self.store.new()
+        name = err.exception.name
+        folder, anchors = self.store.paths(name)
+        receipt = anchors / desktop.SELECTION
+        fields = json.loads(receipt.read_bytes())
+        self.assertIn("230", desktop._episode_status(self.store, name)[1])
+        receipt.unlink()
+        with self.assertRaises(desktop.IncompleteSave):
+            self.store.read(name)
+        stage = folder / "plan"
+        (stage / "journal" / "minute").write_bytes(
+            (self.folder / "plan" / "journal" / "minute").read_bytes())
+        fields[2] = desktop.inventory(stage)
+        receipt.write_bytes(desktop.as_bytes(fields))
+        self.assertEqual(desktop._episode_status(self.store, name)[0], "failed")
+        with self.assertRaisesRegex(ValueError, "Unverified selection"):
+            self.store.reveal(name)
 
     def test_selection_boundary_and_readonly_reopen(self):
         c = desktop.case
