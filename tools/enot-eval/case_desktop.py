@@ -677,7 +677,7 @@ def _opening_gap(account):
 
 def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=None, priority=False,
                       budget=False, evidence=False, exit_age=False, observations=False,
-                      intrastep=False):
+                      intrastep=False, edge=False):
     lines = [_PROTECTION_NOTE]
     lines.extend(f"{case.NAMES[role]} · {value}" for role, value in _protection(report).items())
     if followup:
@@ -703,6 +703,8 @@ def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=No
             lines.append(_OBSERVATION_RULE)
         if intrastep:
             lines.append(_INSIDE_RULE)
+        if edge:
+            lines.append(_EDGE_RULE)
     if budget and report and report["single_case"]:
         for role, account in report["single_case"]["values"].items():
             lines.extend(f"{case.NAMES[role]} · {line}" for line in _opening_gap(account))
@@ -764,20 +766,21 @@ def _desktop_export(journal, pin, result, *, check=None):
         if metadata.get("version") == 1:
             return case.export(journal, pin, result, check=check)
         version = metadata.get("version")
-        require(version in range(2, 18), "Unknown desktop screen")
+        require(version in range(2, 19), "Unknown desktop screen")
 
     before, report = case.view(journal, pin, result)
     summary = report and report["single_case"]
     missing = [account for account in summary["values"].values()
                if account["state"] == "missing_exit"] if summary else []
     if version is None:
-        version = 17
+        version = 18
     if version >= 14 and result is not None and summary:
         report["mark_notes"], report["exit_notes"] = _tape_notes(journal, result, summary,
                                                                  exit_age=version >= 15)
         if version >= 16:
             report["observation_notes"] = _position_notes(journal, result, before, report,
-                                                           observations_only=True, successor=version >= 17)
+                                                           observations_only=True, successor=version >= 17,
+                                                           edge=version >= 18)
     deadlines = _idea_deadlines(journal, before) if version >= 7 else None
     require(version != 3 or bool(missing), "Unexpected missing-price screen")
 
@@ -800,7 +803,8 @@ def _desktop_export(journal, pin, result, *, check=None):
                                          plan=before if version >= 11 and not outcome else None,
                                          priority=version >= 12, budget=version >= 13,
                                          evidence=version >= 14, exit_age=version >= 15,
-                                         observations=version >= 16, intrastep=version >= 17)
+                                         observations=version >= 16, intrastep=version >= 17,
+                                         edge=version >= 18)
             return text.replace("Сверьте квитанции через read --check.",
                                 "Для проверки нажмите «Открыть прежний».")
         return text.replace("Сверьте квитанции через read --check.",
@@ -1120,13 +1124,53 @@ def _unique_trades(symbol, rows):
     return [first[n] for n in sorted(first)], repeats
 
 
-def _observed_prices(symbol, rows, entry_ms, level, target=None, *, successor=True):
+_EDGE_RULE = "Сделка на границе минуты или позже может подтвердить границу. Её цена в минуту не входит."
+
+
+def _minute_edge(trades, rows):
+    """Only called on a verified stream within the registered receipt cutoff."""
+    minute = [t for t in trades if t["event_ms"] < case.Q]
+    if not minute or (len(minute) == len(trades) and minute[-1]["received_ms"] <= case.Q):
+        return None
+    last = minute[-1]
+    seq = last["seq"]
+    # A later exact boundary naming the same number is also sufficient.
+    marks = [r["received_ms"] for r in rows if r["kind"] == "mark"
+             and r["through_ms"] >= case.Q and r["last_seq"] == seq]
+    next_trade = next((t for t in trades if t["seq"] == seq+1 and t["event_ms"] >= case.Q), None)
+    following = next_trade["received_ms"] if next_trade else None
+    mark = min(marks, default=None)
+    if mark is None and following is None:
+        return None
+    if mark == following:
+        source = f"отметкой и сделкой №{seq+1}"
+        arrived = mark
+    elif following is not None and (mark is None or following < mark):
+        source, arrived = f"сделкой №{seq+1}", following
+    else:
+        source, arrived = "отметкой", mark
+    lines = [f"Граница подтверждена {source} +{arrived-case.D} мс",
+             f"Последняя цена до границы · №{seq} · {last['price']} · "
+             f"доказано +{max(arrived, last['received_ms'])-case.D} мс"]
+    if len(minute) >= 2 and last["event_ms"] == minute[-2]["event_ms"]:
+        lines.append(f"Порядок по номеру · №{seq-1} перед №{seq} при одном времени события")
+    if following is not None:
+        lines.append(f"Сделка №{seq+1} вне минуты · её цена не учитывается")
+    repeats = sum(r["kind"] == "trade" and r["event_ms"] < case.Q for r in rows) - len(minute)
+    return minute, repeats, lines
+
+
+def _observed_prices(symbol, rows, entry_ms, level, target=None, *, successor=True, edge=True):
     """Only the synthetic minute with all scheduled samples and confirmed extra trades."""
     prefix = f"{symbol} · уровень отмены {level}"
     unique = _unique_trades(symbol, rows)
     if unique is None:
         return [prefix, "Данных недостаточно для проверки всей минуты. Несогласованная лента."]
     trades, repeats = unique
+    boundary = _minute_edge(trades, rows) if edge else None
+    edge_notes = []
+    if boundary:
+        trades, repeats, edge_notes = boundary
     # The exit quote alone does not establish coverage of the minute.
     # Each trade must fall in its own confirmed interval. A fixed transport
     # delay is not evidence of coverage. Keep ambiguous entry timing out.
@@ -1134,6 +1178,9 @@ def _observed_prices(symbol, rows, entry_ms, level, target=None, *, successor=Tr
     received = [t["received_ms"] for t in trades]
     marks = {(r["last_seq"], r["through_ms"]) for r in rows if r["kind"] == "mark"}
     def confirmed(i):
+        if boundary and received[i] >= case.Q:
+            # Contiguous sequence numbers and the proven final number bound the tail.
+            return True
         if (i, received[i]) in marks:
             return True
         # In a validated consecutive stream, the very next number can bound
@@ -1142,9 +1189,12 @@ def _observed_prices(symbol, rows, entry_ms, level, target=None, *, successor=Tr
                 and trades[i+1]["seq"] == i+1 and trades[i+1]["event_ms"] >= received[i])
 
     if (entry_ms != case.D or not scheduled.issubset(received)
-            or received != sorted(set(received)) or received[0] != case.D or received[-1] != case.Q
+            or received != sorted(set(received)) or received[0] != case.D
+            or (not boundary and received[-1] != case.Q)
             or any(t["seq"] != i or t["event_ms"] >= received[i]
-                   or (i and (t["event_ms"] < received[i-1] or t["event_ms"] <= entry_ms))
+                   or (i and t["event_ms"] <= entry_ms)
+                   or (i and t["event_ms"] < received[i-1]
+                       and not (boundary and received[i-1] >= case.Q))
                    or not confirmed(i) for i, t in enumerate(trades))):
         return [prefix, "Данных недостаточно для проверки всей минуты."]
     # Trade 0 occurred before the decision, although received exactly at D.
@@ -1164,6 +1214,7 @@ def _observed_prices(symbol, rows, entry_ms, level, target=None, *, successor=Tr
 
     lines = [prefix, description,
              f"Уникальных сделок {len(trades)} · повторных доставок {repeats} · после решения {len(samples)}"]
+    lines.extend(edge_notes)
     if first is not None:
         lines.extend([f"Цена {first['price']}", timing(first)])
     if first is not low:
@@ -1190,7 +1241,7 @@ def _observed_prices(symbol, rows, entry_ms, level, target=None, *, successor=Tr
     else:
         lines.extend([f"Первая цена выше цели · {above['price']}", timing(above)])
     if above is not None and below is not None:
-        # The coverage check guarantees strict and consistent event/receipt order.
+        # Number order breaks ties in event time. Receipts here are strictly ordered.
         order = ("сначала выше цели, затем ниже отмены" if above["seq"] < below["seq"]
                  else "сначала ниже отмены, затем выше цели")
         lines.append("Порядок наблюдений · " + order)
@@ -1367,7 +1418,7 @@ def _tape_notes(journal, result, summary, *, exit_age=True):
     return notes, exits
 
 
-def _position_notes(journal, result, before, report, *, observations_only=False, successor=True):
+def _position_notes(journal, result, before, report, *, observations_only=False, successor=True, edge=True):
     registration, contract, tape = _released_tape(journal, result)
     notes = {}
     for role, account in report["single_case"]["values"].items():
@@ -1387,7 +1438,7 @@ def _position_notes(journal, result, before, report, *, observations_only=False,
         observed = [r for r in rows if r["received_ms"] <= contract["cut_ms"]]
         notes[role].extend(_observed_prices(symbol, observed, entry["at_ms"],
                                             idea["cancel"]["level"], idea["target"]["level"],
-                                            successor=successor))
+                                            successor=successor, edge=edge))
     return notes
 
 
@@ -1558,6 +1609,7 @@ def content(before, report):
         _EXIT_AGE,
         _OBSERVATION_RULE,
         _INSIDE_RULE,
+        _EDGE_RULE,
         f"Причины в кавычках записаны до движения. Фактические входы и пропуски видны после раскрытия. Комиссия за сторону {fee}.",
         "Плановый выход через 60 секунд. Зачисление требует подтверждения цены и допуска. Исполнение по уровням отмены и цели не моделируется. Нет данных о стакане и проскальзывании.",
         case._timing(before),
