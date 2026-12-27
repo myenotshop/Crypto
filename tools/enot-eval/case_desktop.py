@@ -47,6 +47,7 @@ START = "started"
 REFUSAL = "quote-refused"
 EXPIRED = "idea-expired"
 SELECTION = "selection-refused"
+PRIORITY = "oi-refused"
 
 
 def confirmation(raw, marker):
@@ -114,6 +115,33 @@ def _selection_problem(stage):
     require(selection["proof"] == raw and _refuse_selection(selection),
             "Unverified selection refusal")
     return selection
+
+
+class PriorityRefused(ValueError):
+    """The teaching screen requires strictly higher OI for A."""
+
+    def __init__(self, name, scores):
+        super().__init__("Unsupported fixture OI order")
+        self.name = name
+        self.scores = scores
+
+
+def _priority_scores(stage, pin):
+    # Only the sealed, pre-outcome journal can support this diagnosis. Do not
+    # infer it from a rendering exception (the budget check shares its message).
+    journal = stage / "journal"
+    _directory(journal)
+    require({p.name for p in stage.iterdir()} == {"journal"} and
+            not (journal / "released").exists(), "Unexpected priority stage")
+    _check_registration(journal, pin)
+    before, _ = case.view(journal, pin)
+    plan = case.trial._plan(journal / "trial", before["row"]["plan_pin"])["input"]
+    visible = {r["symbol"]: r["inputs"]["oi"] for r in plan["candidates"]}
+    raw = {r["symbol"]: r["inputs"]["oi"] for r in before["snapshot"]["candidates"]}
+    require(set(visible) == set(raw) == {case.A, case.B} and
+            all(visible[s] is not None and visible[s]["value"] == raw[s]["value"]
+                for s in raw), "Unverified fixture OI")
+    return visible[case.A]["value"], visible[case.B]["value"]
 
 
 class QuoteMismatch(ValueError):
@@ -512,7 +540,24 @@ def _plan_costs(before):
     return lines
 
 
-def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=None):
+_OI_LIMIT = "Для этого примера OI у A должен быть выше B. При равенстве план не открывается."
+
+
+def _priority_note(before):
+    data = {r["symbol"]: r["inputs"] for r in before["snapshot"]["candidates"]}
+    a, b = (data[s]["oi"]["value"] for s in (case.A, case.B))
+    first, second = (data[s]["price"]["value"] + case.linked.FEE for s in (case.A, case.B))
+    start = case.linked.INITIAL
+    local = {r["symbol"] for r in before["row"]["answers"]
+             if r["actor"] == "local" and r["entry"] == "now"}
+    if local != {case.A, case.B}:
+        return f"Старт {start}. Енот не планирует оба входа. С комиссией A стоит {first}, B стоит {second}."
+    require(a > b and first <= start < first + second, "Unsupported fixture priority")
+    return (f"Сначала A по OI ({a} против {b}). Если из {start} списать {first}, "
+            f"останется {start-first}. На B нужно {second}, не хватит {second-start+first}.")
+
+
+def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=None, priority=False):
     lines = [_PROTECTION_NOTE]
     lines.extend(f"{case.NAMES[role]} · {value}" for role, value in _protection(report).items())
     if followup:
@@ -526,6 +571,8 @@ def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=No
     if plan is not None:
         lines.append(_THRESHOLD_NOTE)
         lines.extend(f"{symbol} · {line}" for symbol, line in _plan_costs(plan).items())
+        if priority:
+            lines.extend((_priority_note(plan), _OI_LIMIT))
     if ext == "html":
         require(text.count("</header>") == 1, "Unexpected HTML header")
         panel = '<section class="alert">' + "".join(f"<p>{escape(s)}</p>" for s in lines)
@@ -575,14 +622,14 @@ def _desktop_export(journal, pin, result, *, check=None):
         if metadata.get("version") == 1:
             return case.export(journal, pin, result, check=check)
         version = metadata.get("version")
-        require(version in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11), "Unknown desktop screen")
+        require(version in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12), "Unknown desktop screen")
 
     before, report = case.view(journal, pin, result)
     summary = report and report["single_case"]
     missing = [account for account in summary["values"].values()
                if account["state"] == "missing_exit"] if summary else []
     if version is None:
-        version = 11
+        version = 12
     deadlines = _idea_deadlines(journal, before) if version >= 7 else None
     require(version != 3 or bool(missing), "Unexpected missing-price screen")
 
@@ -602,7 +649,8 @@ def _desktop_export(journal, pin, result, *, check=None):
             if version >= 8:
                 text = _protection_panel(text, ext, report if outcome else None,
                                          followup=version >= 9, costs=version >= 10,
-                                         plan=before if version >= 11 and not outcome else None)
+                                         plan=before if version >= 11 and not outcome else None,
+                                         priority=version >= 12)
             return text.replace("Сверьте квитанции через read --check.",
                                 "Для проверки нажмите «Открыть прежний».")
         return text.replace("Сверьте квитанции через read --check.",
@@ -690,6 +738,13 @@ class Episodes:
             raise QuoteMismatch(name, differences) from exc
         require((stage / "journal" / "minute").read_bytes() == minute["proof"],
                 "Desktop and fixture minutes disagree")
+        scores = _priority_scores(stage, pin)
+        if scores[0] <= scores[1]:
+            stamp = inventory(stage)
+            require(_priority_scores(stage, pin) == scores and inventory(stage) == stamp,
+                    "Changed priority evidence")
+            _publish_receipt(anchors / PRIORITY, as_bytes([PRIORITY, name, stamp, pin, list(scores)]))
+            raise PriorityRefused(name, scores)
         self._commit(stage, anchors, pin, None)
         return name
 
@@ -724,7 +779,7 @@ class Episodes:
             _directory(p)
         stages = {p.name for p in folder.iterdir()}
         receipts = {p.name for p in anchors.iterdir()}
-        refused = receipts & {REFUSAL, EXPIRED, SELECTION}
+        refused = receipts & {REFUSAL, EXPIRED, SELECTION, PRIORITY}
         if refused:
             require(len(refused) == 1, "Conflicting refusal types")
             kind, = refused
@@ -738,6 +793,14 @@ class Episodes:
             fields = json.loads(raw)
             require(type(fields) is list and fields[:3] == [kind, name, stamp],
                     "Wrong refusal receipt")
+            if kind == PRIORITY:
+                require(len(fields) == 5, "Wrong priority receipt")
+                pin = fields[3]
+                scores = _priority_scores(stage, pin)
+                require(scores[0] <= scores[1] and inventory(stage) == stamp and
+                        raw == as_bytes([kind, name, stamp, pin, list(scores)]),
+                        "Unverified priority refusal")
+                raise PriorityRefused(name, scores)
             if kind == SELECTION:
                 selection = _selection_problem(stage)
                 require(raw == as_bytes([kind, name, stamp, selection["candidates"]])
@@ -1138,14 +1201,14 @@ def content(before, report):
         lines.extend(_turnover_lines(before, symbol))
         lines.extend(before.get("input_notes", {}).get(symbol, []))
         cards.append((symbol, turnover, prices, lines))
-    fee, start = case.linked.FEE, case.linked.INITIAL
-    first, second = [data[s]["price"]["value"] + fee for s in (case.A, case.B)]
+    fee = case.linked.FEE
     leader = {case.A: "A", case.B: "B"}[case.case_pairs.validate_choices(row)]
     oi_a, oi_b = (data[s]["oi"]["value"] for s in (case.A, case.B))
     oi = "одинаков у A и B" if oi_a == oi_b else ("выше у A" if oi_a > oi_b else "выше у B")
     notes = [
         f"Открытый интерес (OI) {oi}, оборот выше у {leader}. Порог отбора {case.M.rule.reject_below}.",
-        f"На каждом счёте {start}. Если купить A с комиссией за {first}, останется {start-first}. На B нужно {second}.",
+        _priority_note(before),
+        _OI_LIMIT,
         f"Причины в кавычках записаны до движения. Фактические входы и пропуски видны после раскрытия. Комиссия за сторону {fee}.",
         "Плановый выход через 60 секунд. Зачисление требует подтверждения цены и допуска. Исполнение по уровням отмены и цели не моделируется. Нет данных о стакане и проскальзывании.",
         case._timing(before),
@@ -1266,6 +1329,9 @@ def _episode_status(store, name):
         if all(summary["values"][r]["state"] == "pass" for r in case.ROLES):
             return "none", "Без входа"
         return "closed", "Закрыто · открытых позиций нет"
+    except PriorityRefused as exc:
+        a, b = exc.scores
+        return "none", f"В примере нужен OI A выше B · A {a}, B {b} · без входа"
     except SelectionRefused as exc:
         if exc.tied:
             return "none", f"Одинаковый оборот M1 у A и B · {exc.turnovers[case.A]} · без входа"
@@ -1503,12 +1569,18 @@ class Window:
             self.label(self.body, message, 15, "#a63521", True).pack(pady=24)
             self.label(self.body, "Не удалось проверить запись. Проверьте длину пути "
                        "и доступ к папке Enot-M1-v01.").pack()
-        except (SelectionRefused, QuoteMismatch, ExpiredIdea) as exc:
+        except (SelectionRefused, PriorityRefused, QuoteMismatch, ExpiredIdea) as exc:
             self.clear()
             self.picker.set(exc.name)
             if action == "new" and not self.refresh():
                 return
-            if isinstance(exc, SelectionRefused):
+            if isinstance(exc, PriorityRefused):
+                a, b = exc.scores
+                self.label(self.body, "В учебном примере открытый интерес у A должен быть выше B.",
+                           14, "#a63521", True).pack(pady=16)
+                self.label(self.body, f"OI · A {a}, B {b}. Входа и списания нет.").pack()
+                self.label(self.body, "Срез и решения сохранены. Раскрытие недоступно.").pack()
+            elif isinstance(exc, SelectionRefused):
                 reason = ("Оборот M1 у A и B одинаков. Единственного лидера нет."
                           if exc.tied else "Состав кандидатов вне учебного примера.")
                 self.label(self.body, reason, 14, "#a63521", True).pack(pady=16)
