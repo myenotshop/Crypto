@@ -62,7 +62,7 @@ a{color:#95e4d8}figure{margin:0}img{display:block}figcaption{color:#b5cbdc}[hidd
 <label>№ <input id="nearNum" inputmode="numeric" size="7" autocomplete="off"></label>
 <button id="nearGo">Перейти к началу</button>
 <button id="nearMax">Самая длинная из найденных групп</button>
-<p>В группе с указанным номером перейти к кадру после изменения. При равной площади выбирается самый ранний шаг.</p>
+<p>Сравниваются соседние кадры внутри группы. Вход в группу смотрите отдельно. При равной площади выбирается самый ранний шаг. Первое и самое большое изменения могут пропустить важную деталь. Время относится к кадрам файла, сжатие могло скрыть или задержать действие. Ячейки пронумерованы с нуля слева направо по строкам.</p>
 <button id="nearFirst">Первое изменение</button>
 <button id="nearArea">Больше всего изменённых пикселей</button>
 <p id="nearInfo" role="status"></p></fieldset>
@@ -349,6 +349,13 @@ v.ontimeupdate=()=>{
 };
 v.onended=()=>{stop=null};
 let chosenCue=null;
+function weakCells(row){
+ const mask=row[10];
+ if(!Number.isInteger(mask)||mask<1||mask>65535)return "";
+ const ids=[];
+ for(let k=0;k<16;k++)if(mask&(1<<k))ids.push(k);
+ return " · относительно предыдущего кадра изменились ячейки "+ids.join(", ");
+}
 function show(t,chosen=null){
  if(!Number.isFinite(t))return;
  el("begin").value=el("finish").value="";
@@ -374,7 +381,7 @@ function show(t,chosen=null){
  put("position","Выбрано PTS "+t+" с · "+(visible?"кадр №"+current+" от "+row[0]+" с ("+row[1]+" × "+d.base+")":"кадр не подтверждён"));
  const pair=visible&&row[2]==="candidate";
  const status={first:"Первый кадр",identical:"Без отличий",below_threshold:"Ниже порога",incomplete_pair:"Пара не сохранена",candidate:"Изменение"};
- put("note",!visible?"Покрытие в этот момент не подтверждено":status[row[2]]+" · ячейки "+(row[3].join(", ")||"—")+" · граница "+(words[row[4]]||"—"));
+ put("note",!visible?"Покрытие в этот момент не подтверждено":status[row[2]]+" · ячейки по порогу "+(row[3].join(", ")||"—")+weakCells(row)+" · граница "+(words[row[4]]||"—"));
  ["before","after"].forEach((id,j)=>{
   const img=el(id),link=el("link"+(j+1)),n=current-1+j;
   img.hidden=!pair;link.removeAttribute("href");img.removeAttribute("src");
@@ -1201,7 +1208,7 @@ function wireScans(){
   if(dest===null)return [null,"Нет полной площади изменений. Проверьте группу с начала."];
   if(mode&&(f[dest-1]?.[0]===f[dest][0]||f[dest+1]?.[0]===f[dest][0]))
    return [null,"Одинаковое время у нескольких кадров. Сверьте №"+dest+" в журнале."];
-  const jump=mode?"Выбран кадр №"+dest+" (PTS "+f[dest][0]+" с). Сравните с №"+(dest-1)+". ":"";
+  const jump=mode?"Выбран кадр №"+dest+" (PTS "+f[dest][0]+" с). Сравните с №"+(dest-1)+weakCells(f[dest])+". ":"";
   const detail=changes?"изменений "+changes+" · максимум RGB к соседнему "+step+
     ", к первому "+anchor+stats.label:"повторов "+(j-i);
   let lo=0,hi=indices.length;
