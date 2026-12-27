@@ -986,10 +986,47 @@ def _shared_purchase(report):
             context, "Разница 0 из-за совпадения сделок. Комиссии учтены на каждом счёте."]
 
 
+_NO_NET_PAIRS = "Нет подтверждённых пар для сравнения чистых итогов."
+_HELD_EQUAL = "Остатки и комиссии равны. Чистые итоги неизвестны."
+_SAME_PRICE = "Разница 0 только если обе роли продали по одной цене. Прибыль неизвестна."
+
+
+def _unfinished_pair(report):
+    """Keep conditional execution separate from proven balances in this snapshot."""
+    summary = report["single_case"]
+    local, leader = (summary["values"][r] for r in ("local", "A"))
+    state, key = local["state"], local["key"]
+    if (state not in ("withheld", "missing_exit") or state != leader["state"]
+            or not key or key != leader["key"]):
+        return []
+    facts = report.get("snapshot_exit_evidence")
+    if not facts or facts["snapshot"] != key[0]:
+        return []
+    pair = next((p for p in facts["pair_deltas"] or ()
+                 if (p["left"], p["right"]) == ("local", "A")
+                 and p["common_reserves"] == [key[1]]), None)
+    if not pair or pair["net"] is not None:
+        return []
+    if state == "withheld":
+        if pair["cash"] == pair["fees"] == 0:
+            return [f"Енот и Лидер оборота держат {key[1]} · продажа запрещена",
+                    "Разница свободных средств 0 · разница комиссий 0", _HELD_EQUAL]
+        return []
+    same = pair["if_same_execution"]
+    if (same["cash"] == same["fees"] == 0
+            and any(p["conditional"] and p["delta"] == 0
+                    and {p["left"], p["right"]} == {"local", "A"} for p in summary["pairs"])):
+        return [f"Енот и Лидер оборота купили {key[1]} · продажа не подтверждена",
+                _SAME_PRICE]
+    return []
+
+
 def _pair_context(report, cards, *, named=False, shared=True):
     summary = report["single_case"]
     values = summary["values"]
     lines = _shared_purchase(report) if shared else []
+    if named:
+        lines.extend(_unfinished_pair(report))
     if any(p["delta"] == 0 and {values[p[k]]["state"] for k in ("left", "right")}
            == {"closed", "pass"} for p in summary["pairs"]):
         lines.append(_equal_participants(report, cards) if named else _EQUAL)
@@ -1124,7 +1161,7 @@ def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=No
                       budget=False, evidence=False, exit_age=False, observations=False,
                       intrastep=False, edge=False, entry_clock=False, scenarios=False, receipts=False,
                       origin_lines=(), level_clock=False, sequence=False, delivery=False,
-                      decisions=None):
+                      decisions=None, exit_evidence=False):
     lines = [_PROTECTION_NOTE, *origin_lines]
     names = case.NAMES
     if decisions is not None:
@@ -1168,6 +1205,8 @@ def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=No
             lines.append(_SEQUENCE_RULE)
         if delivery:
             lines.append(_DELIVERY_RULE)
+    if exit_evidence and report and report["single_case"]:
+        lines.extend(_unfinished_pair(report))
     if budget and report and report["single_case"]:
         for role, account in report["single_case"]["values"].items():
             lines.extend(f"{names[role]} · {line}" for line in _opening_gap(account))
@@ -1231,14 +1270,14 @@ def _desktop_export(journal, pin, result, *, check=None):
         if metadata.get("version") == 1:
             return case.export(journal, pin, result, check=check)
         version = metadata.get("version")
-        require(version in range(2, 27), "Unknown desktop screen")
+        require(version in range(2, 28), "Unknown desktop screen")
 
     before, report = case.view(journal, pin, result)
     summary = report and report["single_case"]
     missing = [account for account in summary["values"].values()
                if account["state"] == "missing_exit"] if summary else []
     if version is None:
-        version = 26
+        version = 27
     origin_lines = _origin_lines(before, _origins(journal, before)) if version >= 22 else ()
     if version >= 14 and result is not None and summary:
         if version >= 19:
@@ -1251,7 +1290,7 @@ def _desktop_export(journal, pin, result, *, check=None):
                                                            observations_only=True, successor=version >= 17,
                                                            edge=version >= 18, receipts=version >= 21,
                                                            level_clock=version >= 23, sequence=version >= 24,
-                                                           delivery=version >= 25)
+                                                           delivery=version >= 25, exit_evidence=version >= 27)
     deadlines = _idea_deadlines(journal, before) if version >= 7 else None
     require(version != 3 or bool(missing), "Unexpected missing-price screen")
 
@@ -1278,9 +1317,13 @@ def _desktop_export(journal, pin, result, *, check=None):
                                          edge=version >= 18, entry_clock=version >= 19,
                                          scenarios=version >= 20, receipts=version >= 21,
                                          origin_lines=origin_lines, level_clock=version >= 23, sequence=version >= 24,
-                                         delivery=version >= 25, decisions=before if version >= 26 else None)
+                                         delivery=version >= 25, decisions=before if version >= 26 else None,
+                                         exit_evidence=version >= 27)
                 if version >= 20 and outcome and summary:
                     text = _scenario_export(text, report)
+                    if version >= 27 and not summary["pairs"]:
+                        text = text.replace(">Без общего рейтинга. Нет подтверждённых пар.<",
+                                            ">Без общего рейтинга. " + _NO_NET_PAIRS + "<")
             return text.replace("Сверьте квитанции через read --check.",
                                 "Для проверки нажмите «Открыть прежний».")
         return text.replace("Сверьте квитанции через read --check.",
@@ -2127,8 +2170,23 @@ def _tape_notes(journal, result, summary, *, exit_age=True, proofs=None, receipt
     return notes, exits
 
 
+def _held_price(account, checks, contract, rows):
+    """A verified quote can exist even though the sale was forbidden."""
+    sid, symbol = account["key"]
+    check, = (r for r in checks if (r["snapshot"], r["uid"]) == (sid, symbol))
+    cut = contract["cut_ms"]
+    price, proof, reason = case.tape.read(case.Q, cut, contract["streams"][symbol], rows)
+    require(account["state"] == "withheld" and not any(r["action"] == "exit" for r in account["ledger"])
+            and check["earliest_credit_ms"] is None and check["permission_ms"] is None
+            and proof == check["price_ms"], "Disputed blocked sale")
+    if reason is not None:
+        return f"При запрете цена выхода также не доказана к +{cut-case.D} мс"
+    return f"Цена {price} подтверждена +{proof-case.D} мс · продажи нет"
+
+
 def _position_notes(journal, result, before, report, *, observations_only=False, successor=True,
-                    edge=True, receipts=True, level_clock=True, sequence=True, delivery=True):
+                    edge=True, receipts=True, level_clock=True, sequence=True, delivery=True,
+                    exit_evidence=True):
     registration, contract, tape = _released_tape(journal, result)
     notes = {}
     for role, account in report["single_case"]["values"].items():
@@ -2142,9 +2200,15 @@ def _position_notes(journal, result, before, report, *, observations_only=False,
                  and a["symbol"] == symbol and a["status"] == "idea")
         rows = tape.get(symbol, [])
         notes[role] = [] if observations_only else _cash_lines(account, report["credit_checks"], rows, contract)
-        if not observations_only and account["state"] == "withheld":
+        if exit_evidence and observations_only and account["state"] == "missing_exit":
+            check, = (r for r in report["credit_checks"] if (r["snapshot"], r["uid"]) == entry["key"])
+            if check["permission_ms"] is not None:
+                notes[role].append(f"Допуск выхода подтверждён +{check['permission_ms']-case.D} мс")
+        if (not observations_only or exit_evidence) and account["state"] == "withheld":
             notes[role].extend(_withheld_lines(journal, registration[3], report["planned_exits"],
                                                role, entry))
+            if exit_evidence:
+                notes[role].append(_held_price(account, report["credit_checks"], contract, rows))
         observed = [r for r in rows if r["received_ms"] <= contract["cut_ms"]]
         notes[role].extend(_observed_prices(symbol, observed, entry["at_ms"],
                                             idea["cancel"]["level"], idea["target"]["level"],
@@ -2268,7 +2332,7 @@ def _comparison_lines(report, cards):
     names = {role: card[0] for role, card in zip(case.ROLES, cards, strict=True)}
     pairs = report["single_case"]["pairs"]
     if not pairs:
-        return ["Нет подтверждённых пар."]
+        return [_NO_NET_PAIRS]
     lines = []
     for pair in pairs:
         left, right = names[pair["left"]], names[pair["right"]]
