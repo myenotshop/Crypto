@@ -164,7 +164,7 @@ class Desktop(TestCase):
             self.assertIn(f"Свободно {certain} · комиссии 1", lines)
             folder = self.store.paths(name)[0]
             screen = folder / "outcome" / "screen"
-            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 11)
+            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 12)
             for ext in ("html", "svg"):
                 raw = (screen / ("after." + ext)).read_text(encoding="utf-8")
                 self.assertEqual(raw.count("Комиссия за вход 1, за выход — ?"), 1)
@@ -1215,7 +1215,7 @@ class Desktop(TestCase):
         for step in ("plan", "outcome"):
             screen = self.folder / step / "screen"
             receipt = json.loads((screen / "receipts.json").read_bytes())
-            self.assertEqual(receipt["version"], 11)
+            self.assertEqual(receipt["version"], 12)
             self.assertEqual(receipt["decision"], pin)
             self.assertEqual(receipt["outcome"], result if step == "outcome" else None)
             for ext in ("html", "svg"):
@@ -1255,7 +1255,7 @@ class Desktop(TestCase):
         pin = self.store.read(self.name)[0]
         manifest = screen / "receipts.json"
         raw = manifest.read_bytes()
-        for version in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12):
+        for version in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13):
             manifest.write_text(json.dumps(dict(json.loads(raw), version=version)), encoding="utf-8")
             with self.assertRaises(ValueError):
                 desktop._desktop_export(journal, pin, None, check=screen)
@@ -1494,6 +1494,85 @@ class Desktop(TestCase):
                 value += 1 if value == 60 else -1
             return obs(value, at, *args, **kwargs)
         return patch.object(c.fx, "obs", move)
+
+    def oi_score(self, score):
+        c = desktop.case
+        obs = c.fx.obs
+
+        def change(value, at, *args, **kw):
+            return obs(score if value == 900 and at == c.T + 100 else value, at, *args, **kw)
+
+        return patch.object(c.fx, "obs", change)
+
+    def test_priority_before_reveal_uses_saved_inputs(self):
+        with self.oi_score(701):
+            name = self.store.new()
+        folder = self.store.paths(name)[0]
+        before = self.store.read(name)[2]
+        note = desktop.content(before, None)[1][1]
+        self.assertIn("Сначала A по OI (701 против 700)", note)
+        self.assertIn("останется 40. На B нужно 71, не хватит 31.", note)
+        self.store.reveal(name)
+        self.assertIn(note, self.rendered(name))
+        for ext in ("html", "svg"):
+            path = "screen/before." + ext
+            raw = (folder / "plan" / path).read_bytes()
+            self.assertEqual(raw.decode().count(note), 1)
+            self.assertEqual(raw, (folder / "outcome" / path).read_bytes())
+
+    def test_priority_refusal_is_visible_and_cannot_be_revealed(self):
+        with patch.object(desktop.case, "_world", side_effect=AssertionError) as future:
+            for score in (700, 699):
+                w = self.controller()
+                with self.oi_score(score), patch.object(desktop, "_desktop_export") as export:
+                    w.new()
+                    export.assert_not_called()
+                name = w.picker.get()
+                stamp = desktop.inventory(self.home)
+                for restart in (False, True):
+                    if restart:
+                        w = self.controller()
+                        w.store = desktop.Episodes(self.home)
+                        w.picker.set(name)
+                        w.open()
+                    labels = [c.args[1] for c in w.label.call_args_list]
+                    self.assertIn(f"OI · A {score}, B 700. Входа и списания нет.", labels)
+                    self.assertIn("должен быть выше B", str(labels))
+                    w.show_button.configure.assert_called_with(state="disabled")
+                    self.assertIsNone(w.active)
+                    w.draw.assert_not_called()
+                self.assertEqual(desktop._episode_status(w.store, name)[0], "none")
+                with self.assertRaises(desktop.PriorityRefused):
+                    w.store.reveal(name)
+                self.assertEqual(desktop.inventory(self.home), stamp)
+            future.assert_not_called()
+
+    def test_priority_diagnosis_requires_matching_journal_and_receipt(self):
+        import json
+        with self.oi_score(699), self.assertRaises(desktop.PriorityRefused) as err:
+            self.store.new()
+        name = err.exception.name
+        folder, anchors = self.store.paths(name)
+        stage = folder / "plan"
+        receipt = anchors / desktop.PRIORITY
+        fields = json.loads(receipt.read_bytes())
+        receipt.unlink()
+        with self.assertRaises(desktop.IncompleteSave):
+            self.store.read(name)
+        for i, bad in ((1, self.name), (3, "0"*64), (4, [700, 700])):
+            changed = fields.copy()
+            changed[i] = bad
+            receipt.write_bytes(desktop.as_bytes(changed))
+            self.assertEqual(desktop._episode_status(self.store, name)[0], "failed")
+        # A normal plan cannot be relabelled as refused even with a new inventory.
+        shutil.rmtree(stage / "journal")
+        shutil.copytree(self.folder / "plan" / "journal", stage / "journal")
+        fields[2] = desktop.inventory(stage)
+        fields[3] = self.store.read(self.name)[0]
+        fields[4] = [900, 700]
+        receipt.write_bytes(desktop.as_bytes(fields))
+        with self.assertRaisesRegex(ValueError, "Unverified priority"):
+            self.store.reveal(name)
 
     def third_candidate(self, total=150):
         return self.minute_total(desktop.case.C, total, 98)
