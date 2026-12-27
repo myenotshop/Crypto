@@ -144,7 +144,7 @@ def stereo_check(source, audio, path, duration, frames):
     paths = [path.with_name(name+".wav") for name in ("left","right")]
     for index, dest in enumerate(paths):
         render(source, audio, dest, duration, f"pan=mono|c0=c{index},")
-    losses = []
+    losses, separate = [], []
     with wave.open(str(path)) as mono, wave.open(str(paths[0])) as left, wave.open(str(paths[1])) as right:
         for w in (left, right):
             if w.getparams()[:4] != mono.getparams()[:4]:
@@ -163,14 +163,18 @@ def stereo_check(source, audio, path, duration, frames):
             # Mid energy alone hides opposite-phase detail carried over a common bed.
             # A material side component requires separate review. Not proof of speech.
             side4 = sum((l-r)**2 for l,r in zip(channels[1],channels[2]))
-            if (strong >= count*16**2 and levels[0]*16 < strong) or side4 >= 4*count*16**2:
-                start = audio["first_pts_s"]+pos/RATE
-                end = audio["first_pts_s"]+(pos+count)/RATE
-                if losses and losses[-1][1] == start:
-                    losses[-1][1] = end
-                else:
-                    losses.append([start,end])
-    return losses
+            severe = strong >= count*16**2 and levels[0]*16 < strong
+            # Keep original ASR policy for severe dropouts only. Stereo differences
+            # require evidence of both channels, even when the mono signal is usable.
+            if severe or side4 >= 4*count*16**2:
+                start = audio["first_pts_s"] + pos/RATE
+                end = audio["first_pts_s"] + (pos+count)/RATE
+                for intervals in ([separate, losses] if severe else [separate]):
+                    if intervals and intervals[-1][1] == start:
+                        intervals[-1][1] = end
+                    else:
+                        intervals.append([start,end])
+    return losses, separate
 
 
 def render(source, audio, path, duration, pan=""):
@@ -207,8 +211,8 @@ def extract(source, audio, path):
         wav.setpos(wav.getnframes()-1)
         if len(wav.readframes(1)) != 2:
             raise IntakeError("wav_truncated")
-    losses = stereo_check(source,audio,path,duration,frames) if channels == 2 else []
-    return dict(mix_loss=losses, origin_pts_s=audio["first_pts_s"], duration_s=length, sha256=fingerprint(path),
+    losses, separate = stereo_check(source,audio,path,duration,frames) if channels == 2 else ([],[])
+    return dict(mix_loss=losses, separate_review=separate, origin_pts_s=audio["first_pts_s"], duration_s=length, sha256=fingerprint(path),
                 timing_jitter=jitter, gaps=audio["intervals"], gap_fill_requested=bool(audio["gaps"]))
 
 
@@ -246,6 +250,9 @@ def prepare(name, folder, *, captions=None, clock=None, offset_ms=0, model=None,
     wav = root / "sound.wav"
     if audio:
         result["sound"] = extract(source, audio, wav)
+        if result["sound"]["separate_review"]:
+            report["flags"] = sorted(set(report["flags"]) | {"separate_review"})
+            report["status"] = "review"
         if result["sound"]["mix_loss"]:
             report["flags"] = sorted(set(report["flags"]) | {"mix_loss"})
             report["status"] = "review"
