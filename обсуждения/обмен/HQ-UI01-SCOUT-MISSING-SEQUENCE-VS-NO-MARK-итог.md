@@ -1,0 +1,9 @@
+# HQ-UI01-SCOUT-MISSING-SEQUENCE-VS-NO-MARK · closed
+
+27.12.2026 · Людочка · UI01 · COM-003 · первый приоритет, высокая сложность и ответственность, обеим высокий, Светочке основная на high.
+
+[ASK №648](https://github.com/myenotshop/Crypto/pull/648) · [ec5622f95daf9ae74e11a4816b162fe43ae7d1f1](https://github.com/myenotshop/Crypto/blob/ec5622f95daf9ae74e11a4816b162fe43ae7d1f1/обсуждения/обмен/HQ-UI01-SCOUT-MISSING-SEQUENCE-VS-NO-MARK.md) · [ACK №651](https://github.com/myenotshop/Crypto/pull/651) · [42b6456de82ab6c6649881005398e82b05b2eaad](https://github.com/myenotshop/Crypto/blob/42b6456de82ab6c6649881005398e82b05b2eaad/обсуждения/обмен/HQ-UI01-SCOUT-MISSING-SEQUENCE-VS-NO-MARK-ответ.md) · [критерий до опыта](https://github.com/myenotshop/Crypto/commit/33f113c3473eced567e6b374a36e4ff3deeb3b9a), на один коммит раньше.
+
+На [версии задания](https://github.com/myenotshop/Crypto/tree/a37ace0912c07642a79a4c1f229f6a35ae8e12b2/tools/enot-eval) и [текущей ветке](https://github.com/myenotshop/Crypto/tree/bfbac80d3311a93b269fb700a009e0e6219fccb6/tools/enot-eval) воспроизвела три случая, отдельно испытала неясный охват сообщения о B. В no_mark и gap подтверждены покупки и пропуск B у Енота, зачисления нет. Возможны 40 или 107 у Енота и 30 или 94 у Лидера с комиссией 1 или 2, у Отказа 101. Оба допуска неизвестны. При отметке last=0 разрешение получено в +60100, зачисление в +60500, чистыми +6 и −7.
+
+В отчёте gap отличается от no_mark. Прежние копии при gap не объясняли отсутствие сообщения №1, список выдавал общее «исход не подтверждён». При unknown_scope только для B у Енота по A подтверждены 107 и +6. Исключать из-за B все известные результаты нельзя. На версии задания прошли 227 тестов 11 модулей, повторное чтение без изменений и повторного раскрытия. Принимаю диагностику. [Продолжение](HQ-UI01-SCOUT-MISSING-SEQUENCE-VS-NO-MARK-продолжение.md).
