@@ -1,0 +1,1442 @@
+{
+  "back": {
+    "outside": {
+      "early": {
+        "avoided_losses": 0,
+        "common": 2363,
+        "common_delta": 0.0,
+        "entries": 2363,
+        "idea": -0.3933696,
+        "missed_wins": 0,
+        "n": 2363,
+        "status": {
+          "stop": 1787,
+          "time": 576
+        },
+        "trade": -0.3933696
+      },
+      "impulse": {
+        "avoided_losses": 1758,
+        "common": 390,
+        "common_delta": -1.3496755,
+        "entries": 390,
+        "idea": -0.0313237,
+        "missed_wins": 215,
+        "n": 2363,
+        "status": {
+          "absent": 1839,
+          "cancel": 134,
+          "stop": 87,
+          "time": 303
+        },
+        "trade": -0.1897896
+      },
+      "retest": {
+        "avoided_losses": 1721,
+        "common": 297,
+        "common_delta": -0.7436182,
+        "entries": 297,
+        "idea": -0.0329501,
+        "missed_wins": 345,
+        "n": 2363,
+        "status": {
+          "absent": 1938,
+          "cancel": 128,
+          "stop": 131,
+          "time": 166
+        },
+        "trade": -0.2621585
+      },
+      "return": {
+        "avoided_losses": 1433,
+        "common": 814,
+        "common_delta": -0.6492221,
+        "entries": 814,
+        "idea": -0.0984509,
+        "missed_wins": 116,
+        "n": 2363,
+        "status": {
+          "absent": 1271,
+          "cancel": 278,
+          "stop": 386,
+          "time": 428
+        },
+        "trade": -0.2857978
+      }
+    },
+    "same": {
+      "early": {
+        "avoided_losses": 0,
+        "common": 2417,
+        "common_delta": 0.0,
+        "entries": 2417,
+        "idea": -0.3015482,
+        "missed_wins": 0,
+        "n": 2417,
+        "status": {
+          "stop": 1509,
+          "time": 908
+        },
+        "trade": -0.3015482
+      },
+      "impulse": {
+        "avoided_losses": 1394,
+        "common": 769,
+        "common_delta": -0.5215772,
+        "entries": 769,
+        "idea": -0.0562753,
+        "missed_wins": 254,
+        "n": 2417,
+        "status": {
+          "absent": 1594,
+          "cancel": 54,
+          "stop": 235,
+          "time": 534
+        },
+        "trade": -0.1768755
+      },
+      "retest": {
+        "avoided_losses": 1256,
+        "common": 773,
+        "common_delta": -0.1310483,
+        "entries": 773,
+        "idea": -0.036133,
+        "missed_wins": 388,
+        "n": 2417,
+        "status": {
+          "absent": 1366,
+          "cancel": 278,
+          "stop": 390,
+          "time": 383
+        },
+        "trade": -0.1129799
+      },
+      "return": {
+        "avoided_losses": 0,
+        "common": 2417,
+        "common_delta": 0.0,
+        "entries": 2417,
+        "idea": -0.3015482,
+        "missed_wins": 0,
+        "n": 2417,
+        "status": {
+          "stop": 1509,
+          "time": 908
+        },
+        "trade": -0.3015482
+      }
+    }
+  },
+  "buffer=0,cost=0.0014": {
+    "early": {
+      "avoided_losses": 0,
+      "common": 4747,
+      "common_delta": 0.0,
+      "entries": 4747,
+      "idea": -0.4537057,
+      "missed_wins": 0,
+      "n": 4780,
+      "status": {
+        "cancel": 33,
+        "stop": 3687,
+        "time": 1060
+      },
+      "trade": -0.4568598
+    },
+    "impulse": {
+      "avoided_losses": 3470,
+      "common": 969,
+      "common_delta": -0.9228437,
+      "entries": 969,
+      "idea": -0.0367249,
+      "missed_wins": 308,
+      "n": 4780,
+      "status": {
+        "absent": 3433,
+        "cancel": 378,
+        "stop": 313,
+        "time": 656
+      },
+      "trade": -0.181161
+    },
+    "retest": {
+      "avoided_losses": 3466,
+      "common": 685,
+      "common_delta": -0.4507585,
+      "entries": 685,
+      "idea": -0.0246905,
+      "missed_wins": 596,
+      "n": 4780,
+      "status": {
+        "absent": 3304,
+        "cancel": 791,
+        "stop": 353,
+        "time": 332
+      },
+      "trade": -0.1722925
+    },
+    "return": {
+      "avoided_losses": 1728,
+      "common": 2952,
+      "common_delta": -0.1662355,
+      "entries": 2952,
+      "idea": -0.2226204,
+      "missed_wins": 67,
+      "n": 4780,
+      "status": {
+        "absent": 1271,
+        "cancel": 557,
+        "stop": 1981,
+        "time": 971
+      },
+      "trade": -0.3604761
+    }
+  },
+  "buffer=0.25,cost=0": {
+    "early": {
+      "avoided_losses": 0,
+      "common": 4780,
+      "common_delta": 0.0,
+      "entries": 4780,
+      "idea": -0.0646368,
+      "missed_wins": 0,
+      "n": 4780,
+      "status": {
+        "stop": 3296,
+        "time": 1484
+      },
+      "trade": -0.0646368
+    },
+    "impulse": {
+      "avoided_losses": 3079,
+      "common": 1159,
+      "common_delta": -1.381694,
+      "entries": 1159,
+      "idea": -0.0105765,
+      "missed_wins": 542,
+      "n": 4780,
+      "status": {
+        "absent": 3433,
+        "cancel": 188,
+        "stop": 322,
+        "time": 837
+      },
+      "trade": -0.0436202
+    },
+    "retest": {
+      "avoided_losses": 2898,
+      "common": 1070,
+      "common_delta": -0.5407241,
+      "entries": 1070,
+      "idea": 0.0209956,
+      "missed_wins": 812,
+      "n": 4780,
+      "status": {
+        "absent": 3304,
+        "cancel": 406,
+        "stop": 521,
+        "time": 549
+      },
+      "trade": 0.0937936
+    },
+    "return": {
+      "avoided_losses": 1425,
+      "common": 3231,
+      "common_delta": -0.3235615,
+      "entries": 3231,
+      "idea": -0.0600676,
+      "missed_wins": 124,
+      "n": 4780,
+      "status": {
+        "absent": 1271,
+        "cancel": 278,
+        "stop": 1895,
+        "time": 1336
+      },
+      "trade": -0.088865
+    }
+  },
+  "buffer=0.25,cost=0.0024": {
+    "early": {
+      "avoided_losses": 0,
+      "common": 4780,
+      "common_delta": 0.0,
+      "entries": 4780,
+      "idea": -0.4492648,
+      "missed_wins": 0,
+      "n": 4780,
+      "status": {
+        "stop": 3296,
+        "time": 1484
+      },
+      "trade": -0.4492648
+    },
+    "impulse": {
+      "avoided_losses": 3193,
+      "common": 1159,
+      "common_delta": -0.6148245,
+      "entries": 1159,
+      "idea": -0.0613721,
+      "missed_wins": 428,
+      "n": 4780,
+      "status": {
+        "absent": 3433,
+        "cancel": 188,
+        "stop": 322,
+        "time": 837
+      },
+      "trade": -0.2531135
+    },
+    "retest": {
+      "avoided_losses": 3040,
+      "common": 1070,
+      "common_delta": -0.2270348,
+      "entries": 1070,
+      "idea": -0.0587575,
+      "missed_wins": 670,
+      "n": 4780,
+      "status": {
+        "absent": 3304,
+        "cancel": 406,
+        "stop": 521,
+        "time": 549
+      },
+      "trade": -0.2624866
+    },
+    "return": {
+      "avoided_losses": 1445,
+      "common": 3231,
+      "common_delta": -0.11965,
+      "entries": 3231,
+      "idea": -0.2623731,
+      "missed_wins": 104,
+      "n": 4780,
+      "status": {
+        "absent": 1271,
+        "cancel": 278,
+        "stop": 1895,
+        "time": 1336
+      },
+      "trade": -0.3881595
+    }
+  },
+  "buffer=0.5,cost=0.0014": {
+    "early": {
+      "avoided_losses": 0,
+      "common": 4780,
+      "common_delta": 0.0,
+      "entries": 4780,
+      "idea": -0.2826274,
+      "missed_wins": 0,
+      "n": 4780,
+      "status": {
+        "stop": 2870,
+        "time": 1910
+      },
+      "trade": -0.2826274
+    },
+    "impulse": {
+      "avoided_losses": 2875,
+      "common": 1264,
+      "common_delta": -0.6662016,
+      "entries": 1264,
+      "idea": -0.0436226,
+      "missed_wins": 641,
+      "n": 4780,
+      "status": {
+        "absent": 3433,
+        "cancel": 83,
+        "stop": 294,
+        "time": 970
+      },
+      "trade": -0.1649651
+    },
+    "retest": {
+      "avoided_losses": 2629,
+      "common": 1291,
+      "common_delta": -0.2462589,
+      "entries": 1291,
+      "idea": -0.0435972,
+      "missed_wins": 860,
+      "n": 4780,
+      "status": {
+        "absent": 3304,
+        "cancel": 185,
+        "stop": 545,
+        "time": 746
+      },
+      "trade": -0.1614209
+    },
+    "return": {
+      "avoided_losses": 1236,
+      "common": 3380,
+      "common_delta": -0.1465985,
+      "entries": 3380,
+      "idea": -0.1785524,
+      "missed_wins": 164,
+      "n": 4780,
+      "status": {
+        "absent": 1271,
+        "cancel": 129,
+        "stop": 1691,
+        "time": 1689
+      },
+      "trade": -0.252509
+    }
+  },
+  "coin": {
+    "BTC": {
+      "early": {
+        "avoided_losses": 0,
+        "common": 808,
+        "common_delta": 0.0,
+        "entries": 808,
+        "idea": -0.4669708,
+        "missed_wins": 0,
+        "n": 808,
+        "status": {
+          "stop": 556,
+          "time": 252
+        },
+        "trade": -0.4669708
+      },
+      "impulse": {
+        "avoided_losses": 534,
+        "common": 202,
+        "common_delta": -0.6080675,
+        "entries": 202,
+        "idea": -0.0670042,
+        "missed_wins": 72,
+        "n": 808,
+        "status": {
+          "absent": 576,
+          "cancel": 30,
+          "stop": 53,
+          "time": 149
+        },
+        "trade": -0.2680167
+      },
+      "retest": {
+        "avoided_losses": 519,
+        "common": 159,
+        "common_delta": -0.1859278,
+        "entries": 159,
+        "idea": -0.0662096,
+        "missed_wins": 130,
+        "n": 808,
+        "status": {
+          "absent": 590,
+          "cancel": 59,
+          "stop": 83,
+          "time": 76
+        },
+        "trade": -0.3364612
+      },
+      "return": {
+        "avoided_losses": 261,
+        "common": 532,
+        "common_delta": -0.1381607,
+        "entries": 532,
+        "idea": -0.2646128,
+        "missed_wins": 15,
+        "n": 808,
+        "status": {
+          "absent": 225,
+          "cancel": 51,
+          "stop": 303,
+          "time": 229
+        },
+        "trade": -0.4018932
+      }
+    },
+    "DOGE": {
+      "early": {
+        "avoided_losses": 0,
+        "common": 803,
+        "common_delta": 0.0,
+        "entries": 803,
+        "idea": -0.3244719,
+        "missed_wins": 0,
+        "n": 803,
+        "status": {
+          "stop": 572,
+          "time": 231
+        },
+        "trade": -0.3244719
+      },
+      "impulse": {
+        "avoided_losses": 545,
+        "common": 185,
+        "common_delta": -0.8831228,
+        "entries": 185,
+        "idea": -0.0282987,
+        "missed_wins": 73,
+        "n": 803,
+        "status": {
+          "absent": 578,
+          "cancel": 40,
+          "stop": 54,
+          "time": 131
+        },
+        "trade": -0.1228314
+      },
+      "retest": {
+        "avoided_losses": 517,
+        "common": 172,
+        "common_delta": -0.4540101,
+        "entries": 172,
+        "idea": -0.0287779,
+        "missed_wins": 114,
+        "n": 803,
+        "status": {
+          "absent": 550,
+          "cancel": 81,
+          "stop": 80,
+          "time": 92
+        },
+        "trade": -0.1343526
+      },
+      "return": {
+        "avoided_losses": 242,
+        "common": 541,
+        "common_delta": -0.1646556,
+        "entries": 541,
+        "idea": -0.1839194,
+        "missed_wins": 20,
+        "n": 803,
+        "status": {
+          "absent": 212,
+          "cancel": 50,
+          "stop": 332,
+          "time": 209
+        },
+        "trade": -0.2729894
+      }
+    },
+    "ETH": {
+      "early": {
+        "avoided_losses": 0,
+        "common": 774,
+        "common_delta": 0.0,
+        "entries": 774,
+        "idea": -0.2635786,
+        "missed_wins": 0,
+        "n": 774,
+        "status": {
+          "stop": 483,
+          "time": 291
+        },
+        "trade": -0.2635786
+      },
+      "impulse": {
+        "avoided_losses": 486,
+        "common": 181,
+        "common_delta": -0.8116677,
+        "entries": 181,
+        "idea": -0.0409947,
+        "missed_wins": 107,
+        "n": 774,
+        "status": {
+          "absent": 578,
+          "cancel": 15,
+          "stop": 41,
+          "time": 140
+        },
+        "trade": -0.1753031
+      },
+      "retest": {
+        "avoided_losses": 445,
+        "common": 189,
+        "common_delta": -0.3435864,
+        "entries": 189,
+        "idea": -0.0226734,
+        "missed_wins": 140,
+        "n": 774,
+        "status": {
+          "absent": 527,
+          "cancel": 58,
+          "stop": 83,
+          "time": 106
+        },
+        "trade": -0.0928531
+      },
+      "return": {
+        "avoided_losses": 201,
+        "common": 542,
+        "common_delta": -0.168736,
+        "entries": 542,
+        "idea": -0.1772739,
+        "missed_wins": 31,
+        "n": 774,
+        "status": {
+          "absent": 203,
+          "cancel": 29,
+          "stop": 295,
+          "time": 247
+        },
+        "trade": -0.253155
+      }
+    },
+    "LINK": {
+      "early": {
+        "avoided_losses": 0,
+        "common": 814,
+        "common_delta": 0.0,
+        "entries": 814,
+        "idea": -0.3942131,
+        "missed_wins": 0,
+        "n": 814,
+        "status": {
+          "stop": 588,
+          "time": 226
+        },
+        "trade": -0.3942131
+      },
+      "impulse": {
+        "avoided_losses": 556,
+        "common": 191,
+        "common_delta": -0.8182341,
+        "entries": 191,
+        "idea": -0.0645992,
+        "missed_wins": 67,
+        "n": 814,
+        "status": {
+          "absent": 581,
+          "cancel": 42,
+          "stop": 63,
+          "time": 128
+        },
+        "trade": -0.2753074
+      },
+      "retest": {
+        "avoided_losses": 513,
+        "common": 195,
+        "common_delta": -0.1952677,
+        "entries": 195,
+        "idea": -0.0683269,
+        "missed_wins": 106,
+        "n": 814,
+        "status": {
+          "absent": 548,
+          "cancel": 71,
+          "stop": 110,
+          "time": 85
+        },
+        "trade": -0.285221
+      },
+      "return": {
+        "avoided_losses": 250,
+        "common": 550,
+        "common_delta": -0.1723599,
+        "entries": 550,
+        "idea": -0.244066,
+        "missed_wins": 14,
+        "n": 814,
+        "status": {
+          "absent": 215,
+          "cancel": 49,
+          "stop": 341,
+          "time": 209
+        },
+        "trade": -0.3612177
+      }
+    },
+    "SOL": {
+      "early": {
+        "avoided_losses": 0,
+        "common": 812,
+        "common_delta": 0.0,
+        "entries": 812,
+        "idea": -0.3595111,
+        "missed_wins": 0,
+        "n": 812,
+        "status": {
+          "stop": 573,
+          "time": 239
+        },
+        "trade": -0.3595111
+      },
+      "impulse": {
+        "avoided_losses": 533,
+        "common": 207,
+        "common_delta": -0.7548811,
+        "entries": 207,
+        "idea": -0.0409889,
+        "missed_wins": 72,
+        "n": 812,
+        "status": {
+          "absent": 580,
+          "cancel": 25,
+          "stop": 63,
+          "time": 144
+        },
+        "trade": -0.1607875
+      },
+      "retest": {
+        "avoided_losses": 518,
+        "common": 185,
+        "common_delta": -0.2679341,
+        "entries": 185,
+        "idea": 0.0149626,
+        "missed_wins": 109,
+        "n": 812,
+        "status": {
+          "absent": 563,
+          "cancel": 64,
+          "stop": 86,
+          "time": 99
+        },
+        "trade": 0.0656737
+      },
+      "return": {
+        "avoided_losses": 255,
+        "common": 540,
+        "common_delta": -0.1274563,
+        "entries": 540,
+        "idea": -0.1593015,
+        "missed_wins": 17,
+        "n": 812,
+        "status": {
+          "absent": 224,
+          "cancel": 48,
+          "stop": 321,
+          "time": 219
+        },
+        "trade": -0.2395422
+      }
+    },
+    "XRP": {
+      "early": {
+        "avoided_losses": 0,
+        "common": 769,
+        "common_delta": 0.0,
+        "entries": 769,
+        "idea": -0.2648748,
+        "missed_wins": 0,
+        "n": 769,
+        "status": {
+          "stop": 524,
+          "time": 245
+        },
+        "trade": -0.2648748
+      },
+      "impulse": {
+        "avoided_losses": 498,
+        "common": 193,
+        "common_delta": -0.9419896,
+        "entries": 193,
+        "idea": -0.0202542,
+        "missed_wins": 78,
+        "n": 769,
+        "status": {
+          "absent": 540,
+          "cancel": 36,
+          "stop": 48,
+          "time": 145
+        },
+        "trade": -0.0807018
+      },
+      "retest": {
+        "avoided_losses": 465,
+        "common": 170,
+        "common_delta": -0.3642342,
+        "entries": 170,
+        "idea": -0.0358529,
+        "missed_wins": 134,
+        "n": 769,
+        "status": {
+          "absent": 526,
+          "cancel": 73,
+          "stop": 79,
+          "time": 91
+        },
+        "trade": -0.1621815
+      },
+      "return": {
+        "avoided_losses": 224,
+        "common": 526,
+        "common_delta": -0.2106603,
+        "entries": 526,
+        "idea": -0.1752334,
+        "missed_wins": 19,
+        "n": 769,
+        "status": {
+          "absent": 192,
+          "cancel": 51,
+          "stop": 303,
+          "time": 223
+        },
+        "trade": -0.2561872
+      }
+    }
+  },
+  "depth": {
+    "deep": {
+      "early": {
+        "avoided_losses": 0,
+        "common": 3160,
+        "common_delta": 0.0,
+        "entries": 3160,
+        "idea": -0.3303699,
+        "missed_wins": 0,
+        "n": 3160,
+        "status": {
+          "stop": 2156,
+          "time": 1004
+        },
+        "trade": -0.3303699
+      },
+      "impulse": {
+        "avoided_losses": 2103,
+        "common": 711,
+        "common_delta": -0.8744302,
+        "entries": 711,
+        "idea": -0.0404641,
+        "missed_wins": 346,
+        "n": 3160,
+        "status": {
+          "absent": 2329,
+          "cancel": 120,
+          "stop": 179,
+          "time": 532
+        },
+        "trade": -0.1798405
+      },
+      "retest": {
+        "avoided_losses": 1977,
+        "common": 687,
+        "common_delta": -0.3712773,
+        "entries": 687,
+        "idea": -0.0301623,
+        "missed_wins": 496,
+        "n": 3160,
+        "status": {
+          "absent": 2307,
+          "cancel": 166,
+          "stop": 304,
+          "time": 383
+        },
+        "trade": -0.1387378
+      },
+      "return": {
+        "avoided_losses": 1267,
+        "common": 1777,
+        "common_delta": -0.254148,
+        "entries": 1777,
+        "idea": -0.1380475,
+        "missed_wins": 116,
+        "n": 3160,
+        "status": {
+          "absent": 1173,
+          "cancel": 210,
+          "stop": 921,
+          "time": 856
+        },
+        "trade": -0.2454869
+      }
+    },
+    "small": {
+      "early": {
+        "avoided_losses": 0,
+        "common": 1620,
+        "common_delta": 0.0,
+        "entries": 1620,
+        "idea": -0.3792626,
+        "missed_wins": 0,
+        "n": 1620,
+        "status": {
+          "stop": 1140,
+          "time": 480
+        },
+        "trade": -0.3792626
+      },
+      "impulse": {
+        "avoided_losses": 1049,
+        "common": 448,
+        "common_delta": -0.6824697,
+        "entries": 448,
+        "idea": -0.0507214,
+        "missed_wins": 123,
+        "n": 1620,
+        "status": {
+          "absent": 1104,
+          "cancel": 68,
+          "stop": 143,
+          "time": 305
+        },
+        "trade": -0.1834122
+      },
+      "retest": {
+        "avoided_losses": 1000,
+        "common": 383,
+        "common_delta": -0.1751629,
+        "entries": 383,
+        "idea": -0.0431368,
+        "missed_wins": 237,
+        "n": 1620,
+        "status": {
+          "absent": 997,
+          "cancel": 240,
+          "stop": 217,
+          "time": 166
+        },
+        "trade": -0.1824585
+      },
+      "return": {
+        "avoided_losses": 166,
+        "common": 1454,
+        "common_delta": -0.0528513,
+        "entries": 1454,
+        "idea": -0.3242292,
+        "missed_wins": 0,
+        "n": 1620,
+        "status": {
+          "absent": 98,
+          "cancel": 68,
+          "stop": 974,
+          "time": 480
+        },
+        "trade": -0.3612457
+      }
+    }
+  },
+  "excluded": {
+    "both": 14
+  },
+  "main": {
+    "early": {
+      "avoided_losses": 0,
+      "common": 4780,
+      "common_delta": 0.0,
+      "entries": 4780,
+      "idea": -0.3469402,
+      "missed_wins": 0,
+      "n": 4780,
+      "status": {
+        "stop": 3296,
+        "time": 1484
+      },
+      "trade": -0.3469402
+    },
+    "impulse": {
+      "avoided_losses": 3152,
+      "common": 1159,
+      "common_delta": -0.8002298,
+      "entries": 1159,
+      "idea": -0.0439404,
+      "missed_wins": 469,
+      "n": 4780,
+      "status": {
+        "absent": 3433,
+        "cancel": 188,
+        "stop": 322,
+        "time": 837
+      },
+      "trade": -0.1812211
+    },
+    "lag_impulse": {
+      "avoided_losses": 3163,
+      "common": 756,
+      "common_delta": -0.3418299,
+      "entries": 756,
+      "idea": -0.0347021,
+      "missed_wins": 861,
+      "n": 4780,
+      "status": {
+        "absent": 3437,
+        "cancel": 587,
+        "stop": 358,
+        "time": 398
+      },
+      "trade": -0.219413
+    },
+    "lag_retest": {
+      "avoided_losses": 3101,
+      "common": 877,
+      "common_delta": -0.3637799,
+      "entries": 877,
+      "idea": -0.0375546,
+      "missed_wins": 802,
+      "n": 4780,
+      "status": {
+        "absent": 3308,
+        "cancel": 595,
+        "stop": 403,
+        "time": 474
+      },
+      "trade": -0.2046876
+    },
+    "lag_return": {
+      "avoided_losses": 1370,
+      "common": 3085,
+      "common_delta": -0.0502221,
+      "entries": 3085,
+      "idea": -0.2046254,
+      "missed_wins": 325,
+      "n": 4780,
+      "status": {
+        "absent": 1282,
+        "cancel": 413,
+        "stop": 2008,
+        "time": 1077
+      },
+      "trade": -0.3170533
+    },
+    "retest": {
+      "avoided_losses": 2977,
+      "common": 1070,
+      "common_delta": -0.3010793,
+      "entries": 1070,
+      "idea": -0.0345595,
+      "missed_wins": 733,
+      "n": 4780,
+      "status": {
+        "absent": 3304,
+        "cancel": 406,
+        "stop": 521,
+        "time": 549
+      },
+      "trade": -0.1543874
+    },
+    "return": {
+      "avoided_losses": 1433,
+      "common": 3231,
+      "common_delta": -0.1635614,
+      "entries": 3231,
+      "idea": -0.2011468,
+      "missed_wins": 116,
+      "n": 4780,
+      "status": {
+        "absent": 1271,
+        "cancel": 278,
+        "stop": 1895,
+        "time": 1336
+      },
+      "trade": -0.2975802
+    }
+  },
+  "month": {
+    "2025-02": {
+      "early": {
+        "avoided_losses": 0,
+        "common": 1112,
+        "common_delta": 0.0,
+        "entries": 1112,
+        "idea": -0.255858,
+        "missed_wins": 0,
+        "n": 1112,
+        "status": {
+          "stop": 741,
+          "time": 371
+        },
+        "trade": -0.255858
+      },
+      "impulse": {
+        "avoided_losses": 722,
+        "common": 268,
+        "common_delta": -0.8822375,
+        "entries": 268,
+        "idea": -0.0155068,
+        "missed_wins": 122,
+        "n": 1112,
+        "status": {
+          "absent": 799,
+          "cancel": 45,
+          "stop": 55,
+          "time": 213
+        },
+        "trade": -0.0643415
+      },
+      "retest": {
+        "avoided_losses": 678,
+        "common": 254,
+        "common_delta": -0.3615107,
+        "entries": 254,
+        "idea": -0.0009081,
+        "missed_wins": 180,
+        "n": 1112,
+        "status": {
+          "absent": 764,
+          "cancel": 94,
+          "stop": 116,
+          "time": 138
+        },
+        "trade": -0.0039755
+      },
+      "return": {
+        "avoided_losses": 336,
+        "common": 748,
+        "common_delta": -0.176711,
+        "entries": 748,
+        "idea": -0.1206382,
+        "missed_wins": 28,
+        "n": 1112,
+        "status": {
+          "absent": 299,
+          "cancel": 65,
+          "stop": 414,
+          "time": 334
+        },
+        "trade": -0.1793445
+      }
+    },
+    "2025-03": {
+      "early": {
+        "avoided_losses": 0,
+        "common": 1270,
+        "common_delta": 0.0,
+        "entries": 1270,
+        "idea": -0.31446,
+        "missed_wins": 0,
+        "n": 1270,
+        "status": {
+          "stop": 867,
+          "time": 403
+        },
+        "trade": -0.31446
+      },
+      "impulse": {
+        "avoided_losses": 817,
+        "common": 317,
+        "common_delta": -0.8180993,
+        "entries": 317,
+        "idea": -0.0469786,
+        "missed_wins": 136,
+        "n": 1270,
+        "status": {
+          "absent": 906,
+          "cancel": 47,
+          "stop": 95,
+          "time": 222
+        },
+        "trade": -0.1882109
+      },
+      "retest": {
+        "avoided_losses": 777,
+        "common": 280,
+        "common_delta": -0.2583821,
+        "entries": 280,
+        "idea": -0.0204034,
+        "missed_wins": 213,
+        "n": 1270,
+        "status": {
+          "absent": 888,
+          "cancel": 102,
+          "stop": 139,
+          "time": 141
+        },
+        "trade": -0.092544
+      },
+      "return": {
+        "avoided_losses": 361,
+        "common": 873,
+        "common_delta": -0.1576829,
+        "entries": 873,
+        "idea": -0.1922268,
+        "missed_wins": 36,
+        "n": 1270,
+        "status": {
+          "absent": 326,
+          "cancel": 71,
+          "stop": 515,
+          "time": 358
+        },
+        "trade": -0.2796427
+      }
+    },
+    "2025-04": {
+      "early": {
+        "avoided_losses": 0,
+        "common": 1173,
+        "common_delta": 0.0,
+        "entries": 1173,
+        "idea": -0.3665814,
+        "missed_wins": 0,
+        "n": 1173,
+        "status": {
+          "stop": 805,
+          "time": 368
+        },
+        "trade": -0.3665814
+      },
+      "impulse": {
+        "avoided_losses": 789,
+        "common": 284,
+        "common_delta": -0.8410311,
+        "entries": 284,
+        "idea": -0.0494257,
+        "missed_wins": 100,
+        "n": 1173,
+        "status": {
+          "absent": 841,
+          "cancel": 48,
+          "stop": 73,
+          "time": 211
+        },
+        "trade": -0.204142
+      },
+      "retest": {
+        "avoided_losses": 733,
+        "common": 261,
+        "common_delta": -0.3183063,
+        "entries": 261,
+        "idea": -0.0634393,
+        "missed_wins": 179,
+        "n": 1173,
+        "status": {
+          "absent": 808,
+          "cancel": 104,
+          "stop": 128,
+          "time": 133
+        },
+        "trade": -0.2851125
+      },
+      "return": {
+        "avoided_losses": 356,
+        "common": 792,
+        "common_delta": -0.1820845,
+        "entries": 792,
+        "idea": -0.2268233,
+        "missed_wins": 25,
+        "n": 1173,
+        "status": {
+          "absent": 316,
+          "cancel": 65,
+          "stop": 458,
+          "time": 334
+        },
+        "trade": -0.3359391
+      }
+    },
+    "2025-05": {
+      "early": {
+        "avoided_losses": 0,
+        "common": 1225,
+        "common_delta": 0.0,
+        "entries": 1225,
+        "idea": -0.4444866,
+        "missed_wins": 0,
+        "n": 1225,
+        "status": {
+          "stop": 883,
+          "time": 342
+        },
+        "trade": -0.4444866
+      },
+      "impulse": {
+        "avoided_losses": 824,
+        "common": 290,
+        "common_delta": -0.6649529,
+        "entries": 290,
+        "idea": -0.061349,
+        "missed_wins": 111,
+        "n": 1225,
+        "status": {
+          "absent": 887,
+          "cancel": 48,
+          "stop": 99,
+          "time": 191
+        },
+        "trade": -0.2591467
+      },
+      "retest": {
+        "avoided_losses": 789,
+        "common": 275,
+        "common_delta": -0.2723864,
+        "entries": 275,
+        "idea": -0.052129,
+        "missed_wins": 161,
+        "n": 1225,
+        "status": {
+          "absent": 844,
+          "cancel": 106,
+          "stop": 138,
+          "time": 137
+        },
+        "trade": -0.2322112
+      },
+      "return": {
+        "avoided_losses": 380,
+        "common": 818,
+        "common_delta": -0.1398764,
+        "entries": 818,
+        "idea": -0.2588898,
+        "missed_wins": 27,
+        "n": 1225,
+        "status": {
+          "absent": 330,
+          "cancel": 77,
+          "stop": 508,
+          "time": 310
+        },
+        "trade": -0.3877016
+      }
+    }
+  },
+  "side": {
+    "long": {
+      "early": {
+        "avoided_losses": 0,
+        "common": 2341,
+        "common_delta": 0.0,
+        "entries": 2341,
+        "idea": -0.4019408,
+        "missed_wins": 0,
+        "n": 2341,
+        "status": {
+          "stop": 1677,
+          "time": 664
+        },
+        "trade": -0.4019408
+      },
+      "impulse": {
+        "avoided_losses": 1579,
+        "common": 564,
+        "common_delta": -0.7970622,
+        "entries": 564,
+        "idea": -0.0519884,
+        "missed_wins": 198,
+        "n": 2341,
+        "status": {
+          "absent": 1682,
+          "cancel": 95,
+          "stop": 168,
+          "time": 396
+        },
+        "trade": -0.2157889
+      },
+      "retest": {
+        "avoided_losses": 1509,
+        "common": 493,
+        "common_delta": -0.3034465,
+        "entries": 493,
+        "idea": -0.036432,
+        "missed_wins": 339,
+        "n": 2341,
+        "status": {
+          "absent": 1643,
+          "cancel": 205,
+          "stop": 251,
+          "time": 242
+        },
+        "trade": -0.1729968
+      },
+      "return": {
+        "avoided_losses": 767,
+        "common": 1529,
+        "common_delta": -0.163585,
+        "entries": 1529,
+        "idea": -0.211902,
+        "missed_wins": 45,
+        "n": 2341,
+        "status": {
+          "absent": 668,
+          "cancel": 144,
+          "stop": 924,
+          "time": 605
+        },
+        "trade": -0.324436
+      }
+    },
+    "short": {
+      "early": {
+        "avoided_losses": 0,
+        "common": 2439,
+        "common_delta": 0.0,
+        "entries": 2439,
+        "idea": -0.2941497,
+        "missed_wins": 0,
+        "n": 2439,
+        "status": {
+          "stop": 1619,
+          "time": 820
+        },
+        "trade": -0.2941497
+      },
+      "impulse": {
+        "avoided_losses": 1573,
+        "common": 595,
+        "common_delta": -0.8032323,
+        "entries": 595,
+        "idea": -0.0362158,
+        "missed_wins": 271,
+        "n": 2439,
+        "status": {
+          "absent": 1751,
+          "cancel": 93,
+          "stop": 154,
+          "time": 441
+        },
+        "trade": -0.1484543
+      },
+      "retest": {
+        "avoided_losses": 1468,
+        "common": 577,
+        "common_delta": -0.2990568,
+        "entries": 577,
+        "idea": -0.0327622,
+        "missed_wins": 394,
+        "n": 2439,
+        "status": {
+          "absent": 1661,
+          "cancel": 201,
+          "stop": 270,
+          "time": 307
+        },
+        "trade": -0.1384872
+      },
+      "return": {
+        "avoided_losses": 666,
+        "common": 1702,
+        "common_delta": -0.1635402,
+        "entries": 1702,
+        "idea": -0.1908236,
+        "missed_wins": 71,
+        "n": 2439,
+        "status": {
+          "absent": 603,
+          "cancel": 134,
+          "stop": 971,
+          "time": 731
+        },
+        "trade": -0.273454
+      }
+    }
+  },
+  "source": "8b18cb027c9d0a43d6ed12a10a6f3dc9e2852a2f289c8ff141f02c362104c5a2",
+  "total": 4780,
+  "vs_return": {
+    "impulse": {
+      "avoided_losses": 1763,
+      "common": 1159,
+      "common_delta": -0.462993,
+      "entries": 1159,
+      "idea": -0.0439404,
+      "missed_wins": 309,
+      "n": 4780,
+      "status": {
+        "absent": 3433,
+        "cancel": 188,
+        "stop": 322,
+        "time": 837
+      },
+      "trade": -0.1812211
+    },
+    "retest": {
+      "avoided_losses": 1621,
+      "common": 1070,
+      "common_delta": -0.1167025,
+      "entries": 1070,
+      "idea": -0.0345595,
+      "missed_wins": 540,
+      "n": 4780,
+      "status": {
+        "absent": 3304,
+        "cancel": 406,
+        "stop": 521,
+        "time": 549
+      },
+      "trade": -0.1543874
+    }
+  }
+}
