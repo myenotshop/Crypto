@@ -66,7 +66,7 @@ class Transfer(unittest.TestCase):
             return original(folder, speech, screen)
 
         with patch.object(review, "page", broken), self.assertRaisesRegex(
-                IntakeError, "A/index.html · строка 3"):
+                IntakeError, "A/speech/result[.]json · строка 3 · number"):
             self.build()
 
     def test_independent(self):

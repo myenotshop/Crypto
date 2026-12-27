@@ -26,7 +26,7 @@ button{background:#8ae8ce;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:
 <label>Запись <input id="left" size="6" placeholder="A1"></label>
 <label>Вторая <input id="right" size="6" placeholder="B2"></label>
 <select id="kind"><option>Расхождение</option><option>Согласие</option><option>Только у одной</option><option>Повтор</option><option>Снять связь</option></select>
-<p>Что проверили у двух мест</p>
+<p>Согласие требует совпадения без отличий и отсутствия пробелов экрана, звука и сверки у обеих в двух местах. Что проверили у двух мест</p>
 <label>Слова <select id="words"></select></label>
 <label>Экран <select id="screen"></select></label>
 <label>Звук <select id="sound"></select></label><br>
@@ -79,7 +79,7 @@ function inspectPair(pair){
    seen.add(n.id);ids.add(n.id);
   }
   for(const k of ["screen","sound","cross","frames","text"])
-   requireData(Array.isArray(gaps[k])&&gaps[k].every(([a,z])=>Number.isFinite(a)&&Number.isFinite(z)&&a<z));
+   requireData(Array.isArray(gaps[k])&&gaps[k].every((r,i)=>Array.isArray(r)&&r.length===2&&r.every(Number.isFinite)&&r[0]<r[1]&&(!i||gaps[k][i-1][1]<=r[0])));
  }
  requireData(signature(pair.A)===signature(pair.B));
 }
@@ -116,6 +116,15 @@ function advance(pair,old){
  return {...old,pair};
 }
 const options=["не проверено","совпадает","отличается"];
+function supported(pair,keys,channels){
+ if(keys.length!==2||keys[0][0]===keys[1][0]||channels.length!==3||
+    !channels.includes(options[1])||!channels.every(c=>c===options[0]||c===options[1]))return false;
+ return keys.every(k=>{
+  const n=pair[k[0]].notes[+k.slice(1)-1];
+  return [pair.A,pair.B].every(x=>n.from>=x.scale[1]&&n.from<x.scale[2]&&n.to<=x.scale[2]&&
+   !["screen","sound","cross"].some(c=>missingAt(x.gaps[c],n)));
+ });
+}
 function decision(state,a,b,kind,by,why,channels){
  if(kind==="Снять связь"&&!state.links.some(l=>l.keys.join("/")===[a,b].filter(Boolean).sort().join("/")))
   throw Error("Нет такой связи.");
@@ -125,6 +134,8 @@ function decision(state,a,b,kind,by,why,channels){
    (kind==="Только у одной"&&b)||(kind!=="Только у одной"&&kind!=="Снять связь"&&!b)||
    (["Согласие","Расхождение"].includes(kind)&&a[0]===b[0]))
   throw Error("Проверьте номера, стороны, автора и основание.");
+ if(kind==="Согласие"&&!supported(state.pair,keys,channels))
+  throw Error("Проверьте совпадения, отличия, границы и пробелы обеих сторон. Согласие не записано.");
  if(kind==="Повтор"){
   const note=k=>state.pair[k[0]].notes[+k.slice(1)-1];
   if(channels.includes(options[0])||!channels.includes(options[1])||note(a).from===note(b).from)
@@ -165,7 +176,8 @@ function analyse(state){
   if(!active(l,i))return "архив";
   const direct=l.keys.some(k=>threads.get(lines.get(k))>l.sizes[k[0]==="A"?0:1]);
   const near=versions.get(root(l.keys[0])).some((n,j)=>n>l.sizes[j]);
-  const status=direct?"пересмотреть":near?"проверить цепочку":"записано";
+  const doubtful=l.kind==="Согласие"&&!supported(state.pair,l.keys,l.channels);
+  const status=direct||doubtful?"пересмотреть":near?"проверить цепочку":"записано";
   for(const k of l.keys){
    if(!flags.has(k))flags.set(k,[]);
    flags.get(k).push(status==="записано"?l.kind:status);

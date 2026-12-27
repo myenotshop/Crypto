@@ -106,10 +106,33 @@ const r=analyse(s);
 assert.deepEqual(r.history,["пересмотреть","пересмотреть","проверить цепочку","записано"]);
 assert.equal(r.rows.length,8);assert.equal(r.rows.filter(x=>x.after).length,2);
 assert.equal(r.flags.has("A3"),false);
-link("B1","A1","Согласие");
+link("B1","A1","Расхождение");
 assert.deepEqual(analyse(s).history,["архив","пересмотреть","проверить цепочку","записано","записано"]);
 display(s);assert.match(field("rows").textContent,/пробелы другой стороны здесь — экран, звук/);
 assert.match(field("rows").textContent,/<\\/pre>не линия/);
+""")
+
+    def test_agreement(self):
+        self.check("""
+const p=structuredClone(pair), [u,y,d]=options;
+function agree(c){return decision(advance(p),"A1","B2","Согласие","А","проверка",c)}
+for(const side of "AB")for(const k of ["screen","sound","cross"])p[side].gaps[k]=[];
+for(const c of [[u,u,u],[d,d,d],[y,u,d]])assert.throws(()=>agree(c));
+const s=agree([u,y,u]);
+assert.deepEqual(analyse(s).history,["записано"]);
+for(const side of "AB")for(const k of ["screen","sound","cross"]){
+ p[side].gaps[k]=[[.4,1]];
+ agree([u,y,u]);
+ p[side].gaps[k]=[[1,1.1]];
+ assert.throws(()=>agree([y,y,y]));
+ assert.deepEqual(analyse(s).history,["пересмотреть"]);
+ p[side].gaps[k]=[[1,2],[0,.5]];
+ assert.throws(()=>advance(p));
+ p[side].gaps[k]=[];
+}
+p.A.notes[0].to=2;
+p.B.gaps.screen=[[.4,.5]];
+assert.throws(()=>agree([y,y,y]));
 """)
 
     def test_resume(self):

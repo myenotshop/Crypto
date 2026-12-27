@@ -5,12 +5,10 @@ from pathlib import Path
 import tempfile
 from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
+from check_bundle import FILES as RUNTIME, NAME
 ROOT = Path(__file__).resolve().parent
-FILES = ("СТАРТ.txt", "README.md", "Pilot.cmd", "Own.cmd", "Verify.cmd",
-         "Recover.cmd", "recover.py", "pilot.py", "own.py", "reopen.py", "verify.py", "review.py", "review.html",
-         "media.py", "regions.py", "screen.py", "speech.py", "timeline.py",
-         "action.py", "action.html", "compare.html")
-PREFIX = "Enot-Video-0.3.1/"
+FILES = tuple(RUNTIME)
+PREFIX = NAME + "/"
 
 
 def payload(root):
@@ -25,6 +23,9 @@ def payload(root):
         if path.suffix in (".cmd", ".txt"):
             text = text.replace("\n", "\r\n")
         data[PREFIX+name] = text.encode("utf8")
+    data[PREFIX+"SHA256SUMS.txt"] = "".join(
+        f"{hashlib.sha256(data[PREFIX+n]).hexdigest()}  {n}\r\n" for n in FILES
+    ).encode("ascii")
     return data
 
 
@@ -46,8 +47,8 @@ def package(destination, root=ROOT):
         with ZipFile(temp, "x") as z:
             for name, content in data.items():
                 member = ZipInfo(name)
-                member.create_system = 0
-                member.external_attr = 32
+                member.create_system = 3
+                member.external_attr = 0o100644 << 16
                 z.writestr(member, content)
         validate(temp, data)
         raw = temp.read_bytes()

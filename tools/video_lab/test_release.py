@@ -36,10 +36,10 @@ class Release(unittest.TestCase):
             archive = Path(temp)/"pilot.zip"
             package(archive)
             with ZipFile(archive) as z:
-                folder = "Enot-Video-0.3.1/"
-                docs = [z.read(folder+name).decode("utf8") for name in ("README.md", "СТАРТ.txt")]
+                folder = PREFIX
+                docs = [z.read(folder+name).decode("utf8") for name in ("README.md", "START.txt")]
                 for doc in docs:
-                    self.assertIn("Видеолаборатория 0.3.1", doc.splitlines()[0])
+                    self.assertIn("Видеолаборатория 0.4-rc2", doc.splitlines()[0])
                 required = {"action.html", "action.py", "compare.html", "review.html"}
                 required.update(re.findall(r"\b[\w-]+\.(?:cmd|py|html)\b", " ".join(docs)))
                 for name in required - {"index.html", "start.html"}:
@@ -51,7 +51,7 @@ class Release(unittest.TestCase):
             archive = root/"pilot.zip"
             package(archive)
             with ZipFile(archive) as z:
-                self.assertEqual(z.namelist(), [PREFIX+n for n in FILES])
+                self.assertEqual(z.namelist(), [PREFIX+n for n in FILES]+[PREFIX+"SHA256SUMS.txt"])
                 z.extractall(root)
             unpacked = root/PREFIX
             self.assertEqual(payload(unpacked), payload(ROOT))
@@ -63,7 +63,7 @@ class Release(unittest.TestCase):
                                     cwd=unpacked, check=True, timeout=120,
                                     capture_output=True, encoding="utf8")
             self.assertIn("A+B OK", result.stdout)
-            self.assertEqual(set(p.name for p in unpacked.iterdir()), set(FILES))
+            self.assertEqual(set(p.name for p in unpacked.iterdir()), set(FILES) | {"SHA256SUMS.txt"})
 
 
 CHECK = """

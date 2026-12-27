@@ -2,6 +2,12 @@
 setlocal DisableDelayedExpansion
 chcp 65001 >nul
 cd /d "%~dp0" || goto failed
+python.exe -I -B -X utf8 ".\check_bundle.py"
+if errorlevel 1 (
+    echo Check the extracted ZIP and Python 3.12.
+    pause
+    exit /b 2
+)
 if not exist ".\reopen.py" goto failed
 python.exe -X utf8 -c "import sys,tkinter;sys.exit(sys.version_info<(3,12))"
 if errorlevel 1 goto python_error

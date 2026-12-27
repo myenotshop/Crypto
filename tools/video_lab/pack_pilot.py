@@ -4,10 +4,7 @@ from pathlib import Path
 import sys
 from zipfile import ZipFile, ZipInfo
 
-NAME = "Enot-Video-0.4-rc1"
-FILES = """START.txt README.md Own.cmd Pilot.cmd Verify.cmd Recover.cmd
-own.py pilot.py reopen.py recover.py review.py review.html compare.html
-verify.py timeline.py media.py screen.py regions.py speech.py action.py action.html""".split()
+from check_bundle import FILES, NAME
 
 
 def build_zip(destination):
