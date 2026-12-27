@@ -217,3 +217,47 @@ f[12][0]=prevPTS;
 assert.equal(snapSteps(),originalSteps);
 """,side=side)
                     self.assertEqual(journal.read_bytes(),before)
+
+    @unittest.skipUnless(all(map(shutil.which, ("node","ffmpeg","ffprobe"))), "Node and codecs")
+    def test_drift_edges_and_orientation(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root/"source.mp4"
+            video = root/"turn.mp4"
+            data = bytearray()
+            for k in range(19):
+                rgb = bytearray([45,66,80])*(128*72)
+                rgb[0] += k
+                data.extend(rgb)
+            subprocess.run(["ffmpeg","-v","error","-f","rawvideo","-s","128x72",
+                            "-pix_fmt","rgb24","-i","-","-c:v","libx264rgb","-qp","0",str(src)],
+                           input=data,check=True,timeout=20)
+            flags = subprocess.check_output(["ffmpeg","-h","full"],stderr=subprocess.DEVNULL,timeout=20)
+            before, after = (["-display_rotation","90"],[]) if b"-display_rotation" in flags else (
+                [],["-metadata:s:v:0","rotate=90"])
+            subprocess.run(["ffmpeg","-v","error",*before,"-i",str(src),"-c","copy",
+                            *after,str(video)],check=True,timeout=20)
+            folder = build(video,root,budget=0,threshold=8)
+            for side in "AB":
+                js(folder/side/"index.html",r"""
+assert.match(el("scanSummary").textContent,/слабых изменений вне групп 6 /);
+assert.equal(nearRuns(f).length,6);
+el("nearForward").onclick();
+assert.match(el("nearInfo").textContent,/ячейки 0 .*до поворота на 90°/);
+el("nearForward").onclick();
+el("nearForward").onclick();
+assert.equal(current,2);
+assert.match(el("nearInfo").textContent,/слабое изменение №2 → №3/);
+el("change").onclick();
+assert.ok(current>2);
+assert.match(el("nearHint").textContent,/назад по времени/);
+el("nearNum").value="2";el("nearNum").oninput();
+el("nearFirst").onclick();
+assert.equal(el("nearHint").textContent,"");
+el("nearBack").onclick();
+assert.match(el("nearInfo").textContent,/№2 → №3/);
+el("nearNum").value="6";el("nearNum").oninput();
+assert.match(el("nearHint").textContent,/вперёд по времени/);
+el("nearFirst").onclick();el("nearForward").onclick();el("nearForward").onclick();
+assert.match(el("nearInfo").textContent,/№17 → №18/);
+""",side=side)

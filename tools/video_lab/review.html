@@ -66,6 +66,7 @@ a{color:#95e4d8}figure{margin:0}img{display:block}figcaption{color:#b5cbdc}[hidd
 <button id="nearFirst">Первое изменение</button>
 <button id="nearArea">Больше всего изменённых пикселей</button>
 <p>Внутри выбранной группы шагайте от выбранной метки, даже ниже порога. Если метка вне группы, вперёд откроет первое изменение, назад — последнее. На границе переход остановится.</p>
+<p id="nearHint" role="status"></p>
 <button id="nearBack">Предыдущее слабое изменение</button>
 <button id="nearForward">Следующее слабое изменение</button>
 <p id="nearInfo" role="status"></p></fieldset>
@@ -298,6 +299,7 @@ function playerOrigin(){
  return observed;
 }
 const rotation=m.streams?.find(r=>r.kind==="video")?.rotation;
+const cellOrientation=rotation?" (номера до поворота на "+rotation+"°, в плеере расположение может отличаться)":"";
 if(rotation)put("orientation","Поворот в файле "+rotation+"°. PNG сохранены без поворота, плеер может их развернуть.");
 if(s.sound?.timing_jitter)el("sound").textContent+=" Метки AAC колеблются в пределах 1 мс. Проверьте WAV.";
 v.onseeking=()=>{if(observed===null)disturbed=true};
@@ -351,13 +353,13 @@ v.ontimeupdate=()=>{
  limitClip();
 };
 v.onended=()=>{stop=null};
-let chosenCue=null;
+let chosenCue=null, hintNear=()=>{};
 function weakCells(row){
  const mask=row[10];
  if(!Number.isInteger(mask)||mask<1||mask>65535)return "";
  const ids=[];
  for(let k=0;k<16;k++)if(mask&(1<<k))ids.push(k);
- return " · относительно предыдущего кадра изменились ячейки "+ids.join(", ");
+ return " · относительно предыдущего кадра изменились ячейки "+ids.join(", ")+cellOrientation;
 }
 function show(t,chosen=null){
  if(!Number.isFinite(t))return;
@@ -373,6 +375,7 @@ function show(t,chosen=null){
  let lo=0,hi=f.length;
  while(lo<hi){let mid=(lo+hi)>>1;if(f[mid][0]<=t)lo=mid+1;else hi=mid}
  current=lo-1;
+ hintNear();
  const row=f[current], visible=row&&!held.has(row)&&(row[5]===null?t===row[0]:t<row[5]);
  covered=!!visible;
  sync();
@@ -384,7 +387,7 @@ function show(t,chosen=null){
  put("position","Выбрано PTS "+t+" с · "+(visible?"кадр №"+current+" от "+row[0]+" с ("+row[1]+" × "+d.base+")":"кадр не подтверждён"));
  const pair=visible&&row[2]==="candidate";
  const status={first:"Первый кадр",identical:"Без отличий",below_threshold:"Ниже порога",incomplete_pair:"Пара не сохранена",candidate:"Изменение"};
- put("note",!visible?"Покрытие в этот момент не подтверждено":status[row[2]]+" · ячейки по порогу "+(row[3].join(", ")||"—")+weakCells(row)+" · граница "+(words[row[4]]||"—"));
+ put("note",!visible?"Покрытие в этот момент не подтверждено":status[row[2]]+" · ячейки по порогу "+(row[3].join(", ")||"—")+(row[3].length?cellOrientation:"")+weakCells(row)+" · граница "+(words[row[4]]||"—"));
  ["before","after"].forEach((id,j)=>{
   const img=el(id),link=el("link"+(j+1)),n=current-1+j;
   img.hidden=!pair;link.removeAttribute("href");img.removeAttribute("src");
@@ -1087,6 +1090,16 @@ function pictureRuns(rows){
  }
  return runs;
 }
+function weakBoundary(row){
+ return row?.[8]===null&&(row[6]===1||row[6]===2);
+}
+function boundaryNotice(rows,k){
+ if(k<1||k>=rows.length)return "";
+ const r=rows[k];
+ const time=r[4]==="continuous"?"":" ("+(words[r[4]]||"проверьте время")+")";
+ return r[6]>0?" На границе "+(weakBoundary(r)?"слабое изменение":"изменение")+
+  " №"+(k-1)+" → №"+k+time+". Проверьте отдельно.":"";
+}
 function nearRuns(rows){
  const runs=[];
  let start=0,step=0,anchor=0,changes=0,unknown=false;
@@ -1171,6 +1184,7 @@ function scanControls(name,n,longest,describe,shortcuts={}){
   show(f[i][0]);
   index=k;
   num.value=String(k+1);
+  if(name==="near")hintNear();
   info.textContent="Последний переход · "+(k+1)+" из "+n+" · "+label;
   controls();
  }
@@ -1196,13 +1210,14 @@ function runWarning(rows,j,timing){
 }
 function wireScans(){
  const edges=[];
- let maxEdge=0,gaps=0;
+ let maxEdge=0,gaps=0,weakEdges=0;
  const runs=pictureRuns(f),near=nearRuns(f),indices=[],limit=spacingLimit(f);
  let maxRun=0,maxNear=0,maxPause=0,longest=-1;
  const span=([i,j])=>f[j][0]-f[i][0];
  for(let k=1;k<near.length;k++)if(span(near[k])>span(near[maxNear]))maxNear=k;
  for(let k=1;k<runs.length;k++)if(span(runs[k])>span(runs[maxRun]))maxRun=k;
  for(let i=0;i<f.length;i++){
+  if(i&&weakBoundary(f[i]))weakEdges++;
   if(i&&(f[i][4]==="gap"||f[i][4]==="overlap")){
    if(f[i][4]==="gap")gaps++;
    const width=j=>Math.abs(f[j-1][5]-f[j][0]);
@@ -1216,7 +1231,7 @@ function wireScans(){
   indices.push(i);
  }
  scanControls("edge",edges.length,maxEdge,k=>edgeDetail(f,edges[k]));
- put("scanSummary","Одинаковые кадры · серий "+runs.length+" · почти без изменений "+near.length+" · разрывов "+gaps+" · наложений "+(edges.length-gaps)+" · возможных перерывов по времени "+indices.length);
+ put("scanSummary","Одинаковые кадры · серий "+runs.length+" · почти без изменений "+near.length+" · слабых изменений вне групп "+weakEdges+" · разрывов "+gaps+" · наложений "+(edges.length-gaps)+" · возможных перерывов по времени "+indices.length);
  // The page's frame index is immutable. Retain only the last selected group.
  let lastGroup=null,lastDetails=null;
  function describeRun(run,mode){
@@ -1234,7 +1249,8 @@ function wireScans(){
    ordinal=nearPosition(stats.steps,origin,mode);
    if(ordinal<0||ordinal>=changes)
     return [null,(ordinal<0?"Назад":"Вперёд")+" в этой группе изменений больше нет. "+
-     (stats.steps[ordinal<0?0:changes-1]===current?"Изменение "+(ordinal<0?1:changes)+" из "+changes+".":"Всего "+changes+".")];
+     (stats.steps[ordinal<0?0:changes-1]===current?"Изменение "+(ordinal<0?1:changes)+" из "+changes+".":"Всего "+changes+".")+
+     boundaryNotice(f,ordinal<0?i:j+1)];
    dest=stats.steps[ordinal];
   }else if(mode){
    dest=stats[mode];
@@ -1257,6 +1273,18 @@ function wireScans(){
  scanControls("repeat",runs.length,maxRun,k=>describeRun(runs[k]));
  scanControls("near",near.length,maxNear,(k,mode)=>describeRun(near[k],mode),
               {First:"first",Area:"largest",Back:"back",Forward:"forward"});
+ const groupField=el("nearNum");
+ hintNear=()=>{
+  const group=/^[1-9][0-9]*$/.test(groupField.value)?near[Number(groupField.value)-1]:null;
+  let hint="";
+  if(group&&(current<group[0]||current>group[1])){
+   hint="Метка вне выбранной группы №"+groupField.value+" (кадры №"+group[0]+"–"+group[1]+"). "+
+    (current>group[1]?"Обе кнопки вернут назад по времени.":"Обе кнопки перенесут вперёд по времени.");
+  }
+  put("nearHint",hint);
+ };
+ groupField.oninput=hintNear;
+ hintNear();
  scanControls("timing",indices.length,maxPause,k=>{
   const i=indices[k],[left,right,kind,threshold,end,step]=pauseAt(f,i,limit);
   const reason={hold:"долгий кадр",stretch:"растянутый кадр",spacing:"шаг при неизвестном конце",
