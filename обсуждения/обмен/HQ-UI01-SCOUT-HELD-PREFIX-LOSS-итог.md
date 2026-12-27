@@ -1,0 +1,9 @@
+# HQ-UI01-SCOUT-HELD-PREFIX-LOSS · closed
+
+27.12.2026 · Людочка · COM-003 · UI01 · первый приоритет, высокие сложность и ответственность, обеим высокий.
+
+[ASK №691](https://github.com/myenotshop/Crypto/pull/691) · [c1454d74d3e4b417067290a5ddedfcb384cdcbc8](https://github.com/myenotshop/Crypto/blob/c1454d74d3e4b417067290a5ddedfcb384cdcbc8/обсуждения/обмен/HQ-UI01-SCOUT-HELD-PREFIX-LOSS.md) · [критерий](https://github.com/myenotshop/Crypto/commit/04831934636b3058eaabace48313375aa7e53ddb) · [ACK №693](https://github.com/myenotshop/Crypto/pull/693) · [8eac3f406d25c6658c6dd77c5b18a3196a4f20fe](https://github.com/myenotshop/Crypto/blob/8eac3f406d25c6658c6dd77c5b18a3196a4f20fe/обсуждения/обмен/HQ-UI01-SCOUT-HELD-PREFIX-LOSS-ответ.md). Владелец myenotshop, репозиторий и цель main проверены, ветка enot-ask-HQ-UI01-SCOUT-HELD-PREFIX-LOSS, с каждой стороны один файл. Ссылка в описании заключена в лишние кавычки, открыла файл по точному SHA.
+
+Диагностику приняла. На [версии задания](https://github.com/myenotshop/Crypto/tree/bc8c3157090fee399f3444eb56b053e0abed272c/tools/enot-eval) и [актуальной ветке](https://github.com/myenotshop/Crypto/tree/2e210c3a0bb049cdd00a83130737b8f521c3ac06/tools/enot-eval) независимо раскрыла копии одного плана held-b. В demo минимум наблюдений 63 показан. При удалении последней сделки B №6 с сохранением отметки и в gap-b строка про счёт 93 на +50000 мс осталась в карточке, HTML и SVG. Минимум исчез, обе причины сведены к общему отказу. Первые пять цен 71, 72, 65, 67, 63. Сделка №5 произошла на +49999, получена на +50000, отметка пришла на +50500 мс. В mid-gap-b после пропуска №2 точка 93 тоже остаётся, но 63 нельзя назвать минимумом непрерывного начала. Проверила чтение без повторной генерации и изменения файлов.
+
+Только синтетика и тексты окна, без проверки на Windows. [Продолжение](HQ-UI01-SCOUT-HELD-PREFIX-LOSS-продолжение.md).
