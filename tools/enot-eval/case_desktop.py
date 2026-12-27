@@ -856,6 +856,56 @@ def _open_balances(report):
     return balances
 
 
+def _conditional_prices(journal, result, report):
+    """Only a proven entry with unknown sale permission and a proven quote."""
+    facts = report["exit_facts"]
+    evidence = report.get("snapshot_exit_evidence")
+    if not facts or not evidence or evidence["snapshot"] != case.SID:
+        return {}
+    _, contract, tape = _released_tape(journal, result)
+    notes = {}
+    for role, account in facts["entries"].items():
+        key = account["key"]
+        if not key or key[0] != case.SID:
+            continue
+        symbol = key[1]
+        unit = evidence["instruments"].get(symbol)
+        if not unit or unit["state"] != "unproven":
+            continue
+        check, = (r for r in report["credit_checks"] if (r["snapshot"], r["uid"]) == key)
+        price, proof, reason = case.tape.read(case.Q, contract["cut_ms"],
+                                             contract["streams"][symbol], tape.get(symbol, []))
+        require(reason is None and proof == check["price_ms"] and check["permission_ms"] is None
+                and check["earliest_credit_ms"] is None
+                and price - case.linked.FEE == unit["credit_if_sold"], "Inconsistent conditional price")
+        lines = notes[role] = [f"{symbol} · цена {price} подтверждена +{proof-case.D} мс"]
+        if unit["credit_if_sold"] != 0:
+            continue
+        balance = evidence["roles"][role]
+        cash = balance["cash"]
+        pair, = (p for p in evidence["pair_deltas"] if p["left"] == role and p["right"] == "B")
+        entry, = (r for r in account["rows"] if r["action"] == "enter")
+        outcomes = [branch[role] for branch in facts["branches"].values()]
+        require(entry["key"] == key and balance["net"] is None and cash is not None
+                and balance["cash_min"] == cash == balance["cash_max"] == entry["after"]
+                and {r["state"] for r in outcomes} == {"closed", "withheld"}
+                and all(r["cash"] == cash and r["key"] == key for r in outcomes)
+                and pair["cash"] == cash - case.linked.INITIAL and pair["net"] is None
+                and pair["fees"] is None, "Disputed zero-credit balance")
+        delta = f'{pair["cash"]:+d}'.replace("-", "−")
+        lines.extend(["Цена равна комиссии за выход. Продажа не изменила бы остаток.",
+                      f"Остаток точно {cash} в обоих случаях. Была ли продажа, неизвестно.",
+                      f"Разница с полным отказом по свободным средствам {delta}. Чистый итог неизвестен."])
+    return notes
+
+
+def _conditional_labels(report, names):
+    if not report:
+        return []
+    return [f"{names[role]} · {note}" for role, lines in report.get("conditional_prices", {}).items()
+            for note in lines]
+
+
 def _protection(report):
     """This synthetic engine has no protection acknowledgements. Never infer
     them from a quote, a profitable exit, or an exit permission event.
@@ -886,6 +936,8 @@ def _protection(report):
         status = {"closed": "Позиция закрыта", "withheld": "Позиция открыта, выход запрещён",
                   "missing_exit": "Состояние позиции неизвестно",
                   "conditional": "Исход зависит от допуска и цены"}[state]
+        if state == "conditional" and role in report.get("conditional_prices", {}):
+            status = "Исход зависит от допуска выхода"
         lines[role] = f'{entry["key"][1]} · {status}. Защита не подтверждена.'
     return lines
 
@@ -1168,6 +1220,7 @@ def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=No
         names = _role_names(report, decisions)
         lines.extend(_plan_context(decisions, include_reasons=True))
     lines.extend(f"{names[role]} · {value}" for role, value in _protection(report).items())
+    lines.extend(_conditional_labels(report, names))
     if followup:
         if report is None:
             lines.append(_EXIT_LIMIT)
@@ -1270,15 +1323,17 @@ def _desktop_export(journal, pin, result, *, check=None):
         if metadata.get("version") == 1:
             return case.export(journal, pin, result, check=check)
         version = metadata.get("version")
-        require(version in range(2, 28), "Unknown desktop screen")
+        require(version in range(2, 29), "Unknown desktop screen")
 
     before, report = case.view(journal, pin, result)
     summary = report and report["single_case"]
     missing = [account for account in summary["values"].values()
                if account["state"] == "missing_exit"] if summary else []
     if version is None:
-        version = 27
+        version = 28
     origin_lines = _origin_lines(before, _origins(journal, before)) if version >= 22 else ()
+    if version >= 28 and result is not None and report.get("exit_facts"):
+        report["conditional_prices"] = _conditional_prices(journal, result, report)
     if version >= 14 and result is not None and summary:
         if version >= 19:
             report["entry_proofs"] = _entry_proofs(report)
@@ -1597,6 +1652,8 @@ class Episodes:
             report["position_notes"] = _position_notes(stage / "journal", result, before, report)
             report["mark_notes"], report["exit_notes"] = _tape_notes(
                 stage / "journal", result, report["single_case"], proofs=report["entry_proofs"])
+        if result is not None and report.get("exit_facts"):
+            report["conditional_prices"] = _conditional_prices(stage / "journal", result, report)
         return original, result, before, report
 
     def reveal(self, name, *, expected_pin=None):
@@ -3015,6 +3072,8 @@ class Window:
                     line(first)
                     line(last.replace("Нет цены выхода.", "Цена выхода не подтверждена."))
                 line("Для одного инструмента допуск общий.")
+                for note in _conditional_labels(report, names):
+                    line(note, 10)
             line(known + " Без общего рейтинга.")
             for role, value in _protection(report).items():
                 line(f"{names[role]} · {value}", 10, NAVY, True)
