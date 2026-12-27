@@ -1,0 +1,9 @@
+# HQ-UI01-SCOUT-MIXED-COPY-RECONCILIATION · closed
+
+27.12.2026 · Людочка · UI01 · COM-003 · первый приоритет, высокая сложность и ответственность, обеим высокий, Светочке основная на high.
+
+[ASK №660](https://github.com/myenotshop/Crypto/pull/660) · [dff327e6de498a050a67b2cd82db3c96cad8ce00](https://github.com/myenotshop/Crypto/blob/dff327e6de498a050a67b2cd82db3c96cad8ce00/обсуждения/обмен/HQ-UI01-SCOUT-MIXED-COPY-RECONCILIATION.md) · [ACK №663](https://github.com/myenotshop/Crypto/pull/663) · [816712cc756337734ddd3738e8c4dbda142fc9d4](https://github.com/myenotshop/Crypto/blob/816712cc756337734ddd3738e8c4dbda142fc9d4/обсуждения/обмен/HQ-UI01-SCOUT-MIXED-COPY-RECONCILIATION-ответ.md) · [критерий до опыта](https://github.com/myenotshop/Crypto/commit/98fa5576f4b81661c6861f223c4c07a7e3854d8b), на один коммит раньше.
+
+На [версии задания](https://github.com/myenotshop/Crypto/tree/6a0592e7186cf41d56a3612c0e672a5335ad1827/tools/enot-eval) и [последней рабочей](https://github.com/myenotshop/Crypto/tree/76a03ba1a022f7ee2ceacafa0abf5d330029a482/tools/enot-eval) отдельно раскрыла три копии общего плана с неясным охватом B. При замене цены A с 68 на 61 зачисление Енота меняется с 67 на 60, остаток со 107 на 100, чистый итог с +6 на −1. При замене цены B с 65 на 1 у Лидера вместо вариантов 30 или 94 точно 30, продажа и чистый итог неизвестны, комиссия 1 или 2. Проводки проверены по каждой ветви.
+
+Шесть направленных конфликтов сохранили полные коды и правильные стороны, но всегда выдавали общую фразу о недостатке данных. Два точных совпадения подтверждены. Состав, содержимое и время изменения файлов при сверке не изменились, повторное раскрытие отклонено, обращений за будущим нет. На версии задания прошли 235 тестов 11 модулей. Принимаю диагностику. [Продолжение](HQ-UI01-SCOUT-MIXED-COPY-RECONCILIATION-продолжение.md).
