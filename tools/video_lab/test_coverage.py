@@ -146,3 +146,21 @@ for(const x of intervals)for(const y of intervals)for(const z of intervals){
   !hits.some(([l,r])=>l<=n&&n<r));
 }
 """)
+
+    def test_natural_audio_end(self):
+        self.run_page("""
+for(const mode of ["played","seek","jump","hidden","muted","late","manual","rate","zero","ended_seek"]){
+ sample=null;book={};a.seeking=false;a.muted=false;document.hidden=false;a.playbackRate=1;a.volume=1;
+ a.paused=false;a.ended=false;a.currentTime=1.25;a.readyState=4;listen(100);
+ a.currentTime=1.5;a.paused=true;a.ended=mode!=="manual";
+ if(mode==="seek")a.emit("seeking");
+ if(mode==="ended_seek")a.seeking=true;
+ if(mode==="hidden")document.hidden=true;
+ if(mode==="muted")a.muted=true;
+ if(mode==="rate")a.playbackRate=2;
+ if(mode==="zero")a.volume=0;
+ listen(mode==="jump"?110:mode==="late"?1500:350);
+ listen(351,true);
+ assert.deepEqual(page().played,mode==="played"?[[4.375,4.625]]:[],mode);
+}
+""")

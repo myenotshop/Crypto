@@ -36,10 +36,10 @@ class Release(unittest.TestCase):
             archive = Path(temp)/"pilot.zip"
             package(archive)
             with ZipFile(archive) as z:
-                folder = "Enot-Video-0.3/"
+                folder = "Enot-Video-0.3.1/"
                 docs = [z.read(folder+name).decode("utf8") for name in ("README.md", "СТАРТ.txt")]
                 for doc in docs:
-                    self.assertIn("Видеолаборатория 0.3", doc.splitlines()[0])
+                    self.assertIn("Видеолаборатория 0.3.1", doc.splitlines()[0])
                 required = {"action.html", "action.py", "compare.html", "review.html"}
                 required.update(re.findall(r"\b[\w-]+\.(?:cmd|py|html)\b", " ".join(docs)))
                 for name in required - {"index.html", "start.html"}:
