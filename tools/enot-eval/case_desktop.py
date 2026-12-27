@@ -44,6 +44,7 @@ def _directory(path):
 
 LEGACY_GUARD = "legacy-started"
 START = "started"
+REFUSAL = "quote-refused"
 
 
 def confirmation(raw, marker):
@@ -58,6 +59,45 @@ class PlanChanged(ValueError):
 
 class IncompleteSave(ValueError):
     """Missing or unexpected stage. This does not identify the cause."""
+
+
+class QuoteMismatch(ValueError):
+    """A rejected attempt has no accepted plan and cannot be revealed."""
+
+    def __init__(self, name, differences):
+        super().__init__("Entry quote mismatch")
+        self.name = name
+        self.differences = differences
+
+
+def _quote_differences(stage):
+    """Only explain a verified discrepancy in this fixture's local ideas."""
+    journal = stage / "journal"
+    require({p.name for p in stage.iterdir()} == {"journal"} and
+            not (journal / "frozen").exists(), "Unexpected refusal stage")
+    trial = journal / "trial"
+    pin = digest((trial / "plan.json").read_bytes())
+    plan = case.trial._plan(trial, pin)
+    cards = case.trial._read(trial, pin, plan)
+    candidates = plan["input"]["candidates"]
+    require([x["symbol"] for x in candidates] == [case.A, case.B]
+            and len(cards) == 2 * len(case.ROLES), "Unexpected refusal inputs")
+    differences = []
+    for item in candidates:
+        symbol = item["symbol"]
+        local, = [card for card in cards if card["row"]["actor"] == "local"
+                  and card["row"]["symbol"] == symbol]
+        quote = item["confirmation"]
+        price = item["inputs"]["price"]["value"]
+        require(not item["gap"] and item["confirmation_state"] == "ok"
+                and quote and quote["symbol"] == symbol
+                and local["status"] == "idea" and local["row"]["confirmation"] == quote
+                and local["row"]["trigger"]["level"] == price
+                and type(price) is int and type(quote["value"]) is int
+                and min(price, quote["value"]) > 0, "Unverified quote refusal")
+        if quote["value"] != price:
+            differences.append((symbol, price, quote["value"]))
+    return differences
 
 
 class StorageProbeFailed(OSError):
@@ -327,7 +367,19 @@ class Episodes:
         folder.mkdir(parents=True)
         stage = folder / "plan"
         stage.mkdir()
-        pin = case.prepare(stage / "journal")
+        try:
+            pin = case.prepare(stage / "journal")
+        except ValueError as exc:
+            # Other admission failures and interrupted writes remain unclassified.
+            if not str(exc).startswith("Joint comparison refused: incomplete_decisions "):
+                raise
+            stamp = inventory(stage)
+            differences = _quote_differences(stage)
+            if not differences:
+                raise
+            require(inventory(stage) == stamp, "Changed refused attempt")
+            _publish_receipt(anchors / REFUSAL, as_bytes([REFUSAL, name, stamp, differences]))
+            raise QuoteMismatch(name, differences) from exc
         self._commit(stage, anchors, pin, None)
         return name
 
@@ -362,6 +414,21 @@ class Episodes:
             _directory(p)
         stages = {p.name for p in folder.iterdir()}
         receipts = {p.name for p in anchors.iterdir()}
+        if REFUSAL in receipts:
+            stage, record = folder / "plan", anchors / REFUSAL
+            require(stages == {"plan"} and receipts == {REFUSAL}
+                    and self._claim(name) is None and record.is_file() and not record.is_symlink(),
+                    "Conflicting refusal")
+            _directory(stage)
+            stamp = inventory(stage)
+            raw = record.read_bytes()
+            fields = json.loads(raw)
+            require(type(fields) is list and fields[:3] == [REFUSAL, name, stamp],
+                    "Wrong refusal receipt")
+            differences = _quote_differences(stage)
+            require(differences and raw == as_bytes([REFUSAL, name, stamp, differences])
+                    and inventory(stage) == stamp, "Changed refusal")
+            raise QuoteMismatch(name, differences)
         markers = receipts & {LEGACY_GUARD, START}
         require(len(markers) <= 1, "Conflicting disclosure receipts")
         marker = next(iter(markers), None)
@@ -965,6 +1032,16 @@ class Window:
             self.label(self.body, message, 15, "#a63521", True).pack(pady=24)
             self.label(self.body, "Не удалось проверить запись. Проверьте длину пути "
                        "и доступ к папке Enot-M1-v01.").pack()
+        except QuoteMismatch as exc:
+            self.clear()
+            self.picker.set(exc.name)
+            if action == "new" and not self.refresh():
+                return
+            self.label(self.body, "Котировка не совпала с планом. Списания нет.",
+                       14, "#a63521", True).pack(pady=20)
+            for symbol, price, quote in exc.differences:
+                self.label(self.body, f"{symbol} · план {price}, котировка {quote}").pack()
+            self.label(self.body, "Попытка отклонена. Выберите другой пример или создайте новый.").pack()
         except IncompleteSave:
             self.clear()
             self.label(self.body,"Неполная запись. Результат скрыт.",15,"#a63521",True).pack(pady=24)
