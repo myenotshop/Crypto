@@ -1,0 +1,51 @@
+<!doctype html><html lang=ru><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Енот · После свипа</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5ef;color:#153631;font-family:system-ui,sans-serif;font-size:16px}main,header>div{max-width:1080px;margin:auto;padding:20px}header{background:#103d35;color:white}small,.cap{font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-size:12px}header small{color:#9ee4ba}h1{margin:6px 0;font-size:clamp(24px,4vw,38px);letter-spacing:-1px}h2{font-size:20px;margin:0}p{margin:8px 0;line-height:1.48}header p{color:#d0e5dd}button,select{cursor:pointer;border:1px solid #cdd9d3;color:#124d43;padding:10px 13px;background:#fff;border-radius:9px;font:600 15px system-ui}button:hover{background:#e9f2e9}.primary{background:#126453;color:white}.primary:hover{background:#154a42}nav,.head,.cells{display:flex;flex-wrap:wrap;gap:9px;align-items:center}.head{justify-content:space-between}article,details{margin:16px 0;border:1px solid #dce2db;border-radius:16px;background:white;padding:18px}.muted{color:#52675f;font-size:14px}#count{margin-left:auto}.cells>div{flex:1;min-width:145px;padding:12px;background:#f0f5f0;border-radius:10px}.cells b{display:block;font-size:21px}.cap{color:#586e64}#message{padding:10px 0}svg{width:100%;height:auto;display:block;min-width:540px}.plot{overflow:auto}summary{cursor:pointer;font-weight:700}#finish{background:#e9f4ec;border-radius:10px;padding:13px;margin-top:10px}#after[hidden],#finish[hidden]{display:none}a{color:#126453}button:focus-visible,select:focus-visible{outline:3px solid #dd9b2b}#clock{font-size:14px}footer{font-size:13px;color:#52675f}
+</style>
+<header><div><small>Енот &nbsp; / &nbsp; Открытое исследование &nbsp; · &nbsp; 27.12.2026</small><h1>Что произошло после свипа?</h1><p>669 исторических возвратов за уровень · Binance USD-M · июнь — ноябрь 2025</p></div></header>
+<main><nav><select aria-label="Группа потока" id="filter"><option value="decide">Две группы · 126</option><option value="steady">Сохранился · 32</option><option value="weak">Слабый · 94</option><option value="skip">Прочие · 543</option><option value="all">Все · 669</option></select><select aria-label="Направление" id="side"><option value="0">Обе стороны</option><option value="1">Прокол вверх</option><option value="-1">Прокол вниз</option></select><span id="count"></span><button id="prev" aria-label="Предыдущий пример">←</button><button id="next">Дальше →</button></nav>
+<article><div class="head"><h2 id="name"></h2><span id="clock"></span></div><p class="muted" id="hint"></p><div id="before" class="plot"></div>
+<div class="cells"><div><span class="cap">1-я и 2-я минуты</span><b id="early"></b></div><div><span class="cap">4-я и 5-я минуты</span><b id="late"></b></div><div><span class="cap">Поток по проколу</span><b id="state"></b></div></div>
+<p id="message"></p><div class="head"><button id="open" class="primary">Показать следующие 6 часов</button><span class=muted>Стрелки ← → для смены примера</span></div>
+<div id="finish" hidden aria-live="polite"></div><div id="after" class="plot" hidden></div></article>
+<details open><summary>Как читать график</summary>
+<p>На верхнем графике 25 минут до прокола и первые 5 минут с ним. Пунктир отмечает максимум или минимум предыдущих 23 часов без последнего часа. В течение последнего часа этот уровень не нарушался. К концу пятой минуты цена вернулась внутрь.</p>
+<p>Для прокола вверх считаем рыночные покупки, для прокола вниз — продажи. Каждый показатель равен сумме оборота за две минуты в долях обычного общего оборота за одну минуту. Обычный оборот — медиана предыдущих 1 440 минут. Если обе суммы не ниже 1 и вторая составляет от 80 до 125% первой, давление сохранилось. Если вторая ниже 1, поток слабый. Остальные случаи остаются без прогноза. Границы применены до округления.</p>
+<p>После открытия продолжения видны пятиминутные свечи. От открытия шестой минуты отложены две равные дистанции — по одному среднему часовому размаху за предыдущие сутки. Первое касание определяется по минутам. Через шесть часов наблюдение заканчивается. Если обе границы задеты в одну минуту, порядок неизвестен.</p></details>
+<details><summary>Что показала проверка</summary><p>Сохранившийся поток дал 20 продолжений, 8 движений внутрь и 4 без касания. При слабом потоке — 31, 49 и 14 соответственно. Группы выделены после просмотра первых результатов. В остальных 543 случаях 278 продолжений, 237 движений внутрь, 27 без касания и один с неизвестным порядком.</p><p>Условный выбор продолжения при сохранившемся потоке и движения внутрь при слабом дал в среднем +0,115% за 126 попыток с расходами 0,12% и оценкой фондирования. Интервал от −0,060% до +0,307% захватывает ноль. Участок известен, на нём выбиралась гипотеза. Это учебные примеры, без торгового допуска.</p></details>
+<footer>Источник — <a href="https://github.com/binance/binance-public-data">открытые архивы Binance</a>. Время UTC. Восемь возвратов из 677 исключены из-за минут с нулём сделок в окне данных. Продолжение спрятано только на экране, данные уже внутри файла. Это не закрытый экзамен. Графики прокручиваются на узких экранах.</footer></main>
+<script type="application/json" id="source">DATA</script>
+<script>
+const data=JSON.parse(document.getElementById('source').textContent),el=id=>document.getElementById(id);
+let rows=[],idx=0,opened=false;
+const format=x=>x.toLocaleString('ru-RU',{maximumFractionDigits:7}), vol=x=>x.toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})+' ×';
+function plot(bars,levels,marks,shade){
+const high=Math.max(...bars.map(x=>x[1]),...levels.map(x=>x[0])),low=Math.min(...bars.map(x=>x[2]),...levels.map(x=>x[0])),Y=p=>20+218*(high-p)/(high-low||1),w=780/bars.length,X=i=>14+(i+.5)*w;
+let s='<svg viewBox="0 0 928 280" role="img" aria-label="Свечной график"><rect x="14" y="8" width="780" height="246" rx="5" fill="#f7f9f6"/>';
+if(shade)s+='<rect x="'+(14+25*w)+'" width="'+5*w+'" y="8" height="246" fill="#f9e6b8" opacity=".65"/>';
+function line(a,b,c,d,color,extra=''){s+='<line x1="'+a+'" y1="'+b+'" x2="'+c+'" y2="'+d+'" stroke="'+color+'" '+extra+'/>'}
+function label(x,y,t,c='#405b55',anchor='start'){s+='<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" font-size="15" fill="'+c+'">'+t+'</text>'}
+for(let j=0;j<=4;j++){const v=low+j*(high-low)/4;line(14,Y(v),794,Y(v),'#dce7e1');if(levels.every(f=>Math.abs(Y(v)-Y(f[0]))>17))label(804,Y(v)+5,format(v))}
+bars.forEach(([o,h,l,c],i)=>{let color=c>=o?'#0c826b':'#cb5541';line(X(i),Y(h),X(i),Y(l),color,'stroke-width="1.6"');s+='<rect x="'+(X(i)-w*.32)+'" y="'+Math.min(Y(o),Y(c))+'" width="'+w*.64+'" height="'+Math.max(1.3,Math.abs(Y(o)-Y(c)))+'" fill="'+color+'"/>'});
+levels.forEach(([p,name,color],i)=>{line(14,Y(p),794,Y(p),color,'stroke-width="1.8" stroke-dasharray="6 4"');label(804,Y(p)+5,format(p),color)});
+marks.forEach(([i,t])=>label(X(i),273,t,'#526b60','middle'));
+return s+'</svg>'}
+function refresh(){
+const r=rows[idx];opened=false;el('after').hidden=el('finish').hidden=true;el('after').innerHTML=el('finish').textContent='';el('open').textContent='Показать следующие 6 часов';
+el('count').textContent=(idx+1)+' из '+rows.length;
+el('name').textContent=r.s+'USDT · '+(r.p===1?'прокол вверх':'прокол вниз');
+el('clock').textContent=new Date(r.t).toISOString().slice(0,16).replace('T',' ')+' UTC · начало прокола';
+el('hint').textContent='1 минута на свечу. Уровень '+format(r.l)+'. Жёлтым выделены пять минут наблюдения.';
+el('before').innerHTML=plot(r.before,[[r.l,'уровень','#9b650a']],[[1,'−24 мин'],[10,'−15'],[20,'−5'],[25,'прокол'],[29,'+4']],true);
+el('early').textContent=vol(r.a);el('late').textContent=vol(r.b);
+el('state').textContent=({steady:'Сохранился',weak:'Слабый',skip:'Нет вывода'})[r.g];
+el('message').textContent=(r.p===1?'Агрессивные покупки':'Агрессивные продажи')+' по минутам · '+r.flow.map(vol).join('  /  ');}
+function toggle(){if(opened){refresh();return}opened=true;const r=rows[idx],p=r.after[0][0],dist=r.span;
+el('finish').hidden=el('after').hidden=false;el('open').textContent='Скрыть продолжение';
+el('finish').textContent=({follow:'Первой достигнута цель по направлению прокола',fade:'Первой достигнута цель внутрь диапазона',neither:'За шесть часов ни одна цель не достигнута',both:'Две цели в одной минуте, порядок неизвестен'})[r.y]+(r.y==='neither'?'':', минута '+r.k+' после решения')+'. Свечи по 5 минут. Синий пунктир по направлению прокола, фиолетовый — внутрь.';
+el('after').innerHTML=plot(r.after,[[p+r.p*dist,'наружу','#2167a3'],[p-r.p*dist,'внутрь','#913b9d']],[[2,'решение'],[12,'1 ч'],[24,'2 ч'],[36,'3 ч'],[48,'4 ч'],[60,'5 ч'],[70,'6 ч']],false)}
+function filter(){const f=el('filter').value,p=Number(el('side').value);rows=data.filter(r=>(!p||r.p===p)&&(f==='all'||(f==='decide'?r.g!=='skip':r.g===f)));idx=0;refresh()}
+function go(d){idx=(idx+rows.length+d)%rows.length;refresh()}
+el('prev').onclick=()=>go(-1);el('next').onclick=()=>go(1);el('open').onclick=toggle;el('side').onchange=el('filter').onchange=filter;
+document.addEventListener('keydown',e=>{if(e.target.tagName!=='SELECT'&&['ArrowRight','ArrowLeft'].includes(e.key))go(e.key==='ArrowRight'?1:-1)});filter()
+</script></html>
