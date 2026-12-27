@@ -12,7 +12,7 @@ import sys
 
 LIMITS = ["-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm"]
 META = ("stream=index,codec_type,codec_name,time_base,sample_rate,channels,start_time,duration,nb_frames"
-        ":stream_side_data=rotation:stream_disposition=attached_pic,default:stream_tags=title,language,handler_name:format=format_name,start_time,duration")
+        ":stream_side_data=rotation,displaymatrix,side_data_type:stream_disposition=attached_pic,default:stream_tags=title,language,handler_name:format=format_name,start_time,duration")
 
 
 class IntakeError(ValueError):
@@ -80,6 +80,31 @@ def num(value):
 
 def sec(value):
     return None if value is None else float(value)
+
+
+def display_transform(stream):
+    """Use fixed-point matrix entries, since angle alone loses reflections."""
+    for item in stream.get("side_data_list", []):
+        if "displaymatrix" not in item and item.get("side_data_type") != "Display Matrix":
+            continue
+        try:
+            rows = [line.split(":", 1)[1].split()
+                    for line in item.get("displaymatrix", "").splitlines() if line.strip()]
+            if len(rows) != 3 or any(len(row) != 3 for row in rows):
+                return "unknown"
+            a, b, u, c, d, v, _, _, w = (int(x) for row in rows for x in row)
+        except (ValueError, IndexError, AttributeError):
+            return "unknown"
+        if u or v or w != 1 << 30 or a*d == b*c:
+            return "unknown"
+        if a*d < b*c:
+            return "mirror"
+        if (a, b, c, d) == (65536, 0, 0, 65536):
+            return "identity"
+        if a == d and b == -c and item.get("rotation"):
+            return "rotation"
+        return "other"
+    return None
 
 
 class Track:
@@ -171,7 +196,7 @@ class Track:
         tags = i.get("tags", {})
         return dict(title=tags.get("title") or tags.get("handler_name"),
                     language=tags.get("language"), default=bool(i.get("disposition", {}).get("default")),
-                    stretch_threshold_s=sec(advisory),
+                    stretch_threshold_s=sec(advisory), display_transform=display_transform(i),
                     channels=i.get('channels'), hold_threshold_s=sec(threshold), index=i["index"], rotation=rotation, max_sample_skew_s=sec(self.max_skew), kind=i["codec_type"], codec=i.get("codec_name"),
                     time_base=i["time_base"], declared_start_s=sec(start),
                     declared_duration_s=sec(duration), frames=self.count,

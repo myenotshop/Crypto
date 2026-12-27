@@ -67,7 +67,7 @@ def page(folder, speech, screen):
     mark_stretches(frames, speech)
     data = dict(reviewId=uuid.uuid4().hex, frames=frames, speech=speech, base=screen["time_base"],
                 missing=screen["incomplete_pairs"], counts=screen["cell_candidates"],
-                threshold=screen["threshold"])
+                grid=screen.get("grid"), threshold=screen["threshold"])
     # Data is not executable. Never splice unescaped captions into markup.
     payload = json.dumps(data, ensure_ascii=True, allow_nan=False,
                          separators=(",", ":")).replace("<", r"\u003c")

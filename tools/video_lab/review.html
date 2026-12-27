@@ -46,7 +46,7 @@ a{color:#95e4d8}figure{margin:0}img{display:block}figcaption{color:#b5cbdc}[hidd
 <p><button id="prev">← Кадр</button> <button id="next">Кадр →</button>
 <button id="change">Следующее изменение по порогу</button>
 <button id="peak">Пик до следующей реплики</button></p>
-<p id="note"></p>
+<small id="gridHint"></small><p id="note"></p>
 <fieldset><legend>Вся запись · без порога</legend>
 <p id="rgbCount"></p>
 <button id="rgbBack">← Предыдущее отличие</button>
@@ -305,9 +305,19 @@ function playerOrigin(){
  if(!v.readyState||!v.videoWidth||!Number.isFinite(v.duration))return null;
  return observed;
 }
-const rotation=m.streams?.find(r=>r.kind==="video")?.rotation;
-const cellOrientation=rotation?" (номера до поворота на "+rotation+"°, в плеере расположение может отличаться)":"";
-if(rotation)put("orientation","Поворот в файле "+rotation+"°. PNG сохранены без поворота, плеер может их развернуть.");
+const displayStream=m.streams?.find(r=>r.kind==="video");
+const rotation=displayStream?.rotation, transform=displayStream?.display_transform;
+const displayWarning=transform==="mirror"?"Зеркальное отражение в файле, возможен также поворот":
+ ["unknown","other"].includes(transform)?"Преобразование изображения в файле, ориентация не подтверждена":
+ rotation?"Поворот в файле "+rotation+"°":"";
+const cellOrientation=displayWarning?" (номера до поворота и отражения, плеер может показывать иначе)":"";
+if(displayWarning)put("orientation",displayWarning+". Номера относятся к исходной сетке PNG. Сверьте снимки, если они есть.");
+if(d.grid){
+ const [cols,rows]=d.grid;
+ put("gridHint","Сетка "+cols+"×"+rows+" слева направо, сверху вниз по исходному кадру. Ряды "+
+  Array.from({length:rows},(_,y)=>y*cols+"–"+((y+1)*cols-1)).join(" / ")+
+  ". Число после стрелки — наибольшая разница RGB с предыдущим кадром в этой ячейке. Слабое изменение тоже может быть важным.");
+}
 if(s.sound?.timing_jitter)el("sound").textContent+=" Метки AAC колеблются в пределах 1 мс. Проверьте WAV.";
 v.onseeking=()=>{if(observed===null)disturbed=true};
 v.requestVideoFrameCallback?.((_,info)=>{
@@ -363,10 +373,23 @@ v.onended=()=>{stop=null};
 let chosenCue=null, hintNear=()=>{};
 function weakCells(row){
  const mask=row[10];
- if(!Number.isInteger(mask)||mask<1||mask>65535)return "";
+ if(!Number.isInteger(mask)||mask<1||mask>65535)return row[6]>0?" · отличие есть, место неизвестно":"";
  const ids=[];
  for(let k=0;k<16;k++)if(mask&(1<<k))ids.push(k);
  return " · относительно предыдущего кадра изменились ячейки "+ids.join(", ")+cellOrientation;
+}
+function tileSteps(row){
+ // Only the first byte of each hit refers to the previous frame, not the anchor.
+ const mask=row[10], hex=row[7], hits=row[3];
+ if(!Number.isInteger(mask)||mask<1||mask>65535||typeof hex!=="string"||
+    hex.length!==4*hits.length||!/^[0-9a-f]*$/i.test(hex))return "";
+ const values=[];
+ for(let k=0;k<16;k++)if(mask&(1<<k)){
+  const i=hits.indexOf(k);
+  const peak=i<0?(d.threshold>1?"<"+d.threshold:"?"):parseInt(hex.slice(4*i,4*i+2),16);
+  values.push(k+" → "+peak);
+ }
+ return " · шаг RGB по ячейкам "+values.join(", ");
 }
 function show(t,chosen=null){
  if(!Number.isFinite(t))return;
@@ -393,14 +416,17 @@ function show(t,chosen=null){
  put("range",same.some(r=>r.end_pts_s===null)?"Конец неизвестен. Только окрестность метки.":
   clipEnd>t?"До конца реплики "+clipEnd+" с с запасом в пределах файла.":"Окрестность метки ±2 с.");
  put("position","Выбрано PTS "+t+" с · "+(visible?"кадр №"+current+" от "+row[0]+" с ("+row[1]+" × "+d.base+")":"кадр не подтверждён"));
- const pair=visible&&row[2]==="candidate";
+ // Evidence at the start of a hold does not certify its duration.
+ const onHold=held.has(row)&&t<row[5];
+ const evidence=visible||onHold;
+ const pair=evidence&&row[2]==="candidate";
  const status={first:"Первый кадр",identical:"Без отличий",below_threshold:"Ниже порога",incomplete_pair:"Пара не сохранена",candidate:"Изменение"};
- put("note",!visible?"Покрытие в этот момент не подтверждено":status[row[2]]+" · ячейки по порогу "+(row[3].join(", ")||"—")+(row[3].length?cellOrientation:"")+weakCells(row)+" · граница "+(words[row[4]]||"—"));
+ put("note",!evidence?"Покрытие в этот момент не подтверждено":status[row[2]]+" · ячейки по порогу "+(row[3].join(", ")||"—")+(row[3].length?cellOrientation:"")+weakCells(row)+tileSteps(row)+" · граница "+(words[row[4]]||"—"));
  ["before","after"].forEach((id,j)=>{
   const img=el(id),link=el("link"+(j+1)),n=current-1+j;
   img.hidden=!pair;link.removeAttribute("href");img.removeAttribute("src");
   put(j?"right":"left",pair?(j?"После":"До")+" · №"+n+" · "+f[n][0]+" с":"");
-  if(pair){img.onerror=()=>put("note","Ошибка открытия PNG");img.src=link.href="screen/frame-"+String(n).padStart(9,"0")+".png"}
+  if(pair){img.onerror=()=>{if(f[current]===row)el("note").textContent+=" Ошибка открытия PNG."};img.src=link.href="screen/frame-"+String(n).padStart(9,"0")+".png"}
  });
  let active=[];
  for(const b of el("cues").children){
@@ -410,10 +436,10 @@ function show(t,chosen=null){
  put("quote",chosen?"Выбрано №"+chosen.number+" · "+chosen.text:"");
  if(row&&!visible&&row[5]===null&&f[current+1])
   el("note").textContent+=" · Конец кадра неизвестен между PTS "+row[0]+" и "+f[current+1][0]+" с.";
- if(visible&&["gap","overlap","unknown"].includes(row[4]))
+ if(evidence&&["gap","overlap","unknown"].includes(row[4]))
   el("note").textContent+=" · Соседство кадров не подтверждено.";
- if(held.has(row)&&t<row[5])
-  put("note","Долгий кадр "+row[0]+"–"+row[5]+" с. Статика или потеря изображения. Покрытие не подтверждено.");
+ if(onHold)
+  put("note","Долгий кадр "+row[0]+"–"+row[5]+" с. Статика или потеря изображения. Покрытие не подтверждено. На начало кадра №"+current+" · "+el("note").textContent);
  if(stretched.has(row)||stretched.has(f[current-1]))
   el("note").textContent+=" Растянутый кадр рядом. Возможна короткая потеря изображения.";
  if(row&&!held.has(row)&&!stretched.has(row)){
