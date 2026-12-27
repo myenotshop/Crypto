@@ -240,7 +240,7 @@ class Desktop(TestCase):
             self.assertIn(f"Свободно {certain} · комиссии 1", lines)
             folder = self.store.paths(name)[0]
             screen = folder / "outcome" / "screen"
-            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 27)
+            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 28)
             for ext in ("html", "svg"):
                 raw = (screen / ("after." + ext)).read_text(encoding="utf-8")
                 self.assertEqual(raw.count("Комиссия за вход 1, за выход — ?"), 1)
@@ -426,7 +426,7 @@ class Desktop(TestCase):
                 ("normal", "demo", "Позиция закрыта", c.A),
                 ("held", "demo", "Позиция открыта, выход запрещён", c.A),
                 ("normal", "gap", "Состояние позиции неизвестно", c.A),
-                ("unconfirmed", "demo", "Исход зависит от допуска и цены", c.A),
+                ("unconfirmed", "demo", "Исход зависит от допуска выхода", c.A),
                 ("late-entry", "demo", "Позиция закрыта", c.B)):
             with patch.object(c, "prepare", lambda path: prepare(path, mode)):
                 name = self.store.new()
@@ -1327,6 +1327,67 @@ class Desktop(TestCase):
         with self.assertRaises(ValueError):
             fresh.reveal(self.name)
         self.assertEqual(fresh.read(self.name)[1], result)
+
+    def test_conditional_zero_credit_has_exact_cash_without_asserting_a_sale(self):
+        c = desktop.case
+        prepare = c.prepare
+        for price, receipt in ((1, 60500), (2, 60500), (1, 65000), (1, 65001)):
+            with patch.object(c, "prepare", lambda root: prepare(root, "unconfirmed")):
+                name = self.store.new()
+            world = c._world("demo")
+            rows = world["messages"][c.B]
+            rows[-2]["price"] = price
+            rows[-1]["received_ms"] = c.D+receipt
+            with patch.object(c, "_world", return_value=world):
+                self.store.reveal(name)
+            stamp = desktop.inventory(self.home)
+            labels = self.rendered(name)
+            _, result, _, report = desktop.Episodes(self.home).read(name)
+            stage = self.store.paths(name)[0]/"outcome"
+            screen = stage/"screen"
+            visible = receipt <= 65000
+            exact = visible and price == 1
+            self.assertIsNone(report["single_case"])
+            self.assertEqual("A" in report["conditional_prices"], visible)
+            views = ["\n".join(labels)]
+            for ext in ("html", "svg"):
+                blind = (screen/("before."+ext)).read_text("utf8")
+                self.assertNotIn("Остаток точно", blind)
+                self.assertNotIn("цена 1 подтверждена", blind)
+                views.append((screen/("after."+ext)).read_text("utf8"))
+            for view in views:
+                self.assertIn("TEST-A#1 · цена 68 подтверждена +60500 мс", view)
+                self.assertEqual(f"Лидер оборота · TEST-B#1 · цена {price} подтверждена +{receipt} мс" in view, visible)
+                self.assertEqual("TEST-B#1 · Исход зависит от допуска и цены" in view, not visible)
+                self.assertEqual("Лидер оборота · Остаток точно 30" in view, exact)
+                self.assertEqual("Разница с полным отказом по свободным средствам −71" in view, exact)
+                self.assertEqual("Цена равна комиссии за выход" in view, exact)
+                self.assertNotIn("Позиция закрыта", view)
+                self.assertNotIn("Зачислено +", view)
+                if visible:
+                    self.assertIn(f"или закрыта, свободно {29+price}, комиссии 2", view)
+            self.assertEqual(stamp, desktop.inventory(self.home))
+            if exact:
+                report["snapshot_exit_evidence"]["roles"]["A"]["cash"] = None
+                with self.assertRaisesRegex(ValueError, "Disputed zero-credit"):
+                    desktop._conditional_prices(stage/"journal", result, report)
+
+    def test_two_conditional_quotes_at_fee_are_attributed_to_separate_roles(self):
+        c = desktop.case
+        prepare = c.prepare
+        with patch.object(c, "prepare", lambda root: prepare(root, "unconfirmed")):
+            name = self.store.new()
+        world = c._world("demo")
+        for symbol in (c.A, c.B):
+            world["messages"][symbol][-2]["price"] = 1
+        with patch.object(c, "_world", return_value=world):
+            self.store.reveal(name)
+        labels = self.rendered(name)
+        for role, cash, debit in (("Енот · выше OI", 40, 61), ("Лидер оборота", 30, 71)):
+            self.assertIn(f"{role} · Остаток точно {cash} в обоих случаях. Была ли продажа, неизвестно.", labels)
+            self.assertIn(f"{role} · Разница с полным отказом по свободным средствам −{debit}. "
+                          "Чистый итог неизвестен.", labels)
+        self.assertNotIn("Полный отказ · Остаток точно", str(labels))
 
     def test_shared_exit_distinguishes_permission_price_and_pair_after_restart(self):
         c = desktop.case
@@ -2371,7 +2432,7 @@ class Desktop(TestCase):
         for step in ("plan", "outcome"):
             screen = self.folder / step / "screen"
             receipt = json.loads((screen / "receipts.json").read_bytes())
-            self.assertEqual(receipt["version"], 27)
+            self.assertEqual(receipt["version"], 28)
             self.assertEqual(receipt["decision"], pin)
             self.assertEqual(receipt["outcome"], result if step == "outcome" else None)
             for ext in ("html", "svg"):
@@ -2411,7 +2472,7 @@ class Desktop(TestCase):
         pin = self.store.read(self.name)[0]
         manifest = screen / "receipts.json"
         raw = manifest.read_bytes()
-        for version in (*range(1, 27), 28):
+        for version in (*range(1, 28), 29):
             manifest.write_text(json.dumps(dict(json.loads(raw), version=version)), encoding="utf-8")
             with self.assertRaises(ValueError):
                 desktop._desktop_export(journal, pin, None, check=screen)
