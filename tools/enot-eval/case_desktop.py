@@ -676,7 +676,8 @@ def _opening_gap(account):
 
 
 def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=None, priority=False,
-                      budget=False, evidence=False, exit_age=False, observations=False):
+                      budget=False, evidence=False, exit_age=False, observations=False,
+                      intrastep=False):
     lines = [_PROTECTION_NOTE]
     lines.extend(f"{case.NAMES[role]} · {value}" for role, value in _protection(report).items())
     if followup:
@@ -700,11 +701,15 @@ def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=No
             lines.append(_EXIT_AGE)
         if observations:
             lines.append(_OBSERVATION_RULE)
+        if intrastep:
+            lines.append(_INSIDE_RULE)
     if budget and report and report["single_case"]:
         for role, account in report["single_case"]["values"].items():
             lines.extend(f"{case.NAMES[role]} · {line}" for line in _opening_gap(account))
             if evidence:
                 notes = _missing_lines(account["valuation"]) + report["mark_notes"][role]
+                if intrastep:
+                    notes.extend(_between_steps(account["valuation"]))
                 if exit_age:
                     notes.extend(report["exit_notes"][role])
                 if observations:
@@ -759,20 +764,20 @@ def _desktop_export(journal, pin, result, *, check=None):
         if metadata.get("version") == 1:
             return case.export(journal, pin, result, check=check)
         version = metadata.get("version")
-        require(version in range(2, 17), "Unknown desktop screen")
+        require(version in range(2, 18), "Unknown desktop screen")
 
     before, report = case.view(journal, pin, result)
     summary = report and report["single_case"]
     missing = [account for account in summary["values"].values()
                if account["state"] == "missing_exit"] if summary else []
     if version is None:
-        version = 16
+        version = 17
     if version >= 14 and result is not None and summary:
         report["mark_notes"], report["exit_notes"] = _tape_notes(journal, result, summary,
                                                                  exit_age=version >= 15)
         if version >= 16:
             report["observation_notes"] = _position_notes(journal, result, before, report,
-                                                           observations_only=True)
+                                                           observations_only=True, successor=version >= 17)
     deadlines = _idea_deadlines(journal, before) if version >= 7 else None
     require(version != 3 or bool(missing), "Unexpected missing-price screen")
 
@@ -795,7 +800,7 @@ def _desktop_export(journal, pin, result, *, check=None):
                                          plan=before if version >= 11 and not outcome else None,
                                          priority=version >= 12, budget=version >= 13,
                                          evidence=version >= 14, exit_age=version >= 15,
-                                         observations=version >= 16)
+                                         observations=version >= 16, intrastep=version >= 17)
             return text.replace("Сверьте квитанции через read --check.",
                                 "Для проверки нажмите «Открыть прежний».")
         return text.replace("Сверьте квитанции через read --check.",
@@ -1115,7 +1120,7 @@ def _unique_trades(symbol, rows):
     return [first[n] for n in sorted(first)], repeats
 
 
-def _observed_prices(symbol, rows, entry_ms, level, target=None):
+def _observed_prices(symbol, rows, entry_ms, level, target=None, *, successor=True):
     """Only the synthetic minute with all scheduled samples and confirmed extra trades."""
     prefix = f"{symbol} · уровень отмены {level}"
     unique = _unique_trades(symbol, rows)
@@ -1128,11 +1133,19 @@ def _observed_prices(symbol, rows, entry_ms, level, target=None):
     scheduled = set(range(case.D, case.Q + 1, 10000))
     received = [t["received_ms"] for t in trades]
     marks = {(r["last_seq"], r["through_ms"]) for r in rows if r["kind"] == "mark"}
+    def confirmed(i):
+        if (i, received[i]) in marks:
+            return True
+        # In a validated consecutive stream, the very next number can bound
+        # an extra trade retrospectively. It cannot backdate a grid mark.
+        return (successor and received[i] not in scheduled and i+1 < len(trades)
+                and trades[i+1]["seq"] == i+1 and trades[i+1]["event_ms"] >= received[i])
+
     if (entry_ms != case.D or not scheduled.issubset(received)
             or received != sorted(set(received)) or received[0] != case.D or received[-1] != case.Q
             or any(t["seq"] != i or t["event_ms"] >= received[i]
                    or (i and (t["event_ms"] < received[i-1] or t["event_ms"] <= entry_ms))
-                   or (i, received[i]) not in marks for i, t in enumerate(trades))):
+                   or not confirmed(i) for i, t in enumerate(trades))):
         return [prefix, "Данных недостаточно для проверки всей минуты."]
     # Trade 0 occurred before the decision, although received exactly at D.
     samples = trades[1:]
@@ -1354,7 +1367,7 @@ def _tape_notes(journal, result, summary, *, exit_age=True):
     return notes, exits
 
 
-def _position_notes(journal, result, before, report, *, observations_only=False):
+def _position_notes(journal, result, before, report, *, observations_only=False, successor=True):
     registration, contract, tape = _released_tape(journal, result)
     notes = {}
     for role, account in report["single_case"]["values"].items():
@@ -1373,8 +1386,31 @@ def _position_notes(journal, result, before, report, *, observations_only=False)
                                                role, entry))
         observed = [r for r in rows if r["received_ms"] <= contract["cut_ms"]]
         notes[role].extend(_observed_prices(symbol, observed, entry["at_ms"],
-                                            idea["cancel"]["level"], idea["target"]["level"]))
+                                            idea["cancel"]["level"], idea["target"]["level"],
+                                            successor=successor))
     return notes
+
+
+_INSIDE_RULE = "Между шагами видна только доказанная часть просадки. Оценка счёта не означает выход."
+
+
+def _between_steps(valuation):
+    """Show the stronger retrospective lower bound beside the original grid."""
+    grid, inside = valuation["drawdown"], valuation.get("intrastep")
+    if not grid or not inside or inside["lower"] <= grid["lower"]:
+        return []
+    lines = [f"Просадка с учётом движения между шагами ≥ {inside['lower']}"]
+    witness = inside.get("witness")
+    if witness:
+        trough = witness["trough"]
+        if trough["kind"] == "inside" and trough["equity"] is not None:
+            lines.append(f"Счёт {trough['equity']} на +{trough['at_ms']-case.D} мс · оценка задним числом")
+            for mark in trough["marks"]:
+                if "price" in mark:
+                    lines.append(f"{mark['key'][1]} · цена {mark['price']} · "
+                                 f"доказано +{mark['proof_ms']-case.D} мс")
+    lines.append(f"{case._drawdown(grid)} · шаг {case.PLAN.grid.step_ms/1000:g} с")
+    return lines
 
 
 def _drawdown_lines(valuation):
@@ -1383,11 +1419,7 @@ def _drawdown_lines(valuation):
     if not grid:
         return ["Просадка неизвестна"]
     step = case.PLAN.grid.step_ms / 1000
-    lines = []
-    inside = valuation.get("intrastep")
-    if inside and inside["lower"] > grid["lower"]:
-        lines.append(f"Просадка с учётом движения между шагами ≥ {inside['lower']}")
-    lines.append(f"{case._drawdown(grid)} · шаг {step:g} с")
+    lines = _between_steps(valuation) or [f"{case._drawdown(grid)} · шаг {step:g} с"]
     return lines + _missing_lines(valuation)
 
 
@@ -1525,6 +1557,7 @@ def content(before, report):
         _GRID_WAIT,
         _EXIT_AGE,
         _OBSERVATION_RULE,
+        _INSIDE_RULE,
         f"Причины в кавычках записаны до движения. Фактические входы и пропуски видны после раскрытия. Комиссия за сторону {fee}.",
         "Плановый выход через 60 секунд. Зачисление требует подтверждения цены и допуска. Исполнение по уровням отмены и цели не моделируется. Нет данных о стакане и проскальзывании.",
         case._timing(before),
