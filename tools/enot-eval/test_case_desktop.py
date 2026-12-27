@@ -381,6 +381,105 @@ class Desktop(TestCase):
         with self.assertRaises(ValueError):
             self.store.reveal(name)
 
+    def _late_leader(self):
+        c = desktop.case
+        prepare = c.prepare
+        with self.minute_total(c.A, 288, 230), patch.object(c, "_world", side_effect=AssertionError), \
+                patch.object(c, "prepare", lambda root: prepare(root, "late-entry")):
+            return self.store.new()
+
+    def test_late_leader_denial_is_neither_a_pass_nor_a_flat_trade(self):
+        c = desktop.case
+        for mode, net in (("demo", -7), ("even", 0), ("reverse", 10), ("gap-b", None)):
+            with self.subTest(mode=mode):
+                name = self._late_leader()
+                folder, anchors = self.store.paths(name)
+                plan = desktop.inventory(folder / "plan")
+                with patch.object(c, "_world", return_value=c._world(mode)):
+                    result = self.store.reveal(name)
+                self.assertEqual(desktop.inventory(folder / "plan"), plan)
+                self.assertTrue((anchors / "outcome").is_file())
+                stamp = desktop.inventory(self.home)
+                with patch.object(c, "_world", side_effect=AssertionError):
+                    fresh = desktop.Episodes(self.home)
+                    _, code, _, report = fresh.read(name)
+                    status, message = desktop._episode_status(fresh, name)
+                    with self.assertRaises(ValueError):
+                        fresh.reveal(name)
+                self.assertEqual(code, result)
+                self.assertEqual(status, "closed" if net is not None else "unknown")
+                self.assertIn("Лидер оборота · вход запрещён", message)
+                self.assertIn("Енот с резервом без покупки", message)
+                if net is None:
+                    self.assertIn("Енот задним числом / " + c.B, message)
+                values = report["single_case"]["values"]
+                self.assertEqual(values["local"]["net"], net)
+                self.assertEqual(values["A"]["denied"], [(c.SID, c.A)])
+                self.assertEqual(values["B"]["state"], "pass")
+                self.assertIn("вход запрещён", desktop._copy_value(values["A"]))
+                for role in ("A", "B"):
+                    self.assertEqual((values[role]["net"], values[role]["fees"]), (0, 0))
+                reserve = report["entry_round"]["variants"][0]["accounts"]
+                for role in ("local", "A"):
+                    self.assertEqual(reserve[role]["settled"]["ledger"], [])
+                    self.assertEqual(reserve[role]["settled"]["cash"], 101)
+                self.assertEqual([r["action"] for r in reserve["local"]["decisions"]],
+                                 ["reserve", "skip"])
+                pages = ["\n".join(self.rendered(name))]
+                screen = folder / "outcome" / "screen"
+                for ext in ("html", "svg"):
+                    pages.append((screen / ("after."+ext)).read_text("utf8"))
+                    blind = (screen / ("before."+ext)).read_text("utf8")
+                    self.assertNotIn("0 · вход запрещён", blind)
+                    self.assertNotIn("резерв снят", blind)
+                for page in pages:
+                    for line in ("0 · вход запрещён", "0 · без входа", "Енот задним числом",
+                                 "Лидер оборота · резерв на TEST-A#1 · отложено 61, свободно 40",
+                                 "Через 100 мс запрет подтверждён · резерв снят · свободно 101",
+                                 "Остаток 101 · комиссии 0 · Просадка 0"):
+                        self.assertIn(line, page)
+                    self.assertEqual("0 · сделка" in page, net == 0)
+                self.assertEqual(stamp, desktop.inventory(self.home))
+                reserve["A"]["released"][0]["at_ms"] += 1
+                with self.assertRaisesRegex(ValueError, "Disputed leader release"):
+                    desktop._leader_reserve(report)
+
+    def test_late_leader_copy_conflict_preserves_the_reserve(self):
+        c = desktop.case
+        name = self._late_leader()
+        other = desktop.Episodes(shutil.copytree(self.home, self.home.parent / "other"))
+        for store, mode in ((self.store, "demo"), (other, "reverse")):
+            with patch.object(c, "_world", return_value=c._world(mode)):
+                store.reveal(name)
+        stamp = desktop.inventory(self.home.parent)
+        for a, b in ((self.store, other), (other, self.store)):
+            with patch.object(c, "_world", side_effect=AssertionError):
+                status, detail = desktop._compare_episode(a, b, name)
+            self.assertEqual(status, "conflict")
+            for note in ("Енот задним числом", "чистыми -7", "чистыми +10"):
+                self.assertIn(note, detail)
+        self.assertEqual(stamp, desktop.inventory(self.home.parent))
+
+    def test_interrupted_denied_export_cannot_reveal_again(self):
+        name = self._late_leader()
+        export = desktop._desktop_export
+
+        def interrupt(journal, pin, result, **kwargs):
+            if result is not None:
+                raise KeyError("denied")
+            return export(journal, pin, result, **kwargs)
+
+        with patch.object(desktop, "_desktop_export", interrupt), self.assertRaises(KeyError):
+            self.store.reveal(name)
+        stamp = desktop.inventory(self.home)
+        fresh = desktop.Episodes(self.home)
+        with patch.object(desktop.case, "_world", side_effect=AssertionError):
+            self.assertEqual(desktop._episode_status(fresh, name)[0], "failed")
+            for operation in (fresh.read, fresh.reveal):
+                with self.assertRaises(desktop.IncompleteSave):
+                    operation(name)
+        self.assertEqual(stamp, desktop.inventory(self.home))
+
     def test_reconstructed_dip_and_zero_pairs_are_named_without_relabeling_plan(self):
         c = desktop.case
         prepare = c.prepare
@@ -473,7 +572,7 @@ class Desktop(TestCase):
             self.assertIn(f"Свободно {certain} · комиссии 1", lines)
             folder = self.store.paths(name)[0]
             screen = folder / "outcome" / "screen"
-            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 37)
+            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 38)
             for ext in ("html", "svg"):
                 raw = (screen / ("after." + ext)).read_text(encoding="utf-8")
                 self.assertEqual(raw.count("Комиссия за вход 1, за выход — ?"), 1)
@@ -2836,7 +2935,7 @@ class Desktop(TestCase):
             old = self.store.reveal(name)
         self.assertEqual(modern.reveal(name), old)
         stamp = desktop.inventory(self.home.parent)
-        for first, second, a, b in ((self.store, modern, 1, 37), (modern, self.store, 37, 1)):
+        for first, second, a, b in ((self.store, modern, 1, 38), (modern, self.store, 38, 1)):
             w = self.controller()
             w.store = first
             w.picker.set(name)
@@ -3526,7 +3625,7 @@ class Desktop(TestCase):
         for step in ("plan", "outcome"):
             screen = self.folder / step / "screen"
             receipt = json.loads((screen / "receipts.json").read_bytes())
-            self.assertEqual(receipt["version"], 37)
+            self.assertEqual(receipt["version"], 38)
             self.assertEqual(receipt["decision"], pin)
             self.assertEqual(receipt["outcome"], result if step == "outcome" else None)
             for ext in ("html", "svg"):
@@ -3566,7 +3665,7 @@ class Desktop(TestCase):
         pin = self.store.read(self.name)[0]
         manifest = screen / "receipts.json"
         raw = manifest.read_bytes()
-        for version in (*range(1, 37), 38):
+        for version in (*range(1, 38), 39):
             manifest.write_text(json.dumps(dict(json.loads(raw), version=version)), encoding="utf-8")
             with self.assertRaises(ValueError):
                 desktop._desktop_export(journal, pin, None, check=screen)
