@@ -6,10 +6,11 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_anchors as a
+import strict_advisors as strict
 from check_vote_replay import decode
 
 SCHEMA = 'ai03.bound/1'
-POLICY = '1ad39bca'
+POLICY = strict.POLICY
 DECISION = '1.1'
 
 
@@ -37,7 +38,7 @@ def _context(run, first, label):
 def record(run, first, label, calls: Counter):
     """Write-time only. Bind at source, before any extraction from a log."""
     context = _context(run, first, label)
-    action, groups = a.consult(first['packet'], first['answer'], context['mode'], calls)
+    action, groups = strict.consult(first['packet'], first['answer'], context['mode'], calls)
     ballots = None if groups is None else [
         dict(source=name, records=items) for name, items in zip(label, groups, strict=True)]
     body = dict(context=context, ballots=ballots, action=action)
@@ -76,7 +77,11 @@ def restore(run, first, label, at, receipt, data):
                     return 'abstain', 'source'
                 raw.append(group['records'])
         votes = decode(view, out, label, raw)
-        action = 'abstain' if view is None else a.combine(view, out, votes)
+        if view is None:
+            action = 'abstain'
+        else:
+            tagged = [strict.Ballot(k, v) for k,v in zip(label, votes, strict=True)]
+            action = strict.combine(view, out, tagged, label)
         if action != body['action']:
             return 'abstain', 'action'
         return action, 'ok'
