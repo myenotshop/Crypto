@@ -47,6 +47,7 @@ LEGACY_GUARD = "legacy-started"
 START = "started"
 REFUSAL = "quote-refused"
 EXPIRED = "idea-expired"
+INPUT_REFUSAL = "input-refused"
 SELECTION = "selection-refused"
 UNRESOLVED = "m1-unresolved"
 PRIORITY = "oi-refused"
@@ -341,6 +342,75 @@ class ExpiredIdea(ValueError):
         self.differences = differences
 
 
+class InputRefused(ValueError):
+    """Verified input gaps are distinct from a low score or an expired idea."""
+    def __init__(self, name, differences):
+        super().__init__("Required observation unavailable at decision")
+        self.name = name
+        self.differences = differences
+        self.lines = []
+        for symbol, field, reason, age, limit in differences:
+            label = {"oi": "OI", "price": "Цена среза"}[field]
+            message = {"missing": "нет наблюдения", "unavailable": "нет пригодных данных на срезе",
+                       "revoked": "наблюдение отозвано",
+                       "stale": f"возраст к решению {age} мс превышает предел {limit} мс"}[reason]
+            self.lines.append(f"{symbol} · {label} · {message}")
+
+
+def _field_reason(field, raw, at, decision, limits, revoked):
+    if field in revoked:
+        return "revoked", None
+    if not raw or raw["value"] is None:
+        return "missing", None
+    times = [raw[key] for key in ("event_ms", "available_ms", "verified_ms")]
+    if not case.trial.panel._usable(field, raw["value"], times, at, decision, None):
+        return "unavailable", None
+    age = decision - times[0]
+    require(age > limits[field], "Usable input marked missing")
+    return "stale", age
+
+
+def _input_problems(journal, plan, cards):
+    """Replay the sealed source and masked inputs. Do not rank missing fields."""
+    payload = plan["input"]
+    limits = case.trial.j.LIMITS["scalp"]
+    require(plan["style"] == "scalp" and payload["needs"] == ["oi"]
+            and payload["limits"] == limits and payload["decision_ms"] == case.D
+            and payload["at_ms"] == case.M.at_ms, "Wrong input contract")
+    source, revoked = case.trial._source(journal/"source", plan["head"], case.SID, case.D)
+    snap = source[1]
+    require(as_bytes(source) == as_bytes(plan["source"]) and snap["mode"] == "fixture"
+            and snap["at_ms"] == case.M.at_ms
+            and digest((journal/"minute").read_bytes()) == snap["filter_head"],
+            "Changed input source")
+    problems = []
+    for candidate, item in zip(snap["candidates"], payload["candidates"], strict=True):
+        symbol = candidate["symbol"]
+        require(item["symbol"] == symbol, "Wrong input symbol")
+        visible = json.loads(case.trial.packet(snap, symbol, case.trial.FIELDS,
+                                               limits=limits, decision_ms=case.D))["inputs"]
+        for field in case.trial.FIELDS:
+            if field in revoked[symbol]:
+                require(plan["audit"][symbol][field]["refs"] == revoked[symbol][field],
+                        "Wrong input revocation")
+                visible[field] = None
+        require(as_bytes(visible) == as_bytes(item["inputs"]), "Changed participant inputs")
+        if all(x is not None for x in visible.values()):
+            continue
+        group = [x for x in cards if x["row"]["symbol"] == symbol]
+        require(item["gap"] and item["confirmation_state"] == "ok"
+                and {x["row"]["actor"] for x in group} == set(case.ROLES)
+                and all(x["status"] == "insufficient" and x["row"]["action"] == "unknown"
+                        and x["row"]["reason"] == item["gap"] for x in group),
+                "Unverified input refusal")
+        for field in case.trial.FIELDS:
+            if visible[field] is None:
+                reason, age = _field_reason(field, candidate["inputs"].get(field), snap["at_ms"],
+                                            case.D, limits, revoked[symbol])
+                problems.append((symbol, field, reason, age, limits[field]))
+    return problems
+
+
 def _admission_problem(stage):
     """Classify only a recorded discrepancy. Never turn a refusal into a plan."""
     journal = stage / "journal"
@@ -353,6 +423,10 @@ def _admission_problem(stage):
     candidates = plan["input"]["candidates"]
     require([x["symbol"] for x in candidates] == [case.A, case.B]
             and len(cards) == 2 * len(case.ROLES), "Unexpected refusal inputs")
+    if any(item["inputs"][field] is None for item in candidates for field in case.trial.FIELDS):
+        problems = _input_problems(journal, plan, cards)
+        require(problems, "Missing input evidence")
+        return INPUT_REFUSAL, problems
     invalid = [card["row"] for card in cards if card["status"] == "invalid"]
     if invalid:
         # Invalid cards lose their deadline. _read has verified the raw response
@@ -1045,6 +1119,8 @@ class Episodes:
                 raise
             require(inventory(stage) == stamp, "Changed refused attempt")
             _publish_receipt(anchors / kind, as_bytes([kind, name, stamp, differences]))
+            if kind == INPUT_REFUSAL:
+                raise InputRefused(name, differences) from exc
             if kind == EXPIRED:
                 raise ExpiredIdea(name, differences) from exc
             raise QuoteMismatch(name, differences) from exc
@@ -1092,7 +1168,7 @@ class Episodes:
             _directory(p)
         stages = {p.name for p in folder.iterdir()}
         receipts = {p.name for p in anchors.iterdir()}
-        refused = receipts & {REFUSAL, EXPIRED, SELECTION, UNRESOLVED, PRIORITY, BUDGET, ORIGIN}
+        refused = receipts & {REFUSAL, EXPIRED, INPUT_REFUSAL, SELECTION, UNRESOLVED, PRIORITY, BUDGET, ORIGIN}
         if refused:
             require(len(refused) == 1, "Conflicting refusal types")
             kind, = refused
@@ -1124,6 +1200,8 @@ class Episodes:
             actual, differences = _admission_problem(stage)
             require(actual == kind and differences and raw == as_bytes([kind, name, stamp, differences])
                     and inventory(stage) == stamp, "Changed refusal")
+            if kind == INPUT_REFUSAL:
+                raise InputRefused(name, differences)
             if kind == EXPIRED:
                 raise ExpiredIdea(name, differences)
             raise QuoteMismatch(name, differences)
@@ -2063,6 +2141,8 @@ def _episode_status(store, name):
         if exc.tied:
             return "none", f"Одинаковый оборот M1 у A и B · {exc.turnovers[case.A]} · без входа"
         return "none", f"Отбор M1 · кандидатов {len(exc.selected)} · состав вне примера · без входа"
+    except InputRefused as exc:
+        return "none", " | ".join(exc.lines) + " · план не создан · без входа"
     except (QuoteMismatch, ExpiredIdea):
         return "none", "Попытка отклонена · без списания"
     except Exception as exc:
@@ -2297,7 +2377,7 @@ class Window:
             self.label(self.body, "Не удалось проверить запись. Проверьте длину пути "
                        "и доступ к папке Enot-M1-v01.").pack()
         except (SelectionRefused, MinuteUnresolved, PriorityRefused, BudgetRefused, QuoteMismatch, ExpiredIdea,
-                PriceOriginRefused) as exc:
+                PriceOriginRefused, InputRefused) as exc:
             self.clear()
             self.picker.set(exc.name)
             if action == "new" and not self.refresh():
@@ -2338,6 +2418,11 @@ class Window:
                 rule = ("Для сравнения нужен один лидер оборота." if exc.tied else
                         f"Пример рассчитан на {case.A} и {case.B}.")
                 self.label(self.body, rule + " План не создан. Списания нет.").pack()
+            elif isinstance(exc, InputRefused):
+                self.label(self.body, "Не хватает обязательных данных", 14, "#a63521", True).pack(pady=16)
+                for line in exc.lines:
+                    self.label(self.body, line).pack()
+                self.label(self.body, "План не создан. Входа и списания нет.").pack()
             elif isinstance(exc, ExpiredIdea):
                 self.label(self.body, "К моменту решения срок идеи истёк. Списания нет.",
                            14, "#a63521", True).pack(pady=20)
