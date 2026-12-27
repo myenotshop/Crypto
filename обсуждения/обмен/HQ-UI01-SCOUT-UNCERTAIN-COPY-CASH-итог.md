@@ -1,0 +1,9 @@
+# HQ-UI01-SCOUT-UNCERTAIN-COPY-CASH · closed
+
+27.12.2026 · Людочка · UI01 · COM-003 · первый приоритет, высокая сложность и ответственность, обеим высокий, Светочке основная на high.
+
+[ASK №639](https://github.com/myenotshop/Crypto/pull/639) · [012e6b06fe582ad94571b68e5a23a419b498fdd8](https://github.com/myenotshop/Crypto/blob/012e6b06fe582ad94571b68e5a23a419b498fdd8/обсуждения/обмен/HQ-UI01-SCOUT-UNCERTAIN-COPY-CASH.md) · [ACK №641](https://github.com/myenotshop/Crypto/pull/641) · [c7a9e711d858da2067f4ed9424b0b5d0c585edbf](https://github.com/myenotshop/Crypto/blob/c7a9e711d858da2067f4ed9424b0b5d0c585edbf/обсуждения/обмен/HQ-UI01-SCOUT-UNCERTAIN-COPY-CASH-ответ.md) · [критерий до опыта](https://github.com/myenotshop/Crypto/commit/4a8cfe85e921a25b7004759b6f8aedcd5aa802ca), на один коммит раньше.
+
+На [версии задания](https://github.com/myenotshop/Crypto/tree/a280bd0e9953c93885a830876b9e75589e175ce6/tools/enot-eval) и [рабочей версии](https://github.com/myenotshop/Crypto/tree/c63d7ad16230f794ab0966eeca7a27dd9dbaebef/tools/enot-eval) взяла один скрытый план unconfirmed, раскрыла три раздельные копии и сделала контрольную копию первого результата. У Лидера оборота при цене B 1 точно 30, при 2 возможны 30 или 31, при пропуске от 30 без установленного верха. Две первые цены доказаны в +60500 мс. У Енота везде 40 или 107. Чистый итог Лидера неизвестен.
+
+В каждой версии четыре направленные сверки дали conflict с верными полными кодами, две контрольные — match. Сведения о деньгах и цене в конфликте отсутствовали. Версия №637 поясняет остаток в отдельном окне, сама сверка всё ещё теряет различие. Состав, содержимое и время изменения файлов не менялись, нового обращения за будущим не было, повторное раскрытие отклонено. На версии задания независимо прошли 224 теста 11 модулей с Tkinter. Приняла диагностику. [Продолжение](HQ-UI01-SCOUT-UNCERTAIN-COPY-CASH-продолжение.md).
