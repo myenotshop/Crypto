@@ -48,6 +48,7 @@ REFUSAL = "quote-refused"
 EXPIRED = "idea-expired"
 SELECTION = "selection-refused"
 PRIORITY = "oi-refused"
+BUDGET = "budget-refused"
 
 
 def confirmation(raw, marker):
@@ -126,7 +127,19 @@ class PriorityRefused(ValueError):
         self.scores = scores
 
 
-def _priority_scores(stage, pin):
+class BudgetRefused(ValueError):
+    """A valid price pair outside the single-position demonstration."""
+
+    def __init__(self, name, amounts):
+        super().__init__("Unsupported fixture budget")
+        self.name = name
+        self.start, self.fee, *costs = amounts
+        self.costs = tuple(costs)
+        self.reason = ("На первую покупку A не хватает средств." if costs[0] > self.start
+                       else "Средств хватает на обе покупки.")
+
+
+def _fixture_limit(stage, pin):
     # Only the sealed, pre-outcome journal can support this diagnosis. Do not
     # infer it from a rendering exception (the budget check shares its message).
     journal = stage / "journal"
@@ -141,7 +154,24 @@ def _priority_scores(stage, pin):
     require(set(visible) == set(raw) == {case.A, case.B} and
             all(visible[s] is not None and visible[s]["value"] == raw[s]["value"]
                 for s in raw), "Unverified fixture OI")
-    return visible[case.A]["value"], visible[case.B]["value"]
+    scores = visible[case.A]["value"], visible[case.B]["value"]
+    if scores[0] <= scores[1]:
+        return PRIORITY, scores, PriorityRefused
+    start, fee = case.linked.INITIAL, case.linked.FEE
+    snapshot = {r["symbol"]: r["inputs"]["price"]["value"]
+                for r in before["snapshot"]["candidates"]}
+    costs = {}
+    for item in plan["candidates"]:
+        symbol = item["symbol"]
+        quote = item["confirmation"]
+        price = snapshot[symbol]
+        require(item["confirmation_state"] == "ok" and quote and quote["symbol"] == symbol
+                and quote["value"] == price == item["inputs"]["price"]["value"],
+                "Unverified fixture budget")
+        costs[symbol] = price + fee
+    if costs[case.A] > start or sum(costs.values()) <= start:
+        return BUDGET, (start, fee, costs[case.A], costs[case.B]), BudgetRefused
+    return None
 
 
 class QuoteMismatch(ValueError):
@@ -557,7 +587,40 @@ def _priority_note(before):
             f"останется {start-first}. На B нужно {second}, не хватит {second-start+first}.")
 
 
-def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=None, priority=False):
+_BUDGET_LIMIT = "Условие примера с учётом комиссий — хватает на A, на обе покупки не хватает."
+
+
+def _opening_gap(account):
+    """Use only the verified mark at entry. Never substitute a later price."""
+    entries = [r for r in account["ledger"] if r["action"] == "enter"]
+    nodes = account["valuation"]["nodes"]
+    if not entries or not nodes:
+        return []
+    entry, = entries
+    node = nodes[0]
+    if node["at_ms"] != entry["at_ms"]:
+        return []
+    marks = [m for m in node["marks"] if m["key"] == entry["key"] and m["kind"] == "trade"]
+    if not marks:
+        return []
+    mark, = marks
+    price = entry["before"] - entry["after"] - entry["fee"]
+    gap = mark["value"] - price
+    if gap == 0:
+        return []
+    lines = [f"Разрыв {gap:+d} · вход {price}, оценка по ленте {mark['value']}. "
+             "Это расхождение синтетических цен."]
+    if account["state"] == "closed":
+        sale, = [r for r in account["ledger"] if r["action"] == "exit"]
+        move = sale["after"] - sale["before"] + sale["fee"] - mark["value"]
+        require(gap + move - account["fees"] == account["net"], "Inconsistent opening mark")
+        lines.append(f"Чистыми {account['net']:+d} · разрыв {gap:+d}, движение {move:+d}, "
+                     f"комиссии {account['fees']}. Сравнение стратегий ненадёжно.")
+    return lines
+
+
+def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=None, priority=False,
+                      budget=False):
     lines = [_PROTECTION_NOTE]
     lines.extend(f"{case.NAMES[role]} · {value}" for role, value in _protection(report).items())
     if followup:
@@ -573,6 +636,11 @@ def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=No
         lines.extend(f"{symbol} · {line}" for symbol, line in _plan_costs(plan).items())
         if priority:
             lines.extend((_priority_note(plan), _OI_LIMIT))
+        if budget:
+            lines.append(_BUDGET_LIMIT)
+    if budget and report and report["single_case"]:
+        for role, account in report["single_case"]["values"].items():
+            lines.extend(f"{case.NAMES[role]} · {line}" for line in _opening_gap(account))
     if ext == "html":
         require(text.count("</header>") == 1, "Unexpected HTML header")
         panel = '<section class="alert">' + "".join(f"<p>{escape(s)}</p>" for s in lines)
@@ -622,14 +690,14 @@ def _desktop_export(journal, pin, result, *, check=None):
         if metadata.get("version") == 1:
             return case.export(journal, pin, result, check=check)
         version = metadata.get("version")
-        require(version in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12), "Unknown desktop screen")
+        require(version in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13), "Unknown desktop screen")
 
     before, report = case.view(journal, pin, result)
     summary = report and report["single_case"]
     missing = [account for account in summary["values"].values()
                if account["state"] == "missing_exit"] if summary else []
     if version is None:
-        version = 12
+        version = 13
     deadlines = _idea_deadlines(journal, before) if version >= 7 else None
     require(version != 3 or bool(missing), "Unexpected missing-price screen")
 
@@ -650,7 +718,7 @@ def _desktop_export(journal, pin, result, *, check=None):
                 text = _protection_panel(text, ext, report if outcome else None,
                                          followup=version >= 9, costs=version >= 10,
                                          plan=before if version >= 11 and not outcome else None,
-                                         priority=version >= 12)
+                                         priority=version >= 12, budget=version >= 13)
             return text.replace("Сверьте квитанции через read --check.",
                                 "Для проверки нажмите «Открыть прежний».")
         return text.replace("Сверьте квитанции через read --check.",
@@ -738,13 +806,14 @@ class Episodes:
             raise QuoteMismatch(name, differences) from exc
         require((stage / "journal" / "minute").read_bytes() == minute["proof"],
                 "Desktop and fixture minutes disagree")
-        scores = _priority_scores(stage, pin)
-        if scores[0] <= scores[1]:
+        limit = _fixture_limit(stage, pin)
+        if limit:
+            kind, amounts, refusal = limit
             stamp = inventory(stage)
-            require(_priority_scores(stage, pin) == scores and inventory(stage) == stamp,
-                    "Changed priority evidence")
-            _publish_receipt(anchors / PRIORITY, as_bytes([PRIORITY, name, stamp, pin, list(scores)]))
-            raise PriorityRefused(name, scores)
+            require(_fixture_limit(stage, pin) == limit and inventory(stage) == stamp,
+                    "Changed fixture evidence")
+            _publish_receipt(anchors / kind, as_bytes([kind, name, stamp, pin, list(amounts)]))
+            raise refusal(name, amounts)
         self._commit(stage, anchors, pin, None)
         return name
 
@@ -779,7 +848,7 @@ class Episodes:
             _directory(p)
         stages = {p.name for p in folder.iterdir()}
         receipts = {p.name for p in anchors.iterdir()}
-        refused = receipts & {REFUSAL, EXPIRED, SELECTION, PRIORITY}
+        refused = receipts & {REFUSAL, EXPIRED, SELECTION, PRIORITY, BUDGET}
         if refused:
             require(len(refused) == 1, "Conflicting refusal types")
             kind, = refused
@@ -793,14 +862,16 @@ class Episodes:
             fields = json.loads(raw)
             require(type(fields) is list and fields[:3] == [kind, name, stamp],
                     "Wrong refusal receipt")
-            if kind == PRIORITY:
-                require(len(fields) == 5, "Wrong priority receipt")
+            if kind in (PRIORITY, BUDGET):
+                require(len(fields) == 5, "Wrong fixture receipt")
                 pin = fields[3]
-                scores = _priority_scores(stage, pin)
-                require(scores[0] <= scores[1] and inventory(stage) == stamp and
-                        raw == as_bytes([kind, name, stamp, pin, list(scores)]),
-                        "Unverified priority refusal")
-                raise PriorityRefused(name, scores)
+                limit = _fixture_limit(stage, pin)
+                require(limit and limit[0] == kind, "Unverified priority or budget refusal")
+                _, amounts, refusal = limit
+                require(inventory(stage) == stamp and
+                        raw == as_bytes([kind, name, stamp, pin, list(amounts)]),
+                        "Changed fixture refusal")
+                raise refusal(name, amounts)
             if kind == SELECTION:
                 selection = _selection_problem(stage)
                 require(raw == as_bytes([kind, name, stamp, selection["candidates"]])
@@ -1209,6 +1280,7 @@ def content(before, report):
         f"Открытый интерес (OI) {oi}, оборот выше у {leader}. Порог отбора {case.M.rule.reject_below}.",
         _priority_note(before),
         _OI_LIMIT,
+        _BUDGET_LIMIT,
         f"Причины в кавычках записаны до движения. Фактические входы и пропуски видны после раскрытия. Комиссия за сторону {fee}.",
         "Плановый выход через 60 секунд. Зачисление требует подтверждения цены и допуска. Исполнение по уровням отмены и цели не моделируется. Нет данных о стакане и проскальзывании.",
         case._timing(before),
@@ -1229,6 +1301,7 @@ def content(before, report):
             results[i] = (card[0], _net_title(account, card[1]), details, card[3])
             if account["state"] == "closed":
                 details.append(_net_line(account))
+            details.extend(_opening_gap(account))
             _entry_details(details, account, data, fee)
             if account["state"] == "missing_exit":
                 details[0] = "По журналу · " + details[0]
@@ -1329,6 +1402,8 @@ def _episode_status(store, name):
         if all(summary["values"][r]["state"] == "pass" for r in case.ROLES):
             return "none", "Без входа"
         return "closed", "Закрыто · открытых позиций нет"
+    except BudgetRefused as exc:
+        return "none", f"{exc.reason} Всего {sum(exc.costs)}, на счёте {exc.start} · без входа"
     except PriorityRefused as exc:
         a, b = exc.scores
         return "none", f"В примере нужен OI A выше B · A {a}, B {b} · без входа"
@@ -1569,12 +1644,19 @@ class Window:
             self.label(self.body, message, 15, "#a63521", True).pack(pady=24)
             self.label(self.body, "Не удалось проверить запись. Проверьте длину пути "
                        "и доступ к папке Enot-M1-v01.").pack()
-        except (SelectionRefused, PriorityRefused, QuoteMismatch, ExpiredIdea) as exc:
+        except (SelectionRefused, PriorityRefused, BudgetRefused, QuoteMismatch, ExpiredIdea) as exc:
             self.clear()
             self.picker.set(exc.name)
             if action == "new" and not self.refresh():
                 return
-            if isinstance(exc, PriorityRefused):
+            if isinstance(exc, BudgetRefused):
+                first, second = exc.costs
+                self.label(self.body, exc.reason, 14, "#a63521", True).pack(pady=16)
+                self.label(self.body, f"С комиссией {exc.fee} за вход · A {first} + B {second} "
+                           f"= {first+second}. На счёте {exc.start}.").pack()
+                self.label(self.body, "В этом примере должно хватить на A, но не на обе покупки.").pack()
+                self.label(self.body, "Срез и решения сохранены. Входа и списания нет.").pack()
+            elif isinstance(exc, PriorityRefused):
                 a, b = exc.scores
                 self.label(self.body, "В учебном примере открытый интерес у A должен быть выше B.",
                            14, "#a63521", True).pack(pady=16)
