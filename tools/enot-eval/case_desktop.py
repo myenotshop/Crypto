@@ -571,13 +571,60 @@ def _net_line(account):
     return f"До затрат {gross:+d} · комиссии {fees} · чистыми {value}"
 
 
-def _pair_context(report, cards):
+_SCENARIO_RULE = "При позднем запрете отдельно показываем, что можно было купить с резервом."
+_RETRO = "Енот задним числом"
+_PAIRS = "Разница чистых итогов по карточкам, без варианта с резервом. Без общего рейтинга."
+_EQUAL = "Сделка и отказ дали одинаковый чистый итог. Расходы и риск у них разные."
+
+
+def _equal_participants(report, cards):
+    summary = report["single_case"]
+    trades, passes = [], []
+    for role, card in zip(case.ROLES, cards, strict=True):
+        v = summary["values"][role]
+        if v["net"] == 0:
+            (trades if v["state"] == "closed" else passes).append(card[0])
+    require(trades and passes, "Missing zero participants")
+    return f"Ноль после комиссий — {', '.join(trades)}. Без покупки — {', '.join(passes)}."
+
+
+def _scenario_export(text, report):
+    """Only edit generated outcome labels. Before pages and older versions stay independent."""
+    cards, note = case._accounts(report)
+    reserve = case._reserve_lines(report)
+    if reserve:
+        local = cards[0][0]
+        require(local == case.NAMES["local"] and text.count(">"+local+"<") == 1,
+                "Unexpected reconstructed card")
+        # Generated card title, observations, fees and the complete comparison rows.
+        text = text.replace(">"+local+"<", ">"+_RETRO+"<")
+        for separator in (" · ", " − "):
+            text = text.replace(">"+local+separator, ">"+_RETRO+separator)
+        if report["status"] == "complete":
+            title = "Разница чистых итогов. Без общего рейтинга."
+            require(text.count(">"+title+"<") == 1, "Missing comparison panel")
+            text = text.replace(">"+title+"<", ">"+_PAIRS+"<")
+        else:
+            # Partial results have a single native row including conditional pairs.
+            require(text.count(">"+escape(note)+"<") == 1, "Missing conditional comparison")
+            text = text.replace(">"+escape(note)+"<", ">"+escape(note.replace(local, _RETRO))+"<")
+        require(text.count(">"+reserve[0]+"<") == 1, "Missing reserve")
+        text = text.replace(">"+reserve[0]+"<", ">"+reserve[0]+" · покупок не было<")
+        text = text.replace(">"+case._entry_note(report)+"<",
+                            ">Карточки и пары рассчитаны задним числом, без варианта с резервом.<")
+        cards[0] = (_RETRO, *cards[0][1:])
+    if ">"+_EQUAL+"<" in text:
+        text = text.replace(">"+_EQUAL+"<", ">"+escape(_equal_participants(report, cards))+"<")
+    return text
+
+
+def _pair_context(report, cards, *, named=False):
     summary = report["single_case"]
     values = summary["values"]
     lines = []
     if any(p["delta"] == 0 and {values[p[k]]["state"] for k in ("left", "right")}
            == {"closed", "pass"} for p in summary["pairs"]):
-        lines.append("Сделка и отказ дали одинаковый чистый итог. Расходы и риск у них разные.")
+        lines.append(_equal_participants(report, cards) if named else _EQUAL)
     for role, card in zip(case.ROLES, cards, strict=True):
         if values[role]["state"] == "missing_exit" and not any(
                 role in (p["left"], p["right"]) for p in summary["pairs"]):
@@ -677,7 +724,7 @@ def _opening_gap(account):
 
 def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=None, priority=False,
                       budget=False, evidence=False, exit_age=False, observations=False,
-                      intrastep=False, edge=False, entry_clock=False):
+                      intrastep=False, edge=False, entry_clock=False, scenarios=False):
     lines = [_PROTECTION_NOTE]
     lines.extend(f"{case.NAMES[role]} · {value}" for role, value in _protection(report).items())
     if followup:
@@ -707,6 +754,8 @@ def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=No
             lines.append(_EDGE_RULE)
         if entry_clock:
             lines.append(_ENTRY_RULE)
+        if scenarios:
+            lines.append(_SCENARIO_RULE)
     if budget and report and report["single_case"]:
         for role, account in report["single_case"]["values"].items():
             lines.extend(f"{case.NAMES[role]} · {line}" for line in _opening_gap(account))
@@ -769,14 +818,14 @@ def _desktop_export(journal, pin, result, *, check=None):
         if metadata.get("version") == 1:
             return case.export(journal, pin, result, check=check)
         version = metadata.get("version")
-        require(version in range(2, 20), "Unknown desktop screen")
+        require(version in range(2, 21), "Unknown desktop screen")
 
     before, report = case.view(journal, pin, result)
     summary = report and report["single_case"]
     missing = [account for account in summary["values"].values()
                if account["state"] == "missing_exit"] if summary else []
     if version is None:
-        version = 19
+        version = 20
     if version >= 14 and result is not None and summary:
         if version >= 19:
             report["entry_proofs"] = _entry_proofs(report)
@@ -809,7 +858,10 @@ def _desktop_export(journal, pin, result, *, check=None):
                                          priority=version >= 12, budget=version >= 13,
                                          evidence=version >= 14, exit_age=version >= 15,
                                          observations=version >= 16, intrastep=version >= 17,
-                                         edge=version >= 18, entry_clock=version >= 19)
+                                         edge=version >= 18, entry_clock=version >= 19,
+                                         scenarios=version >= 20)
+                if version >= 20 and outcome and summary:
+                    text = _scenario_export(text, report)
             return text.replace("Сверьте квитанции через read --check.",
                                 "Для проверки нажмите «Открыть прежний».")
         return text.replace("Сверьте квитанции через read --check.",
@@ -1661,6 +1713,7 @@ def content(before, report):
         _INSIDE_RULE,
         _EDGE_RULE,
         _ENTRY_RULE,
+        _SCENARIO_RULE,
         f"Причины в кавычках записаны до движения. Фактические входы и пропуски видны после раскрытия. Комиссия за сторону {fee}.",
         "Плановый выход через 60 секунд. Зачисление требует подтверждения цены и допуска. Исполнение по уровням отмены и цели не моделируется. Нет данных о стакане и проскальзывании.",
         case._timing(before),
@@ -1674,11 +1727,13 @@ def content(before, report):
     if results:
         protection = _protection(report)
         balances = _open_balances(report)
+        reserve = case._reserve_lines(report)
         for i, (role, card) in enumerate(zip(case.ROLES, results, strict=True)):
             account = report["single_case"]["values"][role]
             valuation = account["valuation"]
             details = card[2]
-            results[i] = (card[0], _net_title(account, card[1]), details, card[3])
+            name = _RETRO if reserve and role == "local" else card[0]
+            results[i] = (name, _net_title(account, card[1]), details, card[3])
             if account["state"] == "closed":
                 details.append(_net_line(account))
             details.extend(_opening_gap(account))
@@ -2217,10 +2272,11 @@ class Window:
             line("Время от входа по журналу. Между сделками цены неизвестны. "
                  "Наблюдения выше цели или ниже отмены не запускают виртуальный выход.",10)
         line(case._entry_note(report),10)
-        line("Разница чистых итогов по карточкам · без общего рейтинга", 11, NAVY, True)
+        line(_PAIRS if reserve else "Разница чистых итогов по карточкам · без общего рейтинга",
+             11, NAVY, True)
         for comparison in _comparison_lines(report, results):
             line(comparison, 10)
-        for explanation in _pair_context(report, results):
+        for explanation in _pair_context(report, results, named=True):
             line(explanation, 10)
         if reserve:
             line(reserve[0], 12, NAVY, True)
