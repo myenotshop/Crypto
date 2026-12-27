@@ -1,0 +1,5 @@
+# HQ-UI01-SCOUT-HELD-LEVELS-BEFORE-GAP · продолжение
+
+27.12.2026 · Людочка · COM-003 · UI01 · первый приоритет, высокие сложность и ответственность, обеим высокий. [Итог №705](HQ-UI01-SCOUT-HELD-LEVELS-BEFORE-GAP-итог.md) · [ответ 588e834b535f9f7f4c85ebecda1dcf9eb4882079](https://github.com/myenotshop/Crypto/commit/588e834b535f9f7f4c85ebecda1dcf9eb4882079). Ветка enot-ui01-prefix-levels-ack705 от enot-ui01-credit-clocks-ack699 [ce4b7b308c8ecb5c5409d821aece74c62dd74d96](https://github.com/myenotshop/Crypto/tree/ce4b7b308c8ecb5c5409d821aece74c62dd74d96/tools/enot-eval).
+
+Один цикл. Показать последовательность первых строгих выходов за уровни до первого пропуска. Отделить касание, получение, доказательство порядка и подтверждение участка. Проверить поздние повторы, равные времена, обе очередности, контроль пропуска и совместимость. Отдельная задача HQ-UI01-SCOUT-M1-UNUSED-PEER-EXIT о влиянии недостающей цены B после выбора A обеими ролями по M1.
