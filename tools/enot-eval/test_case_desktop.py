@@ -671,10 +671,85 @@ class Desktop(TestCase):
         self.assertTrue(self.store.read(self.name)[1])
 
     def test_same_registration_still_requires_exact_screen(self):
-        with patch.object(desktop.case, "export", side_effect=ValueError("Registration changed")):
+        with patch.object(desktop.case_export, "check", side_effect=ValueError("Registration changed")):
             with self.assertRaises(ValueError) as error:
                 self.store.read(self.name)
             self.assertNotIsInstance(error.exception, desktop.RegistrationMismatch)
+
+    def test_plan_hidden_on_screen_but_bound_through_reveal(self):
+        import json
+        w = self.controller()
+        w.tk = Mock()
+        del w.draw
+        pin = self.store.read(self.name)[0]
+        with patch("tkinter.font.Font") as font:
+            font.return_value.metrics.return_value = 18
+            font.return_value.measure.return_value = 35
+            with patch.object(desktop.case, "_world") as future:
+                w.open()
+                self.assertEqual(w.shown_pin, pin)
+                labels = [call.args[1] for call in w.label.call_args_list]
+                self.assertNotIn(pin[:12], str(labels))
+                self.assertIn("Повторы не измеряют навык", str(labels))
+                future.assert_not_called()
+            w.label.reset_mock()
+            w.reveal()
+            labels = [call.args[1] for call in w.label.call_args_list]
+            self.assertIn(pin[:12], str(labels))
+        result = self.store.read(self.name)[1]
+        self.assertTrue(result)
+        self.assertIn(result[:12], str(labels))
+        for step in ("plan", "outcome"):
+            screen = self.folder / step / "screen"
+            receipt = json.loads((screen / "receipts.json").read_bytes())
+            self.assertEqual(receipt["version"], 2)
+            self.assertEqual(receipt["decision"], pin)
+            self.assertEqual(receipt["outcome"], result if step == "outcome" else None)
+            for ext in ("html", "svg"):
+                before = (screen / ("before." + ext)).read_text(encoding="utf-8")
+                self.assertNotIn(pin[:12], before)
+                self.assertNotIn(result[:12], before)
+                self.assertIn("Открыть прежний", before)
+                self.assertNotIn("read --check", before)
+                if step == "outcome":
+                    self.assertEqual(before, (self.folder / "plan" / "screen" /
+                                              ("before." + ext)).read_text(encoding="utf-8"))
+                    after = (screen / ("after." + ext)).read_text(encoding="utf-8")
+                    self.assertIn(pin, after)
+                    self.assertIn(result, after)
+
+    def test_unmodified_old_screen_and_mixed_reopen(self):
+        with patch.object(desktop, "_desktop_export", desktop.case.export):
+            name = self.store.new()
+            done = self.store.new()
+            old_result = self.store.reveal(done)
+        stamp = desktop.inventory(self.home)
+        fresh = desktop.Episodes(self.home)
+        self.assertEqual(fresh.read(done)[1], old_result)
+        pin = fresh.read(name)[0]
+        self.assertEqual(desktop.inventory(self.home), stamp)
+        folder = fresh.paths(name)[0]
+        original = desktop.inventory(folder / "plan")
+        result = fresh.reveal(name, expected_pin=pin)
+        self.assertEqual(desktop.inventory(folder / "plan"), original)
+        self.assertEqual(desktop.Episodes(self.home).read(name)[:2], (pin, result))
+        self.assertNotIn(pin[:12].encode(), (folder / "outcome" / "screen" / "before.svg").read_bytes())
+
+    def test_desktop_verifier_rejects_wrong_version_and_wrong_page(self):
+        import json
+        screen = self.folder / "plan" / "screen"
+        journal = self.folder / "plan" / "journal"
+        pin = self.store.read(self.name)[0]
+        manifest = screen / "receipts.json"
+        raw = manifest.read_bytes()
+        for version in (1, 3):
+            manifest.write_text(json.dumps(dict(json.loads(raw), version=version)), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                desktop._desktop_export(journal, pin, None, check=screen)
+        manifest.write_bytes(raw)
+        (screen / "before.html").write_text(desktop.case.render(journal, pin), encoding="utf-8")
+        with self.assertRaises(ValueError):
+            desktop._desktop_export(journal, pin, None, check=screen)
 
     def test_any_episode_trace_reserves_name_before_first_write(self):
         from datetime import datetime
