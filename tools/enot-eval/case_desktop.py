@@ -57,6 +57,35 @@ UNRESOLVED = "m1-unresolved"
 PRIORITY = "oi-refused"
 BUDGET = "budget-refused"
 ORIGIN = "price-origin"
+LATE_LISTING = "listing-late"
+
+
+class LateListing(ValueError):
+    """A sealed refusal, not a partially saved plan."""
+    def __init__(self, name, times):
+        self.name = name
+        got, deadline = times
+        self.reason = (f"Лента допуска · получено {got-case.D:+d} мс · "
+                       f"срок {deadline-case.D:+d} мс")
+        super().__init__(self.reason)
+
+
+def _late_listing(stage):
+    """Verify a capture overrun independently of the error text. Never trim the feed."""
+    journal = stage / "journal"
+    _directory(journal)
+    require({p.name for p in stage.iterdir()} == {"journal"} and
+            not (journal / "frozen").exists() and not (journal / "released").exists(),
+            "Unexpected plan after refusal")
+    raw = (journal / "listings").read_bytes()
+    rows = json.loads(raw)
+    require(type(rows) is list and rows and as_bytes(rows) == raw, "Incomplete listing journal")
+    deadline = case.Q + case.PLAN.exit_wait_ms
+    _, _, kept = case.lr._read(case.PLAN, rows, deadline)
+    require(len(kept) < len(rows), "No late listing")
+    # Check even the excluded suffix for malformed or out-of-order rows.
+    case.lr._read(case.PLAN, rows, max(row["got_ms"] for row in rows))
+    return [rows[len(kept)]["got_ms"], deadline]
 
 
 def confirmation(raw, marker):
@@ -1323,14 +1352,14 @@ def _desktop_export(journal, pin, result, *, check=None):
         if metadata.get("version") == 1:
             return case.export(journal, pin, result, check=check)
         version = metadata.get("version")
-        require(version in range(2, 29), "Unknown desktop screen")
+        require(version in range(2, 30), "Unknown desktop screen")
 
     before, report = case.view(journal, pin, result)
     summary = report and report["single_case"]
     missing = [account for account in summary["values"].values()
                if account["state"] == "missing_exit"] if summary else []
     if version is None:
-        version = 28
+        version = 29
     origin_lines = _origin_lines(before, _origins(journal, before)) if version >= 22 else ()
     if version >= 28 and result is not None and report.get("exit_facts"):
         report["conditional_prices"] = _conditional_prices(journal, result, report)
@@ -1345,7 +1374,8 @@ def _desktop_export(journal, pin, result, *, check=None):
                                                            observations_only=True, successor=version >= 17,
                                                            edge=version >= 18, receipts=version >= 21,
                                                            level_clock=version >= 23, sequence=version >= 24,
-                                                           delivery=version >= 25, exit_evidence=version >= 27)
+                                                           delivery=version >= 25, exit_evidence=version >= 27,
+                                                           permission_clock=version >= 29)
     deadlines = _idea_deadlines(journal, before) if version >= 7 else None
     require(version != 3 or bool(missing), "Unexpected missing-price screen")
 
@@ -1453,6 +1483,12 @@ class Episodes:
         try:
             pin = case.prepare(stage / "journal")
         except ValueError as exc:
+            if str(exc) == "Outside registered capture":
+                stamp = inventory(stage)
+                times = _late_listing(stage)
+                require(inventory(stage) == stamp, "Changed listing refusal")
+                _publish_receipt(anchors / LATE_LISTING, as_bytes([LATE_LISTING, name, stamp, times]))
+                raise LateListing(name, times) from exc
             # Other admission failures and interrupted writes remain unclassified.
             if not str(exc).startswith("Joint comparison refused: incomplete_decisions "):
                 raise
@@ -1518,7 +1554,7 @@ class Episodes:
         stages = {p.name for p in folder.iterdir()}
         receipts = {p.name for p in anchors.iterdir()}
         refused = receipts & {REFUSAL, EXPIRED, INPUT_REFUSAL, QUOTE_GAP, DECISION_GAP, ROLE_FAILURE,
-                              SELECTION, UNRESOLVED, PRIORITY, BUDGET, ORIGIN}
+                              SELECTION, UNRESOLVED, PRIORITY, BUDGET, ORIGIN, LATE_LISTING}
         if refused:
             require(len(refused) == 1, "Conflicting refusal types")
             kind, = refused
@@ -1532,6 +1568,11 @@ class Episodes:
             fields = json.loads(raw)
             require(type(fields) is list and fields[:3] == [kind, name, stamp],
                     "Wrong refusal receipt")
+            if kind == LATE_LISTING:
+                times = _late_listing(stage)
+                require(raw == as_bytes([kind, name, stamp, times]) and inventory(stage) == stamp,
+                        "Changed listing refusal")
+                raise LateListing(name, times)
             if kind in (PRIORITY, BUDGET, ORIGIN):
                 require(len(fields) == 5, "Wrong fixture receipt")
                 pin = fields[3]
@@ -2017,6 +2058,34 @@ def _cash_lines(account, checks, rows, contract):
     return lines
 
 
+def _permission_gap(journal, listing_pin, check):
+    """Explain an allowed exit only if the proof actually filled a sequence gap."""
+    raw = (journal / "listings").read_bytes()
+    require(digest(raw) == listing_pin, "Changed exit evidence")
+    uid = check["uid"]
+    proof = check["permission_ms"]
+    require(check["snapshot"] == case.SID and case.Q <= proof <= case.Q + case.PLAN.exit_wait_ms,
+            "Wrong permission clock")
+    events, marks, prefix = case.lr._read(case.PLAN, json.loads(raw), proof)
+    at, index = case.lr.entry._proof(prefix, case.Q, uid)
+    require((at, index) == (proof, check["permission_index"]) and
+            case.lr.entry.verdict(case.PLAN.initial, events, marks, uid, case.Q,
+                                  closing=True) == ("allowed", "open"), "Disputed permission")
+    row = prefix[index]
+    if row["kind"] == "mark":
+        return []
+    prior = [r for r in prefix[:index] if r["kind"] == "mark"
+             and r["through_ms"] >= case.Q and r["last"] >= row["seq"] and r["got_ms"] < proof]
+    if not prior:
+        return []
+    ev, mk, _ = case.lr._read(case.PLAN, prefix, proof-1)
+    require(case.lr.entry.verdict(case.PLAN.initial, ev, mk, uid, case.Q,
+                                  closing=True) == ("unproven", "gap"), "No earlier gap")
+    return [f"Общая лента допуска · отметка полноты {prior[0]['got_ms']-case.D:+d} мс",
+            f"Не хватало сообщения №{row['seq']} · {row['uid']} · получено {proof-case.D:+d} мс",
+            f"До его получения допуск {uid} был неизвестен"]
+
+
 def _withheld_lines(journal, listing_pin, exits, role, entry):
     """A negative verdict has no sale permission timestamp. Replay its proof."""
     snapshot, symbol = entry["key"]
@@ -2243,7 +2312,7 @@ def _held_price(account, checks, contract, rows):
 
 def _position_notes(journal, result, before, report, *, observations_only=False, successor=True,
                     edge=True, receipts=True, level_clock=True, sequence=True, delivery=True,
-                    exit_evidence=True):
+                    exit_evidence=True, permission_clock=True):
     registration, contract, tape = _released_tape(journal, result)
     notes = {}
     for role, account in report["single_case"]["values"].items():
@@ -2257,6 +2326,17 @@ def _position_notes(journal, result, before, report, *, observations_only=False,
                  and a["symbol"] == symbol and a["status"] == "idea")
         rows = tape.get(symbol, [])
         notes[role] = [] if observations_only else _cash_lines(account, report["credit_checks"], rows, contract)
+        if permission_clock and account["state"] in ("closed", "missing_exit"):
+            check, = (r for r in report["credit_checks"] if (r["snapshot"], r["uid"]) == entry["key"])
+            if check["permission_ms"] is not None:
+                gap = _permission_gap(journal, registration[3], check)
+                # Keep ordinary closed comparisons compact. Show the two clocks for
+                # a delayed or tied permission, or a blocked peer on the same feed.
+                if observations_only and account["state"] == "closed" and (
+                        gap or check["permission_ms"] >= check["price_ms"] or
+                        any(s["status"] == "denied" for s in report["planned_exits"])):
+                    notes[role].extend(_cash_lines(account, report["credit_checks"], rows, contract))
+                notes[role].extend(gap)
         if exit_evidence and observations_only and account["state"] == "missing_exit":
             check, = (r for r in report["credit_checks"] if (r["snapshot"], r["uid"]) == entry["key"])
             if check["permission_ms"] is not None:
@@ -2698,6 +2778,8 @@ def _episode_status(store, name):
         return "failed", f"Лента · конфликт цен {exc.symbol} №{exc.seq} · остаток возможен"
     except PriceOriginRefused as exc:
         return "none", f"{exc.symbol} №{exc.seq} · {exc.reason} Без входа"
+    except LateListing as exc:
+        return "none", exc.reason + " · без входа"
     except BudgetRefused as exc:
         return "none", f"{exc.reason} Всего {sum(exc.costs)}, на счёте {exc.start} · без входа"
     except PriorityRefused as exc:
@@ -2944,13 +3026,18 @@ class Window:
             self.label(self.body, message, 15, "#a63521", True).pack(pady=24)
             self.label(self.body, "Не удалось проверить запись. Проверьте длину пути "
                        "и доступ к папке Enot-M1-v01.").pack()
-        except (SelectionRefused, MinuteUnresolved, PriorityRefused, BudgetRefused, QuoteMismatch, ExpiredIdea,
+        except (LateListing, SelectionRefused, MinuteUnresolved, PriorityRefused, BudgetRefused, QuoteMismatch, ExpiredIdea,
                 PriceOriginRefused, InputRefused, QuoteUnconfirmed, DecisionMissing, RoleFailure) as exc:
             self.clear()
             self.picker.set(exc.name)
             if action == "new" and not self.refresh():
                 return
-            if isinstance(exc, PriceOriginRefused):
+            if isinstance(exc, LateListing):
+                self.label(self.body, "Сообщение пришло после срока допуска выхода.",
+                           14, "#a63521", True).pack(pady=16)
+                self.label(self.body, exc.reason).pack()
+                self.label(self.body, "План не создан. Входа и списания нет.").pack()
+            elif isinstance(exc, PriceOriginRefused):
                 self.label(self.body, f"{exc.symbol} · сделка M1 №{exc.seq}", 14, "#a63521", True).pack(pady=16)
                 self.label(self.body, exc.reason).pack()
                 self.label(self.body, f"От конца M1 · сделка получена {exc.received-case.T:+d} мс · "
