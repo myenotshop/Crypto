@@ -42,7 +42,7 @@ button{background:#8ae8ce;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:
 <h2>Все записи · секунды PTS</h2>
 <p>Указаны пробелы другой стороны. Точка не описывает интервал. Даже сплошная заметка может скрывать пропуск обеих участниц.</p>
 <pre id="rows"></pre>
-<h2>Остатки по всему источнику</h2><pre id="summary"></pre>
+<h2>Пробелы в приложенных разборах</h2><pre id="summary"></pre>
 </div>
 <script>
 "use strict";
@@ -66,6 +66,12 @@ function inspectPair(pair){
    Array.isArray(b)&&b.length===8&&b[0]===1&&b[2]===side&&/^[a-f0-9]{32}$/.test(b[1])&&/^[a-f0-9]{64}$/.test(b[3])&&
    Array.isArray(s)&&s.length===5&&Number.isFinite(s[1])&&Number.isFinite(s[2])&&s[1]<=s[2]&&
    Array.isArray(notes)&&notes.length&&notes.length<=10000);
+  const scope=pair[side].audioScope;
+  if(scope!=null){
+   const valid=n=>Number.isSafeInteger(n)&&n>=0;
+   requireData(valid(scope.selected)&&Array.isArray(scope.pending)&&scope.pending.length>0&&
+    scope.pending.every(valid)&&new Set([scope.selected,...scope.pending]).size===scope.pending.length+1);
+  }
   const seen=new Set();
   for(const n of notes){
    requireData(typeof n.id==="string"&&!ids.has(n.id)&&n.id.length===36&&(n.ref===null||seen.has(n.ref))&&
@@ -77,7 +83,7 @@ function inspectPair(pair){
  }
  requireData(signature(pair.A)===signature(pair.B));
 }
-function signature(x){return json([x.binding.filter((_,i)=>i!==2),x.scale])}
+function signature(x){return json([x.binding.filter((_,i)=>i!==2),x.scale,x.audioScope??null])}
 function counts(pair){return [pair.A.notes.length,pair.B.notes.length]}
 function gapIndex(runs,t){
  let lo=0,hi=runs.length;
@@ -195,6 +201,9 @@ function display(state){
  const summary=["Без интервальных заметок у обеих — "+json(empty)];
  for(const side of "AB"){
   const x=state.pair[side],g=x.gaps;
+  const scope=x.audioScope;
+  summary.push(scope?side+" · выбран №"+scope.selected+". Без разбора в этой паре · №"+scope.pending.join(", №"):
+   side+" · отдельный список других дорожек не приложен. Проверьте состав оригинала.");
   summary.push(side+" · "+x.notes.length+" записей · CRC журнала "+x.crc+"\n"+x.warnings+
    "\nПробелы PTS · экран "+json(g.screen)+" · звук "+json(g.sound)+" · сверка "+json(g.cross)+
    "\nИндексы с нуля, правая граница исключена · кадры "+json(g.frames)+" · текст "+json(g.text));
