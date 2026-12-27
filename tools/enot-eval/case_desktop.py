@@ -65,6 +65,62 @@ class IncompleteSave(ValueError):
     """Missing or unexpected stage. This does not identify the cause."""
 
 
+CONFLICT = "tape-conflict"
+
+
+class TapeConflict(ValueError):
+    """A verified refusal, never an outcome or permission to try again."""
+
+    def __init__(self, symbol, seq, event, deliveries):
+        super().__init__("Conflicting trade prices")
+        self.symbol, self.seq, self.event = symbol, seq, event
+        self.prices = tuple(price for _, price in deliveries)
+        self.deliveries = deliveries
+
+
+def _conflict_record(stage, pin, result, expected_stamp=None):
+    """Replay the failed group check, then identify a specific price contradiction."""
+    _directory(stage)
+    stamp = inventory(stage)
+    require(expected_stamp is None or expected_stamp == stamp, "Changed refusal files")
+    require({p.name for p in stage.iterdir()} == {"journal"}, "Unexpected refused stage")
+    journal = stage / "journal"
+    try:
+        case.view(journal, pin, result)
+    except ValueError as exc:
+        failure = exc
+    else:
+        raise ValueError("Outcome was accepted")
+    trial = journal / "trial"
+    cfg = json.loads((trial / "plan.json").read_bytes())["tape"]
+    messages = json.loads((trial / "outcome.json").read_bytes())["future"]["messages"]
+    for symbol in (case.A, case.B):
+        stream = cfg["streams"][symbol]
+        if str(failure) != f"Broken tape portion (conflict): {stream}":
+            continue
+        cut = cfg["cut_ms"]
+        seen = {}
+        for row in messages[symbol]:
+            if row["received_ms"] > cut or row["kind"] != "trade":
+                continue
+            if (row.keys() != case.tape.TRADE or row["stream"] != stream
+                    or not case.tape._int(row["seq"], 0)
+                    or not all(case.tape._int(row[k]) for k in ("event_ms", "received_ms", "price"))
+                    or row["event_ms"] > row["received_ms"]):
+                raise failure
+            key = row["seq"], row["event_ms"]
+            first = seen.setdefault(key, {})
+            price, got = row["price"], row["received_ms"]
+            first[price] = min(got, first.get(price, got))
+            if len(first) == 2:
+                deliveries = sorted((t, p) for p, t in first.items())
+                evidence = [symbol, *key, deliveries]
+                require(inventory(stage) == stamp, "Changed conflict")
+                raw = as_bytes([CONFLICT, stage.parent.name, pin, result, stamp, cut, evidence])
+                return raw, TapeConflict(*evidence)
+    raise failure
+
+
 def _tied_pair(selection):
     scores = selection["measured"]
     return (selection["candidates"] == [case.A, case.B]
@@ -907,7 +963,11 @@ class Episodes:
         markers = receipts & {LEGACY_GUARD, START}
         require(len(markers) <= 1, "Conflicting disclosure receipts")
         marker = next(iter(markers), None)
-        if stages != receipts - markers or stages not in ({"plan"}, {"plan","outcome"}):
+        conflict = CONFLICT in receipts
+        if conflict:
+            require(marker and receipts == {"plan", marker, CONFLICT}
+                    and stages == {"plan", "outcome"}, "Mixed conflict receipts")
+        elif stages != receipts - markers or stages not in ({"plan"}, {"plan","outcome"}):
             raise IncompleteSave("Incomplete save")
         claim = self._claim(name)
         if marker or claim is not None:
@@ -917,6 +977,8 @@ class Episodes:
         original = None
         legacy_plan = False
         for step in ("plan","outcome"):
+            if step == "outcome" and conflict:
+                break
             if step not in stages:
                 break
             stage, anchor = folder / step, anchors / step
@@ -956,6 +1018,20 @@ class Episodes:
         _check_registration(folder / "plan" / "journal", original)
         for stage, result in checked:
             _desktop_export(stage / "journal", original, result, check=stage / "screen")
+        if conflict:
+            require(claim is not None and {p.name for p in claim.iterdir()} == {"refused"},
+                    "Unfinished conflict")
+            anchor, seal = anchors / CONFLICT, claim / "refused"
+            require(all(p.is_file() and not p.is_symlink() for p in (anchor, seal)),
+                    "Bad conflict receipt")
+            raw = anchor.read_bytes()
+            require(seal.read_bytes() == confirmation(raw, marker), "Conflict seal mismatch")
+            fields = json.loads(raw)
+            require(type(fields) is list and len(fields) == 7
+                    and fields[:3] == [CONFLICT, name, original], "Wrong conflict receipt")
+            expected, error = _conflict_record(folder / "outcome", original, fields[3], fields[4])
+            require(raw == expected, "Changed refusal evidence")
+            raise error
         before, report = case.view(stage / "journal", original, result)
         before["input_notes"] = _input_notes(stage / "journal", before)
         before["deadlines"] = _idea_deadlines(stage / "journal", before)
@@ -989,7 +1065,17 @@ class Episodes:
         journal = stage / "journal"
         shutil.copytree(folder / "plan" / "journal", journal)
         result = case.reveal(journal, pin, "demo")
-        self._commit(stage, anchors, pin, result)
+        try:
+            self._commit(stage, anchors, pin, result)
+        except ValueError as exc:
+            if not str(exc).startswith("Broken tape portion (conflict): "):
+                raise
+            # Do not turn a failed export or an unrelated mark error into a price diagnosis.
+            raw, _ = _conflict_record(stage, pin, result)
+            _publish_receipt(anchors / CONFLICT, raw)
+            _publish_receipt(claim / "refused", confirmation(raw, marker))
+            self.read(name)  # Only verified records can raise TapeConflict.
+            raise
         raw = (anchors / "outcome").read_bytes()
         _publish_receipt(claim / "complete", confirmation(raw, marker))
         return result
@@ -1562,6 +1648,8 @@ def _episode_status(store, name):
         if all(summary["values"][r]["state"] == "pass" for r in case.ROLES):
             return "none", "Без входа"
         return "closed", "Закрыто · открытых позиций нет"
+    except TapeConflict as exc:
+        return "failed", f"Лента · конфликт цен {exc.symbol} №{exc.seq} · остаток возможен"
     except BudgetRefused as exc:
         return "none", f"{exc.reason} Всего {sum(exc.costs)}, на счёте {exc.start} · без входа"
     except PriorityRefused as exc:
@@ -1844,6 +1932,14 @@ class Window:
                 for symbol, price, quote in exc.differences:
                     self.label(self.body, f"{symbol} · план {price}, котировка {quote}").pack()
             self.label(self.body, "Попытка отклонена. Выберите другой пример или создайте новый.").pack()
+        except TapeConflict as exc:
+            self.clear()
+            self.label(self.body, "Противоречие в ленте. Результаты всех вариантов скрыты.",
+                       15, "#a63521", True).pack(pady=24)
+            self.label(self.body, f"{exc.symbol} · сделка №{exc.seq} · событие +{exc.event-case.D} мс").pack()
+            for got, price in exc.deliveries:
+                self.label(self.body, f"Цена {price} · получено +{got-case.D} мс").pack()
+            self.label(self.body, "Повторное раскрытие запрещено. Выберите другой пример.").pack()
         except IncompleteSave:
             self.clear()
             self.label(self.body,"Неполная запись. Результат скрыт.",15,"#a63521",True).pack(pady=24)
