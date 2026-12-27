@@ -57,6 +57,35 @@ class IncompleteSave(ValueError):
     """Missing or unexpected stage. This does not identify the cause."""
 
 
+class StorageProbeFailed(OSError):
+    """The profile failed a disposable write before the episode was touched."""
+
+
+def _probe_paths(home):
+    """Exercise the actual filesystem before reserving a plan or a reveal.
+
+    The longest directory in this fixture ends in view/tmpXXXXXXXX (118
+    relative ASCII characters). Its temporary file ends in /complete (127).
+    The longest component is a 64-character identifier plus .capture.
+    Test the resolved path too: exports use resolve(), the journal need not.
+    """
+    try:
+        home.mkdir(parents=True, exist_ok=True)
+        _directory(home)
+        for parent in dict.fromkeys((home.absolute(), home.resolve(strict=True))):
+            with TemporaryDirectory(dir=parent, prefix=".probe-") as tmp:
+                root = Path(tmp)
+                padding = 118 - len(root.name) - 2 - 72
+                if padding < 1:
+                    raise StorageProbeFailed("Unexpected temporary name")
+                deepest = root / ("p" * padding) / ("x" * 72)
+                deepest.mkdir(parents=True)
+                with (deepest / "complete").open("xb"):
+                    pass
+    except OSError as exc:
+        raise StorageProbeFailed("Profile write check failed") from exc
+
+
 def _publish_receipt(target, receipt):
     """Publish once, with no cleanup pending inside the strict episode index.
 
@@ -126,6 +155,7 @@ class Episodes:
             except FileNotFoundError:
                 continue
             raise FileExistsError("Reserved episode name")
+        _probe_paths(self.home)
         anchors.mkdir(parents=True)
         folder.mkdir(parents=True)
         stage = folder / "plan"
@@ -230,6 +260,7 @@ class Episodes:
         if expected_pin is not None and pin != expected_pin:
             raise PlanChanged("Reopen the restored plan")
         require(result is None, "Already revealed")
+        _probe_paths(self.home)
         # Publish the first irreversible step as a regular file. Empty
         # directories can disappear in transit. Keep the old three-field
         # format's marker and block readers unaware of the new one.
@@ -758,6 +789,13 @@ class Window:
             if not result:
                 self.shown_pin = pin
                 self.show_button.configure(state="normal")
+        except StorageProbeFailed:
+            self.clear()
+            message = ("Новый пример не создан." if action == "new"
+                       else "Раскрытие не начато. План сохранён.")
+            self.label(self.body, message, 15, "#a63521", True).pack(pady=24)
+            self.label(self.body, "Не удалось проверить запись. Проверьте длину пути "
+                       "и доступ к папке Enot-M1-v01.").pack()
         except IncompleteSave:
             self.clear()
             self.label(self.body,"Неполная запись. Результат скрыт.",15,"#a63521",True).pack(pady=24)
