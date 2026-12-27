@@ -45,10 +45,10 @@ button{background:#8ae8ce;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:
 <button id="breakNext">Следующий разрыв</button>
 <label>Номер по времени <input id="breakNumber" inputmode="numeric" size="7" maxlength="6"></label>
 <button id="breakGo">Показать</button>
-<button id="breakLongest">Самый длинный</button>
+<button id="breakLongest">Самый длинный из отмеченных</button>
 <p id="breakRange" role="status"></p>
 <button id="breakContext">Найти изменения с конца этого разрыва</button>
-<p>Фильтр точек действует только на изменения ниже. Проверьте оригинал по обе стороны границы. Внутри разрыва нет кадров по данным выгрузок. Это ничего не говорит о звуке или действиях преподавателя.</p>
+<p>Фильтр точек действует только на изменения ниже. Проверьте оригинал по обе стороны границы. Здесь только промежутки больше одного тика между известным концом кадра и началом следующего. Края записи сверяйте отдельно. Повтор одного изображения не доказывает, что запись шла. Это ничего не говорит о звуке или действиях преподавателя.</p>
 </section>
 <section>
 <h2>Изменения экрана</h2>
@@ -308,8 +308,8 @@ function showBreaks(ca,cb){
   return;
  }
  const warning=ca.uncertainTiming!==false||cb.uncertainTiming!==false?
-  "Границы могут быть неточными или кадры растянуты. Сверьте frames.jsonl. ":"";
- info.textContent=warning+"Разрывов по двум выгрузкам "+gaps.length+". Непрерывность этим не подтверждена.";
+  "Границы могут быть неточными или кадры растянуты. В список могли не попасть даже длинные перерывы. Сверьте frames.jsonl. ":"";
+ info.textContent=warning+"Отмеченных разрывов по двум выгрузкам "+gaps.length+". Непрерывность этим не подтверждена.";
  if(!gaps.length)return;
  let index=0,max=0;
  const length=i=>gaps[i][1]-gaps[i][0];
