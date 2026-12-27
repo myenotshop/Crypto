@@ -2837,6 +2837,91 @@ class Desktop(TestCase):
         other["snapshot_exit_evidence"]["roles"]["local"]["cash"] = None
         self.assertIn("Недостаточно", desktop._copy_differences(report, other))
 
+    def test_closed_credit_copy_reopens_and_distinguishes_availability(self):
+        c = desktop.case
+        a = self.store
+        b, same = [desktop.Episodes(shutil.copytree(self.home, self.home.parent / label))
+                   for label in ("delayed", "repeat")]
+        for store, offset in ((a, 60500), (b, 62000), (same, 60500)):
+            world = c._world("demo")
+            world["messages"][c.B][-1]["received_ms"] = c.D + offset
+            with patch.object(c, "_world", return_value=world):
+                store.reveal(self.name)
+        stamp = desktop.inventory(self.home.parent)
+        with patch.object(c, "_world", side_effect=AssertionError):
+            for x, y in ((a, same), (same, a)):
+                status, text = desktop._compare_episode(x, y, self.name)
+                self.assertEqual(status, "match")
+                self.assertNotIn("Зачисление", text)
+            for x, y, tx, ty in ((a, b, 60500, 62000), (b, a, 62000, 60500)):
+                w = self.controller()
+                w.store = x
+                w.picker.set(self.name)
+                with patch("tkinter.filedialog.askdirectory", return_value=str(y.home.resolve())):
+                    w.open()
+                    key = w.draw.call_args.args[:2]
+                    w.compare_copy(self.name, *key)
+                    msg = w.label.call_args_list[-2].args[1]
+                    self.assertIn("Лидер оборота · TEST-B#1 · продажа подтверждена", msg)
+                    self.assertNotIn(c.A, msg)
+                    self.assertNotIn("Полный отказ", msg)
+                    self.assertNotIn("итоги и границы", msg)
+                    earlier = "В текущей" if tx < ty else "Во второй"
+                    self.assertIn(f"{earlier} копии сумма 64 доступна на 1500 мс раньше.", msg)
+                    for store, side, offset in ((x, "Текущая", tx), (y, "Вторая", ty)):
+                        _, code, _, report = store.read(self.name)
+                        self.assertIn(code, msg)
+                        acct = report["single_case"]["values"]["A"]
+                        sale, = [r for r in acct["ledger"] if r["action"] == "exit"]
+                        self.assertEqual((sale["at_ms"]-c.D, sale["before"], sale["after"]), (offset, 30, 94))
+                        self.assertEqual((acct["net"], acct["valuation"]["drawdown"]["exact"]), (-7, 9))
+                        self.assertIn(f"{side} · цена 65 подтверждена +{offset} мс · допуск +60100 мс\n"
+                                      f"Зачисление +{offset} мс · свободно 30 → 94 · комиссия выхода 1", msg)
+                    w.open()
+                    self.assertEqual(w.draw.call_args.args[:2], key)
+        self.assertEqual(stamp, desktop.inventory(self.home.parent))
+
+    def test_credit_copy_permission_gates_earlier_price_and_tied_proof(self):
+        c = desktop.case
+        with self.delayed_stop(60999):
+            name = self.store.new()
+        other = desktop.Episodes(shutil.copytree(self.home, self.home.parent / "tie"))
+        for store, delay in ((self.store, 500), (other, 999)):
+            world = c._world("demo")
+            world["messages"][c.A][-1]["received_ms"] = c.Q + delay
+            with patch.object(c, "_world", return_value=world):
+                store.reveal(name)
+        status, msg = desktop._compare_episode(self.store, other, name)
+        self.assertEqual(status, "conflict")
+        self.assertIn("Текущая · цена 68 подтверждена +60500 мс · допуск +60999 мс", msg)
+        self.assertIn("Вторая · цена 68 подтверждена +60999 мс · допуск +60999 мс", msg)
+        self.assertEqual(msg.count("Зачисление +60999 мс · свободно 40 → 107"), 2)
+        self.assertNotIn("раньше", msg)
+        self.assertNotIn(c.B, msg)
+        _, _, _, report = other.read(name)
+        check, = [r for r in report["credit_checks"] if r["uid"] == c.A]
+        check["earliest_credit_ms"] += 1
+        msg = desktop._copy_differences(self.store.read(name)[3], report)
+        self.assertIn("недостаточно данных для сверки зачисления", msg)
+        self.assertNotIn("Зачисление", msg)
+
+    def test_closed_credit_copy_zero_proceeds_and_different_net(self):
+        c = desktop.case
+        other = desktop.Episodes(shutil.copytree(self.home, self.home.parent / "zero"))
+        self.store.reveal(self.name)
+        world = c._world("demo")
+        world["messages"][c.A][-2]["price"] = 1
+        world["messages"][c.A][-1]["received_ms"] = c.Q + 5000
+        with patch.object(c, "_world", return_value=world):
+            other.reveal(self.name)
+        status, msg = desktop._compare_episode(self.store, other, self.name)
+        self.assertEqual(status, "conflict")
+        self.assertIn("Вторая · цена 1 подтверждена +65000 мс", msg)
+        self.assertIn("Зачисление +65000 мс · свободно 40 → 40", msg)
+        self.assertNotIn("раньше", msg)
+        self.assertIn("Вторая · чистыми -61", msg)
+        self.assertNotIn(c.B, msg)
+
     def test_equal_net_copy_dialog_explains_drawdown_and_reopens_current(self):
         c = desktop.case
         other = desktop.Episodes(shutil.copytree(self.home, self.home.parent / "flat"))
