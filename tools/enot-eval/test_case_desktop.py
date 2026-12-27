@@ -473,7 +473,7 @@ class Desktop(TestCase):
             self.assertIn(f"Свободно {certain} · комиссии 1", lines)
             folder = self.store.paths(name)[0]
             screen = folder / "outcome" / "screen"
-            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 35)
+            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 36)
             for ext in ("html", "svg"):
                 raw = (screen / ("after." + ext)).read_text(encoding="utf-8")
                 self.assertEqual(raw.count("Комиссия за вход 1, за выход — ?"), 1)
@@ -1668,6 +1668,68 @@ class Desktop(TestCase):
             with self.assertRaisesRegex(ValueError, "Inconsistent shared branch"):
                 desktop._joint_exit_lines(report)
 
+    def test_unused_m1_quotes_do_not_change_the_accounts(self):
+        c = desktop.case
+        with self.minute_total(c.A, 288, 230):
+            name = self.store.new()
+        source = self.home
+        baseline = None
+        for mode, detail in (("demo", "цена 65 подтверждена +60500 мс"),
+                             ("gap-b", "цена не подтверждена · нет отметки полноты"),
+                             ("no6", "цена не подтверждена · пропуск в ленте"),
+                             ("changed", "цена 82 подтверждена +60500 мс")):
+            self.home = shutil.copytree(source, source.parent / mode)
+            self.store = desktop.Episodes(self.home)
+            world = c._world("gap-b" if mode == "gap-b" else "demo")
+            if mode == "no6":
+                world["messages"][c.B].pop(-2)
+            if mode == "changed":
+                world["messages"][c.B][-2]["price"] = 82
+            with patch.object(c, "_world", return_value=world):
+                self.store.reveal(name)
+            stamp = desktop.inventory(self.home)
+            with patch.object(c, "_world", side_effect=AssertionError):
+                report = desktop.Episodes(self.home).read(name)[3]
+            note = f"{c.B} · без покупки · {detail}"
+            self.assertEqual(report["unused_quotes"], {(c.SID, c.B): note})
+            screen = self.store.paths(name)[0] / "outcome" / "screen"
+            self.assertIn(note, self.rendered(name))
+            for ext in ("html", "svg"):
+                self.assertNotIn("без покупки · цена", (screen / ("before."+ext)).read_text("utf8"))
+                self.assertIn(note, (screen / ("after."+ext)).read_text("utf8"))
+            self.assertEqual(desktop.inventory(self.home), stamp)
+            if baseline is None:
+                baseline = report
+                continue
+            self.assertEqual(report["single_case"], baseline["single_case"])
+            for first, second in ((baseline, report), (report, baseline)):
+                text = desktop._copy_differences(first, second)
+                self.assertIn("итоги и границы просадки карточек совпадают", text)
+                self.assertIn(note, text)
+                self.assertIn("цена 65 подтверждена", text)
+
+    def test_common_missing_exit_explains_absent_pass_comparison(self):
+        c = desktop.case
+        with self.minute_total(c.A, 288, 230):
+            name = self.store.new()
+        note = "Без цены выхода сравнение с полным отказом невозможно."
+        for episode, mode in ((name, "gap"), (self.name, "gap-b")):
+            with patch.object(c, "_world", return_value=c._world(mode)):
+                self.store.reveal(episode)
+            report = self.store.read(episode)[3]
+            screen = self.store.paths(episode)[0] / "outcome" / "screen"
+            views = ["\n".join(self.rendered(episode))]
+            views.extend((screen / ("after."+ext)).read_text("utf8") for ext in ("html", "svg"))
+            for view in views:
+                self.assertEqual(note in view, episode == name)
+                self.assertNotIn(f"{c.A} · без покупки", view)
+            if episode == name:
+                for role in ("local", "A"):
+                    self.assertIsNone(report["single_case"]["values"][role]["net"])
+            else:
+                self.assertEqual(report["unused_quotes"], {})
+                self.assertIn("без цены выхода нет сравнения чистых итогов", views[0])
+
     def test_common_permission_follows_the_bought_key_not_equal_proceeds(self):
         c = desktop.case
         prepare = c.prepare
@@ -2682,7 +2744,7 @@ class Desktop(TestCase):
             old = self.store.reveal(name)
         self.assertEqual(modern.reveal(name), old)
         stamp = desktop.inventory(self.home.parent)
-        for first, second, a, b in ((self.store, modern, 1, 35), (modern, self.store, 35, 1)):
+        for first, second, a, b in ((self.store, modern, 1, 36), (modern, self.store, 36, 1)):
             w = self.controller()
             w.store = first
             w.picker.set(name)
@@ -3372,7 +3434,7 @@ class Desktop(TestCase):
         for step in ("plan", "outcome"):
             screen = self.folder / step / "screen"
             receipt = json.loads((screen / "receipts.json").read_bytes())
-            self.assertEqual(receipt["version"], 35)
+            self.assertEqual(receipt["version"], 36)
             self.assertEqual(receipt["decision"], pin)
             self.assertEqual(receipt["outcome"], result if step == "outcome" else None)
             for ext in ("html", "svg"):
@@ -3412,7 +3474,7 @@ class Desktop(TestCase):
         pin = self.store.read(self.name)[0]
         manifest = screen / "receipts.json"
         raw = manifest.read_bytes()
-        for version in (*range(1, 35), 36):
+        for version in (*range(1, 36), 37):
             manifest.write_text(json.dumps(dict(json.loads(raw), version=version)), encoding="utf-8")
             with self.assertRaises(ValueError):
                 desktop._desktop_export(journal, pin, None, check=screen)
