@@ -1049,6 +1049,43 @@ def bind_navigation(root, canvas, picker):
                       move(event, canvas.yview_scroll, units, "units"))
 
 
+def _episode_status(store, name):
+    """Summarize only a verified read. Never reveal, repair or trust a cached result."""
+    try:
+        _, result, _, report = store.read(name)
+        if result is None:
+            return "plan", "План · исход скрыт"
+        summary = report["single_case"]
+        if not summary:
+            return "unknown", "Неизвестно · исход не подтверждён"
+        opened, missing = [], []
+        for role in case.ROLES:
+            account = summary["values"][role]
+            state = account["state"]
+            if state in ("withheld", "missing_exit"):
+                target = opened if state == "withheld" else missing
+                target.append(f'{case.NAMES[role]} / {account["key"][1]}')
+            else:
+                require(state in ("closed", "pass"), "Unexpected position state")
+        messages = []
+        if opened:
+            messages.append("Открыто · " + ", ".join(opened))
+        if missing:
+            messages.append("Неизвестно · " + ", ".join(missing))
+        if messages:
+            return ("open" if opened else "unknown"), " | ".join(messages)
+        if all(summary["values"][r]["state"] == "pass" for r in case.ROLES):
+            return "none", "Без входа"
+        return "closed", "Закрыто · открытых позиций нет"
+    except (QuoteMismatch, ExpiredIdea):
+        return "none", "Попытка отклонена · без списания"
+    except Exception as exc:
+        # Isolate a failed record. No result or exception text from unverified data.
+        reason = ("неполная запись" if isinstance(exc, IncompleteSave) else
+                  "другая версия" if isinstance(exc, RegistrationMismatch) else "ошибка чтения")
+        return "failed", f"Не проверено · {reason} · остаток возможен"
+
+
 class Window:
     def __init__(self, root, store):
         import tkinter as tk
@@ -1056,6 +1093,7 @@ class Window:
         self.tk, self.store, self.active = tk, store, None
         self.shown_pin = None
         self.body = None
+        self._scan = None
         self.has_episodes = False
         root.title("Енот v0.1 «Разведчик»  /  Учебный эпизод M1")
         root.geometry("1080x780")
@@ -1088,6 +1126,8 @@ class Window:
         self.show_button = button(actions, "Раскрыть", self.reveal, TEAL)
         self.show_button.pack(side="left")
         self.show_button.configure(state="disabled")
+        self.overview_button = button(actions, "Сводка эпизодов", self.overview, NAVY)
+        self.overview_button.pack(side="left", padx=(8,0))
         self.label(actions, "PgUp / PgDn", 10, MUTED).pack(side="right")
         # Keep the full open button. Only the selector expands or shrinks.
         ring = tk.Frame(menu, bg=PAPER, padx=3, pady=3)
@@ -1112,6 +1152,68 @@ class Window:
         bind_navigation(root, self.canvas, self.picker)
         if self.refresh():
             self.prompt()
+            self._start_overview()
+
+    def overview(self):
+        self.clear()
+        if self.refresh():
+            self.prompt()
+            self._start_overview()
+
+    def _start_overview(self):
+        if not self._choices:
+            return
+        # Snapshot names only. Schedule one read per callback, with no worker
+        # touching Tk or sharing the journal while a disclosure is in progress.
+        token = self._scan = object()
+        names = iter(self._choices)
+        total = len(self._choices)
+        counts = dict.fromkeys(("open", "unknown", "failed", "plan", "closed", "none"), 0)
+        summary = self.label(self.body, "", 11, NAVY, True)
+        summary.pack(fill="x", pady=4)
+        self.label(self.body, "Учебные эпизоды, включая повторы. Открытый остаток имеет приоритет в счёте. "
+                   "Для обновления нажмите «Сводка эпизодов». "
+                   "Выберите строку для повторной проверки.", 10).pack(fill="x", pady=3)
+        groups = {}
+        for key in counts:
+            groups[key] = self.tk.Frame(self.body, bg=PAPER)
+            groups[key].pack(fill="x")
+
+        def progress():
+            left = total - sum(counts.values())
+            summary.configure(text=(
+                f"В очереди {left} · открыто {counts['open']} · неизвестно {counts['unknown']}"
+                f" · не проверено {counts['failed']}\nПлан {counts['plan']} · закрыто {counts['closed']}"
+                f" · без входа {counts['none']} · всего {total}"))
+            if left:
+                self.body.after(15, advance)
+
+        def advance():
+            if self._scan is not token:
+                return
+            name = next(names)
+            kind, message = _episode_status(self.store, name)
+            counts[kind] += 1
+
+            def visit():
+                if self._scan is token:
+                    self.picker.set(name)
+                    self.open()
+
+            color = "#a63521" if kind in ("open", "failed") else NAVY
+            row = self.tk.Button(groups[kind], text=f"{name}   ·   {message}", command=visit,
+                                 anchor="w", justify="left", wraplength=600, takefocus=True,
+                                 bg="white", fg=color, relief="flat", font=("Segoe UI", 10),
+                                 highlightthickness=2, highlightcolor="#d87709")
+            row.pack(fill="x", pady=2)
+            def activate(_):
+                visit()
+                return "break"
+            for key in ("<Return>", "<KP_Enter>"):
+                row.bind(key, activate)
+            progress()
+
+        progress()
 
     def prompt(self):
         if not self.has_episodes:
@@ -1132,6 +1234,7 @@ class Window:
                              anchor="w", font=("Segoe UI",size,"bold" if bold else "normal"))
 
     def clear(self):
+        self._scan = None
         self.active = None
         self.shown_pin = None
         self.show_button.configure(state="disabled")
@@ -1151,6 +1254,7 @@ class Window:
     def refresh(self):
         try:
             choices = self.store.names()
+            self._choices = tuple(choices)
             self.picker.configure(values=choices)
             self.has_episodes = bool(choices)
             # Time can repeat or go backwards. Never infer recency from a suffix.
