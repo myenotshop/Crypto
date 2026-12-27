@@ -2844,68 +2844,118 @@ def _copy_value(account):
     return text
 
 
+def _copy_role_value(report, role, key):
+    """Only compare facts corroborated for this role in the same verified snapshot."""
+    facts, evidence = report["exit_facts"], report["snapshot_exit_evidence"]
+    sid, symbol = key
+    unit = evidence["instruments"].get(symbol)
+    balance = evidence["roles"].get(role)
+    outcomes = [branch.get(role) for branch in facts["branches"].values()]
+    checks = [r for r in report["credit_checks"] if (r["snapshot"], r["uid"]) == key]
+    entries = [r for r in facts["entries"][role]["rows"] if r["action"] == "enter"]
+    if (sid != case.SID or not unit or not balance or not outcomes or len(checks) != 1
+            or len(entries) != 1 or entries[0]["key"] != key
+            or any(not r or r["key"] != key for r in outcomes)):
+        return None
+    entry, check = entries[0], checks[0]
+    proof, permit = check["price_ms"], check["permission_ms"]
+    credit, at = unit["credit_if_sold"], check["earliest_credit_ms"]
+    floor, ceiling = balance["cash_min"], balance["cash_max"]
+    states = {r["state"] for r in outcomes}
+    fees = balance["fees_min"]
+    if unit["state"] == "closed":
+        net = balance["net"]
+        if (states != {"closed"} or None in (proof, permit, credit, at, net)
+                or at != max(proof, permit) or floor != ceiling or floor != balance["cash"]
+                or floor != entry["after"] + credit or net != floor - entry["before"]
+                or fees != balance["fees_max"] or fees != entry["fee"] + case.linked.FEE
+                or any(r["cash"] != floor or r["fees"] != fees for r in outcomes)):
+            return None
+        value = f"{net:+d}" if net else "0"
+        return ("продажа подтверждена",
+                f"зачислено {credit} · свободно {floor} · комиссии {fees} · чистыми {value} · "
+                f"цена выхода {credit+case.linked.FEE} подтверждена {proof-case.D:+d} мс · "
+                f"зачисление {at-case.D:+d} мс")
+    if (at is not None or balance["net"] is not None or floor != entry["after"]
+            or fees != entry["fee"] or balance["fees_max"] != fees + case.linked.FEE):
+        return None
+    if credit is None:
+        missing = unit["state"] == "missing_price" and permit is not None
+        if (not missing and (unit["state"] != "unproven_no_price" or permit is not None)
+                or states != ({"missing_exit"} if missing else {"withheld", "missing_exit"})
+                or proof is not None or ceiling is not None or balance["cash"] is not None
+                or any(r["minimum"] != floor for r in outcomes)):
+            return None
+        cash = f"не ниже {floor}, верх неизвестен"
+        price = "цена выхода не подтверждена"
+        if missing:
+            price += f" · допуск подтверждён {permit-case.D:+d} мс"
+    else:
+        amounts = {r["cash"] for r in outcomes}
+        if (unit["state"] != "unproven" or permit is not None or proof is None
+                or states != {"withheld", "closed"} or amounts != {floor, floor + credit}
+                or max(amounts) != ceiling or balance["cash"] != (floor if len(amounts) == 1 else None)
+                or any((r["cash"], r["fees"]) != (
+                    (floor + credit, fees + case.linked.FEE) if r["state"] == "closed"
+                    else (floor, fees)) for r in outcomes)):
+            return None
+        cash = (f"точно {floor}" if len(amounts) == 1
+                else " или ".join(str(n) for n in sorted(amounts)))
+        price = f"цена выхода {credit+case.linked.FEE} подтверждена {proof-case.D:+d} мс"
+    return ("продажа не доказана",
+            f"свободно {cash} · {price} · комиссии {fees} или {balance['fees_max']}")
+
+
 def _conditional_copy_values(report):
-    """Use only a verified snapshot and its own exit branches, never joint extrema."""
     if not report or report.get("status") != "unproven_exit":
         return None
-    facts = report.get("exit_facts")
-    evidence = report.get("snapshot_exit_evidence")
+    facts, evidence = report.get("exit_facts"), report.get("snapshot_exit_evidence")
     if (not facts or not evidence or evidence["snapshot"] != case.SID
             or not evidence["roles"] or not evidence["instruments"]):
         return None
     values = {}
     for role in case.ROLES:
         key = facts["entries"][role]["key"]
-        if not key:
-            continue
-        sid, symbol = key
-        unit = evidence["instruments"].get(symbol)
-        if sid != case.SID or not unit or unit["state"] not in ("unproven", "unproven_no_price"):
-            return None
-        balance = evidence["roles"][role]
-        outcomes = [branch[role] for branch in facts["branches"].values()]
-        proofs = [r["price_ms"] for r in report["credit_checks"] if (r["snapshot"], r["uid"]) == key]
-        if (len(proofs) != 1 or not outcomes or any(r["key"] != key for r in outcomes)
-                or balance["net"] is not None):
-            return None
-        proof = proofs[0]
-        credit = unit["credit_if_sold"]
-        floor, ceiling = balance["cash_min"], balance["cash_max"]
-        states = {r["state"] for r in outcomes}
-        if credit is None:
-            if (proof is not None or states != {"withheld", "missing_exit"} or ceiling is not None
-                    or balance["cash"] is not None or any(r["minimum"] != floor for r in outcomes)):
-                return None
-            cash = f"не ниже {floor}, верх неизвестен"
-            price = "цена выхода не подтверждена"
-        else:
-            amounts = {r["cash"] for r in outcomes}
-            if (proof is None or states != {"withheld", "closed"} or None in amounts
-                    or min(amounts) != floor or max(amounts) != ceiling
-                    or balance["cash"] != (floor if len(amounts) == 1 else None)):
-                return None
-            cash = (f"точно {floor}" if len(amounts) == 1
-                    else " или ".join(str(n) for n in sorted(amounts)))
-            price = f"цена выхода {credit+case.linked.FEE} подтверждена +{proof-case.D} мс"
-        values[role] = (symbol, f"свободно {cash} · {price}")
+        if key:
+            values[role] = (key, _copy_role_value(report, role, key))
     return values or None
 
 
 def _conditional_copy_differences(left, right):
     first, second = map(_conditional_copy_values, (left, right))
+    unavailable = "Недостаточно данных для сравнения карточек."
     if not first or not second or first.keys() != second.keys():
-        return "Недостаточно данных для сравнения карточек."
+        return unavailable
     lines = []
-    for role, (symbol, value) in first.items():
-        other_symbol, other = second[role]
-        if symbol != other_symbol:
-            return "Недостаточно данных для сравнения карточек."
-        if value != other:
-            name = "Енот" if role == "local" else case.NAMES[role]
-            lines.extend([f"{name} · {symbol}", f"Текущая · {value}", f"Вторая · {other}"])
+    for role, (key, value) in first.items():
+        other_key, other = second[role]
+        name = "Енот" if role == "local" else case.NAMES[role]
+        if key != other_key or not value or not other:
+            lines.append(f"{name} · {unavailable}")
+            continue
+        if value == other:
+            continue
+        status, current = value
+        other_status, alternative = other
+        title = f"{name} · {key[1]}"
+        if status == other_status:
+            if status == "продажа подтверждена":
+                title += f" · {status}"
+            elif all(v and v[0] == status for group in (first, second) for _, v in group.values()):
+                title += " · Факт продажи и чистый итог неизвестны."
+            else:
+                title += f" · {status} · чистый итог неизвестен"
+        else:
+            current = f"{status} · {current}"
+            alternative = f"{other_status} · {alternative}"
+            if status == "продажа не доказана":
+                current += " · чистый итог неизвестен"
+            if other_status == "продажа не доказана":
+                alternative += " · чистый итог неизвестен"
+        lines.extend([title, f"Текущая · {current}", f"Вторая · {alternative}"])
     if not lines:
         return "Данные о цене выхода и свободных средствах совпадают. Записи исхода различаются."
-    return "\n".join(["Допуск выхода не подтверждён. Факт продажи и чистый итог неизвестны.", *lines])
+    return "\n".join(lines)
 
 
 def _copy_differences(left, right):
