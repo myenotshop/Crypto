@@ -885,6 +885,50 @@ def _open_balances(report):
     return balances
 
 
+def _exit_reason(journal, result, report):
+    """Replay the sealed feed at the exit cutoff. Do not infer a missing event's uid."""
+    registration, _, _ = _released_tape(journal, result)
+    raw = (journal / "listings").read_bytes()
+    require(digest(raw) == registration[3], "Changed exit evidence")
+    rows = json.loads(raw)
+    sales = case.lr.closing.decisions(case.PLAN, rows, report["attempts"], case.lr._read)
+    require(sales == report["planned_exits"], "Disputed exit reasons")
+    unknown = [r for r in sales if r["status"] == "unproven"]
+    deadline = case.Q + case.PLAN.exit_wait_ms
+    require(unknown and all(r["at_ms"] == case.Q and r["deadline_ms"] == deadline
+                            and r["snapshot"] == case.SID for r in unknown), "Wrong exit cutoff")
+    events, _, prefix = case.lr._read(case.PLAN, rows, deadline)
+    reasons = {r["reason"] for r in unknown}
+    symbols = ", ".join(r["uid"] for r in unknown)
+    lines = [f"Допуск выхода не подтверждён · {symbols} · срок {deadline-case.D:+d} мс"]
+    if reasons == {"no_mark"}:
+        summary = "нет отметки на момент выхода"
+        lines.append(f"К сроку нет отметки полноты за период до {case.Q-case.D:+d} мс включительно.")
+    elif reasons == {"gap"}:
+        # Use the least demanding covering mark. Count distinct events only.
+        last, got = min((r["last"], r["got_ms"]) for r in prefix
+                        if r["kind"] == "mark" and r["through_ms"] >= case.Q)
+        first = 1
+        while first in events:
+            first += 1
+        require(first <= last, "No missing sequence")
+        missing = last - sum(n <= last for n in events)
+        summary = f"нет сообщения №{first}"
+        lines.extend([f"Отметка полноты получена {got-case.D:+d} мс · до №{last} включительно",
+                      f"Нет сообщения №{first} · всего пропущено {missing}",
+                      "К какому инструменту относится пропуск, неизвестно."])
+    else:
+        require(reasons == {"unknown_scope"}, "Unexpected exit reason")
+        summary = f"неясен охват · {symbols}"
+        for sale in unknown:
+            uid = sale["uid"]
+            notice = next(r for r in prefix if r["kind"] == "unclear" and r["uid"] == uid
+                          and r["effective_ms"] <= case.Q)
+            lines.append(f"{uid} · неясен охват сообщения №{notice['seq']} · "
+                         f"получено {notice['got_ms']-case.D:+d} мс")
+    return {"summary": summary, "lines": lines}
+
+
 def _conditional_prices(journal, result, report):
     """Only a proven entry with unknown sale permission and a proven quote."""
     facts = report["exit_facts"]
@@ -1249,6 +1293,8 @@ def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=No
         names = _role_names(report, decisions)
         lines.extend(_plan_context(decisions, include_reasons=True))
     lines.extend(f"{names[role]} · {value}" for role, value in _protection(report).items())
+    if report and report.get("exit_reason"):
+        lines.extend(report["exit_reason"]["lines"])
     lines.extend(_conditional_labels(report, names))
     if followup:
         if report is None:
@@ -1352,15 +1398,17 @@ def _desktop_export(journal, pin, result, *, check=None):
         if metadata.get("version") == 1:
             return case.export(journal, pin, result, check=check)
         version = metadata.get("version")
-        require(version in range(2, 30), "Unknown desktop screen")
+        require(version in range(2, 31), "Unknown desktop screen")
 
     before, report = case.view(journal, pin, result)
     summary = report and report["single_case"]
     missing = [account for account in summary["values"].values()
                if account["state"] == "missing_exit"] if summary else []
     if version is None:
-        version = 29
+        version = 30
     origin_lines = _origin_lines(before, _origins(journal, before)) if version >= 22 else ()
+    if version >= 30 and result is not None and report["status"] == "unproven_exit":
+        report["exit_reason"] = _exit_reason(journal, result, report)
     if version >= 28 and result is not None and report.get("exit_facts"):
         report["conditional_prices"] = _conditional_prices(journal, result, report)
     if version >= 14 and result is not None and summary:
@@ -1693,6 +1741,8 @@ class Episodes:
             report["position_notes"] = _position_notes(stage / "journal", result, before, report)
             report["mark_notes"], report["exit_notes"] = _tape_notes(
                 stage / "journal", result, report["single_case"], proofs=report["entry_proofs"])
+        if result is not None and report["status"] == "unproven_exit":
+            report["exit_reason"] = _exit_reason(stage / "journal", result, report)
         if result is not None and report.get("exit_facts"):
             report["conditional_prices"] = _conditional_prices(stage / "journal", result, report)
         return original, result, before, report
@@ -2754,6 +2804,8 @@ def _episode_status(store, name):
             return "plan", "План · исход скрыт"
         summary = report["single_case"]
         if not summary:
+            if report.get("exit_reason"):
+                return "unknown", "Допуск выхода не подтверждён · " + report["exit_reason"]["summary"]
             return "unknown", "Неизвестно · исход не подтверждён"
         opened, missing = [], []
         for role in case.ROLES:
@@ -3218,6 +3270,9 @@ class Window:
         if result is not None and report["single_case"] is None:
             reason, known = case._unresolved(report)
             line("02    " + reason + "    ·    " + result[:12], 14, NAVY, True)
+            if report.get("exit_reason"):
+                for note in report["exit_reason"]["lines"]:
+                    line(note, 10)
             if report.get("exit_facts"):
                 for first, last in case._conditional_lines(report):
                     line(first)
