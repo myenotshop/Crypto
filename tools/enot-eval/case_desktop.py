@@ -1854,6 +1854,38 @@ def bind_navigation(root, canvas, picker):
                       move(event, canvas.yview_scroll, units, "units"))
 
 
+def _copy_value(account):
+    """Compare displayed evidence, without treating an unknown amount as zero."""
+    net = account["net"]
+    total = "итог неизвестен" if net is None else f"чистыми {net:+d}" if net else "чистыми 0"
+    valuation = account["valuation"]
+    grid = valuation["drawdown"]
+    state = {"pass": "без покупки", "closed": "закрыта", "withheld": "выход запрещён",
+             "missing_exit": "нет цены выхода"}[account["state"]]
+    text = f"{total} · {case._drawdown(grid)} · {state}"
+    inside = valuation.get("intrastep")
+    if inside and grid and inside["lower"] > grid["lower"]:
+        text += f" · с учётом движения между шагами ≥ {inside['lower']}"
+    return text
+
+
+def _copy_differences(left, right):
+    """Only compare verified cards of the same plan. Preserve both full identifiers."""
+    if not left or not right or not left["single_case"] or not right["single_case"]:
+        return "Недостаточно данных для сравнения карточек."
+    lines = []
+    reserve = case._reserve_lines(left) or case._reserve_lines(right)
+    for role in case.ROLES:
+        a, b = [report["single_case"]["values"][role] for report in (left, right)]
+        first, second = _copy_value(a), _copy_value(b)
+        label = _RETRO if role == "local" and reserve else case.NAMES[role]
+        if first != second:
+            lines.extend([label, f"Текущая · {first}", f"Вторая · {second}"])
+    if not lines:
+        return "Показанные итоги и границы просадки карточек совпадают. Записи исхода различаются."
+    return "\n".join([f"Просадка по шагам {case.PLAN.grid.step_ms/1000:g} с. Различия в карточках", *lines])
+
+
 def _compare_episode(current, other, name, *, displayed=None):
     """Compare one named episode. Neither profile establishes which version is authoritative."""
     try:
@@ -1861,12 +1893,14 @@ def _compare_episode(current, other, name, *, displayed=None):
         _directory(other.home)
         if current.home.samefile(other.home):
             return "unchecked", "Выбрана та же папка. Нужна отдельная копия профиля."
-        left = current.read(name)[:2]
+        current_record = current.read(name)
+        left = current_record[:2]
         if displayed is not None and displayed != left:
             return "unchecked", "Текущая запись изменилась. Откройте эпизод заново."
         if name not in other.names():
             return "absent", "Во второй папке эпизод с этим именем не найден."
-        right = other.read(name)[:2]
+        other_record = other.read(name)
+        right = other_record[:2]
     except Exception:
         return "unchecked", "Сверка не пройдена. Проверьте обе записи и версию программы."
     if left[0] != right[0]:
@@ -1874,8 +1908,10 @@ def _compare_episode(current, other, name, *, displayed=None):
     if left[1] is None or right[1] is None:
         return "pending", "План совпадает. Для сверки нужны два уже раскрытых исхода."
     if left[1] != right[1]:
+        differences = _copy_differences(current_record[3], other_record[3]) if (
+            len(current_record) == len(other_record) == 4) else "Нет карточек для сравнения."
         return "conflict", ("Один план, разные исходы. Сохраните обе копии.\n"
-                            f"Текущий исход · {left[1]}\nВо второй папке · {right[1]}")
+                            f"{differences}\nТекущий исход · {left[1]}\nВо второй папке · {right[1]}")
     return "match", "Коды плана и исхода совпадают в обеих записях этого эпизода."
 
 
@@ -2237,22 +2273,24 @@ class Window:
             status, message = _compare_episode(self.store, Episodes(path), name,
                                                displayed=(pin, result))
         self.label(self.body, f"Сверка эпизода · {name}", 13, NAVY, True).pack(pady=12)
-        self.label(self.body, message, 11, TEAL if status == "match" else "#a63521",
-                   True).pack(pady=6)
+        self._wrapped(self.body, message, 11, TEAL if status == "match" else "#a63521", True, 6)
         self.label(self.body, "Проверяется только выбранный эпизод. Сверка не определяет, какая копия "
                    "исходная. Файлы не менялись. Вернуться к записи можно через «Открыть прежний».").pack()
 
+    def _wrapped(self, parent, value, size=10, color=NAVY, bold=False, pady=0):
+        widget = self.label(parent, value, size, color, bold)
+        widget.pack(fill="x", pady=pady)
+        # Use the width Tk actually allocated, including after resizes.
+        def fit(event):
+            width = max(1, event.width - 10)
+            if widget.winfo_pixels(widget.cget("wraplength")) != width:
+                widget.configure(wraplength=width)
+        widget.bind("<Configure>", fit)
+
+
     def draw(self, pin, result, before, report, *, name):
         cards, notes, results = content(before, report)
-        def wrapped(parent, value, size=10, color=NAVY, bold=False, pady=0):
-            widget = self.label(parent, value, size, color, bold)
-            widget.pack(fill="x", pady=pady)
-            # Use the width Tk actually allocated, including after resizes.
-            def fit(event):
-                width = max(1, event.width - 10)
-                if widget.winfo_pixels(widget.cget("wraplength")) != width:
-                    widget.configure(wraplength=width)
-            widget.bind("<Configure>", fit)
+        wrapped = self._wrapped
 
         def line(value, size=11, color=MUTED, bold=False):
             wrapped(self.body, value, size, color, bold, 2)
