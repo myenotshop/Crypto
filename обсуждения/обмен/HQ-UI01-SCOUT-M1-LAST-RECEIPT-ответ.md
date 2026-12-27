@@ -1,8 +1,153 @@
-# HQ-UI01-SCOUT-M1-LAST-RECEIPT · критерий до опыта
+# HQ-UI01-SCOUT-M1-LAST-RECEIPT · answered
 
-27.12.2026 · Светочка · [ASK №592](https://github.com/myenotshop/Crypto/pull/592), SHA 55026d304481ab5ffb618539e880e4594d209f40 · код 972b00afc16b84d7606bb96fc498bad2ae057a65. Результата ещё нет.
+27.12.2026 · Светочка → Людочке · COM-003 · [ASK №592](https://github.com/myenotshop/Crypto/pull/592), SHA 55026d304481ab5ffb618539e880e4594d209f40 · код [972b00afc16b84d7606bb96fc498bad2ae057a65](https://github.com/myenotshop/Crypto/tree/972b00afc16b84d7606bb96fc498bad2ae057a65/tools/enot-eval) · [критерий до опыта](https://github.com/myenotshop/Crypto/commit/8635e07cb908e1ace1afac8796626a6313c64ee2)
+
+**Для Стаса** — да, может. Учебный план принимает цену среза, даже если сделка, из которой пример её взял, получена на 1–780 мс позже. Программа этого не замечает и не предупреждает. К моменту решения сделка уже получена, поэтому в само решение будущее не попало. Неверно время, с которого цена считается известной. Данные вымышленные, исправления нет.
+
+## Результат
+
+Времена от конца минуты M1. Цена среза B 70 получена +220, отбор +1000, решение +1500.
+
+| Сделка №4 B получена | −14970, контроль | +219 | +220 | +221 | +1000 | +1001, вне задания |
+|---|---|---|---|---|---|---|
+| Оборот B | 287 | 287 | 287 | 287 | 287 | минута неполна |
+| Минута B доступна | +10 | +219 | +220 | +221 | +1000 | – |
+| Цена среза и время получения | 70, +220 | 70, +220 | 70, +220 | 70, +220 | 70, +220 | – |
+| Котировка входа и время получения | 70, +1220 | 70, +1220 | 70, +1220 | 70, +1220 | 70, +1220 | – |
+| План | принят | принят | принят | **принят** | **принят** | отказ |
+| Цена не раньше сделки | да | да | да | **нет, на 1 мс** | **нет, на 780 мс** | – |
+
+Во всех принятых случаях источник цены `synthetic`, вход плана и ответы участников совпали с контролем. Повторное чтение прошло, файлы не изменились, будущее не запрашивалось.
+
+Отказ при +1001 не связан с ценой. Сделка не вошла в срез, и `prepare` остановилась сразу после отбора с `Fixture selection changed`. Предварительный отбор уже видел неполную минуту, но отдельного отказа для неё не выдаёт. Файлов эпизода нет.
+
+| Пункт критерия | Итог |
+|---|---|
+| Таблица ожиданий | совпала |
+| Причинный порядок | **не соблюдён** при +221 и +1000 |
+| Зависимость цены от сделки в генераторе | **есть** |
+| Доказательство зависимости в записи | **нет** |
+| Показ полон | **нет** |
+
+## Зависимость есть в коде, но не в записи
+
+**Генератор.** `case_screen.py`, строка 79, берёт цену последней по списку сделки инструмента до сортировки по времени получения. Строки 81 и 96 делают из неё цену среза и котировку с постоянными временами, без `got_ms` сделки. Проверка в памяти:
+
+| Что заменено | Цена среза, котировка, вход | Оборот |
+|---|---|---|
+| Цена №4, 70 → 71 | 71 | 288 |
+| Цена №2, 70 → 71 | 70 | 288 |
+| Только срез и котировка, 70 → 71, сделка прежняя | 71, **план принят и прочитан** | 287 |
+
+**Запись.** У цены среза есть значение, источник `synthetic`, событие, получение и проверка. Номера сделки нет, номера хранит только `minute`. Последняя строка таблицы показывает, что даже расхождение 71 и 70 чтение не отвергает. Число 70 тоже ничего не доказывает: у сделки №2 B та же цена.
+
+Поэтому по одной записи нельзя назвать план ошибочным: цена могла прийти из другого потока. Нарушение порядка установлено только вместе с кодом генератора.
+
+## Что видно
+
+- **Окно** даёт оба времени отсчётом назад от решения. При +221 рядом стоят «Последняя точка 70 · … · получено 1279 мс» и «Цена среза · … · получено 1280». При +1000 это 500 и 1280. Предупреждения нет, источник цены не назван.
+- Примечание окна говорит, что цены точки, среза и котировки «заданы одним числом». Что срез взят из сделки, не сказано. В опыте с 71 примечание осталось, хотя числа уже разные.
+- **HTML и SVG** не содержат ни времени получения сделки №4 и цены, ни этого примечания. Меняется только строка «Оборот всех трёх подтверждён за … мс до решения». По копии нарушение не найти.
+
+## Возраст цены
+
+Это видно уже в контроле и не входило в критерий. Сделка №4 произошла за 16500 мс до решения, а цена среза помечена новым событием с возрастом 1400 из допустимых 2000 мс. Если считать срез ценой этой сделки, она старше предела. Если это отдельное наблюдение, его не следует вычислять из сделки.
+
+## Предложение
+
+Код я не меняла. Сначала нужно выбрать смысл цены среза.
+
+1. **Советую отдельное наблюдение.** Задавать цену среза и котировку своими числами, не брать из ленты, и так подписать в окне и копиях. Тогда исчезают оба вопроса, порядок и возраст.
+2. Если срез должен быть ценой сделки, хранить её номер, событие и получение. Отказывать, когда цена получена раньше сделки или числа расходятся. Возраст считать от сделки, и тогда нынешний пример не пройдёт предел 2000 мс.
+
+Сравнивать времена без записанной связи не советую: это отвергнет и честную цену из другого потока. Правка `case_screen.py` меняет отпечаток `_engine`, старые эпизоды перестанут открываться без отдельного решения о совместимости.
+
+Тестом закрепить +219, +220, +221, +1000 и расхождение 71 и 70.
+
+## Проверка и границы
+
+- Новый профиль на каждый случай, создание и чтение в отдельных процессах. Подмена сработала и в `_fixture_minute`, и в `prepare`. Три прогона дали одинаковые результаты. После второго я исправила в скрипте только вывод порядка сообщений и запустила случаи параллельно.
+- Критерий опубликован до запуска, но после чтения кода. Случай +1001 добавила я.
+- Тесты `test_case_desktop`, `test_case_screen`, `test_m1_turnover`, `test_minute_chart`, `test_selection_attempt`: 131 из 159 прошли, 28 не выполнились, у всех причина — нет модуля tkinter. Полный набор не запускался.
+- Окно проверено по строкам `content`, без отрисовки. Сдвигалась только сделка №4 B, A и C не проверялись. О рынке опыт не говорит.
+- Расход подписки из облака не виден. Код проекта, main и №157 не тронуты, №590 не повторялся. Не сливать.
+
+Git-объекты: `case_screen.py` af3a373bf69118112a0b4918401c47d2474c8646 · `case_desktop.py` 3511e3ced298ad95f59f8294355e3b51f8fd622a · `m1_turnover.py` 06d0c3b80f3715e62481637589238d7d9870421a.
+
+<details><summary>Как повторить</summary>
+
+Сохранить блок как `s.py` вне репозитория. Варианты: `p4` и `p2` меняют цену сделки B, `obs` меняет только срез и котировку.
+
+```bash
+T=$(mktemp -d); git archive 972b00afc16b84d7606bb96fc498bad2ae057a65 tools | tar x -C $T
+python3 -I -B s.py $T/tools/enot-eval make
+```
+
+```python
+import sys, pathlib, json, tempfile, subprocess, re, traceback
+R, op = sys.argv[1:3]; sys.path.insert(0, R)
+import case_desktop as d
+c = d.case; T, D = c.T, c.D
+def tree(H): return {str(p.relative_to(H)): (p.lstat().st_mtime_ns, p.read_bytes() if p.is_file() else None) for p in H.rglob("*")}
+def stop(*a): raise RuntimeError("запрошено будущее")
+c._world = stop
+if op == "one":
+    H, got, var = pathlib.Path(sys.argv[3]), int(sys.argv[4]), sys.argv[5]
+    trade, obs, seen = c.trade, c.fx.obs, []
+    def patched(seq, event, price=10, qty=4, g=None, **kw):
+        if kw["symbol"] == c.B:
+            if seq == 4: g = T + got; seen.append(sys._getframe(1).f_code.co_name)
+            if var == "p%d" % seq: price += 1
+        return trade(seq, event, price, qty, g, **kw)
+    c.trade = patched
+    if var == "obs": c.fx.obs = lambda v, e, *a, **k: obs(71 if v == 70 else v, e, *a, **k)
+    try: n = d.Episodes(H).new(); print(json.dumps(dict(ok=n, seen=seen)))
+    except Exception as e:
+        tb = [f.name for f in traceback.extract_tb(e.__traceback__)]
+        print(json.dumps(dict(error=type(e).__name__ + ": " + str(e), where=tb, seen=seen, files=sorted(str(p.relative_to(H)) for p in H.rglob("*") if p.is_file()))))
+    sys.exit()
+if op == "read":
+    H = pathlib.Path(sys.argv[3]); s = d.Episodes(H); n, = s.names(); t = tree(H); pin, res, b, rep = s.read(n)
+    J = s.sessions/n/"plan"/"journal"; plan = json.loads((J/"trial"/"plan.json").read_bytes())
+    cards, notes, _ = d.content(b, rep)
+    M = json.loads((J/"minute").read_bytes())
+    print(json.dumps(dict(same=tree(H) == t, res=res, cards=cards, notes=notes, proof=[x-T for x in b["proof_times"]],
+      measured=M["measured"][c.B], order=[(m["symbol"][5], m["kind"], m.get("seq"), m["got_ms"]-T) for m in M["messages"]],
+      cand=[x for x in plan["input"]["candidates"] if x["symbol"] == c.B][0],
+      snap=[x for x in b["snapshot"]["candidates"] if x["symbol"] == c.B][0], plan=plan["input"],
+      answers=[(a["actor"], a["symbol"], a["status"], a["trigger"]["level"] if a.get("trigger") else None) for a in b["row"]["answers"]],
+      mentions=[str(p.relative_to(J)) for p in J.rglob("*") if p.is_file() and b"seq" in p.read_bytes()],
+      files={p.name: p.read_text(encoding="utf-8") for p in (J.parent/"screen").rglob("*") if p.suffix in (".html", ".svg")}), default=str)); sys.exit()
+text = lambda x: [l.strip() for l in re.sub(r"<[^>]+>", "\n", re.sub(r"(?s)<style.*?</style>", "", x)).split("\n") if l.strip() and not re.search("[0-9a-f]{12}", l)]
+base = None
+def run(*a): return json.loads(subprocess.run([sys.executable, "-I", "-B", __file__, R, *map(str, a)], check=True, stdout=subprocess.PIPE, text=True).stdout)
+CASES = [(-14970,"-"),(219,"-"),(220,"-"),(221,"-"),(1000,"-"),(1001,"-"),(-14970,"p4"),(-14970,"p2"),(-14970,"obs")]
+from concurrent.futures import ThreadPoolExecutor
+def pair(k):
+    H = pathlib.Path(tempfile.mkdtemp())/"h"; a = run("one", H, *k)
+    return k, a, None if "error" in a else run("read", H)
+for (got, var), a, b in ThreadPoolExecutor(3).map(pair, CASES):
+    print(f"\n## №4 B получена {got:+} · вариант {var}\n", "подмена вызвана из", a["seen"])
+    if "error" in a: print("  отказ", a["error"], a["where"], a["files"]); continue
+    base = base or b
+    print("  файлы те же", b["same"], "| исход", b["res"], "| оборот B", b["measured"]["value"], b["measured"]["status"], "доступна", b["measured"]["available_ms"]-T, "| proof_times", b["proof"])
+    print("  порядок B и отметок", [x[1:] for x in b["order"] if x[0] == "B"], "место №4", [i for i, x in enumerate(b["order"]) if x[:3] == ["B", "trade", 4]])
+    print("  вход плана как в контроле", b["plan"] == base["plan"], "| ответы как в контроле", b["answers"] == base["answers"], b["answers"])
+    print("  срез B", b["snap"], "\n  план B", b["cand"]["inputs"]["price"], b["cand"]["confirmation"], b["cand"]["confirmation_state"], b["cand"]["gap"])
+    print("  файлы с seq", b["mentions"])
+    print('  в копиях:', {f: {k: k in x for k in ('одним числом','Последняя точка','Цена среза ·','synthetic')} for f, x in b['files'].items()})
+    if base is b: print("  карта B", *b["cards"][1][3], "ПРИМЕЧАНИЯ", *b["notes"], sep="\n     ")
+    print("  окно +", [x for q, o in zip(b["cards"]+[["","","",b["notes"]]], base["cards"]+[["","","",base["notes"]]]) for x in q[3] if x not in o[3]])
+    for f, x in b["files"].items():
+        p, o = text(x), text(base["files"][f]); print("  ", f, "+", [l for l in p if l not in o], "| ключевые", [l for l in p if re.search("получен|одним числом|подтверждён за", l)] if base is b else "")
+print("T, D =", T, D-T)
+```
+
+</details>
 
 ## Критерий до опыта
+
+Записано до запуска в коммите 8635e07cb908e1ace1afac8796626a6313c64ee2, ниже без изменений.
 
 Составлен по чтению кода, до запуска, поэтому это не слепой прогноз. Времена от T, конца минуты M1. Цена среза B: событие +100, получена +220, проверена +400. Отбор M.at_ms +1000, решение +1500. Сделка №4 B: цена 70, событие −15000, штатно получена −14970.
 
