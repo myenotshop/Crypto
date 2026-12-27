@@ -55,8 +55,9 @@ def plan(ui):
     movie = pick(ui, "Выберите локальную запись вне облачной папки", "*.mp4 *.webm")
     print("Проверяю запись. Для длинного файла это может занять время.", flush=True)
     report = inspect_media(movie)
-    if "choose_streams" in report["flags"]:
-        raise IntakeError("Нужна одна видеодорожка и не более одной звуковой.")
+    audios = [t for t in report["streams"] if t["kind"] == "audio"]
+    if sum(t["kind"] == "video" for t in report["streams"]) != 1:
+        raise IntakeError("Нужна одна видеодорожка.")
     video = next(t for t in report["streams"] if t["kind"] == "video")
     audio = next((t for t in report["streams"] if t["kind"] == "audio"), None)
     clocks = dict(video=video["first_pts_s"], audio=audio and audio["first_pts_s"],
@@ -64,6 +65,8 @@ def plan(ui):
     modes = {"none": "Без текста", "sub": "Мои субтитры SRT или TSV"}
     if audio:
         modes["asr"] = "Распознать локально доверенным whisper-cli.exe"
+    if len(audios) > 1:
+        modes = {"none": "Все звуковые дорожки отдельно, без текста"}
     mode = required(ui.choice(movie.name + (" · есть звук" if audio else " · без звука"), modes))
     opts = {}
     expected = {"media": report["sha256"]}
@@ -106,6 +109,8 @@ def plan(ui):
         detail = f"Будет запущена программа {cli}\nМодель — {model}\nТолько для проверенной установки."
     size = movie.stat().st_size
     sound = f"звук от PTS {clocks['audio']} с" if audio else "нет звука"
+    if len(audios) > 1:
+        sound = f"Дорожек звука — {len(audios)}. Для каждой будет свой WAV и журнал."
     detail = (f"Видео — {movie}\n{size} байт · SHA256 {report['sha256'][:12]}\n"
               f"Длительность по контейнеру — {report['duration_s']} с · {sound}\n" + detail)
     if report["unprocessed"]:
@@ -156,7 +161,8 @@ def run(ui, home, open_file):
         print(f"Не использовать незавершённую папку {work} ({size} байт).")
         raise
     data = json.loads((ready/"A/speech/result.json").read_bytes())
-    if (data["sound"] or {}).get("mix_loss"):
+    if (data["sound"] or {}).get("mix_loss") or any(
+            t["sound"]["mix_loss"] for t in data.get("audio_tracks", [])):
         ui.info("При сведении каналов пропал звук. Слушайте левый и правый отдельно. "
                 "Распознавание отключено, проблемные интервалы остаются открытыми.")
     stamp = fingerprint(ready/"receipt.json")
