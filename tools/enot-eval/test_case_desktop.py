@@ -473,7 +473,7 @@ class Desktop(TestCase):
             self.assertIn(f"Свободно {certain} · комиссии 1", lines)
             folder = self.store.paths(name)[0]
             screen = folder / "outcome" / "screen"
-            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 32)
+            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 33)
             for ext in ("html", "svg"):
                 raw = (screen / ("after." + ext)).read_text(encoding="utf-8")
                 self.assertEqual(raw.count("Комиссия за вход 1, за выход — ?"), 1)
@@ -2714,6 +2714,125 @@ class Desktop(TestCase):
             future.assert_not_called()
         self.assertEqual(stamp, desktop.inventory(self.home.parent))
 
+    def held_plan(self, unclear, held):
+        c = desktop.case
+        rows = [dict(kind="unclear", source=c.SOURCE, seq=1, uid=unclear,
+                     effective_ms=c.D+30000, got_ms=c.D+30100),
+                dict(kind="stop_exit", source=c.SOURCE, seq=2, uid=held,
+                     effective_ms=c.D+40000, got_ms=c.D+40100),
+                dict(kind="mark", source=c.SOURCE, through_ms=c.Q, last=2, got_ms=c.Q+100)]
+        with self.listing_prefix(rows):
+            return self.store.new()
+
+    def test_held_restart_counts_once_and_preserves_unclear_peer(self):
+        c = desktop.case
+        expected = {}
+        for unclear, held, role, amount in ((c.A, c.B, "A", 30), (c.B, c.A, "local", 40)):
+            name = self.held_plan(unclear, held)
+            expected[name] = (unclear, held, role)
+            self.assertEqual(desktop._episode_status(self.store, name)[0], "plan")
+            self.store.reveal(name)
+            alert = f"Открыта 1 ед. {held}. Свободно {amount}. Комиссия за вход 1. Чистый итог неизвестен."
+            screen = self.store.paths(name)[0]/"outcome"/"screen"
+            views = ["\n".join(self.rendered(name))]
+            for ext in ("html", "svg"):
+                before = (screen/("before."+ext)).read_text("utf8")
+                self.assertNotIn(alert, before)
+                self.assertNotIn("Запрет выхода с +40000 мс", before)
+                views.append((screen/("after."+ext)).read_text("utf8"))
+            for view in views:
+                self.assertIn(alert, view)
+                self.assertNotIn(f"Открыта 1 ед. {unclear}", view)
+                self.assertIn(f"{held} · Запрет выхода с +40000 мс", view)
+                self.assertIn("Сообщение получено +40100 мс", view)
+                self.assertIn("Итог запрета подтверждён +60100 мс", view)
+                self.assertIn("Продажи и зачисления нет", view)
+                self.assertIn("Разница чистых итогов неизвестна", view)
+                self.assertNotIn("разрешён · разница чистых итогов", view)
+        control = self.mixed_record(c.A, c._world("demo"))
+        stamp = desktop.inventory(self.home)
+        w = self.controller()
+        w.store = desktop.Episodes(self.home)
+        w.tk = Mock()
+        with patch.object(c, "_world", side_effect=AssertionError):
+            w.overview()
+            for _ in range(4):
+                w.body.after.call_args.args[1]()
+            summary = w.label.return_value.configure.call_args.kwargs["text"]
+            self.assertIn("открыто 2 · неизвестно 1", summary)
+            self.assertIn("План 1", summary)
+            buttons = {b.kwargs["text"].split()[0]: b.kwargs for b in w.tk.Button.call_args_list}
+            self.assertEqual(buttons[control]["fg"], desktop.NAVY)
+            for name, (unclear, held, role) in expected.items():
+                row = buttons[name]
+                self.assertEqual(row["fg"], "#a63521")
+                self.assertIn(f"Открыто · {c.NAMES[role]} / {held}", row["text"])
+                self.assertIn("неясен охват · " + unclear, row["text"])
+        self.assertEqual(stamp, desktop.inventory(self.home))
+
+    def test_held_restart_missing_quote_and_disputed_proof(self):
+        c = desktop.case
+        name = self.held_plan(c.B, c.A)
+        with patch.object(c, "_world", return_value=c._world("gap-b")):
+            result = self.store.reveal(name)
+        self.assertEqual(desktop._episode_status(self.store, name)[0], "open")
+        stage = self.store.paths(name)[0]/"outcome"
+        report = self.store.read(name)[3]
+        self.assertEqual(set(report["verified_holds"]), {"local"})
+        self.assertNotIn("Если выход TEST-B#1 разрешён", str(report["mixed_exit"]))
+        self.assertIn("Если выход TEST-B#1 запрещён", str(report["mixed_exit"]))
+        branch = next(iter(report["exit_facts"]["branches"].values()))
+        branch["local"]["fees"] += 1
+        with self.assertRaises(ValueError):
+            desktop._verified_holds(stage/"journal", result, report)
+        for ext in ("html", "svg"):
+            page = stage/"screen"/("after."+ext)
+            raw = page.read_bytes()
+            page.write_bytes(raw.replace(b"+40100", b"+40101", 1))
+            self.assertEqual(desktop._episode_status(self.store, name)[0], "failed")
+            page.write_bytes(raw)
+        self.assertEqual(desktop._episode_status(self.store, name)[0], "open")
+
+    def test_held_restart_copy_only_peer_differs(self):
+        c = desktop.case
+        name = self.held_plan(c.A, c.B)
+        other = desktop.Episodes(shutil.copytree(self.home, self.home.parent/"other"))
+        self.store.reveal(name)
+        world = c._world("demo")
+        world["messages"][c.A][-2]["price"] = 1
+        with patch.object(c, "_world", return_value=world):
+            other.reveal(name)
+        for left, right in ((self.store, other), (other, self.store)):
+            status, msg = desktop._compare_episode(left, right, name)
+            self.assertEqual(status, "conflict")
+            self.assertNotIn("Недостаточно данных", msg)
+            self.assertNotIn(c.B, msg)
+            self.assertIn("свободно точно 40", msg)
+            self.assertIn("свободно 40 или 107", msg)
+            self.assertIn("продажа не доказана", msg)
+
+    def test_held_restart_last_permitted_millisecond(self):
+        c = desktop.case
+        for delay in (60999, 61000, 61001):
+            rows = [dict(kind="unclear", source=c.SOURCE, seq=1, uid=c.A,
+                         effective_ms=c.D+30000, got_ms=c.D+30100),
+                    dict(kind="mark", source=c.SOURCE, through_ms=c.Q, last=2, got_ms=c.Q+100),
+                    dict(kind="stop_exit", source=c.SOURCE, seq=2, uid=c.B,
+                         effective_ms=c.D+40000, got_ms=c.D+delay)]
+            with self.listing_prefix(rows):
+                if delay > 61000:
+                    with patch.object(c, "_world", side_effect=AssertionError), self.assertRaises(desktop.LateListing):
+                        self.store.new()
+                    continue
+                name = self.store.new()
+            self.store.reveal(name)
+            with patch.object(c, "_world", side_effect=AssertionError):
+                restart = desktop.Episodes(self.home)
+                self.assertEqual(desktop._episode_status(restart, name)[0], "open")
+                notes = restart.read(name)[3]["verified_holds"]["A"][1]
+                self.assertIn(f"Итог запрета подтверждён +{delay} мс", notes)
+                self.assertIn(f"Сообщение получено +{delay} мс", notes[1])
+
     def test_overview_does_not_reveal_or_guess_outcome(self):
         stamp = desktop.inventory(self.home)
         with patch.object(desktop.case, "_world", side_effect=AssertionError) as future:
@@ -2889,7 +3008,7 @@ class Desktop(TestCase):
         for step in ("plan", "outcome"):
             screen = self.folder / step / "screen"
             receipt = json.loads((screen / "receipts.json").read_bytes())
-            self.assertEqual(receipt["version"], 32)
+            self.assertEqual(receipt["version"], 33)
             self.assertEqual(receipt["decision"], pin)
             self.assertEqual(receipt["outcome"], result if step == "outcome" else None)
             for ext in ("html", "svg"):
@@ -2929,7 +3048,7 @@ class Desktop(TestCase):
         pin = self.store.read(self.name)[0]
         manifest = screen / "receipts.json"
         raw = manifest.read_bytes()
-        for version in (*range(1, 32), 33):
+        for version in (*range(1, 33), 34):
             manifest.write_text(json.dumps(dict(json.loads(raw), version=version)), encoding="utf-8")
             with self.assertRaises(ValueError):
                 desktop._desktop_export(journal, pin, None, check=screen)
