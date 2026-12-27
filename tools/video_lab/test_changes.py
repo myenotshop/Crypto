@@ -53,7 +53,7 @@ const restored=JSON.parse(json(state));
 inspectPair(restored.pair);
 display(restored);
 assert.match(rows(),/№11 /);
-for(const mutate of [p=>delete p.B.changes,p=>{delete p.B.changes.details;p.B.changes.entries=null}]){
+for(const mutate of [p=>delete p.B.changes,p=>{delete p.B.changes.cellPeaks;delete p.B.changes.details;p.B.changes.entries=null}]){
  const p=structuredClone(pair);mutate(p);
  display(advance(p));assert.match(info(),/неизвестны/);assert.equal(rows(),"");
  assert.throws(()=>advance(p,state));
