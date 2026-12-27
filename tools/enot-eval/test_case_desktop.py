@@ -164,7 +164,7 @@ class Desktop(TestCase):
             self.assertIn(f"Свободно {certain} · комиссии 1", lines)
             folder = self.store.paths(name)[0]
             screen = folder / "outcome" / "screen"
-            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 12)
+            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 13)
             for ext in ("html", "svg"):
                 raw = (screen / ("after." + ext)).read_text(encoding="utf-8")
                 self.assertEqual(raw.count("Комиссия за вход 1, за выход — ?"), 1)
@@ -1215,7 +1215,7 @@ class Desktop(TestCase):
         for step in ("plan", "outcome"):
             screen = self.folder / step / "screen"
             receipt = json.loads((screen / "receipts.json").read_bytes())
-            self.assertEqual(receipt["version"], 12)
+            self.assertEqual(receipt["version"], 13)
             self.assertEqual(receipt["decision"], pin)
             self.assertEqual(receipt["outcome"], result if step == "outcome" else None)
             for ext in ("html", "svg"):
@@ -1255,7 +1255,7 @@ class Desktop(TestCase):
         pin = self.store.read(self.name)[0]
         manifest = screen / "receipts.json"
         raw = manifest.read_bytes()
-        for version in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13):
+        for version in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14):
             manifest.write_text(json.dumps(dict(json.loads(raw), version=version)), encoding="utf-8")
             with self.assertRaises(ValueError):
                 desktop._desktop_export(journal, pin, None, check=screen)
@@ -1494,6 +1494,88 @@ class Desktop(TestCase):
                 value += 1 if value == 60 else -1
             return obs(value, at, *args, **kwargs)
         return patch.object(c.fx, "obs", move)
+
+    def last_price(self, value):
+        c = desktop.case
+        trade = c.trade
+
+        def adjust(seq, at, price, *args, **kw):
+            if seq == 4 and kw["symbol"] == c.A:
+                price = value
+            return trade(seq, at, price, *args, **kw)
+
+        return patch.object(c, "trade", adjust)
+
+    def test_budget_boundaries_and_reopened_reason(self):
+        with patch.object(desktop.case, "_world", side_effect=AssertionError) as future:
+            for value in (28, 29, 101):
+                w = self.controller()
+                with self.last_price(value), patch.object(desktop, "_desktop_export") as export:
+                    w.new()
+                    export.assert_not_called()
+                name = w.picker.get()
+                stamp = desktop.inventory(self.home)
+                for restart in (False, True):
+                    if restart:
+                        w = self.controller()
+                        w.store = desktop.Episodes(self.home)
+                        w.picker.set(name)
+                        w.open()
+                    labels = str([call.args[1] for call in w.label.call_args_list])
+                    self.assertIn(f"A {value+1} + B 71 = {value+72}. На счёте 101.", labels)
+                    self.assertIn("Входа и списания нет", labels)
+                    self.assertIn("на обе покупки." if value < 30 else "На первую покупку", labels)
+                    w.show_button.configure.assert_called_with(state="disabled")
+                    w.draw.assert_not_called()
+                self.assertEqual(desktop._episode_status(w.store, name)[0], "none")
+                with self.assertRaises(desktop.BudgetRefused):
+                    w.store.reveal(name)
+                self.assertEqual(stamp, desktop.inventory(self.home))
+            with self.last_price(100):
+                fits = self.store.new()
+            self.assertIsNone(self.store.read(fits)[1])
+            future.assert_not_called()
+
+    def test_budget_rejects_false_receipts_and_partial_save(self):
+        import json
+        with self.last_price(29), self.assertRaises(desktop.BudgetRefused) as err:
+            self.store.new()
+        name = err.exception.name
+        folder, anchors = self.store.paths(name)
+        record = anchors / desktop.BUDGET
+        fields = json.loads(record.read_bytes())
+        record.unlink()
+        with self.assertRaises(desktop.IncompleteSave):
+            self.store.read(name)
+        for bad in ([101, 1, 31, 71], [101, 0, 30, 71], [102, 1, 30, 71]):
+            record.write_bytes(desktop.as_bytes(fields[:4] + [bad]))
+            self.assertEqual(desktop._episode_status(self.store, name)[0], "failed")
+        record.rename(anchors / desktop.PRIORITY)
+        fields[0] = desktop.PRIORITY
+        (anchors / desktop.PRIORITY).write_bytes(desktop.as_bytes(fields))
+        with self.assertRaisesRegex(ValueError, "Unverified priority"):
+            self.store.reveal(name)
+
+    def test_opening_gap_only_after_disclosure_and_only_at_entry(self):
+        for value in (30, 61):
+            with self.last_price(value):
+                name = self.store.new()
+            plan = self.store.read(name)[2]
+            self.assertNotIn("Разрыв ", str(desktop.content(plan, None)))
+            self.store.reveal(name)
+            report = self.store.read(name)[3]
+            local = report["single_case"]["values"]["local"]
+            gap = 60 - value
+            line = f"Чистыми {66-value:+d} · разрыв {gap:+d}, движение +8, комиссии 2."
+            self.assertIn(line, str(self.rendered(name)))
+            screen = self.store.paths(name)[0] / "outcome" / "screen"
+            for ext in ("html", "svg"):
+                self.assertNotIn("Разрыв ", (screen / ("before."+ext)).read_text("utf8"))
+                self.assertIn(line, (screen / ("after."+ext)).read_text("utf8"))
+            local["valuation"]["nodes"][0]["marks"].clear()
+            self.assertEqual(desktop._opening_gap(local), [])
+            local["valuation"]["nodes"].pop(0)
+            self.assertEqual(desktop._opening_gap(local), [])
 
     def oi_score(self, score):
         c = desktop.case
