@@ -39,7 +39,7 @@ class Release(unittest.TestCase):
                 folder = PREFIX
                 docs = [z.read(folder+name).decode("utf8") for name in ("README.md", "START.txt")]
                 for doc in docs:
-                    self.assertIn("Видеолаборатория 0.4-rc2", doc.splitlines()[0])
+                    self.assertIn("Видеолаборатория 0.4-rc3", doc.splitlines()[0])
                 required = {"action.html", "action.py", "compare.html", "review.html"}
                 required.update(re.findall(r"\b[\w-]+\.(?:cmd|py|html)\b", " ".join(docs)))
                 for name in required - {"index.html", "start.html"}:

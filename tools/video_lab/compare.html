@@ -38,6 +38,14 @@ button{background:#8ae8ce;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:
 <button id="checkCopy">Проверить сохранение</button>
 <p>Для пересмотра укажите те же номера. Для одиночной находки оставьте второе поле пустым. Повтор связывает места и не заменяет сверку сторон.</p>
 </section>
+<section>
+<h2>Изменения экрана</h2>
+<p>Сравните с оригиналом по номеру кадра и PTS. Учитываются только точечные заметки на этой же секунде без округления. Интервал не заменяет точку. Даже две точки не подтверждают смысл или просмотр. Изменения после сжатия могут быть незаметны.</p>
+<p id="changeInfo" role="status"></p>
+<label><input type="checkbox" id="allChanges">Показать также места с точками</label>
+<button id="changePrev">Назад</button><button id="changeNext">Дальше</button>
+<pre id="changeRows"></pre>
+</section>
 <h2>История решений</h2><pre id="history"></pre>
 <h2>Все записи · секунды PTS</h2>
 <p>Указаны пробелы другой стороны. Точка не описывает интервал. Даже сплошная заметка может скрывать пропуск обеих участниц.</p>
@@ -58,6 +66,19 @@ async function read(file,pin,max){
  requireData(await digest(bytes)===pin.trim().toLowerCase());
  return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
 }
+function inspectChanges(x){
+ if(x.changes===undefined)return;
+ const {count,entries}=x.changes,[,lo,hi,frames]=x.scale;
+ requireData(Number.isSafeInteger(frames)&&frames>0&&Number.isSafeInteger(count)&&count>=0&&count<frames);
+ if(entries===null)return;
+ requireData(Array.isArray(entries)&&entries.length===count&&count<=200000);
+ let index=0,pts=-Infinity;
+ for(const r of entries){
+  requireData(Array.isArray(r)&&r.length===3&&Number.isSafeInteger(r[0])&&r[0]>index&&r[0]<frames&&
+   Number.isFinite(r[1])&&r[1]>=lo&&r[1]<=hi&&r[1]>pts&&(r[2]===0||r[2]===1));
+  [index,pts]=r;
+ }
+}
 function inspectPair(pair){
  const ids=new Set();
  for(const side of "AB"){
@@ -66,6 +87,7 @@ function inspectPair(pair){
    Array.isArray(b)&&b.length===8&&b[0]===1&&b[2]===side&&/^[a-f0-9]{32}$/.test(b[1])&&/^[a-f0-9]{64}$/.test(b[3])&&
    Array.isArray(s)&&s.length===5&&Number.isFinite(s[1])&&Number.isFinite(s[2])&&s[1]<=s[2]&&
    Array.isArray(notes)&&notes.length&&notes.length<=10000);
+  inspectChanges(pair[side]);
   const scope=pair[side].audioScope;
   if(scope!=null){
    const valid=n=>Number.isSafeInteger(n)&&n>=0;
@@ -81,6 +103,8 @@ function inspectPair(pair){
   for(const k of ["screen","sound","cross","frames","text"])
    requireData(Array.isArray(gaps[k])&&gaps[k].every((r,i)=>Array.isArray(r)&&r.length===2&&r.every(Number.isFinite)&&r[0]<r[1]&&(!i||gaps[k][i-1][1]<=r[0])));
  }
+ if(pair.A.changes?.entries&&pair.B.changes?.entries)
+  requireData(json(pair.A.changes.entries)===json(pair.B.changes.entries));
  requireData(signature(pair.A)===signature(pair.B));
 }
 function signature(x){return json([x.binding.filter((_,i)=>i!==2),x.scale,x.audioScope??null])}
@@ -104,6 +128,8 @@ function advance(pair,old){
  requireData(signature(pair.A)===signature(old.pair.A));
  for(const side of "AB"){
   const prior=old.pair[side].notes;
+  if(old.pair[side].changes?.entries)
+   requireData(json(old.pair[side].changes.entries)===json(pair[side].changes?.entries));
   for(const k of ["screen","sound","frames","text","cross"]){
    const before=old.pair[side].gaps[k];
    for(const [a,b] of pair[side].gaps[k]){
@@ -186,6 +212,39 @@ function analyse(state){
  });
  return {rows,flags,history};
 }
+function showChanges(pair){
+ const info=field("changeInfo"),out=field("changeRows"),all=field("allChanges");
+ const prev=field("changePrev"),next=field("changeNext");
+ const entries=pair.A.changes?.entries;
+ if(!entries||!pair.B.changes?.entries){
+  info.textContent="Нет двух полных индексов. Общие пропуски неизвестны. Проверьте screen/frames.jsonl в обеих копиях.";
+  out.textContent="";
+  all.disabled=prev.disabled=next.disabled=true;
+  all.onchange=prev.onclick=next.onclick=null;
+  return;
+ }
+ const points=x=>new Set(x.notes.filter(n=>n.from===n.to).map(n=>n.from));
+ const a=points(pair.A),b=points(pair.B);
+ const absent=entries.filter(([,t])=>!a.has(t)&&!b.has(t));
+ const size=40;
+ let offset=0;
+ function draw(){
+  const list=all.checked?entries:absent;
+  prev.disabled=offset===0;
+  next.disabled=offset+size>=list.length;
+  info.textContent="По приложенным индексам · изменений "+entries.length+
+   " · без точки у обеих "+absent.length+" · показано "+
+   (list.length?(offset+1)+"–"+Math.min(offset+size,list.length):"0")+" из "+list.length;
+  out.textContent=list.slice(offset,offset+size).map(([i,t,png])=>
+   "Кадр №"+i+" · "+t+" с · "+(png?"пара PNG":"без пары PNG")+" · точки "+
+   ([a.has(t)?"A":"",b.has(t)?"B":""].filter(Boolean).join(" + ")||"нет")).join("\n");
+ }
+ all.disabled=false;
+ all.onchange=()=>{offset=0;draw()};
+ prev.onclick=()=>{offset=Math.max(0,offset-size);draw()};
+ next.onclick=()=>{if(!next.disabled)offset+=size;draw()};
+ draw();
+}
 function display(state){
  const {rows,flags,history}=analyse(state);
  const log=state.links.map((l,i)=>[i+1,l.keys.join(" ↔ "),l.kind,history[i],l.by,l.why,
@@ -223,6 +282,7 @@ function display(state){
  field("summary").textContent=summary.join("\n\n");
  field("rows").textContent=records.join("\n\n");
  field("history").textContent=log.join("\n")||"Нет решений";
+ showChanges(state.pair);
  field("panel").hidden=false;
 }
 let current=null,busy=false,unsaved=false;

@@ -946,6 +946,16 @@ el("save").onclick=()=>{
   put("markStatus","Выгрузка запрошена. Выберите скачанный файл в «Проверить запись», не закрывая страницу.");
  }catch(e){put("markStatus",e.message)}
 };
+// The index is auxiliary. Never drop notes or a tail silently to make it fit.
+function screenChanges(rows){
+ const entries=[];
+ let count=0;
+ rows.forEach(([pts,,status],i)=>{
+  if(status!=="candidate"&&status!=="incomplete_pair")return;
+  if(++count<=200000)entries.push([i,pts,status==="candidate"?1:0]);
+ });
+ return {count,entries:count===entries.length?entries:null};
+}
 // Only a locally re-read journal can produce a declared review.
 let verifiedRevision=-1;
 function declaration(){
@@ -953,13 +963,18 @@ function declaration(){
     v.paused===false||a.paused===false)throw Error("Нужны свои заметки. Остановите плееры, сохраните и проверьте запись.");
  const total=blank();
  for(const k of kinds)total[k]=union(Object.values(book).flatMap(p=>p[k]));
- return JSON.stringify({type:"own-1",binding,scale,person,notes,audioScope,gaps:gaps(total),
-  warnings:el("coverage").textContent.split("\nКадры №")[0],crc:JSON.parse(snapshot()).crc32});
+ const output={type:"own-1",binding,scale,person,notes,audioScope,gaps:gaps(total),
+  warnings:el("coverage").textContent.split("\nКадры №")[0],crc:JSON.parse(snapshot()).crc32,changes:screenChanges(f)};
+ const raw=JSON.stringify(output);
+ if(new TextEncoder().encode(raw).length<=32000000)return raw;
+ output.changes.entries=null;
+ return JSON.stringify(output);
 }
 el("finishOwn").onclick=async()=>{
  try{
   const raw=declaration(),stamp=revision;
-  const open=JSON.parse(raw).gaps;
+  const {gaps:open,changes}=JSON.parse(raw);
+  if(!changes.entries&&!confirm("Индекс изменений не поместился. Для сверки понадобится screen/frames.jsonl. Продолжить без индекса?"))return;
   const gapsLeft=Object.values(open).some(r=>r.length);
   const pending=minus(audioBase,minus(domain,open.sound));
   const detail=pending.length?"Первый пропуск WAV "+rangesText([pending[0]])+" с. ":"В доступном WAV пропусков нет. ";
