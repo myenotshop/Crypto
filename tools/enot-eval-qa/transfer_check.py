@@ -1,4 +1,5 @@
 """Offline check with two trusted source trees. Run from a separate directory."""
+import json
 import shutil
 import subprocess
 import sys
@@ -68,7 +69,10 @@ def check(t, root, unclear, held, baseline):
             for s in (a,b):
                 t.home, t.store = s.home, s
                 assert "Итог запрета подтверждён +60100 мс" in "\n".join(t.rendered(name))
-        for x, y, i, j in ((a,b,32,33), (b,a,33,32), (a,d.Episodes(root/"same32"),32,32), (b,same,33,33)):
+        modern = json.loads((folders[1]/"screen"/"receipts.json").read_bytes())["version"]
+        assert modern in (33, 34)
+        for x, y, i, j in ((a,b,32,modern), (b,a,modern,32),
+                           (a,d.Episodes(root/"same32"),32,32), (b,same,modern,modern)):
             kind, msg = compare(x,y)
             assert kind == "match"
             if baseline:
@@ -94,7 +98,7 @@ def check(t, root, unclear, held, baseline):
                     assert w.active is None
                     w.open()
                     assert w.draw.call_args.args[:2] == key
-            if i == 32 and j == 33:
+            if i == 32 and j == modern:
                 print(unclear, held, msg.replace("\n"," / "))
         assert d.inventory(root) == stamp
         if held == c.B and unclear:
