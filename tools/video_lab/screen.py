@@ -42,6 +42,36 @@ def peak(before, after):
                       - np.frombuffer(after, np.uint8)).max())
 
 
+class NearRun:
+    """Greedy disjoint RGB8 groups. Never feed these back into Grid."""
+    limit = 2
+
+    def __init__(self):
+        self.anchor = None
+        self.distance = 0
+
+    def add(self, rgb, delta, boundary):
+        if delta is not None and delta <= self.limit and boundary not in ("gap", "overlap"):
+            if delta:
+                # When the previous frame equals the anchor, Grid already
+                # measured this exact distance. Otherwise bound scratch memory.
+                self.distance = delta if not self.distance else self.compare(rgb)
+            if self.distance <= self.limit:
+                return self.distance
+        self.anchor = rgb
+        self.distance = 0
+        return None
+
+    def compare(self, rgb):
+        block = 262144
+        distance = 0
+        for i in range(0, len(rgb), block):
+            distance = max(distance, peak(self.anchor[i:i+block], rgb[i:i+block]))
+            if distance > self.limit:
+                break
+        return distance
+
+
 def clock(source, track, table):
     # Spool timestamps locally, bounded RAM even for long recordings.
     size = None
@@ -97,6 +127,7 @@ def analyse(name, folder, *, threshold=1, budget=512*1024**2):
     with tempfile.TemporaryFile(mode="w+t", encoding="ascii") as table, tempfile.TemporaryFile(
             mode="w+t", encoding="utf8") as log:
         width, height = clock(source, track, table)
+        near = NearRun()
         grid = Grid(width, height, threshold, np)
         pairs = Pairs(root, budget, lambda rgb: png(rgb, width, height))
         first_pts = int(table.readline().split()[0])
@@ -135,6 +166,9 @@ def analyse(name, folder, *, threshold=1, budget=512*1024**2):
                         row["boundary"] = ("unknown" if prior_end is None else
                                            "gap" if pts > prior_end+1 else
                                            "overlap" if pts < prior_end-1 else "continuous")
+                    distance = near.add(rgb, delta, row.get("boundary"))
+                    if distance is not None:
+                        row["near_anchor_peak"] = distance
                     prior_pts = pts
                     prior_end = pts+length if length > 0 else None
                     if hits:

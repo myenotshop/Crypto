@@ -56,7 +56,7 @@ def page(folder, speech, screen):
             cells = {k: (step, ref) for k, step, _, ref in r["cells"]}
             peaks = "".join("%02x%02x" % cells[k] for k in hits)
             frames.append([r["from_s"], r["pts"], r["status"], r["hits"],
-                           r.get("boundary"), r["to_s"], r.get("peak_rgb"), peaks])
+                           r.get("boundary"), r["to_s"], r.get("peak_rgb"), peaks, r.get("near_anchor_peak")])
     if len(frames) != screen["frames"]:
         raise IntakeError("frame_count")
     mark_stretches(frames, speech)

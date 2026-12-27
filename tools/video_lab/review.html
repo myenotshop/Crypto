@@ -56,6 +56,13 @@ a{color:#95e4d8}figure{margin:0}img{display:block}figcaption{color:#b5cbdc}[hidd
 <button id="repeatGo">Перейти к началу</button>
 <button id="repeatMax">Самый длинный</button>
 <p id="repeatInfo" role="status"></p></fieldset>
+<fieldset><legend>Почти без изменений · пробный поиск</legend>
+<p>До 2 из 255 в каждом канале RGB относительно первого и предыдущего кадра. Только серии с изменениями. Слабая линия или движение могут остаться внутри. Проверьте каждый кадр и звук.</p>
+<button id="nearPrev">Назад</button> <button id="nearNext">Далее</button>
+<label>№ <input id="nearNum" inputmode="numeric" size="7" autocomplete="off"></label>
+<button id="nearGo">Перейти к началу</button>
+<button id="nearMax">Самый длинный</button>
+<p id="nearInfo" role="status"></p></fieldset>
 <fieldset><legend>Разрывы и наложения по меткам</legend>
 <p>Переход к кадру перед стыком. Неизвестная длительность не позволяет определить границу. Списки могут пересекаться.</p>
 <button id="edgePrev">Назад</button> <button id="edgeNext">Далее</button>
@@ -1067,6 +1074,26 @@ function pictureRuns(rows){
  }
  return runs;
 }
+function nearRuns(rows){
+ const runs=[];
+ let start=0,step=0,anchor=0,changes=0,unknown=false;
+ for(let i=1;i<=rows.length;i++){
+  const r=rows[i];
+  if(r&&Number.isInteger(r[8])&&r[8]>=0&&r[8]<=2&&Number.isInteger(r[6])&&
+     r[6]>=0&&r[6]<=2&&["continuous","unknown"].includes(r[4])){
+   if(r[6])changes++;
+   step=Math.max(step,r[6]);
+   anchor=Math.max(anchor,r[8]);
+   if(r[4]==="unknown")unknown=true;
+  }else{
+   if(changes)runs.push([start,i-1,unknown,step,anchor,changes]);
+   start=i;
+   changes=step=anchor=0;
+   unknown=false;
+  }
+ }
+ return runs;
+}
 function scanControls(name,n,longest,describe){
  const field=key=>el(name+key);
  const prev=field("Prev"),next=field("Next"),num=field("Num"),info=field("Info");
@@ -1078,7 +1105,7 @@ function scanControls(name,n,longest,describe){
  }
  controls();
  info.textContent=n?"Всего "+n+". Нажмите «Далее» для первого перехода.":
-  (name==="repeat"?"Совпадений нет.":"Предупреждений нет.")+" Это не подтверждает полноту.";
+  (name==="repeat"||name==="near"?"Совпадений нет.":"Предупреждений нет.")+" Это не подтверждает полноту.";
  num.value=n?"1":"";
  function visit(k){
   if(!Number.isSafeInteger(k)||k<0||k>=n){
@@ -1115,9 +1142,10 @@ function runWarning(rows,j,timing){
 function wireScans(){
  const edges=[];
  let maxEdge=0,gaps=0;
- const runs=pictureRuns(f),indices=[],limit=spacingLimit(f);
- let maxRun=0,maxPause=0,longest=-1;
+ const runs=pictureRuns(f),near=nearRuns(f),indices=[],limit=spacingLimit(f);
+ let maxRun=0,maxNear=0,maxPause=0,longest=-1;
  const span=([i,j])=>f[j][0]-f[i][0];
+ for(let k=1;k<near.length;k++)if(span(near[k])>span(near[maxNear]))maxNear=k;
  for(let k=1;k<runs.length;k++)if(span(runs[k])>span(runs[maxRun]))maxRun=k;
  for(let i=0;i<f.length;i++){
   if(i&&(f[i][4]==="gap"||f[i][4]==="overlap")){
@@ -1133,17 +1161,21 @@ function wireScans(){
   indices.push(i);
  }
  scanControls("edge",edges.length,maxEdge,k=>edgeDetail(f,edges[k]));
- put("scanSummary","Одинаковые кадры · серий "+runs.length+" · разрывов "+gaps+" · наложений "+(edges.length-gaps)+" · возможных перерывов по времени "+indices.length);
- scanControls("repeat",runs.length,maxRun,k=>{
-  const [i,j,uncertain]=runs[k],after=f[j+1];
+ put("scanSummary","Одинаковые кадры · серий "+runs.length+" · почти без изменений "+near.length+" · разрывов "+gaps+" · наложений "+(edges.length-gaps)+" · возможных перерывов по времени "+indices.length);
+ function describeRun(run){
+  const [i,j,uncertain,step,anchor,changes]=run,after=f[j+1];
+  const detail=changes?"изменений "+changes+" · максимум RGB к соседнему "+step+
+    ", к первому "+anchor:"повторов "+(j-i);
   let lo=0,hi=indices.length;
   while(lo<hi){const mid=(lo+hi)>>1;if(indices[mid]<i)lo=mid+1;else hi=mid}
   const timing=indices[lo]<=j;
-  return [i,"Кадры №"+i+"–"+j+" · повторов "+(j-i)+" · PTS "+f[i][0]+"–"+f[j][0]+
-   " с · между началами ≈ "+Number(span(runs[k]).toPrecision(7))+" с."+
+  return [i,"Кадры №"+i+"–"+j+" · "+detail+" · PTS "+f[i][0]+"–"+f[j][0]+
+   " с · между началами ≈ "+Number(span(run).toPrecision(7))+" с."+
    (after?" Следующая картинка с "+after[0]+" с.":" Следующего кадра нет. Проверьте хвост.")+
    (uncertain?" Внутри серии есть разрыв, наложение или неизвестная граница.":"")+runWarning(f,j,timing)];
- });
+ }
+ scanControls("repeat",runs.length,maxRun,k=>describeRun(runs[k]));
+ scanControls("near",near.length,maxNear,k=>describeRun(near[k]));
  scanControls("timing",indices.length,maxPause,k=>{
   const i=indices[k],[left,right,kind,threshold,end,step]=pauseAt(f,i,limit);
   const reason={hold:"долгий кадр",stretch:"растянутый кадр",spacing:"шаг при неизвестном конце",
