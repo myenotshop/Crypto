@@ -5,7 +5,7 @@ new vm.Script(src);
 const part=(a,b)=>{let i=src.indexOf(a),j=src.indexOf(b,i);assert(i>=0&&j>i);return src.slice(i,j)};
 const body=part('function union(','const finite=')+part('const kinds=','function rangesText(')+part('function record(','function refresh(')+part('let sourceKey=', 'function wire(');
 const test=`
-const startPTS=0,endPTS=2,side='A',finite=Number.isFinite,domain=[[0,2]],separate=[[0.4,1.6]],audioBase=domain;
+const audioDir='speech/',startPTS=0,endPTS=2,side='A',finite=Number.isFinite,domain=[[0,2]],separate=[[0.4,1.6]],audioBase=domain;
 const n={},el=x=>n[x]??={}, document={hidden:false}, put=()=>{},changed=()=>{};
 const a={currentSrc:'mix',src:'mix',paused:false,playbackRate:1,readyState:4,volume:1,pause:()=>{}};
 const s={sound:{origin_pts_s:0}},numbers=()=>[],f=[],cues=[],screenTime=()=>[];

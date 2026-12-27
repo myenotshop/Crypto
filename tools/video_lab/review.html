@@ -57,11 +57,11 @@ a{color:#95e4d8}figure{margin:0}img{display:block}figcaption{color:#b5cbdc}[hidd
 <button id="repeatMax">Самый длинный</button>
 <p id="repeatInfo" role="status"></p></fieldset>
 <fieldset><legend>Почти без изменений · пробный поиск</legend>
-<p>До 2 из 255 в каждом канале RGB относительно первого и предыдущего кадра. Только серии с изменениями. Слабая линия или движение могут остаться внутри. Проверьте каждый кадр и звук.</p>
+<p>До 2 из 255 в каждом канале RGB относительно первого и предыдущего кадра. Только серии с изменениями. Слабая линия или движение могут остаться внутри. Группы не перекрываются. Медленный дрейф может продолжаться через несколько групп. Сжатие может стереть детали ещё до проверки. Проверьте каждый кадр и звук.</p>
 <button id="nearPrev">Назад</button> <button id="nearNext">Далее</button>
 <label>№ <input id="nearNum" inputmode="numeric" size="7" autocomplete="off"></label>
 <button id="nearGo">Перейти к началу</button>
-<button id="nearMax">Самый длинный</button>
+<button id="nearMax">Самая длинная из найденных групп</button>
 <p id="nearInfo" role="status"></p></fieldset>
 <fieldset><legend>Разрывы и наложения по меткам</legend>
 <p>Переход к кадру перед стыком. Неизвестная длительность не позволяет определить границу. Списки могут пересекаться.</p>
@@ -1094,6 +1094,25 @@ function nearRuns(rows){
  }
  return runs;
 }
+function nearDetails(rows,[i,j]){
+ let first=null,largest=null,complete=true;
+ for(let k=i+1;k<=j;k++){
+  if(!rows[k][6])continue;
+  first??=k;
+  const area=rows[k][9];
+  if(!Number.isSafeInteger(area)||area<=0)complete=false;
+  else if(largest===null||area>rows[largest][9])largest=k;
+ }
+ if(!complete)largest=null;
+ const after=rows[j+1];
+ const drift=after&&after[4]==="continuous"&&after[6]>0&&after[6]<=2;
+ const label=" · первое изменение №"+first+" (PTS "+rows[first][0]+" с)"+
+  (largest===null?" · площадь неизвестна":" · больше всего пикселей изменилось за шаг — "+
+   rows[largest][9]+" (кадр №"+largest+")")+
+  " · максимум RGB между последним и первым "+rows[j][8]+
+  (drift?". На границе слабое изменение, возможен дрейф":"");
+ return {first,largest,label};
+}
 function scanControls(name,n,longest,describe){
  const field=key=>el(name+key);
  const prev=field("Prev"),next=field("Next"),num=field("Num"),info=field("Info");
@@ -1105,7 +1124,8 @@ function scanControls(name,n,longest,describe){
  }
  controls();
  info.textContent=n?"Всего "+n+". Нажмите «Далее» для первого перехода.":
-  (name==="repeat"||name==="near"?"Совпадений нет.":"Предупреждений нет.")+" Это не подтверждает полноту.";
+  (name==="near"?"Групп со слабыми изменениями нет. Проверьте «Серии одинаковых кадров».":
+   name==="repeat"?"Совпадений нет.":"Предупреждений нет.")+" Это не подтверждает полноту.";
  num.value=n?"1":"";
  function visit(k){
   if(!Number.isSafeInteger(k)||k<0||k>=n){
@@ -1165,7 +1185,7 @@ function wireScans(){
  function describeRun(run){
   const [i,j,uncertain,step,anchor,changes]=run,after=f[j+1];
   const detail=changes?"изменений "+changes+" · максимум RGB к соседнему "+step+
-    ", к первому "+anchor:"повторов "+(j-i);
+    ", к первому "+anchor+nearDetails(f,run).label:"повторов "+(j-i);
   let lo=0,hi=indices.length;
   while(lo<hi){const mid=(lo+hi)>>1;if(indices[mid]<i)lo=mid+1;else hi=mid}
   const timing=indices[lo]<=j;

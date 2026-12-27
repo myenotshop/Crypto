@@ -102,3 +102,38 @@ assert.equal(JSON.stringify([book,notes,marks,screenChanges(f,1)]),nearBefore);
 assert.deepEqual(nearRuns(f.map(r=>r.slice(0,8))),[]);
 """
                     js(folder/side/"index.html",check,side=side)
+
+    @unittest.skipUnless(all(map(shutil.which, ("node","ffmpeg","ffprobe"))), "Node and codecs")
+    def test_below_event_threshold(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            video = root / "faint.mp4"
+            frames = []
+            for n in range(24):
+                rgb = bytearray([80,90,100]) * (96*64)
+                if n >= 5:
+                    rgb[0] += 2
+                if 12 <= n < 15:
+                    for x in range(72):
+                        off = (17*96+x)*3
+                        rgb[off:off+3] = bytes([81,91,101])
+                frames.append(rgb)
+            subprocess.run(["ffmpeg","-v","error","-f","rawvideo","-s","96x64",
+                            "-pix_fmt","rgb24","-r","20","-i","-","-c:v","libx264rgb",
+                            "-qp","0","-bf","0",str(video)],input=b"".join(frames),
+                           check=True,timeout=20)
+            folder = build(video,root,budget=0,threshold=3)
+            for side in "AB":
+                js(folder/side/"index.html",r"""
+assert.deepEqual(nearRuns(f),[[0,23,false,2,2,3]]);
+assert.deepEqual(f[5][3],[]);
+assert.equal(f[5][9],1);
+assert.equal(f[12][9],72);
+assert.equal(f[15][9],72);
+const series=nearRuns(f)[0], stats=nearDetails(f,series);
+assert.equal(stats.first,5);
+assert.equal(stats.largest,12);
+assert.equal(nearDetails(f.map(r=>r.slice(0,9)),series).largest,null);
+el("nearNext").onclick();
+assert.match(el("nearInfo").textContent,/№5 .*0\.25 с.*72 .*№12.*последним и первым 2/);
+""",side=side)

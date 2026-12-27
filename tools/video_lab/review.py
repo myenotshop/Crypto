@@ -57,6 +57,9 @@ def page(folder, speech, screen):
             peaks = "".join("%02x%02x" % cells[k] for k in hits)
             frames.append([r["from_s"], r["pts"], r["status"], r["hits"],
                            r.get("boundary"), r["to_s"], r.get("peak_rgb"), peaks, r.get("near_anchor_peak")])
+            # Count all changed pixels, including tiles below the event threshold.
+            if r.get("near_anchor_peak") is not None and r.get("peak_rgb"):
+                frames[-1].append(sum(cell[2] for cell in r["cells"]))
     if len(frames) != screen["frames"]:
         raise IntakeError("frame_count")
     mark_stretches(frames, speech)
