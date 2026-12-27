@@ -724,7 +724,7 @@ def _opening_gap(account):
 
 def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=None, priority=False,
                       budget=False, evidence=False, exit_age=False, observations=False,
-                      intrastep=False, edge=False, entry_clock=False, scenarios=False):
+                      intrastep=False, edge=False, entry_clock=False, scenarios=False, receipts=False):
     lines = [_PROTECTION_NOTE]
     lines.extend(f"{case.NAMES[role]} · {value}" for role, value in _protection(report).items())
     if followup:
@@ -756,6 +756,8 @@ def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=No
             lines.append(_ENTRY_RULE)
         if scenarios:
             lines.append(_SCENARIO_RULE)
+        if receipts:
+            lines.append(_RECEIPT_RULE)
     if budget and report and report["single_case"]:
         for role, account in report["single_case"]["values"].items():
             lines.extend(f"{case.NAMES[role]} · {line}" for line in _opening_gap(account))
@@ -818,23 +820,24 @@ def _desktop_export(journal, pin, result, *, check=None):
         if metadata.get("version") == 1:
             return case.export(journal, pin, result, check=check)
         version = metadata.get("version")
-        require(version in range(2, 21), "Unknown desktop screen")
+        require(version in range(2, 22), "Unknown desktop screen")
 
     before, report = case.view(journal, pin, result)
     summary = report and report["single_case"]
     missing = [account for account in summary["values"].values()
                if account["state"] == "missing_exit"] if summary else []
     if version is None:
-        version = 20
+        version = 21
     if version >= 14 and result is not None and summary:
         if version >= 19:
             report["entry_proofs"] = _entry_proofs(report)
         report["mark_notes"], report["exit_notes"] = _tape_notes(
-            journal, result, summary, exit_age=version >= 15, proofs=report.get("entry_proofs"))
+            journal, result, summary, exit_age=version >= 15, proofs=report.get("entry_proofs"),
+            receipts=version >= 21)
         if version >= 16:
             report["observation_notes"] = _position_notes(journal, result, before, report,
                                                            observations_only=True, successor=version >= 17,
-                                                           edge=version >= 18)
+                                                           edge=version >= 18, receipts=version >= 21)
     deadlines = _idea_deadlines(journal, before) if version >= 7 else None
     require(version != 3 or bool(missing), "Unexpected missing-price screen")
 
@@ -859,7 +862,7 @@ def _desktop_export(journal, pin, result, *, check=None):
                                          evidence=version >= 14, exit_age=version >= 15,
                                          observations=version >= 16, intrastep=version >= 17,
                                          edge=version >= 18, entry_clock=version >= 19,
-                                         scenarios=version >= 20)
+                                         scenarios=version >= 20, receipts=version >= 21)
                 if version >= 20 and outcome and summary:
                     text = _scenario_export(text, report)
             return text.replace("Сверьте квитанции через read --check.",
@@ -1218,7 +1221,8 @@ def _minute_edge(trades, rows):
     return minute, repeats, lines
 
 
-def _observed_prices(symbol, rows, entry_ms, level, target=None, *, successor=True, edge=True, permission=None):
+def _observed_prices(symbol, rows, entry_ms, level, target=None, *, successor=True, edge=True,
+                     permission=None, receipts=True):
     """Only the synthetic minute with all scheduled samples and confirmed extra trades."""
     prefix = f"{symbol} · уровень отмены {level}"
     unique = _unique_trades(symbol, rows)
@@ -1235,18 +1239,31 @@ def _observed_prices(symbol, rows, entry_ms, level, target=None, *, successor=Tr
     scheduled = set(range(case.D, case.Q + 1, 10000))
     received = [t["received_ms"] for t in trades]
     marks = {(r["last_seq"], r["through_ms"]) for r in rows if r["kind"] == "mark"}
+    # An exact mark can name a sample before its trade is delivered.
+    # Bind only an interior sample to its own slot. Never shift the
+    # actual receipt clock, entry, exit or a later grid sample.
+    slots = received.copy()
+    if receipts:
+        for i, trade in enumerate(trades):
+            if received[i] not in scheduled:
+                for at in scheduled:
+                    if (case.D < at < case.Q and trade["event_ms"] < at < received[i] < at+10000
+                            and (trade["seq"], at) in marks):
+                        slots[i] = at
+                        break
+
     def confirmed(i):
         if boundary and received[i] >= case.Q:
             # Contiguous sequence numbers and the proven final number bound the tail.
             return True
-        if (i, received[i]) in marks:
+        if (i, slots[i]) in marks:
             return True
         # In a validated consecutive stream, the very next number can bound
         # an extra trade retrospectively. It cannot backdate a grid mark.
         return (successor and received[i] not in scheduled and i+1 < len(trades)
                 and trades[i+1]["seq"] == i+1 and trades[i+1]["event_ms"] >= received[i])
 
-    if (entry_ms != case.D or not scheduled.issubset(received)
+    if (entry_ms != case.D or not scheduled.issubset(slots)
             or received != sorted(set(received)) or received[0] != case.D
             or (not boundary and received[-1] != case.Q)
             or any(t["seq"] != i or t["event_ms"] >= received[i]
@@ -1464,7 +1481,54 @@ def _entry_proofs(report):
     return proofs
 
 
-def _tape_notes(journal, result, summary, *, exit_age=True, proofs=None):
+_RECEIPT_RULE = "Сделка, полученная после срока оценки, видна в журнале и не меняет оценку задним числом."
+
+
+def _grid_receipts(account, contract, tape, permission):
+    """Explain the lowest recorded point and distinguish absent from late trades."""
+    nodes = account["valuation"]["nodes"]
+    if not account["key"]:
+        return []
+    symbol = account["key"][1]
+    stream = contract["streams"][symbol]
+    rows = [r for r in tape.get(symbol, []) if r["received_ms"] <= contract["cut_ms"]]
+    unique = _unique_trades(symbol, rows)
+    if unique is None:
+        return []
+    trades = {t["seq"]: t for t in unique[0]}
+    lowest = min((n for n in nodes if n["equity"] is not None),
+                 key=lambda n: n["equity"], default=None)
+    lines = []
+    for node in nodes:
+        at = node["at_ms"]
+        if not case.D < at < case.Q:
+            continue
+        cutoff = min(at + case.PLAN.grid.wait_ms, contract["cut_ms"])
+        seq = next((r["last_seq"] for r in rows if r["kind"] == "mark"
+                    and r["through_ms"] == at and r["received_ms"] <= cutoff), None)
+        trade = trades.get(seq)
+        if seq is not None and any(x["reason"] == "gap" and x["key"] == account["key"]
+                                   for x in node["missing"]):
+            if trade is None:
+                lines.append(f"Точка +{at-case.D} мс · Сделки №{seq} нет в записи")
+            elif trade["received_ms"] > cutoff:
+                lines.extend([f"Точка +{at-case.D} мс · цена {trade['price']} не вошла в оценку",
+                              f"Сделка №{seq} пришла +{trade['received_ms']-case.D} мс · срок +{cutoff-case.D} мс"])
+            continue
+        if node is not lowest and not (trade and trade["received_ms"] > at):
+            continue
+        for mark in node["marks"]:
+            if mark["kind"] != "trade" or mark["key"] != account["key"]:
+                continue
+            price, proof, reason = case.tape.read(at, cutoff, stream, rows)
+            require(reason is None and price == mark["value"] and proof == mark["proof_ms"]
+                    and node["equity"] == node["cash"] + price, "Disputed grid proof")
+            known = max(proof, permission)
+            lines.append(f"Счёт {node['equity']} на +{at-case.D} мс · доказано +{known-case.D} мс")
+    return lines
+
+
+def _tape_notes(journal, result, summary, *, exit_age=True, proofs=None, receipts=True):
     """Explain receipt times without feeding delayed evidence back into the grid."""
     _, contract, tape = _released_tape(journal, result)
     notes, exits = {}, {}
@@ -1500,20 +1564,23 @@ def _tape_notes(journal, result, summary, *, exit_age=True, proofs=None):
                 stream = contract["streams"][symbol]
                 # A later trade can bound the interval too. It is not a mark
                 # for this instant. Count only the first exact receipt in scope.
-                receipts = [r["received_ms"] for r in rows
+                arrivals = [r["received_ms"] for r in rows
                             if r["kind"] == "mark" and r["stream"] == stream
                             and r["through_ms"] == at and r["received_ms"] <= contract["cut_ms"]]
                 when = f"Точка {at-case.D:+d} мс"
-                if receipts:
-                    got = min(receipts)
+                if arrivals:
+                    got = min(arrivals)
                     require(got > cutoff, "Contradictory boundary time")
                     lines.append(f"{when} · Отметка пришла {got-case.D:+d} мс · {deadline}")
                 else:
                     lines.append(f"{when} · Нет отметки на этот момент в записи · {deadline}")
+        if receipts and proofs and role in proofs:
+            lines.extend(_grid_receipts(account, contract, tape, proofs[role]))
     return notes, exits
 
 
-def _position_notes(journal, result, before, report, *, observations_only=False, successor=True, edge=True):
+def _position_notes(journal, result, before, report, *, observations_only=False, successor=True,
+                    edge=True, receipts=True):
     registration, contract, tape = _released_tape(journal, result)
     notes = {}
     for role, account in report["single_case"]["values"].items():
@@ -1533,7 +1600,7 @@ def _position_notes(journal, result, before, report, *, observations_only=False,
         observed = [r for r in rows if r["received_ms"] <= contract["cut_ms"]]
         notes[role].extend(_observed_prices(symbol, observed, entry["at_ms"],
                                             idea["cancel"]["level"], idea["target"]["level"],
-                                            successor=successor, edge=edge,
+                                            successor=successor, edge=edge, receipts=receipts,
                                             permission=report.get("entry_proofs", {}).get(role)))
     return notes
 
@@ -1714,6 +1781,7 @@ def content(before, report):
         _EDGE_RULE,
         _ENTRY_RULE,
         _SCENARIO_RULE,
+        _RECEIPT_RULE,
         f"Причины в кавычках записаны до движения. Фактические входы и пропуски видны после раскрытия. Комиссия за сторону {fee}.",
         "Плановый выход через 60 секунд. Зачисление требует подтверждения цены и допуска. Исполнение по уровням отмены и цели не моделируется. Нет данных о стакане и проскальзывании.",
         case._timing(before),
