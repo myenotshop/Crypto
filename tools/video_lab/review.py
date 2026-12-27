@@ -59,7 +59,9 @@ def page(folder, speech, screen):
                            r.get("boundary"), r["to_s"], r.get("peak_rgb"), peaks, r.get("near_anchor_peak")])
             # Count all changed pixels, including tiles below the event threshold.
             if r.get("near_anchor_peak") is not None and r.get("peak_rgb"):
-                frames[-1].append(sum(cell[2] for cell in r["cells"]))
+                # A reference-only difference is not movement since the preceding frame.
+                mask = sum(1 << k for k, step, area, _ in r["cells"] if step and area)
+                frames[-1].extend((sum(cell[2] for cell in r["cells"]), mask))
     if len(frames) != screen["frames"]:
         raise IntakeError("frame_count")
     mark_stretches(frames, speech)
