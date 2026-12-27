@@ -620,7 +620,7 @@ def _opening_gap(account):
 
 
 def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=None, priority=False,
-                      budget=False):
+                      budget=False, evidence=False):
     lines = [_PROTECTION_NOTE]
     lines.extend(f"{case.NAMES[role]} · {value}" for role, value in _protection(report).items())
     if followup:
@@ -638,9 +638,14 @@ def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=No
             lines.extend((_priority_note(plan), _OI_LIMIT))
         if budget:
             lines.append(_BUDGET_LIMIT)
+        if evidence:
+            lines.append(_GRID_WAIT)
     if budget and report and report["single_case"]:
         for role, account in report["single_case"]["values"].items():
             lines.extend(f"{case.NAMES[role]} · {line}" for line in _opening_gap(account))
+            if evidence:
+                notes = _missing_lines(account["valuation"]) + report["mark_notes"][role]
+                lines.extend(f"{case.NAMES[role]} · {line}" for line in notes)
     if ext == "html":
         require(text.count("</header>") == 1, "Unexpected HTML header")
         panel = '<section class="alert">' + "".join(f"<p>{escape(s)}</p>" for s in lines)
@@ -690,14 +695,16 @@ def _desktop_export(journal, pin, result, *, check=None):
         if metadata.get("version") == 1:
             return case.export(journal, pin, result, check=check)
         version = metadata.get("version")
-        require(version in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13), "Unknown desktop screen")
+        require(version in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14), "Unknown desktop screen")
 
     before, report = case.view(journal, pin, result)
     summary = report and report["single_case"]
     missing = [account for account in summary["values"].values()
                if account["state"] == "missing_exit"] if summary else []
     if version is None:
-        version = 13
+        version = 14
+    if version >= 14 and result is not None and summary:
+        report["mark_notes"] = _mark_notes(journal, result, summary)
     deadlines = _idea_deadlines(journal, before) if version >= 7 else None
     require(version != 3 or bool(missing), "Unexpected missing-price screen")
 
@@ -718,7 +725,8 @@ def _desktop_export(journal, pin, result, *, check=None):
                 text = _protection_panel(text, ext, report if outcome else None,
                                          followup=version >= 9, costs=version >= 10,
                                          plan=before if version >= 11 and not outcome else None,
-                                         priority=version >= 12, budget=version >= 13)
+                                         priority=version >= 12, budget=version >= 13,
+                                         evidence=version >= 14)
             return text.replace("Сверьте квитанции через read --check.",
                                 "Для проверки нажмите «Открыть прежний».")
         return text.replace("Сверьте квитанции через read --check.",
@@ -940,6 +948,7 @@ class Episodes:
         before["deadlines"] = _idea_deadlines(stage / "journal", before)
         if result is not None and report["single_case"] is not None:
             report["position_notes"] = _position_notes(stage / "journal", result, before, report)
+            report["mark_notes"] = _mark_notes(stage / "journal", result, report["single_case"])
         return original, result, before, report
 
     def reveal(self, name, *, expected_pin=None):
@@ -1108,7 +1117,7 @@ def _withheld_lines(journal, listing_pin, exits, role, entry):
             "Продажи и зачисления нет"]
 
 
-def _position_notes(journal, result, before, report):
+def _released_tape(journal, result):
     """Read only an acknowledged outcome. Never invoke the future provider."""
     released = (journal / "released").read_bytes()
     require(digest(released) == result, "Changed disclosure")
@@ -1120,6 +1129,54 @@ def _position_notes(journal, result, before, report):
     raw = (journal / "trial" / "outcome.json").read_bytes()
     require(digest(raw) == receipt["outcome_sha256"], "Changed observation path")
     tape = json.loads(raw)["future"]["messages"]
+    return registration, contract, tape
+
+
+_GRID_WAIT = (f"Для оценки счёта ждём подтверждение до {case.PLAN.grid.wait_ms} мс "
+              "после каждой точки включительно.")
+
+
+def _mark_notes(journal, result, summary):
+    """Explain receipt times without feeding delayed evidence back into the grid."""
+    _, contract, tape = _released_tape(journal, result)
+    notes = {}
+    for role, account in summary["values"].items():
+        lines = notes[role] = []
+        for node in account["valuation"]["nodes"]:
+            at = node["at_ms"]
+            cutoff = min(at + case.PLAN.grid.wait_ms, contract["cut_ms"])
+            deadline = f"срок {cutoff-case.D:+d} мс"
+            for mark in node["marks"]:
+                if at != case.D or mark["kind"] != "trade" or mark["key"] != account["key"]:
+                    continue
+                proof = mark["proof_ms"]
+                require(proof <= cutoff and node["equity"] == node["cash"] + mark["value"],
+                        "Invalid opening valuation")
+                lines.append(f"Оценка счёта {node['equity']} · подтверждена {proof-at:+d} мс · {deadline}")
+            for item in node["missing"]:
+                if item["reason"] != "no_boundary":
+                    continue
+                sid, symbol = item["key"]
+                require(sid == case.SID and item["key"] == account["key"], "Wrong valuation key")
+                rows = tape.get(symbol, [])
+                stream = contract["streams"][symbol]
+                # A later trade can bound the interval too. It is not a mark
+                # for this instant. Count only the first exact receipt in scope.
+                receipts = [r["received_ms"] for r in rows
+                            if r["kind"] == "mark" and r["stream"] == stream
+                            and r["through_ms"] == at and r["received_ms"] <= contract["cut_ms"]]
+                when = f"Точка {at-case.D:+d} мс"
+                if receipts:
+                    got = min(receipts)
+                    require(got > cutoff, "Contradictory boundary time")
+                    lines.append(f"{when} · Отметка пришла {got-case.D:+d} мс · {deadline}")
+                else:
+                    lines.append(f"{when} · Нет отметки на этот момент в записи · {deadline}")
+    return notes
+
+
+def _position_notes(journal, result, before, report):
+    registration, contract, tape = _released_tape(journal, result)
     notes = {}
     for role, account in report["single_case"]["values"].items():
         entries = [row for row in account["ledger"] if row["action"] == "enter"]
@@ -1152,6 +1209,11 @@ def _drawdown_lines(valuation):
     if inside and inside["lower"] > grid["lower"]:
         lines.append(f"Просадка с учётом движения между шагами ≥ {inside['lower']}")
     lines.append(f"{case._drawdown(grid)} · шаг {step:g} с")
+    return lines + _missing_lines(valuation)
+
+
+def _missing_lines(valuation):
+    lines = []
     reasons = {
         "gap": "пропуск в ленте",
         "missing_exit": "цена выхода не подтверждена",
@@ -1281,6 +1343,7 @@ def content(before, report):
         _priority_note(before),
         _OI_LIMIT,
         _BUDGET_LIMIT,
+        _GRID_WAIT,
         f"Причины в кавычках записаны до движения. Фактические входы и пропуски видны после раскрытия. Комиссия за сторону {fee}.",
         "Плановый выход через 60 секунд. Зачисление требует подтверждения цены и допуска. Исполнение по уровням отмены и цели не моделируется. Нет данных о стакане и проскальзывании.",
         case._timing(before),
@@ -1309,6 +1372,7 @@ def content(before, report):
                 details.insert(1, "Комиссия за выход неизвестна")
             index = details.index(case._drawdown(valuation["drawdown"]))
             details[index:index+1] = _drawdown_lines(valuation)
+            details.extend(report.get("mark_notes", {}).get(role, []))
             details.extend(report.get("position_notes", {}).get(role, []))
             details.append(protection[role])
             if role in balances:
