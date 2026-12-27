@@ -639,6 +639,91 @@ class Desktop(TestCase):
                     future.assert_not_called()
                     self.assertEqual(stamp, desktop.inventory(self.home))
 
+    def input_change(self, changes):
+        c = desktop.case
+        observe = c.fx.obs
+
+        def change(value, event, *args, **kw):
+            item = observe(value, event, *args, **kw)
+            if event == c.T+100 and value in changes:
+                age = changes[value]
+                if age is None:
+                    item.update(value=None, event_ms=None, available_ms=None, verified_ms=None)
+                elif age == "unverified":
+                    item["verified_ms"] = None
+                else:
+                    item["event_ms"] = c.D-age
+            return item
+        return patch.object(c.fx, "obs", change)
+
+    def test_input_refusal_reopens_without_ranking_or_reveal(self):
+        c = desktop.case
+        for changes, lines in (
+                ({900: 15001}, [f"{c.A} · OI · возраст к решению 15001 мс превышает предел 15000 мс"]),
+                ({700: None}, [f"{c.B} · OI · нет наблюдения"]),
+                ({900: "unverified"}, [f"{c.A} · OI · нет пригодных данных на срезе"]),
+                ({900: 15001, 700: 15002, 60: 2001}, [f"{c.A} · Цена среза · возраст к решению 2001",
+                                                      f"{c.A} · OI · возраст к решению 15001",
+                                                      f"{c.B} · OI · возраст к решению 15002"])):
+            with patch.object(c, "_world", side_effect=AssertionError) as future:
+                w = self.controller()
+                with self.input_change(changes):
+                    w.new()
+                name = w.picker.get()
+                stamp = desktop.inventory(self.home)
+                for restart in (False, True):
+                    if restart:
+                        w = self.controller()
+                        w.store = desktop.Episodes(self.home)
+                        w.picker.set(name)
+                        w.open()
+                    labels = str([call.args[1] for call in w.label.call_args_list])
+                    status, message = desktop._episode_status(w.store, name)
+                    self.assertEqual(status, "none")
+                    for line in lines:
+                        self.assertIn(line, labels)
+                        self.assertIn(line, message)
+                    self.assertNotIn("выше B", labels)
+                    self.assertIn("Входа и списания нет", labels)
+                    self.assertIsNone(w.active)
+                    w.draw.assert_not_called()
+                    w.show_button.configure.assert_called_with(state="disabled")
+                with self.assertRaises(desktop.InputRefused):
+                    w.store.reveal(name)
+                self.assertEqual(desktop.inventory(self.home), stamp)
+                future.assert_not_called()
+
+    def test_input_receipt_not_inferred_from_interruption_or_replaced_source(self):
+        import json
+        with self.input_change({900: 15001}), patch.object(desktop, "_publish_receipt", side_effect=OSError):
+            with self.assertRaises(OSError):
+                self.store.new()
+        name, = set(self.store.names()) - {self.name}
+        with self.assertRaises(desktop.IncompleteSave):
+            self.store.read(name)
+        with self.input_change({900: 15001}), self.assertRaises(desktop.InputRefused) as error:
+            self.store.new()
+        name = error.exception.name
+        folder, anchors = self.store.paths(name)
+        stage = folder/"plan"
+        receipt = anchors/desktop.INPUT_REFUSAL
+        fields = json.loads(receipt.read_bytes())
+        forged = json.loads(receipt.read_bytes())
+        forged[3][0][3] = 15002
+        receipt.write_bytes(desktop.as_bytes(forged))
+        self.assertEqual(desktop._episode_status(self.store, name)[0], "failed")
+        source = stage/"journal"/"source"
+        shutil.copyfile(self.folder/"plan"/"journal"/"source", source)
+        fields[2] = desktop.inventory(stage)
+        receipt.write_bytes(desktop.as_bytes(fields))
+        self.assertEqual(desktop._episode_status(self.store, name)[0], "failed")
+
+    def test_revocation_is_not_stale_or_missing(self):
+        c = desktop.case
+        limits = c.trial.j.LIMITS["scalp"]
+        self.assertEqual(desktop._field_reason("oi", c.fx.obs(900, c.D-20000), c.M.at_ms,
+                                              c.D, limits, {"oi": ["withdrawn"]}), ("revoked", None))
+
     def test_plan_evidence_is_available_before_outcome_and_stable_afterwards(self):
         with patch.object(desktop.case, "_world") as future:
             pin, result, before, report = self.store.read(self.name)
