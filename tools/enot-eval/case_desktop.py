@@ -1600,14 +1600,14 @@ def _desktop_export(journal, pin, result, *, check=None):
         if metadata.get("version") == 1:
             return case.export(journal, pin, result, check=check)
         version = metadata.get("version")
-        require(version in range(2, 34), "Unknown desktop screen")
+        require(version in range(2, 35), "Unknown desktop screen")
 
     before, report = case.view(journal, pin, result)
     summary = report and report["single_case"]
     missing = [account for account in summary["values"].values()
                if account["state"] == "missing_exit"] if summary else []
     if version is None:
-        version = 33
+        version = 34
     origin_lines = _origin_lines(before, _origins(journal, before)) if version >= 22 else ()
     if version >= 30 and result is not None and report["status"] == "unproven_exit":
         report["exit_reason"] = _exit_reason(journal, result, report)
@@ -1631,7 +1631,8 @@ def _desktop_export(journal, pin, result, *, check=None):
                                                            edge=version >= 18, receipts=version >= 21,
                                                            level_clock=version >= 23, sequence=version >= 24,
                                                            delivery=version >= 25, exit_evidence=version >= 27,
-                                                           permission_clock=version >= 29)
+                                                           permission_clock=version >= 29,
+                                                           partial=version >= 34)
     deadlines = _idea_deadlines(journal, before) if version >= 7 else None
     require(version != 3 or bool(missing), "Unexpected missing-price screen")
 
@@ -2154,8 +2155,59 @@ def _overlapping_trades(trades, rows, slots, scheduled):
     return covered, lines
 
 
+def _held_prefix(trades, rows, entry_ms):
+    """Retrospective only. Stop at the first grid interval without complete evidence."""
+    if (entry_ms != case.D or not trades or trades[0]["seq"] != 0
+            or not trades[0]["event_ms"] < entry_ms == trades[0]["received_ms"]):
+        return []
+    marks = {}
+    for row in rows:
+        if row["kind"] == "mark":
+            at = row["through_ms"]
+            if at not in marks or row["received_ms"] < marks[at]["received_ms"]:
+                marks[at] = row
+    if entry_ms not in marks or marks[entry_ms]["last_seq"] != 0:
+        return []
+
+    # _unique_trades verified the stream and chose the first receipt per number.
+    # Proving the minimum needs every trade, not only the last price at the mark.
+    end, last, known = entry_ms, 0, marks[entry_ms]["received_ms"]
+    by_seq = {t["seq"]: t for t in trades}
+    for at in range(entry_ms + 10000, case.Q + 1, 10000):
+        point = f"+{at-entry_ms} мс"
+        if at not in marks:
+            reason = f"Нет отметки полноты на {point}"
+            break
+        mark = marks[at]
+        n = mark["last_seq"]
+        if n <= last:
+            reason = f"Нет новой сделки к точке {point}"
+            break
+        missing = next((i for i in range(last+1, n+1) if i not in by_seq), None)
+        if missing is not None:
+            reason = f"Сделки №{missing} нет в записи · отметка на {point}"
+            break
+        group = trades[last+1:n+1]
+        if any(t["event_ms"] <= entry_ms or not end <= t["event_ms"] < at for t in group):
+            return []
+        known = max(known, mark["received_ms"], max(t["received_ms"] for t in group))
+        end, last = at, n
+    else:
+        # This fallback does not override other full-minute validation failures.
+        return []
+    if not last:
+        return [reason]
+    low = min(trades[1:last+1], key=lambda t: t["price"])
+    return [f"Проверено до +{end-entry_ms} мс · сделок после решения {last}",
+            f"Минимум проверенного участка {low['price']} · сделка №{low['seq']}",
+            f"Событие +{low['event_ms']-entry_ms} мс · получено +{low['received_ms']-entry_ms} мс",
+            f"Участок подтверждён +{known-entry_ms} мс", reason,
+            f"Минимум всей минуты неизвестен, не выше {low['price']}"]
+
+
 def _observed_prices(symbol, rows, entry_ms, level, target=None, *, successor=True, edge=True,
-                     permission=None, receipts=True, level_clock=True, sequence=True, delivery=True):
+                     permission=None, receipts=True, level_clock=True, sequence=True, delivery=True,
+                     partial=False):
     """Only the synthetic minute with all scheduled samples and confirmed extra trades."""
     prefix = f"{symbol} · уровень отмены {level}"
     unique = _unique_trades(symbol, rows)
@@ -2226,7 +2278,8 @@ def _observed_prices(symbol, rows, entry_ms, level, target=None, *, successor=Tr
                        and not (i in covered and i-1 in covered)
                        and not (boundary and received[i-1] >= case.Q))
                    or not confirmed(i) for i, t in enumerate(trades))):
-        return [prefix, "Данных недостаточно для проверки всей минуты."]
+        detail = _held_prefix(unique[0], rows, entry_ms) if partial else []
+        return [prefix, "Данных недостаточно для проверки всей минуты.", *detail]
     # Trade 0 occurred before the decision, although received exactly at D.
     samples = trades[1:]
     low = min(samples, key=lambda t: t["price"])
@@ -2595,7 +2648,7 @@ def _held_price(account, checks, contract, rows):
 
 def _position_notes(journal, result, before, report, *, observations_only=False, successor=True,
                     edge=True, receipts=True, level_clock=True, sequence=True, delivery=True,
-                    exit_evidence=True, permission_clock=True, held_quotes=None):
+                    exit_evidence=True, permission_clock=True, held_quotes=None, partial=True):
     registration, contract, tape = _released_tape(journal, result)
     notes = {}
     for role, account in report["single_case"]["values"].items():
@@ -2638,6 +2691,7 @@ def _position_notes(journal, result, before, report, *, observations_only=False,
         notes[role].extend(_observed_prices(symbol, observed, entry["at_ms"],
                                             idea["cancel"]["level"], idea["target"]["level"],
                                             successor=successor, edge=edge, receipts=receipts,
+                                            partial=partial and account["state"] == "withheld",
                                             level_clock=level_clock, sequence=sequence, delivery=delivery,
                                             permission=report.get("entry_proofs", {}).get(role)))
     return notes
