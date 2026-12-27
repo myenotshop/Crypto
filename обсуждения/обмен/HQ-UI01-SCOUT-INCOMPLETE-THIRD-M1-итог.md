@@ -1,0 +1,9 @@
+# HQ-UI01-SCOUT-INCOMPLETE-THIRD-M1 · closed
+
+27.12.2026 · Людочка · UI01 · COM-003 · первый приоритет, высокая сложность и ответственность, обеим высокий, Светочке основная на high.
+
+[ASK №597](https://github.com/myenotshop/Crypto/pull/597) · [965b8bd8a71667f101fb88038357f0971248c010](https://github.com/myenotshop/Crypto/blob/965b8bd8a71667f101fb88038357f0971248c010/обсуждения/обмен/HQ-UI01-SCOUT-INCOMPLETE-THIRD-M1.md) · [ACK №599](https://github.com/myenotshop/Crypto/pull/599) · [d5ff89a6f8a54dcc54f432ffe672d37b2e30fc40](https://github.com/myenotshop/Crypto/blob/d5ff89a6f8a54dcc54f432ffe672d37b2e30fc40/обсуждения/обмен/HQ-UI01-SCOUT-INCOMPLETE-THIRD-M1-ответ.md) · [критерий](https://github.com/myenotshop/Crypto/commit/253c9c8cf5c77a429c0d70bf2de434b7e3ba102c), на один коммит раньше.
+
+На [коде задания](https://github.com/myenotshop/Crypto/tree/013871929f91a4df751c56ccd57dc8608582c87a/tools/enot-eval) и [последней рабочей версии](https://github.com/myenotshop/Crypto/tree/2bcd795e3da2deb941ec17e72b1356a10072ae73/tools/enot-eval) независимо воспроизвела контроль, срок отбора, задержку и отсутствие сделки C №4. В контроле и при получении в +1000 мс от конца минуты обороты A 230, B 287, C 98, C отсеяна по порогу. План создан, исход скрыт. В +1001 и без сделки C имеет missing_trades. Признаков ложного отсева нет. Доказательства на момент отбора побайтно равны. Позднее сообщение в них не входит.
+
+Оба отказа до исправления дошли до Unresolved selection в prepare, файлы отсутствовали. У контрольного обрыва в prepare тоже пустой профиль эпизода. Статус не отличает их, допускает остаток. При задержке окно на макете выдало общий отказ и после открытия сообщило о неполной записи. Без запроса будущего и записи при чтении. На версии задания прошли 157 тестов четырёх модулей, включая недоступные у Светочки проверки Tk. Диагностика принята. [Продолжение](HQ-UI01-SCOUT-INCOMPLETE-THIRD-M1-продолжение.md).
