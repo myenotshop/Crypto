@@ -385,7 +385,61 @@ def _protection(report):
     return lines
 
 
-def _protection_panel(text, ext, report, *, followup=False):
+def _net_title(account, title):
+    if account["net"] != 0:
+        return title
+    return {"closed": "0 · сделка", "pass": "0 · без входа"}[account["state"]]
+
+
+def _net_line(account):
+    """The one-unit demo charges only the two recorded side fees."""
+    entry, = [r for r in account["ledger"] if r["action"] == "enter"]
+    sale, = [r for r in account["ledger"] if r["action"] == "exit"]
+    fees = entry["fee"] + sale["fee"]
+    gross = sale["after"] - sale["before"] + sale["fee"] - entry["locked"]
+    net = account["net"]
+    require(fees == account["fees"] and gross - fees == net, "Inconsistent fee breakdown")
+    value = f"{net:+d}" if net else "0"
+    return f"До затрат {gross:+d} · комиссии {fees} · чистыми {value}"
+
+
+def _pair_context(report, cards):
+    summary = report["single_case"]
+    values = summary["values"]
+    lines = []
+    if any(p["delta"] == 0 and {values[p[k]]["state"] for k in ("left", "right")}
+           == {"closed", "pass"} for p in summary["pairs"]):
+        lines.append("Сделка и отказ дали одинаковый чистый итог. Расходы и риск у них разные.")
+    for role, card in zip(case.ROLES, cards, strict=True):
+        if values[role]["state"] == "missing_exit" and not any(
+                role in (p["left"], p["right"]) for p in summary["pairs"]):
+            lines.append(f"{card[0]} · без цены выхода нет сравнения чистых итогов.")
+    return lines
+
+
+def _net_panel(text, ext, report):
+    if report is None:
+        return text, ["В чистом итоге закрытой сделки учтены комиссии за вход и выход."]
+    if not report["single_case"]:
+        return text, []
+    cards, _ = case._accounts(report)
+    lines, zero_titles = [], []
+    for role, (name, title, _, net) in zip(case.ROLES, cards, strict=True):
+        account = report["single_case"]["values"][role]
+        if net == 0:
+            zero_titles.append(_net_title(account, title))
+        if account["state"] == "closed":
+            lines.append(f"{name} · {_net_line(account)}")
+    # Replace only exact generated card titles, in the original renderer's role order.
+    tag = "strong" if ext == "html" else "text"
+    pattern = re.compile(rf">0 чистыми</{tag}>")
+    require(len(pattern.findall(text)) == len(zero_titles), "Unexpected zero titles")
+    titles = iter(zero_titles)
+    text = pattern.sub(lambda _: f">{next(titles)}</{tag}>", text)
+    return text, lines + _pair_context(report, cards)
+
+
+def _protection_panel(text, ext, report, *, followup=False, costs=False):
     lines = [_PROTECTION_NOTE]
     lines.extend(f"{case.NAMES[role]} · {value}" for role, value in _protection(report).items())
     if followup:
@@ -393,6 +447,9 @@ def _protection_panel(text, ext, report, *, followup=False):
             lines.append(_EXIT_LIMIT)
         for role, balance in _open_balances(report).items():
             lines.extend((f"{case.NAMES[role]} · {balance}", _NO_RETRY))
+    if costs:
+        text, notes = _net_panel(text, ext, report)
+        lines.extend(notes)
     if ext == "html":
         require(text.count("</header>") == 1, "Unexpected HTML header")
         panel = '<section class="alert">' + "".join(f"<p>{escape(s)}</p>" for s in lines)
@@ -442,14 +499,14 @@ def _desktop_export(journal, pin, result, *, check=None):
         if metadata.get("version") == 1:
             return case.export(journal, pin, result, check=check)
         version = metadata.get("version")
-        require(version in (2, 3, 4, 5, 6, 7, 8, 9), "Unknown desktop screen")
+        require(version in (2, 3, 4, 5, 6, 7, 8, 9, 10), "Unknown desktop screen")
 
     before, report = case.view(journal, pin, result)
     summary = report and report["single_case"]
     missing = [account for account in summary["values"].values()
                if account["state"] == "missing_exit"] if summary else []
     if version is None:
-        version = 9
+        version = 10
     deadlines = _idea_deadlines(journal, before) if version >= 7 else None
     require(version != 3 or bool(missing), "Unexpected missing-price screen")
 
@@ -468,7 +525,7 @@ def _desktop_export(journal, pin, result, *, check=None):
                     text = _turnover_html(text, before, deadlines)
             if version >= 8:
                 text = _protection_panel(text, ext, report if outcome else None,
-                                         followup=version >= 9)
+                                         followup=version >= 9, costs=version >= 10)
             return text.replace("Сверьте квитанции через read --check.",
                                 "Для проверки нажмите «Открыть прежний».")
         return text.replace("Сверьте квитанции через read --check.",
@@ -998,10 +1055,13 @@ def content(before, report):
     if results:
         protection = _protection(report)
         balances = _open_balances(report)
-        for role, card in zip(case.ROLES, results, strict=True):
+        for i, (role, card) in enumerate(zip(case.ROLES, results, strict=True)):
             account = report["single_case"]["values"][role]
             valuation = account["valuation"]
             details = card[2]
+            results[i] = (card[0], _net_title(account, card[1]), details, card[3])
+            if account["state"] == "closed":
+                details.append(_net_line(account))
             _entry_details(details, account, data, fee)
             if account["state"] == "missing_exit":
                 details[0] = "По журналу · " + details[0]
@@ -1495,6 +1555,8 @@ class Window:
         line("Разница чистых итогов по карточкам · без общего рейтинга", 11, NAVY, True)
         for comparison in _comparison_lines(report, results):
             line(comparison, 10)
+        for explanation in _pair_context(report, results):
+            line(explanation, 10)
         if reserve:
             line(reserve[0], 12, NAVY, True)
             for detail in reserve[1:]:
