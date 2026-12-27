@@ -47,6 +47,23 @@ a{color:#95e4d8}figure{margin:0}img{display:block}figcaption{color:#b5cbdc}[hidd
 <button id="change">Следующее изменение</button>
 <button id="peak">Пик до следующей реплики</button></p>
 <p id="note"></p>
+<details>
+<summary id="scanSummary">Проверка изображения</summary>
+<p>Одинаковые кадры могут быть обычным неподвижным графиком. Сравниваются только декодированные картинки. Шум, курсор или сжатие могут прервать серию. Равенство не подтверждает непрерывность.</p>
+<fieldset><legend>Серии одинаковых кадров</legend>
+<button id="repeatPrev">Назад</button> <button id="repeatNext">Далее</button>
+<label>№ <input id="repeatNum" inputmode="numeric" size="7" autocomplete="off"></label>
+<button id="repeatGo">Перейти к началу</button>
+<button id="repeatMax">Самый длинный</button>
+<p id="repeatInfo" role="status"></p></fieldset>
+<fieldset><legend>Возможные перерывы по времени</legend>
+<button id="timingPrev">Назад</button> <button id="timingNext">Далее</button>
+<label>№ <input id="timingNum" inputmode="numeric" size="7" autocomplete="off"></label>
+<button id="timingGo">Перейти к началу</button>
+<button id="timingMax">Самый длинный</button>
+<p id="timingInfo" role="status"></p></fieldset>
+<small>Самую длинную серию выбираем по расстоянию от первого до последнего совпавшего кадра, перерыв — по первому указанному интервалу. При смене темпа возможны лишние предупреждения и пропуски. Проверяйте оригинал, разрывы и звук отдельно.</small>
+</details>
 <div class="pair">
 <figure><figcaption id="left"></figcaption><a id="link1"><img id="before" alt="До" hidden></a></figure>
 <figure><figcaption id="right"></figcaption><a id="link2"><img id="after" alt="После" hidden></a></figure>
@@ -991,8 +1008,7 @@ function localPause(rows,i,measure=sampleLength){
  if(measure===startStep)return [row[0],rows[i+1][0],"localStep",limit];
  return [row[0],row[5]??rows[i+1][0],row[5]==null?"localSpacing":"localFrame",limit];
 }
-function possiblePauses(rows){
- const suspects=[];
+function spacingLimit(rows){
  let limit=Infinity;
  if(rows.some(r=>r[4]==="unknown")){
   const steps=new Float64Array(Math.max(0,rows.length-1));
@@ -1000,30 +1016,113 @@ function possiblePauses(rows){
   steps.sort();
   if(steps.length)limit=1.5*steps[Math.floor((steps.length-1)/2)];
  }
+ return limit;
+}
+function pauseAt(rows,i,limit){
+ const r=rows[i],next=rows[i+1];
+ let hit;
+ if(held.has(r)||stretched.has(r)){
+  hit=[r[0],r[5],held.has(r)?"hold":"stretch"];
+ }else if(next?.[4]==="unknown"&&next[0]-r[0]>limit+1e-9){
+  hit=[r[0],next[0],"spacing"];
+ }else hit=localPause(rows,i);
+ // Retain both endpoints when duration and spacing disagree.
+ const step=localPause(rows,i,startStep);
+ if(!hit)return step;
+ if(step&&hit[1]!==step[1]){
+  if(hit.length===3)hit.push(null);
+  hit.push(step[1],step[3]);
+ }
+ return hit;
+}
+function possiblePauses(rows){
+ const suspects=[],limit=spacingLimit(rows);
  for(let i=0;i<rows.length;i++){
-  const r=rows[i],next=rows[i+1];
-  if(held.has(r)||stretched.has(r)){
-   suspects.push([r[0],r[5],held.has(r)?"hold":"stretch"]);
-  }else if(next?.[4]==="unknown"&&next[0]-r[0]>limit+1e-9){
-   suspects.push([r[0],next[0],"spacing"]);
-  }else{
-   const local=localPause(rows,i);
-   if(local)suspects.push(local);
-  }
-  // A demuxer can infer duration. Preserve a different end as separate
-  // evidence on the same row, keeping one ordered record per start.
-  const step=localPause(rows,i,startStep);
-  if(step){
-   const last=suspects.at(-1);
-   if(last?.[0]!==r[0])suspects.push(step);
-   else if(last[1]!==step[1]){
-    if(last.length===3)last.push(null);
-    last.push(step[1],step[3]);
-   }
-  }
+  const hit=pauseAt(rows,i,limit);
+  if(hit)suspects.push(hit);
   if(suspects.length>200000)return undefined;
  }
  return suspects;
+}
+// A repeat describes an edge from the previous picture. Include that
+// picture, but never infer a display duration from the following change.
+function pictureRuns(rows){
+ const runs=[];
+ for(let i=1;i<rows.length;){
+  if(rows[i][2]!=="identical"){i++;continue}
+  const start=i-1;
+  let uncertain=false;
+  while(i<rows.length&&rows[i][2]==="identical"){
+   if(rows[i][4]!=="continuous")uncertain=true;
+   i++;
+  }
+  runs.push([start,i-1,uncertain]);
+ }
+ return runs;
+}
+function scanControls(name,n,longest,describe){
+ const field=key=>el(name+key);
+ const prev=field("Prev"),next=field("Next"),num=field("Num"),info=field("Info");
+ let index=-1;
+ function controls(){
+  prev.disabled=index<=0;
+  next.disabled=index+1>=n;
+  num.disabled=field("Go").disabled=field("Max").disabled=!n;
+ }
+ controls();
+ info.textContent=n?"Всего "+n+". Нажмите «Далее» для первого перехода.":"Совпадений нет. Это не подтверждает полноту.";
+ num.value=n?"1":"";
+ function visit(k){
+  if(!Number.isSafeInteger(k)||k<0||k>=n){
+   info.textContent=n?"Укажите номер от 1 до "+n+".":"Список пуст.";
+   return;
+  }
+  if(draft()||["begin","finish","correction"].some(id=>el(id).value||el(id).validity?.badInput)||
+     a.paused===false||v.paused===false){
+   info.textContent="Закончите заметку или ввод границ и остановите оба плеера. Метка не изменена.";
+   return;
+  }
+  const [i,label]=describe(k);
+  show(f[i][0]);
+  index=k;
+  num.value=String(k+1);
+  info.textContent="Последний переход · "+(k+1)+" из "+n+" · "+label;
+  controls();
+ }
+ prev.onclick=()=>visit(index-1);
+ next.onclick=()=>visit(index+1);
+ field("Go").onclick=()=>visit(/^[1-9][0-9]*$/.test(num.value)?Number(num.value)-1:-1);
+ field("Max").onclick=()=>visit(longest);
+}
+function wireScans(){
+ const runs=pictureRuns(f),indices=[],limit=spacingLimit(f);
+ let maxRun=0,maxPause=0,longest=-1;
+ const span=([i,j])=>f[j][0]-f[i][0];
+ for(let k=1;k<runs.length;k++)if(span(runs[k])>span(runs[maxRun]))maxRun=k;
+ for(let i=0;i<f.length;i++){
+  const hit=pauseAt(f,i,limit);
+  if(!hit)continue;
+  const length=hit[1]-hit[0];
+  if(length>longest){longest=length;maxPause=indices.length}
+  indices.push(i);
+ }
+ put("scanSummary","Одинаковые кадры · серий "+runs.length+" · возможных перерывов по времени "+indices.length);
+ scanControls("repeat",runs.length,maxRun,k=>{
+  const [i,j,uncertain]=runs[k],after=f[j+1];
+  return [i,"Кадры №"+i+"–"+j+" · повторов "+(j-i)+" · PTS "+f[i][0]+"–"+f[j][0]+
+   " с · между началами ≈ "+Number(span(runs[k]).toPrecision(7))+" с."+
+   (after?" Следующая картинка с "+after[0]+" с.":" Следующего кадра нет. Проверьте хвост.")+
+   (uncertain?" Внутри серии есть разрыв, наложение или неизвестная граница.":"")];
+ });
+ scanControls("timing",indices.length,maxPause,k=>{
+  const i=indices[k],[left,right,kind,threshold,end,step]=pauseAt(f,i,limit);
+  const reason={hold:"долгий кадр",stretch:"растянутый кадр",spacing:"шаг при неизвестном конце",
+   localSpacing:"местный шаг при неизвестном конце",localFrame:"кадр дольше соседних",localStep:"шаг между началами"}[kind];
+  return [i,"Кадр №"+i+" · "+reason+" · PTS "+left+"–"+right+" с"+
+   (threshold?" · порог ≈ "+Number(threshold.toPrecision(6))+" с":"")+
+   (step?" · также шаг "+left+"–"+end+" с, порог ≈ "+Number(step.toPrecision(6))+" с":"")+
+   (right>endPTS?" · за шкалой сверки":"")];
+ });
 }
 function screenChanges(rows,threshold){
  const entries=[],details=[],breaks=[],cellPeaks=[];
@@ -1142,4 +1241,5 @@ put("side","Копия "+side+" · отметок другой стороны з
 wire();
 remaining();
 show(target);
+wireScans();
 </script></html>
