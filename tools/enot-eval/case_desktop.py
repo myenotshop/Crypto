@@ -46,6 +46,7 @@ LEGACY_GUARD = "legacy-started"
 START = "started"
 REFUSAL = "quote-refused"
 EXPIRED = "idea-expired"
+SELECTION = "selection-refused"
 
 
 def confirmation(raw, marker):
@@ -60,6 +61,46 @@ class PlanChanged(ValueError):
 
 class IncompleteSave(ValueError):
     """Missing or unexpected stage. This does not identify the cause."""
+
+
+class SelectionRefused(ValueError):
+    """A complete M1 selection outside this two-candidate teaching case."""
+
+    def __init__(self, name, selection):
+        super().__init__("Unsupported fixture candidates")
+        self.name = name
+        self.selected = tuple(selection["candidates"])
+        self.turnovers = {s: row["value"] for s, row in selection["measured"].items()}
+
+
+def _select_minute(messages):
+    names, _ = case.lr.before(case.PLAN, case.lr.pin(case.PLAN), case.SID, [])
+    return case.volume_scan.select(case.M.rule, case.SID, case.M.at_ms, names, messages)
+
+
+def _fixture_minute():
+    # case_screen is part of the historical reader fingerprint. Keep the desktop
+    # preflight separate and check byte parity on every accepted fixture.
+    messages = []
+    for symbol, prices in ((case.A, (55, 58, 57, 60)), (case.B, (75, 70, 72, 70)),
+                           (case.C, (24, 25, 25, 24))):
+        for i, price in enumerate(prices):
+            at = case.T - 60000 + i * 15000
+            messages.append(case.trade(i+1, at, price, 1, at+30, rule=case.M.rule, symbol=symbol))
+        messages.append(case.count(len(prices), rule=case.M.rule, symbol=symbol))
+    return _select_minute(sorted(messages, key=lambda row: row["got_ms"]))
+
+
+def _selection_problem(stage):
+    journal = stage / "journal"
+    _directory(journal)
+    require({p.name for p in stage.iterdir()} == {"journal"} and
+            {p.name for p in journal.iterdir()} == {"minute"}, "Unexpected selection files")
+    raw = (journal / "minute").read_bytes()
+    selection = _select_minute(json.loads(raw)["messages"])
+    require(selection["proof"] == raw and not selection["unresolved"]
+            and selection["candidates"] != [case.A, case.B], "Unverified selection refusal")
+    return selection
 
 
 class QuoteMismatch(ValueError):
@@ -607,6 +648,18 @@ class Episodes:
         folder.mkdir(parents=True)
         stage = folder / "plan"
         stage.mkdir()
+        minute = _fixture_minute()
+        if not minute["unresolved"] and minute["candidates"] != [case.A, case.B]:
+            journal = stage / "journal"
+            journal.mkdir()
+            persist(journal / "minute", minute["proof"])
+            stamp = inventory(stage)
+            checked = _selection_problem(stage)
+            require(checked["proof"] == minute["proof"] and inventory(stage) == stamp,
+                    "Changed M1 at creation")
+            _publish_receipt(anchors / SELECTION,
+                             as_bytes([SELECTION, name, stamp, checked["candidates"]]))
+            raise SelectionRefused(name, checked)
         try:
             pin = case.prepare(stage / "journal")
         except ValueError as exc:
@@ -622,6 +675,8 @@ class Episodes:
             if kind == EXPIRED:
                 raise ExpiredIdea(name, differences) from exc
             raise QuoteMismatch(name, differences) from exc
+        require((stage / "journal" / "minute").read_bytes() == minute["proof"],
+                "Desktop and fixture minutes disagree")
         self._commit(stage, anchors, pin, None)
         return name
 
@@ -656,8 +711,10 @@ class Episodes:
             _directory(p)
         stages = {p.name for p in folder.iterdir()}
         receipts = {p.name for p in anchors.iterdir()}
-        if receipts & {REFUSAL, EXPIRED}:
-            kind = EXPIRED if EXPIRED in receipts else REFUSAL
+        refused = receipts & {REFUSAL, EXPIRED, SELECTION}
+        if refused:
+            require(len(refused) == 1, "Conflicting refusal types")
+            kind, = refused
             stage, record = folder / "plan", anchors / kind
             require(stages == {"plan"} and receipts == {kind}
                     and self._claim(name) is None and record.is_file() and not record.is_symlink(),
@@ -668,6 +725,11 @@ class Episodes:
             fields = json.loads(raw)
             require(type(fields) is list and fields[:3] == [kind, name, stamp],
                     "Wrong refusal receipt")
+            if kind == SELECTION:
+                selection = _selection_problem(stage)
+                require(raw == as_bytes([kind, name, stamp, selection["candidates"]])
+                        and inventory(stage) == stamp, "Changed M1 refusal")
+                raise SelectionRefused(name, selection)
             actual, differences = _admission_problem(stage)
             require(actual == kind and differences and raw == as_bytes([kind, name, stamp, differences])
                     and inventory(stage) == stamp, "Changed refusal")
@@ -1188,6 +1250,8 @@ def _episode_status(store, name):
         if all(summary["values"][r]["state"] == "pass" for r in case.ROLES):
             return "none", "Без входа"
         return "closed", "Закрыто · открытых позиций нет"
+    except SelectionRefused as exc:
+        return "none", f"Отбор M1 · кандидатов {len(exc.selected)} · состав вне примера · без входа"
     except (QuoteMismatch, ExpiredIdea):
         return "none", "Попытка отклонена · без списания"
     except Exception as exc:
@@ -1421,12 +1485,21 @@ class Window:
             self.label(self.body, message, 15, "#a63521", True).pack(pady=24)
             self.label(self.body, "Не удалось проверить запись. Проверьте длину пути "
                        "и доступ к папке Enot-M1-v01.").pack()
-        except (QuoteMismatch, ExpiredIdea) as exc:
+        except (SelectionRefused, QuoteMismatch, ExpiredIdea) as exc:
             self.clear()
             self.picker.set(exc.name)
             if action == "new" and not self.refresh():
                 return
-            if isinstance(exc, ExpiredIdea):
+            if isinstance(exc, SelectionRefused):
+                self.label(self.body, "Состав кандидатов вне учебного примера.",
+                           14, "#a63521", True).pack(pady=16)
+                self.label(self.body, f"Порог оборота M1 от {case.M.rule.reject_below}. "
+                           f"Прошли отбор: {', '.join(exc.selected) or 'никто'}.").pack()
+                for symbol, turnover in exc.turnovers.items():
+                    self.label(self.body, f"{symbol} · оборот {turnover}").pack()
+                self.label(self.body, f"Пример рассчитан на {case.A} и {case.B}. "
+                           "План не создан. Списания нет.").pack()
+            elif isinstance(exc, ExpiredIdea):
                 self.label(self.body, "К моменту решения срок идеи истёк. Списания нет.",
                            14, "#a63521", True).pack(pady=20)
                 for symbol, role, delta in exc.differences:
