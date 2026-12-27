@@ -164,7 +164,7 @@ class Desktop(TestCase):
             self.assertIn(f"Свободно {certain} · комиссии 1", lines)
             folder = self.store.paths(name)[0]
             screen = folder / "outcome" / "screen"
-            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 13)
+            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 14)
             for ext in ("html", "svg"):
                 raw = (screen / ("after." + ext)).read_text(encoding="utf-8")
                 self.assertEqual(raw.count("Комиссия за вход 1, за выход — ?"), 1)
@@ -220,7 +220,7 @@ class Desktop(TestCase):
                 self.assertEqual(after.count("Без общего рейтинга"), 1)
                 self.assertEqual("Енот с резервом" in after, mode == "late-entry")
             svg = ET.fromstring(after)
-            height = 1235 if mode == "late-entry" else 1117
+            height = 1279 if mode == "late-entry" else 1161
             self.assertEqual(svg.get("viewBox"), f"0 0 1080 {height}")
             self.assertEqual(svg[0].get("height"), str(height))
             self.assertEqual(svg.get("height"), str(height))
@@ -1215,7 +1215,7 @@ class Desktop(TestCase):
         for step in ("plan", "outcome"):
             screen = self.folder / step / "screen"
             receipt = json.loads((screen / "receipts.json").read_bytes())
-            self.assertEqual(receipt["version"], 13)
+            self.assertEqual(receipt["version"], 14)
             self.assertEqual(receipt["decision"], pin)
             self.assertEqual(receipt["outcome"], result if step == "outcome" else None)
             for ext in ("html", "svg"):
@@ -1255,7 +1255,7 @@ class Desktop(TestCase):
         pin = self.store.read(self.name)[0]
         manifest = screen / "receipts.json"
         raw = manifest.read_bytes()
-        for version in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14):
+        for version in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15):
             manifest.write_text(json.dumps(dict(json.loads(raw), version=version)), encoding="utf-8")
             with self.assertRaises(ValueError):
                 desktop._desktop_export(journal, pin, None, check=screen)
@@ -1494,6 +1494,60 @@ class Desktop(TestCase):
                 value += 1 if value == 60 else -1
             return obs(value, at, *args, **kwargs)
         return patch.object(c.fx, "obs", move)
+
+    def test_mark_deadline_and_loss_survive_restart_without_backfill(self):
+        c = desktop.case
+        for delay in (4999, 5000, 5001, None):
+            name = self.store.new()
+            world = c._world("demo")
+            rows = world["messages"][c.A]
+            if delay is None:
+                rows.pop(1)
+            else:
+                rows[1]["received_ms"] = c.D + delay
+            with patch.object(c, "_world", return_value=world):
+                self.store.reveal(name)
+            stamp = desktop.inventory(self.home)
+            report = desktop.Episodes(self.home).read(name)[3]
+            account = report["single_case"]["values"]["local"]
+            grid = account["valuation"]
+            first = grid["nodes"][0]
+            valid = delay is not None and delay <= 5000
+            self.assertEqual((account["net"], first["cash"]), (6, 40))
+            self.assertEqual(first["equity"], 100 if valid else None)
+            self.assertEqual(grid["drawdown"]["upper"], 9 if valid else None)
+            if valid:
+                expected = f"Оценка счёта 100 · подтверждена +{delay} мс"
+            elif delay:
+                expected = "Отметка пришла +5001 мс"
+            else:
+                expected = "Нет отметки на этот момент в записи"
+            line, = report["mark_notes"]["local"]
+            self.assertIn(expected + " · срок +5000 мс", line)
+            self.assertIn(line, self.rendered(name))
+            self.assertEqual(report["mark_notes"]["B"], [])
+            screen = self.store.paths(name)[0] / "outcome" / "screen"
+            for ext in ("html", "svg"):
+                self.assertNotIn(line, (screen / ("before."+ext)).read_text("utf8"))
+                after = (screen / ("after."+ext)).read_text("utf8")
+                self.assertEqual(after.count(line), 1)
+                self.assertEqual("Нет оценки TEST-A#1 в +0 с" in after, not valid)
+            self.assertEqual(stamp, desktop.inventory(self.home))
+
+    def test_delayed_mark_is_scoped_to_symbol_and_first_delivery(self):
+        c = desktop.case
+        world = c._world("demo")
+        rows = world["messages"][c.B]
+        rows[1]["received_ms"] = c.D + 7200
+        rows.insert(2, dict(rows[1], received_ms=c.D+5100))
+        with patch.object(c, "_world", return_value=world):
+            self.store.reveal(self.name)
+        report = self.store.read(self.name)[3]
+        notes = report["mark_notes"]
+        self.assertIn("Отметка пришла +5100 мс", str(notes["A"]))
+        self.assertNotIn("7200", str(notes["A"]))
+        self.assertNotIn("Отметка пришла", str(notes["local"]))
+        self.assertEqual(report["single_case"]["values"]["A"]["net"], -7)
 
     def last_price(self, value):
         c = desktop.case
