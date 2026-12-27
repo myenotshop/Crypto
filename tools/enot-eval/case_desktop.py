@@ -45,6 +45,7 @@ def _directory(path):
 LEGACY_GUARD = "legacy-started"
 START = "started"
 REFUSAL = "quote-refused"
+EXPIRED = "idea-expired"
 
 
 def confirmation(raw, marker):
@@ -70,8 +71,15 @@ class QuoteMismatch(ValueError):
         self.differences = differences
 
 
-def _quote_differences(stage):
-    """Only explain a verified discrepancy in this fixture's local ideas."""
+class ExpiredIdea(ValueError):
+    def __init__(self, name, differences):
+        super().__init__("Idea expired at decision")
+        self.name = name
+        self.differences = differences
+
+
+def _admission_problem(stage):
+    """Classify only a recorded discrepancy. Never turn a refusal into a plan."""
     journal = stage / "journal"
     require({p.name for p in stage.iterdir()} == {"journal"} and
             not (journal / "frozen").exists(), "Unexpected refusal stage")
@@ -82,6 +90,27 @@ def _quote_differences(stage):
     candidates = plan["input"]["candidates"]
     require([x["symbol"] for x in candidates] == [case.A, case.B]
             and len(cards) == 2 * len(case.ROLES), "Unexpected refusal inputs")
+    invalid = [card["row"] for card in cards if card["status"] == "invalid"]
+    if invalid:
+        # Invalid cards lose their deadline. _read has verified the raw response
+        # against the participant receipt and rebuilt each canonical card.
+        expired = []
+        for row in invalid:
+            role, symbol = row["actor"], row["symbol"]
+            if role not in case.ROLES:
+                return None, []
+            body = json.loads(case.trial._path(trial, role).read_bytes())["body"]
+            if body["failure"] is not None:
+                return None, []
+            response = json.loads(body["response_json"])
+            idea = response.get(symbol) if isinstance(response, dict) else None
+            if not isinstance(idea, dict) or idea.get("action") != "idea":
+                return None, []
+            end = idea.get("expires_ms")
+            if type(end) is not int or not 0 < end <= row["at_ms"]:
+                return None, []
+            expired.append((symbol, role, end - row["at_ms"]))
+        return EXPIRED, expired
     differences = []
     for item in candidates:
         symbol = item["symbol"]
@@ -97,7 +126,7 @@ def _quote_differences(stage):
                 and min(price, quote["value"]) > 0, "Unverified quote refusal")
         if quote["value"] != price:
             differences.append((symbol, price, quote["value"]))
-    return differences
+    return REFUSAL, differences
 
 
 class StorageProbeFailed(OSError):
@@ -260,13 +289,41 @@ def _turnover_lines(before, symbol):
             f"{terms or '0'} = {total}")
 
 
-def _turnover_html(text, before):
+def _idea_deadlines(journal, before):
+    """Read deadlines only from the registered replies, never from outcomes."""
+    folder = journal / "trial"
+    decision = before["row"]["decision_ms"]
+    pin = before["row"]["plan_pin"]
+    plan = case.trial._plan(folder, pin)
+    require(plan["input"]["decision_ms"] == decision, "Wrong idea clock")
+    result = {symbol: [] for symbol in case.PLAN.initial}
+    for card in case.trial._read(folder, pin, plan):
+        if card["status"] != "idea":
+            continue
+        row = card["row"]
+        end = row["expires_ms"]
+        require(row["at_ms"] == decision and type(end) is int and end > decision,
+                "Invalid registered expiry")
+        role = "Енот" if row["actor"] == "local" else case.NAMES[row["actor"]]
+        result[row["symbol"]].append(
+            f"{role} · срок идеи до +{end-decision} мс от решения, не включая границу.")
+    return result
+
+
+_EXPIRY_NOTE = "Срок идеи не закрывает позицию. Его проверяют при записи плана."
+
+
+def _turnover_html(text, before, deadlines=None):
     for symbol in case.PLAN.initial:
         chart = case._chart(symbol, before["minutes"][symbol])
         require(text.count(chart) == 1, "Expected one M1 chart per symbol")
         heading, formula = _turnover_lines(before, symbol)
         detail = f"<small>{escape(heading)}</small><p>{escape(formula)}</p>"
+        if deadlines:
+            detail += "".join(f"<p>{escape(line)}</p>" for line in deadlines[symbol])
         text = text.replace(chart, chart + detail)
+    if deadlines:
+        text = text.replace("</header>", f"</header><section>{_EXPIRY_NOTE}</section>", 1)
     return text
 
 
@@ -286,14 +343,15 @@ def _desktop_export(journal, pin, result, *, check=None):
         if metadata.get("version") == 1:
             return case.export(journal, pin, result, check=check)
         version = metadata.get("version")
-        require(version in (2, 3, 4, 5, 6), "Unknown desktop screen")
+        require(version in (2, 3, 4, 5, 6, 7), "Unknown desktop screen")
 
     before, report = case.view(journal, pin, result)
     summary = report and report["single_case"]
     missing = [account for account in summary["values"].values()
                if account["state"] == "missing_exit"] if summary else []
     if version is None:
-        version = 6
+        version = 7
+    deadlines = _idea_deadlines(journal, before) if version == 7 else None
     require(version != 3 or bool(missing), "Unexpected missing-price screen")
 
     def render(ext, outcome):
@@ -308,7 +366,7 @@ def _desktop_export(journal, pin, result, *, check=None):
             if version >= 5 and ext == "html":
                 text = _readable_html(text)
                 if version >= 6:
-                    text = _turnover_html(text, before)
+                    text = _turnover_html(text, before, deadlines)
             return text.replace("Сверьте квитанции через read --check.",
                                 "Для проверки нажмите «Открыть прежний».")
         return text.replace("Сверьте квитанции через read --check.",
@@ -374,11 +432,13 @@ class Episodes:
             if not str(exc).startswith("Joint comparison refused: incomplete_decisions "):
                 raise
             stamp = inventory(stage)
-            differences = _quote_differences(stage)
+            kind, differences = _admission_problem(stage)
             if not differences:
                 raise
             require(inventory(stage) == stamp, "Changed refused attempt")
-            _publish_receipt(anchors / REFUSAL, as_bytes([REFUSAL, name, stamp, differences]))
+            _publish_receipt(anchors / kind, as_bytes([kind, name, stamp, differences]))
+            if kind == EXPIRED:
+                raise ExpiredIdea(name, differences) from exc
             raise QuoteMismatch(name, differences) from exc
         self._commit(stage, anchors, pin, None)
         return name
@@ -414,20 +474,23 @@ class Episodes:
             _directory(p)
         stages = {p.name for p in folder.iterdir()}
         receipts = {p.name for p in anchors.iterdir()}
-        if REFUSAL in receipts:
-            stage, record = folder / "plan", anchors / REFUSAL
-            require(stages == {"plan"} and receipts == {REFUSAL}
+        if receipts & {REFUSAL, EXPIRED}:
+            kind = EXPIRED if EXPIRED in receipts else REFUSAL
+            stage, record = folder / "plan", anchors / kind
+            require(stages == {"plan"} and receipts == {kind}
                     and self._claim(name) is None and record.is_file() and not record.is_symlink(),
                     "Conflicting refusal")
             _directory(stage)
             stamp = inventory(stage)
             raw = record.read_bytes()
             fields = json.loads(raw)
-            require(type(fields) is list and fields[:3] == [REFUSAL, name, stamp],
+            require(type(fields) is list and fields[:3] == [kind, name, stamp],
                     "Wrong refusal receipt")
-            differences = _quote_differences(stage)
-            require(differences and raw == as_bytes([REFUSAL, name, stamp, differences])
+            actual, differences = _admission_problem(stage)
+            require(actual == kind and differences and raw == as_bytes([kind, name, stamp, differences])
                     and inventory(stage) == stamp, "Changed refusal")
+            if kind == EXPIRED:
+                raise ExpiredIdea(name, differences)
             raise QuoteMismatch(name, differences)
         markers = receipts & {LEGACY_GUARD, START}
         require(len(markers) <= 1, "Conflicting disclosure receipts")
@@ -483,6 +546,7 @@ class Episodes:
             _desktop_export(stage / "journal", original, result, check=stage / "screen")
         before, report = case.view(stage / "journal", original, result)
         before["input_notes"] = _input_notes(stage / "journal", before)
+        before["deadlines"] = _idea_deadlines(stage / "journal", before)
         if result is not None and report["single_case"] is not None:
             report["position_notes"] = _position_notes(stage / "journal", result, before, report)
         return original, result, before, report
@@ -811,6 +875,7 @@ def content(before, report):
         else:
             answers = {a["actor"]: a for a in row["answers"] if a["symbol"] == symbol}
             lines = _intent_lines(answers, data[symbol])
+            lines.extend(before.get("deadlines", {}).get(symbol, []))
         lines.extend(_turnover_lines(before, symbol))
         lines.extend(before.get("input_notes", {}).get(symbol, []))
         cards.append((symbol, turnover, prices, lines))
@@ -1032,15 +1097,21 @@ class Window:
             self.label(self.body, message, 15, "#a63521", True).pack(pady=24)
             self.label(self.body, "Не удалось проверить запись. Проверьте длину пути "
                        "и доступ к папке Enot-M1-v01.").pack()
-        except QuoteMismatch as exc:
+        except (QuoteMismatch, ExpiredIdea) as exc:
             self.clear()
             self.picker.set(exc.name)
             if action == "new" and not self.refresh():
                 return
-            self.label(self.body, "Котировка не совпала с планом. Списания нет.",
-                       14, "#a63521", True).pack(pady=20)
-            for symbol, price, quote in exc.differences:
-                self.label(self.body, f"{symbol} · план {price}, котировка {quote}").pack()
+            if isinstance(exc, ExpiredIdea):
+                self.label(self.body, "К моменту решения срок идеи истёк. Списания нет.",
+                           14, "#a63521", True).pack(pady=20)
+                for symbol, role, delta in exc.differences:
+                    self.label(self.body, f"{symbol} · {case.NAMES[role]} · срок {delta} мс от решения").pack()
+            else:
+                self.label(self.body, "Котировка не совпала с планом. Списания нет.",
+                           14, "#a63521", True).pack(pady=20)
+                for symbol, price, quote in exc.differences:
+                    self.label(self.body, f"{symbol} · план {price}, котировка {quote}").pack()
             self.label(self.body, "Попытка отклонена. Выберите другой пример или создайте новый.").pack()
         except IncompleteSave:
             self.clear()
@@ -1093,6 +1164,7 @@ class Window:
         line(f"{name}    ·    {state}", 11, NAVY, True)
         line("01    План до исхода" + ("     /     " + pin[:12] if result else ""),14,NAVY,True)
         line("«Новый пример» повторяет один учебный сюжет. Повторы не измеряют навык.", 10)
+        line(_EXPIRY_NOTE, 10)
         end_age = before["row"]["decision_ms"] - before["row"]["m1_end_ms"]
         line(f"Цены на 0, 15, 30 и 45 секундах минуты. Конец M1 за {end_age} мс до решения. "
              "У каждого графика своя шкала.", 10)
