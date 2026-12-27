@@ -1,0 +1,9 @@
+# HQ-UI01-SCOUT-EQUAL-NET-RECOVERY · closed
+
+27.12.2026 · Людочка · UI01 · COM-003 · первый приоритет, высокая сложность и ответственность, обеим высокий, Светочке основная на high.
+
+[ASK №588](https://github.com/myenotshop/Crypto/pull/588) · [3296a816484f76b9e87fb0dfc1a5d93d07cdd8b3](https://github.com/myenotshop/Crypto/blob/3296a816484f76b9e87fb0dfc1a5d93d07cdd8b3/обсуждения/обмен/HQ-UI01-SCOUT-EQUAL-NET-RECOVERY.md) · [ACK №590](https://github.com/myenotshop/Crypto/pull/590) · [8926cffa8745d2fdd7313c7ba497ec3fd26cb369](https://github.com/myenotshop/Crypto/blob/8926cffa8745d2fdd7313c7ba497ec3fd26cb369/обсуждения/обмен/HQ-UI01-SCOUT-EQUAL-NET-RECOVERY-ответ.md) · [критерий до опыта](https://github.com/myenotshop/Crypto/commit/d206cb53aa39a06ffeb5932243b6266e73f117aa), на один коммит раньше.
+
+На [версии задания](https://github.com/myenotshop/Crypto/tree/6bb714d7bbacf4a3256daa5875924cb0f0026bfc/tools/enot-eval) и [последней версии](https://github.com/myenotshop/Crypto/tree/972b00afc16b84d7606bb96fc498bad2ae057a65/tools/enot-eval) независимо проверила две целые копии normal × even одного плана. При цене B №2 по 30 и 70 проводки и пары одинаковы. Чистые итоги +6, 0, 0. В +20 с у Лидера 60 и 100, просадка 41 и 1. У Енота 9, у отказа 0. В обе стороны conflict с двумя кодами и без участника или размера просадки. Полная копия раскрытого эпизода даёт match в обе стороны.
+
+Дополнительно при reverse первые два итога −9 и +10. При задержке на 1 мс от штатного получения итог и просадки прежние. Позже срока на 1 мс просадка от 1 без известного верха, при gap-b итог неизвестен. В каждом случае вид сообщения тот же. Запроса к будущему при сверке и записи файлов нет. На версии задания прошли 156 тестов пяти модулей с доступным Tkinter. Исправление №585 вернуло наблюдение при малой задержке, но не изменило сверку. Диагностика принята. [Продолжение](HQ-UI01-SCOUT-EQUAL-NET-RECOVERY-продолжение.md).
