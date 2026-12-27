@@ -1495,6 +1495,101 @@ class Desktop(TestCase):
             return obs(value, at, *args, **kwargs)
         return patch.object(c.fx, "obs", move)
 
+    def third_candidate(self, total=150):
+        c = desktop.case
+        trade = c.trade
+
+        def adjusted(*args, **kwargs):
+            row = trade(*args, **kwargs)
+            if row["symbol"] == c.C and row["seq"] == 1:
+                row["price"] += total - 98
+            return row
+
+        return patch.object(c, "trade", adjusted)
+
+    def test_selection_boundary_and_readonly_reopen(self):
+        c = desktop.case
+        with self.third_candidate(149):
+            below = self.store.new()
+        self.assertIn(c.C, self.store.read(below)[2]["row"]["rejected"])
+        with patch.object(c, "_world", side_effect=AssertionError) as future:
+            for total in (150, 151):
+                w = self.controller()
+                with self.third_candidate(total), patch.object(c, "prepare") as prepare:
+                    w.new()
+                    prepare.assert_not_called()
+                name = w.picker.get()
+                stamp = desktop.inventory(self.home)
+                for restart in (False, True):
+                    if restart:
+                        w = self.controller()
+                        w.store = desktop.Episodes(self.home)
+                        w.picker.set(name)
+                        w.open()
+                    labels = [call.args[1] for call in w.label.call_args_list]
+                    self.assertIn(f"{c.C} · оборот {total}", labels)
+                    self.assertIn("Прошли отбор: TEST-A#1, TEST-B#1, TEST-C#1", str(labels))
+                    self.assertIn("План не создан. Списания нет.", str(labels))
+                    self.assertIsNone(w.active)
+                    self.assertIsNone(w.shown_pin)
+                    w.show_button.configure.assert_called_with(state="disabled")
+                    w.draw.assert_not_called()
+                self.assertEqual(desktop._episode_status(w.store, name)[0], "none")
+                with self.assertRaises(desktop.SelectionRefused):
+                    w.store.reveal(name)
+                self.assertEqual(stamp, desktop.inventory(self.home))
+            future.assert_not_called()
+
+    def test_selection_receipt_requires_recomputed_candidates_and_minute(self):
+        import json
+        with self.third_candidate(), self.assertRaises(desktop.SelectionRefused) as err:
+            self.store.new()
+        name = err.exception.name
+        folder, anchors = self.store.paths(name)
+        stage = folder / "plan"
+        receipt = anchors / desktop.SELECTION
+        minute = stage / "journal" / "minute"
+        fields = json.loads(receipt.read_bytes())
+        raw = minute.read_bytes()
+        for bad in ([fields[0], self.name, *fields[2:]], [*fields[:3], [desktop.case.A]]):
+            receipt.write_bytes(desktop.as_bytes(bad))
+            self.assertEqual(desktop._episode_status(self.store, name)[0], "failed")
+        receipt.write_bytes(desktop.as_bytes(fields))
+        minute.write_bytes(raw + b" ")
+        self.assertEqual(desktop._episode_status(self.store, name)[0], "failed")
+        # Even a matching inventory cannot turn the normal minute into a refusal.
+        minute.write_bytes((self.folder / "plan" / "journal" / "minute").read_bytes())
+        fields[2] = desktop.inventory(stage)
+        receipt.write_bytes(desktop.as_bytes(fields))
+        with self.assertRaisesRegex(ValueError, "Unverified selection"):
+            self.store.read(name)
+        (anchors / "plan").write_bytes(b"unexpected")
+        with self.assertRaisesRegex(ValueError, "Conflicting refusal"):
+            self.store.read(name)
+
+    def test_selection_interrupt_and_empty_legacy_record_stay_incomplete(self):
+        with self.third_candidate(), patch.object(desktop, "_publish_receipt", side_effect=OSError):
+            with self.assertRaises(OSError):
+                self.store.new()
+        name, = set(self.store.names()) - {self.name}
+        proof = self.store.paths(name)[0] / "plan" / "journal" / "minute"
+        for empty in (False, True):
+            if empty:
+                proof.unlink()
+            with self.assertRaises(desktop.IncompleteSave):
+                self.store.read(name)
+            self.assertEqual(desktop._episode_status(self.store, name)[0], "failed")
+
+    def test_desktop_minute_must_agree_with_fixture_before_publication(self):
+        with self.third_candidate(149):
+            other = desktop._fixture_minute()
+        with patch.object(desktop, "_fixture_minute", return_value=other):
+            with self.assertRaisesRegex(ValueError, "minutes disagree"):
+                self.store.new()
+        name, = set(self.store.names()) - {self.name}
+        with self.assertRaises(desktop.IncompleteSave):
+            self.store.read(name)
+
     def test_quote_refusal_explains_both_prices_without_unlocking(self):
         w = self.controller()
         with patch.object(desktop.case, "_world") as future:
