@@ -44,6 +44,7 @@ assert.match(el("rgbCount").textContent,/0 из 30/);
 """
 MOVING = """
 assert.deepEqual([...rgbIndex(f).steps],[4,24]);
+for(const i of [4,24])assert.match(weakCells(f[i]),/ячейки 15$/);
 const move=dir=>{el("rgb"+dir).onclick();return el("rgbInfo").textContent};
 assert.match(move("Forward"),/разрыв перед №2/);
 assert.match(move("Forward"),/разрывов 3.*№9.*73[.]1 с/);

@@ -58,7 +58,7 @@ def page(folder, speech, screen):
             frames.append([r["from_s"], r["pts"], r["status"], r["hits"],
                            r.get("boundary"), r["to_s"], r.get("peak_rgb"), peaks, r.get("near_anchor_peak")])
             # Count all changed pixels, including tiles below the event threshold.
-            if r.get("near_anchor_peak") is not None and r.get("peak_rgb"):
+            if r.get("peak_rgb"):
                 # A reference-only difference is not movement since the preceding frame.
                 mask = sum(1 << k for k, step, area, _ in r["cells"] if step and area)
                 frames[-1].extend((sum(cell[2] for cell in r["cells"]), mask))
