@@ -150,6 +150,55 @@ class Desktop(TestCase):
         self.assertEqual(lines.count("Итог неизвестен"), 2)
         self.assertIn("Остаток 101 · комиссии 0 · Просадка 0", lines)
 
+    def test_unpriced_fee_does_not_change_forbidden_exit_or_before_view(self):
+        import json
+        c = desktop.case
+        prepare = c.prepare
+        for permission, unknown, certain in (("held", 30, 40), ("held-b", 40, 30)):
+            with patch.object(c, "prepare", lambda root: prepare(root, permission)):
+                name = self.store.new()
+            with patch.object(c, "_world", return_value=c._world("gap-both")):
+                self.store.reveal(name)
+            lines = self.rendered(name)
+            self.assertEqual(lines.count("Комиссия за выход неизвестна"), 1)
+            self.assertIn(f"Свободно {certain} · комиссии 1", lines)
+            folder = self.store.paths(name)[0]
+            screen = folder / "outcome" / "screen"
+            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 3)
+            for ext in ("html", "svg"):
+                raw = (screen / ("after." + ext)).read_text(encoding="utf-8")
+                self.assertEqual(raw.count("Комиссия за вход 1, за выход — ?"), 1)
+                self.assertIn(f"По журналу свободно {unknown}", raw)
+                self.assertNotIn(f"Свободно {unknown} · комиссии 1", raw)
+                self.assertIn(f"Свободно {certain} · комиссии 1", raw)
+                self.assertEqual(raw.count("Выход запрещён"), 1)
+                before = "before." + ext
+                self.assertEqual((screen / before).read_bytes(),
+                                 (folder / "plan" / "screen" / before).read_bytes())
+
+    def test_two_missing_accounts_keep_conditional_comparison_and_reject_changed_fee(self):
+        c = desktop.case
+        prepare = c.prepare
+        with patch.object(c, "prepare", lambda root: prepare(root, "late-entry")):
+            name = self.store.new()
+        with patch.object(c, "_world", return_value=c._world("gap-b")):
+            self.store.reveal(name)
+        folder = self.store.paths(name)[0] / "outcome"
+        screen = folder / "screen"
+        pin, result = self.store.read(name)[:2]
+        for ext in ("html", "svg"):
+            path = screen / ("after." + ext)
+            raw = path.read_text(encoding="utf-8")
+            self.assertEqual(raw.count("Комиссия за вход 1, за выход — ?"), 2)
+            self.assertIn("при общей цене исполнения", raw)
+            path.write_text(raw.replace("за выход — ?", "за выход 0", 1), encoding="utf-8")
+            try:
+                with self.assertRaises(ValueError):
+                    desktop._desktop_export(folder / "journal", pin, result, check=screen)
+            finally:
+                path.write_bytes(raw.encode("utf-8"))
+        self.assertEqual(self.store.read(name)[:2], (pin, result))
+
     def test_known_pairs_and_no_comparable_outcomes(self):
         c = desktop.case
         self.store.reveal(self.name)
