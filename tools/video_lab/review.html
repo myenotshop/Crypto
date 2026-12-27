@@ -44,9 +44,16 @@ a{color:#95e4d8}figure{margin:0}img{display:block}figcaption{color:#b5cbdc}[hidd
 <small>Метка, реплики и PNG остаются на выбранной точке при перемотке и просмотре. Точность плеера не подтверждена. Сверяйте действие по PNG. Запас до и после — до 2 с, пауза зависит от браузера.
 </small><p id="live"></p><small id="range"></small>
 <p><button id="prev">← Кадр</button> <button id="next">Кадр →</button>
-<button id="change">Следующее изменение</button>
+<button id="change">Следующее изменение по порогу</button>
 <button id="peak">Пик до следующей реплики</button></p>
 <p id="note"></p>
+<fieldset><legend>Вся запись · без порога</legend>
+<p id="rgbCount"></p>
+<button id="rgbBack">← Предыдущее отличие</button>
+<button id="rgbForward">Следующее отличие →</button>
+<p id="rgbInfo" role="status"></p>
+<small>От выбранного кадра, через границы групп. Даже один уровень RGB, включая шум. Сжатие могло стереть действие. Переход не засчитывает просмотр.</small>
+</fieldset>
 <details>
 <summary id="scanSummary">Проверка изображения</summary>
 <p>Одинаковые кадры могут быть обычным неподвижным графиком. Сравниваются декодированные картинки RGB по 8 бит на канал. Даже на неподвижном графике в сжатом MP4 список может быть почти пустым. Шум, курсор или сжатие могут прервать серию. Равенство не подтверждает непрерывность.</p>
@@ -375,6 +382,7 @@ function show(t,chosen=null){
  let lo=0,hi=f.length;
  while(lo<hi){let mid=(lo+hi)>>1;if(f[mid][0]<=t)lo=mid+1;else hi=mid}
  current=lo-1;
+ put("rgbInfo","");
  hintNear();
  const row=f[current], visible=row&&!held.has(row)&&(row[5]===null?t===row[0]:t<row[5]);
  covered=!!visible;
@@ -1152,6 +1160,62 @@ function nearDetails(rows,[i,j]){
   (drift?". На границе слабое изменение, возможен дрейф":"");
  return {first,largest,label,steps};
 }
+function scanBlocked(){
+ return draft()||["begin","finish","correction"].some(id=>el(id).value||el(id).validity?.badInput)||
+  a.paused===false||v.paused===false;
+}
+// RGB changes refer to adjacent decoded frames, never to a threshold reference.
+function rgbIndex(rows){
+ const steps=new Uint32Array(rows.length),risks=[];
+ let count=0,missing=0;
+ for(let i=1;i<rows.length;i++){
+  const r=rows[i],peak=r[6];
+  if(!Number.isInteger(peak)||peak<0||peak>255)missing++;
+  else if(peak>0)steps[count++]=i;
+  if(r[4]!=="continuous")risks.push(i);
+ }
+ return {steps:steps.subarray(0,count),risks,missing};
+}
+function rgbRisk(rows,risks,pauses,origin,dest){
+ // Include the destination pair even on a backward jump, and skipped stills.
+ const lo=Math.min(origin+1,dest),hi=Math.max(origin,dest);
+ const edge=risks[nearPosition(risks,lo)],pause=pauses[nearPosition(pauses,lo-1)];
+ const kind={gap:"разрыв",overlap:"наложение"}[rows[edge]?.[4]]||"неизвестная граница";
+ return (edge<=hi?" Внимание, "+kind+
+  " перед №"+edge+". Проверьте время.":"")+
+  (pause<=hi?" Возможный перерыв у №"+pause+". Проверьте время.":"");
+}
+function wireRGB(pauses){
+ const {steps,risks,missing}=rgbIndex(f);
+ put("rgbCount","Отличий соседних кадров во всей записи — "+steps.length+"."+
+  (missing?" Неполные данные, не сравнено пар — "+missing+".":""));
+ for(const mode of ["back","forward"]){
+  const button=el(mode==="back"?"rgbBack":"rgbForward");
+  button.disabled=!steps.length;
+  button.onclick=()=>{
+   if(scanBlocked()||el("time").valueAsNumber!==target||el("time").validity?.badInput){
+    put("rgbInfo","Завершите ввод, примените метку и остановите оба плеера. Метка не изменена.");
+    return;
+   }
+   const k=nearPosition(steps,current,mode);
+   if(k<0||k>=steps.length){
+    put("rgbInfo",(k<0?"Назад":"Вперёд")+" от выбранного кадра других известных отличий нет. Проверьте звук и неподвижные участки.");
+    return;
+   }
+   const i=steps[k],row=f[i];
+   if(f[i-1][0]===row[0]||f[i+1]?.[0]===row[0]){
+    put("rgbInfo","Одинаковое время у нескольких кадров. Сверьте №"+i+" в журнале.");
+    return;
+   }
+   const warning=(!covered?" У исходной метки кадр не подтверждён. Проверьте время.":"")+
+    rgbRisk(f,risks,pauses,current,i);
+   show(row[0]);
+   put("rgbInfo","Отличие "+(k+1)+" из "+steps.length+" · №"+(i-1)+" → №"+i+
+    " · PTS "+row[0]+" с · максимум RGB "+row[6]+(row[3].length?"":" · без события по порогу")+
+    weakCells(row)+"."+warning);
+  };
+ }
+}
 function scanControls(name,n,longest,describe,shortcuts={}){
  const field=key=>el(name+key);
  const prev=field("Prev"),next=field("Next"),num=field("Num"),info=field("Info");
@@ -1171,8 +1235,7 @@ function scanControls(name,n,longest,describe,shortcuts={}){
    info.textContent=n?"Укажите номер от 1 до "+n+".":"Список пуст.";
    return;
   }
-  if(draft()||["begin","finish","correction"].some(id=>el(id).value||el(id).validity?.badInput)||
-     a.paused===false||v.paused===false){
+  if(scanBlocked()){
    info.textContent="Закончите заметку или ввод границ и остановите оба плеера. Метка не изменена.";
    return;
   }
@@ -1230,6 +1293,7 @@ function wireScans(){
   if(length>longest){longest=length;maxPause=indices.length}
   indices.push(i);
  }
+ wireRGB(indices);
  scanControls("edge",edges.length,maxEdge,k=>edgeDetail(f,edges[k]));
  put("scanSummary","Одинаковые кадры · серий "+runs.length+" · почти без изменений "+near.length+" · слабых изменений вне групп "+weakEdges+" · разрывов "+gaps+" · наложений "+(edges.length-gaps)+" · возможных перерывов по времени "+indices.length);
  // The page's frame index is immutable. Retain only the last selected group.
