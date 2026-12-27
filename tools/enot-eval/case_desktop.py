@@ -189,6 +189,25 @@ def _comparison_panel(text, ext, report):
     return ET.tostring(root, encoding="unicode") + "\n"
 
 
+# Keep the original engine and saved desktop v1–v4 pages byte-exact.
+# Three plots need 3 * (304 + 40 padding + 2 border) + 2 * 12 gap.
+# Use actual available width. Without container queries, keep a single column.
+_M1_STYLE = """
+main{container-type:inline-size}
+.grid{grid-template-columns:minmax(0,1fr);gap:0}
+article svg{max-width:456px;margin-inline:auto}
+@container (min-width:1062px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}}
+@media(max-width:380px){main{padding:4px}article{padding-inline:6px}article svg .time{font-size:13px}}
+"""
+
+
+def _readable_html(text):
+    require(text.count("</style>") == 1, "Unexpected desktop stylesheet")
+    text = text.replace("</style>", _M1_STYLE + "</style>")
+    # An account without a gross result has no block separating these lines.
+    return re.sub(r"(?<!>)<small>Вход ", "<br><small>Вход ", text)
+
+
 def _desktop_export(journal, pin, result, *, check=None):
     """Keep the registration in receipts, off the visible pre-outcome plan.
 
@@ -205,14 +224,14 @@ def _desktop_export(journal, pin, result, *, check=None):
         if metadata.get("version") == 1:
             return case.export(journal, pin, result, check=check)
         version = metadata.get("version")
-        require(version in (2, 3, 4), "Unknown desktop screen")
+        require(version in (2, 3, 4, 5), "Unknown desktop screen")
 
     before, report = case.view(journal, pin, result)
     summary = report and report["single_case"]
     missing = [account for account in summary["values"].values()
                if account["state"] == "missing_exit"] if summary else []
     if version is None:
-        version = 4
+        version = 5
     require(version != 3 or bool(missing), "Unexpected missing-price screen")
 
     def render(ext, outcome):
@@ -221,9 +240,11 @@ def _desktop_export(journal, pin, result, *, check=None):
         text = draw(before, report if outcome else None, pin if outcome else "без кода", outcome)
         if outcome and version >= 3 and missing:
             text = _missing_fee_labels(text, ext, missing)
-        if version == 4:
+        if version >= 4:
             if outcome and summary and report["status"] == "complete":
                 text = _comparison_panel(text, ext, report)
+            if version >= 5 and ext == "html":
+                text = _readable_html(text)
             return text.replace("Сверьте квитанции через read --check.",
                                 "Для проверки нажмите «Открыть прежний».")
         return text.replace("Сверьте квитанции через read --check.",
