@@ -25,7 +25,7 @@ class Coverage(unittest.TestCase):
         streams = [video] if mode == "silent" else [video, audio]
         media = dict(start_s=3, duration_s=2, streams=streams, container_family="mp4", sha256="id")
         rows = [dict(number=i, start_pts_s=3.125, end_pts_s=None, text="x", flags=[]) for i in (1, 2)]
-        sound = None if mode == "silent" else dict(origin_pts_s=3.125)
+        sound = None if mode == "silent" else dict(origin_pts_s=3.125, duration_s=1.4995 if mode=="tail" else 1.5)
         data = dict(reviewId="test", frames=frames, speech=dict(media=media, sound=sound,
                     captions=dict(offset_ms=shift, rows=rows)))
         setup = DOM + 'const location={pathname:"/ready/'+side+'/index.html"};\n'
@@ -108,7 +108,7 @@ for(const edit of [x=>x.pass=0,x=>x.version=4,x=>x.book[1].screen=[[0,8]],
 restore(saved);assert.equal(snapshot(),saved);assert.equal(pass,2);assert.equal(target,4.25);
 click("toScreen");assert.equal(target,3);el("round").value=1;click("switchRound");
 click("toScreen");assert.equal(target,3.25);click("toText");assert.equal(chosenCue.number,1);
-click("toSound");assert.equal(target,3);assert.throws(()=>restore(saved));
+click("toSound");assert.equal(target,3.625);assert.throws(()=>restore(saved));
 """, saved=raw)
         self.run_page('assert.throws(()=>restore(saved));', saved=raw, side="B")
         self.run_page('assert.throws(()=>restore(saved));', saved=raw, shift=250)
@@ -161,6 +161,40 @@ for(const mode of ["played","seek","jump","hidden","muted","late","manual","rate
  if(mode==="zero")a.volume=0;
  listen(mode==="jump"?110:mode==="late"?1500:350);
  listen(351,true);
- assert.deepEqual(page().played,mode==="played"?[[4.375,4.625]]:[],mode);
+ assert.deepEqual(page().played,["played","manual"].includes(mode)?[[4.375,4.625]]:[],mode);
 }
+""")
+
+    def test_wav_tail_roundtrip(self):
+        raw = self.run_page("""
+a.play();a.currentTime=0;listen(0);a.currentTime=.75;listen(750);
+a.pause();a.currentTime=1.3995;listen(1400);listen(1401,true);
+click("confirmSound");click("toSound");assert.equal(target,4.5245);
+assert.deepEqual(minus(audioBase,page().heard),[[4.5245,4.6245]]);
+a.play();a.currentTime=1.3995;listen(2000);a.currentTime=1.5;a.ended=true;a.pause();
+listen(2101);listen(2102,true);click("confirmSound");
+assert.deepEqual(page().heard,[[3.125,4.6245]]);
+console.log(snapshot());
+""", mode="tail")
+        self.run_page("""
+restore(saved);assert.equal(snapshot(),saved);click("toSound");
+assert.match(el("activity").textContent,/Вне WAV/);
+assert.match(el("overall").textContent,/0[.]5 мс/);
+assert.deepEqual(minus(audioBase,page().heard),[]);
+assert.deepEqual(gaps(page()).sound,[[3,3.125],[4.6245,5]]);
+const fake=JSON.parse(saved).log;fake.book[1].played[0][1]=4.625;
+assert.equal(validBook(fake),false);
+""", mode="tail", saved=raw)
+
+    def test_quiet_and_pause_interruptions(self):
+        self.run_page("""
+for(const evt of ["seeking","seeked","volumechange","ratechange","waiting","stalled","error","emptied"]){
+ a.play();a.currentTime=.25;listen(100);a.emit(evt);a.pause();a.currentTime=.375;
+ listen(225);listen(226,true);assert.deepEqual(page().played,[],evt);
+}
+a.play();a.volume=.0001;a.emit("volumechange");assert.match(el("volumeWarning").textContent,/ниже/);
+a.currentTime=.5;listen(300);a.currentTime=.625;listen(425);
+a.volume=.05;a.emit("volumechange");assert.equal(el("volumeWarning").textContent,"");
+a.currentTime=.75;listen(550);a.pause();a.currentTime=.875;listen(675);listen(676,true);
+assert.deepEqual(page().played,[[3.875,4]]);
 """)
