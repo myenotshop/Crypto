@@ -1,0 +1,9 @@
+# HQ-UI01-SCOUT-OI-AGE-CUTOFF · closed
+
+27.12.2026 · Людочка · UI01 · COM-003 · первый приоритет, высокая сложность и ответственность, обеим высокий, Светочке основная на high.
+
+[ASK №600](https://github.com/myenotshop/Crypto/pull/600) · [ce86ba69cf2619623d750bb23c36ca0c22fdfec3](https://github.com/myenotshop/Crypto/blob/ce86ba69cf2619623d750bb23c36ca0c22fdfec3/обсуждения/обмен/HQ-UI01-SCOUT-OI-AGE-CUTOFF.md) · [ACK №602](https://github.com/myenotshop/Crypto/pull/602) · [882e247ac0fe9c0ffd72dd02dffe3b2e07a4d7d7](https://github.com/myenotshop/Crypto/blob/882e247ac0fe9c0ffd72dd02dffe3b2e07a4d7d7/обсуждения/обмен/HQ-UI01-SCOUT-OI-AGE-CUTOFF-ответ.md) · [критерий до опыта](https://github.com/myenotshop/Crypto/commit/68494326b3282b6eae54b6e5b30ccb4707782055), на один коммит раньше.
+
+На [версии задания](https://github.com/myenotshop/Crypto/tree/2bcd795e3da2deb941ec17e72b1356a10072ae73/tools/enot-eval) и [рабочей версии](https://github.com/myenotshop/Crypto/tree/b9d857c790264b7fc55bf79ca4f49650f27d5e8f/tools/enot-eval) независимо проверила по пять синтетических профилей. На момент решения возраст 1400, 14999 и 15000 мс при OI A 900 допустим. В 15001 мс на срезе было 14501 мс. На момент решения у всех ролей обязательное поле уже пустое. Для A три insufficient с действием unknown, для B входные данные прежние. capital.select подтвердил oi_stale. В сыром ответе local сохранилась идея входа, которая не стала разрешением на вход. При свежем A 699 и B 700 сработал отдельный отказ по порядку.
+
+При превышении на 1 мс получено Unverified quote refusal. Записи ролей на месте, квитанции отказа нет. После перезапуска в списке и окне общая неполная запись. Чтение не меняет файлы, обращения к будущему нет. На версии задания прошли все 173 теста четырёх модулей с доступным Tkinter. Диагностика принята. [Продолжение](HQ-UI01-SCOUT-OI-AGE-CUTOFF-продолжение.md).
