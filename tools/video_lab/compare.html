@@ -44,6 +44,8 @@ button{background:#8ae8ce;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:
 <p id="changeInfo" role="status"></p>
 <label><input type="checkbox" id="allChanges">Только без точек у обеих до первого обмена</label>
 <label><input type="checkbox" id="byPeak">Сначала сильные изменения по сработавшим ячейкам</label>
+<label><input type="checkbox" id="byRare">Сначала редко срабатывающие ячейки</label>
+<p>Считаем, в скольких переходах всего индекса сработала каждая ячейка. Для строки берём наименьшее число, при равенстве идём по времени. Фильтр точек не меняет подсчёт. Редким бывает и шум. Изменения внутри одной ячейки так не разделить.</p>
 <p>Постоянное движение курсора может занять весь верх списка. Проверьте и слабые изменения в порядке времени. Время внутри кадра может отличаться от его начала. Сверьте оба соседних перехода. Стрелка отмечает первую видимую строку с введённой секунды или позже. Поиск возвращает порядок по времени.</p>
 <label>Секунды PTS <input type="text" inputmode="decimal" id="changeTime" size="12" maxlength="40"></label>
 <button id="changeJump">Найти в списке</button>
@@ -289,14 +291,15 @@ function showChanges({pair,first}){
   (ca?.threshold!==cb?.threshold?"Порог только с одной стороны. ":"")));
  const info=field("changeInfo"),out=field("changeRows"),all=field("allChanges");
  const prev=field("changePrev"),next=field("changeNext");
+ const rare=field("byRare");
  const rank=field("byPeak"),time=field("changeTime"),jump=field("changeJump"),result=field("changeResult");
  const page=field("changePage"),go=field("pageGo");
  page.disabled=go.disabled=true;
  page.onkeydown=time.onkeydown=go.onclick=null;
  page.value=time.value=result.textContent="";
- rank.checked=false;
- rank.disabled=time.disabled=jump.disabled=true;
- rank.onchange=jump.onclick=null;
+ rare.checked=rank.checked=false;
+ rare.disabled=rank.disabled=time.disabled=jump.disabled=true;
+ rare.onchange=rank.onchange=jump.onclick=null;
  const entries=pair.A.changes?.entries;
  if(!entries||!pair.B.changes?.entries){
   info.textContent=warning+"Нет двух полных индексов. Общие пропуски неизвестны. Проверьте screen/frames.jsonl в обеих копиях.";
@@ -314,6 +317,21 @@ function showChanges({pair,first}){
  // At threshold 1 every nonzero step fires and resets its reference.
  const sortable=!!details&&(!!peaks||threshold===1);
  const strength=i=>peaks?Math.max(...hitValues(peaks[i])):details[i][1];
+ // Count transitions, not pixels. Keep the denominator independent of notes.
+ const countsByCell=new Uint32Array(16);
+ let rarity;
+ function prepareRare(){
+  if(rarity)return;
+  rarity=new Uint32Array(details.length);
+  for(const [mask] of details){
+   for(let k=0;k<16;k++)if(mask&(1<<k))countsByCell[k]++;
+  }
+  details.forEach(([mask],i)=>{
+   let min=details.length;
+   for(let k=0;k<16;k++)if(mask&(1<<k))min=Math.min(min,countsByCell[k]);
+   rarity[i]=min;
+  });
+ }
  function evidence(index){
   if(!details)return " · ячейки и пик неизвестны";
   const [mask,peak]=details[index];
@@ -322,7 +340,9 @@ function showChanges({pair,first}){
   const values=peaks&&hitValues(peaks[index]);
   const cells=values?" · шаг/от опоры "+ids.map((id,k)=>id+"="+values[2*k]+"/"+values[2*k+1]).join(", "):
    " · нет двух наборов по ячейкам";
-  return " · ячеек "+ids.length+" ("+ids.join(", ")+") · пик RGB всего кадра "+peak+
+  const reason=rare.checked?" · минимум у ячеек "+ids.filter(k=>countsByCell[k]===rarity[index]).join(", ")+
+   " · срабатываний "+rarity[index]+" из "+entries.length:"";
+  return reason+" · ячеек "+ids.length+" ("+ids.join(", ")+") · пик RGB всего кадра "+peak+
    (sortable?" · сила "+strength(index):" · сила неизвестна")+cells;
  }
  const chronological=entries.map((_,i)=>i);
@@ -331,7 +351,10 @@ function showChanges({pair,first}){
  let offset=0,match=-1,list;
  function resetList(){
   list=all.checked?absent:chronological;
-  if(rank.checked&&sortable){
+  if(rare.checked&&details){
+   prepareRare();
+   list=list.slice().sort((i,j)=>rarity[i]-rarity[j]||i-j);
+  }else if(rank.checked&&sortable){
    // Stable order for ties. Never sort the underlying evidence.
    const buckets=Array.from({length:256},()=>[]);
    for(const i of list)buckets[255-strength(i)].push(i);
@@ -348,7 +371,7 @@ function showChanges({pair,first}){
   page.title="Страниц "+Math.ceil(list.length/size);
   prev.disabled=offset===0;
   next.disabled=offset+size>=list.length;
-  info.textContent=warning+(sortable?(rank.checked?"По силе срабатывания. ":"По времени. "):"По времени. Нет двух наборов данных о силе. ")+"По приложенным индексам · изменений "+entries.length+
+  info.textContent=warning+(rare.checked?"По редкости ячеек. ":sortable?(rank.checked?"По силе срабатывания. ":"По времени. "):"По времени. Нет двух наборов данных о силе. ")+"По приложенным индексам · изменений "+entries.length+
    " · до обмена без точки у обеих "+absent.length+" · скрыто фильтром "+(entries.length-list.length)+" · показано "+
    (list.length?(offset+1)+"–"+Math.min(offset+size,list.length):"0")+" из "+list.length;
   out.textContent=list.slice(offset,offset+size).map(index=>{
@@ -358,9 +381,12 @@ function showChanges({pair,first}){
   }).join("\n");
  }
  all.disabled=false;
+ rare.disabled=!details;
  rank.disabled=!sortable;
  time.disabled=jump.disabled=false;
- all.onchange=rank.onchange=resetList;
+ all.onchange=resetList;
+ rank.onchange=()=>{if(rank.checked)rare.checked=false;resetList()};
+ rare.onchange=()=>{if(rare.checked)rank.checked=false;resetList()};
  jump.onclick=()=>{
   match=-1;
   const input=time.value.trim().replace(",",".");
@@ -405,7 +431,7 @@ function showChanges({pair,first}){
     parts.push("разрыв видео "+a+"–"+b+" с · разрывов в интервале "+around.length);
    }
   }
-  rank.checked=false;
+  rare.checked=rank.checked=false;
   list=seq;
   if(lo===seq.length){
    offset=Math.max(0,Math.floor((lo-1)/size)*size);
