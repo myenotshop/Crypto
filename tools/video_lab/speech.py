@@ -200,7 +200,7 @@ def extract(source, audio, path):
         raise IntakeError("audio_clock")
     channels = audio.get("channels",1)
     if channels not in (1,2):
-        raise IntakeError("Требуется моно или стерео. Проверьте каналы оригинала.")
+        raise IntakeError(f"Поток №{audio['index']} · каналов {channels}. Требуется моно или стерео. Проверьте каналы оригинала.")
     render(source, audio, path, duration)
     with wave.open(str(path), "rb") as wav:
         frames = wav.getnframes()
