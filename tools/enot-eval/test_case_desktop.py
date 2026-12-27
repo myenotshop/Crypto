@@ -2187,6 +2187,85 @@ class Desktop(TestCase):
             self.assertEqual(status, "unchecked")
             read.assert_not_called()
 
+    def test_unconfirmed_copy_dialog_names_both_sides_and_reopens_current(self):
+        c = desktop.case
+        prepare = c.prepare
+        with patch.object(c, "prepare", lambda p: prepare(p, "unconfirmed")):
+            name = self.store.new()
+        stores = [self.store] + [desktop.Episodes(shutil.copytree(self.home, self.home.parent/t))
+                                 for t in ("two", "gap")]
+        codes = []
+        for store, price in zip(stores, (1, 2, None), strict=True):
+            world = c._world("demo" if price else "gap-b")
+            if price:
+                world["messages"][c.B][-2]["price"] = price
+            with patch.object(c, "_world", return_value=world):
+                codes.append(store.reveal(name))
+        descriptions = ["точно 30 · цена выхода 1 подтверждена +60500 мс",
+                        "30 или 31 · цена выхода 2 подтверждена +60500 мс",
+                        "не ниже 30, верх неизвестен · цена выхода не подтверждена"]
+        stamp = desktop.inventory(self.home.parent)
+        for i, j in ((0, 1), (1, 0), (0, 2), (2, 0)):
+            w = self.controller()
+            w.store = stores[i]
+            w.picker.set(name)
+            with patch.object(c, "_world", side_effect=AssertionError) as future, patch(
+                    "tkinter.filedialog.askdirectory", return_value=str(stores[j].home.resolve())):
+                w.open()
+                pin, result = w.draw.call_args.args[:2]
+                w.compare_copy(name, pin, result)
+                message = w.label.call_args_list[-2].args[1]
+                self.assertIn("Лидер оборота · TEST-B#1", message)
+                self.assertNotIn("TEST-A#1", message)
+                self.assertIn("Факт продажи и чистый итог неизвестны", message)
+                self.assertIn("Текущая · свободно " + descriptions[i], message)
+                self.assertIn("Вторая · свободно " + descriptions[j], message)
+                self.assertIn("Текущий исход · " + codes[i], message)
+                self.assertIn("Во второй папке · " + codes[j], message)
+                self.assertIsNone(w.active)
+                w.open()
+                self.assertEqual(w.draw.call_args.args[:2], (pin, result))
+                future.assert_not_called()
+        self.assertEqual(stamp, desktop.inventory(self.home.parent))
+
+    def test_conditional_cash_is_discrete_and_identical_facts_do_not_resolve_conflict(self):
+        c = desktop.case
+        prepare = c.prepare
+        with patch.object(c, "prepare", lambda p: prepare(p, "unconfirmed")):
+            name = self.store.new()
+        copies = [desktop.Episodes(shutil.copytree(self.home, self.home.parent/f"other{i}"))
+                  for i in range(3)]
+        self.store.reveal(name)
+        for i, other in enumerate(copies):
+            world = c._world("demo")
+            tape = world["messages"][c.A]
+            if i == 0:
+                tape[-2]["price"] = 1
+            elif i == 1:
+                tape[-1]["received_ms"] += 1
+            else:
+                tape[2]["price"] += 1
+            with patch.object(c, "_world", return_value=world):
+                other.reveal(name)
+            status, msg = desktop._compare_episode(self.store, other, name)
+            self.assertEqual(status, "conflict")
+            self.assertIn("Сохраните обе копии", msg)
+            self.assertNotIn("Лидер оборота", msg)
+            if i == 2:
+                self.assertIn("Записи исхода различаются", msg)
+                self.assertNotIn("Текущая ·", msg)
+                continue
+            self.assertIn("Енот · TEST-A#1", msg)
+            self.assertIn("Текущая · свободно 40 или 107 · цена выхода 68 подтверждена +60500 мс", msg)
+            if i == 0:
+                self.assertIn("Вторая · свободно точно 40", msg)
+            else:
+                self.assertIn("Вторая · свободно 40 или 107 · цена выхода 68 подтверждена +60501 мс", msg)
+        report = self.store.read(name)[3]
+        other = copies[0].read(name)[3]
+        other["snapshot_exit_evidence"]["roles"]["local"]["cash"] = None
+        self.assertIn("Недостаточно", desktop._copy_differences(report, other))
+
     def test_equal_net_copy_dialog_explains_drawdown_and_reopens_current(self):
         c = desktop.case
         other = desktop.Episodes(shutil.copytree(self.home, self.home.parent / "flat"))
