@@ -146,9 +146,14 @@ v.paused=false;el("nearArea").onclick();assert.equal(current,5);v.paused=true;
 el("nearNum").value="2";el("nearArea").onclick();assert.equal(current,5);
 el("nearNum").value="1";el("nearArea").onclick();assert.equal(current,12);
 assert.equal(target,.6);assert.match(el("nearInfo").textContent,/№12 .*Сравните с №11/);
+assert.equal(f[5][10],1);
+assert.equal(f[12][10],112); // tile 0 differs only from its reference
+assert.match(el("nearInfo").textContent,/изменились ячейки 4, 5, 6/);
+assert.match(el("note").textContent,/по порогу — .*изменились ячейки 4, 5, 6/);
+assert.equal(weakCells(f[12].slice(0,10)),"");
 el("nearGo").onclick();assert.equal(current,0);
-const oldArea=f[15].pop();el("nearArea").onclick();assert.equal(current,0);
-assert.match(el("nearInfo").textContent,/Нет полной площади/);f[15].push(oldArea);
+const oldArea=f[15][9];f[15][9]=null;el("nearArea").onclick();assert.equal(current,0);
+assert.match(el("nearInfo").textContent,/Нет полной площади/);f[15][9]=oldArea;
 const savedTime=f[6][0];f[6][0]=f[5][0];el("nearFirst").onclick();
 assert.equal(current,0);assert.match(el("nearInfo").textContent,/Одинаковое время/);
 f[6][0]=savedTime;assert.equal(nearSnapshot(),oldNear);
