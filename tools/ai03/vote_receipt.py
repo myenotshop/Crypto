@@ -82,3 +82,27 @@ def restore(run, first, label, at, receipt, data):
         return action, 'ok'
     except (ValueError, TypeError, KeyError, IndexError, OverflowError, RecursionError):
         return 'abstain', 'invalid_record'
+
+
+def _read(path):
+    with path.open('rb') as stream:
+        data = stream.read(65537)
+    if len(data) > 65536:
+        raise ValueError('oversize')
+    return data.decode('utf-8')
+
+
+def read_file(root, run, first, label, at):
+    """Read from a local trusted SIM directory using the separate run index."""
+    try:
+        ep = first['ep']
+        if (type(ep) is not str or not ep.isascii() or not ep.isdecimal()
+                or label not in ('A','B','AB')):
+            return 'abstain', 'identity'
+        key = ep + '-' + label
+        index = json.loads(_read(root/'index.json'), object_pairs_hook=_unique)
+        if type(index) is not dict or key not in index:
+            return 'abstain', 'no_index_entry'
+        return restore(run, first, label, at, index[key], _read(root/'votes'/key))
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
+        return 'abstain', 'unreadable'
