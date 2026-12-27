@@ -44,7 +44,7 @@ button{background:#8ae8ce;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:
 <p id="changeInfo" role="status"></p>
 <label><input type="checkbox" id="allChanges">Только без точек у обеих до первого обмена</label>
 <label><input type="checkbox" id="byPeak">Сначала сильные изменения по сработавшим ячейкам</label>
-<p>Слабое изменение тоже может быть важным. Время внутри кадра может отличаться от его начала. Сверьте оба соседних перехода. Стрелка отмечает первую видимую строку с введённой секунды или позже. Поиск возвращает порядок по времени.</p>
+<p>Постоянное движение курсора может занять весь верх списка. Проверьте и слабые изменения в порядке времени. Время внутри кадра может отличаться от его начала. Сверьте оба соседних перехода. Стрелка отмечает первую видимую строку с введённой секунды или позже. Поиск возвращает порядок по времени.</p>
 <label>Секунды PTS <input type="text" inputmode="decimal" id="changeTime" size="12" maxlength="40"></label>
 <button id="changeJump">Найти в списке</button>
 <span id="changeResult" role="status"></span><br>
@@ -91,6 +91,9 @@ function inspectChanges(x){
    Number.isInteger(r[1])&&r[1]>=0&&r[1]<=255&&(threshold>1||r[1]>0));
  }
  const peaks=x.changes.cellPeaks;
+ const origin=x.changes.peaksSource;
+ if(origin!==undefined)requireData(details!==undefined&&
+  ((origin==="size"&&peaks===undefined)||(origin==="prior"&&peaks!==undefined)));
  if(peaks!==undefined){
   requireData(details!==undefined&&Array.isArray(peaks)&&peaks.length===count);
   for(const [i,hex] of peaks.entries()){
@@ -174,13 +177,22 @@ function missingAt(runs,n){
 }
 function advance(pair,old){
  inspectPair(pair);
+ // Only a saved comparison can carry prior values, never a fresh declaration.
+ for(const side of "AB")requireData(pair[side].changes?.peaksSource!=="prior");
  const sizes=counts(pair);
  if(!old)return {version:1,pair,first:sizes,links:[]};
  requireData(signature(pair.A)===signature(old.pair.A));
  for(const side of "AB"){
   const prior=old.pair[side].notes;
+  const c=pair[side].changes,previous=old.pair[side].changes?.cellPeaks;
+  if(c?.peaksSource==="size"&&previous){
+   // Compare every remaining field below. Do not modify either input.
+   pair={...pair,[side]:{...pair[side],changes:{...c,cellPeaks:previous,peaksSource:"prior"}}};
+  }
   for(const key of ["count","threshold","entries","details","breaks","uncertainTiming","cellPeaks"]){
    const before=old.pair[side].changes?.[key];
+   if(before!=null&&pair[side].changes?.[key]==null)
+    throw Error(side+" · исчезло поле "+key+". Проверьте размер выгрузки и прежний индекс. Сверьте файлы с frames.jsonl.");
    if(before!=null)requireData(json(before)===json(pair[side].changes?.[key]));
   }
   for(const k of ["screen","sound","frames","text","cross"]){
@@ -192,6 +204,7 @@ function advance(pair,old){
   }
   requireData(json(prior)===json(pair[side].notes.slice(0,prior.length)));
  }
+ inspectPair(pair);
  return {...old,pair};
 }
 const options=["не проверено","совпадает","отличается"];
@@ -268,9 +281,12 @@ function analyse(state){
 function showChanges({pair,first}){
  const ca=pair.A.changes,cb=pair.B.changes;
  const threshold=ca?.threshold??cb?.threshold;
- const warning=threshold===undefined?"Порог неизвестен. ":("Порог "+threshold+
+ const provenance=[ca,cb].map((c,i)=>c?.peaksSource?
+  "AB"[i]+" · значения ячеек не поместились в 32 МБ. "+
+  (c.peaksSource==="prior"?"Использованы числа прежней сверки. ":"Сверьте frames.jsonl. "):"").join("");
+ const warning=provenance+(threshold===undefined?"Порог неизвестен. ":("Порог "+threshold+
   (threshold>1?" · неполный список, слабые изменения могли не попасть. ":". ")+
-  (ca?.threshold!==cb?.threshold?"Порог только с одной стороны. ":""));
+  (ca?.threshold!==cb?.threshold?"Порог только с одной стороны. ":"")));
  const info=field("changeInfo"),out=field("changeRows"),all=field("allChanges");
  const prev=field("changePrev"),next=field("changeNext");
  const rank=field("byPeak"),time=field("changeTime"),jump=field("changeJump"),result=field("changeResult");
