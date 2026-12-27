@@ -1922,8 +1922,21 @@ class Episodes:
         # A foreign plan may also have a damaged outcome. Check both inventories
         # and the disclosure seal before diagnosing a registration mismatch.
         _check_registration(folder / "plan" / "journal", original)
+        saved_outcome = None
         for stage, result in checked:
-            _desktop_export(stage / "journal", original, result, check=stage / "screen")
+            screen = stage / "screen"
+            if result is None:
+                _desktop_export(stage / "journal", original, result, check=screen)
+                continue
+            # Keep the exact receipt checked against the fresh render. A version
+            # alone cannot tell whether the two after-pages actually differ.
+            _directory(screen)
+            receipt = screen / "receipts.json"
+            require(receipt.is_file() and not receipt.is_symlink(), "Missing screen receipt")
+            raw = receipt.read_bytes()
+            _desktop_export(stage / "journal", original, result, check=screen)
+            require(receipt.read_bytes() == raw, "Changed screen receipt")
+            saved_outcome = json.loads(raw)
         if conflict:
             require(claim is not None and {p.name for p in claim.iterdir()} == {"refused"},
                     "Unfinished conflict")
@@ -1939,6 +1952,8 @@ class Episodes:
             require(raw == expected, "Changed refusal evidence")
             raise error
         before, report = case.view(stage / "journal", original, result)
+        if saved_outcome is not None:
+            report["saved_outcome"] = saved_outcome
         before["input_notes"] = _input_notes(stage / "journal", before)
         origins = _origins(stage / "journal", before)
         before["origin_lines"] = _origin_lines(before, origins)
@@ -3036,6 +3051,29 @@ def _copy_differences(left, right):
     return "\n".join([f"Просадка по шагам {case.PLAN.grid.step_ms/1000:g} с. Различия в карточках", *lines])
 
 
+def _matching_outcomes(left, right):
+    """Explain the saved outcome pages separately from the replayed journal."""
+    first, second = left["saved_outcome"], right["saved_outcome"]
+    a, b = first["version"], second["version"]
+    lines = ["Коды плана и исхода совпадают в обеих записях этого эпизода.",
+             f"Текущая · выпуск {a}    Вторая · выпуск {b}"]
+    changes = [ext.upper() for ext in ("html", "svg")
+               if first["files"]["after." + ext] != second["files"]["after." + ext]]
+    if not changes:
+        lines.append("Сохранённые HTML и SVG исхода совпадают.")
+    else:
+        if len(changes) == 2:
+            lines.append("Сохранённые HTML и SVG исхода различаются.")
+        else:
+            same = "SVG" if changes[0] == "HTML" else "HTML"
+            lines.append(f"{changes[0]} исхода различается, {same} совпадает.")
+        if left.get("verified_holds") and min(a, b) < 33 <= max(a, b):
+            earlier = "В текущей" if a < b else "Во второй"
+            lines.append(f"{earlier} папке на старой странице нет времени запрета. "
+                         "Оно сохранено в журнале. Откройте эпизод в новой версии.")
+    return "\n".join(lines)
+
+
 def _compare_episode(current, other, name, *, displayed=None):
     """Compare one named episode. Neither profile establishes which version is authoritative."""
     try:
@@ -3062,7 +3100,7 @@ def _compare_episode(current, other, name, *, displayed=None):
             len(current_record) == len(other_record) == 4) else "Нет карточек для сравнения."
         return "conflict", ("Один план, разные исходы. Сохраните обе копии.\n"
                             f"{differences}\nТекущий исход · {left[1]}\nВо второй папке · {right[1]}")
-    return "match", "Коды плана и исхода совпадают в обеих записях этого эпизода."
+    return "match", _matching_outcomes(current_record[3], other_record[3])
 
 
 def _episode_status(store, name):
