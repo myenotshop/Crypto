@@ -183,14 +183,14 @@ const words={gap:"разрыв",overlap:"наложение",unknown:"неизв
  whole_second_start_only:"только начало, до секунды",manual_offset_unverified:"ручная поправка",
  check_sparse_text:"редкий текст",same_start:"одинаковое начало",
  outside_video:"за границами видео",no_audio:"нет звука",outside_audio:"за границами звука",
- video_discontinuity:"разрыв изображения",audio_discontinuity:"разрыв звука"};
+ possible_video_hold:"возможная потеря изображения",video_discontinuity:"разрыв изображения",audio_discontinuity:"разрыв звука"};
 const labels={mix_loss:"Нужна проверка каналов",no_audio:"нет дорожки",model_missing:"нет модели",external_captions:"внешний текст",
  local_unverified:"локальное распознавание",invalid_engine_output:"ошибка распознавания",
  engine_or_model_missing:"нет программы или модели",engine_missing:"нет программы",
  engine_output_missing:"нет результата",no_speech_reported:"пустой ответ"};
 put("state",s.sound?"не проверен":"нет дорожки");
 put("sound",(labels[s.asr]||s.asr)+" · реплик "+cues.length+". Проверить речь и паузы отдельно.");
-put("screen",f.length+" кадров · без пары "+d.missing+" · порог "+d.threshold+". Изменение пикселей может быть шумом.");
+put("screen",f.length+" кадров · без пары "+d.missing+" · порог "+d.threshold+". Изменение пикселей может быть шумом. При частых изменениях смотрите запись целиком. Отсутствие пары не означает отсутствие движения.");
 const losses=s.sound?.mix_loss||[], separate=s.sound?.separate_review||[];
 if(separate.length){
  el("tracksLabel").hidden=false;
@@ -206,6 +206,15 @@ const holes=[];
 const threshold=m.streams?.find(r=>r.kind==="video")?.hold_threshold_s;
 const holds=f.filter(r=>Number.isFinite(threshold)&&r[5]!==null&&r[5]-r[0]>threshold+1e-9);
 const held=new Set(holds);
+const advisory=m.streams?.find(r=>r.kind==="video")?.stretch_threshold_s;
+const stretches=f.filter(r=>Number.isFinite(advisory)&&r[5]!==null&&!held.has(r)&&r[5]-r[0]>advisory+1e-9);
+const stretched=new Set(stretches);
+const caution="Растянутых кадров — "+stretches.length+". Возможна короткая потеря или переменная частота. Проверьте по оригиналу.";
+if(stretches.length){
+ el("screen").textContent+=" "+caution;
+ holes.push(caution+" Первые 20 интервалов, полный список ниже в данных.");
+ for(const r of stretches.slice(0,20))holes.push("Экран · растянутый кадр "+r[0]+"–"+r[5]+" с");
+}
 if(holds.length){
  el("screen").textContent+=" Долгих кадров — "+holds.length+". Возможна потеря изображения. Интервалы оставлены открытыми.";
  for(const r of holds)holes.push("Экран · долгий кадр "+r[0]+"–"+r[5]+" с");
@@ -233,7 +242,7 @@ if(s.tsv){
  }
 }
 put("holes",holes.slice(0,50).join(" · ")+(holes.length>50?" · Полный список ниже.":""));
-put("gaps",JSON.stringify({долгие_кадры:holds.map(r=>[r[0],r[5]]),дорожки:m.streams,интервалы:s.review_by_track,риски:m.flags,изменения_по_ячейкам:d.counts},null,2));
+put("gaps",JSON.stringify({растянутые_кадры:stretches.map(r=>[r[0],r[5]]),долгие_кадры:holds.map(r=>[r[0],r[5]]),дорожки:m.streams,интервалы:s.review_by_track,риски:m.flags,изменения_по_ячейкам:d.counts},null,2));
 put("origin",s.captions?"Ноль меток PTS "+s.captions.origin_pts_s+" с · поправка "+s.captions.offset_ms+" мс":"Привязанных реплик нет");
 let current=0, target=f[0][0], stop=null;
 v.onerror=()=>put("problem","Плеер не открыл оригинал. Проверьте формат и файл в папке.");
@@ -350,6 +359,8 @@ function show(t,chosen=null){
   el("note").textContent+=" · Соседство кадров не подтверждено.";
  if(held.has(row)&&t<row[5])
   put("note","Долгий кадр "+row[0]+"–"+row[5]+" с. Статика или потеря изображения. Покрытие не подтверждено.");
+ if(stretched.has(row)||stretched.has(f[current-1]))
+  el("note").textContent+=" Растянутый кадр рядом. Возможна короткая потеря изображения.";
  if(held.has(f[current-1]))el("note").textContent+=" Предыдущий кадр долгий, соседство не подтверждено.";
  // Keep the original cue and audio clock. Do not shift a caption across a cut.
  const next=f[current+1];
@@ -363,6 +374,7 @@ function show(t,chosen=null){
 cues.forEach((r,i)=>{
  const b=document.createElement("button");b.dataset.n=i;
  b.textContent="№"+r.number+" · "+(s.tsv?r.stamp+" → ":"")+r.start_pts_s+"–"+(r.end_pts_s??"?")+" с\n"+r.text;
+ if(r.flags.includes("possible_video_hold"))b.textContent+=" · Проверьте растянутый кадр";
  b.onclick=()=>show(r.start_pts_s,r);el("cues").append(b);
 });
 function filterCues(event){
@@ -547,6 +559,7 @@ function report(){
   "Вне дорожки экрана · "+outside(videoTrack)+" · вне звуковой дорожки · "+outside(audioTrack),
   "Экран · "+state(videoTrack)+" · вне данных или сбой "+rangesText(minus(domain,availableScreen)),
   "Звук · "+state(audioTrack)+" · вне данных или сбой "+rangesText(minus(domain,audioBase))];
+ if(stretches.length)warnings.push(caution);
  if(risks)warnings.unshift(risks);
  if(trackWarning)warnings.unshift(trackWarning);
  if(channelWarning)warnings.push(channelWarning);
