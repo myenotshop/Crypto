@@ -83,6 +83,94 @@ class Desktop(TestCase):
         self.assertNotIn("проводки", str(cards[2]))
         self.assertEqual(stamp, desktop.inventory(self.home))
 
+    def delayed_stop(self, offset):
+        c = desktop.case
+        encode, prepare = c.as_bytes, c.prepare
+
+        def move(rows):
+            if isinstance(rows, list) and any(isinstance(r, dict) and r.get("kind") == "stop_exit"
+                                              for r in rows):
+                rows = sorted((dict(r, got_ms=c.D+offset) if r["kind"] == "stop_exit" else r
+                               for r in rows), key=lambda r: r["got_ms"])
+            return encode(rows)
+
+        def create(root):
+            with patch.object(c, "as_bytes", move):
+                return prepare(root, "held-b")
+        return patch.object(c, "prepare", create)
+
+    def test_exit_sequence_gap_visible_only_after_release(self):
+        c = desktop.case
+        for offset in (60100, 60500, 60999, 61000):
+            with self.delayed_stop(offset):
+                name = self.store.new()
+            folder, _ = self.store.paths(name)
+            pin = self.store.read(name)[0]
+            result = self.store.reveal(name)
+            stamp = desktop.inventory(folder)
+            with patch.object(c, "_world", side_effect=AssertionError):
+                _, _, before, report = self.store.read(name)
+                lines = self.rendered(name)
+            for view in [str(lines)] + [(folder/"outcome"/"screen"/("after."+ext)).read_text(encoding="utf8")
+                                        for ext in ("html", "svg")]:
+                self.assertIn(f"Допуск выхода подтверждён +{offset} мс", view)
+                self.assertEqual("Общая лента допуска" in view, offset > 60100)
+                if offset > 60100:
+                    self.assertIn(f"Не хватало сообщения №1 · TEST-B#1 · получено +{offset} мс", view)
+                    self.assertIn("До его получения допуск TEST-A#1 был неизвестен", view)
+                if offset == 60500:
+                    self.assertIn("Подтверждения в одну миллисекунду", view)
+                self.assertEqual("Ждали подтверждения допуска" in view, offset > 60500)
+            for ext in ("html", "svg"):
+                page = (folder/"plan"/"screen"/("before."+ext)).read_text(encoding="utf8")
+                self.assertNotIn("Не хватало сообщения", page)
+            self.assertEqual(desktop.inventory(folder), stamp)
+            self.assertEqual(self.store.read(name)[:2], (pin, result))
+            check, = (x for x in report["credit_checks"] if x["uid"] == c.A)
+            check["permission_index"] += 1
+            with self.assertRaisesRegex(ValueError, "Disputed permission"):
+                desktop._position_notes(folder/"outcome"/"journal", result, before, report)
+
+    def test_outside_listing_refusal_window_and_evidence(self):
+        w = self.controller()
+        with self.delayed_stop(61001), patch.object(desktop.case, "_world", side_effect=AssertionError):
+            w.new()
+            name = w.picker.get()
+            folder, anchors = self.store.paths(name)
+            stamp = desktop.inventory(self.home)
+            for step in ("new", "open"):
+                if step == "open":
+                    w.label.reset_mock()
+                    w.open()
+                labels = [call.args[1] for call in w.label.call_args_list]
+                self.assertIn("Лента допуска · получено +61001 мс · срок +61000 мс", labels)
+                self.assertIn("План не создан. Входа и списания нет.", labels)
+                self.assertIsNone(w.active)
+                self.assertEqual(desktop._episode_status(self.store, name)[0], "none")
+            with self.assertRaises(desktop.LateListing):
+                self.store.reveal(name)
+            self.assertEqual(stamp, desktop.inventory(self.home))
+            self.assertFalse((folder/"outcome").exists())
+            receipt = anchors/desktop.LATE_LISTING
+            journal = folder/"plan"/"journal"/"listings"
+            for path in (receipt, journal):
+                raw = path.read_bytes()
+                path.write_bytes(raw+b" ")
+                self.assertEqual(desktop._episode_status(self.store, name)[0], "failed")
+                path.write_bytes(raw)
+            receipt.unlink()
+            with self.assertRaises(desktop.IncompleteSave):
+                self.store.read(name)
+
+    def test_interrupted_late_receipt_does_not_certify_a_refusal(self):
+        with self.delayed_stop(61001), patch.object(desktop, "_publish_receipt", side_effect=OSError):
+            with self.assertRaises(OSError):
+                self.store.new()
+        name, = set(self.store.names()) - {self.name}
+        self.assertEqual(desktop._episode_status(self.store, name)[0], "failed")
+        with self.assertRaises(desktop.IncompleteSave):
+            self.store.read(name)
+
     def test_credit_depends_on_later_proof_and_rejects_inconsistent_time(self):
         c = desktop.case
         for delay, phrase in [(200, "Ждали подтверждения допуска"),
@@ -240,7 +328,7 @@ class Desktop(TestCase):
             self.assertIn(f"Свободно {certain} · комиссии 1", lines)
             folder = self.store.paths(name)[0]
             screen = folder / "outcome" / "screen"
-            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 28)
+            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 29)
             for ext in ("html", "svg"):
                 raw = (screen / ("after." + ext)).read_text(encoding="utf-8")
                 self.assertEqual(raw.count("Комиссия за вход 1, за выход — ?"), 1)
@@ -2511,7 +2599,7 @@ class Desktop(TestCase):
         for step in ("plan", "outcome"):
             screen = self.folder / step / "screen"
             receipt = json.loads((screen / "receipts.json").read_bytes())
-            self.assertEqual(receipt["version"], 28)
+            self.assertEqual(receipt["version"], 29)
             self.assertEqual(receipt["decision"], pin)
             self.assertEqual(receipt["outcome"], result if step == "outcome" else None)
             for ext in ("html", "svg"):
@@ -2551,7 +2639,7 @@ class Desktop(TestCase):
         pin = self.store.read(self.name)[0]
         manifest = screen / "receipts.json"
         raw = manifest.read_bytes()
-        for version in (*range(1, 28), 29):
+        for version in (*range(1, 29), 30):
             manifest.write_text(json.dumps(dict(json.loads(raw), version=version)), encoding="utf-8")
             with self.assertRaises(ValueError):
                 desktop._desktop_export(journal, pin, None, check=screen)
