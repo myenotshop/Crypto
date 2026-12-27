@@ -2455,6 +2455,78 @@ class Desktop(TestCase):
                 desktop.Episodes(self.home).reveal(self.name)
             provider.assert_called_once()
 
+    def _held_profiles(self, mode, symbol, variants):
+        c = desktop.case
+        prepare = c.prepare
+        with patch.object(c, "prepare", lambda p: prepare(p, mode)):
+            name = self.store.new()
+        profiles = [self.store] + [desktop.Episodes(shutil.copytree(
+            self.home, self.home.parent / f"variant-{i}")) for i in range(1, len(variants))]
+        for store, (kind, edits) in zip(profiles, variants, strict=True):
+            world = c._world(kind)
+            if edits:
+                trade = world["messages"][symbol][-2]
+                self.assertEqual(trade["kind"], "trade")
+                trade.update(edits)
+            with patch.object(c, "_world", return_value=world):
+                store.reveal(name)
+        return name, profiles
+
+    def test_held_quote_conflict_both_directions_and_gap(self):
+        c = desktop.case
+        name, (a, b, gap, same) = self._held_profiles("held-b", c.B, [
+            ("demo", {}), ("demo", {"price": 80}), ("gap-b", {}), ("demo", {})])
+        stamp = desktop.inventory(self.home.parent)
+        with patch.object(c, "_world", side_effect=AssertionError):
+            self.assertEqual(desktop._compare_episode(a, same, name)[0], "match")
+            for s, price in ((a, 65), (b, 80), (gap, None)):
+                _, _, _, report = s.read(name)
+                account = report["single_case"]["values"]["A"]
+                self.assertIsNone(account["net"])
+                grid = account["valuation"]
+                self.assertEqual(grid["drawdown"]["lower"], 9)
+                node = [n for n in grid["nodes"] if n["equity"] is not None][-1]
+                self.assertEqual((node["at_ms"]-c.D, node["equity"]), (50000, 93))
+                self.assertEqual(node["marks"][0]["value"], 63)
+                self.assertEqual(report["held_quotes"]["A"][1:], (59999+c.D if price else None, 30, 1))
+            for first, second, x, y in ((a, b, 65, 80), (b, a, 80, 65),
+                                        (a, gap, 65, None), (gap, a, None, 65)):
+                w = self.controller()
+                w.store = first
+                w.picker.set(name)
+                with patch("tkinter.filedialog.askdirectory", return_value=str(second.home.resolve())):
+                    w.open()
+                    key = w.draw.call_args.args[:2]
+                    w.compare_copy(name, *key)
+                    msg = w.label.call_args_list[-2].args[1]
+                    self.assertIn("Один план, разные исходы", msg)
+                    self.assertIn("Лидер оборота · TEST-B#1", msg)
+                    self.assertIn("Чистый итог неизвестен", msg)
+                    self.assertNotIn(c.A, msg)
+                    self.assertEqual(msg.count("Свободно 30 · комиссия за вход 1"), 2)
+                    for label, value in (("Текущая", x), ("Вторая", y)):
+                        expected = (f"Цена {value} подтверждена +60500 мс · продажи нет · событие +59999 мс"
+                                    if value else "При запрете цена выхода также не доказана к +65000 мс")
+                        self.assertIn(f"{label} · {expected}", msg)
+                    self.assertEqual(msg.count("событие +59999 мс"), int(bool(x))+int(bool(y)))
+                    w.open()
+                    self.assertEqual(w.draw.call_args.args[:2], key)
+        self.assertEqual(stamp, desktop.inventory(self.home.parent))
+
+    def test_held_local_same_price_different_event_or_proof(self):
+        c = desktop.case
+        name, (a, earlier, later) = self._held_profiles("held", c.A, [
+            ("demo", {}), ("demo", {"event_ms": c.Q-2}), ("demo", {"received_ms": c.Q+750})])
+        for other, token in ((earlier, "событие +59998 мс"), (later, "подтверждена +60750 мс")):
+            status, msg = desktop._compare_episode(a, other, name)
+            self.assertEqual(status, "conflict")
+            self.assertIn(c.A, msg)
+            self.assertNotIn(c.B, msg)
+            self.assertIn(token, msg)
+            self.assertEqual(msg.count("Цена 68"), 2)
+            self.assertEqual(msg.count("Свободно 40"), 2)
+            self.assertIn("событие +59999 мс", msg)
+
     def test_transfer_verified_versions_in_dialog_and_return(self):
         # Start with a real format-1 plan, then publish two copies of one outcome.
         with patch.object(desktop, "_desktop_export", desktop.case.export):
