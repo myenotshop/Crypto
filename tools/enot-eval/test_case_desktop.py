@@ -880,6 +880,73 @@ class Desktop(TestCase):
         window.picker.set.side_effect = select
         return window
 
+    def test_copy_check_rejects_partial_data_and_preserves_hidden_plan(self):
+        compare = desktop._compare_episode
+        other = desktop.Episodes(self.home.parent / "copy")
+        other.home.mkdir()
+        self.assertEqual(compare(self.store, other, self.name)[0], "absent")
+        self.assertEqual(compare(self.store, self.store, self.name)[0], "unchecked")
+        shutil.copytree(self.home, other.home, dirs_exist_ok=True)
+        self.store.reveal(self.name)
+        stamp = desktop.inventory(other.home)
+        with patch.object(desktop.case, "_world", side_effect=AssertionError) as future:
+            self.assertEqual(compare(self.store, other, self.name)[0], "pending")
+            self.assertEqual(compare(other, self.store, self.name)[0], "pending")
+            future.assert_not_called()
+        self.assertEqual(desktop.inventory(other.home), stamp)
+        other.reveal(self.name)
+        self.assertEqual(compare(self.store, other, self.name)[0], "match")
+        other.paths(self.name)[1].joinpath("outcome").unlink()
+        self.assertEqual(compare(self.store, other, self.name)[0], "unchecked")
+
+    def test_compare_full_values_even_when_short_labels_match(self):
+        other = desktop.Episodes(self.home.parent / "copy")
+        shutil.copytree(self.home, other.home)
+        first, second = "1"*63+"a", "1"*63+"b"
+        with patch.object(self.store, "read", return_value=(first, first)), \
+                patch.object(other, "read") as read:
+            for pair in ((second, first), (first, second)):
+                read.return_value = pair
+                status, message = desktop._compare_episode(self.store, other, self.name)
+                self.assertEqual(status, "conflict")
+                if pair[0] == first:
+                    self.assertIn(first, message)
+                    self.assertIn(second, message)
+            read.reset_mock()
+            status, _ = desktop._compare_episode(self.store, other, self.name, displayed=(first, second))
+            self.assertEqual(status, "unchecked")
+            read.assert_not_called()
+
+    def test_copy_dialog_distinguishes_outcomes_without_writes(self):
+        other = desktop.Episodes(self.home.parent / "copy")
+        shutil.copytree(self.home, other.home)
+        self.store.reveal(self.name)
+        c = desktop.case
+        with patch.object(c, "_world", return_value=c._world("gap")):
+            different = other.reveal(self.name)
+        w = self.controller()
+        w.picker.set(self.name)
+        w.open()
+        pin, result = w.draw.call_args.args[:2]
+        stamp = desktop.inventory(self.home.parent)
+        with patch("tkinter.filedialog.askdirectory") as choose, \
+                patch.object(c, "_world", side_effect=AssertionError) as future:
+            choose.return_value = ""
+            w.compare_copy(self.name, pin, result)
+            self.assertEqual(w.active, self.name)
+            choose.return_value = str(other.home.resolve())
+            w.compare_copy(self.name, pin, result)
+            self.assertIsNone(w.active)
+            self.assertIsNone(w.shown_pin)
+            w.show_button.configure.assert_called_with(state="disabled")
+            lines = str(w.label.call_args_list)
+            for text in ("разные исходы", result, different):
+                self.assertIn(text, lines)
+            w.compare_copy(self.name, pin, result)
+            self.assertEqual(choose.call_count, 2)
+            future.assert_not_called()
+        self.assertEqual(stamp, desktop.inventory(self.home.parent))
+
     def test_overview_does_not_reveal_or_guess_outcome(self):
         stamp = desktop.inventory(self.home)
         with patch.object(desktop.case, "_world", side_effect=AssertionError) as future:
