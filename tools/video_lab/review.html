@@ -969,7 +969,7 @@ function screenChanges(rows,threshold){
  const result={count,entries:count===entries.length?entries:null};
  if(threshold!==undefined){
   result.threshold=threshold;
-  if(result.entries&&breaks.length<=200000){
+  if(breaks.length<=200000){
    result.breaks=breaks;
    result.uncertainTiming=rows.some(r=>r[4]==="unknown"||r[4]==="overlap"||held.has(r)||stretched.has(r));
   }
