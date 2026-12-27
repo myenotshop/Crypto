@@ -164,7 +164,7 @@ class Desktop(TestCase):
             self.assertIn(f"Свободно {certain} · комиссии 1", lines)
             folder = self.store.paths(name)[0]
             screen = folder / "outcome" / "screen"
-            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 7)
+            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 8)
             for ext in ("html", "svg"):
                 raw = (screen / ("after." + ext)).read_text(encoding="utf-8")
                 self.assertEqual(raw.count("Комиссия за вход 1, за выход — ?"), 1)
@@ -220,7 +220,7 @@ class Desktop(TestCase):
                 self.assertEqual(after.count("Без общего рейтинга"), 1)
                 self.assertEqual("Енот с резервом" in after, mode == "late-entry")
             svg = ET.fromstring(after)
-            height = 1057 if mode == "late-entry" else 961
+            height = 1169 if mode == "late-entry" else 1073
             self.assertEqual(svg.get("viewBox"), f"0 0 1080 {height}")
             self.assertEqual(svg[0].get("height"), str(height))
             self.assertEqual(svg.get("height"), str(height))
@@ -295,6 +295,49 @@ class Desktop(TestCase):
                     desktop._desktop_export(stage / "journal", pin, result, check=stage / "screen")
             finally:
                 html.write_bytes(raw)
+
+    def test_protection_is_not_inferred_from_permission_or_outcome(self):
+        c = desktop.case
+        prepare = c.prepare
+        for mode, world, expected, symbol in (
+                ("normal", "demo", "Позиция закрыта", c.A),
+                ("held", "demo", "Позиция открыта, выход запрещён", c.A),
+                ("normal", "gap", "Состояние позиции неизвестно", c.A),
+                ("unconfirmed", "demo", "Исход зависит от допуска и цены", c.A),
+                ("late-entry", "demo", "Позиция закрыта", c.B)):
+            with patch.object(c, "prepare", lambda path: prepare(path, mode)):
+                name = self.store.new()
+            with patch.object(c, "_world", return_value=c._world(world)):
+                self.store.reveal(name)
+            screen = self.store.paths(name)[0]/"outcome"/"screen"
+            wanted = f"{symbol} · {expected}. Защита не подтверждена."
+            lines = self.rendered(name)
+            self.assertIn(wanted, str(lines))
+            self.assertIn("Входа не было. Защита не требуется.", str(lines))
+            for ext in ("html", "svg"):
+                before = (screen/("before."+ext)).read_text(encoding="utf8")
+                after = (screen/("after."+ext)).read_text(encoding="utf8")
+                self.assertIn(desktop._PROTECTION_NOTE, before)
+                self.assertNotIn("Защита не подтверждена", before)
+                self.assertNotIn("Защита не требуется", before)
+                self.assertIn(wanted, after)
+                self.assertEqual(after.count("Защита не подтверждена"), 2)
+                self.assertEqual(after.count("Защита не требуется"), 1)
+
+    def test_modified_protection_claim_invalidates_saved_copy(self):
+        self.store.reveal(self.name)
+        pin, result = self.store.read(self.name)[:2]
+        stage = self.folder / "outcome"
+        for ext in ("html", "svg"):
+            path = stage / "screen" / ("after." + ext)
+            raw = path.read_bytes()
+            try:
+                path.write_bytes(raw.replace("Защита не подтверждена".encode(),
+                                             "Защита подтверждена".encode()))
+                with self.assertRaises(ValueError):
+                    desktop._desktop_export(stage / "journal", pin, result, check=stage / "screen")
+            finally:
+                path.write_bytes(raw)
 
     def test_static_comparison_change_invalidates_saved_render(self):
         self.store.reveal(self.name)
@@ -863,7 +906,7 @@ class Desktop(TestCase):
         for step in ("plan", "outcome"):
             screen = self.folder / step / "screen"
             receipt = json.loads((screen / "receipts.json").read_bytes())
-            self.assertEqual(receipt["version"], 7)
+            self.assertEqual(receipt["version"], 8)
             self.assertEqual(receipt["decision"], pin)
             self.assertEqual(receipt["outcome"], result if step == "outcome" else None)
             for ext in ("html", "svg"):
@@ -903,7 +946,7 @@ class Desktop(TestCase):
         pin = self.store.read(self.name)[0]
         manifest = screen / "receipts.json"
         raw = manifest.read_bytes()
-        for version in (1, 2, 3, 4, 5, 6, 8):
+        for version in (1, 2, 3, 4, 5, 6, 7, 9):
             manifest.write_text(json.dumps(dict(json.loads(raw), version=version)), encoding="utf-8")
             with self.assertRaises(ValueError):
                 desktop._desktop_export(journal, pin, None, check=screen)
