@@ -46,8 +46,8 @@ button{background:#8ae8ce;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:
 <label><input type="checkbox" id="byPeak">Сначала сильные изменения по сработавшим ячейкам</label>
 <label><input type="checkbox" id="byRare">Сначала редко срабатывающие ячейки</label>
 <p>Считаем, в скольких переходах всего индекса сработала каждая ячейка. Для строки берём наименьшее число, при равенстве идём по времени. Фильтр точек не меняет подсчёт. Редким бывает и шум. Изменения внутри одной ячейки так не разделить.</p>
-<label><input type="checkbox" id="byPause">Сначала срабатывания после долгого перерыва</label>
-<p>Считаем переходы между кадрами без срабатывания этой ячейки перед текущим кадром, от прошлого срабатывания или от начала записи. Берём самый длинный перерыв в строке, при равенстве идём по времени. Фильтр точек на расчёт не влияет. Это не секунды и не пауза в речи. Слабое движение, пропущенные кадры или действие рядом с курсором можно не заметить.</p>
+<label><input type="checkbox" id="byPause">Сначала длинные перерывы по числу переходов</label>
+<p>Считаем переходы между кадрами без срабатывания этой ячейки перед текущим кадром, от прошлого срабатывания или от начала записи. Берём самый длинный перерыв в строке, при равенстве идём по времени. Рядом указаны числа для каждой сработавшей ячейки. Фильтр точек на расчёт не влияет. Это не секунды и не пауза в речи. Слабое движение, пропущенные кадры или действие рядом с курсором можно не заметить.</p>
 <p>Постоянное движение курсора может занять весь верх списка. Проверьте и слабые изменения в порядке времени. Время внутри кадра может отличаться от его начала. Сверьте оба соседних перехода. Стрелка отмечает первую видимую строку с введённой секунды или позже. Поиск возвращает порядок по времени.</p>
 <label>Секунды PTS <input type="text" inputmode="decimal" id="changeTime" size="12" maxlength="40"></label>
 <button id="changeJump">Найти в списке</button>
@@ -343,6 +343,29 @@ function showChanges({pair,first}){
   else if(high-low===1)rareNotice+="Значения близки по счёту (разница 1). Важное может уйти ниже. Сверьте по времени. ";
 
  }
+ const videoBreaks=ca.breaks&&cb.breaks;
+ const timingNotice=!videoBreaks?"Внимание, данные о разрывах неполны, сверьте frames.jsonl. ":
+  ca.uncertainTiming!==false||cb.uncertainTiming!==false?"Границы могут быть неточными, проверьте frames.jsonl. ":"";
+ // Gaps belong to (previous indexed change, current change], even when filtered.
+ function gapEvidence(i){
+  if(!videoBreaks)return "";
+  const first=gapIndex(videoBreaks,i?entries[i-1][1]:pair.A.scale[1]);
+  const count=gapIndex(videoBreaks,entries[i][1])-first;
+  if(!count)return "";
+  const [left,right]=videoBreaks[first];
+  return " · с предыдущего изменения или начала · разрыв видео "+left+"–"+right+
+   " с · всего разрывов "+count+" · в разрыве нет кадров, покой не подтверждён";
+ }
+ const blockSize=128,checkpoints=[];
+ function cellCounts(index,ids){
+  const block=Math.floor(index/blockSize);
+  const last=checkpoints[block].slice();
+  for(let j=block*blockSize;j<index;j++){
+   const mask=details[j][0];
+   for(const k of ids)if(mask&(1<<k))last[k]=entries[j][0];
+  }
+  return ids.map(k=>k+"="+(entries[index][0]-last[k]-1)).join(", ");
+ }
  let silence,leaders;
  function preparePause(){
   if(silence)return;
@@ -351,6 +374,7 @@ function showChanges({pair,first}){
   silence=new Float64Array(entries.length);
   leaders=new Uint16Array(entries.length);
   details.forEach(([mask],i)=>{
+   if(i%blockSize===0)checkpoints.push(last.slice());
    const frame=entries[i][0];
    for(let k=0;k<16;k++){
     const bit=1<<k;
@@ -374,7 +398,7 @@ function showChanges({pair,first}){
   const cells=values?" · шаг/от опоры "+ids.map((id,k)=>id+"="+values[2*k]+"/"+values[2*k+1]).join(", "):
    " · нет двух наборов по ячейкам";
   const reason=pause.checked?" · переходов без срабатывания "+silence[index]+
-   " · максимум у ячеек "+ids.filter(k=>leaders[index]&(1<<k)).join(", "):
+   " · максимум у ячеек "+ids.filter(k=>leaders[index]&(1<<k)).join(", ")+" · по ячейкам "+cellCounts(index,ids):
    rare.checked?" · минимум у ячеек "+ids.filter(k=>countsByCell[k]===rarity[index]).join(", ")+
    " · срабатываний "+rarity[index]+" из "+entries.length:"";
   return reason+" · ячеек "+ids.length+" ("+ids.join(", ")+") · пик RGB всего кадра "+peak+
@@ -409,13 +433,13 @@ function showChanges({pair,first}){
   page.title="Страниц "+Math.ceil(list.length/size);
   prev.disabled=offset===0;
   next.disabled=offset+size>=list.length;
-  info.textContent=warning+(pause.checked?"По перерыву между срабатываниями или от начала. ":rare.checked?"По редкости ячеек. "+rareNotice:sortable?(rank.checked?"По силе срабатывания. ":"По времени. "):"По времени. Нет двух наборов данных о силе. ")+"По приложенным индексам · изменений "+entries.length+
+  info.textContent=warning+timingNotice+(pause.checked?"По перерыву между срабатываниями или от начала. ":rare.checked?"По редкости ячеек. "+rareNotice:sortable?(rank.checked?"По силе срабатывания. ":"По времени. "):"По времени. Нет двух наборов данных о силе. ")+"По приложенным индексам · изменений "+entries.length+
    " · до обмена без точки у обеих "+absent.length+" · скрыто фильтром "+(entries.length-list.length)+" · показано "+
    (list.length?(offset+1)+"–"+Math.min(offset+size,list.length):"0")+" из "+list.length;
   out.textContent=list.slice(offset,offset+size).map(index=>{
    const [i,t,png]=entries[index];
    return (index===match?"→ ":"")+"Кадр №"+i+" · "+t+" с · "+(png?"пара PNG":"без пары PNG")+" · точки "+sides(a,b,t)+
-    " до обмена · после обмена "+sides(lateA,lateB,t)+evidence(index);
+    " до обмена · после обмена "+sides(lateA,lateB,t)+evidence(index)+gapEvidence(index);
   }).join("\n");
  }
  all.disabled=false;
