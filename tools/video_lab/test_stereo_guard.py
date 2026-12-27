@@ -37,18 +37,18 @@ class Stereo(unittest.TestCase):
             sound=ready/'A'/'speech'
             data=json.loads((sound/'result.json').read_text(encoding='utf8'))
             amps=[round(amplitude(sound/(n+'.wav'),900)) for n in ('left','right','sound')]
-            print(mode,amps, data['sound']['mix_loss'])
+            print(mode,amps, data['sound']['separate_review'])
             self.assertGreater(amplitude(sound/'sound.wav',300),4000)
             self.assertGreater(amps[0],2400)
             if mode=='mask':
                 self.assertLess(amps[2],4)
-                self.assertTrue(any(a<=.5 and b>=1.5 for a,b in data['sound']['mix_loss']))
-                self.assertEqual(data['asr'],'mix_loss')
+                self.assertTrue(any(a<=.5 and b>=1.5 for a,b in data['sound']['separate_review']))
+                self.assertEqual(data['asr'],'model_missing')
             elif mode=='identical':
                 self.assertGreater(amps[2],2400)
-                self.assertEqual(data['sound']['mix_loss'],[])
+                self.assertEqual(data['sound']['separate_review'],[])
             else:
-                self.assertTrue(any(a<=.5 and b>=1.5 for a,b in data['sound']['mix_loss']))
+                self.assertTrue(any(a<=.5 and b>=1.5 for a,b in data['sound']['separate_review']))
 
     def test_mask(self):
         self.probe('mask')
