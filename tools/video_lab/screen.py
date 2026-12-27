@@ -74,6 +74,9 @@ def clock(source, track, table):
     return size
 
 
+FRAME_TIMEOUT = 7200
+
+
 def analyse(name, folder, *, threshold=1, budget=512*1024**2):
     if not 1 <= threshold <= 255 or budget < 0:
         raise IntakeError("screen_options")
@@ -107,14 +110,20 @@ def analyse(name, folder, *, threshold=1, budget=512*1024**2):
                 "-fps_mode", "passthrough", "-pix_fmt", "rgb24", "-f", "rawvideo", "-"]
         with subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                               stderr=subprocess.DEVNULL) as proc:
-            timer = threading.Timer(7200, proc.kill)
+            expired = threading.Event()
+
+            def stop_decode():
+                expired.set()
+                proc.kill()
+
+            timer = threading.Timer(FRAME_TIMEOUT, stop_decode)
             timer.start()
             try:
                 for i, line in enumerate(table):
                     pts, length = map(int, line.split())
                     rgb = proc.stdout.read(stride)
                     if len(rgb) != stride:
-                        raise IntakeError("short_frame")
+                        raise IntakeError("screen_timeout" if expired.is_set() else "short_frame")
                     cells, hits, score = grid.scan(rgb)
                     delta = None if not i else max((c[1] for c in cells), default=0)
                     row = dict(index=i, pts=pts, from_s=float(pts*tick),
@@ -137,7 +146,10 @@ def analyse(name, folder, *, threshold=1, budget=512*1024**2):
                         small += int(delta > 0)
                     log.write(json.dumps(row)+"\n")
                     previous = rgb
-                if proc.stdout.read(1) or proc.wait() or not timer.is_alive():
+                invalid = proc.stdout.read(1) or proc.wait()
+                if expired.is_set():
+                    raise IntakeError("screen_timeout")
+                if invalid:
                     raise IntakeError("decode_count")
             finally:
                 timer.cancel()
