@@ -1063,6 +1063,93 @@ class Desktop(TestCase):
             with self.assertRaises(ValueError):
                 action(self.name)
 
+    def test_profile_probe_covers_real_temporary_export_paths(self):
+        import os
+        original_mkdir, original_open = os.mkdir, Path.open
+        maxima = {}
+
+        def record(path, kind):
+            if not Path(path).is_relative_to(self.home):
+                return
+            relative = Path(path).relative_to(self.home)
+            if relative.parts:
+                group = "probe" if relative.parts[0].startswith(".probe-") else "episode"
+                size = len(str(relative).encode("utf-16-le")) // 2
+                maxima[group, kind] = max(size, maxima.get((group, kind), 0))
+
+        def mkdir(path, *args, **kwargs):
+            record(path, "dir")
+            return original_mkdir(path, *args, **kwargs)
+
+        def opening(path, *args, **kwargs):
+            record(path, "file")
+            return original_open(path, *args, **kwargs)
+
+        with patch.object(os, "mkdir", mkdir), patch.object(Path, "open", opening):
+            name = self.store.new()
+            self.store.reveal(name)
+        for kind, limit in (("dir", 118), ("file", 127)):
+            self.assertEqual(maxima["episode", kind], limit)
+            self.assertEqual(maxima["probe", kind], limit)
+
+    def test_probe_preserves_plan_under_separate_folder_and_file_limits(self):
+        import errno
+        import os
+        mkdir, opening = os.mkdir, Path.open
+        root = self.home.parent / "профиль-🦝"
+        shutil.copytree(self.home, root)
+        store = desktop.Episodes(root)
+        plan = store.read(self.name)
+        stamp = desktop.inventory(root)
+
+        def units(path):
+            return len(str(path).encode("utf-16-le")) // 2
+
+        def limited_mkdir(path, *args, **kwargs):
+            if Path(path).is_relative_to(root) and units(path) > units(root) + 1 + dirs:
+                raise OSError(errno.ENOENT, "directory limit")
+            return mkdir(path, *args, **kwargs)
+
+        def limited_open(path, *args, **kwargs):
+            if path.is_relative_to(root) and units(path) > units(root) + 1 + files:
+                raise OSError(errno.ENAMETOOLONG, "file limit")
+            return opening(path, *args, **kwargs)
+
+        for dirs, files in ((117, 129), (118, 126), (118, 127)):
+            with self.subTest(dirs=dirs, files=files), patch.object(os, "mkdir", limited_mkdir), \
+                    patch.object(Path, "open", limited_open):
+                if (dirs, files) == (118, 127):
+                    result = store.reveal(self.name, expected_pin=plan[0])
+                    self.assertEqual(store.read(self.name)[1], result)
+                    continue
+                with patch.object(desktop.case, "_world") as future, patch.object(desktop.case, "prepare") as prepare:
+                    with self.assertRaises(desktop.StorageProbeFailed):
+                        store.new()
+                    with self.assertRaises(desktop.StorageProbeFailed):
+                        store.reveal(self.name, expected_pin=plan[0])
+                    self.assertEqual(store.read(self.name), plan)
+                    self.assertEqual(desktop.inventory(root), stamp)
+                    prepare.assert_not_called()
+                    future.assert_not_called()
+
+    def test_window_probe_failure_before_new_or_reveal(self):
+        w = self.controller()
+        w.open()
+        stamp = desktop.inventory(self.home)
+        with patch.object(desktop, "_probe_paths", side_effect=desktop.StorageProbeFailed):
+            for action, message in ((w.reveal, "План сохранён"), (w.new, "Новый пример не создан")):
+                action()
+                self.assertIsNone(w.active)
+                self.assertIsNone(w.shown_pin)
+                w.show_button.configure.assert_called_with(state="disabled")
+                self.assertIn(message, w.label.call_args_list[-2].args[1])
+                self.assertIn("длину пути", w.label.call_args.args[1])
+                w.open()
+                self.assertEqual(w.active, self.name)
+        self.assertEqual(desktop.inventory(self.home), stamp)
+        w.reveal()
+        self.assertTrue(self.store.read(self.name)[1])
+
     def test_complete_visible_before_cleanup_and_lost_response(self):
         w = self.controller()
         w.picker.set(self.name)
