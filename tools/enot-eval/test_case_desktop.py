@@ -403,7 +403,7 @@ class Desktop(TestCase):
             self.assertIn(f"Свободно {certain} · комиссии 1", lines)
             folder = self.store.paths(name)[0]
             screen = folder / "outcome" / "screen"
-            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 30)
+            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 31)
             for ext in ("html", "svg"):
                 raw = (screen / ("after." + ext)).read_text(encoding="utf-8")
                 self.assertEqual(raw.count("Комиссия за вход 1, за выход — ?"), 1)
@@ -1552,6 +1552,78 @@ class Desktop(TestCase):
                           "Чистый итог неизвестен.", labels)
         self.assertNotIn("Полный отказ · Остаток точно", str(labels))
 
+    def test_joint_permission_binds_cash_fees_and_quote_to_one_observation(self):
+        c = desktop.case
+        prepare, policy = c.prepare, c._policy
+
+        def single(role, candidates, values):
+            a = policy(role, candidates, values)
+            if role == "local":
+                a[c.A] = c.decision("pass", c.D, 60, "Пропуск A")
+            return a
+
+        for price in (65, 1, None):
+            with patch.object(c, "_policy", single), patch.object(
+                    c, "prepare", lambda root: prepare(root, "unconfirmed")):
+                name = self.store.new()
+            world = c._world("demo" if price else "gap-b")
+            if price:
+                world["messages"][c.B][-2]["price"] = price
+            with patch.object(c, "_world", return_value=world):
+                self.store.reveal(name)
+            stamp = desktop.inventory(self.home)
+            report = self.store.read(name)[3]
+            labels = self.rendered(name)
+            screen = self.store.paths(name)[0]/"outcome"/"screen"
+            for ext in ("html", "svg"):
+                page = (screen/("after."+ext)).read_text("utf8")
+                blind = (screen/("before."+ext)).read_text("utf8")
+                for note in report["joint_exit"]:
+                    self.assertEqual(labels.count(note), 1)
+                    self.assertEqual(page.count(note), 1)
+                    self.assertNotIn(note, blind)
+            self.assertEqual(desktop.inventory(self.home), stamp)
+            self.assertIn("Енот и Лидер оборота · Общая покупка TEST-B#1 · одно наблюдение", labels)
+            self.assertIn("Чистый итог каждого счёта неизвестен.", labels)
+            self.assertNotIn("Зачислено +", str(labels))
+            if price:
+                self.assertIn(f"Если продажа разрешена · у обоих по {29+price} · комиссии каждого 2", labels)
+                self.assertIn("В обоих вариантах разница свободных средств 0, разница комиссий 0.", labels)
+                self.assertIn(f"TEST-B#1 · цена {price} подтверждена +60500 мс", labels)
+            else:
+                self.assertIn("При допуске обе разницы равны нулю только при одинаковом исполнении.", labels)
+                self.assertNotIn("В обоих вариантах разница", str(labels))
+            branches = report["exit_facts"]["branches"]
+            branches[frozenset()]["A"]["fees"] = 99
+            with self.assertRaisesRegex(ValueError, "Inconsistent shared branch"):
+                desktop._joint_exit_lines(report)
+
+    def test_common_permission_follows_the_bought_key_not_equal_proceeds(self):
+        c = desktop.case
+        prepare = c.prepare
+        for total in (230, 288):
+            with self.minute_total(c.A, total, 230), patch.object(
+                    c, "prepare", lambda root: prepare(root, "unconfirmed")):
+                name = self.store.new()
+            world = c._world("demo")
+            world["messages"][c.B][-2]["price"] = 78
+            with patch.object(c, "_world", return_value=world):
+                self.store.reveal(name)
+            report = self.store.read(name)[3]
+            facts = report["exit_facts"]
+            self.assertEqual(facts["branches"][frozenset()]["A"]["cash"], 107)
+            self.assertEqual(facts["branches"][frozenset()]["local"]["cash"], 107)
+            if total == 230:
+                self.assertEqual(report["joint_exit"], [])
+                self.assertNotIn("Общая покупка", str(self.rendered(name)))
+            else:
+                self.assertIn("Общая покупка TEST-A#1", str(self.rendered(name)))
+                self.assertIn("Если продажа разрешена · у обоих по 107 · комиссии каждого 2",
+                              report["joint_exit"])
+                report["snapshot_exit_evidence"]["pair_deltas"][0]["if_same_execution"]["fees"] = 1
+                with self.assertRaisesRegex(ValueError, "Disputed common execution"):
+                    desktop._joint_exit_lines(report)
+
     def test_shared_exit_distinguishes_permission_price_and_pair_after_restart(self):
         c = desktop.case
         prepare, policy = c.prepare, c._policy
@@ -2674,7 +2746,7 @@ class Desktop(TestCase):
         for step in ("plan", "outcome"):
             screen = self.folder / step / "screen"
             receipt = json.loads((screen / "receipts.json").read_bytes())
-            self.assertEqual(receipt["version"], 30)
+            self.assertEqual(receipt["version"], 31)
             self.assertEqual(receipt["decision"], pin)
             self.assertEqual(receipt["outcome"], result if step == "outcome" else None)
             for ext in ("html", "svg"):
@@ -2714,7 +2786,7 @@ class Desktop(TestCase):
         pin = self.store.read(self.name)[0]
         manifest = screen / "receipts.json"
         raw = manifest.read_bytes()
-        for version in (*range(1, 30), 31):
+        for version in (*range(1, 31), 32):
             manifest.write_text(json.dumps(dict(json.loads(raw), version=version)), encoding="utf-8")
             with self.assertRaises(ValueError):
                 desktop._desktop_export(journal, pin, None, check=screen)
