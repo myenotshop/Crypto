@@ -41,7 +41,7 @@ def page(folder, speech, screen):
     return template.replace("@@DATA@@", payload)
 
 
-def build(name, folder, *, budget=512*1024**2, threshold=1, before_publish=None, **options):
+def build(name, folder, *, budget=512*1024**2, threshold=1, before_publish=None, selected=None, **options):
     started = time.monotonic()
     source = local_path(name)
     digest = fingerprint(source)
@@ -71,9 +71,6 @@ def build(name, folder, *, budget=512*1024**2, threshold=1, before_publish=None,
     if files[movie.name] != digest or files["screen/frames.jsonl"] != screen["log_sha256"] or (
             files["screen/events.jsonl"] != screen["events_sha256"]):
         raise IntakeError("evidence_changed")
-    shutil.copytree(a, stage / "B", copy_function=shutil.copyfile)
-    if manifest(stage / "B") != files or manifest(a) != files or fingerprint(source) != digest:
-        raise IntakeError("copy_changed")
     receipt = dict(source_sha256=digest, files=files, elapsed_s=round(time.monotonic()-started, 3),
                    bytes_both=2*sum(p.stat().st_size for p in a.rglob("*") if p.is_file()),
                    screen_checked=False, audio_checked=False, skill_assessed=False)
@@ -82,14 +79,114 @@ def build(name, folder, *, budget=512*1024**2, threshold=1, before_publish=None,
                               offset_ms=options.get("offset_ms", 0),
                               reference_sha256=(options.get("tsv_sha256") or "").lower() or None,
                               expected_count=options.get("tsv_count"))
-    (stage / "receipt.json").write_text(json.dumps(receipt, indent=2), encoding="utf8")
-    if before_publish is not None:
-        before_publish(stage)
-    if tsv:
-        from verify import check_contents
-        check_contents(stage, source, tsv, initial)
-    stage.rename(root / "ready")
+    # Bind the selected inputs before creating a reusable checkpoint.
+    if selected:
+        for key, value in selected.items():
+            if key == "media":
+                if digest != value:
+                    raise IntakeError("source_changed")
+            elif key in ("model_sha256", "engine_sha256") and speech["asr"] == "mix_loss":
+                continue
+            elif speech.get(key) != value:
+                raise IntakeError("selection_changed")
+    caption = local(sub, (".tsv", ".srt")) if sub else None
+    if caption and fingerprint(caption) != speech["caption_sha256"]:
+        raise IntakeError("caption_changed")
+    receipt["recovery_version"] = 1
+    receipt["external_text"] = (dict(suffix=caption.suffix.lower(), sha256=speech["caption_sha256"])
+                                if caption else None)
+    from verify import ordinary
+    ordinary(a)
+    if manifest(a) != files or fingerprint(source) != digest:
+        raise IntakeError("copy_changed")
+    raw = json.dumps(receipt, indent=2).encode("utf8")
+    point = root / "recover.json"
+    with point.open("xb") as out:
+        out.write(raw)
+        out.flush()
+        os.fsync(out.fileno())
+    import hashlib
+    pin = hashlib.sha256(raw).hexdigest()
+    if fingerprint(point) != pin:
+        raise IntakeError("checkpoint_changed")
+    print("Точка восстановления", point, "\nСохраните отдельно SHA256", pin, flush=True)
+    reserve(stage, receipt["bytes_both"] // 2)
+    shutil.copytree(a, stage / "B", copy_function=shutil.copyfile)
+    publish(root, stage, source, caption, raw, before_publish)
     return root / "ready"
+
+
+def reserve(folder, size):
+    if shutil.disk_usage(folder).free < size + 1024**2:
+        raise IntakeError("Недостаточно места для копий. Сохраните точку восстановления.")
+
+
+def validate(stage, source, caption, raw):
+    from verify import check_contents, ordinary
+    ordinary(stage)
+    info = json.loads(raw)
+    external = info["external_text"]
+    if bool(external) != bool(caption) or (external and (
+            caption.suffix.lower() != external["suffix"] or fingerprint(caption) != external["sha256"])):
+        raise IntakeError("caption_changed")
+    tsv = caption if caption and caption.suffix.lower() == ".tsv" else None
+    if (stage / "receipt.json").read_bytes() != raw:
+        raise IntakeError("receipt_changed")
+    check_contents(stage, source, tsv, external["sha256"] if tsv else None)
+    if (stage / "receipt.json").read_bytes() != raw or fingerprint(source) != info["source_sha256"]:
+        raise IntakeError("inputs_changed")
+
+
+def publish(root, stage, source, caption, raw, callback=None):
+    with (stage / "receipt.json").open("xb") as out:
+        out.write(raw)
+    if callback is not None:
+        callback(stage)
+    validate(stage, source, caption, raw)
+    if os.path.lexists(root / "ready"):
+        raise IntakeError("ready_exists")
+    stage.rename(root / "ready")
+
+
+def resume(point, pin, original, captions=None):
+    """Rebuild from complete A only. No commands, paths or model from the checkpoint."""
+    import hashlib
+    from verify import ordinary
+    point = Path(point)
+    if point.name != "recover.json" or point.is_symlink() or point.parent.is_symlink():
+        raise IntakeError("invalid_checkpoint")
+    point = local(point, (".json",))
+    root = point.parent
+    ordinary(point)
+    raw = point.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != pin.strip().lower():
+        raise IntakeError("untrusted_checkpoint")
+    info = json.loads(raw)
+    if info.get("recovery_version") != 1:
+        raise IntakeError("checkpoint_version")
+    source = local_path(original)
+    if fingerprint(source) != info["source_sha256"]:
+        raise IntakeError("wrong_source")
+    caption = local(captions, (".tsv", ".srt")) if captions else None
+    external = info["external_text"]
+    if bool(external) != bool(caption) or (external and (
+            caption.suffix.lower() != external["suffix"] or fingerprint(caption) != external["sha256"])):
+        raise IntakeError("caption_changed")
+    ready = root / "ready"
+    if os.path.lexists(ready):
+        validate(ready, source, caption, raw)
+        return ready
+    pending = root / "pending"
+    ordinary(pending)
+    a = pending / "A"
+    if manifest(a) != info["files"]:
+        raise IntakeError("checkpoint_A_changed")
+    reserve(root, info["bytes_both"])
+    stage = Path(tempfile.mkdtemp(dir=root, prefix="retry-"))
+    for side in "AB":
+        shutil.copytree(a, stage / side, copy_function=shutil.copyfile, symlinks=True)
+    publish(root, stage, source, caption, raw)
+    return ready
 
 
 def main():
@@ -109,7 +206,7 @@ def main():
     p.add_argument("--open", action="store_true", help="Открыть экран A в Windows")
     args = vars(p.parse_args())
     launch = args.pop("open")
-    print("Подготовка двух копий с оригиналом. При сбое повторите запуск в новой папке.")
+    print("Подготовка двух копий с оригиналом. При обрыве после контрольной точки используйте recover.py.")
     try:
         ready = build(**args)
     except (ValueError, ArithmeticError, OSError, KeyError, wave.Error, EOFError) as exc:
