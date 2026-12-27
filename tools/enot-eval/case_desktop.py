@@ -3105,17 +3105,51 @@ def _held_quote_text(evidence):
     return f"{quote}{clock}\nСвободно {cash} · комиссия за вход {fee}"
 
 
+def _credit_for_copy(account, report):
+    """Only a verified single-unit sale can establish when cash was available."""
+    key = account["key"]
+    checks = [r for r in report.get("credit_checks", ()) if (r["snapshot"], r["uid"]) == key]
+    sales = [r for r in account["ledger"] if r["action"] == "exit"]
+    if len(checks) != 1 or len(sales) != 1 or sales[0]["key"] != key:
+        return None
+    check, sale = checks[0], sales[0]
+    proof, permit, at = check["price_ms"], check["permission_ms"], sale["at_ms"]
+    if (proof is None or permit is None or at != check["earliest_credit_ms"]
+            or at != max(proof, permit) or sale["net"] != account["net"]):
+        return None
+    return at, sale["before"], sale["after"], sale["fee"], proof, permit
+
+
+def _credit_text(record):
+    at, before, after, fee, proof, permit = record
+    price = after - before + fee
+    return (f"цена {price} подтверждена +{proof-case.D} мс · допуск +{permit-case.D} мс\n"
+            f"Зачисление +{at-case.D} мс · свободно {before} → {after} · комиссия выхода {fee}")
+
+
 def _copy_differences(left, right):
     """Only compare verified cards of the same plan. Preserve both full identifiers."""
     if not left or not right or not left["single_case"] or not right["single_case"]:
         return _conditional_copy_differences(left, right)
     lines = []
+    heading = "Различия в карточках"
     reserve = case._reserve_lines(left) or case._reserve_lines(right)
     names = _role_names(left)
     for role in case.ROLES:
         a, b = [report["single_case"]["values"][role] for report in (left, right)]
         first, second = _copy_value(a), _copy_value(b)
         label = _RETRO if role == "local" and reserve else names[role]
+        if a["state"] == b["state"] == "closed" and a["key"] == b["key"]:
+            x, y = _credit_for_copy(a, left), _credit_for_copy(b, right)
+            if x is None or y is None:
+                lines.append(f"{label} · недостаточно данных для сверки зачисления")
+            elif x != y:
+                lines.extend([f"{label} · {a['key'][1]} · продажа подтверждена",
+                              f"Текущая · {_credit_text(x)}", f"Вторая · {_credit_text(y)}"])
+                if x[0] != y[0] and x[1:3] == y[1:3] and x[2] > x[1]:
+                    earlier = "В текущей" if x[0] < y[0] else "Во второй"
+                    lines.append(f"{earlier} копии сумма {x[2]-x[1]} доступна на "
+                                 f"{abs(x[0]-y[0])} мс раньше.")
         if a["state"] == b["state"] == "withheld" and a["key"] == b["key"]:
             x, y = (r.get("held_quotes", {}).get(role) for r in (left, right))
             if x and y and x != y:
@@ -3123,10 +3157,11 @@ def _copy_differences(left, right):
                               "Позиция открыта, продажи нет. Чистый итог неизвестен.",
                               f"Текущая · {_held_quote_text(x)}", f"Вторая · {_held_quote_text(y)}"])
         if first != second:
+            heading = f"Просадка по шагам {case.PLAN.grid.step_ms/1000:g} с. Различия в карточках"
             lines.extend([label, f"Текущая · {first}", f"Вторая · {second}"])
     if not lines:
         return "Показанные итоги и границы просадки карточек совпадают. Записи исхода различаются."
-    return "\n".join([f"Просадка по шагам {case.PLAN.grid.step_ms/1000:g} с. Различия в карточках", *lines])
+    return "\n".join([heading, *lines])
 
 
 def _matching_outcomes(left, right):
