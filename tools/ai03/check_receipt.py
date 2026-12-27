@@ -36,9 +36,10 @@ def write(root):
     with (root/'first.jsonl').open('x') as primary, (root/'modes.jsonl').open('x') as modes:
         for ep, kind, p in examples():
             start = perf_counter()
-            out = c.answer(p)
+            row = vr.capture(RUN, ep, p)
             elapsed = perf_counter() - start
-            print(c.encode(dict(ep=ep, packet=p, answer=out)), file=primary, flush=True)
+            print(c.encode(row), file=primary, flush=True)
+            p, out = row['packet'], row['answer']
             assert out['action'] == dict(near='mark', exact='mark', flat='candidate',
                                          gap='abstain', wait='wait', none='no_match')[kind]
             for label in ('A', 'B', 'AB'):
@@ -192,9 +193,8 @@ def twins(root):
                 data[8]['received'] = 10
             start = perf_counter()
             p = c.packet(data, t, 10)
-            out = c.answer(p)
+            row = vr.capture(run, ep, p)
             elapsed = perf_counter()-start
-            row = dict(ep=ep, packet=p, answer=out)
             print(c.encode([name, run, row]), file=primary, flush=True)
             start = perf_counter()
             body, ticket = vr.record(run, row, 'AB', Counter())
