@@ -49,6 +49,7 @@ REFUSAL = "quote-refused"
 EXPIRED = "idea-expired"
 INPUT_REFUSAL = "input-refused"
 QUOTE_GAP = "quote-gap"
+DECISION_GAP = "decision-gap"
 SELECTION = "selection-refused"
 UNRESOLVED = "m1-unresolved"
 PRIORITY = "oi-refused"
@@ -477,6 +478,18 @@ def _quote_gaps(journal, plan, cards):
     return gaps
 
 
+class DecisionMissing(ValueError):
+    """The stored reply lacks a decision. Its cause is unknown."""
+    def __init__(self, name, differences):
+        super().__init__("Missing decision in recorded response")
+        self.name = name
+        self.differences = differences
+        self.lines = []
+        for symbol, role, kind in differences:
+            detail = {"absent": "нет ключа", "null": "значение пустое"}[kind]
+            self.lines.append(f"Роль «{case.NAMES[role]}» · нет решения по {symbol} · {detail}")
+
+
 def _admission_problem(stage):
     """Classify only a recorded discrepancy. Never turn a refusal into a plan."""
     journal = stage / "journal"
@@ -500,6 +513,7 @@ def _admission_problem(stage):
         # Invalid cards lose their deadline. _read has verified the raw response
         # against the participant receipt and rebuilt each canonical card.
         expired = []
+        missing = []
         for row in invalid:
             role, symbol = row["actor"], row["symbol"]
             if role not in case.ROLES:
@@ -508,13 +522,27 @@ def _admission_problem(stage):
             if body["failure"] is not None:
                 return None, []
             response = json.loads(body["response_json"])
-            idea = response.get(symbol) if isinstance(response, dict) else None
+            if not isinstance(response, dict):
+                return None, []
+            if symbol not in response or response[symbol] is None:
+                missing.append((symbol, role, "absent" if symbol not in response else "null"))
+                continue
+            idea = response[symbol]
             if not isinstance(idea, dict) or idea.get("action") != "idea":
                 return None, []
             end = idea.get("expires_ms")
             if type(end) is not int or not 0 < end <= row["at_ms"]:
                 return None, []
             expired.append((symbol, role, end - row["at_ms"]))
+        if missing:
+            # Only explain a uniform gap. Mixed or interrupted replies are not
+            # proof that missing keys alone stopped the comparison.
+            if (expired or set(plan["versions"]) != set(case.ROLES)
+                    or any(x["status"] not in ("idea", "pass", "invalid") for x in cards)
+                    or any(x["gap"] for x in candidates)):
+                return None, []
+            _checked_snapshot(journal, plan)
+            return DECISION_GAP, missing
         return EXPIRED, expired
     differences = []
     for item in candidates:
@@ -1187,6 +1215,8 @@ class Episodes:
                 raise
             require(inventory(stage) == stamp, "Changed refused attempt")
             _publish_receipt(anchors / kind, as_bytes([kind, name, stamp, differences]))
+            if kind == DECISION_GAP:
+                raise DecisionMissing(name, differences)
             if kind == QUOTE_GAP:
                 raise QuoteUnconfirmed(name, differences)
             if kind == INPUT_REFUSAL:
@@ -1238,7 +1268,8 @@ class Episodes:
             _directory(p)
         stages = {p.name for p in folder.iterdir()}
         receipts = {p.name for p in anchors.iterdir()}
-        refused = receipts & {REFUSAL, EXPIRED, INPUT_REFUSAL, QUOTE_GAP, SELECTION, UNRESOLVED, PRIORITY, BUDGET, ORIGIN}
+        refused = receipts & {REFUSAL, EXPIRED, INPUT_REFUSAL, QUOTE_GAP, DECISION_GAP,
+                              SELECTION, UNRESOLVED, PRIORITY, BUDGET, ORIGIN}
         if refused:
             require(len(refused) == 1, "Conflicting refusal types")
             kind, = refused
@@ -1270,6 +1301,8 @@ class Episodes:
             actual, differences = _admission_problem(stage)
             require(actual == kind and differences and raw == as_bytes([kind, name, stamp, differences])
                     and inventory(stage) == stamp, "Changed refusal")
+            if kind == DECISION_GAP:
+                raise DecisionMissing(name, differences)
             if kind == QUOTE_GAP:
                 raise QuoteUnconfirmed(name, differences)
             if kind == INPUT_REFUSAL:
@@ -1977,6 +2010,7 @@ def _intent_lines(answers, inputs):
     lines = [f'Цена {inputs["price"]["value"]}    OI {inputs["oi"]["value"]}']
     for role, label in zip(case.ROLES, ("Енот", "Лидер оборота", "Полный отказ"), strict=True):
         answer = answers[role]
+        require(answer["status"] in ("idea", "pass"), "Unconfirmed intent")
         action = "план входа" if answer["status"] == "idea" else "отказ до движения"
         lines.append(f'{label} · {action} · причина «{answer["reason"]}»')
         if role == "local" and answer["status"] == "idea":
@@ -2213,7 +2247,7 @@ def _episode_status(store, name):
         if exc.tied:
             return "none", f"Одинаковый оборот M1 у A и B · {exc.turnovers[case.A]} · без входа"
         return "none", f"Отбор M1 · кандидатов {len(exc.selected)} · состав вне примера · без входа"
-    except (InputRefused, QuoteUnconfirmed) as exc:
+    except (InputRefused, QuoteUnconfirmed, DecisionMissing) as exc:
         return "none", " | ".join(exc.lines) + " · план не создан · без входа"
     except (QuoteMismatch, ExpiredIdea):
         return "none", "Попытка отклонена · без списания"
@@ -2449,7 +2483,7 @@ class Window:
             self.label(self.body, "Не удалось проверить запись. Проверьте длину пути "
                        "и доступ к папке Enot-M1-v01.").pack()
         except (SelectionRefused, MinuteUnresolved, PriorityRefused, BudgetRefused, QuoteMismatch, ExpiredIdea,
-                PriceOriginRefused, InputRefused, QuoteUnconfirmed) as exc:
+                PriceOriginRefused, InputRefused, QuoteUnconfirmed, DecisionMissing) as exc:
             self.clear()
             self.picker.set(exc.name)
             if action == "new" and not self.refresh():
@@ -2490,8 +2524,10 @@ class Window:
                 rule = ("Для сравнения нужен один лидер оборота." if exc.tied else
                         f"Пример рассчитан на {case.A} и {case.B}.")
                 self.label(self.body, rule + " План не создан. Списания нет.").pack()
-            elif isinstance(exc, (InputRefused, QuoteUnconfirmed)):
-                self.label(self.body, "Не хватает обязательных данных", 14, "#a63521", True).pack(pady=16)
+            elif isinstance(exc, (InputRefused, QuoteUnconfirmed, DecisionMissing)):
+                title = ("Неполный ответ участника" if isinstance(exc, DecisionMissing)
+                         else "Не хватает обязательных данных")
+                self.label(self.body, title, 14, "#a63521", True).pack(pady=16)
                 for line in exc.lines:
                     self.label(self.body, line).pack()
                 self.label(self.body, "План не создан. Входа и списания нет.").pack()
