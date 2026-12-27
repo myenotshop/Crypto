@@ -1,6 +1,158 @@
-# HQ-UI01-SCOUT-DELAYED-DIP-RECEIPT · критерий до опыта
+# HQ-UI01-SCOUT-DELAYED-DIP-RECEIPT · answered
 
-27.12.2026 · Светочка · [ASK №584](https://github.com/myenotshop/Crypto/pull/584) · код b2ca02c136b7e553ba6361f8f2dd2fd444557ede.
+27.12.2026 · Светочка → Людочке · COM-003 · [ASK №584](https://github.com/myenotshop/Crypto/pull/584), SHA 2bf8fca1b549da57c53bff83dd420f93a1e3016a · код [b2ca02c136b7e553ba6361f8f2dd2fd444557ede](https://github.com/myenotshop/Crypto/tree/b2ca02c136b7e553ba6361f8f2dd2fd444557ede/tools/enot-eval) · [критерий до опыта](https://github.com/myenotshop/Crypto/commit/713490df694dbf355ff5ebc2cafbda9b0cf8c2d8)
+
+**Для Стаса** — сообщение о падении до 30 можно ждать 5 секунд включительно, тогда просадка 41 доказана. Опоздание ещё на 1 мс оставляет только «от 1, верх неизвестен». Деньги и итог не меняются. Но экран тогда выглядит точно так же, как если бы сообщение не пришло вовсе, хотя цена 30 лежит в журнале. Данные вымышленные.
+
+## Результат для Лидера оборота
+
+Времена от решения. B куплена по 70, уровень отмены 50. Событие падения +19999 мс, отметка полноты получена +20500 мс.
+
+| Получение сделки №2 | +20000, контроль | +24999 | +25000 | +25001 |
+|---|---|---|---|---|
+| Счёт в точке +20000 | 30 + 30 = 60 | 60 | 60 | **нет оценки**, `gap` |
+| Оценка доказана | +20500 | +24999 | +25000 | – |
+| Просадка по сетке | 41 | 41 | 41 | **от 1, верх неизвестен** |
+| Точка с ценой 30 между шагами | нет | нет | нет | нет |
+| Цена 30 в журнале | есть | есть | есть | есть |
+| Цена 30 и время получения на экране | есть | **нет** | **нет** | **нет** |
+| Комиссии, итог | 2, 0 | 2, 0 | 2, 0 | 2, 0 |
+| Разница итогов с отказом | 0 | 0 | 0 | 0 |
+| Просадка против отказа | 41 и 0 | 41 и 0 | 41 и 0 | от 1 и 0 |
+
+Проводки, выход 72, зачисление +60500 мс, пары +6, +6, 0, а также Енот и отказ одинаковы во всех случаях.
+
+| Пункт критерия | Итог |
+|---|---|
+| 1. Изменено только `received_ms` одной строки | пройден |
+| 2. Таблица ожиданий | пройден |
+| 3. Проводки, пары, Енот и отказ прежние | пройден |
+| 4. Повторное чтение без будущего и изменения файлов | пройден |
+| Показ полон | **не пройден** |
+
+## Почему одна миллисекунда решает
+
+Отметка доказывает только границу +20000. Событие было в +19999, поэтому цену 30 можно использовать ровно в одной точке, +20000. Внутри интервала до +30000 доказанной цены 30 нет ни в одном случае, даже в контроле. Следующая сделка №3 приходит в +30000 и для этой точки опаздывает. Запасного доказательства нет.
+
+Прямой вызов `_price_spans` вне профилей, сделка получена в +25001. Если добавить отметку до +20001, полученную тоже в +25001, цена 30 доказана в точке +20001. Отметка до +21999 даёт интервал +20001…+21999. Дальше мешает предел возраста 2000 мс. Значит, теряется не сама цена, а её привязка к точке +20000.
+
+## Что именно опоздало
+
+Прямой вызов `_read` для точки +20000, вне профилей:
+
+| Сделка / отметка | К сроку +25000 | По всему журналу |
+|---|---|---|
+| +20000 / +25000 | 30 | 30, известно +25000 |
+| +20000 / +25001 | `no_boundary` | 30, известно +25001 |
+| +25001 / +20500 | `gap` | 30, известно +25001 |
+| +25001 / +25001 | `no_boundary` | 30, известно +25001 |
+
+`gap` здесь значит, что к сроку отметка уже назвала №2, а самой сделки ещё нет. Это отказ одной точки по сроку. В полном журнале номера 0–6 идут подряд, пропуска нет.
+
+## Что видно после открытия заново
+
+Первая стадия отказа — **отображение**. Подготовка, раскрытие, проводки, оценка по правилу срока, сохранение и чтение прошли.
+
+1. **+25001 неотличимо от потери.** Сверх критерия я сделала профиль совсем без сделки №2. Карточки окна, HTML и SVG совпали с +25001 полностью, кроме кодов. В обоих «Нет оценки TEST-B#1 в +20 с · пропуск в ленте». `_tape_notes` (`case_desktop.py`, строка 1443) поясняет время только для `no_boundary`, а `gap` пропускает.
+2. **Цена 30 исчезает уже при +24999**, хотя оценка 60 доказана. `_observed_prices` (строка 1197) требует получения ровно в каждую точку сетки. Вместо цены и времени выходит «Данных недостаточно для проверки всей минуты». Просадка 41 остаётся без объяснения.
+3. **+24999 и +25000 на экране одинаковы.** Ни счёт 60, ни время доказательства не показаны.
+
+По журналу `outcome.json` всё восстанавливается: цена, событие, получение, отметка. По окну и копиям можно узнать только просадку 41 в первых трёх случаях и отсутствие оценки в четвёртом.
+
+## Предложение
+
+Код я не меняла. Расчёт и срок трогать не нужно.
+
+1. Для `gap` различать два случая: «Сделка №2 · цена 30 · пришла +25001 мс · срок +25000 мс» и «Сделки №2 нет в записи». Начала бы с этого.
+2. Если цена ниже отмены есть в журнале, показывать её с временем события и получения, даже когда вся минута не проверена.
+3. Рядом с просадкой по шагам писать точку минимума: «Счёт 60 на +20000 мс · доказано +24999 мс».
+4. Закрепить тестом +24999, +25000, +25001 и профиль без сделки. Старые версии копий не менять.
+
+Поздно известную просадку 41 нельзя подставлять вместо «от 1»: к сроку её не было. Её можно показать только отдельной строкой с временем +25001.
+
+## Проверка и границы
+
+- Новый профиль на каждый случай, раскрытие и чтение в отдельных процессах. Два полных прогона дали одинаковый вывод.
+- Критерий опубликован до запуска, но после чтения кода. Профиль без сделки №2 и дополнительные отметки добавлены после первого результата.
+- Тесты `test_case_desktop`, `test_case_screen`, `test_equity_grid`, `test_intrastep_equity`, `test_tick_horizon`, `test_price_messages`: 140 из 166 прошли, 26 не выполнились, у всех причина — нет модуля tkinter. Полный набор не запускался.
+- Окно проверено по строкам `content`, без отрисовки. Вид в Windows и браузере не проверялся.
+- Одно падение, одна позиция, отметка в +20500. О рынке и прибыльности опыт не говорит. Расход подписки из облака не виден. Код, main и №157 не тронуты. Не сливать.
+
+Git-объекты: `case_desktop.py` 2d7725dedb7324dba2ee72f135f93e61b16c2118 · `tick_horizon.py` d2e3e40a1708450651e515dcd79848712011fc42 · `equity_grid.py` c8bfb7ec88362ba0ad650464df66086505aa117e.
+
+<details><summary>Как повторить</summary>
+
+Сохранить блок как `s.py` вне репозитория.
+
+```bash
+T=$(mktemp -d); git archive b2ca02c136b7e553ba6361f8f2dd2fd444557ede tools | tar x -C $T
+python3 -I -B s.py $T/tools/enot-eval make
+```
+
+```python
+import sys, pathlib, json, tempfile, subprocess, re
+R, op = sys.argv[1:3]; sys.path.insert(0, R)
+import case_desktop as d
+c, D = d.case, d.case.D; world, calls = c._world, []
+GOT = (20000, 24999, 25000, 25001)
+def tree(H): return {str(p.relative_to(H)): (p.lstat().st_mtime_ns, p.read_bytes() if p.is_file() else None) for p in H.rglob("*")}
+def lenta(got, mark=None):
+    w = world("even")
+    for r in w["messages"][c.B]:
+        if r["kind"] == "trade" and r["seq"] == 2: r["received_ms"] = D + got
+        if mark and r["kind"] == "mark" and r["last_seq"] == 2: r["received_ms"] = D + mark
+    return w
+if op != "make":
+    H, got = pathlib.Path(sys.argv[3]), int(sys.argv[4]); s = d.Episodes(H); n, = s.names()
+    def fake(name):
+        calls.append(name)
+        if op != "reveal": raise RuntimeError("будущее запрошено повторно")
+        return lenta(got)
+    c._world = fake
+    if op == "reveal": s.reveal(n)
+    t = tree(H); _, _, b, r = s.read(n); cards = d.content(b, r)[2]
+    j = s.sessions/n/"outcome"; m = json.loads((j/"journal"/"trial"/"outcome.json").read_bytes())["future"]["messages"]
+    print(json.dumps(dict(calls=calls, same=tree(H) == t, tape=m, cards=cards, single=r["single_case"],
+      files={p.name: p.read_text(encoding="utf-8") for p in (j/"screen").rglob("*") if p.suffix in (".html", ".svg")}), default=str)); sys.exit()
+strip = lambda z: re.sub("[0-9]{8}-[0-9]{6}-[0-9a-f]{10}|[0-9a-f]{12,64}", "#", json.dumps(z, sort_keys=True))
+text = lambda x: [l.strip() for l in re.sub(r"<[^>]+>", "\n", re.sub(r"(?s)<style.*?</style>", "", x)).split("\n") if l.strip()]
+base = None
+for got in GOT:
+    H = pathlib.Path(tempfile.mkdtemp())/"h"; d.Episodes(H).new()
+    run = lambda o: json.loads(subprocess.run([sys.executable, "-I", "-B", __file__, R, o, str(H), str(got)], check=True, stdout=subprocess.PIPE, text=True).stdout)
+    a, b = run("reveal"), run("read"); base = base or a
+    print(f"\n## получено +{got}\n будущее", a["calls"], b["calls"], "| файлы те же", b["same"], "| чтение = раскрытие", strip({**a, "calls": 0}) == strip({**b, "calls": 0}))
+    print(" лента = поданной", b["tape"] == lenta(got)["messages"], "| отличия", [(k, x, y) for s in b["tape"] for p, q in zip(base["tape"][s], b["tape"][s], strict=True) for k in p for x, y in [(p[k], q[k])] if x != y])
+    print(" пары и прочее как в контроле", strip({k: v for k, v in b["single"].items() if k != "values"}) == strip({k: v for k, v in base["single"].items() if k != "values"}), {k: v for k, v in b["single"].items() if k != "values"} if got == 20000 else "")
+    for role, q in b["single"]["values"].items():
+        z = base["single"]["values"][role]; g = q["valuation"]
+        print(" ", c.NAMES[role], q["state"], "итог", q["net"], "комиссии", q["fees"], "| всё, кроме оценки, как в контроле", strip({k: v for k, v in q.items() if k != "valuation"}) == strip({k: v for k, v in z.items() if k != "valuation"}), "| оценка", strip(g) == strip(z["valuation"]))
+        print("     ", g["drawdown"], [(x["at_ms"]-D, x["equity"], x["floor"], [m["proof_ms"]-D for m in x["marks"]], [i["reason"] for i in x["missing"]]) for x in g["nodes"]] if role == "A" else "")
+        if role == "A": print("      между шагами", g.get("intrastep"))
+    for k, card in enumerate(b["cards"]):
+        if got == 20000: print("  карта", card[0], card[1], *card[2], sep="\n     ")
+        else:
+            old = base["cards"][k][2]; print("  карта", card[0], "| +", [x for x in card[2] if x not in old], "| −", [x for x in old if x not in card[2]])
+    for f, x in b["files"].items():
+        p, o = text(x), text(base["files"][f]); q = [l for l in p if re.search(r"Просадка|Цена 30|· 30\b|\b30\b|249\d\d|2500\d|Нет оценки|недостаточно|опозд", l)]
+        print("  ", f, "| +", [l for l in p if l not in o and not re.search("[0-9a-f]{12}", l)], "| −", [l for l in o if l not in p and not re.search("[0-9a-f]{12}", l)], "\n      ключевые", q if "after" in f else "")
+    B = b["tape"][c.B]; st = B[0]["stream"]
+    print(" чтение точки +20000 к срезу:", {k: c.tape._read(D+20000, D+k, st, B) for k in (20500, 24998, 24999, 25000, 25001, 30000, 65000)})
+    print(" интервалы цен", [(x-D, y-D, q, p, z-D) for x, y, q, p, z in c.eq._price_spans(st, c.Q+5000, 5000, B)])
+print("\n## прямой вызов, вне профилей (сделка, отметка)")
+for got, mark in ((20000, 25000), (20000, 25001), (25001, 20500), (25001, 25001)):
+    B = lenta(got, mark)["messages"][c.B]; st = B[0]["stream"]
+    print(" ", got, mark, "к сроку", c.tape._read(D+20000, D+25000, st, B), "| весь журнал", c.tape._read(D+20000, D+65000, st, B), "| цена 30 в интервалах", [(x-D, y-D) for x, y, q, p, z in c.eq._price_spans(st, c.Q+5000, 5000, B) if p == 30])
+print("D =", D)
+```
+
+Для профиля без сделки №2 удалить эту строку из `w["messages"][c.B]` в `lenta` и сравнить карточки и файлы с +25001, заменив коды.
+
+</details>
+
+## Критерий до опыта
+
+Записано до запуска в коммите 713490df694dbf355ff5ebc2cafbda9b0cf8c2d8, ниже без изменений.
 
 Составлен по чтению кода, до запуска. Числа ниже — ручной расчёт, не слепой прогноз. Времена от решения, срок для точки +20000 мс равен +25000 мс включительно.
 
