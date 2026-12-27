@@ -32,6 +32,39 @@ class Desktop(TestCase):
         window.show_button.configure.assert_called_with(state="disabled")
         return [c.args[1] for c in window.label.call_args_list]
 
+    def test_grid_receipt_deadline_and_absent_tick_after_restart(self):
+        c = desktop.case
+        for got in (20000, 24999, 25000, 25001, None):
+            name = self.store.new()
+            world = c._world("even")
+            rows = world["messages"][c.B]
+            if got is None:
+                rows.pop(4)
+            else:
+                rows[4]["received_ms"] = c.D + got
+                rows.append(dict(rows[4], received_ms=c.D+26000))
+            with patch.object(c, "_world", return_value=world):
+                self.store.reveal(name)
+            screen = self.store.paths(name)[0] / "outcome" / "screen"
+            stamp = desktop.inventory(self.home)
+            views = [str(self.rendered(name))]
+            views.extend((screen / ("after." + ext)).read_text(encoding="utf8") for ext in ("html", "svg"))
+            for view in views:
+                if got is None:
+                    self.assertIn("Сделки №2 нет в записи", view)
+                    self.assertNotIn("Цена 30", view)
+                else:
+                    self.assertIn(f"Событие +19999 мс · получено +{got} мс", view)
+                    self.assertIn("Цена 30", view)
+                    self.assertNotIn("Сделки №2 нет в записи", view)
+                if got and got <= 25000:
+                    self.assertIn(f"Счёт 60 на +20000 мс · доказано +{max(got, 20500)} мс", view)
+                else:
+                    self.assertNotIn("Счёт 60 на +20000 мс", view)
+                    if got:
+                        self.assertIn("Сделка №2 пришла +25001 мс · срок +25000 мс", view)
+            self.assertEqual(stamp, desktop.inventory(self.home))
+
     def test_reopened_cash_is_dated_and_bound_to_sale(self):
         self.store.reveal(self.name)
         stamp = desktop.inventory(self.home)
@@ -207,7 +240,7 @@ class Desktop(TestCase):
             self.assertIn(f"Свободно {certain} · комиссии 1", lines)
             folder = self.store.paths(name)[0]
             screen = folder / "outcome" / "screen"
-            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 20)
+            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 21)
             for ext in ("html", "svg"):
                 raw = (screen / ("after." + ext)).read_text(encoding="utf-8")
                 self.assertEqual(raw.count("Комиссия за вход 1, за выход — ?"), 1)
@@ -263,7 +296,7 @@ class Desktop(TestCase):
                 self.assertEqual(after.count("Без общего рейтинга"), 1)
                 self.assertEqual("Енот с резервом" in after, mode == "late-entry")
             svg = ET.fromstring(after)
-            height = 1631 if mode == "late-entry" else 1513
+            height = 1675 if mode == "late-entry" else 1557
             self.assertEqual(svg.get("viewBox"), f"0 0 1080 {height}")
             self.assertEqual(svg[0].get("height"), str(height))
             self.assertEqual(svg.get("height"), str(height))
@@ -1069,6 +1102,10 @@ class Desktop(TestCase):
         trades[3]["price"] = 30
         self.assertIn("Минимум наблюдений 30", desktop._observed_prices(c.B, tape, c.D, 50))
         trades[2]["received_ms"] += 1
+        self.assertIn("Событие +19999 мс · получено +20001 мс",
+                      desktop._observed_prices(c.B, tape, c.D, 50))
+        self.assertIn("недостаточно", desktop._observed_prices(c.B, tape, c.D, 50, receipts=False)[1])
+        tape.remove(tape[5])
         self.assertIn("недостаточно", desktop._observed_prices(c.B, tape, c.D, 50)[1])
         with patch.object(c, "_world", return_value=c._world("mid-gap")):
             self.store.reveal(self.name)
@@ -1518,7 +1555,7 @@ class Desktop(TestCase):
         for step in ("plan", "outcome"):
             screen = self.folder / step / "screen"
             receipt = json.loads((screen / "receipts.json").read_bytes())
-            self.assertEqual(receipt["version"], 20)
+            self.assertEqual(receipt["version"], 21)
             self.assertEqual(receipt["decision"], pin)
             self.assertEqual(receipt["outcome"], result if step == "outcome" else None)
             for ext in ("html", "svg"):
@@ -1558,7 +1595,7 @@ class Desktop(TestCase):
         pin = self.store.read(self.name)[0]
         manifest = screen / "receipts.json"
         raw = manifest.read_bytes()
-        for version in (*range(1, 20), 21):
+        for version in (*range(1, 21), 22):
             manifest.write_text(json.dumps(dict(json.loads(raw), version=version)), encoding="utf-8")
             with self.assertRaises(ValueError):
                 desktop._desktop_export(journal, pin, None, check=screen)
@@ -1925,7 +1962,8 @@ class Desktop(TestCase):
                 expected = "Отметка пришла +5001 мс"
             else:
                 expected = "Нет отметки на этот момент в записи"
-            line, = report["mark_notes"]["local"]
+            line, minimum = report["mark_notes"]["local"]
+            self.assertEqual(minimum, "Счёт 92 на +20000 мс · доказано +20500 мс")
             self.assertIn(expected + " · срок +5000 мс", line)
             self.assertIn(line, self.rendered(name))
             self.assertEqual(report["mark_notes"]["B"], [])
