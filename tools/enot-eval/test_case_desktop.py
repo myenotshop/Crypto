@@ -164,7 +164,7 @@ class Desktop(TestCase):
             self.assertIn(f"Свободно {certain} · комиссии 1", lines)
             folder = self.store.paths(name)[0]
             screen = folder / "outcome" / "screen"
-            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 5)
+            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 6)
             for ext in ("html", "svg"):
                 raw = (screen / ("after." + ext)).read_text(encoding="utf-8")
                 self.assertEqual(raw.count("Комиссия за вход 1, за выход — ?"), 1)
@@ -224,6 +224,45 @@ class Desktop(TestCase):
             self.assertEqual(svg.get("viewBox"), f"0 0 1080 {height}")
             self.assertEqual(svg[0].get("height"), str(height))
             self.assertEqual(svg.get("height"), str(height))
+
+    def test_m1_quantity_is_visible_even_for_excluded_instrument(self):
+        c = desktop.case
+        trade = c.trade
+        def larger(*args, **kwargs):
+            row = trade(*args, **kwargs)
+            if row["symbol"] == c.C and row["seq"] == 2:
+                row["qty"] = 2
+            return row
+        with patch.object(c, "trade", larger), patch.object(c, "_world", side_effect=AssertionError):
+            name = self.store.new()
+            before = self.store.read(name)[2]
+        formula = "24 × 1 + 25 × 2 + 25 × 1 + 24 × 1 = 123"
+        self.assertIn(c.C, before["row"]["rejected"])
+        self.assertIn(formula, desktop.content(before, None)[0][2][3])
+        self.store.reveal(name)
+        self.assertEqual(self.rendered(name).count(formula), 1)
+        root = self.store.paths(name)[0]
+        for stage, view in (("plan","before"), ("outcome","before"), ("outcome","after")):
+            html = (root / stage / "screen" / (view + ".html")).read_text(encoding="utf8")
+            self.assertEqual(html.count(formula), 1)
+            self.assertIn("TEST-C#1 · оборот 123", html)
+            self.assertEqual(html.count("Сделок M1 · 4 из 4"), 3)
+
+    def test_m1_breakdown_requires_matching_count_and_sum(self):
+        c = desktop.case
+        for key in ("count", "value"):
+            before = self.store.read(self.name)[2]
+            before["row"]["selection"]["selected"][c.A][key] += 1
+            with self.assertRaisesRegex(ValueError, "Inconsistent M1 breakdown"):
+                desktop.content(before, None)
+        screen = self.folder / "plan" / "screen"
+        page = screen / "before.html"
+        pin = self.store.read(self.name)[0]
+        raw = page.read_bytes()
+        self.assertIn("55 × 1 +".encode(), raw)
+        page.write_bytes(raw.replace("55 × 1 +".encode(), "55 × 2 +".encode()))
+        with self.assertRaises(ValueError):
+            desktop._desktop_export(self.folder / "plan" / "journal", pin, None, check=screen)
 
     def test_unknown_account_entry_starts_its_own_line(self):
         c = desktop.case
@@ -824,7 +863,7 @@ class Desktop(TestCase):
         for step in ("plan", "outcome"):
             screen = self.folder / step / "screen"
             receipt = json.loads((screen / "receipts.json").read_bytes())
-            self.assertEqual(receipt["version"], 5)
+            self.assertEqual(receipt["version"], 6)
             self.assertEqual(receipt["decision"], pin)
             self.assertEqual(receipt["outcome"], result if step == "outcome" else None)
             for ext in ("html", "svg"):
@@ -864,7 +903,7 @@ class Desktop(TestCase):
         pin = self.store.read(self.name)[0]
         manifest = screen / "receipts.json"
         raw = manifest.read_bytes()
-        for version in (1, 2, 3, 4, 6):
+        for version in (1, 2, 3, 4, 5, 7):
             manifest.write_text(json.dumps(dict(json.loads(raw), version=version)), encoding="utf-8")
             with self.assertRaises(ValueError):
                 desktop._desktop_export(journal, pin, None, check=screen)
