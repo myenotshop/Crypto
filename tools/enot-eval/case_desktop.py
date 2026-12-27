@@ -208,6 +208,28 @@ def _readable_html(text):
     return re.sub(r"(?<!>)<small>Вход ", "<br><small>Вход ", text)
 
 
+def _turnover_lines(before, symbol):
+    """Use the same verified, ordered minute points as the chart."""
+    points = before["minutes"][symbol]
+    evidence = before["row"]["selection"]["selected"][symbol]
+    total = sum(price * qty for _, _, price, qty in points)
+    require(evidence["status"] == "complete" and len(points) == evidence["count"]
+            and total == evidence["value"], "Inconsistent M1 breakdown")
+    terms = " + ".join(f"{price} × {qty}" for _, _, price, qty in points)
+    return (f'Сделок M1 · {len(points)} из {evidence["count"]} · цена × количество',
+            f"{terms or '0'} = {total}")
+
+
+def _turnover_html(text, before):
+    for symbol in case.PLAN.initial:
+        chart = case._chart(symbol, before["minutes"][symbol])
+        require(text.count(chart) == 1, "Expected one M1 chart per symbol")
+        heading, formula = _turnover_lines(before, symbol)
+        detail = f"<small>{escape(heading)}</small><p>{escape(formula)}</p>"
+        text = text.replace(chart, chart + detail)
+    return text
+
+
 def _desktop_export(journal, pin, result, *, check=None):
     """Keep the registration in receipts, off the visible pre-outcome plan.
 
@@ -224,14 +246,14 @@ def _desktop_export(journal, pin, result, *, check=None):
         if metadata.get("version") == 1:
             return case.export(journal, pin, result, check=check)
         version = metadata.get("version")
-        require(version in (2, 3, 4, 5), "Unknown desktop screen")
+        require(version in (2, 3, 4, 5, 6), "Unknown desktop screen")
 
     before, report = case.view(journal, pin, result)
     summary = report and report["single_case"]
     missing = [account for account in summary["values"].values()
                if account["state"] == "missing_exit"] if summary else []
     if version is None:
-        version = 5
+        version = 6
     require(version != 3 or bool(missing), "Unexpected missing-price screen")
 
     def render(ext, outcome):
@@ -245,6 +267,8 @@ def _desktop_export(journal, pin, result, *, check=None):
                 text = _comparison_panel(text, ext, report)
             if version >= 5 and ext == "html":
                 text = _readable_html(text)
+                if version >= 6:
+                    text = _turnover_html(text, before)
             return text.replace("Сверьте квитанции через read --check.",
                                 "Для проверки нажмите «Открыть прежний».")
         return text.replace("Сверьте квитанции через read --check.",
@@ -720,6 +744,7 @@ def content(before, report):
         else:
             answers = {a["actor"]: a for a in row["answers"] if a["symbol"] == symbol}
             lines = _intent_lines(answers, data[symbol])
+        lines.extend(_turnover_lines(before, symbol))
         lines.extend(before.get("input_notes", {}).get(symbol, []))
         cards.append((symbol, turnover, prices, lines))
     fee, start = case.linked.FEE, case.linked.INITIAL
