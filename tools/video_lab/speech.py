@@ -9,6 +9,7 @@ import re
 import subprocess
 import tempfile
 import wave
+import uuid
 
 from media import LIMITS, IntakeError, fingerprint, inspect_media, local_path
 from timeline import read_rows, inspect_tsv
@@ -238,25 +239,45 @@ def prepare(name, folder, *, captions=None, clock=None, offset_ms=0, model=None,
         raise IntakeError("language")
     source = local_path(name)
     report = inspect_media(name)
-    if "choose_streams" in report["flags"]:
+    videos = [s for s in report["streams"] if s["kind"] == "video"]
+    tracks = [s for s in report["streams"] if s["kind"] == "audio"]
+    if len(videos) != 1:
         raise IntakeError("choose_streams")
-    video = next(s for s in report["streams"] if s["kind"] == "video")
-    audio = next((s for s in report["streams"] if s["kind"] == "audio"), None)
-    if video["first_pts_s"] is None or (audio and None in (audio["first_pts_s"], audio["last_end_s"])):
+    video = videos[0]
+    multi = len(tracks) > 1
+    if multi and (captions or model or cli):
+        raise IntakeError("Несколько дорожек. Выберите подготовку без текста.")
+    if video["first_pts_s"] is None or any(
+            None in (t["first_pts_s"], t["last_end_s"]) for t in tracks):
         raise IntakeError("missing_clock")
     root = Path(tempfile.mkdtemp(dir=local(folder), prefix="lab-"))
     # Only result.json marks a complete preparation. Never reuse partial files.
-    result = dict(media=report, sound=None, captions=None, asr="no_audio" if not audio else "model_missing")
+    result = dict(media=report, sound=None, captions=None, asr="no_audio")
+    audio = None if multi else next(iter(tracks), None)
     wav = root / "sound.wav"
-    if audio:
-        result["sound"] = extract(source, audio, wav)
-        if result["sound"]["separate_review"]:
-            report["flags"] = sorted(set(report["flags"]) | {"separate_review"})
-            report["status"] = "review"
-        if result["sound"]["mix_loss"]:
-            report["flags"] = sorted(set(report["flags"]) | {"mix_loss"})
-            report["status"] = "review"
-            result["asr"] = "mix_loss"
+    if multi:
+        result.update(audio_tracks=[], asr="choose_streams")
+        report["status"] = "review"
+    for track in tracks:
+        index = track["index"]
+        if type(index) is not int or index < 0:
+            raise IntakeError("stream_index")
+        dest = root / f"audio-{index}" if multi else root
+        if multi:
+            dest.mkdir()
+        sound = extract(source, track, dest / "sound.wav")
+        status = "mix_loss" if sound["mix_loss"] else "model_missing"
+        for flag in ("separate_review", "mix_loss"):
+            if sound[flag]:
+                report["flags"] = sorted(set(report["flags"]) | {flag})
+                report["status"] = "review"
+        if multi:
+            result["audio_tracks"].append(dict(
+                index=index, review_id=uuid.uuid4().hex, sound=sound, asr=status,
+                offset_s=track["first_pts_s"] - video["first_pts_s"],
+                audio_review=uncovered([], track), audio_checked=False))
+        else:
+            result.update(sound=sound, asr=status)
     origin = video["first_pts_s"]
     sub = None
     if captions:
