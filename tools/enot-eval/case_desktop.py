@@ -13,6 +13,7 @@ import re
 import shutil
 import uuid
 
+import case_export
 import case_screen as case
 from costs import require
 from memory import as_bytes
@@ -117,6 +118,41 @@ def _check_registration(journal, pin):
         raise RegistrationMismatch("Registration changed")
 
 
+def _desktop_export(journal, pin, result, *, check=None):
+    """Keep the registration in receipts, off the visible pre-outcome plan.
+
+    The original engine and CLI format remain byte-exact for old profiles.
+    A format tag selects a renderer, never a substitute for verification.
+    """
+    if check is not None:
+        _directory(check)
+        manifest = check / "receipts.json"
+        require(not manifest.is_symlink() and manifest.is_file(), "Missing screen receipt")
+        metadata = json.loads(manifest.read_bytes())
+        require(type(metadata) is dict, "Bad screen receipt")
+        if metadata.get("version") == 1:
+            return case.export(journal, pin, result, check=check)
+        require(metadata.get("version") == 2, "Unknown desktop screen")
+
+    before, report = case.view(journal, pin, result)
+
+    def render(ext, outcome):
+        draw = case._html if ext == "html" else case._svg
+        # The outcome folder contains its own copy of the original plan.
+        text = draw(before, report if outcome else None, pin if outcome else "без кода", outcome)
+        return text.replace("Сверьте квитанции через read --check.",
+                            "Проверьте запись в приложении через «Открыть прежний».")
+
+    files = case_export.bundle(render, pin, result)
+    receipt = json.loads(files["receipts.json"])
+    receipt["version"] = 2
+    files["receipts.json"] = (json.dumps(receipt, sort_keys=True, indent=2) + "\n").encode()
+    if check is not None:
+        case_export.check(check, files)
+        return check.absolute()
+    return case_export.publish(journal.resolve().parent, files, pin, result)
+
+
 class Episodes:
     def __init__(self, home):
         self.home = Path(home)
@@ -167,10 +203,10 @@ class Episodes:
     @staticmethod
     def _commit(stage, anchors, pin, result):
         journal = stage / "journal"
-        generated = case.export(journal, pin, result)
+        generated = _desktop_export(journal, pin, result)
         generated.rename(stage / "screen")
         generated.parent.rmdir()
-        case.export(journal, pin, result, check=stage / "screen")
+        _desktop_export(journal, pin, result, check=stage / "screen")
         receipt = as_bytes([pin, result, inventory(stage), anchors.name])
         _publish_receipt(anchors / stage.name, receipt)
 
@@ -246,7 +282,7 @@ class Episodes:
         # and the disclosure seal before diagnosing a registration mismatch.
         _check_registration(folder / "plan" / "journal", original)
         for stage, result in checked:
-            case.export(stage / "journal", original, result, check=stage / "screen")
+            _desktop_export(stage / "journal", original, result, check=stage / "screen")
         before, report = case.view(stage / "journal", original, result)
         before["input_notes"] = _input_notes(stage / "journal", before)
         if result is not None and report["single_case"] is not None:
@@ -845,7 +881,8 @@ class Window:
             return panels
         state = "Исход уже открыт" if result else "Исход скрыт"
         line(f"{name}    ·    {state}", 11, NAVY, True)
-        line("01    План до исхода     /     " + pin[:12],14,NAVY,True)
+        line("01    План до исхода" + ("     /     " + pin[:12] if result else ""),14,NAVY,True)
+        line("«Новый пример» повторяет один учебный сюжет. Повторы не измеряют навык.", 10)
         end_age = before["row"]["decision_ms"] - before["row"]["m1_end_ms"]
         line(f"Цены на 0, 15, 30 и 45 секундах минуты. Конец M1 за {end_age} мс до решения. "
              "У каждого графика своя шкала.", 10)
