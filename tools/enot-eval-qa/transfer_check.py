@@ -70,7 +70,7 @@ def check(t, root, unclear, held, baseline):
                 t.home, t.store = s.home, s
                 assert "Итог запрета подтверждён +60100 мс" in "\n".join(t.rendered(name))
         modern = json.loads((folders[1]/"screen"/"receipts.json").read_bytes())["version"]
-        assert modern in (33, 34, 35, 36, 37)
+        assert modern in (33, 34, 35, 36, 37, 38)
         for x, y, i, j in ((a,b,32,modern), (b,a,modern,32),
                            (a,d.Episodes(root/"same32"),32,32), (b,same,modern,modern)):
             kind, msg = compare(x,y)
