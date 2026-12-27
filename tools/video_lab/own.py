@@ -155,7 +155,7 @@ def run(ui, home, open_file):
             raise IntakeError("Выбранные материалы изменились во время обработки.")
 
     try:
-        ready = build(movie, work, before_publish=check, **opts)
+        ready = build(movie, work, before_publish=check, selected=expected, **opts)
     except BaseException:
         size = sum(p.stat().st_size for p in work.rglob("*") if p.is_file())
         print(f"Не использовать незавершённую папку {work} ({size} байт).")
