@@ -973,6 +973,109 @@ class Desktop(TestCase):
         window.picker.set.side_effect = select
         return window
 
+    def test_price_conflict_window_immediate_and_reopened(self):
+        c = desktop.case
+        for symbol, price in ((c.A, 68), (c.B, 65)):
+            name = self.store.new()
+            world = c._world("demo")
+            rows = world["messages"][symbol]
+            rows.append(dict(rows[-2], price=price+1, received_ms=c.Q+5000))
+            w = self.controller()
+            w.picker.set(name)
+            w.open()
+            w.draw.reset_mock()
+            with patch.object(c, "_world", return_value=world) as provider:
+                w.reveal()
+                provider.assert_called_once()
+            stamp = desktop.inventory(self.home)
+            restart = self.controller()
+            restart.store = desktop.Episodes(self.home)
+            restart.picker.set(name)
+            with patch.object(c, "_world", side_effect=AssertionError) as future:
+                restart.open()
+                with self.assertRaises(desktop.TapeConflict):
+                    restart.store.reveal(name)
+                future.assert_not_called()
+            for window in (w, restart):
+                window.draw.assert_not_called()
+                self.assertIsNone(window.active)
+                window.show_button.configure.assert_called_with(state="disabled")
+                lines = [m.args[1] for m in window.label.call_args_list]
+                self.assertIn(f"{symbol} · сделка №6 · событие +59999 мс", lines)
+                self.assertIn(f"Цена {price} · получено +60000 мс", lines)
+                self.assertIn(f"Цена {price+1} · получено +65000 мс", lines)
+                self.assertIn("Результаты всех вариантов скрыты", str(lines))
+            self.assertEqual(desktop.inventory(self.home), stamp)
+
+    def test_price_conflict_needs_matching_seal_journal_and_replayed_prices(self):
+        c = desktop.case
+        world = c._world("demo")
+        rows = world["messages"][c.A]
+        rows.append(dict(rows[-2], price=69, received_ms=c.Q+4999))
+        with patch.object(c, "_world", return_value=world), self.assertRaises(desktop.TapeConflict):
+            self.store.reveal(self.name)
+        anchor = self.seals / desktop.CONFLICT
+        seal = self.store.disclosures / self.name / "refused"
+        outcome = self.folder / "outcome" / "journal" / "trial" / "outcome.json"
+
+        def hidden():
+            with self.assertRaises((ValueError, OSError)) as caught:
+                self.store.read(self.name)
+            self.assertNotIsInstance(caught.exception, desktop.TapeConflict)
+            kind, label = desktop._episode_status(self.store, self.name)
+            self.assertEqual(kind, "failed")
+            self.assertNotIn("конфликт цен", label)
+
+        for p in (anchor, seal, outcome, self.seals/"plan", self.seals/desktop.START):
+            original = p.read_bytes()
+            p.unlink()
+            hidden()
+            p.write_bytes(original + b" ")
+            hidden()
+            p.write_bytes(original)
+        raw = anchor.read_bytes()
+        fake = raw.replace(b",69]", b",79]")
+        self.assertNotEqual(raw, fake)
+        anchor.write_bytes(fake)
+        seal.write_bytes(desktop.confirmation(fake, desktop.START))
+        hidden()
+
+    def test_mark_conflict_and_interrupted_commit_are_not_price_refusals(self):
+        c = desktop.case
+        world = c._world("demo")
+        rows = world["messages"][c.A]
+        rows.append(dict(rows[-1], last_seq=5))
+        with patch.object(c, "_world", return_value=world), self.assertRaises(ValueError):
+            self.store.reveal(self.name)
+        other = self.store.new()
+        with patch.object(self.store, "_commit", side_effect=OSError), self.assertRaises(OSError):
+            self.store.reveal(other)
+        for n in (self.name, other):
+            self.assertFalse((self.store.paths(n)[1]/desktop.CONFLICT).exists())
+            with self.assertRaises(desktop.IncompleteSave):
+                self.store.read(n)
+
+    def test_partial_conflict_publication_never_unlocks_the_plan(self):
+        c = desktop.case
+        world = c._world("demo")
+        rows = world["messages"][c.A]
+        rows.append(dict(rows[-2], price=69, received_ms=c.Q+1))
+        publish = desktop._publish_receipt
+
+        def fail(path, raw):
+            if path.name == "refused":
+                raise OSError()
+            publish(path, raw)
+
+        with patch.object(c, "_world", return_value=world) as provider, \
+                patch.object(desktop, "_publish_receipt", fail):
+            with self.assertRaises(OSError):
+                self.store.reveal(self.name)
+            self.assertTrue((self.seals/desktop.CONFLICT).is_file())
+            with self.assertRaisesRegex(ValueError, "Unfinished conflict"):
+                desktop.Episodes(self.home).reveal(self.name)
+            provider.assert_called_once()
+
     def test_copy_check_rejects_partial_data_and_preserves_hidden_plan(self):
         compare = desktop._compare_episode
         other = desktop.Episodes(self.home.parent / "copy")
