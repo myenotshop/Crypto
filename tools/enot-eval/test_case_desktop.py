@@ -164,7 +164,7 @@ class Desktop(TestCase):
             self.assertIn(f"Свободно {certain} · комиссии 1", lines)
             folder = self.store.paths(name)[0]
             screen = folder / "outcome" / "screen"
-            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 4)
+            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 5)
             for ext in ("html", "svg"):
                 raw = (screen / ("after." + ext)).read_text(encoding="utf-8")
                 self.assertEqual(raw.count("Комиссия за вход 1, за выход — ?"), 1)
@@ -224,6 +224,38 @@ class Desktop(TestCase):
             self.assertEqual(svg.get("viewBox"), f"0 0 1080 {height}")
             self.assertEqual(svg[0].get("height"), str(height))
             self.assertEqual(svg.get("height"), str(height))
+
+    def test_unknown_account_entry_starts_its_own_line(self):
+        c = desktop.case
+        prepare = c.prepare
+        with patch.object(c, "prepare", lambda path: prepare(path, "late-entry")):
+            name = self.store.new()
+        with patch.object(c, "_world", return_value=c._world("gap-b")):
+            self.store.reveal(name)
+        screen = self.store.paths(name)[0] / "outcome" / "screen"
+        after = (screen / "after.html").read_text(encoding="utf-8")
+        self.assertEqual(after.count("<br><small>Вход 70, осталось 30</small>"), 2)
+        self.assertIn("при общей цене исполнения", after)
+        self.assertNotIn("<br><br><small>Вход ", after)
+
+    def test_desktop_layout_only_changes_html_and_is_verified(self):
+        self.store.reveal(self.name)
+        pin, result = self.store.read(self.name)[:2]
+        stage = self.folder / "outcome"
+        for view in ("before", "after"):
+            html = stage / "screen" / (view + ".html")
+            data = html.read_text(encoding="utf-8")
+            self.assertEqual(data.count(desktop._M1_STYLE), 1)
+            self.assertEqual(data.count('<svg viewBox="0 0 304 '), 3)
+            self.assertNotIn("</div><br><small>Вход ", data)
+            self.assertNotIn("@container", html.with_suffix(".svg").read_text(encoding="utf-8"))
+            raw = html.read_bytes()
+            try:
+                html.write_bytes(raw.replace(b"1062px", b"700px"))
+                with self.assertRaises(ValueError):
+                    desktop._desktop_export(stage / "journal", pin, result, check=stage / "screen")
+            finally:
+                html.write_bytes(raw)
 
     def test_static_comparison_change_invalidates_saved_render(self):
         self.store.reveal(self.name)
@@ -792,7 +824,7 @@ class Desktop(TestCase):
         for step in ("plan", "outcome"):
             screen = self.folder / step / "screen"
             receipt = json.loads((screen / "receipts.json").read_bytes())
-            self.assertEqual(receipt["version"], 4)
+            self.assertEqual(receipt["version"], 5)
             self.assertEqual(receipt["decision"], pin)
             self.assertEqual(receipt["outcome"], result if step == "outcome" else None)
             for ext in ("html", "svg"):
@@ -832,7 +864,7 @@ class Desktop(TestCase):
         pin = self.store.read(self.name)[0]
         manifest = screen / "receipts.json"
         raw = manifest.read_bytes()
-        for version in (1, 2, 3, 5):
+        for version in (1, 2, 3, 4, 6):
             manifest.write_text(json.dumps(dict(json.loads(raw), version=version)), encoding="utf-8")
             with self.assertRaises(ValueError):
                 desktop._desktop_export(journal, pin, None, check=screen)
