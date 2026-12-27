@@ -656,6 +656,124 @@ class Desktop(TestCase):
             return item
         return patch.object(c.fx, "obs", change)
 
+    def omit_decisions(self, changes):
+        c = desktop.case
+        policy = c._policy
+
+        def change(role, *args):
+            answers = policy(role, *args)
+            for (actor, symbol), mode in changes.items():
+                if role == actor:
+                    if mode == "absent":
+                        del answers[symbol]
+                    elif mode == "null":
+                        answers[symbol] = None
+                    elif mode == "malformed":
+                        del answers[symbol]["reason"]
+                    elif mode == "expired":
+                        answers[symbol]["expires_ms"] = c.D
+                    elif mode == "invalid":
+                        answers[symbol] = object()
+                    else:
+                        raise AssertionError(mode)
+            return answers
+        return patch.object(c, "_policy", change)
+
+    def test_decision_gap_names_role_and_symbol_without_implying_pass(self):
+        c = desktop.case
+        with patch.object(c, "_world", side_effect=AssertionError) as future:
+            for changes in ({("B", c.B): "absent"}, {("B", c.B): "null"},
+                            {("local", c.A): "null", ("A", c.B): "absent"},
+                            {("B", c.A): "null", ("B", c.B): "absent"}):
+                w = self.controller()
+                with self.omit_decisions(changes):
+                    w.new()
+                name = w.picker.get()
+                stamp = desktop.inventory(self.home)
+                for restart in (False, True):
+                    if restart:
+                        w = self.controller()
+                        w.store = desktop.Episodes(self.home)
+                        w.picker.set(name)
+                        w.open()
+                    status, label = desktop._episode_status(w.store, name)
+                    self.assertEqual(status, "none")
+                    labels = [call.args[1] for call in w.label.call_args_list]
+                    for (role, symbol), kind in changes.items():
+                        detail = "нет ключа" if kind == "absent" else "значение пустое"
+                        line = f"Роль «{c.NAMES[role]}» · нет решения по {symbol} · {detail}"
+                        self.assertIn(line, labels)
+                        self.assertIn(line, label)
+                    self.assertNotIn("отказ до движения", str(labels))
+                    self.assertIn("План не создан. Входа и списания нет.", labels)
+                    self.assertIsNone(w.active)
+                    w.draw.assert_not_called()
+                    w.show_button.configure.assert_called_with(state="disabled")
+                with self.assertRaises(desktop.DecisionMissing) as error:
+                    w.store.reveal(name)
+                self.assertCountEqual(error.exception.differences,
+                                      [(s, r, k) for (r, s), k in changes.items()])
+                self.assertEqual(stamp, desktop.inventory(self.home))
+            future.assert_not_called()
+
+    def test_decision_gap_excludes_malformed_failure_mixed_and_interrupted(self):
+        c = desktop.case
+        for changes in ({("B", c.B): "malformed"}, {("B", c.B): "invalid"},
+                        {("B", c.B): "absent", ("local", c.A): "expired"},
+                        {("B", c.B): "null", ("A", c.A): "malformed"}):
+            old = set(self.store.names())
+            with self.omit_decisions(changes), self.assertRaisesRegex(ValueError, "incomplete_decisions"):
+                self.store.new()
+            name, = set(self.store.names()) - old
+            with self.assertRaises(desktop.IncompleteSave):
+                self.store.read(name)
+        old = set(self.store.names())
+        with self.omit_decisions({("B", c.B): "null"}):
+            with patch.object(desktop, "_publish_receipt", side_effect=OSError), self.assertRaises(OSError):
+                self.store.new()
+        name, = set(self.store.names()) - old
+        with self.assertRaises(desktop.IncompleteSave):
+            self.store.read(name)
+
+    def test_decision_gap_rechecks_raw_response_and_external_reason(self):
+        import json
+        c = desktop.case
+        with self.omit_decisions({("B", c.B): "absent"}), self.assertRaises(desktop.DecisionMissing) as err:
+            self.store.new()
+        name = err.exception.name
+        folder, anchors = self.store.paths(name)
+        receipt = anchors/desktop.DECISION_GAP
+        raw = receipt.read_bytes()
+        forged = json.loads(raw)
+        forged[3][0][2] = "null"
+        receipt.write_bytes(desktop.as_bytes(forged))
+        self.assertEqual(desktop._episode_status(self.store, name)[0], "failed")
+        stage = folder/"plan"
+        trial = stage/"journal"/"trial"
+        record = trial/"B.json"
+        bundle = json.loads(record.read_bytes())
+        body = bundle["body"]
+        answer = json.loads(body["response_json"])
+        answer[c.B] = None
+        body["response_json"] = desktop.as_bytes(answer).decode()
+        bundle["sha256"] = desktop.digest(desktop.as_bytes(body))
+        record.write_bytes(desktop.as_bytes(bundle))
+        (trial/"B.receipt").write_bytes(desktop.digest(record.read_bytes()).encode())
+        fields = json.loads(raw)
+        fields[2] = desktop.inventory(stage)
+        receipt.write_bytes(desktop.as_bytes(fields))
+        with self.assertRaisesRegex(ValueError, "Changed refusal"):
+            self.store.read(name)
+
+    def test_intent_lines_reject_unknown_and_deferred_choices(self):
+        inputs = {"price": {"value": 60}, "oi": {"value": 900}}
+        answers = {role: dict(status="pass", reason="test") for role in desktop.case.ROLES}
+        self.assertEqual(str(desktop._intent_lines(answers, inputs)).count("отказ до движения"), 3)
+        for status in ("invalid", "unknown", "wait", "unspecified", "error", "insufficient"):
+            answers["B"]["status"] = status
+            with self.assertRaisesRegex(ValueError, "Unconfirmed intent"):
+                desktop._intent_lines(answers, inputs)
+
     def quote_clock(self, offsets):
         c = desktop.case
         original = c.fx.obs
