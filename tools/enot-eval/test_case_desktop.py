@@ -240,7 +240,7 @@ class Desktop(TestCase):
             self.assertIn(f"Свободно {certain} · комиссии 1", lines)
             folder = self.store.paths(name)[0]
             screen = folder / "outcome" / "screen"
-            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 26)
+            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 27)
             for ext in ("html", "svg"):
                 raw = (screen / ("after." + ext)).read_text(encoding="utf-8")
                 self.assertEqual(raw.count("Комиссия за вход 1, за выход — ?"), 1)
@@ -545,7 +545,7 @@ class Desktop(TestCase):
         with patch.object(c, "_world", return_value=c._world("gap-both")):
             self.store.reveal(name)
         lines = self.rendered(name)
-        self.assertIn("Нет подтверждённых пар.", lines)
+        self.assertIn(desktop._NO_NET_PAIRS, lines)
         self.assertFalse(any(" − " in s for s in lines))
 
     def test_threshold_uses_snapshot_and_both_fees_only_on_eligible_symbols(self):
@@ -1327,6 +1327,78 @@ class Desktop(TestCase):
         with self.assertRaises(ValueError):
             fresh.reveal(self.name)
         self.assertEqual(fresh.read(self.name)[1], result)
+
+    def test_shared_exit_distinguishes_permission_price_and_pair_after_restart(self):
+        c = desktop.case
+        prepare, policy = c.prepare, c._policy
+
+        def single(role, candidates, values):
+            answers = policy(role, candidates, values)
+            if role == "local":
+                answers[c.A] = c.decision("pass", c.D, 60, "Только B")
+            return answers
+
+        for mode, path in (("normal", "gap-b"), ("held-b", "demo"), ("held-b", "gap-b")):
+            held = mode == "held-b"
+            with patch.object(c, "_policy", single), patch.object(c, "prepare", lambda r: prepare(r, mode)):
+                name = self.store.new()
+            with patch.object(c, "_world", return_value=c._world(path)):
+                self.store.reveal(name)
+            stamp = desktop.inventory(self.home)
+            labels = self.rendered(name)
+            _, _, before, report = desktop.Episodes(self.home).read(name)
+            cards = desktop.content(before, report)[2]
+            self.assertEqual([x[-1] for x in cards], [None, None, 0])
+            context = desktop._HELD_EQUAL if held else desktop._SAME_PRICE
+            quote = ("Цена 65 подтверждена +60500 мс · продажи нет" if path == "demo"
+                     else "При запрете цена выхода также не доказана к +65000 мс" if held
+                     else "Допуск выхода подтверждён +60100 мс")
+            self.assertIn(quote, cards[0][2])
+            self.assertIn(quote, cards[1][2])
+            self.assertNotIn(quote, cards[2][2])
+            screen = self.store.paths(name)[0]/"outcome"/"screen"
+            views = ["\n".join(labels)]
+            for ext in ("html", "svg"):
+                blind = (screen/("before."+ext)).read_text("utf8")
+                self.assertNotIn(quote, blind)
+                self.assertNotIn(context, blind)
+                views.append((screen/("after."+ext)).read_text("utf8"))
+            for view in views:
+                self.assertEqual(view.count(quote), 2)
+                self.assertEqual(view.count(context), 1)
+                self.assertEqual(desktop._NO_NET_PAIRS in view, held)
+                self.assertEqual("Разница свободных средств 0 · разница комиссий 0" in view, held)
+                self.assertNotIn(desktop._SHARED_TRADE, view)
+                self.assertNotIn("Зачислено +", view)
+            self.assertEqual(stamp, desktop.inventory(self.home))
+            if held:
+                evidence = report["snapshot_exit_evidence"]
+                pair = evidence["pair_deltas"][0]
+                pair["fees"] = None
+                self.assertEqual(desktop._unfinished_pair(report), [])
+                pair["fees"] = 0
+                evidence["snapshot"] = "other"
+                self.assertEqual(desktop._unfinished_pair(report), [])
+
+    def test_forbidden_exit_quote_uses_inclusive_cutoff_only(self):
+        c = desktop.case
+        prepare = c.prepare
+        for delay in (64999, 65000, 65001):
+            with patch.object(c, "prepare", lambda root: prepare(root, "held-b")):
+                name = self.store.new()
+            world = c._world("demo")
+            world["messages"][c.B][-1]["received_ms"] = c.D+delay
+            with patch.object(c, "_world", return_value=world):
+                self.store.reveal(name)
+            _, _, before, report = self.store.read(name)
+            rows = desktop.content(before, report)[2]
+            note = (f"Цена 65 подтверждена +{delay} мс · продажи нет" if delay <= 65000
+                    else "При запрете цена выхода также не доказана к +65000 мс")
+            self.assertIn(note, rows[1][2])
+            self.assertNotIn(note, str(rows[0]))
+            self.assertNotIn(desktop._HELD_EQUAL, self.rendered(name))
+            self.assertEqual([r[-1] for r in rows], [6, None, 0])
+            self.assertIn("Свободно 30 · комиссии 1", rows[1][2])
 
     def test_shared_purchase_is_one_observation_with_two_accounts(self):
         c = desktop.case
@@ -2299,7 +2371,7 @@ class Desktop(TestCase):
         for step in ("plan", "outcome"):
             screen = self.folder / step / "screen"
             receipt = json.loads((screen / "receipts.json").read_bytes())
-            self.assertEqual(receipt["version"], 26)
+            self.assertEqual(receipt["version"], 27)
             self.assertEqual(receipt["decision"], pin)
             self.assertEqual(receipt["outcome"], result if step == "outcome" else None)
             for ext in ("html", "svg"):
@@ -2339,7 +2411,7 @@ class Desktop(TestCase):
         pin = self.store.read(self.name)[0]
         manifest = screen / "receipts.json"
         raw = manifest.read_bytes()
-        for version in (*range(1, 26), 27):
+        for version in (*range(1, 27), 28):
             manifest.write_text(json.dumps(dict(json.loads(raw), version=version)), encoding="utf-8")
             with self.assertRaises(ValueError):
                 desktop._desktop_export(journal, pin, None, check=screen)
