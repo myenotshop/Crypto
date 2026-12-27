@@ -972,9 +972,68 @@ def _conditional_prices(journal, result, report):
     return notes
 
 
+def _joint_exit_lines(report):
+    """Compare the two accounts inside each compatible branch, never across bounds."""
+    facts = report.get("exit_facts")
+    evidence = report.get("snapshot_exit_evidence")
+    if not facts or not evidence or report["status"] != "unproven_exit":
+        return []
+    roles = ("local", "A")
+    left, right = (facts["entries"][role] for role in roles)
+    key = left["key"]
+    if not key or key != right["key"] or key[0] != evidence["snapshot"]:
+        return []
+    symbol = key[1]
+    unit = evidence["instruments"].get(symbol)
+    if not unit or unit["state"] not in ("unproven", "unproven_no_price"):
+        return []
+    fills = [[r for r in entry["rows"] if r["action"] == "enter"] for entry in (left, right)]
+    if len(fills[0]) != 1 or fills[0] != fills[1] or fills[0][0]["key"] != key:
+        return []
+    entry = fills[0][0]
+    pair, = (p for p in evidence["pair_deltas"] if (p["left"], p["right"]) == roles)
+    same = pair["if_same_execution"]
+    require(pair["common_reserves"] == [symbol] and pair["net"] is None
+            and same["cash"] == same["fees"] == 0
+            and all(evidence["roles"][role]["net"] is None for role in roles),
+            "Disputed common execution")
+    outcomes = {}
+    for blocked, branch in facts["branches"].items():
+        a, b = (branch[r] for r in roles)
+        require(a == b and a["key"] == key and (a["state"] == "withheld") == (key in blocked)
+                and outcomes.setdefault(a["state"], a) == a, "Inconsistent shared branch")
+    held = outcomes.get("withheld")
+    require(held and held["cash"] == entry["after"] and held["fees"] == entry["fee"],
+            "Missing common holding")
+    prices = report["conditional_prices"]
+    require(prices.get("local") == prices.get("A"), "Disputed shared quote")
+    lines = [f"Енот и Лидер оборота · Общая покупка {symbol} · одно наблюдение",
+             *prices.get("local", []),
+             f"Если выход запрещён · у обоих по {held['cash']} · комиссия каждого {held['fees']}"]
+    credit = unit["credit_if_sold"]
+    if credit is None:
+        missing = outcomes.get("missing_exit")
+        require(len(outcomes) == 2 and missing and missing["minimum"] == held["cash"]
+                and missing["cash"] is None and missing["fees"] is None and not prices
+                and pair["cash"] is None and pair["fees"] is None, "Disputed shared floor")
+        lines.extend(["При запрете разница свободных средств 0, разница комиссий 0",
+                      f"Цена не подтверждена. При допуске у каждого не меньше {held['cash']}, верх неизвестен.",
+                      "При допуске обе разницы равны нулю только при одинаковом исполнении."])
+    else:
+        sold = outcomes.get("closed")
+        require(len(outcomes) == 2 and sold and prices.get("local")
+                and sold["cash"] == held["cash"] + credit
+                and sold["fees"] == held["fees"] + case.linked.FEE, "Disputed shared sale")
+        lines.extend([f"Если продажа разрешена · у обоих по {sold['cash']} · комиссии каждого {sold['fees']}",
+                      "В обоих вариантах разница свободных средств 0, разница комиссий 0."])
+    return [*lines, "Чистый итог каждого счёта неизвестен."]
+
+
 def _conditional_labels(report, names):
     if not report:
         return []
+    if report.get("joint_exit"):
+        return report["joint_exit"]
     return [f"{names[role]} · {note}" for role, lines in report.get("conditional_prices", {}).items()
             for note in lines]
 
@@ -1398,19 +1457,21 @@ def _desktop_export(journal, pin, result, *, check=None):
         if metadata.get("version") == 1:
             return case.export(journal, pin, result, check=check)
         version = metadata.get("version")
-        require(version in range(2, 31), "Unknown desktop screen")
+        require(version in range(2, 32), "Unknown desktop screen")
 
     before, report = case.view(journal, pin, result)
     summary = report and report["single_case"]
     missing = [account for account in summary["values"].values()
                if account["state"] == "missing_exit"] if summary else []
     if version is None:
-        version = 30
+        version = 31
     origin_lines = _origin_lines(before, _origins(journal, before)) if version >= 22 else ()
     if version >= 30 and result is not None and report["status"] == "unproven_exit":
         report["exit_reason"] = _exit_reason(journal, result, report)
     if version >= 28 and result is not None and report.get("exit_facts"):
         report["conditional_prices"] = _conditional_prices(journal, result, report)
+        if version >= 31:
+            report["joint_exit"] = _joint_exit_lines(report)
     if version >= 14 and result is not None and summary:
         if version >= 19:
             report["entry_proofs"] = _entry_proofs(report)
@@ -1745,6 +1806,7 @@ class Episodes:
             report["exit_reason"] = _exit_reason(stage / "journal", result, report)
         if result is not None and report.get("exit_facts"):
             report["conditional_prices"] = _conditional_prices(stage / "journal", result, report)
+            report["joint_exit"] = _joint_exit_lines(report)
         return original, result, before, report
 
     def reveal(self, name, *, expected_pin=None):
