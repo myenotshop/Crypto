@@ -40,10 +40,10 @@ button{background:#8ae8ce;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:
 </section>
 <section>
 <h2>Изменения экрана</h2>
-<p>Сравните с оригиналом по номеру кадра и PTS. Учитываются только точечные заметки на этой же секунде без округления. Интервал не заменяет точку. Даже две точки не подтверждают смысл или просмотр. Первая выгрузка пары задаёт границу обмена. Для продолжения восстановите прежнюю сверку. Новая сверка с нуля не знает этой границы. Точка от реплики тоже считается. Ячейки сработавшего детектора нумеруются с 0 слева направо сверху вниз, до 4 × 4. В одной ячейке может быть несколько событий. Пик RGB — максимальная разница канала по всему кадру с предыдущим, включая ячейки вне списка. Накопление не учтено. Это не мера важности.</p>
+<p>Сравните с оригиналом по номеру кадра и PTS. Учитываются только точечные заметки на этой же секунде без округления. Интервал не заменяет точку. Даже две точки не подтверждают смысл или просмотр. Первая выгрузка пары задаёт границу обмена. Для продолжения восстановите прежнюю сверку. Новая сверка с нуля не знает этой границы. Точка от реплики тоже считается. Ячейки сработавшего детектора нумеруются с 0 слева направо сверху вниз, до 4 × 4. В одной ячейке может быть несколько событий. Пик RGB — максимальная разница канала по всему кадру с предыдущим, включая ячейки вне списка. Сила срабатывания — наибольшая разница по сработавшим ячейкам с предыдущим или опорным кадром своей ячейки. Опора обновляется при срабатывании. Это не мера важности.</p>
 <p id="changeInfo" role="status"></p>
 <label><input type="checkbox" id="allChanges">Только без точек у обеих до первого обмена</label>
-<label><input type="checkbox" id="byPeak">Сначала сильные изменения по пику RGB</label>
+<label><input type="checkbox" id="byPeak">Сначала сильные изменения по сработавшим ячейкам</label>
 <p>Слабое изменение тоже может быть важным. Время внутри кадра может отличаться от его начала. Сверьте оба соседних перехода. Стрелка отмечает первую видимую строку с введённой секунды или позже. Поиск возвращает порядок по времени.</p>
 <label>Секунды PTS <input type="text" inputmode="decimal" id="changeTime" size="12" maxlength="40"></label>
 <button id="changeJump">Найти в списке</button>
@@ -73,6 +73,12 @@ async function read(file,pin,max){
  requireData(await digest(bytes)===pin.trim().toLowerCase());
  return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
 }
+// Indices are independent of sort order. Each cell contributes two bytes.
+function hitValues(hex){
+ const values=[];
+ for(let j=0;j<hex.length;j+=2)values.push(parseInt(hex.slice(j,j+2),16));
+ return values;
+}
 function inspectChanges(x){
  if(x.changes===undefined)return;
  requireData(x.changes!==null);
@@ -83,6 +89,25 @@ function inspectChanges(x){
   requireData(threshold!==undefined&&Array.isArray(entries)&&Array.isArray(details)&&details.length===count&&count<=200000);
   for(const r of details)requireData(Array.isArray(r)&&r.length===2&&Number.isInteger(r[0])&&r[0]>0&&r[0]<=65535&&
    Number.isInteger(r[1])&&r[1]>=0&&r[1]<=255&&(threshold>1||r[1]>0));
+ }
+ const peaks=x.changes.cellPeaks;
+ if(peaks!==undefined){
+  requireData(details!==undefined&&Array.isArray(peaks)&&peaks.length===count);
+  for(const [i,hex] of peaks.entries()){
+   const [mask,global]=details[i];
+   let cells=0;
+   for(let m=mask;m;m&=m-1)cells++;
+   requireData(typeof hex==="string"&&hex.length===4*cells&&/^[0-9a-f]+$/.test(hex));
+   const values=hitValues(hex);
+   let largest=0;
+   for(let j=0;j<values.length;j+=2){
+    const step=values[j],ref=values[j+1];
+    requireData(Math.max(step,ref)>=threshold&&step<=global&&
+     Math.abs(step-ref)<threshold);
+    largest=Math.max(largest,step);
+   }
+   requireData(global<threshold||global===largest);
+  }
  }
  if(x.changes.uncertainTiming!==undefined)requireData(typeof x.changes.uncertainTiming==="boolean");
  if(x.changes.breaks!==undefined){
@@ -126,7 +151,7 @@ function inspectPair(pair){
  }
  if(pair.A.changes&&pair.B.changes){
   requireData(pair.A.changes.count===pair.B.changes.count);
-  for(const key of ["threshold","entries","details","breaks","uncertainTiming"]){
+  for(const key of ["threshold","entries","details","breaks","uncertainTiming","cellPeaks"]){
    const a=pair.A.changes[key],b=pair.B.changes[key];
    if(a!=null&&b!=null)requireData(json(a)===json(b));
   }
@@ -154,7 +179,7 @@ function advance(pair,old){
  requireData(signature(pair.A)===signature(old.pair.A));
  for(const side of "AB"){
   const prior=old.pair[side].notes;
-  for(const key of ["count","threshold","entries","details","breaks","uncertainTiming"]){
+  for(const key of ["count","threshold","entries","details","breaks","uncertainTiming","cellPeaks"]){
    const before=old.pair[side].changes?.[key];
    if(before!=null)requireData(json(before)===json(pair[side].changes?.[key]));
   }
@@ -269,12 +294,20 @@ function showChanges({pair,first}){
  const lateA=points(pair.A.notes.slice(first[0])),lateB=points(pair.B.notes.slice(first[1]));
  const sides=(l,r,t)=>[l.has(t)?"A":"",r.has(t)?"B":""].filter(Boolean).join(" + ")||"нет";
  const details=ca.details&&cb.details;
+ const peaks=ca.cellPeaks&&cb.cellPeaks;
+ // At threshold 1 every nonzero step fires and resets its reference.
+ const sortable=!!details&&(!!peaks||threshold===1);
+ const strength=i=>peaks?Math.max(...hitValues(peaks[i])):details[i][1];
  function evidence(index){
   if(!details)return " · ячейки и пик неизвестны";
   const [mask,peak]=details[index];
   const ids=[];
   for(let k=0;k<16;k++)if(mask&(1<<k))ids.push(k);
-  return " · ячеек "+ids.length+" ("+ids.join(", ")+") · пик RGB "+peak;
+  const values=peaks&&hitValues(peaks[index]);
+  const cells=values?" · шаг/от опоры "+ids.map((id,k)=>id+"="+values[2*k]+"/"+values[2*k+1]).join(", "):
+   " · нет двух наборов по ячейкам";
+  return " · ячеек "+ids.length+" ("+ids.join(", ")+") · пик RGB всего кадра "+peak+
+   (sortable?" · сила "+strength(index):" · сила неизвестна")+cells;
  }
  const chronological=entries.map((_,i)=>i);
  const absent=chronological.filter(i=>!a.has(entries[i][1])&&!b.has(entries[i][1]));
@@ -282,10 +315,10 @@ function showChanges({pair,first}){
  let offset=0,match=-1,list;
  function resetList(){
   list=all.checked?absent:chronological;
-  if(rank.checked&&details){
+  if(rank.checked&&sortable){
    // Stable order for ties. Never sort the underlying evidence.
    const buckets=Array.from({length:256},()=>[]);
-   for(const i of list)buckets[255-details[i][1]].push(i);
+   for(const i of list)buckets[255-strength(i)].push(i);
    list=buckets.flat();
   }
   offset=0;
@@ -299,7 +332,7 @@ function showChanges({pair,first}){
   page.title="Страниц "+Math.ceil(list.length/size);
   prev.disabled=offset===0;
   next.disabled=offset+size>=list.length;
-  info.textContent=warning+(details?(rank.checked?"По пику RGB. ":"По времени. "):"По времени. Нет двух наборов данных о силе. ")+"По приложенным индексам · изменений "+entries.length+
+  info.textContent=warning+(sortable?(rank.checked?"По силе срабатывания. ":"По времени. "):"По времени. Нет двух наборов данных о силе. ")+"По приложенным индексам · изменений "+entries.length+
    " · до обмена без точки у обеих "+absent.length+" · скрыто фильтром "+(entries.length-list.length)+" · показано "+
    (list.length?(offset+1)+"–"+Math.min(offset+size,list.length):"0")+" из "+list.length;
   out.textContent=list.slice(offset,offset+size).map(index=>{
@@ -309,7 +342,7 @@ function showChanges({pair,first}){
   }).join("\n");
  }
  all.disabled=false;
- rank.disabled=!details;
+ rank.disabled=!sortable;
  time.disabled=jump.disabled=false;
  all.onchange=rank.onchange=resetList;
  jump.onclick=()=>{
