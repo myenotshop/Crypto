@@ -240,7 +240,7 @@ class Desktop(TestCase):
             self.assertIn(f"Свободно {certain} · комиссии 1", lines)
             folder = self.store.paths(name)[0]
             screen = folder / "outcome" / "screen"
-            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 23)
+            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 24)
             for ext in ("html", "svg"):
                 raw = (screen / ("after." + ext)).read_text(encoding="utf-8")
                 self.assertEqual(raw.count("Комиссия за вход 1, за выход — ?"), 1)
@@ -1319,6 +1319,72 @@ class Desktop(TestCase):
             fresh.reveal(self.name)
         self.assertEqual(fresh.read(self.name)[1], result)
 
+    def overlapping_prices(self, prices, first_ms=15000):
+        c = desktop.case
+        world = c._world("demo")
+        rows = world["messages"][c.A]
+        for row in rows[4:]:
+            row["seq" if row["kind"] == "trade" else "last_seq"] += len(prices)
+        rows[4:4] = [
+            dict(rows[0], seq=2+i, event_ms=c.D+(15000 if i else first_ms),
+                 received_ms=c.D+15001+i, price=value)
+            for i, value in enumerate(prices)
+        ] + [dict(rows[1], last_seq=1+len(prices), through_ms=c.D+15001,
+                  received_ms=c.D+15001+len(prices))]
+        return world
+
+    def test_same_ms_observations_and_single_slice_reopen(self):
+        c = desktop.case
+        for prices, lower, order in (((81, 39), 22, "сначала выше цели, затем ниже отмены"),
+                                     ((39, 81), 29, "сначала ниже отмены, затем выше цели")):
+            name = self.store.new()
+            with patch.object(c, "_world", return_value=self.overlapping_prices(prices)):
+                self.store.reveal(name)
+            stamp = desktop.inventory(self.home)
+            screen = self.store.paths(name)[0]/"outcome"/"screen"
+            with patch.object(c, "_world", side_effect=AssertionError) as future:
+                labels = self.rendered(name)
+                opened, report = desktop.Episodes(self.home).read(name)[2:]
+                future.assert_not_called()
+            cards = desktop.content(opened, report)[2]
+            self.assertEqual([x[-1] for x in cards], [6, -7, 0])
+            for line in ("Порядок по номеру · №2 перед №3 при одном времени события",
+                         f"№2 · цена {prices[0]} · событие +15000 мс · получено +15001 мс",
+                         f"№3 · цена {prices[1]} · событие +15000 мс · получено +15002 мс",
+                         f"Цена среза +15001 мс · №3 · {prices[1]} · доказано +15003 мс",
+                         "В оценку вошла только последняя цена этой миллисекунды",
+                         "Обе цены наблюдались без продажи по уровням",
+                         f"Просадка с учётом движения между шагами ≥ {lower}",
+                         f"Порядок наблюдений · {order}"):
+                self.assertIn(line, labels)
+                self.assertIn(line, cards[0][2])
+                self.assertNotIn(line, str(cards[1:]))
+                for ext in ("html", "svg"):
+                    self.assertNotIn(line, (screen/("before."+ext)).read_text("utf8"))
+                    self.assertEqual((screen/("after."+ext)).read_text("utf8").count(line), 1)
+            self.assertEqual(desktop.inventory(self.home), stamp)
+
+    def test_overlap_requires_complete_sequence_and_valid_mark(self):
+        c = desktop.case
+        rows = self.overlapping_prices((81, 39))["messages"][c.A]
+
+        def notes(tape, **kw):
+            return desktop._observed_prices(c.A, tape, c.D, 40, 80, **kw)
+
+        self.assertEqual(notes(rows), notes(list(reversed(rows))))
+        self.assertIn("недостаточно", notes(rows, sequence=False)[1])
+        for index in (3, 4, 5, 6):
+            self.assertIn("недостаточно", notes(rows[:index]+rows[index+1:])[1])
+        for bad in (dict(rows[4], price=80), dict(rows[6], last_seq=2),
+                    dict(rows[5], event_ms=c.D+14999)):
+            self.assertIn("недостаточно", notes(rows+[bad])[1])
+        changed = self.overlapping_prices((81, 39), 14999)["messages"][c.A]
+        self.assertIn("Цена среза +15001 мс · №3 · 39 · доказано +15003 мс", notes(changed))
+        self.assertNotIn("при одном времени события", str(notes(changed)))
+        triple = self.overlapping_prices((39, 81, 55))["messages"][c.A]
+        self.assertIn("Цена среза +15001 мс · №4 · 55 · доказано +15004 мс", notes(triple))
+        self.assertIn("№3 перед №4", str(notes(triple)))
+
     def test_target_and_cancel_clock_survive_reopen_without_early_exit(self):
         c = desktop.case
         for price, level in ((81, "выше цели"), (39, "ниже отмены")):
@@ -2110,7 +2176,7 @@ class Desktop(TestCase):
         for step in ("plan", "outcome"):
             screen = self.folder / step / "screen"
             receipt = json.loads((screen / "receipts.json").read_bytes())
-            self.assertEqual(receipt["version"], 23)
+            self.assertEqual(receipt["version"], 24)
             self.assertEqual(receipt["decision"], pin)
             self.assertEqual(receipt["outcome"], result if step == "outcome" else None)
             for ext in ("html", "svg"):
@@ -2150,7 +2216,7 @@ class Desktop(TestCase):
         pin = self.store.read(self.name)[0]
         manifest = screen / "receipts.json"
         raw = manifest.read_bytes()
-        for version in (*range(1, 23), 24):
+        for version in (*range(1, 24), 25):
             manifest.write_text(json.dumps(dict(json.loads(raw), version=version)), encoding="utf-8")
             with self.assertRaises(ValueError):
                 desktop._desktop_export(journal, pin, None, check=screen)
