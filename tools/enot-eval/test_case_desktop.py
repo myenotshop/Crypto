@@ -2455,6 +2455,66 @@ class Desktop(TestCase):
                 desktop.Episodes(self.home).reveal(self.name)
             provider.assert_called_once()
 
+    def test_transfer_verified_versions_in_dialog_and_return(self):
+        # Start with a real format-1 plan, then publish two copies of one outcome.
+        with patch.object(desktop, "_desktop_export", desktop.case.export):
+            name = self.store.new()
+            modern = desktop.Episodes(shutil.copytree(self.home, self.home.parent/"modern"))
+            old = self.store.reveal(name)
+        self.assertEqual(modern.reveal(name), old)
+        stamp = desktop.inventory(self.home.parent)
+        for first, second, a, b in ((self.store, modern, 1, 33), (modern, self.store, 33, 1)):
+            w = self.controller()
+            w.store = first
+            w.picker.set(name)
+            with patch.object(desktop.case, "_world", side_effect=AssertionError), patch(
+                    "tkinter.filedialog.askdirectory", return_value=str(second.home.resolve())):
+                w.open()
+                pin, result = w.draw.call_args.args[:2]
+                w.compare_copy(name, pin, result)
+                text = w.label.call_args_list[-2].args[1]
+                self.assertIn("Коды плана и исхода совпадают", text)
+                self.assertIn(f"Текущая · выпуск {a} ", text)
+                self.assertIn(f"Вторая · выпуск {b}", text)
+                self.assertIn("HTML и SVG исхода различаются", text)
+                self.assertNotIn("времени запрета", text)
+                self.assertIsNone(w.active)
+                w.open()
+                self.assertEqual(w.draw.call_args.args[:2], (pin, result))
+        self.assertEqual(stamp, desktop.inventory(self.home.parent))
+
+    def test_transfer_compare_page_content_independently(self):
+        def report(version, html, svg):
+            return dict(saved_outcome=dict(version=version, files={"after.html": html, "after.svg": svg}))
+        a = report(32, "a", "b")
+        for html, svg, expected in (("a", "b", "HTML и SVG исхода совпадают"),
+                                    ("x", "b", "HTML исхода различается, SVG совпадает"),
+                                    ("a", "y", "SVG исхода различается, HTML совпадает"),
+                                    ("x", "y", "HTML и SVG исхода различаются")):
+            b = report(33, html, svg)
+            self.assertIn(expected, desktop._matching_outcomes(a, b))
+        a["verified_holds"] = b["verified_holds"] = {"A": True}
+        self.assertIn("В текущей папке", desktop._matching_outcomes(a, b))
+        self.assertIn("Во второй папке", desktop._matching_outcomes(b, a))
+
+    def test_transfer_changed_receipt_during_check_is_unverified(self):
+        self.store.reveal(self.name)
+        other = desktop.Episodes(shutil.copytree(self.home, self.home.parent/"copy"))
+        page = other.paths(self.name)[0]/"outcome"/"screen"
+        original = desktop._desktop_export
+
+        def changed(*args, check=None):
+            answer = original(*args, check=check)
+            if check == page:
+                receipt = page/"receipts.json"
+                receipt.write_bytes(receipt.read_bytes() + b" ")
+            return answer
+
+        with patch.object(desktop, "_desktop_export", changed):
+            kind, message = desktop._compare_episode(self.store, other, self.name)
+        self.assertEqual(kind, "unchecked")
+        self.assertNotIn("совпадают", message)
+
     def test_copy_check_rejects_partial_data_and_preserves_hidden_plan(self):
         compare = desktop._compare_episode
         other = desktop.Episodes(self.home.parent / "copy")
