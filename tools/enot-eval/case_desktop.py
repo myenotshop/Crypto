@@ -1049,6 +1049,31 @@ def bind_navigation(root, canvas, picker):
                       move(event, canvas.yview_scroll, units, "units"))
 
 
+def _compare_episode(current, other, name, *, displayed=None):
+    """Compare one named episode. Neither profile establishes which version is authoritative."""
+    try:
+        _directory(current.home)
+        _directory(other.home)
+        if current.home.samefile(other.home):
+            return "unchecked", "Выбрана та же папка. Нужна отдельная копия профиля."
+        left = current.read(name)[:2]
+        if displayed is not None and displayed != left:
+            return "unchecked", "Текущая запись изменилась. Откройте эпизод заново."
+        if name not in other.names():
+            return "absent", "Во второй папке эпизод с этим именем не найден."
+        right = other.read(name)[:2]
+    except Exception:
+        return "unchecked", "Сверка не пройдена. Проверьте обе записи и версию программы."
+    if left[0] != right[0]:
+        return "conflict", "Планы различаются. Сохраните обе копии, исходы не сравнивались."
+    if left[1] is None or right[1] is None:
+        return "pending", "План совпадает. Для сверки нужны два уже раскрытых исхода."
+    if left[1] != right[1]:
+        return "conflict", ("Один план, разные исходы. Сохраните обе копии.\n"
+                            f"Текущий исход · {left[1]}\nВо второй папке · {right[1]}")
+    return "match", "Коды плана и исхода совпадают в обеих записях этого эпизода."
+
+
 def _episode_status(store, name):
     """Summarize only a verified read. Never reveal, repair or trust a cached result."""
     try:
@@ -1349,6 +1374,26 @@ class Window:
             self.label(self.body,"Выберите запись в списке и нажмите «Открыть прежний». "
                        "Повторное нажатие «Новый пример» создаст отдельную запись.").pack()
 
+    def compare_copy(self, name, pin, result):
+        from tkinter import filedialog
+        if not result or self.active != name or self.picker.get() != name:
+            return
+        path = filedialog.askdirectory(title="Выберите папку второй локальной копии Enot-M1-v01",
+                                       mustexist=True)
+        if not path or self.active != name or self.picker.get() != name:
+            return
+        self.clear()
+        if not Path(path).is_absolute() or path.startswith(("//", "\\\\")):
+            status, message = "unchecked", "Выберите локальную папку с копией профиля."
+        else:
+            status, message = _compare_episode(self.store, Episodes(path), name,
+                                               displayed=(pin, result))
+        self.label(self.body, f"Сверка эпизода · {name}", 13, NAVY, True).pack(pady=12)
+        self.label(self.body, message, 11, TEAL if status == "match" else "#a63521",
+                   True).pack(pady=6)
+        self.label(self.body, "Проверяется только выбранный эпизод. Сверка не определяет, какая копия "
+                   "исходная. Файлы не менялись. Вернуться к записи можно через «Открыть прежний».").pack()
+
     def draw(self, pin, result, before, report, *, name):
         cards, notes, results = content(before, report)
         def wrapped(parent, value, size=10, color=NAVY, bold=False, pady=0):
@@ -1377,6 +1422,16 @@ class Window:
         line(f"{name}    ·    {state}", 11, NAVY, True)
         for role, balance in _open_balances(report).items():
             line(f"{case.NAMES[role]} · {balance} {_NO_RETRY}", 11, "#a63521", True)
+        if result:
+            check = self.tk.Button(self.body, text="Сверить эпизод с другой копией",
+                                   command=lambda: self.compare_copy(name, pin, result),
+                                   takefocus=True, bg=NAVY, fg="white", highlightcolor="#d87709")
+            check.pack(anchor="w", pady=4)
+            def activate(_):
+                check.invoke()
+                return "break"
+            for key in ("<Return>", "<KP_Enter>"):
+                check.bind(key, activate)
         line("01    План до исхода" + ("     /     " + pin[:12] if result else ""),14,NAVY,True)
         line("«Новый пример» повторяет один учебный сюжет. Повторы не измеряют навык.", 10)
         line(_EXPIRY_NOTE, 10)
