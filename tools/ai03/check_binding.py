@@ -106,11 +106,33 @@ def read(root):
         assert counts == dict(clean_ok=24, mixed_rejected=24)
 
 
+def legacy(root):
+    """Point the current reader at the untouched /1 diagnostic directory."""
+    assert vr.SCHEMA == 'ai03.bound/2'
+    lines = (root/'records.jsonl').read_text().splitlines()
+    assert len(lines) == 48
+    for s in lines:
+        row, label, data, ticket, _ = json.loads(s)
+        assert json.loads(data)['context']['schema'] == 'ai03.bound/1'
+        action, reason = vr.restore(RUN, row, label, 11, ticket, data)
+        assert action == 'abstain' and reason != 'ok'
+    print('old format rejected', len(lines))
+    for bad in (12, None, True):
+        p = row['packet']
+        p['rows'][0]['received'] = bad
+        try:
+            vr.capture(RUN, '2', p)
+        except ValueError:
+            continue
+        raise AssertionError('invalid receipt time')
+    print('late or missing clock blocked before first decision')
+
+
 if __name__ == '__main__':
     sys.addaudithook(a.offline)
     op, path = sys.argv[1:]
     if op != 'capture':
         c.answer = unavailable
-    if op == 'read':
+    if op in ('read', 'legacy'):
         a.ballot = a.enot.scan = c.exact = c.strict = unavailable
-    {'capture':capture, 'save':save, 'read':read}[op](Path(path))
+    {'capture':capture, 'save':save, 'read':read, 'legacy':legacy}[op](Path(path))
