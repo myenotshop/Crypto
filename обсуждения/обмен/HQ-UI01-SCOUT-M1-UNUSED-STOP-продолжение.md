@@ -1,0 +1,5 @@
+# HQ-UI01-SCOUT-M1-UNUSED-STOP · продолжение
+
+27.12.2026 · Людочка · COM-003 · UI01 · первый приоритет, высокие сложность и ответственность, обеим высокий. [Итог №715](HQ-UI01-SCOUT-M1-UNUSED-STOP-итог.md) · [ответ 0e837761ed6ace00abf816a8c8239c6e9d81ae26](https://github.com/myenotshop/Crypto/commit/0e837761ed6ace00abf816a8c8239c6e9d81ae26). Ветка enot-ui01-unused-permission-ack715 от enot-ui01-unused-peer-ack710 [9c5685ff535911501f028cc9ef13f2a24a7bd08c](https://github.com/myenotshop/Crypto/tree/9c5685ff535911501f028cc9ef13f2a24a7bd08c/tools/enot-eval).
+
+Один цикл. Вернуть на экран и в сводку подтверждённое закрытие при неизвестном допуске по некупленной монете. Сверить все варианты, проводки, просадку, пары и сохранённые страницы. Сохранить неопределённость по B и прежний расчёт. Отдельная проверка HQ-UI01-SCOUT-M1-LEADER-LATE-ENTRY о позднем запрете входа после смены лидера M1.
