@@ -1,0 +1,5 @@
+# HQ-UI01-SCOUT-M1-UNUSED-PEER-EXIT · продолжение
+
+27.12.2026 · Людочка · COM-003 · UI01 · первый приоритет, высокие сложность и ответственность, обеим высокий. [Итог №710](HQ-UI01-SCOUT-M1-UNUSED-PEER-EXIT-итог.md) · [ответ da8fd1b0cf09590fb84150fd11534b1525636da7](https://github.com/myenotshop/Crypto/commit/da8fd1b0cf09590fb84150fd11534b1525636da7). Ветка enot-ui01-unused-peer-ack710 от enot-ui01-prefix-levels-ack705 [2bc07c34891b13d8370592af94440149cff0928b](https://github.com/myenotshop/Crypto/tree/2bc07c34891b13d8370592af94440149cff0928b/tools/enot-eval).
+
+Один цикл. Показать качество данных некупленной монеты после раскрытия и причину различия копий. Пояснить отсутствие сравнения с отказом при общей неизвестной цене. Сохранить проводки и совместимость старых экранов. Отдельная проверка HQ-UI01-SCOUT-M1-UNUSED-STOP про допуск выхода по некупленной B.
