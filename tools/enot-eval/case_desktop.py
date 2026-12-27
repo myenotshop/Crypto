@@ -2553,10 +2553,74 @@ def _copy_value(account):
     return text
 
 
+def _conditional_copy_values(report):
+    """Use only a verified snapshot and its own exit branches, never joint extrema."""
+    if not report or report.get("status") != "unproven_exit":
+        return None
+    facts = report.get("exit_facts")
+    evidence = report.get("snapshot_exit_evidence")
+    if (not facts or not evidence or evidence["snapshot"] != case.SID
+            or not evidence["roles"] or not evidence["instruments"]):
+        return None
+    values = {}
+    for role in case.ROLES:
+        key = facts["entries"][role]["key"]
+        if not key:
+            continue
+        sid, symbol = key
+        unit = evidence["instruments"].get(symbol)
+        if sid != case.SID or not unit or unit["state"] not in ("unproven", "unproven_no_price"):
+            return None
+        balance = evidence["roles"][role]
+        outcomes = [branch[role] for branch in facts["branches"].values()]
+        proofs = [r["price_ms"] for r in report["credit_checks"] if (r["snapshot"], r["uid"]) == key]
+        if (len(proofs) != 1 or not outcomes or any(r["key"] != key for r in outcomes)
+                or balance["net"] is not None):
+            return None
+        proof = proofs[0]
+        credit = unit["credit_if_sold"]
+        floor, ceiling = balance["cash_min"], balance["cash_max"]
+        states = {r["state"] for r in outcomes}
+        if credit is None:
+            if (proof is not None or states != {"withheld", "missing_exit"} or ceiling is not None
+                    or balance["cash"] is not None or any(r["minimum"] != floor for r in outcomes)):
+                return None
+            cash = f"не ниже {floor}, верх неизвестен"
+            price = "цена выхода не подтверждена"
+        else:
+            amounts = {r["cash"] for r in outcomes}
+            if (proof is None or states != {"withheld", "closed"} or None in amounts
+                    or min(amounts) != floor or max(amounts) != ceiling
+                    or balance["cash"] != (floor if len(amounts) == 1 else None)):
+                return None
+            cash = (f"точно {floor}" if len(amounts) == 1
+                    else " или ".join(str(n) for n in sorted(amounts)))
+            price = f"цена выхода {credit+case.linked.FEE} подтверждена +{proof-case.D} мс"
+        values[role] = (symbol, f"свободно {cash} · {price}")
+    return values or None
+
+
+def _conditional_copy_differences(left, right):
+    first, second = map(_conditional_copy_values, (left, right))
+    if not first or not second or first.keys() != second.keys():
+        return "Недостаточно данных для сравнения карточек."
+    lines = []
+    for role, (symbol, value) in first.items():
+        other_symbol, other = second[role]
+        if symbol != other_symbol:
+            return "Недостаточно данных для сравнения карточек."
+        if value != other:
+            name = "Енот" if role == "local" else case.NAMES[role]
+            lines.extend([f"{name} · {symbol}", f"Текущая · {value}", f"Вторая · {other}"])
+    if not lines:
+        return "Данные о цене выхода и свободных средствах совпадают. Записи исхода различаются."
+    return "\n".join(["Допуск выхода не подтверждён. Факт продажи и чистый итог неизвестны.", *lines])
+
+
 def _copy_differences(left, right):
     """Only compare verified cards of the same plan. Preserve both full identifiers."""
     if not left or not right or not left["single_case"] or not right["single_case"]:
-        return "Недостаточно данных для сравнения карточек."
+        return _conditional_copy_differences(left, right)
     lines = []
     reserve = case._reserve_lines(left) or case._reserve_lines(right)
     names = _role_names(left)
