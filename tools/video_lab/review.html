@@ -19,6 +19,7 @@ a{color:#95e4d8}figure{margin:0}img{display:block}figcaption{color:#b5cbdc}[hidd
 </style>
 <h1>Енот 0.3.1 · Проверка записи</h1>
 <p id="identity"></p>
+<section hidden id="audioMenu" aria-label="Выбор дорожки"></section>
 <strong>Соответствие текста звуку не проверено. Сверьте начало, середину и конец на слух.</strong><br>
 <small>Откройте только готовую копию из ready или single. Подготовка материалов не подтверждает просмотр или усвоение.</small>
 <p id="gate" role="alert">Сборка не подтверждена. Не используйте pending. Проверьте ready через verify.py.</p>
@@ -132,6 +133,39 @@ if(typeof location!=="undefined" && !/\/(?:ready|single)\/[AB]\/index\.html$/.te
 }
 put("gate","Перед просмотром выполните Verify.cmd. Страница не проверяет целостность файлов.");
 const d=JSON.parse(el("data").textContent), f=d.frames, s=d.speech, m=s.media;
+const originalStreams=m.streams||[];
+let audioDir="speech/",trackWarning="";
+if(s.audio_tracks){
+ const list=s.audio_tracks, menu=el("audioMenu");
+ const query=new URLSearchParams(location.search);
+ const index=query.has("audio")?query.get("audio"):String(list[0].index);
+ const selected=list.find(t=>String(t.index)===index);
+ if(!selected||query.getAll("audio").length>1){
+  put("gate","Неверный номер дорожки. Откройте index.html без параметров.");
+  document.querySelector("main").hidden=true;
+  throw Error("wrong_track");
+ }
+ d.reviewId=selected.review_id;
+ s.sound=selected.sound;s.asr=selected.asr==="model_missing"?"Режим без текста":selected.asr;
+ s.review_by_track.audio=selected.audio_review;
+ m.streams=originalStreams.filter(t=>t.kind!=="audio"||t.index===selected.index);
+ audioDir="speech/audio-"+selected.index+"/";
+ trackWarning="Звуковой поток №"+selected.index+" · всего дорожек "+list.length+". Охват и журнал относятся только к выбранной дорожке.";
+ menu.hidden=false;
+ menu.textContent=trackWarning+" Сохраните журнал перед переходом. У видео может звучать другая дорожка. Слушайте выбранный WAV отдельно. Тишину проверьте вручную.";
+ for(const item of list){
+  const t=originalStreams.find(x=>x.kind==="audio"&&x.index===item.index);
+  const row=document.createElement("p"), link=document.createElement("a");
+  link.href="index.html?audio="+item.index;
+  link.textContent=(item===selected?"Выбрана · ":"Открыть · ")+"№"+item.index+" · "+t.codec+" · каналов "+t.channels;
+  row.append(link," · PTS "+t.first_pts_s+"–"+t.last_end_s+" с · сдвиг от видео "+
+   Number(item.offset_s.toFixed(6))+" с · разрывов "+t.gaps+" · наложений "+t.overlaps);
+  menu.append(row);
+ }
+ for(const [i,node] of Array.from(el("channels").querySelectorAll("a")).entries())
+  node.href=audioDir+(i?"right":"left")+".wav";
+ el("movie").muted=true;
+}
 const clocks={video:"первый кадр",audio:"начало звука",container:"начало контейнера",pts:"абсолютные PTS"};
 put("identity","Видео · SHA256 "+(m.sha256||"—").slice(0,12)+" · длительность по контейнеру "+
  (m.duration_s??"неизвестна")+" с"+(s.caption_sha256?" · текст "+s.caption_sha256.slice(0,12)+
@@ -196,7 +230,7 @@ put("origin",s.captions?"Ноль меток PTS "+s.captions.origin_pts_s+" с 
 let current=0, target=f[0][0], stop=null;
 v.onerror=()=>put("problem","Плеер не открыл оригинал. Проверьте формат и файл в папке.");
 v.src=m.container_family.includes("webm")?"lesson.webm":"lesson.mp4";
-if(s.sound){el("wav").hidden=false;a.src="speech/sound.wav";a.onerror=()=>put("audioNote","Ошибка WAV")}
+if(s.sound){el("wav").hidden=false;a.src=audioDir+"sound.wav";a.onerror=()=>put("audioNote","Ошибка WAV")}
 function seek(player,t){
  player.pause();
  if(!Number.isFinite(t)||t<0||!player.readyState||t>=player.duration)return false;
@@ -399,8 +433,8 @@ function minus(base,holes){
 }
 const finite=Number.isFinite, streams=m.streams||[];
 const videoTrack=streams.find(x=>x.kind==="video"),audioTrack=streams.find(x=>x.kind==="audio");
-const startPTS=Math.min(f[0][0],...[zero,...streams.map(t=>t.first_pts_s)].filter(finite));
-const endPTS=Math.max(f.at(-1)[0],...[f.at(-1)[5],...streams.flatMap(t=>[t.last_end_s,t.last_pts_s])].filter(finite));
+const startPTS=Math.min(f[0][0],...[zero,...originalStreams.map(t=>t.first_pts_s)].filter(finite));
+const endPTS=Math.max(f.at(-1)[0],...[f.at(-1)[5],...originalStreams.flatMap(t=>[t.last_end_s,t.last_pts_s])].filter(finite));
 const parts=Math.max(1,Math.ceil((endPTS-startPTS)/60));
 const routePart=t=>Math.min(parts-1,Math.max(0,Math.floor((t-startPTS)/60)));
 const domain=startPTS<endPTS?[[startPTS,endPTS]]:[];
@@ -505,6 +539,7 @@ function report(){
   "Вне дорожки экрана · "+outside(videoTrack)+" · вне звуковой дорожки · "+outside(audioTrack),
   "Экран · "+state(videoTrack)+" · вне данных или сбой "+rangesText(minus(domain,availableScreen)),
   "Звук · "+state(audioTrack)+" · вне данных или сбой "+rangesText(minus(domain,audioBase))];
+ if(trackWarning)warnings.unshift(trackWarning);
  if(channelWarning)warnings.push(channelWarning);
  if(outsideWav.length)warnings.push(wavNotice());
  if(uncertainFrames.length)warnings.push("Без длительности, только точки PTS "+uncertainFrames.map(r=>r[0]).join(", "));
@@ -517,7 +552,7 @@ function report(){
  put("coverage",warnings.join("\n")+"\n"+summary(page(),false));
  const all=summary(total);
  put("overall",all);
- put("exportScope",all);
+ put("exportScope",[trackWarning,channelWarning,all].filter(Boolean).join("\n"));
  el("who").disabled=true;
 }
 function changed(){
@@ -577,7 +612,7 @@ if(separate.length)el("channel").onchange=()=>{
  sample=null;
  a.pause();
  sourceKey=next;
- a.src="speech/"+next+".wav";
+ a.src=audioDir+next+".wav";
  put("audioNote","Новая дорожка с начала. Перейдите к нужной точке и проверьте пропуски.");
 };
 function volumeNotice(){
@@ -884,7 +919,7 @@ el("save").onclick=()=>{
   el("journal").value=raw;
   const url=URL.createObjectURL(new Blob([raw],{type:"application/json"}));
   const link=document.createElement("a");
-  link.href=url;link.download="journal-"+crypto.randomUUID()+".json";
+  link.href=url;link.download="journal-"+(s.audio_tracks?"audio-"+audioTrack.index+"-":"")+crypto.randomUUID()+".json";
   try{link.click()}finally{setTimeout(()=>URL.revokeObjectURL(url),30000)}
   put("markStatus","Выгрузка запрошена. Выберите скачанный файл в «Проверить запись», не закрывая страницу.");
  }catch(e){put("markStatus",e.message)}
@@ -916,7 +951,7 @@ el("finishOwn").onclick=async()=>{
   const hex=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
   const link=document.createElement("a");
   link.href=URL.createObjectURL(new Blob([bytes],{type:"application/json"}));
-  link.download="own-"+side+"-"+hex.slice(0,12)+".json";
+  link.download="own-"+side+"-"+(s.audio_tracks?"audio-"+audioTrack.index+"-":"")+hex.slice(0,12)+".json";
   try{link.click()}finally{setTimeout(()=>URL.revokeObjectURL(link.href),30000)}
   put("receipt",link.download+" · SHA256 "+hex+" · Сохраните сумму отдельно. Файл содержит личные заметки. Охват не меняется.");
  }catch(e){put("receipt",e.message)}
