@@ -677,7 +677,7 @@ def _opening_gap(account):
 
 def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=None, priority=False,
                       budget=False, evidence=False, exit_age=False, observations=False,
-                      intrastep=False, edge=False):
+                      intrastep=False, edge=False, entry_clock=False):
     lines = [_PROTECTION_NOTE]
     lines.extend(f"{case.NAMES[role]} · {value}" for role, value in _protection(report).items())
     if followup:
@@ -705,13 +705,16 @@ def _protection_panel(text, ext, report, *, followup=False, costs=False, plan=No
             lines.append(_INSIDE_RULE)
         if edge:
             lines.append(_EDGE_RULE)
+        if entry_clock:
+            lines.append(_ENTRY_RULE)
     if budget and report and report["single_case"]:
         for role, account in report["single_case"]["values"].items():
             lines.extend(f"{case.NAMES[role]} · {line}" for line in _opening_gap(account))
             if evidence:
                 notes = _missing_lines(account["valuation"]) + report["mark_notes"][role]
                 if intrastep:
-                    notes.extend(_between_steps(account["valuation"]))
+                    notes.extend(_between_steps(account["valuation"],
+                                                report.get("entry_proofs", {}).get(role)))
                 if exit_age:
                     notes.extend(report["exit_notes"][role])
                 if observations:
@@ -766,17 +769,19 @@ def _desktop_export(journal, pin, result, *, check=None):
         if metadata.get("version") == 1:
             return case.export(journal, pin, result, check=check)
         version = metadata.get("version")
-        require(version in range(2, 19), "Unknown desktop screen")
+        require(version in range(2, 20), "Unknown desktop screen")
 
     before, report = case.view(journal, pin, result)
     summary = report and report["single_case"]
     missing = [account for account in summary["values"].values()
                if account["state"] == "missing_exit"] if summary else []
     if version is None:
-        version = 18
+        version = 19
     if version >= 14 and result is not None and summary:
-        report["mark_notes"], report["exit_notes"] = _tape_notes(journal, result, summary,
-                                                                 exit_age=version >= 15)
+        if version >= 19:
+            report["entry_proofs"] = _entry_proofs(report)
+        report["mark_notes"], report["exit_notes"] = _tape_notes(
+            journal, result, summary, exit_age=version >= 15, proofs=report.get("entry_proofs"))
         if version >= 16:
             report["observation_notes"] = _position_notes(journal, result, before, report,
                                                            observations_only=True, successor=version >= 17,
@@ -804,7 +809,7 @@ def _desktop_export(journal, pin, result, *, check=None):
                                          priority=version >= 12, budget=version >= 13,
                                          evidence=version >= 14, exit_age=version >= 15,
                                          observations=version >= 16, intrastep=version >= 17,
-                                         edge=version >= 18)
+                                         edge=version >= 18, entry_clock=version >= 19)
             return text.replace("Сверьте квитанции через read --check.",
                                 "Для проверки нажмите «Открыть прежний».")
         return text.replace("Сверьте квитанции через read --check.",
@@ -1045,9 +1050,10 @@ class Episodes:
         before["input_notes"] = _input_notes(stage / "journal", before)
         before["deadlines"] = _idea_deadlines(stage / "journal", before)
         if result is not None and report["single_case"] is not None:
+            report["entry_proofs"] = _entry_proofs(report)
             report["position_notes"] = _position_notes(stage / "journal", result, before, report)
             report["mark_notes"], report["exit_notes"] = _tape_notes(
-                stage / "journal", result, report["single_case"])
+                stage / "journal", result, report["single_case"], proofs=report["entry_proofs"])
         return original, result, before, report
 
     def reveal(self, name, *, expected_pin=None):
@@ -1160,7 +1166,7 @@ def _minute_edge(trades, rows):
     return minute, repeats, lines
 
 
-def _observed_prices(symbol, rows, entry_ms, level, target=None, *, successor=True, edge=True):
+def _observed_prices(symbol, rows, entry_ms, level, target=None, *, successor=True, edge=True, permission=None):
     """Only the synthetic minute with all scheduled samples and confirmed extra trades."""
     prefix = f"{symbol} · уровень отмены {level}"
     unique = _unique_trades(symbol, rows)
@@ -1228,6 +1234,12 @@ def _observed_prices(symbol, rows, entry_ms, level, target=None, *, successor=Tr
     below = next((t for t in samples if t["price"] < level), None)
     above = next((t for t in samples if t["price"] > target), None)
     touch = next((t for t in samples if t["price"] == target), None)
+    if below and permission is not None and below["received_ms"] <= permission:
+        if below["received_ms"] < permission:
+            lines.append("Цена ниже отмены получена до подтверждения входа")
+        else:
+            lines.append("Цена ниже отмены и допуск получены в одну миллисекунду · порядок неизвестен")
+        lines.append(f"Допуск входа +{permission-entry_ms} мс · продажа по уровню не задана")
     if first is not None and first["price"] == level:
         if below is None:
             lines.append("Среди наблюдений нет цены ниже уровня отмены")
@@ -1378,7 +1390,29 @@ def _exit_age_lines(account, contract, tape):
     return [f"Возраст сделки {age} мс · предел {contract['age_ms']} мс · цена допущена"]
 
 
-def _tape_notes(journal, result, summary, *, exit_age=True):
+_ENTRY_RULE = "Чтобы подтвердить оценку позиции, нужны и цена, и допуск входа."
+
+
+def _entry_proofs(report):
+    """Match a retrospective position to its own permission, never a skipped order."""
+    proofs = {}
+    for role, account in report["single_case"]["values"].items():
+        entered = [x for x in account["ledger"] if x["action"] == "enter"]
+        if not entered:
+            continue
+        entry, = entered
+        attempt, = (x for x in report["attempts"] if role in x["roles"]
+                    and (x["snapshot"], x["uid"]) == tuple(entry["key"])
+                    and x["at_ms"] == entry["at_ms"])
+        proof = attempt["proof_ms"]
+        require(attempt["status"] == "allowed" and type(proof) is int
+                and proof <= attempt["deadline_ms"] and entry["key"] == account["key"],
+                "Missing position permission")
+        proofs[role] = proof
+    return proofs
+
+
+def _tape_notes(journal, result, summary, *, exit_age=True, proofs=None):
     """Explain receipt times without feeding delayed evidence back into the grid."""
     _, contract, tape = _released_tape(journal, result)
     notes, exits = {}, {}
@@ -1395,7 +1429,16 @@ def _tape_notes(journal, result, summary, *, exit_age=True):
                 proof = mark["proof_ms"]
                 require(proof <= cutoff and node["equity"] == node["cash"] + mark["value"],
                         "Invalid opening valuation")
-                lines.append(f"Оценка счёта {node['equity']} · подтверждена {proof-at:+d} мс · {deadline}")
+                known = proof
+                if proofs is not None:
+                    permission = proofs[role]
+                    known = max(proof, permission)
+                    if permission >= proof:
+                        lines.append(f"Цена для оценки доказана {proof-at:+d} мс · "
+                                     f"допуск входа {permission-at:+d} мс")
+                        if permission == proof:
+                            lines.append("Цена и допуск в одну миллисекунду · порядок неизвестен")
+                lines.append(f"Оценка счёта {node['equity']} · подтверждена {known-at:+d} мс · {deadline}")
             for item in node["missing"]:
                 if item["reason"] != "no_boundary":
                     continue
@@ -1438,14 +1481,15 @@ def _position_notes(journal, result, before, report, *, observations_only=False,
         observed = [r for r in rows if r["received_ms"] <= contract["cut_ms"]]
         notes[role].extend(_observed_prices(symbol, observed, entry["at_ms"],
                                             idea["cancel"]["level"], idea["target"]["level"],
-                                            successor=successor, edge=edge))
+                                            successor=successor, edge=edge,
+                                            permission=report.get("entry_proofs", {}).get(role)))
     return notes
 
 
 _INSIDE_RULE = "Между шагами видна только доказанная часть просадки. Оценка счёта не означает выход."
 
 
-def _between_steps(valuation):
+def _between_steps(valuation, permission=None):
     """Show the stronger retrospective lower bound beside the original grid."""
     grid, inside = valuation["drawdown"], valuation.get("intrastep")
     if not grid or not inside or inside["lower"] <= grid["lower"]:
@@ -1460,17 +1504,23 @@ def _between_steps(valuation):
                 if "price" in mark:
                     lines.append(f"{mark['key'][1]} · цена {mark['price']} · "
                                  f"доказано +{mark['proof_ms']-case.D} мс")
+            if permission is not None and trough["proof_ms"] is not None:
+                known = max(permission, trough["proof_ms"])
+                lines.append(f"Счёт {trough['equity']} известен с +{known-case.D} мс · "
+                             f"допуск входа +{permission-case.D} мс")
+                if permission == trough["proof_ms"]:
+                    lines.append("Цена и допуск в одну миллисекунду · порядок неизвестен")
     lines.append(f"{case._drawdown(grid)} · шаг {case.PLAN.grid.step_ms/1000:g} с")
     return lines
 
 
-def _drawdown_lines(valuation):
+def _drawdown_lines(valuation, permission=None):
     """Keep retrospective grid bounds distinct from evidence inside intervals."""
     grid = valuation["drawdown"]
     if not grid:
         return ["Просадка неизвестна"]
     step = case.PLAN.grid.step_ms / 1000
-    lines = _between_steps(valuation) or [f"{case._drawdown(grid)} · шаг {step:g} с"]
+    lines = _between_steps(valuation, permission) or [f"{case._drawdown(grid)} · шаг {step:g} с"]
     return lines + _missing_lines(valuation)
 
 
@@ -1610,6 +1660,7 @@ def content(before, report):
         _OBSERVATION_RULE,
         _INSIDE_RULE,
         _EDGE_RULE,
+        _ENTRY_RULE,
         f"Причины в кавычках записаны до движения. Фактические входы и пропуски видны после раскрытия. Комиссия за сторону {fee}.",
         "Плановый выход через 60 секунд. Зачисление требует подтверждения цены и допуска. Исполнение по уровням отмены и цели не моделируется. Нет данных о стакане и проскальзывании.",
         case._timing(before),
@@ -1637,7 +1688,7 @@ def content(before, report):
                 details[details.index("Нет цены выхода")] = "Зачисления нет · состояние позиции неизвестно"
                 details.insert(1, "Комиссия за выход неизвестна")
             index = details.index(case._drawdown(valuation["drawdown"]))
-            details[index:index+1] = _drawdown_lines(valuation)
+            details[index:index+1] = _drawdown_lines(valuation, report.get("entry_proofs", {}).get(role))
             details.extend(report.get("mark_notes", {}).get(role, []))
             details.extend(report.get("exit_notes", {}).get(role, []))
             details.extend(report.get("position_notes", {}).get(role, []))
