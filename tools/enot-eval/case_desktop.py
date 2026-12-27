@@ -50,6 +50,7 @@ EXPIRED = "idea-expired"
 INPUT_REFUSAL = "input-refused"
 QUOTE_GAP = "quote-gap"
 DECISION_GAP = "decision-gap"
+ROLE_FAILURE = "role-failure"
 SELECTION = "selection-refused"
 UNRESOLVED = "m1-unresolved"
 PRIORITY = "oi-refused"
@@ -490,7 +491,73 @@ class DecisionMissing(ValueError):
             self.lines.append(f"Роль «{case.NAMES[role]}» · нет решения по {symbol} · {detail}")
 
 
-def _admission_problem(stage):
+class RoleFailure(ValueError):
+    """A failure applies to a role's entire response, not to each card."""
+    def __init__(self, name, differences):
+        super().__init__("Participant response unavailable")
+        self.name = name
+        self.differences = differences
+        self.lines = []
+        for role, failure, interrupted in differences["roles"]:
+            detail = {
+                "unavailable": ("есть след начала, неизвестно, состоялся ли вызов"
+                                if interrupted else "участник недоступен, вызова не было"),
+                "timeout": "один вызов, время ответа истекло",
+                "error": "один вызов завершился ошибкой",
+                "invalid": "один вызов, ответ не удалось записать в формате JSON",
+            }[failure]
+            self.lines.append(f"Роль «{case.NAMES[role]}» · {detail} · нет решений по обеим монетам")
+        for symbol, price, quote in differences["prices"]:
+            self.lines.append(f"{symbol} · цена среза {price}, котировка {quote}")
+
+
+def _role_failures(journal, plan, cards):
+    """_read already checked each reply and its two canonical cards."""
+    trial = journal/"trial"
+    failures = []
+    for role in case.ROLES:
+        body = json.loads(case.trial._path(trial, role).read_bytes())["body"]
+        failure = body["failure"]
+        if failure is None:
+            continue
+        interrupted = body["interrupted"]
+        require(type(interrupted) is bool and (not interrupted or failure == "unavailable"),
+                "Inconsistent call history")
+        marker = trial/(role+".started")
+        if failure == "unavailable" and not interrupted:
+            require(not marker.exists(), "Unexpected prior call")
+        else:
+            start = json.loads(marker.read_bytes())
+            require(start["pin"] == body["pin"] and start["role"] == role
+                    and type(start["began_ns"]) is int
+                    and (interrupted or start["began_ns"] == body["began_ns"]),
+                    "Changed call marker")
+        group = [x for x in cards if x["row"]["actor"] == role]
+        require([x["row"]["symbol"] for x in group] == [case.A, case.B]
+                and all(x["status"] == failure and x["row"]["action"] == "unknown" for x in group),
+                "Incomplete role failure")
+        failures.append((role, failure, interrupted))
+    if not failures:
+        return None
+    failed = {role for role, _, _ in failures}
+    require(set(plan["versions"]) == set(case.ROLES)
+            and all(x["row"]["actor"] in failed or x["status"] in ("idea", "pass") for x in cards),
+            "Mixed decision gaps")
+    # Replay source, quotes and participant inputs before reporting prices.
+    require(not _quote_gaps(journal, plan, cards), "Unconfirmed input")
+    prices = []
+    for item in plan["input"]["candidates"]:
+        symbol = item["symbol"]
+        price = item["inputs"]["price"]["value"]
+        quote = item["confirmation"]["value"]
+        require(type(price) is int and type(quote) is int and min(price, quote) > 0,
+                "Invalid price comparison")
+        if price != quote:
+            prices.append((symbol, price, quote))
+    return dict(roles=failures, prices=prices)
+
+
+def _admission_problem(stage, *, legacy_quote=False):
     """Classify only a recorded discrepancy. Never turn a refusal into a plan."""
     journal = stage / "journal"
     require({p.name for p in stage.iterdir()} == {"journal"} and
@@ -508,6 +575,10 @@ def _admission_problem(stage):
         return INPUT_REFUSAL, problems
     if any(item["confirmation_state"] in ("missing", "unverified") for item in candidates):
         return QUOTE_GAP, _quote_gaps(journal, plan, cards)
+    if not legacy_quote:
+        failures = _role_failures(journal, plan, cards)
+        if failures:
+            return ROLE_FAILURE, failures
     invalid = [card["row"] for card in cards if card["status"] == "invalid"]
     if invalid:
         # Invalid cards lose their deadline. _read has verified the raw response
@@ -1215,6 +1286,8 @@ class Episodes:
                 raise
             require(inventory(stage) == stamp, "Changed refused attempt")
             _publish_receipt(anchors / kind, as_bytes([kind, name, stamp, differences]))
+            if kind == ROLE_FAILURE:
+                raise RoleFailure(name, differences)
             if kind == DECISION_GAP:
                 raise DecisionMissing(name, differences)
             if kind == QUOTE_GAP:
@@ -1268,7 +1341,7 @@ class Episodes:
             _directory(p)
         stages = {p.name for p in folder.iterdir()}
         receipts = {p.name for p in anchors.iterdir()}
-        refused = receipts & {REFUSAL, EXPIRED, INPUT_REFUSAL, QUOTE_GAP, DECISION_GAP,
+        refused = receipts & {REFUSAL, EXPIRED, INPUT_REFUSAL, QUOTE_GAP, DECISION_GAP, ROLE_FAILURE,
                               SELECTION, UNRESOLVED, PRIORITY, BUDGET, ORIGIN}
         if refused:
             require(len(refused) == 1, "Conflicting refusal types")
@@ -1299,8 +1372,18 @@ class Episodes:
                         and inventory(stage) == stamp, "Changed M1 refusal")
                 raise refusal(name, selection)
             actual, differences = _admission_problem(stage)
+            if kind == REFUSAL and actual == ROLE_FAILURE:
+                # Older readers recorded only the price mismatch. Verify that
+                # exact receipt before showing the additional bound evidence.
+                old, prices = _admission_problem(stage, legacy_quote=True)
+                require(old == REFUSAL and prices and prices == differences["prices"]
+                        and raw == as_bytes([kind, name, stamp, prices]) and inventory(stage) == stamp,
+                        "Changed legacy quote refusal")
+                raise RoleFailure(name, differences)
             require(actual == kind and differences and raw == as_bytes([kind, name, stamp, differences])
                     and inventory(stage) == stamp, "Changed refusal")
+            if kind == ROLE_FAILURE:
+                raise RoleFailure(name, differences)
             if kind == DECISION_GAP:
                 raise DecisionMissing(name, differences)
             if kind == QUOTE_GAP:
@@ -2247,7 +2330,7 @@ def _episode_status(store, name):
         if exc.tied:
             return "none", f"Одинаковый оборот M1 у A и B · {exc.turnovers[case.A]} · без входа"
         return "none", f"Отбор M1 · кандидатов {len(exc.selected)} · состав вне примера · без входа"
-    except (InputRefused, QuoteUnconfirmed, DecisionMissing) as exc:
+    except (InputRefused, QuoteUnconfirmed, DecisionMissing, RoleFailure) as exc:
         return "none", " | ".join(exc.lines) + " · план не создан · без входа"
     except (QuoteMismatch, ExpiredIdea):
         return "none", "Попытка отклонена · без списания"
@@ -2483,7 +2566,7 @@ class Window:
             self.label(self.body, "Не удалось проверить запись. Проверьте длину пути "
                        "и доступ к папке Enot-M1-v01.").pack()
         except (SelectionRefused, MinuteUnresolved, PriorityRefused, BudgetRefused, QuoteMismatch, ExpiredIdea,
-                PriceOriginRefused, InputRefused, QuoteUnconfirmed, DecisionMissing) as exc:
+                PriceOriginRefused, InputRefused, QuoteUnconfirmed, DecisionMissing, RoleFailure) as exc:
             self.clear()
             self.picker.set(exc.name)
             if action == "new" and not self.refresh():
@@ -2524,8 +2607,9 @@ class Window:
                 rule = ("Для сравнения нужен один лидер оборота." if exc.tied else
                         f"Пример рассчитан на {case.A} и {case.B}.")
                 self.label(self.body, rule + " План не создан. Списания нет.").pack()
-            elif isinstance(exc, (InputRefused, QuoteUnconfirmed, DecisionMissing)):
-                title = ("Неполный ответ участника" if isinstance(exc, DecisionMissing)
+            elif isinstance(exc, (InputRefused, QuoteUnconfirmed, DecisionMissing, RoleFailure)):
+                title = ("Нет ответа по обеим монетам" if isinstance(exc, RoleFailure)
+                         else "Неполный ответ участника" if isinstance(exc, DecisionMissing)
                          else "Не хватает обязательных данных")
                 self.label(self.body, title, 14, "#a63521", True).pack(pady=16)
                 for line in exc.lines:
