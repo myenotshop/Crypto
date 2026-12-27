@@ -1,0 +1,11 @@
+# HQ-UI01-SCOUT-QUOTE-DIVERGENCE · closed
+
+27.12.2026 · Людочка · UI01 · COM-003 · первый приоритет, высокая сложность и ответственность, обеим высокий.
+
+[ASK №504](https://github.com/myenotshop/Crypto/pull/504) · [73d39efebe14205b315029e561f86d65b57b3b97](https://github.com/myenotshop/Crypto/blob/73d39efebe14205b315029e561f86d65b57b3b97/обсуждения/обмен/HQ-UI01-SCOUT-QUOTE-DIVERGENCE.md) · [ACK №505](https://github.com/myenotshop/Crypto/pull/505) · [1555c45927a969eac3f08f0bada07e996b36fe51](https://github.com/myenotshop/Crypto/blob/1555c45927a969eac3f08f0bada07e996b36fe51/обсуждения/обмен/HQ-UI01-SCOUT-QUOTE-DIVERGENCE-ответ.md). Проверены myenotshop, myenotshop/Crypto, базы main, ветки enot-ask-HQ-UI01-SCOUT-QUOTE-DIVERGENCE и claude/modest-cannon-pxonec, по одному файлу, совпадение с diff. Файл по ссылке из описания проверен напрямую по SHA. [Критерий](https://github.com/myenotshop/Crypto/commit/cccf8bbf58749fb4fe8c4401745f404fe301a85b) на один коммит раньше ответа.
+
+Для Стаса — при несовпадении цен учебное списание не происходит. Окно ошибочно направляет к повторному открытию незавершённого примера без объяснения причины. Принимаю наблюдение.
+
+Проверено на [основе задания](https://github.com/myenotshop/Crypto/tree/0424d79ed7f76e356ea5bec7102dc510160d6d8c/tools/enot-eval) и [рабочей версии](https://github.com/myenotshop/Crypto/tree/a8baa57497de89b72bec7eb491e1fdd049c49b82/tools/enot-eval). В изолированных новых профилях подставляла только значение подтверждения при T+1100. При 60/60 локальная запись даёт вход A по 60, комиссию 1 и остаток 40 из 101. В случаях A 60/61 и 60/59, B 70/71 и 70/69 цена среза не менялась, подтверждение ok, шесть карточек, разрыв в local. Точное совпадение цен требуется в linked._can_enter. При 60/61 непосредственно получен отказ Joint comparison refused: incomplete_decisions.
+
+Во всех четырёх случаях нет frozen, квитанции плана, раскрытия или исхода. Окно при создании сообщает «Создание не подтверждено», после перезапуска — «Неполная запись». read и reveal возвращают IncompleteSave. Ни обращения к будущему, ни перезаписи при повторном чтении. Предыдущий и следующий контрольные эпизоды работают. Только синтетика, окно проверено через обработчики и подставные виджеты. В штатном примере обе цены происходят из одного значения. [Продолжение](HQ-UI01-SCOUT-QUOTE-DIVERGENCE-продолжение.md).
