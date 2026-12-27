@@ -40,9 +40,9 @@ button{background:#8ae8ce;cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:
 </section>
 <section>
 <h2>Изменения экрана</h2>
-<p>Сравните с оригиналом по номеру кадра и PTS. Учитываются только точечные заметки на этой же секунде без округления. Интервал не заменяет точку. Даже две точки не подтверждают смысл или просмотр. Изменения после сжатия могут быть незаметны.</p>
+<p>Сравните с оригиналом по номеру кадра и PTS. Учитываются только точечные заметки на этой же секунде без округления. Интервал не заменяет точку. Даже две точки не подтверждают смысл или просмотр. Первая выгрузка пары задаёт границу обмена. Для продолжения восстановите прежнюю сверку. Новая сверка с нуля не знает этой границы. Точка от реплики тоже считается. Ячейки сработавшего детектора нумеруются с 0 слева направо сверху вниз, до 4 × 4. В одной ячейке может быть несколько событий. Пик RGB — максимальная разница канала с предыдущим кадром, не важность.</p>
 <p id="changeInfo" role="status"></p>
-<label><input type="checkbox" id="allChanges">Показать также места с точками</label>
+<label><input type="checkbox" id="allChanges">Только без точек у обеих до первого обмена</label>
 <button id="changePrev">Назад</button><button id="changeNext">Дальше</button>
 <pre id="changeRows"></pre>
 </section>
@@ -68,8 +68,15 @@ async function read(file,pin,max){
 }
 function inspectChanges(x){
  if(x.changes===undefined)return;
- const {count,entries}=x.changes,[,lo,hi,frames]=x.scale;
+ requireData(x.changes!==null);
+ const {count,entries,threshold,details}=x.changes,[,lo,hi,frames]=x.scale;
  requireData(Number.isSafeInteger(frames)&&frames>0&&Number.isSafeInteger(count)&&count>=0&&count<frames);
+ if(threshold!==undefined)requireData(Number.isInteger(threshold)&&threshold>=1&&threshold<=255);
+ if(details!==undefined){
+  requireData(threshold!==undefined&&Array.isArray(entries)&&Array.isArray(details)&&details.length===count&&count<=200000);
+  for(const r of details)requireData(Array.isArray(r)&&r.length===2&&Number.isInteger(r[0])&&r[0]>0&&r[0]<=65535&&
+   Number.isInteger(r[1])&&r[1]>=0&&r[1]<=255&&(threshold>1||r[1]>0));
+ }
  if(entries===null)return;
  requireData(Array.isArray(entries)&&entries.length===count&&count<=200000);
  let index=0,pts=-Infinity;
@@ -103,8 +110,13 @@ function inspectPair(pair){
   for(const k of ["screen","sound","cross","frames","text"])
    requireData(Array.isArray(gaps[k])&&gaps[k].every((r,i)=>Array.isArray(r)&&r.length===2&&r.every(Number.isFinite)&&r[0]<r[1]&&(!i||gaps[k][i-1][1]<=r[0])));
  }
- if(pair.A.changes?.entries&&pair.B.changes?.entries)
-  requireData(json(pair.A.changes.entries)===json(pair.B.changes.entries));
+ if(pair.A.changes&&pair.B.changes){
+  requireData(pair.A.changes.count===pair.B.changes.count);
+  for(const key of ["threshold","entries","details"]){
+   const a=pair.A.changes[key],b=pair.B.changes[key];
+   if(a!=null&&b!=null)requireData(json(a)===json(b));
+  }
+ }
  requireData(signature(pair.A)===signature(pair.B));
 }
 function signature(x){return json([x.binding.filter((_,i)=>i!==2),x.scale,x.audioScope??null])}
@@ -128,8 +140,10 @@ function advance(pair,old){
  requireData(signature(pair.A)===signature(old.pair.A));
  for(const side of "AB"){
   const prior=old.pair[side].notes;
-  if(old.pair[side].changes?.entries)
-   requireData(json(old.pair[side].changes.entries)===json(pair[side].changes?.entries));
+  for(const key of ["count","threshold","entries","details"]){
+   const before=old.pair[side].changes?.[key];
+   if(before!=null)requireData(json(before)===json(pair[side].changes?.[key]));
+  }
   for(const k of ["screen","sound","frames","text","cross"]){
    const before=old.pair[side].gaps[k];
    for(const [a,b] of pair[side].gaps[k]){
@@ -212,32 +226,57 @@ function analyse(state){
  });
  return {rows,flags,history};
 }
-function showChanges(pair){
+function showChanges({pair,first}){
+ const ca=pair.A.changes,cb=pair.B.changes;
+ const threshold=ca?.threshold??cb?.threshold;
+ const warning=threshold===undefined?"Порог неизвестен. ":("Порог "+threshold+
+  (threshold>1?" · неполный список, слабые изменения могли не попасть. ":". ")+
+  (ca?.threshold!==cb?.threshold?"Порог только с одной стороны. ":""));
  const info=field("changeInfo"),out=field("changeRows"),all=field("allChanges");
  const prev=field("changePrev"),next=field("changeNext");
  const entries=pair.A.changes?.entries;
  if(!entries||!pair.B.changes?.entries){
-  info.textContent="Нет двух полных индексов. Общие пропуски неизвестны. Проверьте screen/frames.jsonl в обеих копиях.";
+  info.textContent=warning+"Нет двух полных индексов. Общие пропуски неизвестны. Проверьте screen/frames.jsonl в обеих копиях.";
   out.textContent="";
   all.disabled=prev.disabled=next.disabled=true;
   all.onchange=prev.onclick=next.onclick=null;
   return;
  }
- const points=x=>new Set(x.notes.filter(n=>n.from===n.to).map(n=>n.from));
- const a=points(pair.A),b=points(pair.B);
+ const points=notes=>new Set(notes.filter(n=>n.from===n.to).map(n=>n.from));
+ const a=points(pair.A.notes.slice(0,first[0])),b=points(pair.B.notes.slice(0,first[1]));
+ const lateA=points(pair.A.notes.slice(first[0])),lateB=points(pair.B.notes.slice(first[1]));
+ const sides=(l,r,t)=>[l.has(t)?"A":"",r.has(t)?"B":""].filter(Boolean).join(" + ")||"нет";
+ const details=ca.details&&cb.details;
+ function evidence(row){
+  if(!details)return " · ячейки и пик неизвестны";
+  const [mask,peak]=details[gapIndexByFrame(row[0])];
+  const ids=[];
+  for(let k=0;k<16;k++)if(mask&(1<<k))ids.push(k);
+  return " · ячеек "+ids.length+" ("+ids.join(", ")+") · пик RGB "+peak;
+ }
+ function gapIndexByFrame(id){
+  let lo=0,hi=entries.length;
+  while(lo<hi){
+   const mid=(lo+hi)>>>1;
+   if(entries[mid][0]<id)lo=mid+1;else hi=mid;
+  }
+  return lo;
+ }
  const absent=entries.filter(([,t])=>!a.has(t)&&!b.has(t));
  const size=40;
  let offset=0;
  function draw(){
-  const list=all.checked?entries:absent;
+  const list=all.checked?absent:entries;
   prev.disabled=offset===0;
   next.disabled=offset+size>=list.length;
-  info.textContent="По приложенным индексам · изменений "+entries.length+
-   " · без точки у обеих "+absent.length+" · показано "+
+  info.textContent=warning+"По приложенным индексам · изменений "+entries.length+
+   " · до обмена без точки у обеих "+absent.length+" · скрыто фильтром "+(entries.length-list.length)+" · показано "+
    (list.length?(offset+1)+"–"+Math.min(offset+size,list.length):"0")+" из "+list.length;
-  out.textContent=list.slice(offset,offset+size).map(([i,t,png])=>
-   "Кадр №"+i+" · "+t+" с · "+(png?"пара PNG":"без пары PNG")+" · точки "+
-   ([a.has(t)?"A":"",b.has(t)?"B":""].filter(Boolean).join(" + ")||"нет")).join("\n");
+  out.textContent=list.slice(offset,offset+size).map(row=>{
+   const [i,t,png]=row;
+   return "Кадр №"+i+" · "+t+" с · "+(png?"пара PNG":"без пары PNG")+" · точки "+sides(a,b,t)+
+    " до обмена · после обмена "+sides(lateA,lateB,t)+evidence(row);
+  }).join("\n");
  }
  all.disabled=false;
  all.onchange=()=>{offset=0;draw()};
@@ -282,7 +321,7 @@ function display(state){
  field("summary").textContent=summary.join("\n\n");
  field("rows").textContent=records.join("\n\n");
  field("history").textContent=log.join("\n")||"Нет решений";
- showChanges(state.pair);
+ showChanges(state);
  field("panel").hidden=false;
 }
 let current=null,busy=false,unsaved=false;
