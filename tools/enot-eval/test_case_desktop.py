@@ -115,6 +115,49 @@ class Desktop(TestCase):
         with self.assertRaises(ValueError):
             self.store.reveal(name)
 
+    def test_reconstructed_dip_and_zero_pairs_are_named_without_relabeling_plan(self):
+        c = desktop.case
+        prepare = c.prepare
+        for path in ("even", "gap-b"):
+            with patch.object(c, "prepare", lambda r: prepare(r, "late-entry")):
+                name = self.store.new()
+            folder = self.store.paths(name)[0]
+            stamp = desktop.inventory(folder/"plan")
+            with patch.object(c, "_world", return_value=c._world(path)):
+                self.store.reveal(name)
+            self.assertEqual(desktop.inventory(folder/"plan"), stamp)
+            original = desktop.inventory(self.home)
+            labels = self.rendered(name)
+            self.assertIn("Енот задним числом", labels)
+            self.assertIn(desktop._PAIRS, labels)
+            self.assertIn("Енот с резервом · один раунд", labels)
+            self.assertIn("Остаток 101 · комиссии 0 · Просадка 0", labels)
+            equal = "Ноль после комиссий — Енот задним числом, Лидер оборота. Без покупки — Полный отказ."
+            self.assertEqual(equal in labels, path == "even")
+            for ext in ("html", "svg"):
+                screen = folder/"outcome"/"screen"
+                after = (screen/("after."+ext)).read_text("utf8")
+                blind = (screen/("before."+ext)).read_text("utf8")
+                self.assertEqual(blind, (folder/"plan"/"screen"/("before."+ext)).read_text("utf8"))
+                for line in ("Енот с резервом · один раунд · покупок не было",
+                             "Енот задним числом − Лидер оборота = +0",
+                             "Остаток 101 · комиссии 0 · Просадка 0"):
+                    self.assertEqual(after.count(line), 1)
+                    self.assertNotIn(line, blind)
+                self.assertIn("без варианта с резервом", after)
+                self.assertNotIn("Енот · выше OI", after)
+                self.assertEqual(equal in after, path == "even")
+                if path == "even":
+                    self.assertIn("Енот задним числом · Цена 30", after)
+                    self.assertIn("Лидер оборота · Цена 30", after)
+                    self.assertEqual(after.count("Просадка 41"), 2)
+                    self.assertEqual(after.count("0 · сделка"), 2)
+                    self.assertEqual(after.count("0 · без входа"), 1)
+                else:
+                    self.assertIn("при общей цене исполнения", after)
+                    self.assertNotIn("Енот задним числом − Полный отказ", after)
+            self.assertEqual(original, desktop.inventory(self.home))
+
     def test_late_refusal_preserves_one_round_reserve_beside_reconstruction(self):
         prepare = desktop.case.prepare
         with patch.object(desktop.case, "prepare", lambda root: prepare(root, "late-entry")):
@@ -123,7 +166,7 @@ class Desktop(TestCase):
         stamp = desktop.inventory(self.home)
         lines = self.rendered(name)
         self.assertEqual(lines.count("-7 чистыми"), 2)
-        self.assertIn("Енот · выше OI − Полный отказ = -7", lines)
+        self.assertIn("Енот задним числом − Полный отказ = -7", lines)
         start = lines.index("Енот с резервом · один раунд")
         self.assertEqual(lines[start+1], "На A отложено 61, свободно 40. B пропущена. "
                          "Запрет A получен через 100 мс.")
@@ -146,7 +189,7 @@ class Desktop(TestCase):
             self.store.reveal(name)
         lines = self.rendered(name)
         self.assertEqual([s for s in lines if " − " in s],
-                         ["Енот · выше OI − Лидер оборота = +0 только при общей цене исполнения"])
+                         ["Енот задним числом − Лидер оборота = +0 только при общей цене исполнения"])
         self.assertEqual(lines.count("Итог неизвестен"), 2)
         self.assertIn("Остаток 101 · комиссии 0 · Просадка 0", lines)
 
@@ -164,7 +207,7 @@ class Desktop(TestCase):
             self.assertIn(f"Свободно {certain} · комиссии 1", lines)
             folder = self.store.paths(name)[0]
             screen = folder / "outcome" / "screen"
-            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 19)
+            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 20)
             for ext in ("html", "svg"):
                 raw = (screen / ("after." + ext)).read_text(encoding="utf-8")
                 self.assertEqual(raw.count("Комиссия за вход 1, за выход — ?"), 1)
@@ -234,7 +277,7 @@ class Desktop(TestCase):
             stage = self.store.paths(name)[0] / "outcome"
             pin, result, _, report = self.store.read(name)
             expected = "0 · сделка" if world == "even" else "Итог неизвестен"
-            context = ("Сделка и отказ дали одинаковый чистый итог" if world == "even"
+            context = ("Ноль после комиссий — Лидер оборота" if world == "even"
                        else "Лидер оборота · без цены выхода нет сравнения")
             cost = "До затрат +2 · комиссии 2 · чистыми 0"
             for view in [str(self.rendered(name))] + [
@@ -1475,7 +1518,7 @@ class Desktop(TestCase):
         for step in ("plan", "outcome"):
             screen = self.folder / step / "screen"
             receipt = json.loads((screen / "receipts.json").read_bytes())
-            self.assertEqual(receipt["version"], 19)
+            self.assertEqual(receipt["version"], 20)
             self.assertEqual(receipt["decision"], pin)
             self.assertEqual(receipt["outcome"], result if step == "outcome" else None)
             for ext in ("html", "svg"):
@@ -1515,7 +1558,7 @@ class Desktop(TestCase):
         pin = self.store.read(self.name)[0]
         manifest = screen / "receipts.json"
         raw = manifest.read_bytes()
-        for version in (*range(1, 19), 20):
+        for version in (*range(1, 20), 21):
             manifest.write_text(json.dumps(dict(json.loads(raw), version=version)), encoding="utf-8")
             with self.assertRaises(ValueError):
                 desktop._desktop_export(journal, pin, None, check=screen)
