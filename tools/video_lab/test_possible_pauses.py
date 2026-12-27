@@ -18,7 +18,10 @@ class PossiblePauses(unittest.TestCase):
                 pair=exports(root)
                 for x in pair.values():
                     c=x["changes"]
-                    self.assertEqual(len(c["breaks"])+len(c["suspects"]),3)
+                    # One transition can be both a gap and an unusual step.
+                    self.assertEqual({r[1] for r in c["breaks"]+c["suspects"]}, {9.8,11.9,14.2})
+                    self.assertEqual(len({r[0] for r in c["suspects"]}),len(c["suspects"]))
+                    self.assertEqual(len({r[0] for r in c["breaks"]}),len(c["breaks"]))
                     if codec=="avc":
                         self.assertEqual(c["suspects"],[[.7,9.8,"hold"],[9.8,11.9,"hold"],[14,14.2,"stretch"]])
                 run_pair(pair,r"""
