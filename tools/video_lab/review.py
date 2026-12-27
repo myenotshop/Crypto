@@ -30,7 +30,7 @@ def mark_stretches(frames, speech):
     if limit is None:
         return
     starts, ends = [], []
-    for start, _, _, _, _, end, _ in frames:
+    for start, _, _, _, _, end, *_ in frames:
         if end is not None and end-start > limit+1e-9:
             starts.append(start)
             ends.append(max(end, ends[-1]) if ends else end)
@@ -49,8 +49,14 @@ def page(folder, speech, screen):
             r = json.loads(line)
             if r["index"] != len(frames):
                 raise IntakeError("frame_order")
+            # Four hex digits per hit in ascending mask order: step, reference.
+            hits = r["hits"]
+            if hits != sorted(set(hits)):
+                raise IntakeError("frame_order")
+            cells = {k: (step, ref) for k, step, _, ref in r["cells"]}
+            peaks = "".join("%02x%02x" % cells[k] for k in hits)
             frames.append([r["from_s"], r["pts"], r["status"], r["hits"],
-                           r.get("boundary"), r["to_s"], r.get("peak_rgb")])
+                           r.get("boundary"), r["to_s"], r.get("peak_rgb"), peaks])
     if len(frames) != screen["frames"]:
         raise IntakeError("frame_count")
     mark_stretches(frames, speech)
