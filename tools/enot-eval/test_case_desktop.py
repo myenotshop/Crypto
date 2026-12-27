@@ -164,7 +164,7 @@ class Desktop(TestCase):
             self.assertIn(f"Свободно {certain} · комиссии 1", lines)
             folder = self.store.paths(name)[0]
             screen = folder / "outcome" / "screen"
-            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 3)
+            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 4)
             for ext in ("html", "svg"):
                 raw = (screen / ("after." + ext)).read_text(encoding="utf-8")
                 self.assertEqual(raw.count("Комиссия за вход 1, за выход — ?"), 1)
@@ -198,6 +198,47 @@ class Desktop(TestCase):
             finally:
                 path.write_bytes(raw.encode("utf-8"))
         self.assertEqual(self.store.read(name)[:2], (pin, result))
+
+    def test_complete_static_pairs_match_window_once_even_with_reserve(self):
+        from xml.etree import ElementTree as ET
+        c = desktop.case
+        prepare = c.prepare
+        for mode, world in (("normal", "demo"), ("normal", "reverse"), ("late-entry", "even")):
+            with patch.object(c, "prepare", lambda root: prepare(root, mode)):
+                name = self.store.new()
+            with patch.object(c, "_world", return_value=c._world(world)):
+                self.store.reveal(name)
+            lines = [s for s in self.rendered(name) if " − " in s]
+            self.assertEqual(len(lines), 3)
+            folder = self.store.paths(name)[0] / "outcome" / "screen"
+            for ext in ("html", "svg"):
+                before = (folder / ("before." + ext)).read_text(encoding="utf-8")
+                after = (folder / ("after." + ext)).read_text(encoding="utf-8")
+                for line in lines:
+                    self.assertNotIn(line, before)
+                    self.assertEqual(after.count(line), 1)
+                self.assertEqual(after.count("Без общего рейтинга"), 1)
+                self.assertEqual("Енот с резервом" in after, mode == "late-entry")
+            svg = ET.fromstring(after)
+            height = 1057 if mode == "late-entry" else 961
+            self.assertEqual(svg.get("viewBox"), f"0 0 1080 {height}")
+            self.assertEqual(svg[0].get("height"), str(height))
+            self.assertEqual(svg.get("height"), str(height))
+
+    def test_static_comparison_change_invalidates_saved_render(self):
+        self.store.reveal(self.name)
+        pin, result = self.store.read(self.name)[:2]
+        folder = self.folder / "outcome"
+        for ext in ("html", "svg"):
+            path = folder / "screen" / ("after." + ext)
+            raw = path.read_bytes()
+            self.assertIn(b"= +13", raw)
+            path.write_bytes(raw.replace(b"= +13", b"= -13", 1))
+            try:
+                with self.assertRaises(ValueError):
+                    desktop._desktop_export(folder / "journal", pin, result, check=folder / "screen")
+            finally:
+                path.write_bytes(raw)
 
     def test_known_pairs_and_no_comparable_outcomes(self):
         c = desktop.case
@@ -751,7 +792,7 @@ class Desktop(TestCase):
         for step in ("plan", "outcome"):
             screen = self.folder / step / "screen"
             receipt = json.loads((screen / "receipts.json").read_bytes())
-            self.assertEqual(receipt["version"], 2)
+            self.assertEqual(receipt["version"], 4)
             self.assertEqual(receipt["decision"], pin)
             self.assertEqual(receipt["outcome"], result if step == "outcome" else None)
             for ext in ("html", "svg"):
@@ -791,7 +832,7 @@ class Desktop(TestCase):
         pin = self.store.read(self.name)[0]
         manifest = screen / "receipts.json"
         raw = manifest.read_bytes()
-        for version in (1, 3):
+        for version in (1, 2, 3, 5):
             manifest.write_text(json.dumps(dict(json.loads(raw), version=version)), encoding="utf-8")
             with self.assertRaises(ValueError):
                 desktop._desktop_export(journal, pin, None, check=screen)
