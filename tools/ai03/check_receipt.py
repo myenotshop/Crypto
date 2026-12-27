@@ -224,9 +224,48 @@ def swap(root):
     print('mixed version rejected')
 
 
+def files(root):
+    from tempfile import TemporaryDirectory
+    first, modes = load(root)
+    for (ep,label), mode in modes.items():
+        row = first[ep]
+        got = vr.read_file(root, RUN, row, label, row['packet']['t'])
+        assert got == (mode['action'],'ok')
+    print('verified', len(modes))
+    with TemporaryDirectory() as tmp:
+        test = Path(tmp)
+        (test/'votes').mkdir()
+        index, vote = test/'index.json', test/'votes/1-AB'
+        original = (root/'votes/1-AB').read_bytes()
+        ids = (root/'index.json').read_bytes()
+        row = first['1']
+        for name, manifest, data in [
+                ('missing_index',None,original),
+                ('invalid_index',ids[:10],original),
+                ('duplicate_index',b'{"1-AB":"other",'+ids[1:],original),
+                ('absent_key',b'{}',original),
+                ('missing_data',ids,None),
+                ('empty',ids,b''),
+                ('truncated',ids,original[:-1]),
+                ('bad_utf8',ids,b'\\xff'),
+                ('oversize',ids,original + b' '*65537),
+                ('wrong_file',ids,(root/'votes/7-AB').read_bytes()),
+                ('two_records',ids,original+b'\\n'+original)]:
+            for path, content in [(index, manifest),(vote,data)]:
+                path.unlink(missing_ok=True)
+                if content is not None:
+                    path.write_bytes(content)
+            action, reason = vr.read_file(test, RUN, row, 'AB', 10)
+            assert action == 'abstain' and reason != 'ok'
+            print(name, reason)
+        vote.write_bytes(original)
+        assert vr.read_file(test, RUN, row, 'AB', 10) == ('mark','ok')
+        print('recovered')
+
+
 if __name__ == '__main__':
     sys.addaudithook(a.offline)
     op, path = sys.argv[1:]
-    if op in ('read','before','swap'):
+    if op in ('read','before','swap','files'):
         c.answer = a.ballot = c.exact = c.strict = a.enot.scan = old.unavailable
-    {'write':write, 'before':reproduce, 'save':save, 'twins':twins, 'swap':swap, 'read':verify}[op](Path(path))
+    {'write':write, 'before':reproduce, 'save':save, 'twins':twins, 'swap':swap, 'files':files, 'read':verify}[op](Path(path))
