@@ -220,6 +220,81 @@ class Desktop(TestCase):
                 self.assertNotIn("Зачислено", str(cards))
                 self.assertNotIn("Нет цены выхода", str(cards))
 
+    def listing_prefix(self, additions):
+        c = desktop.case
+        encode, prepare = c.as_bytes, c.prepare
+
+        def append(rows):
+            if (isinstance(rows, list) and len(rows) == 1 and isinstance(rows[0], dict)
+                    and rows[0].get("source") == c.SOURCE and rows[0].get("through_ms") == c.D):
+                rows = [*rows, *additions]
+            return encode(rows)
+
+        def create(root):
+            with patch.object(c, "as_bytes", append):
+                return prepare(root, "unconfirmed")
+        return patch.object(c, "prepare", create)
+
+    def test_unresolved_exit_reasons_bound_to_proof_in_all_views(self):
+        c = desktop.case
+        mark = dict(kind="mark", source=c.SOURCE, through_ms=c.Q, last=1, got_ms=c.Q+100)
+        scope = dict(kind="unclear", source=c.SOURCE, seq=1, effective_ms=c.D+30000,
+                     got_ms=c.D+30100, uid=c.B)
+        for additions, expected in (([], "нет отметки на момент выхода"),
+                                    ([mark], "нет сообщения №1"),
+                                    ([scope, mark], "неясен охват · TEST-B#1")):
+            with self.listing_prefix(additions):
+                name = self.store.new()
+            folder = self.store.paths(name)[0]
+            self.assertEqual(desktop._episode_status(self.store, name)[0], "plan")
+            self.assertNotIn("exit_reason", self.store.read(name)[2])
+            result = self.store.reveal(name)
+            stamp = desktop.inventory(folder)
+            with patch.object(c, "_world", side_effect=AssertionError):
+                report = desktop.Episodes(self.home).read(name)[3]
+                notes = report["exit_reason"]
+                self.assertEqual(notes["summary"], expected)
+                self.assertIn(expected, desktop._episode_status(self.store, name)[1])
+                labels = self.rendered(name)
+            self.assertEqual(stamp, desktop.inventory(folder))
+            for line in notes["lines"]:
+                self.assertIn(line, labels)
+                for ext in ("html", "svg"):
+                    self.assertIn(line, (folder/"outcome"/"screen"/("after."+ext)).read_text(encoding="utf8"))
+                    self.assertNotIn(line, (folder/"plan"/"screen"/("before."+ext)).read_text(encoding="utf8"))
+            if scope in additions:
+                self.assertNotIn(c.A, str(notes))
+                self.assertEqual(report["snapshot_exit_evidence"]["roles"]["local"]["net"], 6)
+            journal = folder/"outcome"/"journal"
+            report["planned_exits"][-1]["reason"] = "stopped"
+            with self.assertRaisesRegex(ValueError, "Disputed exit reasons"):
+                desktop._exit_reason(journal, result, report)
+            path = journal/"listings"
+            raw = path.read_bytes()
+            path.write_bytes(raw+b" ")
+            with self.assertRaisesRegex(ValueError, "Changed exit evidence"):
+                desktop._exit_reason(journal, result, report)
+            self.assertEqual(desktop._episode_status(self.store, name)[0], "failed")
+            path.write_bytes(raw)
+
+    def test_gap_counts_distinct_events_and_uses_covering_mark(self):
+        c = desktop.case
+        notice = dict(kind="unclear", source=c.SOURCE, seq=2, uid=c.B,
+                      effective_ms=c.D+30000, got_ms=c.D+30100)
+        mark = dict(kind="mark", source=c.SOURCE, through_ms=c.Q, last=3, got_ms=c.Q+100)
+        for seq, first in ((2, 1), (1, 2)):
+            event = dict(notice, seq=seq)
+            rows = [event, dict(event, got_ms=c.D+45000),
+                    dict(mark, through_ms=c.Q-1, got_ms=c.Q), mark]
+            with self.listing_prefix(rows):
+                name = self.store.new()
+            self.store.reveal(name)
+            lines = self.rendered(name)
+            self.assertIn("Отметка полноты получена +60100 мс · до №3 включительно", lines)
+            self.assertIn(f"Нет сообщения №{first} · всего пропущено 2", lines)
+            self.assertNotIn("неясен охват", str(lines))
+            self.assertIn("К какому инструменту относится пропуск, неизвестно.", lines)
+
     def test_unconfirmed_exit_reopens_as_alternatives_without_second_reveal(self):
         prepare = desktop.case.prepare
         with patch.object(desktop.case, "prepare", lambda root: prepare(root, "unconfirmed")):
@@ -328,7 +403,7 @@ class Desktop(TestCase):
             self.assertIn(f"Свободно {certain} · комиссии 1", lines)
             folder = self.store.paths(name)[0]
             screen = folder / "outcome" / "screen"
-            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 29)
+            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 30)
             for ext in ("html", "svg"):
                 raw = (screen / ("after." + ext)).read_text(encoding="utf-8")
                 self.assertEqual(raw.count("Комиссия за вход 1, за выход — ?"), 1)
@@ -2599,7 +2674,7 @@ class Desktop(TestCase):
         for step in ("plan", "outcome"):
             screen = self.folder / step / "screen"
             receipt = json.loads((screen / "receipts.json").read_bytes())
-            self.assertEqual(receipt["version"], 29)
+            self.assertEqual(receipt["version"], 30)
             self.assertEqual(receipt["decision"], pin)
             self.assertEqual(receipt["outcome"], result if step == "outcome" else None)
             for ext in ("html", "svg"):
@@ -2639,7 +2714,7 @@ class Desktop(TestCase):
         pin = self.store.read(self.name)[0]
         manifest = screen / "receipts.json"
         raw = manifest.read_bytes()
-        for version in (*range(1, 29), 30):
+        for version in (*range(1, 30), 31):
             manifest.write_text(json.dumps(dict(json.loads(raw), version=version)), encoding="utf-8")
             with self.assertRaises(ValueError):
                 desktop._desktop_export(journal, pin, None, check=screen)
