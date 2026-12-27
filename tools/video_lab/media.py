@@ -12,7 +12,7 @@ import sys
 
 LIMITS = ["-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm"]
 META = ("stream=index,codec_type,codec_name,time_base,sample_rate,channels,start_time,duration,nb_frames"
-        ":stream_side_data=rotation:stream_disposition=attached_pic:format=format_name,start_time,duration")
+        ":stream_side_data=rotation:stream_disposition=attached_pic,default:stream_tags=title,language,handler_name:format=format_name,start_time,duration")
 
 
 class IntakeError(ValueError):
@@ -163,7 +163,12 @@ class Track:
                 self.flags.add("possible_video_hold")
         rotation = next((item["rotation"] for item in i.get("side_data_list", [])
                          if "rotation" in item), 0)
-        return dict(channels=i.get('channels'), hold_threshold_s=sec(threshold), index=i["index"], rotation=rotation, max_sample_skew_s=sec(self.max_skew), kind=i["codec_type"], codec=i.get("codec_name"),
+        if self.audio and self.max_skew > self.tick:
+            self.flags.add("sample_clock_drift")
+        tags = i.get("tags", {})
+        return dict(title=tags.get("title") or tags.get("handler_name"),
+                    language=tags.get("language"), default=bool(i.get("disposition", {}).get("default")),
+                    channels=i.get('channels'), hold_threshold_s=sec(threshold), index=i["index"], rotation=rotation, max_sample_skew_s=sec(self.max_skew), kind=i["codec_type"], codec=i.get("codec_name"),
                     time_base=i["time_base"], declared_start_s=sec(start),
                     declared_duration_s=sec(duration), frames=self.count,
                     first_pts_s=sec(self.first), last_pts_s=sec(self.last),
@@ -234,6 +239,10 @@ def inspect_media(name, *, timeout=7200, expected_sha256=None):
         "frames", consume, timeout, diagnostics)
     if fingerprint(path) != digest:
         raise IntakeError("source_changed")
+    if expected_sha256 is None:
+        for t in audio:
+            if t.info.get("codec_name") == "opus":
+                t.flags.add("opus_unverified")
     reports = [t.report() for t in tracks.values()]
     flags = {flag for t in tracks.values() for flag in t.flags}
     flags.update(diagnostics)
