@@ -948,9 +948,11 @@ el("save").onclick=()=>{
 };
 // The index is auxiliary. Never drop notes or a tail silently to make it fit.
 function screenChanges(rows,threshold){
- const entries=[],details=[];
+ const entries=[],details=[],breaks=[];
  let count=0;
- rows.forEach(([pts,,status,hits,,,peak],i)=>{
+ rows.forEach(([pts,,status,hits,boundary,,peak],i)=>{
+  // A gap can end on an identical frame. Keep it independent of detections.
+  if(boundary==="gap"&&breaks.length<=200000)breaks.push([rows[i-1][5],pts]);
   if(status!=="candidate"&&status!=="incomplete_pair")return;
   if(++count<=200000){
    entries.push([i,pts,status==="candidate"?1:0]);
@@ -960,6 +962,10 @@ function screenChanges(rows,threshold){
  const result={count,entries:count===entries.length?entries:null};
  if(threshold!==undefined){
   result.threshold=threshold;
+  if(result.entries&&breaks.length<=200000){
+   result.breaks=breaks;
+   result.uncertainTiming=rows.some(r=>r[4]==="unknown"||r[4]==="overlap"||held.has(r)||stretched.has(r));
+  }
   if(result.entries)result.details=details;
  }
  return result;
@@ -975,6 +981,10 @@ function declaration(){
   warnings:el("coverage").textContent.split("\nКадры №")[0],crc:JSON.parse(snapshot()).crc32,changes:screenChanges(f,d.threshold)};
  const raw=JSON.stringify(output);
  if(new TextEncoder().encode(raw).length<=32000000)return raw;
+ delete output.changes.uncertainTiming;
+ delete output.changes.breaks;
+ const noBreaks=JSON.stringify(output);
+ if(new TextEncoder().encode(noBreaks).length<=32000000)return noBreaks;
  delete output.changes.details;
  const compact=JSON.stringify(output);
  if(new TextEncoder().encode(compact).length<=32000000)return compact;
