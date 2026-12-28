@@ -49,3 +49,76 @@ OK 45 229427
 ### Следующее самостоятельное поручение
 
 [ASK №883](https://github.com/myenotshop/Crypto/pull/883) HQ-UI01-SCOUT-ATTEMPT-BASELINE-DIFFERENCE, head 1be1be6b45af7f0770c0661015914b76b8461b27, ASK blob 32f3442d8d072320b33b9521a6874bb6877f8e9a, branch enot-ask-HQ-UI01-SCOUT-ATTEMPT-BASELINE-DIFFERENCE, base main 781184187931c67642c66523901d26f88b0a1a7f, автор и repo сверены, один новый файл. Не дублировать; факт запуска Светочки пока не проверен. После отправки выполняю дополнительный тест на распакованном новом ZIP, реальных учебных плане/результате/отказе, неоднозначности SHA и двух потерях. Не ждать ответ для этой проверки.
+
+### Завершено · проверка после отправки ASK
+
+На настоящей тестовой распаковке ZIP проверены 44 записи манифеста, 45 файлов; history_catalog.py совпал с байтами опубликованного Git blob. 8/8 сценариев, в том числе план/результат/отказ, неизвестный комплект, два равноправных SHA, повтор одного SHA, отказ без --closed, повреждение результата, исчезновение целого ID, исчезновение всех признаков раскрытия. Подтверждённая сводка строго разделена. Два последних опыта демонстрируют необходимость сравнения с явно заданной контрольной копией; не доказательство причины или полноты. Изменения исходника не обнаружены по байтам/mtime/ctime, future=0, writes=0. Лаборатория на финале undefined (blob 16fe43e326be1417748b2197e0c13849954c2b77). Никаких реальных профилей/Windows/торговли. Следующий переход только по принимаемому ACK к №883; отправка проверена, старт Светочки не утверждаю. **Инженерный цикл №876 завершён.**
+
+```text
+{'plan': 1, 'result': 1, 'refusal': 1, 'ambiguous': 0, 'unconfirmed': 0} расхождений не видно
+{'plan': 0, 'result': 0, 'refusal': 0, 'ambiguous': 0, 'unconfirmed': 3} учёт под вопросом
+{'plan': 0, 'result': 0, 'refusal': 0, 'ambiguous': 3, 'unconfirmed': 0} расхождений не видно
+{'plan': 1, 'result': 1, 'refusal': 1, 'ambiguous': 0, 'unconfirmed': 0} расхождений не видно
+refusal: no accounting
+{'plan': 1, 'result': 0, 'refusal': 1, 'ambiguous': 0, 'unconfirmed': 1} учёт под вопросом
+{'plan': 0, 'result': 1, 'refusal': 1, 'ambiguous': 0, 'unconfirmed': 0} расхождений не видно
+{'plan': 2, 'result': 0, 'refusal': 1, 'ambiguous': 0, 'unconfirmed': 0} расхождений не видно
+8/8 full ZIP cases; exact manifest 44, source unchanged; two explicit baseline difference controls
+import json, re, shutil, subprocess, sys, tempfile, zipfile
+from pathlib import Path
+from hashlib import sha256
+w=Path(sys.argv[1]).resolve()
+ui=w/'final/tools/scout-ui'
+MAKE=re.search(r"MAKE = r'''(.*?)'''",(ui/'test_history_catalog.py').read_text(),re.S)[1]
+sha='8e65772b36f8008a801cc556d2917a1040e536ba'
+alias='4aee75359d90ca00f182d3037f091897ee05bd15'
+def stamp(home):
+    return {str(p.relative_to(home)):(p.stat().st_size,p.stat().st_mtime_ns,p.stat().st_ctime_ns,sha256(p.read_bytes()).hexdigest() if p.is_file() else None) for p in (home,*home.rglob('*'))}
+with tempfile.TemporaryDirectory(prefix='enot-post-876-') as t:
+    root=Path(t);kit=root/'проверенный комплект'; home=root/'учебная история'
+    with zipfile.ZipFile(w/'final.zip') as z:
+        assert len(z.namelist())==45
+        z.extractall(kit)
+    manifest=json.loads((kit/'manifest.json').read_bytes())
+    assert len(manifest)==44 and all(sha256((kit/n).read_bytes()).hexdigest()==s for n,s in manifest.items())
+    assert (kit/'history_catalog.py').read_bytes()==(ui/'history_catalog.py').read_bytes()
+    ids={}
+    for op in ('plan','result','quote'):
+        ids[op]=subprocess.run([sys.executable,'-I','-B','-c',MAKE,str(kit),str(home),op],check=True,capture_output=True,text=True).stdout.strip()
+    def inspect(spec, expected, path=home, closed=True):
+        before=stamp(path)
+        r=subprocess.run([sys.executable,'-I','-B',str(kit/'catalog_launch.py'),*(['--closed'] if closed else []),str(path),*spec],capture_output=True)
+        out=json.loads(r.stdout)
+        assert stamp(path)==before
+        if not closed:
+            assert r.returncode==2 and 'accounting' not in out and not out['episodes']
+            print('refusal: no accounting'); return
+        assert r.returncode==0 and out['observed_same'] is True
+        c=out['accounting']['verification'];assert tuple(c.values())==expected,(c,expected)
+        assert sum(c.values())==len(out['episodes'])
+        assert all(x['raw'] is None or x['raw']['writes']==x['raw']['future']==0 for row in out['episodes'] for x in row['kits'])
+        print(c,out['accounting']['status']); return out
+    spec=[f'{sha}={kit}']; original=inspect(spec,(1,1,1,0,0))
+    inspect([f'unknown={kit}'],(0,0,0,0,3))
+    inspect([*spec,f'{alias}={kit}'],(0,0,0,3,0))
+    inspect([*spec,*spec],(1,1,1,0,0))
+    inspect(spec,(),closed=False)
+    damaged=root/'damaged';shutil.copytree(home,damaged)
+    (damaged/'sessions'/ids['result']/'outcome'/'screen'/'after.html').write_bytes(b'bad')
+    inspect(spec,(1,0,1,0,1),damaged)
+    missing=root/'missing';shutil.copytree(home,missing)
+    for x in ('sessions','receipts'):
+        shutil.rmtree(missing/x/ids['plan'])
+    reduced=inspect(spec,(0,1,1,0,0),missing)
+    assert {x['id'] for x in original['episodes']}-{x['id'] for x in reduced['episodes']}=={ids['plan']}
+    lost=root/'lost';shutil.copytree(home,lost)
+    shutil.rmtree(lost/'disclosures');shutil.rmtree(lost/'sessions'/ids['result']/'outcome')
+    for n in ('outcome','started'): (lost/'receipts'/ids['result']/n).unlink()
+    changed=inspect(spec,(2,0,1,0,0),lost)
+    assert next(x['detail'] for x in original['episodes'] if x['id']==ids['result'])=='result'
+    assert next(x['detail'] for x in changed['episodes'] if x['id']==ids['result'])=='plan'
+    print('8/8 full ZIP cases; exact manifest 44, source unchanged; two explicit baseline difference controls')
+62b54db130f2154837375faaf4541a213513871073b1f25a525211ed5fa6453c  acct876/final.zip
+616e1a4f9a2ac894c374d9c01e27ad471d4b29fb560c9b4dd55dba6de40def96  acct876/postask.py
+
+```
