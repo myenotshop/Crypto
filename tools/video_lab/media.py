@@ -445,7 +445,18 @@ def _clock_tables(path, tracks, *, require_video_bounds=False, video_edit=None, 
                 # the comparison interval, in whole native sample periods.
                 packet_end = visible[-1][2]+visible[-1][3]
                 stop = packet_end if limit is None else min(packet_end, lead+limit)
+                # dts covers ALL stts runs, even whole packets omitted by
+                # the demuxer. A leading empty edit is not stored sound.
+                # Count whole periods usable for comparison, not AAC padding.
+                stored = dts - origin
+                used = int(stop) - lead
+                _require_clock(0 <= used <= stored)
                 audio_edit.update(
+                    movie_timescale=movie_rate, sample_rate=rate,
+                    media_start_samples=origin, lead_samples=lead,
+                    stored_after_start_samples=stored, comparison_samples=used,
+                    excluded_stored_samples=stored-used,
+                    excluded_whole_packet_samples=stored-(packet_end-lead),
                     edit_end_s=None if limit is None else float((lead+limit)*track.tick),
                     packet_end_s=float(packet_end*track.tick),
                     packet_overrun_samples=packet_end-int(stop),
@@ -479,13 +490,24 @@ def _clock_tables(path, tracks, *, require_video_bounds=False, video_edit=None, 
         return result
 
 
+def audio_tail_note(edit):
+    count = edit.get("excluded_stored_samples", 0)
+    if not count:
+        return ""
+    ms = format(1000 * count / edit["sample_rate"], ".8g").replace(".", ",")
+    return (f"Из сравнения исключён хвост звука по таблице MP4 — {count} отсч. "
+            f"({ms} мс), включая неполный отсчёт, если он есть. "
+            "Содержимое за границей монтажа не проверено. ")
+
+
 class EditClock:
     """Never infer a relative offset from matching starts or a partial sample."""
     def __init__(self, path, tracks):
         self.tables = {}
         self.delta = {}
         try:
-            self.tables = _clock_tables(path, tracks)
+            self.audio_edit = {}
+            self.tables = _clock_tables(path, tracks, audio_edit=self.audio_edit)
         except (KeyError, ValueError, TypeError, OSError, struct.error, OverflowError):
             pass
 
@@ -528,8 +550,12 @@ class EditClock:
         else:
             note = ("Метки совпали со шкалой MP4. Это не подтверждает "
                     "правильность монтажа и воспроизведения.")
-        return dict(state="shift" if delta else "aligned", video_delta_s=str(delta), note=note,
-                    matched={str(k): t.count for k, t in tracks.items()})
+        result = dict(state="shift" if delta else "aligned", video_delta_s=str(delta),
+                      note=audio_tail_note(self.audio_edit) + note,
+                      matched={str(k): t.count for k, t in tracks.items()})
+        if self.audio_edit:
+            result["audio_edit"] = self.audio_edit
+        return result
 
 
 def mp4_description(path, *, display=False):

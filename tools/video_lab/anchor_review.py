@@ -134,8 +134,7 @@ def clock_review(info, decoded):
                          audio_minus_video_s=float(audio - first),
                          audio_end_minus_video_s=float(audio_end - last)),
                 stretch_threshold_s=float(short), hold_threshold_s=float(long), holds=holds,
-                note=("Из сравнения исключён хвост звука за монтажной границей. "
-                      if decoded.audio_edit["packet_overrun_samples"] else "") +
+                note=media.audio_tail_note(decoded.audio_edit) +
                      "Приём и шкала MP4 показаны отдельно. null — неизвестно. "
                      "Разности в секундах, звук минус видео. Проверьте начало и конец "
                      "обеих дорожек, включая звук вне картинки. Отметки долгого показа "

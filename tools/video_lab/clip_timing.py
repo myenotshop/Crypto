@@ -1225,6 +1225,8 @@ def compare(clip, original):
                          for key, r in zip(("clip", "original"), reports)}
         try:
             pair = [decode(p, r) for p, r in zip(paths, reports)]
+            for key, track in zip(("clip", "original"), pair):
+                out["inputs"][key]["audio_edit"] = track.audio_edit
             anchors = {}
             results = evidence(*pair, picture_anchors=anchors)
             upper = upper_bands(paths, pair, results)
