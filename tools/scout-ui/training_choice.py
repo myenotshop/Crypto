@@ -9,9 +9,12 @@ Profile format 2 (enot-scout-training/2) = format 1 plus one section «Выбо�
 canonical bytes only; a receipt is published by an exclusive hard link of a fully written and re-read file,
 never replaced. Reveal of a format-2 episode starts only after a receipt for exactly this profile, id and pin
 is read back intact; otherwise nothing is reserved and the future is not touched.
+A separate exclusive <episode>.reveal.json records the exact receipt digest and plan before the engine
+is invoked. A missing, changed or unanchored receipt after reveal is unconfirmed, never a choice attributed
+to the learner. Old format-2 candidate outcomes without this anchor remain unconfirmed (no migration).
 A format-1 profile opens read-only here: list and reading; no new attempt, no choice, no reveal, no migration.
 Old kits refuse a format-2 profile by their own mark check. Integrity only, not a signature or a lock:
-a receipt planted by hand after a reveal cannot be told from one made before it.
+rewriting both receipt and anchor by hand remains outside the integrity contract.
 """
 import json, os, re, stat, tempfile, types, uuid
 from hashlib import sha256
@@ -22,6 +25,8 @@ CHOICES = 'Выбор'
 RECEIPT = 'enot-scout-choice/1'
 KINDS = {'enter': 'виртуальный вход (бумажный)', 'skip': 'пропуск'}
 EPISODE = re.compile(r'[0-9]{8}-[0-9]{6}-[a-f0-9]{10}')
+PIN = re.compile(r'[0-9a-f]{64}')
+ANCHOR = re.compile(r'[0-9]{8}-[0-9]{6}-[a-f0-9]{10}\.reveal\.json')
 PART = re.compile(r'\.part-[0-9a-f]{32}')
 LEGACY = ('Профиль прежнего формата открыт только для чтения: выбор до раскрытия в нём не фиксируется, '
           'новая попытка и раскрытие здесь недоступны. Для выбора создайте новую тренировку')
@@ -79,7 +84,7 @@ def layer(base):
                 if fmt == 2:
                     for item in choices.iterdir():
                         need(not self.catalog.linked(item) and item.is_file()
-                             and (EPISODE.fullmatch(item.stem) and item.suffix == '.json' or PART.fullmatch(item.name)),
+                             and (EPISODE.fullmatch(item.stem) and item.suffix == '.json' or ANCHOR.fullmatch(item.name) or PART.fullmatch(item.name)),
                              'В разделе выбора есть посторонний файл или ссылка')
                 self.check_tree_links(path)
                 ids = (path, home, path / base.TEMP) + ((choices,) if fmt == 2 else ())
@@ -129,6 +134,47 @@ def layer(base):
             if fmt != 2:
                 raise ChoiceRefused(LEGACY)
 
+        def started(name):
+            # Metadata only, before asking the engine to read a possibly revealed outcome.
+            return any(os.path.lexists(x) for x in (
+                path / base.HISTORY / 'receipts' / name / app.START,
+                path / base.HISTORY / 'receipts' / name / app.LEGACY_GUARD,
+                path / base.HISTORY / 'disclosures' / name,
+                path / base.HISTORY / 'sessions' / name / 'outcome'))
+
+        def anchor_path(name):
+            return folder / f'{name}.reveal.json'
+
+        def anchor_bytes(name, pin, digest):
+            return (json.dumps(dict(format='enot-scout-choice-reveal/1', synthetic=True, profile=number,
+                                    episode=name, pin=pin, receipt=digest), indent=1) + '\n').encode()
+
+        def bounded(target):
+            st = target.lstat()
+            if not stat.S_ISREG(st.st_mode) or st.st_size > 2000 or st.st_nlink > 2:
+                raise ChoiceRefused('Квитанция повреждена или не подтверждена')
+            with target.open('rb') as src:
+                return src.read(2001)
+
+        def publish(target, raw):
+            same()
+            part = folder / f'.part-{uuid.uuid4().hex}'
+            with part.open('xb') as out:
+                out.write(raw)
+                out.flush()
+                os.fsync(out.fileno())
+            want(bounded(part) == raw, 'Квитанция не подтверждена')
+            os.link(part, target)             # exclusive; never replaces
+            part.unlink()
+            if hasattr(os, 'O_DIRECTORY'):
+                handle = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
+                try:
+                    os.fsync(handle)
+                finally:
+                    os.close(handle)
+            same()
+            want(bounded(target) == raw, 'Квитанция не подтверждена')
+
         class Choosing(type(inner)):
             format = fmt
 
@@ -138,35 +184,50 @@ def layer(base):
 
             def choice(self, name):
                 """Only reads. state: fixed, none, damaged or legacy. Never inferred from the outcome."""
-                want(EPISODE.fullmatch(name or ''), 'Нет такого эпизода')
+                want(isinstance(name, str) and EPISODE.fullmatch(name), 'Нет такого эпизода')
                 if fmt != 2:
                     return dict(state='legacy', episode=name)
                 same()
-                target = folder / f'{name}.json'
+                target, anchor = folder / f'{name}.json', anchor_path(name)
+                begun = started(name)
+                damaged = dict(state='damaged', episode=name)
                 try:
-                    st = target.lstat()
+                    raw = bounded(target)
                 except FileNotFoundError:
-                    return dict(state='none', episode=name)
-                if not stat.S_ISREG(st.st_mode) or st.st_size > 2000 or st.st_nlink > 2:
-                    return dict(state='damaged', episode=name)
-                raw = target.read_bytes()
+                    return damaged if begun or os.path.lexists(anchor) else dict(state='none', episode=name)
+                except ChoiceRefused:
+                    return damaged
                 try:
                     body = json.loads(raw)
-                    good = (isinstance(body, dict) and body.get('choice') in KINDS and isinstance(body.get('pin'), str)
+                    good = (isinstance(body, dict) and isinstance(body.get('choice'), str) and body['choice'] in KINDS
+                            and isinstance(body.get('pin'), str) and PIN.fullmatch(body['pin'])
                             and raw == receipt(number, name, body['pin'], body['choice']))
-                except ValueError:
+                except (ValueError, RecursionError):
                     good = False
-                same()
                 if not good:
-                    return dict(state='damaged', episode=name)
+                    return damaged
+                if begun or os.path.lexists(anchor):
+                    try:
+                        if bounded(anchor) != anchor_bytes(name, body['pin'], sha256(raw).hexdigest()):
+                            return damaged
+                    except (OSError, ChoiceRefused):
+                        return damaged
+                if not begun:
+                    try:
+                        current, result, before, _ = self.read(name)
+                    except (OSError, ValueError):
+                        return damaged
+                    if current != body['pin'] or result is not None or before.get('origin_problem'):
+                        return damaged
+                same()
                 return dict(state='fixed', episode=name, pin=body['pin'], choice=body['choice'],
                             receipt=sha256(raw).hexdigest())
 
             def choose(self, name, pin, kind):
                 """Fix the learner's own paper choice for one admitted, unrevealed plan. No future is read."""
                 legacy()
-                want(kind in KINDS, 'Нужен выбор: виртуальный вход или пропуск')
-                want(isinstance(pin, str) and pin, 'Нет показанного плана')
+                want(isinstance(kind, str) and kind in KINDS, 'Нужен выбор: виртуальный вход или пропуск')
+                want(isinstance(pin, str) and PIN.fullmatch(pin), 'Нет показанного плана')
                 got = self.choice(name)
                 if got['state'] == 'damaged':
                     raise ChoiceRefused('Квитанция выбора повреждена или не подтверждена. Выбор не меняется, раскрытие недоступно')
@@ -174,26 +235,13 @@ def layer(base):
                     if got['pin'] == pin and got['choice'] == kind:
                         return got
                     raise ChoiceRefused('Выбор уже зафиксирован до раскрытия и не меняется')
+                want(not started(name), 'Исход уже раскрыт или раскрытие началось. Выбор задним числом не фиксируется')
                 current, result, before, _ = self.read(name)     # refusals and unfinished records raise here
                 want(current == pin, 'План изменился. Выбор не сохранён')
                 want(result is None, 'Исход уже раскрыт. Выбор задним числом не фиксируется')
                 want(not before.get('origin_problem'), 'План не допущен. Выбор невозможен, это не пропуск')
-                same()
                 raw = receipt(number, name, pin, kind)
-                part = folder / f'.part-{uuid.uuid4().hex}'
-                with part.open('xb') as out:
-                    out.write(raw)
-                    out.flush()
-                    os.fsync(out.fileno())
-                want(part.read_bytes() == raw, 'Квитанция выбора не подтверждена')
-                os.link(part, folder / f'{name}.json')          # exclusive: never replaces a receipt
-                part.unlink()
-                if hasattr(os, 'O_DIRECTORY'):
-                    handle = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
-                    try:
-                        os.fsync(handle)
-                    finally:
-                        os.close(handle)
+                publish(folder / f'{name}.json', raw)
                 done = self.choice(name)
                 want(done['state'] == 'fixed' and done['pin'] == pin and done['choice'] == kind,
                      'Квитанция выбора не подтверждена')
@@ -207,6 +255,15 @@ def layer(base):
                                         'повреждена. Будущее не читалось')
                 if expected_pin is not None and got['pin'] != expected_pin:
                     raise ChoiceRefused('Квитанция выбора относится к другому плану. Раскрытие не начато')
+                want(not started(name), 'Раскрытие уже началось. Повтор запрещён')
+                anchor = anchor_path(name)
+                raw = anchor_bytes(name, got['pin'], got['receipt'])
+                if not os.path.lexists(anchor):
+                    publish(anchor, raw)
+                # A crash before the engine's own marker leaves the same pre-reveal anchor.
+                # Retry is possible only with the identical intact choice; never rewrite it.
+                want(bounded(anchor) == raw and self.choice(name) == got,
+                     'Квитанция раскрытия не подтверждена. Будущее не читалось')
                 return super().reveal(name, expected_pin=got['pin'])
 
         inner.__class__ = Choosing
@@ -253,8 +310,8 @@ def layer(base):
                             f"квитанция {got['receipt'][:12]}.")
                         say('Исполнение по вашему выбору: 0 — сделки не было.' if got['choice'] == 'skip' else
                             'Исполнение по вашему выбору: бумажный вход, отдельный денежный итог в этой версии не считается.')
-                    elif got['state'] == 'damaged':
-                        say('Выбор обучающегося: квитанция повреждена или не подтверждена.')
+                    elif got['state'] != 'legacy':
+                        say('Выбор обучающегося: квитанция повреждена или не подтверждена. Выбор до раскрытия не доказан.')
                     else:
                         say('Выбор обучающегося: не фиксировался (запись до этой версии). Задним числом не приписывается.')
                     say('Результат имитации: сценарии local/A/B в этом окне, после комиссий, рассчитаны моделью и от вашего выбора не зависят.')
