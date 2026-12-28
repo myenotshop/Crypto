@@ -49,7 +49,11 @@ class AVC(unittest.TestCase):
                 path = self.clip(str(n), parts)
                 stream = media.inspect_media(path)["streams"][0]
                 self.assertEqual(stream["frames"], 20)
-                self.assertEqual(stream["geometry"], {"avc_aspect":"conflict"})
+                expected = {"avc_aspect": "conflict"}
+                if n == 2:
+                    # The muxer set tkhd using 16:15 before we changed pasp.
+                    expected["track_display"] = "conflict"
+                self.assertEqual(stream["geometry"], expected)
                 self.blocked(path, "разные пропорции")
 
     def test_b_frames(self):
