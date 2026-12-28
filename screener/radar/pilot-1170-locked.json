@@ -1,0 +1,40 @@
+{
+  "source_commit": "160907f77b40cd9b5b1a33db93b879eed10ecaca",
+  "node_major": 24,
+  "synthetic_sha256": "d59e1c6355ec14d0dd2f3abf775fcd27efa1a172907d9d3f7ad35bab7b415083",
+  "source_sha256": {
+    "view.html": "899e804131903eec0831582b1c39f918f510ae67e4d2be4480cad683ebaec26d",
+    "radar.js": "e04df1319cb5b57ae9e9a094d6d1175f2cff26bead0ce809329a124c576cdb1d",
+    "view.js": "529f5ff3a600bab0bae3d332908a5178077da13f5a158205d1815218d15556d4",
+    "history.js": "5b749f8db014ed9897e0650092b9a7aaf142f55302c21b4a5f90ea0ad14983b3",
+    "feed.js": "6fd9146be70195709f760753d4b4e1ab9e2fdc056425d68a62e5a13142fae804",
+    "focus.js": "9e3dc99c8d209ca995e5ef4de6a778a1c1a097ff7e33abfb2196c5377037e183",
+    "journal.js": "07b7162a6b389cea96826f3d498abe9b310ba91dc09dcbbfa7d76989db1f724c",
+    "structure.html": "ceae4ca0bf967c2cf4003f0bdadc5217dcaeda1c622b614dad2ac3f9f0719a9b",
+    "structure.js": "7c42c48601c6de00a6f464f5d9f62306b1359dc7c62f68a436a0be31fd56a99b",
+    "build.js": "92a6590e28524fde74fd9b5b7ee704a7c6c14c14edde22d74976ac0b99cc0032",
+    "pilot.cjs": "52716e7416a2268cca8f1c9af62353cd0a6f73bc454f35e0593e6e65e5663763",
+    "market-build.cjs": "41da74b6805b49bd1bdd6fd31a661a10c616cea6f7ad38e61e233f7a44573ea8",
+    "chart-first.cjs": "88fcaf90e24c6c7b59da3a571d8edccc10d15aca3edb549ef726a5e9971a758d",
+    "chart-browser1158.cjs": "abd494f6fbd423fde2d55230fac31f2efa0e4fa50fa9fcd0a0b2093c43a60aca",
+    "chart-fixture1160.cjs": "238531a1e5a60b707fbace28febb4c03e5c00de9f55f2bc1abb1314d66e4da53",
+    "chart-test.cjs": "68a447b1b6323e02c9763cb3c70b240c948a8a072e29bf2b3eda5669d810163c",
+    "chart-m1boundary.cjs": "e5af4c8f2976663a59349061c1c64cdf12b8d1ac2d13ff25346521a19872b1b2",
+    "chart-freshness1158.cjs": "adbb335517685add48023edcd392f5869ff1f5848e560399c05c041b90b7451e",
+    "chart-archive-edge1164.cjs": "f442291ed61cb6b30d39ba772f99ed1358c05c4ca7fe90e65b3f6488bdab7373",
+    "chart-race1164.cjs": "acf50971ec53f66fc3828ca97331243fb414ec4abbeac32109876c55bcf623d1",
+    "chart-label-times1167.cjs": "3d621cd44997f3b5d92f150e7766897b6dc4e7dcdff49bf7e3ad227ebc1a787b",
+    "chart-kline-guard1167.cjs": "2a2a743866913fdf5d6c58cfb4598377e1af2af92017f12c0a84a32937f3b451",
+    "chart-channel-stop1170.cjs": "9dc8e5ab726095f18dd9d2eb7db582bef141bbdc362fd77594ce79668d026b01"
+  },
+  "checks": {
+    "chart-channel-stop1170.cjs": "23/23",
+    "chart-kline-guard1167.cjs": "44/44",
+    "chart-label-times1167.cjs": "27/27",
+    "chart-m1boundary.cjs": "34/34",
+    "chart-freshness1158.cjs": "13/13",
+    "chart-archive-edge1164.cjs": "9/9",
+    "chart-race1164.cjs": "10/10",
+    "chart-test.cjs": "market auto, incomplete bar exclusion, retry, failure, pause, SOL, replay OK"
+  }
+}
