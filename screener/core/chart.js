@@ -1,0 +1,256 @@
+'use strict';
+// Экран графика. get и pins берутся из радара: запросы идут через его общую паузу при лимите Binance.
+(()=>{
+const {frames}=Market,L=LightweightCharts,$=id=>document.getElementById(id),el=id=>$('ch'+id);
+const root=$('enotChart'),archive=/* HISTORY */{};
+const POLL=3000,FULL=1000,TAIL=50;
+
+function screen(name){
+ document.body.dataset.screen=name;
+ for(const b of $('screens').children)b.setAttribute('aria-pressed',String(b.dataset.screen===name));
+ scrollTo(0,0);
+}
+for(const b of $('screens').children)b.onclick=()=>screen(b.dataset.screen);
+
+const KEY='enot-chart-v1',view={symbol:'BTCUSDT',tf:'15m',layer:false,mode:'all',width:2};
+try{
+ const s=JSON.parse(localStorage.getItem(KEY))||{};
+ if(Market.ticker(s.symbol||'')===s.symbol)view.symbol=s.symbol;
+ if(Object.hasOwn(frames,s.tf))view.tf=s.tf;
+ if(['all','low','high'].includes(s.mode))view.mode=s.mode;
+ if([1,2,3].includes(s.width))view.width=s.width;
+ view.layer=s.layer===true;
+}catch{}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(view))}catch{}};
+
+// Время биржи хранится в UTC, показываем Киев.
+const kyiv=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+function parts(t){const p={};for(const x of kyiv.formatToParts(t))p[x.type]=x.value;return p}
+const big=()=>['1d','1w','1M'].includes(shown?.tf||view.tf);
+function stamp(t){
+ if(big()){const [y,m,d]=new Date(t).toISOString().slice(0,10).split('-');return d+'.'+m+'.'+y}
+ const p=parts(t);return p.day+'.'+p.month+' '+p.hour+':'+p.minute;
+}
+const clock=t=>{const p=parts(t);return p.hour+':'+p.minute+':'+p.second};
+const money=(v,d)=>v.toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d});
+
+// shown — то, что сейчас на экране: пара, интервал, закрытые свечи, текущая свеча, источник.
+let shown=null,live=true,end=null,chosen=-1,current=[],digits=2;
+let job=null,timer=0,failures=0,shift=0,lastOk=0;
+
+const chart=L.createChart(el('Plot'),{autoSize:true,
+ layout:{background:{type:L.ColorType.Solid,color:'#0d1420'},textColor:'#a2b0c7',attributionLogo:true},
+ grid:{vertLines:{color:'#1a2534'},horzLines:{color:'#1a2534'}},
+ crosshair:{mode:L.CrosshairMode.Normal},
+ localization:{locale:'ru-RU',timeFormatter:t=>stamp(t*1000)},
+ rightPriceScale:{borderColor:'#263345',scaleMargins:{top:.1,bottom:.22}},
+ timeScale:{borderColor:'#263345',timeVisible:true,barSpacing:9,rightOffset:6,minBarSpacing:1,tickMarkMaxCharacterLength:11,
+  tickMarkFormatter:(t,type)=>{
+   const s=stamp(t*1000);
+   if(big())return type===L.TickMarkType.Year?s.slice(6):type===L.TickMarkType.Month?s.slice(3):s.slice(0,5);
+   return type<=L.TickMarkType.DayOfMonth?s:s.slice(6);
+  }}});
+const candles=chart.addSeries(L.CandlestickSeries,{upColor:'#38ceb2',downColor:'#f37880',wickUpColor:'#38ceb2',wickDownColor:'#f37880',borderVisible:false});
+const volume=chart.addSeries(L.HistogramSeries,{priceScaleId:'v',priceFormat:{type:'volume'},priceLineVisible:false,lastValueVisible:false});
+volume.priceScale().applyOptions({scaleMargins:{top:.85,bottom:0}});
+const link=chart.addSeries(L.LineSeries,{color:'#facc80',lineWidth:2,lineStyle:L.LineStyle.Dashed,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
+const labels=L.createSeriesMarkers(candles,[]);
+const colors={HL:'#65e2bf',HH:'#65e2bf',LL:'#ff9988',LH:'#ff9988'};
+const names={L:'Первый минимум',H:'Первый максимум',HL:'Минимум выше предыдущего',LL:'Минимум ниже предыдущего',LH:'Максимум ниже предыдущего',HH:'Максимум выше предыдущего',EQL:'Равные минимумы',EQH:'Равные максимумы'};
+
+const visible=()=>end===null?shown.rows:shown.rows.slice(0,end);
+function feedText(state,text){el('Feed').dataset.state=state;el('Feed').textContent=text}
+function price(){
+ const open=end===null&&live?shown?.open:null;
+ el('Price').textContent=open?money(open[4],digits):'';
+ el('Price').className=open?(open[4]>=open[1]?'yes':'no'):'';
+ root.dataset.price=open?open[4]:'';
+}
+function draw(fresh=false){
+ if(!shown)return;
+ const rows=visible(),open=end===null?shown.open:null,bars=open?rows.concat([open]):rows;
+ const scale=chart.timeScale(),range=scale.getVisibleLogicalRange(),behind=!fresh&&scale.scrollPosition()<0;
+ digits=Market.decimals(shown.rows);
+ candles.applyOptions({priceFormat:{type:'price',precision:digits,minMove:10**-digits}});
+ candles.setData(bars.map(([t,open,high,low,close],i)=>({time:t/1000,open,high,low,close,
+  // Незакрытая свеча бледнее: в разметке она не участвует.
+  ...(i===rows.length?{color:close>=open?'#38ceb270':'#f3788070'}:{})})));
+ volume.setData(bars.map(r=>({time:r[0]/1000,value:r[5],color:r[4]>=r[1]?'#38ceb255':'#f3788055'})));
+ if(fresh){chart.priceScale('right').applyOptions({autoScale:true});scale.resetTimeScale()}
+ else if(behind&&range)scale.setVisibleLogicalRange(range);
+ el('Empty').hidden=true;
+ el('Name').textContent=shown.symbol.slice(0,-4)+' / USDT · '+frames[shown.tf];
+ el('Range').min=Math.min(5,shown.rows.length);el('Range').max=shown.rows.length;el('Range').value=rows.length;
+ el('Count').textContent=stamp(rows.at(-1)[0])+' · '+rows.length+' из '+shown.rows.length;
+ el('Tv').href='https://www.tradingview.com/chart/?symbol=BINANCE%3A'+encodeURIComponent(shown.symbol)+'.P&interval='+{'1m':'1','3m':'3','5m':'5','15m':'15','1h':'60','4h':'240','1d':'1D','1w':'1W','1M':'1M'}[shown.tf];
+ price();mark();
+ Object.assign(root.dataset,{symbol:shown.symbol,tf:shown.tf,source:shown.source,closed:rows.length,last:rows.at(-1)[0],open:open?open[0]:''});
+}
+function mark(){
+ if(!shown)return;
+ const rows=visible(),on=view.layer,wanted=low=>view.mode==='all'||low===(view.mode==='low');
+ el('Layer').setAttribute('aria-pressed',String(on));
+ for(const id of ['Mode','Width','Back','Forward'])el(id).disabled=!on;
+ const keep=current[chosen];
+ current=on?Market.marks(rows,view.width).filter(m=>wanted(m.low)):[];
+ chosen=keep?current.findIndex(m=>rows[m.i][0]===keep.t&&m.low===keep.low):-1;
+ for(const m of current)m.t=rows[m.i][0];
+ const wait=on?[true,false].filter(wanted).map(low=>Market.waiting(rows,view.width,low)).filter(Boolean):[];
+ const q=current[chosen],put=(i,low,color,text,extra)=>({time:rows[i][0]/1000,position:low?'belowBar':'aboveBar',color,shape:'circle',size:.5,text,...extra});
+ const list=current.map((m,k)=>put(m.i,m.low,k===chosen?'#ffffff':colors[m.tag]||'#e7c679',m.tag));
+ for(const w of wait)list.push(put(w.i,w.low,'#ffc36c','?'));
+ if(q)list.push(put(q.confirm,!q.low,'#8db6ff','✓',{shape:'square'}));
+ labels.setMarkers(list.sort((a,b)=>a.time-b.time));
+ link.setData(q?.prev?[q.prev,q].map(m=>({time:rows[m.i][0]/1000,value:m.p})):[]);
+ el('Wait').textContent=wait.map(w=>'? '+(w.low?'Минимум ':'Максимум ')+money(w.p,digits)+' · справа закрыто '+w.have+' из '+w.need).join('\n');
+ el('Note').textContent=!on?'Включи разметку, и Енот отметит минимумы и максимумы.':!current.length?'На этом участке подтверждённых точек нет.':
+  !q?'Меток на графике '+current.length+'. Нажми на любую, чтобы увидеть, с чем Енот её сравнил.':
+  q.tag+' · '+names[q.tag]+' · '+(q.prev?money(q.prev.p,digits)+' ('+stamp(rows[q.prev.i][0])+') → ':'')+money(q.p,digits)+' ('+stamp(q.t)+') · подтверждено ✓ закрытием в '+stamp(Market.next(rows[q.confirm][0],shown.tf));
+ root.dataset.marks=current.map(m=>m.tag+':'+m.t).join(' ');
+}
+function show(symbol,tf,rows,open,source){
+ const same=shown&&shown.symbol===symbol&&shown.tf===tf&&shown.source===source;
+ if(!same){chosen=-1;current=[]}
+ shown={symbol,tf,rows,open,source,trades:0};
+ draw(!same);
+}
+function controls(){
+ for(const b of el('Periods').children)b.setAttribute('aria-pressed',String(b.dataset.tf===view.tf));
+ el('Live').setAttribute('aria-pressed',String(live&&end===null));
+ el('Archive').setAttribute('aria-pressed',String(!live));
+ if(document.activeElement!==el('Symbol'))el('Symbol').value=view.symbol.slice(0,-4);
+}
+function halt(){clearTimeout(timer);timer=0;job?.abort();job=null}
+
+async function poll(){
+ halt();
+ if(!live||end!==null||document.hidden)return;
+ const ctrl=job=new AbortController(),{symbol,tf}=view,signal=ctrl.signal;
+ const base=shown?.symbol===symbol&&shown.tf===tf&&shown.source==='live'?shown:null;
+ const read=n=>get('klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf+'&limit='+n,signal);
+ try{
+  const started=Date.now(),[{serverTime},raw]=await Promise.all([get('time',signal),read(base?TAIL:FULL)]);
+  let data=Market.parse(raw,tf,serverTime);
+  let rows=base?Market.merge(base.rows,data.closed,tf):data.closed;
+  if(!rows){data=Market.parse(await read(FULL),tf,serverTime);rows=data.closed}
+  if(job!==ctrl)return;
+  if(Date.now()-started>10000)throw Error('Ответ шёл слишком долго.');
+  if(rows.length<5)throw Object.assign(Error('У этой пары слишком мало закрытых свечей. Выбери интервал меньше.'),{fatal:true});
+  // Та же свеча с меньшим числом сделок — ответ с отставшего сервера.
+  if(base?.open&&data.open?.[0]===base.open[0]&&data.trades<base.trades)data={open:base.open,trades:base.trades};
+  shift=serverTime-Date.now();failures=0;lastOk=Date.now();
+  show(symbol,tf,rows,data.open,'live');shown.trades=data.trades;
+  feedText('live','● Живой рынок · Binance Futures · обновлено в '+clock(serverTime));
+  timer=setTimeout(poll,POLL);
+ }catch(e){
+  if(job!==ctrl)return;
+  lost(e,symbol,tf);
+ }finally{if(job===ctrl)job=null}
+}
+function lost(e,symbol,tf){
+ const here=shown?.symbol===symbol&&shown.tf===tf&&shown.source==='live';
+ if(here&&shown.open){shown.open=null;draw()}
+ price();
+ if(!here&&shown){shown=null;el('Price').textContent=''}
+ const why=e.http===400?'Binance не знает пару '+symbol+'.':e.http===451||e.http===403?'Binance закрыл доступ из этой сети.':
+  e instanceof TypeError||e.name==='AbortError'?'Нет связи с Binance. Проверь интернет и доступ к fapi.binance.com.':e.message;
+ const stop=e.fatal||e.http===400,wait=Math.min(60,5*2**failures++);
+ const text=why+(stop?' Обновление остановлено.':' Повтор через '+wait+' с.');
+ feedText('lost','○ '+text+(here?' На экране закрытые свечи до '+stamp(Market.next(shown.rows.at(-1)[0],tf))+'.':''));
+ if(!here){el('Empty').hidden=false;el('Empty').textContent=text;el('Name').textContent=symbol.slice(0,-4)+' / USDT · '+frames[tf]}
+ if(!stop)timer=setTimeout(poll,wait*1000);
+}
+function open(symbol,tf){
+ const same=symbol===view.symbol&&tf===view.tf;
+ view.symbol=symbol;view.tf=tf;save();end=null;failures=0;
+ if(symbol!=='BTCUSDT')live=true;
+ if(!live){halt();past()}
+ else{
+  // Чужие свечи под новым названием не оставляем.
+  if(!same||shown?.source!=='live'){shown=null;price();el('Empty').hidden=false;el('Empty').textContent='Загружаю '+symbol.slice(0,-4)+' · '+frames[tf]+'…'}
+  el('Name').textContent=symbol.slice(0,-4)+' / USDT · '+frames[tf];
+  feedText('wait','Загружаю свечи Binance…');poll();
+ }
+ controls();
+}
+function past(){
+ show('BTCUSDT',view.tf,archive[view.tf],null,'archive');
+ feedText('past','Учебный архив Binance · до '+stamp(Market.next(shown.rows.at(-1)[0],view.tf))+' · рынок выключен');
+}
+function replay(n){
+ if(!shown)return;
+ halt();
+ const top=shown.rows.length;
+ end=Math.min(top,Math.max(Math.min(5,top),n));
+ // Правее выбранной свечи ничего не рисуем и не считаем.
+ draw();chart.timeScale().scrollToPosition(6,false);
+ feedText('past','Повтор истории · всё, что правее, скрыто · '+(shown.source==='live'?'рынок на паузе':'архив'));
+ controls();
+}
+function step(d){
+ if(!current.length)return;
+ chosen=chosen<0?(d<0?current.length-1:0):Math.min(current.length-1,Math.max(0,chosen+d));
+ mark();
+ const scale=chart.timeScale(),r=scale.getVisibleLogicalRange(),i=current[chosen].i;
+ if(r&&(i<r.from+2||i>r.to-2)){const half=(r.to-r.from)/2;scale.setVisibleLogicalRange({from:i-half,to:i+half})}
+}
+
+for(const [id,label] of Object.entries(frames)){
+ const b=document.createElement('button');b.type='button';b.textContent=label;b.dataset.tf=id;b.onclick=()=>open(view.symbol,id);el('Periods').append(b);
+}
+el('Pick').onsubmit=e=>{
+ e.preventDefault();const s=Market.ticker(el('Symbol').value);
+ el('Symbol').blur();
+ if(s)open(s,view.tf);else feedText('lost','Проверь тикер. Например BTC или SOL.');
+};
+el('Symbol').onfocus=()=>{
+ el('Pins').replaceChildren(...new Set(['BTC','ETH','SOL',...[...pins].map(s=>s.slice(0,-4))]).values().map(s=>new Option(s)));
+ el('Symbol').select();
+};
+el('Live').onclick=()=>{live=true;open(view.symbol,view.tf)};
+el('Archive').onclick=()=>{live=false;open('BTCUSDT',view.tf)};
+el('Layer').onclick=()=>{view.layer=!view.layer;chosen=-1;save();mark()};
+el('Mode').value=view.mode;el('Width').value=view.width;
+el('Mode').onchange=()=>{view.mode=el('Mode').value;save();mark()};
+el('Width').onchange=()=>{view.width=Number(el('Width').value);chosen=-1;save();mark()};
+el('Back').onclick=()=>step(-1);el('Forward').onclick=()=>step(1);
+el('Range').oninput=e=>replay(Number(e.target.value));
+el('Prev').onclick=()=>replay((end??shown?.rows.length)-1);el('Next').onclick=()=>replay((end??shown?.rows.length)+1);
+chart.subscribeCrosshairMove(e=>{
+ const b=e.seriesData?.get(candles),v=e.seriesData?.get(volume);
+ el('Hover').textContent=b?stamp(b.time*1000)+'   О '+money(b.open,digits)+'  В '+money(b.high,digits)+'  Н '+money(b.low,digits)+'  З '+money(b.close,digits)+(v?'  Оборот '+turnover(v.value):''):'';
+});
+chart.subscribeClick(e=>{
+ if(!e.point||!current.length)return;
+ const rows=visible(),x=t=>chart.timeScale().timeToCoordinate(t/1000);
+ let best=-1,near=16;
+ current.forEach((m,k)=>{
+  const px=x(m.t);if(px===null)return;
+  // Лой и хай на одной свече различаем по тому, куда нажали.
+  const mid=candles.priceToCoordinate((rows[m.i][2]+rows[m.i][3])/2),side=(e.point.y>mid)===m.low?0:3;
+  const d=Math.abs(px-e.point.x)+side;if(d<near){near=d;best=k}
+ });
+ if(best!==chosen){chosen=best;mark()}
+});
+// Монета из радара открывается здесь. С Ctrl или средней кнопкой ссылка работает как раньше.
+document.addEventListener('click',e=>{
+ const a=e.target.closest?.('a[href^="https://digash.live/app/coins-view/BINANCE_FUTURES/"]');
+ if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.button)return;
+ const s=Market.ticker(decodeURIComponent(a.href.split('/').pop()));
+ if(!s)return;
+ e.preventDefault();live=true;screen('chart');open(s,'1m');
+});
+document.addEventListener('visibilitychange',()=>{
+ if(!live||end!==null)return;
+ if(!document.hidden)return void poll();
+ halt();if(shown?.open){shown.open=null;draw()}
+ feedText('wait','Вкладка была скрыта. Обновляю…');
+});
+addEventListener('online',()=>{if(live&&end===null&&!job)poll()});
+setInterval(()=>{
+ const o=end===null&&shown?.open;
+ const s=o?Math.max(0,Math.ceil((Market.next(o[0],shown.tf)-Date.now()-shift)/1000)):0;
+ el('Left').textContent=o?'до закрытия '+(s>=86400?Math.floor(s/86400)+' д ':'')+(s>=3600?String(Math.floor(s%86400/3600)).padStart(2,'0')+':':'')+String(Math.floor(s%3600/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'):'';
+},500);
+screen('chart');open(view.symbol,view.tf);
+})();
