@@ -1,0 +1,9394 @@
+{
+ "cells": {
+  "fade/hidden": {
+   "ALWAYS": {
+    "coverage": [
+     160000,
+     160000,
+     1.0
+    ],
+    "coverage_ci": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "delay": null,
+    "excess_per_series": [
+     12.8875,
+     12.7187,
+     13.0563
+    ],
+    "excess_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     128000,
+     0.2014
+    ],
+    "missed": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "missed_but_silent": [
+     0,
+     2000
+    ],
+    "needless": [
+     0,
+     32000,
+     0.0
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 160000
+    },
+    "saved": 0.0,
+    "tail_coverage": 1.0,
+    "utility": [
+     -0.4025,
+     -0.4114,
+     -0.3935
+    ],
+    "utility_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "BUDGET": {
+    "alarms_by_30": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "alarms_to_end": [
+     83,
+     2000,
+     0.0336,
+     0.0512
+    ],
+    "coverage": [
+     159333,
+     160000,
+     0.9958
+    ],
+    "coverage_ci": [
+     0.9958,
+     0.9945,
+     0.9971
+    ],
+    "delay": 54.0,
+    "excess_per_series": [
+     12.7942,
+     12.628,
+     12.9604
+    ],
+    "excess_vs_always": [
+     -0.0933,
+     -0.1269,
+     -0.0597
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     127333,
+     0.201
+    ],
+    "missed": [
+     1942,
+     2000,
+     0.9627,
+     0.9775
+    ],
+    "missed_but_silent": [
+     0,
+     1942
+    ],
+    "needless": [
+     0,
+     32000,
+     0.0
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 159333,
+     "weakened": 667
+    },
+    "saved": 0.3281,
+    "tail_coverage": 0.9905,
+    "utility": [
+     -0.3986,
+     -0.4074,
+     -0.3898
+    ],
+    "utility_vs_always": [
+     0.0038,
+     0.0024,
+     0.0053
+    ]
+   },
+   "FROZEN07": {
+    "alarms_by_30": [
+     3,
+     2000,
+     0.0005,
+     0.0044
+    ],
+    "alarms_to_end": [
+     645,
+     2000,
+     0.3024,
+     0.3433
+    ],
+    "coverage": [
+     90573,
+     160000,
+     0.5661
+    ],
+    "coverage_ci": [
+     0.5661,
+     0.5601,
+     0.5721
+    ],
+    "delay": 50.0,
+    "excess_per_series": [
+     4.6675,
+     4.5791,
+     4.7558
+    ],
+    "excess_vs_always": [
+     -8.22,
+     -8.4155,
+     -8.0245
+    ],
+    "false": [
+     1,
+     2000,
+     0.0001,
+     0.0028
+    ],
+    "found_within_20": [
+     14,
+     1999,
+     0.0042,
+     0.0117
+    ],
+    "gap_kept": [
+     60319,
+     0.1548
+    ],
+    "missed": [
+     1355,
+     1999,
+     0.657,
+     0.698
+    ],
+    "missed_but_silent": [
+     943,
+     1355
+    ],
+    "needless": [
+     1746,
+     32000,
+     0.0546
+    ],
+    "needless_price": 0.3514,
+    "reasons": {
+     "blind": 18577,
+     "few": 4384,
+     "low_confidence": 22000,
+     "published": 90573,
+     "tie": 834,
+     "warning": 23632
+    },
+    "saved": 27.3486,
+    "tail_coverage": 0.2253,
+    "utility": [
+     -0.0578,
+     -0.063,
+     -0.0525
+    ],
+    "utility_vs_always": [
+     0.3447,
+     0.3359,
+     0.3534
+    ]
+   },
+   "MAIN": {
+    "alarms_by_30": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "alarms_to_end": [
+     231,
+     2000,
+     0.1022,
+     0.1303
+    ],
+    "coverage": [
+     74025,
+     160000,
+     0.4627
+    ],
+    "coverage_ci": [
+     0.4627,
+     0.4563,
+     0.469
+    ],
+    "delay": 54.0,
+    "excess_per_series": [
+     3.3063,
+     3.2414,
+     3.3712
+    ],
+    "excess_vs_always": [
+     -9.5812,
+     -9.7666,
+     -9.3958
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     1,
+     2000,
+     0.0001,
+     0.0028
+    ],
+    "gap_kept": [
+     52982,
+     0.1248
+    ],
+    "missed": [
+     1792,
+     2000,
+     0.8819,
+     0.9086
+    ],
+    "missed_but_silent": [
+     1705,
+     1792
+    ],
+    "needless": [
+     10957,
+     32000,
+     0.3424
+    ],
+    "needless_price": 2.9018,
+    "reasons": {
+     "confident": 74025,
+     "scarce": 28141,
+     "suspect": 10836,
+     "undetermined": 44524,
+     "weakened": 2474
+    },
+    "saved": 30.3867,
+    "tail_coverage": 0.1379,
+    "utility": [
+     -0.0548,
+     -0.0587,
+     -0.051
+    ],
+    "utility_vs_always": [
+     0.3476,
+     0.339,
+     0.3562
+    ]
+   },
+   "alarm_main_minus_BUDGET": [
+    0.074,
+    0.0621,
+    0.0859
+   ],
+   "alarm_main_minus_FROZEN07": [
+    -0.207,
+    -0.2253,
+    -0.1887
+   ],
+   "utility_main_minus_BUDGET": [
+    0.3438,
+    0.3353,
+    0.3522
+   ],
+   "utility_main_minus_FROZEN07": [
+    0.0029,
+    -0.0012,
+    0.0071
+   ]
+  },
+  "fade/late": {
+   "ALWAYS": {
+    "coverage": [
+     160000,
+     160000,
+     1.0
+    ],
+    "coverage_ci": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "delay": null,
+    "excess_per_series": [
+     12.8875,
+     12.7187,
+     13.0563
+    ],
+    "excess_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     128000,
+     0.2014
+    ],
+    "missed": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "missed_but_silent": [
+     0,
+     2000
+    ],
+    "needless": [
+     0,
+     32000,
+     0.0
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 160000
+    },
+    "saved": 0.0,
+    "tail_coverage": 1.0,
+    "utility": [
+     -0.4025,
+     -0.4114,
+     -0.3935
+    ],
+    "utility_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "BUDGET": {
+    "alarms_by_30": [
+     1,
+     2000,
+     0.0001,
+     0.0028
+    ],
+    "alarms_to_end": [
+     107,
+     2000,
+     0.0445,
+     0.0642
+    ],
+    "coverage": [
+     159180,
+     160000,
+     0.9949
+    ],
+    "coverage_ci": [
+     0.9949,
+     0.9934,
+     0.9963
+    ],
+    "delay": 55,
+    "excess_per_series": [
+     12.77,
+     12.6032,
+     12.9368
+    ],
+    "excess_vs_always": [
+     -0.1175,
+     -0.1534,
+     -0.0816
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     1,
+     2000,
+     0.0001,
+     0.0028
+    ],
+    "gap_kept": [
+     127180,
+     0.2008
+    ],
+    "missed": [
+     1925,
+     2000,
+     0.9532,
+     0.97
+    ],
+    "missed_but_silent": [
+     0,
+     1925
+    ],
+    "needless": [
+     0,
+     32000,
+     0.0
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 159180,
+     "weakened": 820
+    },
+    "saved": 0.4008,
+    "tail_coverage": 0.9886,
+    "utility": [
+     -0.3976,
+     -0.4064,
+     -0.3888
+    ],
+    "utility_vs_always": [
+     0.0049,
+     0.0033,
+     0.0064
+    ]
+   },
+   "FROZEN07": {
+    "alarms_by_30": [
+     42,
+     2000,
+     0.0156,
+     0.0283
+    ],
+    "alarms_to_end": [
+     1774,
+     2000,
+     0.8724,
+     0.9001
+    ],
+    "coverage": [
+     26318,
+     160000,
+     0.1645
+    ],
+    "coverage_ci": [
+     0.1645,
+     0.1617,
+     0.1673
+    ],
+    "delay": 42.0,
+    "excess_per_series": [
+     0.5622,
+     0.5158,
+     0.6087
+    ],
+    "excess_vs_always": [
+     -12.3253,
+     -12.4989,
+     -12.1516
+    ],
+    "false": [
+     6,
+     2000,
+     0.0014,
+     0.0065
+    ],
+    "found_within_20": [
+     92,
+     1994,
+     0.0378,
+     0.0563
+    ],
+    "gap_kept": [
+     10999,
+     0.1022
+    ],
+    "missed": [
+     226,
+     1994,
+     0.1002,
+     0.128
+    ],
+    "missed_but_silent": [
+     218,
+     226
+    ],
+    "needless": [
+     16681,
+     32000,
+     0.5213
+    ],
+    "needless_price": 2.8795,
+    "reasons": {
+     "blind": 91475,
+     "few": 11402,
+     "low_confidence": 15156,
+     "published": 26318,
+     "tie": 4557,
+     "warning": 11092
+    },
+    "saved": 36.5899,
+    "tail_coverage": 0.0171,
+    "utility": [
+     0.0301,
+     0.0269,
+     0.0332
+    ],
+    "utility_vs_always": [
+     0.4325,
+     0.4237,
+     0.4414
+    ]
+   },
+   "MAIN": {
+    "alarms_by_30": [
+     5,
+     2000,
+     0.0011,
+     0.0058
+    ],
+    "alarms_to_end": [
+     1891,
+     2000,
+     0.9347,
+     0.9546
+    ],
+    "coverage": [
+     14060,
+     160000,
+     0.0879
+    ],
+    "coverage_ci": [
+     0.0879,
+     0.0852,
+     0.0906
+    ],
+    "delay": 45.0,
+    "excess_per_series": [
+     0.5652,
+     0.5217,
+     0.6087
+    ],
+    "excess_vs_always": [
+     -12.3223,
+     -12.4993,
+     -12.1453
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     23,
+     2000,
+     0.0077,
+     0.0172
+    ],
+    "gap_kept": [
+     9808,
+     0.1153
+    ],
+    "missed": [
+     184,
+     2000,
+     0.0801,
+     0.1055
+    ],
+    "missed_but_silent": [
+     173,
+     184
+    ],
+    "needless": [
+     27748,
+     32000,
+     0.8671
+    ],
+    "needless_price": 5.7192,
+    "reasons": {
+     "confident": 14060,
+     "scarce": 50147,
+     "suspect": 14000,
+     "undetermined": 46390,
+     "weakened": 35403
+    },
+    "saved": 36.5323,
+    "tail_coverage": 0.0176,
+    "utility": [
+     -0.0077,
+     -0.0102,
+     -0.0053
+    ],
+    "utility_vs_always": [
+     0.3947,
+     0.3857,
+     0.4037
+    ]
+   },
+   "alarm_main_minus_BUDGET": [
+    0.892,
+    0.8784,
+    0.9056
+   ],
+   "alarm_main_minus_FROZEN07": [
+    0.0585,
+    0.0457,
+    0.0713
+   ],
+   "utility_main_minus_BUDGET": [
+    0.3898,
+    0.3809,
+    0.3988
+   ],
+   "utility_main_minus_FROZEN07": [
+    -0.0378,
+    -0.0405,
+    -0.0351
+   ]
+  },
+  "fade/random": {
+   "ALWAYS": {
+    "coverage": [
+     160000,
+     160000,
+     1.0
+    ],
+    "coverage_ci": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "delay": null,
+    "excess_per_series": [
+     12.8875,
+     12.7187,
+     13.0563
+    ],
+    "excess_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     128000,
+     0.2014
+    ],
+    "missed": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "missed_but_silent": [
+     0,
+     2000
+    ],
+    "needless": [
+     0,
+     32000,
+     0.0
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 160000
+    },
+    "saved": 0.0,
+    "tail_coverage": 1.0,
+    "utility": [
+     -0.4025,
+     -0.4114,
+     -0.3935
+    ],
+    "utility_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "BUDGET": {
+    "alarms_by_30": [
+     2,
+     2000,
+     0.0003,
+     0.0036
+    ],
+    "alarms_to_end": [
+     1354,
+     2000,
+     0.6562,
+     0.6971
+    ],
+    "coverage": [
+     144235,
+     160000,
+     0.9015
+    ],
+    "coverage_ci": [
+     0.9015,
+     0.8962,
+     0.9068
+    ],
+    "delay": 52,
+    "excess_per_series": [
+     10.5205,
+     10.4003,
+     10.6407
+    ],
+    "excess_vs_always": [
+     -2.367,
+     -2.506,
+     -2.228
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     7,
+     2000,
+     0.0017,
+     0.0072
+    ],
+    "gap_kept": [
+     112235,
+     0.1875
+    ],
+    "missed": [
+     825,
+     2000,
+     0.3911,
+     0.4342
+    ],
+    "missed_but_silent": [
+     0,
+     825
+    ],
+    "needless": [
+     0,
+     32000,
+     0.0
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 144235,
+     "weakened": 15765
+    },
+    "saved": 7.7061,
+    "tail_coverage": 0.7776,
+    "utility": [
+     -0.3038,
+     -0.3102,
+     -0.2975
+    ],
+    "utility_vs_always": [
+     0.0986,
+     0.0926,
+     0.1047
+    ]
+   },
+   "FROZEN07": {
+    "alarms_by_30": [
+     49,
+     2000,
+     0.0186,
+     0.0322
+    ],
+    "alarms_to_end": [
+     1739,
+     2000,
+     0.854,
+     0.8836
+    ],
+    "coverage": [
+     60013,
+     160000,
+     0.3751
+    ],
+    "coverage_ci": [
+     0.3751,
+     0.3696,
+     0.3806
+    ],
+    "delay": 40,
+    "excess_per_series": [
+     1.6016,
+     1.5447,
+     1.6585
+    ],
+    "excess_vs_always": [
+     -11.2859,
+     -11.4604,
+     -11.1113
+    ],
+    "false": [
+     4,
+     2000,
+     0.0008,
+     0.0051
+    ],
+    "found_within_20": [
+     119,
+     1996,
+     0.0501,
+     0.0709
+    ],
+    "gap_kept": [
+     31614,
+     0.1013
+    ],
+    "missed": [
+     261,
+     1996,
+     0.1167,
+     0.1463
+    ],
+    "missed_but_silent": [
+     239,
+     261
+    ],
+    "needless": [
+     3601,
+     32000,
+     0.1125
+    ],
+    "needless_price": 0.6434,
+    "reasons": {
+     "blind": 5209,
+     "few": 11787,
+     "low_confidence": 43102,
+     "published": 60013,
+     "tie": 4959,
+     "warning": 34930
+    },
+    "saved": 34.6939,
+    "tail_coverage": 0.0499,
+    "utility": [
+     0.0315,
+     0.0273,
+     0.0357
+    ],
+    "utility_vs_always": [
+     0.4339,
+     0.4255,
+     0.4424
+    ]
+   },
+   "MAIN": {
+    "alarms_by_30": [
+     6,
+     2000,
+     0.0014,
+     0.0065
+    ],
+    "alarms_to_end": [
+     1697,
+     2000,
+     0.8321,
+     0.8635
+    ],
+    "coverage": [
+     50475,
+     160000,
+     0.3155
+    ],
+    "coverage_ci": [
+     0.3155,
+     0.3094,
+     0.3216
+    ],
+    "delay": 46.0,
+    "excess_per_series": [
+     1.5894,
+     1.5271,
+     1.6517
+    ],
+    "excess_vs_always": [
+     -11.2981,
+     -11.4759,
+     -11.1203
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     20,
+     2000,
+     0.0065,
+     0.0154
+    ],
+    "gap_kept": [
+     31576,
+     0.1007
+    ],
+    "missed": [
+     366,
+     2000,
+     0.1667,
+     0.2005
+    ],
+    "missed_but_silent": [
+     354,
+     366
+    ],
+    "needless": [
+     13101,
+     32000,
+     0.4094
+    ],
+    "needless_price": 3.2441,
+    "reasons": {
+     "confident": 50475,
+     "scarce": 14056,
+     "suspect": 31628,
+     "undetermined": 32696,
+     "weakened": 31145
+    },
+    "saved": 34.8435,
+    "tail_coverage": 0.0401,
+    "utility": [
+     -0.0004,
+     -0.0041,
+     0.0033
+    ],
+    "utility_vs_always": [
+     0.402,
+     0.3935,
+     0.4106
+    ]
+   },
+   "alarm_main_minus_BUDGET": [
+    0.1715,
+    0.155,
+    0.188
+   ],
+   "alarm_main_minus_FROZEN07": [
+    -0.021,
+    -0.0342,
+    -0.0078
+   ],
+   "utility_main_minus_BUDGET": [
+    0.3034,
+    0.2973,
+    0.3095
+   ],
+   "utility_main_minus_FROZEN07": [
+    -0.0319,
+    -0.0353,
+    -0.0285
+   ]
+  },
+  "fade/time": {
+   "ALWAYS": {
+    "coverage": [
+     160000,
+     160000,
+     1.0
+    ],
+    "coverage_ci": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "delay": null,
+    "excess_per_series": [
+     12.8875,
+     12.7187,
+     13.0563
+    ],
+    "excess_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     128000,
+     0.2014
+    ],
+    "missed": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "missed_but_silent": [
+     0,
+     2000
+    ],
+    "needless": [
+     0,
+     32000,
+     0.0
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 160000
+    },
+    "saved": 0.0,
+    "tail_coverage": 1.0,
+    "utility": [
+     -0.4025,
+     -0.4114,
+     -0.3935
+    ],
+    "utility_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "BUDGET": {
+    "alarms_by_30": [
+     6,
+     2000,
+     0.0014,
+     0.0065
+    ],
+    "alarms_to_end": [
+     1721,
+     2000,
+     0.8446,
+     0.875
+    ],
+    "coverage": [
+     134526,
+     160000,
+     0.8408
+    ],
+    "coverage_ci": [
+     0.8408,
+     0.8349,
+     0.8467
+    ],
+    "delay": 49.0,
+    "excess_per_series": [
+     9.0649,
+     8.9721,
+     9.1577
+    ],
+    "excess_vs_always": [
+     -3.8226,
+     -3.9783,
+     -3.6669
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     14,
+     2000,
+     0.0042,
+     0.0117
+    ],
+    "gap_kept": [
+     102526,
+     0.1768
+    ],
+    "missed": [
+     410,
+     2000,
+     0.1879,
+     0.2233
+    ],
+    "missed_but_silent": [
+     0,
+     410
+    ],
+    "needless": [
+     0,
+     32000,
+     0.0
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 134526,
+     "weakened": 25474
+    },
+    "saved": 12.384,
+    "tail_coverage": 0.6414,
+    "utility": [
+     -0.2432,
+     -0.2481,
+     -0.2382
+    ],
+    "utility_vs_always": [
+     0.1593,
+     0.1525,
+     0.1661
+    ]
+   },
+   "FROZEN07": {
+    "alarms_by_30": [
+     56,
+     2000,
+     0.0216,
+     0.0362
+    ],
+    "alarms_to_end": [
+     1804,
+     2000,
+     0.8882,
+     0.9143
+    ],
+    "coverage": [
+     60054,
+     160000,
+     0.3753
+    ],
+    "coverage_ci": [
+     0.3753,
+     0.3701,
+     0.3806
+    ],
+    "delay": 40,
+    "excess_per_series": [
+     1.5104,
+     1.4582,
+     1.5625
+    ],
+    "excess_vs_always": [
+     -11.3771,
+     -11.5495,
+     -11.2048
+    ],
+    "false": [
+     5,
+     2000,
+     0.0011,
+     0.0058
+    ],
+    "found_within_20": [
+     138,
+     1995,
+     0.0588,
+     0.0812
+    ],
+    "gap_kept": [
+     31094,
+     0.0971
+    ],
+    "missed": [
+     196,
+     1995,
+     0.0859,
+     0.1121
+    ],
+    "missed_but_silent": [
+     178,
+     196
+    ],
+    "needless": [
+     3040,
+     32000,
+     0.095
+    ],
+    "needless_price": 0.5565,
+    "reasons": {
+     "few": 11192,
+     "low_confidence": 47800,
+     "published": 60054,
+     "tie": 5337,
+     "warning": 35617
+    },
+    "saved": 34.926,
+    "tail_coverage": 0.0451,
+    "utility": [
+     0.0352,
+     0.0309,
+     0.0394
+    ],
+    "utility_vs_always": [
+     0.4376,
+     0.4293,
+     0.446
+    ]
+   },
+   "MAIN": {
+    "alarms_by_30": [
+     15,
+     2000,
+     0.0046,
+     0.0123
+    ],
+    "alarms_to_end": [
+     1902,
+     2000,
+     0.9406,
+     0.9596
+    ],
+    "coverage": [
+     75003,
+     160000,
+     0.4688
+    ],
+    "coverage_ci": [
+     0.4688,
+     0.4624,
+     0.4751
+    ],
+    "delay": 42,
+    "excess_per_series": [
+     3.3497,
+     3.2855,
+     3.4139
+    ],
+    "excess_vs_always": [
+     -9.5378,
+     -9.7226,
+     -9.353
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     48,
+     2000,
+     0.0181,
+     0.0317
+    ],
+    "gap_kept": [
+     53548,
+     0.1251
+    ],
+    "missed": [
+     125,
+     2000,
+     0.0527,
+     0.074
+    ],
+    "missed_but_silent": [
+     56,
+     125
+    ],
+    "needless": [
+     10545,
+     32000,
+     0.3295
+    ],
+    "needless_price": 2.8085,
+    "reasons": {
+     "confident": 75003,
+     "scarce": 10000,
+     "suspect": 33020,
+     "weakened": 41977
+    },
+    "saved": 30.2606,
+    "tail_coverage": 0.1407,
+    "utility": [
+     -0.055,
+     -0.0588,
+     -0.0512
+    ],
+    "utility_vs_always": [
+     0.3474,
+     0.3389,
+     0.356
+    ]
+   },
+   "alarm_main_minus_BUDGET": [
+    0.0905,
+    0.0779,
+    0.1031
+   ],
+   "alarm_main_minus_FROZEN07": [
+    0.049,
+    0.0374,
+    0.0606
+   ],
+   "utility_main_minus_BUDGET": [
+    0.1882,
+    0.1837,
+    0.1926
+   ],
+   "utility_main_minus_FROZEN07": [
+    -0.0902,
+    -0.0936,
+    -0.0868
+   ]
+  },
+  "flip/hidden": {
+   "ALWAYS": {
+    "coverage": [
+     160000,
+     160000,
+     1.0
+    ],
+    "coverage_ci": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "delay": null,
+    "excess_per_series": [
+     56.133,
+     56.0168,
+     56.2492
+    ],
+    "excess_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     160000,
+     0.7017
+    ],
+    "missed": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "missed_but_silent": [
+     0,
+     2000
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 160000
+    },
+    "saved": 0.0,
+    "tail_coverage": 1.0,
+    "utility": [
+     -2.6067,
+     -2.6125,
+     -2.6008
+    ],
+    "utility_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "BUDGET": {
+    "alarms_by_30": [
+     1503,
+     2000,
+     0.7321,
+     0.7699
+    ],
+    "alarms_to_end": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "coverage": [
+     48076,
+     160000,
+     0.3005
+    ],
+    "coverage_ci": [
+     0.3005,
+     0.2936,
+     0.3073
+    ],
+    "delay": 21.0,
+    "excess_per_series": [
+     16.8664,
+     16.4966,
+     17.2362
+    ],
+    "excess_vs_always": [
+     -39.2666,
+     -39.6618,
+     -38.8714
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     947,
+     2000,
+     0.4517,
+     0.4954
+    ],
+    "gap_kept": [
+     48076,
+     0.7017
+    ],
+    "missed": [
+     2,
+     2000,
+     0.0003,
+     0.0036
+    ],
+    "missed_but_silent": [
+     0,
+     2
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 48076,
+     "weakened": 111924
+    },
+    "saved": 145.5012,
+    "tail_coverage": 0.019,
+    "utility": [
+     -0.7832,
+     -0.8004,
+     -0.7661
+    ],
+    "utility_vs_always": [
+     1.8234,
+     1.805,
+     1.8419
+    ]
+   },
+   "FROZEN07": {
+    "alarms_by_30": [
+     1989,
+     2000,
+     0.9902,
+     0.9969
+    ],
+    "alarms_to_end": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "coverage": [
+     31273,
+     160000,
+     0.1955
+    ],
+    "coverage_ci": [
+     0.1955,
+     0.1911,
+     0.1999
+    ],
+    "delay": 12.0,
+    "excess_per_series": [
+     1.754,
+     1.6803,
+     1.8278
+    ],
+    "excess_vs_always": [
+     -54.379,
+     -54.5297,
+     -54.2282
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     1876,
+     2000,
+     0.9266,
+     0.9478
+    ],
+    "gap_kept": [
+     31273,
+     0.1122
+    ],
+    "missed": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "missed_but_silent": [
+     0,
+     0
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "blind": 87892,
+     "few": 20482,
+     "low_confidence": 10745,
+     "published": 31273,
+     "tie": 532,
+     "warning": 9076
+    },
+    "saved": 167.3451,
+    "tail_coverage": 0.2166,
+    "utility": [
+     -0.0381,
+     -0.0424,
+     -0.0338
+    ],
+    "utility_vs_always": [
+     2.5686,
+     2.5602,
+     2.5769
+    ]
+   },
+   "MAIN": {
+    "alarms_by_30": [
+     1452,
+     2000,
+     0.706,
+     0.7451
+    ],
+    "alarms_to_end": [
+     1999,
+     2000,
+     0.9972,
+     0.9999
+    ],
+    "coverage": [
+     154,
+     160000,
+     0.001
+    ],
+    "coverage_ci": [
+     0.001,
+     0.0008,
+     0.0012
+    ],
+    "delay": 23,
+    "excess_per_series": [
+     0.0516,
+     0.0415,
+     0.0617
+    ],
+    "excess_vs_always": [
+     -56.0814,
+     -56.1993,
+     -55.9635
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     765,
+     2000,
+     0.3614,
+     0.404
+    ],
+    "gap_kept": [
+     154,
+     0.6701
+    ],
+    "missed": [
+     1,
+     2000,
+     0.0001,
+     0.0028
+    ],
+    "missed_but_silent": [
+     1,
+     1
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 154,
+     "scarce": 43065,
+     "suspect": 7073,
+     "undetermined": 1156,
+     "weakened": 108552
+    },
+    "saved": 207.7998,
+    "tail_coverage": 0.0,
+    "utility": [
+     -0.0024,
+     -0.0029,
+     -0.0019
+    ],
+    "utility_vs_always": [
+     2.6043,
+     2.5984,
+     2.6101
+    ]
+   },
+   "alarm_main_minus_BUDGET": [
+    -0.0005,
+    -0.0015,
+    0.0005
+   ],
+   "alarm_main_minus_FROZEN07": [
+    -0.0005,
+    -0.0015,
+    0.0005
+   ],
+   "utility_main_minus_BUDGET": [
+    0.7808,
+    0.7637,
+    0.798
+   ],
+   "utility_main_minus_FROZEN07": [
+    0.0357,
+    0.0314,
+    0.04
+   ]
+  },
+  "flip/late": {
+   "ALWAYS": {
+    "coverage": [
+     160000,
+     160000,
+     1.0
+    ],
+    "coverage_ci": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "delay": null,
+    "excess_per_series": [
+     56.133,
+     56.0168,
+     56.2492
+    ],
+    "excess_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     160000,
+     0.7017
+    ],
+    "missed": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "missed_but_silent": [
+     0,
+     2000
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 160000
+    },
+    "saved": 0.0,
+    "tail_coverage": 1.0,
+    "utility": [
+     -2.6067,
+     -2.6125,
+     -2.6008
+    ],
+    "utility_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "BUDGET": {
+    "alarms_by_30": [
+     1653,
+     2000,
+     0.8093,
+     0.8425
+    ],
+    "alarms_to_end": [
+     1999,
+     2000,
+     0.9972,
+     0.9999
+    ],
+    "coverage": [
+     43637,
+     160000,
+     0.2727
+    ],
+    "coverage_ci": [
+     0.2727,
+     0.2667,
+     0.2788
+    ],
+    "delay": 20,
+    "excess_per_series": [
+     15.3153,
+     14.9903,
+     15.6403
+    ],
+    "excess_vs_always": [
+     -40.8177,
+     -41.17,
+     -40.4654
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     1061,
+     2000,
+     0.5086,
+     0.5523
+    ],
+    "gap_kept": [
+     43637,
+     0.7019
+    ],
+    "missed": [
+     3,
+     2000,
+     0.0005,
+     0.0044
+    ],
+    "missed_but_silent": [
+     0,
+     3
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 43637,
+     "weakened": 116363
+    },
+    "saved": 151.2719,
+    "tail_coverage": 0.0103,
+    "utility": [
+     -0.7112,
+     -0.7263,
+     -0.6962
+    ],
+    "utility_vs_always": [
+     1.8954,
+     1.879,
+     1.9119
+    ]
+   },
+   "FROZEN07": {
+    "alarms_by_30": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "alarms_to_end": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "coverage": [
+     44906,
+     160000,
+     0.2807
+    ],
+    "coverage_ci": [
+     0.2807,
+     0.2772,
+     0.2842
+    ],
+    "delay": 10.0,
+    "excess_per_series": [
+     1.8648,
+     1.7915,
+     1.9381
+    ],
+    "excess_vs_always": [
+     -54.2682,
+     -54.4127,
+     -54.1236
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "gap_kept": [
+     44906,
+     0.0831
+    ],
+    "missed": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "missed_but_silent": [
+     0,
+     0
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "blind": 92743,
+     "few": 13808,
+     "low_confidence": 3246,
+     "published": 44906,
+     "tie": 64,
+     "warning": 5233
+    },
+    "saved": 149.6222,
+    "tail_coverage": 0.2963,
+    "utility": [
+     0.0057,
+     0.0016,
+     0.0099
+    ],
+    "utility_vs_always": [
+     2.6124,
+     2.6041,
+     2.6206
+    ]
+   },
+   "MAIN": {
+    "alarms_by_30": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "alarms_to_end": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "coverage": [
+     5,
+     160000,
+     0.0
+    ],
+    "coverage_ci": [
+     0.0,
+     -0.0,
+     0.0001
+    ],
+    "delay": 13.0,
+    "excess_per_series": [
+     0.0015,
+     -0.0003,
+     0.0033
+    ],
+    "excess_vs_always": [
+     -56.1315,
+     -56.2478,
+     -56.0152
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     1997,
+     2000,
+     0.9956,
+     0.9995
+    ],
+    "gap_kept": [
+     5,
+     0.6
+    ],
+    "missed": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "missed_but_silent": [
+     0,
+     0
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 5,
+     "scarce": 19267,
+     "suspect": 6284,
+     "undetermined": 1362,
+     "weakened": 133082
+    },
+    "saved": 207.9935,
+    "tail_coverage": 0.0,
+    "utility": [
+     -0.0001,
+     -0.0001,
+     0.0
+    ],
+    "utility_vs_always": [
+     2.6066,
+     2.6008,
+     2.6124
+    ]
+   },
+   "alarm_main_minus_BUDGET": [
+    0.0005,
+    -0.0005,
+    0.0015
+   ],
+   "alarm_main_minus_FROZEN07": [
+    0,
+    0.0,
+    0.0
+   ],
+   "utility_main_minus_BUDGET": [
+    0.7111,
+    0.6961,
+    0.7262
+   ],
+   "utility_main_minus_FROZEN07": [
+    -0.0058,
+    -0.0099,
+    -0.0016
+   ]
+  },
+  "flip/random": {
+   "ALWAYS": {
+    "coverage": [
+     160000,
+     160000,
+     1.0
+    ],
+    "coverage_ci": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "delay": null,
+    "excess_per_series": [
+     56.133,
+     56.0168,
+     56.2492
+    ],
+    "excess_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     160000,
+     0.7017
+    ],
+    "missed": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "missed_but_silent": [
+     0,
+     2000
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 160000
+    },
+    "saved": 0.0,
+    "tail_coverage": 1.0,
+    "utility": [
+     -2.6067,
+     -2.6125,
+     -2.6008
+    ],
+    "utility_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "BUDGET": {
+    "alarms_by_30": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "alarms_to_end": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "coverage": [
+     20416,
+     160000,
+     0.1276
+    ],
+    "coverage_ci": [
+     0.1276,
+     0.1261,
+     0.1291
+    ],
+    "delay": 10.0,
+    "excess_per_series": [
+     7.1824,
+     7.1131,
+     7.2517
+    ],
+    "excess_vs_always": [
+     -48.9506,
+     -49.0886,
+     -48.8126
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     1991,
+     2000,
+     0.9915,
+     0.9976
+    ],
+    "gap_kept": [
+     20416,
+     0.7036
+    ],
+    "missed": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "missed_but_silent": [
+     0,
+     0
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 20416,
+     "weakened": 139584
+    },
+    "saved": 181.4592,
+    "tail_coverage": 0.0,
+    "utility": [
+     -0.3336,
+     -0.3368,
+     -0.3304
+    ],
+    "utility_vs_always": [
+     2.2731,
+     2.2663,
+     2.2798
+    ]
+   },
+   "FROZEN07": {
+    "alarms_by_30": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "alarms_to_end": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "coverage": [
+     119933,
+     160000,
+     0.7496
+    ],
+    "coverage_ci": [
+     0.7496,
+     0.7453,
+     0.7539
+    ],
+    "delay": 7.0,
+    "excess_per_series": [
+     -1.3743,
+     -1.4551,
+     -1.2936
+    ],
+    "excess_vs_always": [
+     -57.5073,
+     -57.6835,
+     -57.3312
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "gap_kept": [
+     119933,
+     -0.0229
+    ],
+    "missed": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "missed_but_silent": [
+     0,
+     0
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "blind": 5204,
+     "few": 13378,
+     "low_confidence": 9406,
+     "published": 119933,
+     "tie": 58,
+     "warning": 12021
+    },
+    "saved": 52.0871,
+    "tail_coverage": 0.9056,
+    "utility": [
+     0.3314,
+     0.3248,
+     0.3379
+    ],
+    "utility_vs_always": [
+     2.938,
+     2.9261,
+     2.9499
+    ]
+   },
+   "MAIN": {
+    "alarms_by_30": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "alarms_to_end": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "coverage": [
+     329,
+     160000,
+     0.0021
+    ],
+    "coverage_ci": [
+     0.0021,
+     0.0018,
+     0.0023
+    ],
+    "delay": 11.0,
+    "excess_per_series": [
+     0.1181,
+     0.1034,
+     0.1328
+    ],
+    "excess_vs_always": [
+     -56.0149,
+     -56.1343,
+     -55.8955
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     1985,
+     2000,
+     0.9877,
+     0.9954
+    ],
+    "gap_kept": [
+     329,
+     0.7179
+    ],
+    "missed": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "missed_but_silent": [
+     0,
+     0
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 329,
+     "scarce": 11186,
+     "suspect": 11028,
+     "undetermined": 298,
+     "weakened": 137159
+    },
+    "saved": 207.5723,
+    "tail_coverage": 0.0,
+    "utility": [
+     -0.0055,
+     -0.0062,
+     -0.0048
+    ],
+    "utility_vs_always": [
+     2.6012,
+     2.5952,
+     2.6071
+    ]
+   },
+   "alarm_main_minus_BUDGET": [
+    0,
+    0.0,
+    0.0
+   ],
+   "alarm_main_minus_FROZEN07": [
+    0,
+    0.0,
+    0.0
+   ],
+   "utility_main_minus_BUDGET": [
+    0.3281,
+    0.3249,
+    0.3313
+   ],
+   "utility_main_minus_FROZEN07": [
+    -0.3368,
+    -0.3435,
+    -0.3302
+   ]
+  },
+  "flip/time": {
+   "ALWAYS": {
+    "coverage": [
+     160000,
+     160000,
+     1.0
+    ],
+    "coverage_ci": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "delay": null,
+    "excess_per_series": [
+     56.133,
+     56.0168,
+     56.2492
+    ],
+    "excess_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     160000,
+     0.7017
+    ],
+    "missed": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "missed_but_silent": [
+     0,
+     2000
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 160000
+    },
+    "saved": 0.0,
+    "tail_coverage": 1.0,
+    "utility": [
+     -2.6067,
+     -2.6125,
+     -2.6008
+    ],
+    "utility_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "BUDGET": {
+    "alarms_by_30": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "alarms_to_end": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "coverage": [
+     17897,
+     160000,
+     0.1119
+    ],
+    "coverage_ci": [
+     0.1119,
+     0.111,
+     0.1127
+    ],
+    "delay": 8.0,
+    "excess_per_series": [
+     6.2993,
+     6.2662,
+     6.3324
+    ],
+    "excess_vs_always": [
+     -49.8337,
+     -49.9551,
+     -49.7123
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "gap_kept": [
+     17897,
+     0.704
+    ],
+    "missed": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "missed_but_silent": [
+     0,
+     0
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 17897,
+     "weakened": 142103
+    },
+    "saved": 184.7339,
+    "tail_coverage": 0.0,
+    "utility": [
+     -0.2926,
+     -0.2941,
+     -0.291
+    ],
+    "utility_vs_always": [
+     2.3141,
+     2.3081,
+     2.3201
+    ]
+   },
+   "FROZEN07": {
+    "alarms_by_30": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "alarms_to_end": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "coverage": [
+     127186,
+     160000,
+     0.7949
+    ],
+    "coverage_ci": [
+     0.7949,
+     0.7911,
+     0.7987
+    ],
+    "delay": 7.0,
+    "excess_per_series": [
+     -1.7264,
+     -1.8005,
+     -1.6522
+    ],
+    "excess_vs_always": [
+     -57.8594,
+     -58.0332,
+     -57.6855
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "gap_kept": [
+     127186,
+     -0.0271
+    ],
+    "missed": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "missed_but_silent": [
+     0,
+     0
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "few": 12021,
+     "low_confidence": 9088,
+     "published": 127186,
+     "tie": 66,
+     "warning": 11639
+    },
+    "saved": 42.6582,
+    "tail_coverage": 0.9434,
+    "utility": [
+     0.3662,
+     0.3596,
+     0.3727
+    ],
+    "utility_vs_always": [
+     2.9728,
+     2.9608,
+     2.9849
+    ]
+   },
+   "MAIN": {
+    "alarms_by_30": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "alarms_to_end": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "coverage": [
+     483,
+     160000,
+     0.003
+    ],
+    "coverage_ci": [
+     0.003,
+     0.0027,
+     0.0033
+    ],
+    "delay": 10.0,
+    "excess_per_series": [
+     0.1712,
+     0.1541,
+     0.1883
+    ],
+    "excess_vs_always": [
+     -55.9618,
+     -56.082,
+     -55.8416
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "gap_kept": [
+     483,
+     0.7089
+    ],
+    "missed": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "missed_but_silent": [
+     0,
+     0
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 483,
+     "scarce": 10000,
+     "suspect": 9583,
+     "weakened": 139934
+    },
+    "saved": 207.3721,
+    "tail_coverage": 0.0,
+    "utility": [
+     -0.008,
+     -0.0088,
+     -0.0072
+    ],
+    "utility_vs_always": [
+     2.5987,
+     2.5927,
+     2.6047
+    ]
+   },
+   "alarm_main_minus_BUDGET": [
+    0,
+    0.0,
+    0.0
+   ],
+   "alarm_main_minus_FROZEN07": [
+    0,
+    0.0,
+    0.0
+   ],
+   "utility_main_minus_BUDGET": [
+    0.2846,
+    0.2832,
+    0.2861
+   ],
+   "utility_main_minus_FROZEN07": [
+    -0.3741,
+    -0.3807,
+    -0.3675
+   ]
+  },
+  "loss/hidden": {
+   "ALWAYS": {
+    "coverage": [
+     160000,
+     160000,
+     1.0
+    ],
+    "coverage_ci": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "delay": null,
+    "excess_per_series": [
+     24.334,
+     24.1359,
+     24.5321
+    ],
+    "excess_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     160000,
+     0.3042
+    ],
+    "missed": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "missed_but_silent": [
+     0,
+     2000
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 160000
+    },
+    "saved": 0.0,
+    "tail_coverage": 1.0,
+    "utility": [
+     -1.0167,
+     -1.0266,
+     -1.0068
+    ],
+    "utility_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "BUDGET": {
+    "alarms_by_30": [
+     148,
+     2000,
+     0.0633,
+     0.0863
+    ],
+    "alarms_to_end": [
+     497,
+     2000,
+     0.2301,
+     0.2679
+    ],
+    "coverage": [
+     143535,
+     160000,
+     0.8971
+    ],
+    "coverage_ci": [
+     0.8971,
+     0.8872,
+     0.907
+    ],
+    "delay": 45,
+    "excess_per_series": [
+     21.861,
+     21.6027,
+     22.1193
+    ],
+    "excess_vs_always": [
+     -2.473,
+     -2.7202,
+     -2.2258
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     80,
+     2000,
+     0.0323,
+     0.0495
+    ],
+    "gap_kept": [
+     143535,
+     0.3046
+    ],
+    "missed": [
+     1541,
+     2000,
+     0.7516,
+     0.7884
+    ],
+    "missed_but_silent": [
+     0,
+     1541
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 143535,
+     "weakened": 16465
+    },
+    "saved": 8.2325,
+    "tail_coverage": 0.8267,
+    "utility": [
+     -0.9136,
+     -0.9252,
+     -0.902
+    ],
+    "utility_vs_always": [
+     0.1031,
+     0.0926,
+     0.1135
+    ]
+   },
+   "FROZEN07": {
+    "alarms_by_30": [
+     521,
+     2000,
+     0.2417,
+     0.2802
+    ],
+    "alarms_to_end": [
+     1326,
+     2000,
+     0.642,
+     0.6834
+    ],
+    "coverage": [
+     29874,
+     160000,
+     0.1867
+    ],
+    "coverage_ci": [
+     0.1867,
+     0.1815,
+     0.192
+    ],
+    "delay": 37.0,
+    "excess_per_series": [
+     4.5137,
+     4.4169,
+     4.6105
+    ],
+    "excess_vs_always": [
+     -19.8203,
+     -20.07,
+     -19.5706
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     275,
+     2000,
+     0.1231,
+     0.1533
+    ],
+    "gap_kept": [
+     29874,
+     0.3022
+    ],
+    "missed": [
+     674,
+     2000,
+     0.3166,
+     0.358
+    ],
+    "missed_but_silent": [
+     492,
+     674
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "blind": 35151,
+     "few": 10541,
+     "low_confidence": 44536,
+     "published": 29874,
+     "tie": 4284,
+     "warning": 35614
+    },
+    "saved": 65.063,
+    "tail_coverage": 0.0798,
+    "utility": [
+     -0.186,
+     -0.1902,
+     -0.1819
+    ],
+    "utility_vs_always": [
+     0.8307,
+     0.8188,
+     0.8425
+    ]
+   },
+   "MAIN": {
+    "alarms_by_30": [
+     99,
+     2000,
+     0.0408,
+     0.0599
+    ],
+    "alarms_to_end": [
+     677,
+     2000,
+     0.3181,
+     0.3595
+    ],
+    "coverage": [
+     9990,
+     160000,
+     0.0624
+    ],
+    "coverage_ci": [
+     0.0624,
+     0.0593,
+     0.0656
+    ],
+    "delay": 50.5,
+    "excess_per_series": [
+     1.516,
+     1.4602,
+     1.5718
+    ],
+    "excess_vs_always": [
+     -22.818,
+     -23.0422,
+     -22.5938
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     29,
+     2000,
+     0.0101,
+     0.0207
+    ],
+    "gap_kept": [
+     9990,
+     0.3035
+    ],
+    "missed": [
+     1350,
+     2000,
+     0.6542,
+     0.6952
+    ],
+    "missed_but_silent": [
+     1350,
+     1350
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 9990,
+     "scarce": 47190,
+     "suspect": 31983,
+     "undetermined": 51669,
+     "weakened": 19168
+    },
+    "saved": 75.005,
+    "tail_coverage": 0.0007,
+    "utility": [
+     -0.0633,
+     -0.0657,
+     -0.061
+    ],
+    "utility_vs_always": [
+     0.9534,
+     0.9425,
+     0.9642
+    ]
+   },
+   "alarm_main_minus_BUDGET": [
+    0.09,
+    0.0741,
+    0.1059
+   ],
+   "alarm_main_minus_FROZEN07": [
+    -0.3245,
+    -0.3455,
+    -0.3035
+   ],
+   "utility_main_minus_BUDGET": [
+    0.8503,
+    0.8382,
+    0.8624
+   ],
+   "utility_main_minus_FROZEN07": [
+    0.1227,
+    0.118,
+    0.1274
+   ]
+  },
+  "loss/late": {
+   "ALWAYS": {
+    "coverage": [
+     160000,
+     160000,
+     1.0
+    ],
+    "coverage_ci": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "delay": null,
+    "excess_per_series": [
+     24.334,
+     24.1359,
+     24.5321
+    ],
+    "excess_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     160000,
+     0.3042
+    ],
+    "missed": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "missed_but_silent": [
+     0,
+     2000
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 160000
+    },
+    "saved": 0.0,
+    "tail_coverage": 1.0,
+    "utility": [
+     -1.0167,
+     -1.0266,
+     -1.0068
+    ],
+    "utility_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "BUDGET": {
+    "alarms_by_30": [
+     175,
+     2000,
+     0.0759,
+     0.1007
+    ],
+    "alarms_to_end": [
+     647,
+     2000,
+     0.3034,
+     0.3443
+    ],
+    "coverage": [
+     139169,
+     160000,
+     0.8698
+    ],
+    "coverage_ci": [
+     0.8698,
+     0.8591,
+     0.8805
+    ],
+    "delay": 46,
+    "excess_per_series": [
+     21.1651,
+     20.9016,
+     21.4286
+    ],
+    "excess_vs_always": [
+     -3.1689,
+     -3.4396,
+     -2.8982
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     94,
+     2000,
+     0.0386,
+     0.0572
+    ],
+    "gap_kept": [
+     139169,
+     0.3042
+    ],
+    "missed": [
+     1397,
+     2000,
+     0.678,
+     0.7182
+    ],
+    "missed_but_silent": [
+     0,
+     1397
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 139169,
+     "weakened": 20831
+    },
+    "saved": 10.4155,
+    "tail_coverage": 0.777,
+    "utility": [
+     -0.8843,
+     -0.8959,
+     -0.8726
+    ],
+    "utility_vs_always": [
+     0.1324,
+     0.1209,
+     0.1439
+    ]
+   },
+   "FROZEN07": {
+    "alarms_by_30": [
+     1640,
+     2000,
+     0.8026,
+     0.8362
+    ],
+    "alarms_to_end": [
+     1994,
+     2000,
+     0.9935,
+     0.9986
+    ],
+    "coverage": [
+     11150,
+     160000,
+     0.0697
+    ],
+    "coverage_ci": [
+     0.0697,
+     0.0683,
+     0.0711
+    ],
+    "delay": 19.0,
+    "excess_per_series": [
+     1.8367,
+     1.7835,
+     1.8898
+    ],
+    "excess_vs_always": [
+     -22.4973,
+     -22.6935,
+     -22.3012
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     1149,
+     2000,
+     0.5527,
+     0.596
+    ],
+    "gap_kept": [
+     11150,
+     0.3294
+    ],
+    "missed": [
+     6,
+     2000,
+     0.0014,
+     0.0065
+    ],
+    "missed_but_silent": [
+     6,
+     6
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "blind": 81654,
+     "few": 13531,
+     "low_confidence": 28995,
+     "published": 11150,
+     "tie": 16983,
+     "warning": 7687
+    },
+    "saved": 74.425,
+    "tail_coverage": 0.003,
+    "utility": [
+     -0.0699,
+     -0.0724,
+     -0.0674
+    ],
+    "utility_vs_always": [
+     0.9468,
+     0.9371,
+     0.9565
+    ]
+   },
+   "MAIN": {
+    "alarms_by_30": [
+     1337,
+     2000,
+     0.6476,
+     0.6888
+    ],
+    "alarms_to_end": [
+     1999,
+     2000,
+     0.9972,
+     0.9999
+    ],
+    "coverage": [
+     770,
+     160000,
+     0.0048
+    ],
+    "coverage_ci": [
+     0.0048,
+     0.0043,
+     0.0054
+    ],
+    "delay": 26.0,
+    "excess_per_series": [
+     0.114,
+     0.0963,
+     0.1317
+    ],
+    "excess_vs_always": [
+     -24.22,
+     -24.4211,
+     -24.0189
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     507,
+     2000,
+     0.2349,
+     0.273
+    ],
+    "gap_kept": [
+     770,
+     0.2961
+    ],
+    "missed": [
+     2,
+     2000,
+     0.0003,
+     0.0036
+    ],
+    "missed_but_silent": [
+     2,
+     2
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 770,
+     "scarce": 28459,
+     "suspect": 14381,
+     "undetermined": 12650,
+     "weakened": 103740
+    },
+    "saved": 79.615,
+    "tail_coverage": 0.0,
+    "utility": [
+     -0.0047,
+     -0.0056,
+     -0.0039
+    ],
+    "utility_vs_always": [
+     1.012,
+     1.0019,
+     1.022
+    ]
+   },
+   "alarm_main_minus_BUDGET": [
+    0.676,
+    0.6555,
+    0.6965
+   ],
+   "alarm_main_minus_FROZEN07": [
+    0.0025,
+    0.0003,
+    0.0047
+   ],
+   "utility_main_minus_BUDGET": [
+    0.8796,
+    0.8678,
+    0.8913
+   ],
+   "utility_main_minus_FROZEN07": [
+    0.0652,
+    0.0626,
+    0.0677
+   ]
+  },
+  "loss/random": {
+   "ALWAYS": {
+    "coverage": [
+     160000,
+     160000,
+     1.0
+    ],
+    "coverage_ci": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "delay": null,
+    "excess_per_series": [
+     24.334,
+     24.1359,
+     24.5321
+    ],
+    "excess_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     160000,
+     0.3042
+    ],
+    "missed": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "missed_but_silent": [
+     0,
+     2000
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 160000
+    },
+    "saved": 0.0,
+    "tail_coverage": 1.0,
+    "utility": [
+     -1.0167,
+     -1.0266,
+     -1.0068
+    ],
+    "utility_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "BUDGET": {
+    "alarms_by_30": [
+     1216,
+     2000,
+     0.5864,
+     0.6292
+    ],
+    "alarms_to_end": [
+     1982,
+     2000,
+     0.9858,
+     0.9943
+    ],
+    "coverage": [
+     59764,
+     160000,
+     0.3735
+    ],
+    "coverage_ci": [
+     0.3735,
+     0.3646,
+     0.3824
+    ],
+    "delay": 26.0,
+    "excess_per_series": [
+     9.0486,
+     8.9115,
+     9.1857
+    ],
+    "excess_vs_always": [
+     -15.2854,
+     -15.5516,
+     -15.0192
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     689,
+     2000,
+     0.324,
+     0.3656
+    ],
+    "gap_kept": [
+     59764,
+     0.3028
+    ],
+    "missed": [
+     28,
+     2000,
+     0.0097,
+     0.0202
+    ],
+    "missed_but_silent": [
+     0,
+     28
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 59764,
+     "weakened": 100236
+    },
+    "saved": 50.118,
+    "tail_coverage": 0.0646,
+    "utility": [
+     -0.3777,
+     -0.3831,
+     -0.3723
+    ],
+    "utility_vs_always": [
+     0.639,
+     0.6271,
+     0.6509
+    ]
+   },
+   "FROZEN07": {
+    "alarms_by_30": [
+     1610,
+     2000,
+     0.7871,
+     0.8218
+    ],
+    "alarms_to_end": [
+     1990,
+     2000,
+     0.9908,
+     0.9973
+    ],
+    "coverage": [
+     14971,
+     160000,
+     0.0936
+    ],
+    "coverage_ci": [
+     0.0936,
+     0.0908,
+     0.0963
+    ],
+    "delay": 18.0,
+    "excess_per_series": [
+     2.3824,
+     2.3292,
+     2.4357
+    ],
+    "excess_vs_always": [
+     -21.9516,
+     -22.1544,
+     -21.7488
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     1160,
+     2000,
+     0.5582,
+     0.6015
+    ],
+    "gap_kept": [
+     14971,
+     0.3183
+    ],
+    "missed": [
+     10,
+     2000,
+     0.0027,
+     0.0092
+    ],
+    "missed_but_silent": [
+     10,
+     10
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "blind": 4516,
+     "few": 14798,
+     "low_confidence": 83176,
+     "published": 14971,
+     "tie": 16750,
+     "warning": 25789
+    },
+    "saved": 72.5145,
+    "tail_coverage": 0.0115,
+    "utility": [
+     -0.0957,
+     -0.098,
+     -0.0933
+    ],
+    "utility_vs_always": [
+     0.921,
+     0.9111,
+     0.9309
+    ]
+   },
+   "MAIN": {
+    "alarms_by_30": [
+     1162,
+     2000,
+     0.5592,
+     0.6024
+    ],
+    "alarms_to_end": [
+     1987,
+     2000,
+     0.9889,
+     0.9962
+    ],
+    "coverage": [
+     7396,
+     160000,
+     0.0462
+    ],
+    "coverage_ci": [
+     0.0462,
+     0.044,
+     0.0485
+    ],
+    "delay": 27.0,
+    "excess_per_series": [
+     1.1139,
+     1.0687,
+     1.1591
+    ],
+    "excess_vs_always": [
+     -23.2201,
+     -23.4317,
+     -23.0085
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     511,
+     2000,
+     0.2369,
+     0.2751
+    ],
+    "gap_kept": [
+     7396,
+     0.3012
+    ],
+    "missed": [
+     14,
+     2000,
+     0.0042,
+     0.0117
+    ],
+    "missed_but_silent": [
+     14,
+     14
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 7396,
+     "scarce": 12262,
+     "suspect": 33584,
+     "undetermined": 7971,
+     "weakened": 98787
+    },
+    "saved": 76.302,
+    "tail_coverage": 0.0,
+    "utility": [
+     -0.0464,
+     -0.0485,
+     -0.0444
+    ],
+    "utility_vs_always": [
+     0.9702,
+     0.9599,
+     0.9806
+    ]
+   },
+   "alarm_main_minus_BUDGET": [
+    0.0025,
+    -0.0001,
+    0.0051
+   ],
+   "alarm_main_minus_FROZEN07": [
+    -0.0015,
+    -0.0044,
+    0.0014
+   ],
+   "utility_main_minus_BUDGET": [
+    0.3313,
+    0.3258,
+    0.3368
+   ],
+   "utility_main_minus_FROZEN07": [
+    0.0492,
+    0.0462,
+    0.0523
+   ]
+  },
+  "loss/time": {
+   "ALWAYS": {
+    "coverage": [
+     160000,
+     160000,
+     1.0
+    ],
+    "coverage_ci": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "delay": null,
+    "excess_per_series": [
+     24.334,
+     24.1359,
+     24.5321
+    ],
+    "excess_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     160000,
+     0.3042
+    ],
+    "missed": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "missed_but_silent": [
+     0,
+     2000
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 160000
+    },
+    "saved": 0.0,
+    "tail_coverage": 1.0,
+    "utility": [
+     -1.0167,
+     -1.0266,
+     -1.0068
+    ],
+    "utility_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "BUDGET": {
+    "alarms_by_30": [
+     1561,
+     2000,
+     0.7618,
+     0.7981
+    ],
+    "alarms_to_end": [
+     1998,
+     2000,
+     0.9964,
+     0.9997
+    ],
+    "coverage": [
+     46685,
+     160000,
+     0.2918
+    ],
+    "coverage_ci": [
+     0.2918,
+     0.2851,
+     0.2984
+    ],
+    "delay": 21,
+    "excess_per_series": [
+     7.016,
+     6.9345,
+     7.0975
+    ],
+    "excess_vs_always": [
+     -17.318,
+     -17.5526,
+     -17.0834
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     989,
+     2000,
+     0.4726,
+     0.5164
+    ],
+    "gap_kept": [
+     46685,
+     0.3006
+    ],
+    "missed": [
+     5,
+     2000,
+     0.0011,
+     0.0058
+    ],
+    "missed_but_silent": [
+     0,
+     5
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 46685,
+     "weakened": 113315
+    },
+    "saved": 56.6575,
+    "tail_coverage": 0.0175,
+    "utility": [
+     -0.2924,
+     -0.2956,
+     -0.2893
+    ],
+    "utility_vs_always": [
+     0.7243,
+     0.7134,
+     0.7351
+    ]
+   },
+   "FROZEN07": {
+    "alarms_by_30": [
+     1695,
+     2000,
+     0.8311,
+     0.8626
+    ],
+    "alarms_to_end": [
+     1994,
+     2000,
+     0.9935,
+     0.9986
+    ],
+    "coverage": [
+     14151,
+     160000,
+     0.0884
+    ],
+    "coverage_ci": [
+     0.0884,
+     0.0859,
+     0.091
+    ],
+    "delay": 16.0,
+    "excess_per_series": [
+     2.2406,
+     2.193,
+     2.2882
+    ],
+    "excess_vs_always": [
+     -22.0934,
+     -22.2946,
+     -21.8922
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     1275,
+     2000,
+     0.6162,
+     0.6583
+    ],
+    "gap_kept": [
+     14151,
+     0.3167
+    ],
+    "missed": [
+     6,
+     2000,
+     0.0014,
+     0.0065
+    ],
+    "missed_but_silent": [
+     6,
+     6
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "few": 13503,
+     "low_confidence": 89790,
+     "published": 14151,
+     "tie": 17617,
+     "warning": 24939
+    },
+    "saved": 72.9245,
+    "tail_coverage": 0.0115,
+    "utility": [
+     -0.0901,
+     -0.0922,
+     -0.088
+    ],
+    "utility_vs_always": [
+     0.9266,
+     0.9167,
+     0.9365
+    ]
+   },
+   "MAIN": {
+    "alarms_by_30": [
+     1541,
+     2000,
+     0.7516,
+     0.7884
+    ],
+    "alarms_to_end": [
+     1999,
+     2000,
+     0.9972,
+     0.9999
+    ],
+    "coverage": [
+     11350,
+     160000,
+     0.0709
+    ],
+    "coverage_ci": [
+     0.0709,
+     0.0678,
+     0.0741
+    ],
+    "delay": 22,
+    "excess_per_series": [
+     1.711,
+     1.6583,
+     1.7637
+    ],
+    "excess_vs_always": [
+     -22.623,
+     -22.8447,
+     -22.4013
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     816,
+     2000,
+     0.3867,
+     0.4297
+    ],
+    "gap_kept": [
+     11350,
+     0.3015
+    ],
+    "missed": [
+     1,
+     2000,
+     0.0001,
+     0.0028
+    ],
+    "missed_but_silent": [
+     1,
+     1
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 11350,
+     "scarce": 10000,
+     "suspect": 27783,
+     "weakened": 110867
+    },
+    "saved": 74.325,
+    "tail_coverage": 0.0007,
+    "utility": [
+     -0.0714,
+     -0.0736,
+     -0.0691
+    ],
+    "utility_vs_always": [
+     0.9453,
+     0.9346,
+     0.9561
+    ]
+   },
+   "alarm_main_minus_BUDGET": [
+    0.0005,
+    -0.0005,
+    0.0015
+   ],
+   "alarm_main_minus_FROZEN07": [
+    0.0025,
+    0.0003,
+    0.0047
+   ],
+   "utility_main_minus_BUDGET": [
+    0.2211,
+    0.218,
+    0.2242
+   ],
+   "utility_main_minus_FROZEN07": [
+    0.0187,
+    0.0156,
+    0.0219
+   ]
+  },
+  "recover/hidden": {
+   "ALWAYS": {
+    "coverage": [
+     160000,
+     160000,
+     1.0
+    ],
+    "coverage_ci": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "delay": null,
+    "evidence_after_recovery": 0,
+    "excess_per_series": [
+     8.163,
+     7.9983,
+     8.3277
+    ],
+    "excess_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     160000,
+     0.102
+    ],
+    "missed": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "missed_but_silent": [
+     0,
+     2000
+    ],
+    "needless": [
+     0,
+     80000,
+     0.0
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 160000
+    },
+    "recovered_alarmed": {
+     "coverage": null,
+     "median_return": null,
+     "returned": 0,
+     "series": 0
+    },
+    "recovered_quiet": {
+     "coverage": 1.0,
+     "median_return": 0.0,
+     "returned": 2000,
+     "series": 2000
+    },
+    "saved": 0.0,
+    "tail_coverage": 1.0,
+    "utility": [
+     -0.2082,
+     -0.2164,
+     -0.1999
+    ],
+    "utility_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "BUDGET": {
+    "alarms_by_30": [
+     148,
+     2000,
+     0.0633,
+     0.0863
+    ],
+    "alarms_to_end": [
+     232,
+     2000,
+     0.1027,
+     0.1308
+    ],
+    "coverage": [
+     147557,
+     160000,
+     0.9222
+    ],
+    "coverage_ci": [
+     0.9222,
+     0.9126,
+     0.9319
+    ],
+    "delay": 25.0,
+    "evidence_after_recovery": 3,
+    "excess_per_series": [
+     8.1283,
+     7.9608,
+     8.2958
+    ],
+    "excess_vs_always": [
+     -0.0347,
+     -0.0986,
+     0.0292
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     80,
+     2000,
+     0.0323,
+     0.0495
+    ],
+    "gap_kept": [
+     147557,
+     0.1102
+    ],
+    "missed": [
+     1768,
+     2000,
+     0.8692,
+     0.8973
+    ],
+    "missed_but_silent": [
+     0,
+     1768
+    ],
+    "needless": [
+     9168,
+     80000,
+     0.1146
+    ],
+    "needless_price": 2.7504,
+    "reasons": {
+     "confident": 147557,
+     "weakened": 12443
+    },
+    "recovered_alarmed": {
+     "coverage": 0.0121,
+     "median_return": 0,
+     "returned": 35,
+     "series": 232
+    },
+    "recovered_quiet": {
+     "coverage": 1.0,
+     "median_return": 0.0,
+     "returned": 1768,
+     "series": 1768
+    },
+    "saved": 1.6375,
+    "tail_coverage": 0.8841,
+    "utility": [
+     -0.222,
+     -0.2309,
+     -0.2131
+    ],
+    "utility_vs_always": [
+     -0.0138,
+     -0.0171,
+     -0.0105
+    ]
+   },
+   "FROZEN07": {
+    "alarms_by_30": [
+     521,
+     2000,
+     0.2417,
+     0.2802
+    ],
+    "alarms_to_end": [
+     777,
+     2000,
+     0.3674,
+     0.4101
+    ],
+    "coverage": [
+     83610,
+     160000,
+     0.5226
+    ],
+    "coverage_ci": [
+     0.5226,
+     0.5172,
+     0.5279
+    ],
+    "delay": 25,
+    "evidence_after_recovery": 8,
+    "excess_per_series": [
+     2.0295,
+     1.9343,
+     2.1248
+    ],
+    "excess_vs_always": [
+     -6.1335,
+     -6.3066,
+     -5.9603
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     275,
+     2000,
+     0.1231,
+     0.1533
+    ],
+    "gap_kept": [
+     83610,
+     0.0485
+    ],
+    "missed": [
+     1223,
+     2000,
+     0.5899,
+     0.6326
+    ],
+    "missed_but_silent": [
+     1,
+     1223
+    ],
+    "needless": [
+     19850,
+     80000,
+     0.2481
+    ],
+    "needless_price": 5.955,
+    "reasons": {
+     "blind": 18431,
+     "few": 5934,
+     "low_confidence": 28152,
+     "published": 83610,
+     "tie": 1361,
+     "warning": 22512
+    },
+    "recovered_alarmed": {
+     "coverage": 0.7296,
+     "median_return": 10,
+     "returned": 777,
+     "series": 777
+    },
+    "recovered_quiet": {
+     "coverage": 0.766,
+     "median_return": 8,
+     "returned": 1223,
+     "series": 1223
+    },
+    "saved": 28.27,
+    "tail_coverage": 0.8418,
+    "utility": [
+     0.0793,
+     0.0741,
+     0.0845
+    ],
+    "utility_vs_always": [
+     0.2874,
+     0.28,
+     0.2949
+    ]
+   },
+   "MAIN": {
+    "alarms_by_30": [
+     99,
+     2000,
+     0.0408,
+     0.0599
+    ],
+    "alarms_to_end": [
+     213,
+     2000,
+     0.0937,
+     0.1208
+    ],
+    "coverage": [
+     14346,
+     160000,
+     0.0897
+    ],
+    "coverage_ci": [
+     0.0897,
+     0.0832,
+     0.0961
+    ],
+    "delay": 31,
+    "evidence_after_recovery": 4,
+    "excess_per_series": [
+     1.2804,
+     1.2227,
+     1.3381
+    ],
+    "excess_vs_always": [
+     -6.8826,
+     -7.0612,
+     -6.704
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     29,
+     2000,
+     0.0101,
+     0.0207
+    ],
+    "gap_kept": [
+     14346,
+     0.1785
+    ],
+    "missed": [
+     1787,
+     2000,
+     0.8792,
+     0.9063
+    ],
+    "missed_but_silent": [
+     1641,
+     1787
+    ],
+    "needless": [
+     75545,
+     80000,
+     0.9443
+    ],
+    "needless_price": 22.6635,
+    "reasons": {
+     "confident": 14346,
+     "scarce": 31392,
+     "suspect": 18825,
+     "undetermined": 84893,
+     "weakened": 10544
+    },
+    "recovered_alarmed": {
+     "coverage": 0.0,
+     "median_return": null,
+     "returned": 0,
+     "series": 213
+    },
+    "recovered_quiet": {
+     "coverage": 0.0623,
+     "median_return": 8.0,
+     "returned": 146,
+     "series": 1787
+    },
+    "saved": 35.0545,
+    "tail_coverage": 0.0622,
+    "utility": [
+     -0.0461,
+     -0.0493,
+     -0.0429
+    ],
+    "utility_vs_always": [
+     0.1621,
+     0.1537,
+     0.1704
+    ]
+   },
+   "alarm_main_minus_BUDGET": [
+    -0.0095,
+    -0.0204,
+    0.0014
+   ],
+   "alarm_main_minus_FROZEN07": [
+    -0.282,
+    -0.3018,
+    -0.2622
+   ],
+   "utility_main_minus_BUDGET": [
+    0.1759,
+    0.1669,
+    0.1849
+   ],
+   "utility_main_minus_FROZEN07": [
+    -0.1254,
+    -0.1312,
+    -0.1196
+   ]
+  },
+  "recover/late": {
+   "ALWAYS": {
+    "coverage": [
+     160000,
+     160000,
+     1.0
+    ],
+    "coverage_ci": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "delay": null,
+    "evidence_after_recovery": 0,
+    "excess_per_series": [
+     8.163,
+     7.9983,
+     8.3277
+    ],
+    "excess_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     160000,
+     0.102
+    ],
+    "missed": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "missed_but_silent": [
+     0,
+     2000
+    ],
+    "needless": [
+     0,
+     80000,
+     0.0
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 160000
+    },
+    "recovered_alarmed": {
+     "coverage": null,
+     "median_return": null,
+     "returned": 0,
+     "series": 0
+    },
+    "recovered_quiet": {
+     "coverage": 1.0,
+     "median_return": 0.0,
+     "returned": 2000,
+     "series": 2000
+    },
+    "saved": 0.0,
+    "tail_coverage": 1.0,
+    "utility": [
+     -0.2082,
+     -0.2164,
+     -0.1999
+    ],
+    "utility_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "BUDGET": {
+    "alarms_by_30": [
+     175,
+     2000,
+     0.0759,
+     0.1007
+    ],
+    "alarms_to_end": [
+     293,
+     2000,
+     0.1317,
+     0.1627
+    ],
+    "coverage": [
+     144539,
+     160000,
+     0.9034
+    ],
+    "coverage_ci": [
+     0.9034,
+     0.8929,
+     0.9139
+    ],
+    "delay": 27,
+    "evidence_after_recovery": 4,
+    "excess_per_series": [
+     8.1121,
+     7.9455,
+     8.2787
+    ],
+    "excess_vs_always": [
+     -0.0509,
+     -0.1175,
+     0.0157
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     94,
+     2000,
+     0.0386,
+     0.0572
+    ],
+    "gap_kept": [
+     144539,
+     0.1122
+    ],
+    "missed": [
+     1707,
+     2000,
+     0.8373,
+     0.8683
+    ],
+    "missed_but_silent": [
+     0,
+     1707
+    ],
+    "needless": [
+     11571,
+     80000,
+     0.1446
+    ],
+    "needless_price": 3.4713,
+    "reasons": {
+     "confident": 144539,
+     "weakened": 15461
+    },
+    "recovered_alarmed": {
+     "coverage": 0.0127,
+     "median_return": 0,
+     "returned": 43,
+     "series": 293
+    },
+    "recovered_quiet": {
+     "coverage": 1.0,
+     "median_return": 0,
+     "returned": 1707,
+     "series": 1707
+    },
+    "saved": 1.945,
+    "tail_coverage": 0.8537,
+    "utility": [
+     -0.2249,
+     -0.2339,
+     -0.2159
+    ],
+    "utility_vs_always": [
+     -0.0168,
+     -0.0202,
+     -0.0133
+    ]
+   },
+   "FROZEN07": {
+    "alarms_by_30": [
+     1640,
+     2000,
+     0.8026,
+     0.8362
+    ],
+    "alarms_to_end": [
+     1886,
+     2000,
+     0.932,
+     0.9523
+    ],
+    "coverage": [
+     25323,
+     160000,
+     0.1583
+    ],
+    "coverage_ci": [
+     0.1583,
+     0.1557,
+     0.1608
+    ],
+    "delay": 18.0,
+    "evidence_after_recovery": 7,
+    "excess_per_series": [
+     1.2699,
+     1.2065,
+     1.3333
+    ],
+    "excess_vs_always": [
+     -6.8931,
+     -7.0522,
+     -6.7339
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     1149,
+     2000,
+     0.5527,
+     0.596
+    ],
+    "gap_kept": [
+     25323,
+     0.1003
+    ],
+    "missed": [
+     114,
+     2000,
+     0.0477,
+     0.068
+    ],
+    "missed_but_silent": [
+     16,
+     114
+    ],
+    "needless": [
+     65580,
+     80000,
+     0.8197
+    ],
+    "needless_price": 19.674,
+    "reasons": {
+     "blind": 88840,
+     "few": 12514,
+     "low_confidence": 18610,
+     "published": 25323,
+     "tie": 7183,
+     "warning": 7530
+    },
+    "recovered_alarmed": {
+     "coverage": 0.1794,
+     "median_return": 20.0,
+     "returned": 1842,
+     "series": 1886
+    },
+    "recovered_quiet": {
+     "coverage": 0.1941,
+     "median_return": 18.0,
+     "returned": 112,
+     "series": 114
+    },
+    "saved": 34.5485,
+    "tail_coverage": 0.2053,
+    "utility": [
+     -0.014,
+     -0.0173,
+     -0.0107
+    ],
+    "utility_vs_always": [
+     0.1942,
+     0.1866,
+     0.2018
+    ]
+   },
+   "MAIN": {
+    "alarms_by_30": [
+     1337,
+     2000,
+     0.6476,
+     0.6888
+    ],
+    "alarms_to_end": [
+     1854,
+     2000,
+     0.9148,
+     0.9376
+    ],
+    "coverage": [
+     2240,
+     160000,
+     0.014
+    ],
+    "coverage_ci": [
+     0.014,
+     0.0122,
+     0.0158
+    ],
+    "delay": 25.0,
+    "evidence_after_recovery": 7,
+    "excess_per_series": [
+     0.042,
+     0.0166,
+     0.0674
+    ],
+    "excess_vs_always": [
+     -8.121,
+     -8.2836,
+     -7.9584
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     507,
+     2000,
+     0.2349,
+     0.273
+    ],
+    "gap_kept": [
+     2240,
+     0.0375
+    ],
+    "missed": [
+     146,
+     2000,
+     0.0624,
+     0.0852
+    ],
+    "missed_but_silent": [
+     10,
+     146
+    ],
+    "needless": [
+     78524,
+     80000,
+     0.9816
+    ],
+    "needless_price": 23.5572,
+    "reasons": {
+     "confident": 2240,
+     "scarce": 29709,
+     "suspect": 14247,
+     "undetermined": 14092,
+     "weakened": 99712
+    },
+    "recovered_alarmed": {
+     "coverage": 0.0,
+     "median_return": null,
+     "returned": 0,
+     "series": 1854
+    },
+    "recovered_quiet": {
+     "coverage": 0.2527,
+     "median_return": 20,
+     "returned": 143,
+     "series": 146
+    },
+    "saved": 39.618,
+    "tail_coverage": 0.021,
+    "utility": [
+     0.0007,
+     -0.0007,
+     0.0021
+    ],
+    "utility_vs_always": [
+     0.2089,
+     0.2009,
+     0.2168
+    ]
+   },
+   "alarm_main_minus_BUDGET": [
+    0.7805,
+    0.7622,
+    0.7988
+   ],
+   "alarm_main_minus_FROZEN07": [
+    -0.016,
+    -0.0254,
+    -0.0066
+   ],
+   "utility_main_minus_BUDGET": [
+    0.2256,
+    0.2169,
+    0.2344
+   ],
+   "utility_main_minus_FROZEN07": [
+    0.0147,
+    0.0113,
+    0.018
+   ]
+  },
+  "recover/random": {
+   "ALWAYS": {
+    "coverage": [
+     160000,
+     160000,
+     1.0
+    ],
+    "coverage_ci": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "delay": null,
+    "evidence_after_recovery": 0,
+    "excess_per_series": [
+     8.163,
+     7.9983,
+     8.3277
+    ],
+    "excess_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     160000,
+     0.102
+    ],
+    "missed": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "missed_but_silent": [
+     0,
+     2000
+    ],
+    "needless": [
+     0,
+     80000,
+     0.0
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 160000
+    },
+    "recovered_alarmed": {
+     "coverage": null,
+     "median_return": null,
+     "returned": 0,
+     "series": 0
+    },
+    "recovered_quiet": {
+     "coverage": 1.0,
+     "median_return": 0.0,
+     "returned": 2000,
+     "series": 2000
+    },
+    "saved": 0.0,
+    "tail_coverage": 1.0,
+    "utility": [
+     -0.2082,
+     -0.2164,
+     -0.1999
+    ],
+    "utility_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "BUDGET": {
+    "alarms_by_30": [
+     1216,
+     2000,
+     0.5864,
+     0.6292
+    ],
+    "alarms_to_end": [
+     1658,
+     2000,
+     0.8119,
+     0.8449
+    ],
+    "coverage": [
+     67220,
+     160000,
+     0.4201
+    ],
+    "coverage_ci": [
+     0.4201,
+     0.4076,
+     0.4327
+    ],
+    "delay": 23.0,
+    "evidence_after_recovery": 10,
+    "excess_per_series": [
+     7.332,
+     7.2065,
+     7.4575
+    ],
+    "excess_vs_always": [
+     -0.831,
+     -0.9896,
+     -0.6724
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     689,
+     2000,
+     0.324,
+     0.3656
+    ],
+    "gap_kept": [
+     67220,
+     0.2181
+    ],
+    "missed": [
+     342,
+     2000,
+     0.1551,
+     0.1881
+    ],
+    "missed_but_silent": [
+     0,
+     342
+    ],
+    "needless": [
+     65988,
+     80000,
+     0.8248
+    ],
+    "needless_price": 19.7964,
+    "reasons": {
+     "confident": 67220,
+     "weakened": 92780
+    },
+    "recovered_alarmed": {
+     "coverage": 0.005,
+     "median_return": 0,
+     "returned": 109,
+     "series": 1658
+    },
+    "recovered_quiet": {
+     "coverage": 1.0,
+     "median_return": 0.0,
+     "returned": 342,
+     "series": 342
+    },
+    "saved": 13.396,
+    "tail_coverage": 0.1712,
+    "utility": [
+     -0.2826,
+     -0.29,
+     -0.2752
+    ],
+    "utility_vs_always": [
+     -0.0744,
+     -0.0818,
+     -0.067
+    ]
+   },
+   "FROZEN07": {
+    "alarms_by_30": [
+     1610,
+     2000,
+     0.7871,
+     0.8218
+    ],
+    "alarms_to_end": [
+     1850,
+     2000,
+     0.9126,
+     0.9357
+    ],
+    "coverage": [
+     58805,
+     160000,
+     0.3675
+    ],
+    "coverage_ci": [
+     0.3675,
+     0.3632,
+     0.3719
+    ],
+    "delay": 17.0,
+    "evidence_after_recovery": 5,
+    "excess_per_series": [
+     0.6059,
+     0.5324,
+     0.6794
+    ],
+    "excess_vs_always": [
+     -7.5571,
+     -7.709,
+     -7.4051
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     1160,
+     2000,
+     0.5582,
+     0.6015
+    ],
+    "gap_kept": [
+     58805,
+     0.0206
+    ],
+    "missed": [
+     150,
+     2000,
+     0.0643,
+     0.0874
+    ],
+    "missed_but_silent": [
+     0,
+     150
+    ],
+    "needless": [
+     35234,
+     80000,
+     0.4404
+    ],
+    "needless_price": 10.5702,
+    "reasons": {
+     "blind": 4913,
+     "few": 13230,
+     "low_confidence": 52622,
+     "published": 58805,
+     "tie": 6627,
+     "warning": 23803
+    },
+    "recovered_alarmed": {
+     "coverage": 0.5549,
+     "median_return": 16.0,
+     "returned": 1844,
+     "series": 1850
+    },
+    "recovered_quiet": {
+     "coverage": 0.6178,
+     "median_return": 14.0,
+     "returned": 150,
+     "series": 150
+    },
+    "saved": 32.9805,
+    "tail_coverage": 0.6372,
+    "utility": [
+     0.0783,
+     0.0738,
+     0.0829
+    ],
+    "utility_vs_always": [
+     0.2865,
+     0.2797,
+     0.2933
+    ]
+   },
+   "MAIN": {
+    "alarms_by_30": [
+     1162,
+     2000,
+     0.5592,
+     0.6024
+    ],
+    "alarms_to_end": [
+     1619,
+     2000,
+     0.7917,
+     0.8261
+    ],
+    "coverage": [
+     8143,
+     160000,
+     0.0509
+    ],
+    "coverage_ci": [
+     0.0509,
+     0.0477,
+     0.0541
+    ],
+    "delay": 24,
+    "evidence_after_recovery": 16,
+    "excess_per_series": [
+     1.0792,
+     1.0335,
+     1.1249
+    ],
+    "excess_vs_always": [
+     -7.0838,
+     -7.2608,
+     -6.9068
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     511,
+     2000,
+     0.2369,
+     0.2751
+    ],
+    "gap_kept": [
+     8143,
+     0.2651
+    ],
+    "missed": [
+     381,
+     2000,
+     0.1739,
+     0.2083
+    ],
+    "missed_but_silent": [
+     351,
+     381
+    ],
+    "needless": [
+     79246,
+     80000,
+     0.9906
+    ],
+    "needless_price": 23.7738,
+    "reasons": {
+     "confident": 8143,
+     "scarce": 12444,
+     "suspect": 32262,
+     "undetermined": 18473,
+     "weakened": 88678
+    },
+    "recovered_alarmed": {
+     "coverage": 0.0,
+     "median_return": null,
+     "returned": 0,
+     "series": 1619
+    },
+    "recovered_quiet": {
+     "coverage": 0.0495,
+     "median_return": 12,
+     "returned": 31,
+     "series": 381
+    },
+    "saved": 36.3055,
+    "tail_coverage": 0.0106,
+    "utility": [
+     -0.0438,
+     -0.046,
+     -0.0416
+    ],
+    "utility_vs_always": [
+     0.1644,
+     0.1558,
+     0.1729
+    ]
+   },
+   "alarm_main_minus_BUDGET": [
+    -0.0195,
+    -0.0306,
+    -0.0084
+   ],
+   "alarm_main_minus_FROZEN07": [
+    -0.1155,
+    -0.1302,
+    -0.1008
+   ],
+   "utility_main_minus_BUDGET": [
+    0.2388,
+    0.2313,
+    0.2463
+   ],
+   "utility_main_minus_FROZEN07": [
+    -0.1221,
+    -0.127,
+    -0.1172
+   ]
+  },
+  "recover/time": {
+   "ALWAYS": {
+    "coverage": [
+     160000,
+     160000,
+     1.0
+    ],
+    "coverage_ci": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "delay": null,
+    "evidence_after_recovery": 0,
+    "excess_per_series": [
+     8.163,
+     7.9983,
+     8.3277
+    ],
+    "excess_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     160000,
+     0.102
+    ],
+    "missed": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "missed_but_silent": [
+     0,
+     2000
+    ],
+    "needless": [
+     0,
+     80000,
+     0.0
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 160000
+    },
+    "recovered_alarmed": {
+     "coverage": null,
+     "median_return": null,
+     "returned": 0,
+     "series": 0
+    },
+    "recovered_quiet": {
+     "coverage": 1.0,
+     "median_return": 0.0,
+     "returned": 2000,
+     "series": 2000
+    },
+    "saved": 0.0,
+    "tail_coverage": 1.0,
+    "utility": [
+     -0.2082,
+     -0.2164,
+     -0.1999
+    ],
+    "utility_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "BUDGET": {
+    "alarms_by_30": [
+     1561,
+     2000,
+     0.7618,
+     0.7981
+    ],
+    "alarms_to_end": [
+     1868,
+     2000,
+     0.9223,
+     0.9441
+    ],
+    "coverage": [
+     50078,
+     160000,
+     0.313
+    ],
+    "coverage_ci": [
+     0.313,
+     0.3037,
+     0.3223
+    ],
+    "delay": 20.0,
+    "evidence_after_recovery": 7,
+    "excess_per_series": [
+     6.4212,
+     6.333,
+     6.5094
+    ],
+    "excess_vs_always": [
+     -1.7418,
+     -1.9114,
+     -1.5722
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     989,
+     2000,
+     0.4726,
+     0.5164
+    ],
+    "gap_kept": [
+     50078,
+     0.2564
+    ],
+    "missed": [
+     132,
+     2000,
+     0.0559,
+     0.0777
+    ],
+    "missed_but_silent": [
+     0,
+     132
+    ],
+    "needless": [
+     74556,
+     80000,
+     0.9319
+    ],
+    "needless_price": 22.3668,
+    "reasons": {
+     "confident": 50078,
+     "weakened": 109922
+    },
+    "recovered_alarmed": {
+     "coverage": 0.0022,
+     "median_return": 0,
+     "returned": 59,
+     "series": 1868
+    },
+    "recovered_quiet": {
+     "coverage": 1.0,
+     "median_return": 0.0,
+     "returned": 132,
+     "series": 132
+    },
+    "saved": 17.683,
+    "tail_coverage": 0.066,
+    "utility": [
+     -0.2585,
+     -0.2636,
+     -0.2533
+    ],
+    "utility_vs_always": [
+     -0.0503,
+     -0.0581,
+     -0.0425
+    ]
+   },
+   "FROZEN07": {
+    "alarms_by_30": [
+     1695,
+     2000,
+     0.8311,
+     0.8626
+    ],
+    "alarms_to_end": [
+     1872,
+     2000,
+     0.9244,
+     0.9459
+    ],
+    "coverage": [
+     62010,
+     160000,
+     0.3876
+    ],
+    "coverage_ci": [
+     0.3876,
+     0.3837,
+     0.3915
+    ],
+    "delay": 16.0,
+    "evidence_after_recovery": 5,
+    "excess_per_series": [
+     0.3646,
+     0.2953,
+     0.4338
+    ],
+    "excess_vs_always": [
+     -7.7984,
+     -7.9488,
+     -7.6481
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     1275,
+     2000,
+     0.6162,
+     0.6583
+    ],
+    "gap_kept": [
+     62010,
+     0.0118
+    ],
+    "missed": [
+     128,
+     2000,
+     0.0541,
+     0.0756
+    ],
+    "missed_but_silent": [
+     1,
+     128
+    ],
+    "needless": [
+     31224,
+     80000,
+     0.3903
+    ],
+    "needless_price": 9.3672,
+    "reasons": {
+     "few": 12108,
+     "low_confidence": 55516,
+     "published": 62010,
+     "tie": 7288,
+     "warning": 23078
+    },
+    "recovered_alarmed": {
+     "coverage": 0.6077,
+     "median_return": 15,
+     "returned": 1869,
+     "series": 1872
+    },
+    "recovered_quiet": {
+     "coverage": 0.6387,
+     "median_return": 13.0,
+     "returned": 128,
+     "series": 128
+    },
+    "saved": 33.383,
+    "tail_coverage": 0.6946,
+    "utility": [
+     0.099,
+     0.0945,
+     0.1035
+    ],
+    "utility_vs_always": [
+     0.3071,
+     0.3004,
+     0.3139
+    ]
+   },
+   "MAIN": {
+    "alarms_by_30": [
+     1541,
+     2000,
+     0.7516,
+     0.7884
+    ],
+    "alarms_to_end": [
+     1854,
+     2000,
+     0.9148,
+     0.9376
+    ],
+    "coverage": [
+     15710,
+     160000,
+     0.0982
+    ],
+    "coverage_ci": [
+     0.0982,
+     0.0917,
+     0.1047
+    ],
+    "delay": 22.0,
+    "evidence_after_recovery": 7,
+    "excess_per_series": [
+     1.476,
+     1.4202,
+     1.5318
+    ],
+    "excess_vs_always": [
+     -6.687,
+     -6.8624,
+     -6.5116
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     816,
+     2000,
+     0.3867,
+     0.4297
+    ],
+    "gap_kept": [
+     15710,
+     0.1879
+    ],
+    "missed": [
+     146,
+     2000,
+     0.0624,
+     0.0852
+    ],
+    "missed_but_silent": [
+     0,
+     146
+    ],
+    "needless": [
+     75541,
+     80000,
+     0.9443
+    ],
+    "needless_price": 22.6623,
+    "reasons": {
+     "confident": 15710,
+     "scarce": 10000,
+     "suspect": 27942,
+     "weakened": 106348
+    },
+    "recovered_alarmed": {
+     "coverage": 0.0,
+     "median_return": null,
+     "returned": 0,
+     "series": 1854
+    },
+    "recovered_quiet": {
+     "coverage": 0.7635,
+     "median_return": 8.0,
+     "returned": 146,
+     "series": 146
+    },
+    "saved": 34.3745,
+    "tail_coverage": 0.0622,
+    "utility": [
+     -0.0542,
+     -0.0573,
+     -0.051
+    ],
+    "utility_vs_always": [
+     0.154,
+     0.1458,
+     0.1622
+    ]
+   },
+   "alarm_main_minus_BUDGET": [
+    -0.007,
+    -0.0145,
+    0.0005
+   ],
+   "alarm_main_minus_FROZEN07": [
+    -0.009,
+    -0.0185,
+    0.0005
+   ],
+   "utility_main_minus_BUDGET": [
+    0.2043,
+    0.2001,
+    0.2085
+   ],
+   "utility_main_minus_FROZEN07": [
+    -0.1532,
+    -0.1584,
+    -0.1479
+   ]
+  },
+  "soften/hidden": {
+   "ALWAYS": {
+    "coverage": [
+     160000,
+     160000,
+     1.0
+    ],
+    "coverage_ci": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "delay": null,
+    "excess_per_series": [
+     12.1725,
+     11.9892,
+     12.3558
+    ],
+    "excess_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     160000,
+     0.1522
+    ],
+    "missed": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "missed_but_silent": [
+     0,
+     2000
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 160000
+    },
+    "saved": 0.0,
+    "tail_coverage": 1.0,
+    "utility": [
+     -0.4086,
+     -0.4178,
+     -0.3995
+    ],
+    "utility_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "BUDGET": {
+    "alarms_by_30": [
+     17,
+     2000,
+     0.0053,
+     0.0136
+    ],
+    "alarms_to_end": [
+     31,
+     2000,
+     0.0109,
+     0.0219
+    ],
+    "coverage": [
+     158530,
+     160000,
+     0.9908
+    ],
+    "coverage_ci": [
+     0.9908,
+     0.9873,
+     0.9944
+    ],
+    "delay": 24.0,
+    "excess_per_series": [
+     12.06,
+     11.8768,
+     12.2432
+    ],
+    "excess_vs_always": [
+     -0.1125,
+     -0.1583,
+     -0.0667
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     12,
+     2000,
+     0.0034,
+     0.0105
+    ],
+    "gap_kept": [
+     158530,
+     0.1521
+    ],
+    "missed": [
+     1970,
+     2000,
+     0.9787,
+     0.9895
+    ],
+    "missed_but_silent": [
+     0,
+     1970
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 158530,
+     "weakened": 1470
+    },
+    "saved": 0.294,
+    "tail_coverage": 0.9866,
+    "utility": [
+     -0.4048,
+     -0.4139,
+     -0.3957
+    ],
+    "utility_vs_always": [
+     0.0038,
+     0.0021,
+     0.0054
+    ]
+   },
+   "FROZEN07": {
+    "alarms_by_30": [
+     110,
+     2000,
+     0.0458,
+     0.0659
+    ],
+    "alarms_to_end": [
+     322,
+     2000,
+     0.1455,
+     0.1778
+    ],
+    "coverage": [
+     79406,
+     160000,
+     0.4963
+    ],
+    "coverage_ci": [
+     0.4963,
+     0.4879,
+     0.5047
+    ],
+    "delay": 40.5,
+    "excess_per_series": [
+     6.1443,
+     6.041,
+     6.2476
+    ],
+    "excess_vs_always": [
+     -6.0282,
+     -6.2321,
+     -5.8242
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     61,
+     2000,
+     0.0238,
+     0.039
+    ],
+    "gap_kept": [
+     79406,
+     0.1548
+    ],
+    "missed": [
+     1678,
+     2000,
+     0.8222,
+     0.8545
+    ],
+    "missed_but_silent": [
+     495,
+     1678
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "blind": 16971,
+     "few": 2245,
+     "low_confidence": 35933,
+     "published": 79406,
+     "tie": 191,
+     "warning": 25254
+    },
+    "saved": 16.1188,
+    "tail_coverage": 0.4205,
+    "utility": [
+     -0.2049,
+     -0.2101,
+     -0.1997
+    ],
+    "utility_vs_always": [
+     0.2037,
+     0.1952,
+     0.2123
+    ]
+   },
+   "MAIN": {
+    "alarms_by_30": [
+     7,
+     2000,
+     0.0017,
+     0.0072
+    ],
+    "alarms_to_end": [
+     65,
+     2000,
+     0.0256,
+     0.0412
+    ],
+    "coverage": [
+     42972,
+     160000,
+     0.2686
+    ],
+    "coverage_ci": [
+     0.2686,
+     0.2591,
+     0.2781
+    ],
+    "delay": 54,
+    "excess_per_series": [
+     3.3138,
+     3.2295,
+     3.3981
+    ],
+    "excess_vs_always": [
+     -8.8587,
+     -9.0898,
+     -8.6276
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     1,
+     2000,
+     0.0001,
+     0.0028
+    ],
+    "gap_kept": [
+     42972,
+     0.1542
+    ],
+    "missed": [
+     1939,
+     2000,
+     0.961,
+     0.9762
+    ],
+    "missed_but_silent": [
+     1631,
+     1939
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 42972,
+     "scarce": 26200,
+     "suspect": 12127,
+     "undetermined": 77059,
+     "weakened": 1642
+    },
+    "saved": 23.4056,
+    "tail_coverage": 0.1369,
+    "utility": [
+     -0.112,
+     -0.1154,
+     -0.1085
+    ],
+    "utility_vs_always": [
+     0.2967,
+     0.2865,
+     0.3068
+    ]
+   },
+   "alarm_main_minus_BUDGET": [
+    0.017,
+    0.0091,
+    0.0249
+   ],
+   "alarm_main_minus_FROZEN07": [
+    -0.1285,
+    -0.1434,
+    -0.1136
+   ],
+   "utility_main_minus_BUDGET": [
+    0.2929,
+    0.2828,
+    0.3029
+   ],
+   "utility_main_minus_FROZEN07": [
+    0.0929,
+    0.0873,
+    0.0985
+   ]
+  },
+  "soften/late": {
+   "ALWAYS": {
+    "coverage": [
+     160000,
+     160000,
+     1.0
+    ],
+    "coverage_ci": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "delay": null,
+    "excess_per_series": [
+     12.1725,
+     11.9892,
+     12.3558
+    ],
+    "excess_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     160000,
+     0.1522
+    ],
+    "missed": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "missed_but_silent": [
+     0,
+     2000
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 160000
+    },
+    "saved": 0.0,
+    "tail_coverage": 1.0,
+    "utility": [
+     -0.4086,
+     -0.4178,
+     -0.3995
+    ],
+    "utility_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "BUDGET": {
+    "alarms_by_30": [
+     18,
+     2000,
+     0.0057,
+     0.0142
+    ],
+    "alarms_to_end": [
+     42,
+     2000,
+     0.0156,
+     0.0283
+    ],
+    "coverage": [
+     158318,
+     160000,
+     0.9895
+    ],
+    "coverage_ci": [
+     0.9895,
+     0.9858,
+     0.9932
+    ],
+    "delay": 36.5,
+    "excess_per_series": [
+     12.0297,
+     11.8479,
+     12.2115
+    ],
+    "excess_vs_always": [
+     -0.1428,
+     -0.1956,
+     -0.09
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     13,
+     2000,
+     0.0038,
+     0.0111
+    ],
+    "gap_kept": [
+     158318,
+     0.152
+    ],
+    "missed": [
+     1960,
+     2000,
+     0.9729,
+     0.9853
+    ],
+    "missed_but_silent": [
+     0,
+     1960
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 158318,
+     "weakened": 1682
+    },
+    "saved": 0.3364,
+    "tail_coverage": 0.9839,
+    "utility": [
+     -0.4036,
+     -0.4126,
+     -0.3946
+    ],
+    "utility_vs_always": [
+     0.005,
+     0.0031,
+     0.007
+    ]
+   },
+   "FROZEN07": {
+    "alarms_by_30": [
+     660,
+     2000,
+     0.3097,
+     0.3509
+    ],
+    "alarms_to_end": [
+     1522,
+     2000,
+     0.7418,
+     0.7792
+    ],
+    "coverage": [
+     17780,
+     160000,
+     0.1111
+    ],
+    "coverage_ci": [
+     0.1111,
+     0.1086,
+     0.1137
+    ],
+    "delay": 35.0,
+    "excess_per_series": [
+     1.435,
+     1.3768,
+     1.4933
+    ],
+    "excess_vs_always": [
+     -10.7375,
+     -10.9224,
+     -10.5526
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     363,
+     2000,
+     0.1652,
+     0.199
+    ],
+    "gap_kept": [
+     17780,
+     0.1614
+    ],
+    "missed": [
+     478,
+     2000,
+     0.2208,
+     0.2582
+    ],
+    "missed_but_silent": [
+     380,
+     478
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "blind": 92454,
+     "few": 10027,
+     "low_confidence": 22111,
+     "published": 17780,
+     "tie": 4365,
+     "warning": 13263
+    },
+    "saved": 28.444,
+    "tail_coverage": 0.0382,
+    "utility": [
+     -0.0436,
+     -0.0465,
+     -0.0408
+    ],
+    "utility_vs_always": [
+     0.365,
+     0.356,
+     0.374
+    ]
+   },
+   "MAIN": {
+    "alarms_by_30": [
+     306,
+     2000,
+     0.1379,
+     0.1694
+    ],
+    "alarms_to_end": [
+     1608,
+     2000,
+     0.786,
+     0.8208
+    ],
+    "coverage": [
+     4836,
+     160000,
+     0.0302
+    ],
+    "coverage_ci": [
+     0.0302,
+     0.0282,
+     0.0322
+    ],
+    "delay": 46,
+    "excess_per_series": [
+     0.3749,
+     0.3403,
+     0.4095
+    ],
+    "excess_vs_always": [
+     -11.7976,
+     -11.9915,
+     -11.6037
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     72,
+     2000,
+     0.0287,
+     0.0451
+    ],
+    "gap_kept": [
+     4836,
+     0.155
+    ],
+    "missed": [
+     447,
+     2000,
+     0.2058,
+     0.2423
+    ],
+    "missed_but_silent": [
+     356,
+     447
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 4836,
+     "scarce": 44949,
+     "suspect": 21037,
+     "undetermined": 37730,
+     "weakened": 51448
+    },
+    "saved": 31.0328,
+    "tail_coverage": 0.0173,
+    "utility": [
+     -0.0127,
+     -0.0143,
+     -0.0111
+    ],
+    "utility_vs_always": [
+     0.3959,
+     0.3865,
+     0.4054
+    ]
+   },
+   "alarm_main_minus_BUDGET": [
+    0.783,
+    0.7648,
+    0.8012
+   ],
+   "alarm_main_minus_FROZEN07": [
+    0.043,
+    0.0254,
+    0.0606
+   ],
+   "utility_main_minus_BUDGET": [
+    0.3909,
+    0.3816,
+    0.4002
+   ],
+   "utility_main_minus_FROZEN07": [
+    0.0309,
+    0.0281,
+    0.0338
+   ]
+  },
+  "soften/random": {
+   "ALWAYS": {
+    "coverage": [
+     160000,
+     160000,
+     1.0
+    ],
+    "coverage_ci": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "delay": null,
+    "excess_per_series": [
+     12.1725,
+     11.9892,
+     12.3558
+    ],
+    "excess_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     160000,
+     0.1522
+    ],
+    "missed": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "missed_but_silent": [
+     0,
+     2000
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 160000
+    },
+    "saved": 0.0,
+    "tail_coverage": 1.0,
+    "utility": [
+     -0.4086,
+     -0.4178,
+     -0.3995
+    ],
+    "utility_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "BUDGET": {
+    "alarms_by_30": [
+     281,
+     2000,
+     0.126,
+     0.1564
+    ],
+    "alarms_to_end": [
+     1030,
+     2000,
+     0.4931,
+     0.5369
+    ],
+    "coverage": [
+     126442,
+     160000,
+     0.7903
+    ],
+    "coverage_ci": [
+     0.7903,
+     0.7781,
+     0.8025
+    ],
+    "delay": 45.0,
+    "excess_per_series": [
+     9.6998,
+     9.5636,
+     9.836
+    ],
+    "excess_vs_always": [
+     -2.4727,
+     -2.6407,
+     -2.3047
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     134,
+     2000,
+     0.0569,
+     0.0788
+    ],
+    "gap_kept": [
+     126442,
+     0.1534
+    ],
+    "missed": [
+     1038,
+     2000,
+     0.4971,
+     0.5408
+    ],
+    "missed_but_silent": [
+     0,
+     1038
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 126442,
+     "weakened": 33558
+    },
+    "saved": 6.7116,
+    "tail_coverage": 0.6383,
+    "utility": [
+     -0.3269,
+     -0.3334,
+     -0.3205
+    ],
+    "utility_vs_always": [
+     0.0817,
+     0.0753,
+     0.0881
+    ]
+   },
+   "FROZEN07": {
+    "alarms_by_30": [
+     599,
+     2000,
+     0.2798,
+     0.3199
+    ],
+    "alarms_to_end": [
+     1433,
+     2000,
+     0.6963,
+     0.7358
+    ],
+    "coverage": [
+     34738,
+     160000,
+     0.2171
+    ],
+    "coverage_ci": [
+     0.2171,
+     0.2113,
+     0.223
+    ],
+    "delay": 35,
+    "excess_per_series": [
+     2.609,
+     2.5444,
+     2.6736
+    ],
+    "excess_vs_always": [
+     -9.5635,
+     -9.7586,
+     -9.3684
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     356,
+     2000,
+     0.1619,
+     0.1954
+    ],
+    "gap_kept": [
+     34738,
+     0.1502
+    ],
+    "missed": [
+     567,
+     2000,
+     0.2642,
+     0.3037
+    ],
+    "missed_but_silent": [
+     375,
+     567
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "blind": 5202,
+     "few": 10138,
+     "low_confidence": 60739,
+     "published": 34738,
+     "tie": 4483,
+     "warning": 44700
+    },
+    "saved": 25.0524,
+    "tail_coverage": 0.1102,
+    "utility": [
+     -0.0884,
+     -0.0917,
+     -0.0852
+    ],
+    "utility_vs_always": [
+     0.3202,
+     0.311,
+     0.3294
+    ]
+   },
+   "MAIN": {
+    "alarms_by_30": [
+     221,
+     2000,
+     0.0975,
+     0.125
+    ],
+    "alarms_to_end": [
+     1230,
+     2000,
+     0.5935,
+     0.6361
+    ],
+    "coverage": [
+     22108,
+     160000,
+     0.1382
+    ],
+    "coverage_ci": [
+     0.1382,
+     0.1325,
+     0.1438
+    ],
+    "delay": 49.0,
+    "excess_per_series": [
+     1.7152,
+     1.6555,
+     1.7749
+    ],
+    "excess_vs_always": [
+     -10.4573,
+     -10.6591,
+     -10.2555
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     67,
+     2000,
+     0.0265,
+     0.0423
+    ],
+    "gap_kept": [
+     22108,
+     0.1552
+    ],
+    "missed": [
+     810,
+     2000,
+     0.3837,
+     0.4267
+    ],
+    "missed_but_silent": [
+     771,
+     810
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 22108,
+     "scarce": 13697,
+     "suspect": 47679,
+     "undetermined": 38829,
+     "weakened": 37687
+    },
+    "saved": 27.5784,
+    "tail_coverage": 0.0225,
+    "utility": [
+     -0.0581,
+     -0.0608,
+     -0.0555
+    ],
+    "utility_vs_always": [
+     0.3505,
+     0.341,
+     0.36
+    ]
+   },
+   "alarm_main_minus_BUDGET": [
+    0.1,
+    0.0843,
+    0.1157
+   ],
+   "alarm_main_minus_FROZEN07": [
+    -0.1015,
+    -0.1198,
+    -0.0832
+   ],
+   "utility_main_minus_BUDGET": [
+    0.2688,
+    0.2621,
+    0.2755
+   ],
+   "utility_main_minus_FROZEN07": [
+    0.0303,
+    0.0267,
+    0.0339
+   ]
+  },
+  "soften/time": {
+   "ALWAYS": {
+    "coverage": [
+     160000,
+     160000,
+     1.0
+    ],
+    "coverage_ci": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "delay": null,
+    "excess_per_series": [
+     12.1725,
+     11.9892,
+     12.3558
+    ],
+    "excess_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     160000,
+     0.1522
+    ],
+    "missed": [
+     2000,
+     2000,
+     0.9981,
+     1.0
+    ],
+    "missed_but_silent": [
+     0,
+     2000
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 160000
+    },
+    "saved": 0.0,
+    "tail_coverage": 1.0,
+    "utility": [
+     -0.4086,
+     -0.4178,
+     -0.3995
+    ],
+    "utility_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "BUDGET": {
+    "alarms_by_30": [
+     478,
+     2000,
+     0.2208,
+     0.2582
+    ],
+    "alarms_to_end": [
+     1485,
+     2000,
+     0.7229,
+     0.7612
+    ],
+    "coverage": [
+     106507,
+     160000,
+     0.6657
+    ],
+    "coverage_ci": [
+     0.6657,
+     0.6526,
+     0.6787
+    ],
+    "delay": 42.0,
+    "excess_per_series": [
+     8.1608,
+     8.0582,
+     8.2634
+    ],
+    "excess_vs_always": [
+     -4.0117,
+     -4.203,
+     -3.8204
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     245,
+     2000,
+     0.1089,
+     0.1376
+    ],
+    "gap_kept": [
+     106507,
+     0.1532
+    ],
+    "missed": [
+     578,
+     2000,
+     0.2696,
+     0.3093
+    ],
+    "missed_but_silent": [
+     0,
+     578
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 106507,
+     "weakened": 53493
+    },
+    "saved": 10.6986,
+    "tail_coverage": 0.4344,
+    "utility": [
+     -0.2749,
+     -0.2796,
+     -0.2702
+    ],
+    "utility_vs_always": [
+     0.1337,
+     0.1262,
+     0.1413
+    ]
+   },
+   "FROZEN07": {
+    "alarms_by_30": [
+     681,
+     2000,
+     0.3201,
+     0.3616
+    ],
+    "alarms_to_end": [
+     1499,
+     2000,
+     0.73,
+     0.768
+    ],
+    "coverage": [
+     33762,
+     160000,
+     0.211
+    ],
+    "coverage_ci": [
+     0.211,
+     0.2054,
+     0.2166
+    ],
+    "delay": 33,
+    "excess_per_series": [
+     2.5575,
+     2.4977,
+     2.6172
+    ],
+    "excess_vs_always": [
+     -9.615,
+     -9.8114,
+     -9.4186
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     418,
+     2000,
+     0.1917,
+     0.2274
+    ],
+    "gap_kept": [
+     33762,
+     0.1515
+    ],
+    "missed": [
+     501,
+     2000,
+     0.232,
+     0.27
+    ],
+    "missed_but_silent": [
+     333,
+     501
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "few": 9799,
+     "low_confidence": 66171,
+     "published": 33762,
+     "tie": 4504,
+     "warning": 45764
+    },
+    "saved": 25.2476,
+    "tail_coverage": 0.1109,
+    "utility": [
+     -0.088,
+     -0.0912,
+     -0.0849
+    ],
+    "utility_vs_always": [
+     0.3206,
+     0.3113,
+     0.3299
+    ]
+   },
+   "MAIN": {
+    "alarms_by_30": [
+     412,
+     2000,
+     0.1888,
+     0.2243
+    ],
+    "alarms_to_end": [
+     1619,
+     2000,
+     0.7917,
+     0.8261
+    ],
+    "coverage": [
+     44519,
+     160000,
+     0.2782
+    ],
+    "coverage_ci": [
+     0.2782,
+     0.2687,
+     0.2878
+    ],
+    "delay": 43.0,
+    "excess_per_series": [
+     3.4176,
+     3.3354,
+     3.4998
+    ],
+    "excess_vs_always": [
+     -8.7549,
+     -8.9837,
+     -8.5261
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "found_within_20": [
+     142,
+     2000,
+     0.0605,
+     0.0831
+    ],
+    "gap_kept": [
+     44519,
+     0.1535
+    ],
+    "missed": [
+     404,
+     2000,
+     0.185,
+     0.2202
+    ],
+    "missed_but_silent": [
+     103,
+     404
+    ],
+    "needless": [
+     0,
+     0,
+     null
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 44519,
+     "scarce": 10000,
+     "suspect": 48334,
+     "weakened": 57147
+    },
+    "saved": 23.0962,
+    "tail_coverage": 0.1384,
+    "utility": [
+     -0.1152,
+     -0.1186,
+     -0.1119
+    ],
+    "utility_vs_always": [
+     0.2934,
+     0.2834,
+     0.3034
+    ]
+   },
+   "alarm_main_minus_BUDGET": [
+    0.067,
+    0.0539,
+    0.0801
+   ],
+   "alarm_main_minus_FROZEN07": [
+    0.06,
+    0.0422,
+    0.0778
+   ],
+   "utility_main_minus_BUDGET": [
+    0.1597,
+    0.1546,
+    0.1648
+   ],
+   "utility_main_minus_FROZEN07": [
+    -0.0272,
+    -0.0312,
+    -0.0232
+   ]
+  },
+  "stable80/hidden": {
+   "ALWAYS": {
+    "coverage": [
+     160000,
+     160000,
+     1.0
+    ],
+    "coverage_ci": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "excess_per_series": [
+     0.1085,
+     -0.0508,
+     0.2678
+    ],
+    "excess_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     160000,
+     0.0014
+    ],
+    "needless": [
+     0,
+     160000,
+     0.0
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 160000
+    },
+    "saved": 0.0,
+    "tail_coverage": 1.0,
+    "utility": [
+     0.1946,
+     0.1866,
+     0.2025
+    ],
+    "utility_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "BUDGET": {
+    "alarms_by_30": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "alarms_to_end": [
+     1,
+     2000,
+     0.0001,
+     0.0028
+    ],
+    "coverage": [
+     160000,
+     160000,
+     1.0
+    ],
+    "coverage_ci": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "excess_per_series": [
+     0.1085,
+     -0.0508,
+     0.2678
+    ],
+    "excess_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     160000,
+     0.0014
+    ],
+    "needless": [
+     0,
+     160000,
+     0.0
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 160000
+    },
+    "saved": 0.0,
+    "tail_coverage": 1.0,
+    "utility": [
+     0.1946,
+     0.1866,
+     0.2025
+    ],
+    "utility_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "FROZEN07": {
+    "alarms_by_30": [
+     3,
+     2000,
+     0.0005,
+     0.0044
+    ],
+    "alarms_to_end": [
+     11,
+     2000,
+     0.0031,
+     0.0098
+    ],
+    "coverage": [
+     133150,
+     160000,
+     0.8322
+    ],
+    "coverage_ci": [
+     0.8322,
+     0.8261,
+     0.8382
+    ],
+    "excess_per_series": [
+     1.6197,
+     1.5088,
+     1.7306
+    ],
+    "excess_vs_always": [
+     1.5112,
+     1.4099,
+     1.6125
+    ],
+    "false": [
+     11,
+     2000,
+     0.0031,
+     0.0098
+    ],
+    "gap_kept": [
+     133150,
+     0.0243
+    ],
+    "needless": [
+     26850,
+     160000,
+     0.1678
+    ],
+    "needless_price": 2.685,
+    "reasons": {
+     "blind": 4436,
+     "few": 116,
+     "low_confidence": 15521,
+     "published": 133150,
+     "tie": 11,
+     "warning": 6766
+    },
+    "saved": 0.0,
+    "tail_coverage": 0.8686,
+    "utility": [
+     0.1611,
+     0.1533,
+     0.1689
+    ],
+    "utility_vs_always": [
+     -0.0335,
+     -0.0364,
+     -0.0305
+    ]
+   },
+   "MAIN": {
+    "alarms_by_30": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "alarms_to_end": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "coverage": [
+     131786,
+     160000,
+     0.8237
+    ],
+    "coverage_ci": [
+     0.8237,
+     0.817,
+     0.8304
+    ],
+    "excess_per_series": [
+     0.1154,
+     -0.0276,
+     0.2584
+    ],
+    "excess_vs_always": [
+     0.0069,
+     -0.0606,
+     0.0744
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     131786,
+     0.0018
+    ],
+    "needless": [
+     28214,
+     160000,
+     0.1763
+    ],
+    "needless_price": 2.8214,
+    "reasons": {
+     "confident": 131786,
+     "scarce": 13395,
+     "suspect": 1136,
+     "undetermined": 13683
+    },
+    "saved": 0.0,
+    "tail_coverage": 0.8794,
+    "utility": [
+     0.159,
+     0.151,
+     0.1669
+    ],
+    "utility_vs_always": [
+     -0.0356,
+     -0.0385,
+     -0.0328
+    ]
+   },
+   "alarm_main_minus_BUDGET": [
+    -0.0005,
+    -0.0015,
+    0.0005
+   ],
+   "alarm_main_minus_FROZEN07": [
+    -0.0055,
+    -0.0087,
+    -0.0023
+   ],
+   "utility_main_minus_BUDGET": [
+    -0.0356,
+    -0.0385,
+    -0.0328
+   ],
+   "utility_main_minus_FROZEN07": [
+    -0.0022,
+    -0.0055,
+    0.0012
+   ]
+  },
+  "stable80/late": {
+   "ALWAYS": {
+    "coverage": [
+     160000,
+     160000,
+     1.0
+    ],
+    "coverage_ci": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "excess_per_series": [
+     0.1085,
+     -0.0508,
+     0.2678
+    ],
+    "excess_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     160000,
+     0.0014
+    ],
+    "needless": [
+     0,
+     160000,
+     0.0
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 160000
+    },
+    "saved": 0.0,
+    "tail_coverage": 1.0,
+    "utility": [
+     0.1946,
+     0.1866,
+     0.2025
+    ],
+    "utility_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "BUDGET": {
+    "alarms_by_30": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "alarms_to_end": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "coverage": [
+     160000,
+     160000,
+     1.0
+    ],
+    "coverage_ci": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "excess_per_series": [
+     0.1085,
+     -0.0508,
+     0.2678
+    ],
+    "excess_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     160000,
+     0.0014
+    ],
+    "needless": [
+     0,
+     160000,
+     0.0
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 160000
+    },
+    "saved": 0.0,
+    "tail_coverage": 1.0,
+    "utility": [
+     0.1946,
+     0.1866,
+     0.2025
+    ],
+    "utility_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "FROZEN07": {
+    "alarms_by_30": [
+     55,
+     2000,
+     0.0212,
+     0.0356
+    ],
+    "alarms_to_end": [
+     162,
+     2000,
+     0.0698,
+     0.0938
+    ],
+    "coverage": [
+     34814,
+     160000,
+     0.2176
+    ],
+    "coverage_ci": [
+     0.2176,
+     0.2133,
+     0.2218
+    ],
+    "excess_per_series": [
+     -0.0507,
+     -0.1208,
+     0.0193
+    ],
+    "excess_vs_always": [
+     -0.1592,
+     -0.3055,
+     -0.013
+    ],
+    "false": [
+     162,
+     2000,
+     0.0698,
+     0.0938
+    ],
+    "gap_kept": [
+     34814,
+     -0.0029
+    ],
+    "needless": [
+     125186,
+     160000,
+     0.7824
+    ],
+    "needless_price": 12.5186,
+    "reasons": {
+     "blind": 101422,
+     "few": 1025,
+     "low_confidence": 15186,
+     "published": 34814,
+     "tie": 103,
+     "warning": 7450
+    },
+    "saved": 0.0,
+    "tail_coverage": 0.1938,
+    "utility": [
+     0.0429,
+     0.039,
+     0.0469
+    ],
+    "utility_vs_always": [
+     -0.1516,
+     -0.1583,
+     -0.145
+    ]
+   },
+   "MAIN": {
+    "alarms_by_30": [
+     4,
+     2000,
+     0.0008,
+     0.0051
+    ],
+    "alarms_to_end": [
+     86,
+     2000,
+     0.035,
+     0.0528
+    ],
+    "coverage": [
+     36229,
+     160000,
+     0.2264
+    ],
+    "coverage_ci": [
+     0.2264,
+     0.2212,
+     0.2317
+    ],
+    "excess_per_series": [
+     -0.0284,
+     -0.1013,
+     0.0445
+    ],
+    "excess_vs_always": [
+     -0.1369,
+     -0.277,
+     0.0032
+    ],
+    "false": [
+     81,
+     2000,
+     0.0327,
+     0.0501
+    ],
+    "gap_kept": [
+     36229,
+     -0.0016
+    ],
+    "needless": [
+     123771,
+     160000,
+     0.7736
+    ],
+    "needless_price": 12.3771,
+    "reasons": {
+     "confident": 36229,
+     "scarce": 60090,
+     "suspect": 3532,
+     "undetermined": 58138,
+     "weakened": 2011
+    },
+    "saved": 0.0,
+    "tail_coverage": 0.3028,
+    "utility": [
+     0.0467,
+     0.0426,
+     0.0509
+    ],
+    "utility_vs_always": [
+     -0.1479,
+     -0.1542,
+     -0.1416
+    ]
+   },
+   "alarm_main_minus_BUDGET": [
+    0.043,
+    0.0341,
+    0.0519
+   ],
+   "alarm_main_minus_FROZEN07": [
+    -0.038,
+    -0.0485,
+    -0.0275
+   ],
+   "utility_main_minus_BUDGET": [
+    -0.1479,
+    -0.1542,
+    -0.1416
+   ],
+   "utility_main_minus_FROZEN07": [
+    0.0038,
+    0.0005,
+    0.007
+   ]
+  },
+  "stable80/random": {
+   "ALWAYS": {
+    "coverage": [
+     160000,
+     160000,
+     1.0
+    ],
+    "coverage_ci": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "excess_per_series": [
+     0.1085,
+     -0.0508,
+     0.2678
+    ],
+    "excess_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     160000,
+     0.0014
+    ],
+    "needless": [
+     0,
+     160000,
+     0.0
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 160000
+    },
+    "saved": 0.0,
+    "tail_coverage": 1.0,
+    "utility": [
+     0.1946,
+     0.1866,
+     0.2025
+    ],
+    "utility_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "BUDGET": {
+    "alarms_by_30": [
+     8,
+     2000,
+     0.002,
+     0.0079
+    ],
+    "alarms_to_end": [
+     20,
+     2000,
+     0.0065,
+     0.0154
+    ],
+    "coverage": [
+     159220,
+     160000,
+     0.9951
+    ],
+    "coverage_ci": [
+     0.9951,
+     0.9927,
+     0.9976
+    ],
+    "excess_per_series": [
+     0.1075,
+     -0.0513,
+     0.2663
+    ],
+    "excess_vs_always": [
+     -0.001,
+     -0.0098,
+     0.0078
+    ],
+    "false": [
+     18,
+     2000,
+     0.0057,
+     0.0142
+    ],
+    "gap_kept": [
+     159220,
+     0.0014
+    ],
+    "needless": [
+     780,
+     160000,
+     0.0049
+    ],
+    "needless_price": 0.078,
+    "reasons": {
+     "confident": 159220,
+     "weakened": 780
+    },
+    "saved": 0.0,
+    "tail_coverage": 0.9921,
+    "utility": [
+     0.1936,
+     0.1856,
+     0.2017
+    ],
+    "utility_vs_always": [
+     -0.0009,
+     -0.0016,
+     -0.0002
+    ]
+   },
+   "FROZEN07": {
+    "alarms_by_30": [
+     37,
+     2000,
+     0.0135,
+     0.0254
+    ],
+    "alarms_to_end": [
+     123,
+     2000,
+     0.0518,
+     0.0729
+    ],
+    "coverage": [
+     92938,
+     160000,
+     0.5809
+    ],
+    "coverage_ci": [
+     0.5809,
+     0.5719,
+     0.5899
+    ],
+    "excess_per_series": [
+     -0.0607,
+     -0.1632,
+     0.0418
+    ],
+    "excess_vs_always": [
+     -0.1692,
+     -0.2789,
+     -0.0595
+    ],
+    "false": [
+     123,
+     2000,
+     0.0518,
+     0.0729
+    ],
+    "gap_kept": [
+     92938,
+     -0.0013
+    ],
+    "needless": [
+     67062,
+     160000,
+     0.4191
+    ],
+    "needless_price": 6.7062,
+    "reasons": {
+     "blind": 5721,
+     "few": 843,
+     "low_confidence": 40121,
+     "published": 92938,
+     "tie": 150,
+     "warning": 20227
+    },
+    "saved": 0.0,
+    "tail_coverage": 0.5777,
+    "utility": [
+     0.1093,
+     0.102,
+     0.1167
+    ],
+    "utility_vs_always": [
+     -0.0852,
+     -0.0897,
+     -0.0808
+    ]
+   },
+   "MAIN": {
+    "alarms_by_30": [
+     6,
+     2000,
+     0.0014,
+     0.0065
+    ],
+    "alarms_to_end": [
+     43,
+     2000,
+     0.016,
+     0.0288
+    ],
+    "coverage": [
+     86047,
+     160000,
+     0.5378
+    ],
+    "coverage_ci": [
+     0.5378,
+     0.5261,
+     0.5495
+    ],
+    "excess_per_series": [
+     0.0938,
+     -0.0226,
+     0.2102
+    ],
+    "excess_vs_always": [
+     -0.0147,
+     -0.1213,
+     0.0919
+    ],
+    "false": [
+     41,
+     2000,
+     0.0151,
+     0.0277
+    ],
+    "gap_kept": [
+     86047,
+     0.0022
+    ],
+    "needless": [
+     73953,
+     160000,
+     0.4622
+    ],
+    "needless_price": 7.3953,
+    "reasons": {
+     "confident": 86047,
+     "scarce": 14584,
+     "suspect": 9140,
+     "undetermined": 49045,
+     "weakened": 1184
+    },
+    "saved": 0.0,
+    "tail_coverage": 0.4804,
+    "utility": [
+     0.1029,
+     0.0956,
+     0.1101
+    ],
+    "utility_vs_always": [
+     -0.0917,
+     -0.0965,
+     -0.0869
+    ]
+   },
+   "alarm_main_minus_BUDGET": [
+    0.0115,
+    0.0057,
+    0.0173
+   ],
+   "alarm_main_minus_FROZEN07": [
+    -0.04,
+    -0.0493,
+    -0.0307
+   ],
+   "utility_main_minus_BUDGET": [
+    -0.0908,
+    -0.0957,
+    -0.0859
+   ],
+   "utility_main_minus_FROZEN07": [
+    -0.0065,
+    -0.0109,
+    -0.002
+   ]
+  },
+  "stable80/time": {
+   "ALWAYS": {
+    "coverage": [
+     160000,
+     160000,
+     1.0
+    ],
+    "coverage_ci": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "excess_per_series": [
+     0.1085,
+     -0.0508,
+     0.2678
+    ],
+    "excess_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     160000,
+     0.0014
+    ],
+    "needless": [
+     0,
+     160000,
+     0.0
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 160000
+    },
+    "saved": 0.0,
+    "tail_coverage": 1.0,
+    "utility": [
+     0.1946,
+     0.1866,
+     0.2025
+    ],
+    "utility_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "BUDGET": {
+    "alarms_by_30": [
+     15,
+     2000,
+     0.0046,
+     0.0123
+    ],
+    "alarms_to_end": [
+     44,
+     2000,
+     0.0164,
+     0.0294
+    ],
+    "coverage": [
+     158442,
+     160000,
+     0.9903
+    ],
+    "coverage_ci": [
+     0.9903,
+     0.9869,
+     0.9936
+    ],
+    "excess_per_series": [
+     0.1073,
+     -0.0511,
+     0.2657
+    ],
+    "excess_vs_always": [
+     -0.0012,
+     -0.0155,
+     0.0131
+    ],
+    "false": [
+     41,
+     2000,
+     0.0151,
+     0.0277
+    ],
+    "gap_kept": [
+     158442,
+     0.0014
+    ],
+    "needless": [
+     1558,
+     160000,
+     0.0097
+    ],
+    "needless_price": 0.1558,
+    "reasons": {
+     "confident": 158442,
+     "weakened": 1558
+    },
+    "saved": 0.0,
+    "tail_coverage": 0.9836,
+    "utility": [
+     0.1927,
+     0.1846,
+     0.2008
+    ],
+    "utility_vs_always": [
+     -0.0019,
+     -0.0029,
+     -0.0009
+    ]
+   },
+   "FROZEN07": {
+    "alarms_by_30": [
+     47,
+     2000,
+     0.0177,
+     0.0311
+    ],
+    "alarms_to_end": [
+     137,
+     2000,
+     0.0582,
+     0.0804
+    ],
+    "coverage": [
+     96220,
+     160000,
+     0.6014
+    ],
+    "coverage_ci": [
+     0.6014,
+     0.5927,
+     0.6101
+    ],
+    "excess_per_series": [
+     -0.0769,
+     -0.1784,
+     0.0246
+    ],
+    "excess_vs_always": [
+     -0.1854,
+     -0.2908,
+     -0.08
+    ],
+    "false": [
+     137,
+     2000,
+     0.0582,
+     0.0804
+    ],
+    "gap_kept": [
+     96220,
+     -0.0016
+    ],
+    "needless": [
+     63780,
+     160000,
+     0.3986
+    ],
+    "needless_price": 6.378,
+    "reasons": {
+     "few": 854,
+     "low_confidence": 41900,
+     "published": 96220,
+     "tie": 134,
+     "warning": 20892
+    },
+    "saved": 0.0,
+    "tail_coverage": 0.6005,
+    "utility": [
+     0.1143,
+     0.1069,
+     0.1217
+    ],
+    "utility_vs_always": [
+     -0.0803,
+     -0.0845,
+     -0.076
+    ]
+   },
+   "MAIN": {
+    "alarms_by_30": [
+     10,
+     2000,
+     0.0027,
+     0.0092
+    ],
+    "alarms_to_end": [
+     86,
+     2000,
+     0.035,
+     0.0528
+    ],
+    "coverage": [
+     133362,
+     160000,
+     0.8335
+    ],
+    "coverage_ci": [
+     0.8335,
+     0.8269,
+     0.8401
+    ],
+    "excess_per_series": [
+     0.1153,
+     -0.0284,
+     0.259
+    ],
+    "excess_vs_always": [
+     0.0068,
+     -0.0582,
+     0.0718
+    ],
+    "false": [
+     86,
+     2000,
+     0.035,
+     0.0528
+    ],
+    "gap_kept": [
+     133362,
+     0.0017
+    ],
+    "needless": [
+     26638,
+     160000,
+     0.1665
+    ],
+    "needless_price": 2.6638,
+    "reasons": {
+     "confident": 133362,
+     "scarce": 10000,
+     "suspect": 14320,
+     "weakened": 2318
+    },
+    "saved": 0.0,
+    "tail_coverage": 0.886,
+    "utility": [
+     0.1609,
+     0.153,
+     0.1689
+    ],
+    "utility_vs_always": [
+     -0.0336,
+     -0.0364,
+     -0.0309
+    ]
+   },
+   "alarm_main_minus_BUDGET": [
+    0.021,
+    0.0131,
+    0.0289
+   ],
+   "alarm_main_minus_FROZEN07": [
+    -0.0255,
+    -0.0351,
+    -0.0159
+   ],
+   "utility_main_minus_BUDGET": [
+    -0.0318,
+    -0.0347,
+    -0.0288
+   ],
+   "utility_main_minus_FROZEN07": [
+    0.0466,
+    0.0422,
+    0.0511
+   ]
+  },
+  "stable90/hidden": {
+   "ALWAYS": {
+    "coverage": [
+     160000,
+     160000,
+     1.0
+    ],
+    "coverage_ci": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "excess_per_series": [
+     -7.9765,
+     -8.0949,
+     -7.8581
+    ],
+    "excess_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     160000,
+     -0.0997
+    ],
+    "needless": [
+     0,
+     160000,
+     0.0
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 160000
+    },
+    "saved": 0.0,
+    "tail_coverage": 1.0,
+    "utility": [
+     0.5988,
+     0.5929,
+     0.6047
+    ],
+    "utility_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "BUDGET": {
+    "alarms_by_30": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "alarms_to_end": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "coverage": [
+     160000,
+     160000,
+     1.0
+    ],
+    "coverage_ci": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "excess_per_series": [
+     -7.9765,
+     -8.0949,
+     -7.8581
+    ],
+    "excess_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     160000,
+     -0.0997
+    ],
+    "needless": [
+     0,
+     160000,
+     0.0
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 160000
+    },
+    "saved": 0.0,
+    "tail_coverage": 1.0,
+    "utility": [
+     0.5988,
+     0.5929,
+     0.6047
+    ],
+    "utility_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "FROZEN07": {
+    "alarms_by_30": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "alarms_to_end": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "coverage": [
+     156627,
+     160000,
+     0.9789
+    ],
+    "coverage_ci": [
+     0.9789,
+     0.9771,
+     0.9807
+    ],
+    "excess_per_series": [
+     -2.7,
+     -2.7918,
+     -2.6081
+    ],
+    "excess_vs_always": [
+     5.2765,
+     5.2095,
+     5.3436
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     156627,
+     -0.0345
+    ],
+    "needless": [
+     3373,
+     160000,
+     0.0211
+    ],
+    "needless_price": 1.0119,
+    "reasons": {
+     "blind": 672,
+     "low_confidence": 1275,
+     "published": 156627,
+     "warning": 1426
+    },
+    "saved": 0.0,
+    "tail_coverage": 0.9836,
+    "utility": [
+     0.5855,
+     0.5792,
+     0.5919
+    ],
+    "utility_vs_always": [
+     -0.0133,
+     -0.0145,
+     -0.012
+    ]
+   },
+   "MAIN": {
+    "alarms_by_30": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "alarms_to_end": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "coverage": [
+     148754,
+     160000,
+     0.9297
+    ],
+    "coverage_ci": [
+     0.9297,
+     0.9288,
+     0.9306
+    ],
+    "excess_per_series": [
+     -7.3834,
+     -7.5008,
+     -7.266
+    ],
+    "excess_vs_always": [
+     0.5931,
+     0.5649,
+     0.6213
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     148754,
+     -0.0993
+    ],
+    "needless": [
+     11246,
+     160000,
+     0.0703
+    ],
+    "needless_price": 3.3738,
+    "reasons": {
+     "confident": 148754,
+     "scarce": 10576,
+     "suspect": 66,
+     "undetermined": 604
+    },
+    "saved": 0.0,
+    "tail_coverage": 0.9959,
+    "utility": [
+     0.5551,
+     0.5492,
+     0.5611
+    ],
+    "utility_vs_always": [
+     -0.0437,
+     -0.0451,
+     -0.0423
+    ]
+   },
+   "alarm_main_minus_BUDGET": [
+    0,
+    0.0,
+    0.0
+   ],
+   "alarm_main_minus_FROZEN07": [
+    0,
+    0.0,
+    0.0
+   ],
+   "utility_main_minus_BUDGET": [
+    -0.0437,
+    -0.0451,
+    -0.0423
+   ],
+   "utility_main_minus_FROZEN07": [
+    -0.0304,
+    -0.0322,
+    -0.0287
+   ]
+  },
+  "stable90/late": {
+   "ALWAYS": {
+    "coverage": [
+     160000,
+     160000,
+     1.0
+    ],
+    "coverage_ci": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "excess_per_series": [
+     -7.9765,
+     -8.0949,
+     -7.8581
+    ],
+    "excess_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     160000,
+     -0.0997
+    ],
+    "needless": [
+     0,
+     160000,
+     0.0
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 160000
+    },
+    "saved": 0.0,
+    "tail_coverage": 1.0,
+    "utility": [
+     0.5988,
+     0.5929,
+     0.6047
+    ],
+    "utility_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "BUDGET": {
+    "alarms_by_30": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "alarms_to_end": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "coverage": [
+     160000,
+     160000,
+     1.0
+    ],
+    "coverage_ci": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "excess_per_series": [
+     -7.9765,
+     -8.0949,
+     -7.8581
+    ],
+    "excess_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     160000,
+     -0.0997
+    ],
+    "needless": [
+     0,
+     160000,
+     0.0
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 160000
+    },
+    "saved": 0.0,
+    "tail_coverage": 1.0,
+    "utility": [
+     0.5988,
+     0.5929,
+     0.6047
+    ],
+    "utility_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "FROZEN07": {
+    "alarms_by_30": [
+     3,
+     2000,
+     0.0005,
+     0.0044
+    ],
+    "alarms_to_end": [
+     11,
+     2000,
+     0.0031,
+     0.0098
+    ],
+    "coverage": [
+     54202,
+     160000,
+     0.3388
+    ],
+    "coverage_ci": [
+     0.3388,
+     0.335,
+     0.3426
+    ],
+    "excess_per_series": [
+     -1.6419,
+     -1.7064,
+     -1.5775
+    ],
+    "excess_vs_always": [
+     6.3346,
+     6.2235,
+     6.4457
+    ],
+    "false": [
+     11,
+     2000,
+     0.0031,
+     0.0098
+    ],
+    "gap_kept": [
+     54202,
+     -0.0606
+    ],
+    "needless": [
+     105798,
+     160000,
+     0.6612
+    ],
+    "needless_price": 31.7394,
+    "reasons": {
+     "blind": 102095,
+     "few": 62,
+     "low_confidence": 1981,
+     "published": 54202,
+     "warning": 1660
+    },
+    "saved": 0.0,
+    "tail_coverage": 0.3004,
+    "utility": [
+     0.2046,
+     0.2004,
+     0.2088
+    ],
+    "utility_vs_always": [
+     -0.3942,
+     -0.3991,
+     -0.3893
+    ]
+   },
+   "MAIN": {
+    "alarms_by_30": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "alarms_to_end": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "coverage": [
+     67073,
+     160000,
+     0.4192
+    ],
+    "coverage_ci": [
+     0.4192,
+     0.4148,
+     0.4236
+    ],
+    "excess_per_series": [
+     -3.3663,
+     -3.459,
+     -3.2736
+    ],
+    "excess_vs_always": [
+     4.6102,
+     4.5307,
+     4.6897
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     67073,
+     -0.1004
+    ],
+    "needless": [
+     92927,
+     160000,
+     0.5808
+    ],
+    "needless_price": 27.8781,
+    "reasons": {
+     "confident": 67073,
+     "scarce": 60692,
+     "suspect": 108,
+     "undetermined": 32127
+    },
+    "saved": 0.0,
+    "tail_coverage": 0.5633,
+    "utility": [
+     0.2522,
+     0.2469,
+     0.2574
+    ],
+    "utility_vs_always": [
+     -0.3467,
+     -0.3506,
+     -0.3427
+    ]
+   },
+   "alarm_main_minus_BUDGET": [
+    0,
+    0.0,
+    0.0
+   ],
+   "alarm_main_minus_FROZEN07": [
+    -0.0055,
+    -0.0087,
+    -0.0023
+   ],
+   "utility_main_minus_BUDGET": [
+    -0.3467,
+    -0.3506,
+    -0.3427
+   ],
+   "utility_main_minus_FROZEN07": [
+    0.0475,
+    0.0439,
+    0.0512
+   ]
+  },
+  "stable90/random": {
+   "ALWAYS": {
+    "coverage": [
+     160000,
+     160000,
+     1.0
+    ],
+    "coverage_ci": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "excess_per_series": [
+     -7.9765,
+     -8.0949,
+     -7.8581
+    ],
+    "excess_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     160000,
+     -0.0997
+    ],
+    "needless": [
+     0,
+     160000,
+     0.0
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 160000
+    },
+    "saved": 0.0,
+    "tail_coverage": 1.0,
+    "utility": [
+     0.5988,
+     0.5929,
+     0.6047
+    ],
+    "utility_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "BUDGET": {
+    "alarms_by_30": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "alarms_to_end": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "coverage": [
+     160000,
+     160000,
+     1.0
+    ],
+    "coverage_ci": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "excess_per_series": [
+     -7.9765,
+     -8.0949,
+     -7.8581
+    ],
+    "excess_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     160000,
+     -0.0997
+    ],
+    "needless": [
+     0,
+     160000,
+     0.0
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 160000
+    },
+    "saved": 0.0,
+    "tail_coverage": 1.0,
+    "utility": [
+     0.5988,
+     0.5929,
+     0.6047
+    ],
+    "utility_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "FROZEN07": {
+    "alarms_by_30": [
+     2,
+     2000,
+     0.0003,
+     0.0036
+    ],
+    "alarms_to_end": [
+     8,
+     2000,
+     0.002,
+     0.0079
+    ],
+    "coverage": [
+     144572,
+     160000,
+     0.9036
+    ],
+    "coverage_ci": [
+     0.9036,
+     0.8993,
+     0.9078
+    ],
+    "excess_per_series": [
+     -4.318,
+     -4.4027,
+     -4.2334
+    ],
+    "excess_vs_always": [
+     3.6585,
+     3.5825,
+     3.7344
+    ],
+    "false": [
+     8,
+     2000,
+     0.002,
+     0.0079
+    ],
+    "gap_kept": [
+     144572,
+     -0.0597
+    ],
+    "needless": [
+     15428,
+     160000,
+     0.0964
+    ],
+    "needless_price": 4.6284,
+    "reasons": {
+     "blind": 5766,
+     "few": 52,
+     "low_confidence": 5190,
+     "published": 144572,
+     "warning": 4420
+    },
+    "saved": 0.0,
+    "tail_coverage": 0.8983,
+    "utility": [
+     0.5415,
+     0.5344,
+     0.5485
+    ],
+    "utility_vs_always": [
+     -0.0574,
+     -0.0598,
+     -0.0549
+    ]
+   },
+   "MAIN": {
+    "alarms_by_30": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "alarms_to_end": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "coverage": [
+     134261,
+     160000,
+     0.8391
+    ],
+    "coverage_ci": [
+     0.8391,
+     0.8331,
+     0.8452
+    ],
+    "excess_per_series": [
+     -6.6266,
+     -6.7592,
+     -6.494
+    ],
+    "excess_vs_always": [
+     1.3499,
+     1.2939,
+     1.4059
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     134261,
+     -0.0987
+    ],
+    "needless": [
+     25739,
+     160000,
+     0.1609
+    ],
+    "needless_price": 7.7217,
+    "reasons": {
+     "confident": 134261,
+     "scarce": 14607,
+     "suspect": 487,
+     "undetermined": 10645
+    },
+    "saved": 0.0,
+    "tail_coverage": 0.9003,
+    "utility": [
+     0.4992,
+     0.4917,
+     0.5066
+    ],
+    "utility_vs_always": [
+     -0.0997,
+     -0.1033,
+     -0.096
+    ]
+   },
+   "alarm_main_minus_BUDGET": [
+    0,
+    0.0,
+    0.0
+   ],
+   "alarm_main_minus_FROZEN07": [
+    -0.004,
+    -0.0068,
+    -0.0012
+   ],
+   "utility_main_minus_BUDGET": [
+    -0.0997,
+    -0.1033,
+    -0.096
+   ],
+   "utility_main_minus_FROZEN07": [
+    -0.0423,
+    -0.0457,
+    -0.039
+   ]
+  },
+  "stable90/time": {
+   "ALWAYS": {
+    "coverage": [
+     160000,
+     160000,
+     1.0
+    ],
+    "coverage_ci": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "excess_per_series": [
+     -7.9765,
+     -8.0949,
+     -7.8581
+    ],
+    "excess_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     160000,
+     -0.0997
+    ],
+    "needless": [
+     0,
+     160000,
+     0.0
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 160000
+    },
+    "saved": 0.0,
+    "tail_coverage": 1.0,
+    "utility": [
+     0.5988,
+     0.5929,
+     0.6047
+    ],
+    "utility_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "BUDGET": {
+    "alarms_by_30": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "alarms_to_end": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "coverage": [
+     160000,
+     160000,
+     1.0
+    ],
+    "coverage_ci": [
+     1.0,
+     1.0,
+     1.0
+    ],
+    "excess_per_series": [
+     -7.9765,
+     -8.0949,
+     -7.8581
+    ],
+    "excess_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     160000,
+     -0.0997
+    ],
+    "needless": [
+     0,
+     160000,
+     0.0
+    ],
+    "needless_price": 0.0,
+    "reasons": {
+     "confident": 160000
+    },
+    "saved": 0.0,
+    "tail_coverage": 1.0,
+    "utility": [
+     0.5988,
+     0.5929,
+     0.6047
+    ],
+    "utility_vs_always": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "FROZEN07": {
+    "alarms_by_30": [
+     4,
+     2000,
+     0.0008,
+     0.0051
+    ],
+    "alarms_to_end": [
+     9,
+     2000,
+     0.0024,
+     0.0085
+    ],
+    "coverage": [
+     149996,
+     160000,
+     0.9375
+    ],
+    "coverage_ci": [
+     0.9375,
+     0.9338,
+     0.9412
+    ],
+    "excess_per_series": [
+     -4.4686,
+     -4.549,
+     -4.3882
+    ],
+    "excess_vs_always": [
+     3.5079,
+     3.4387,
+     3.5771
+    ],
+    "false": [
+     9,
+     2000,
+     0.0024,
+     0.0085
+    ],
+    "gap_kept": [
+     149996,
+     -0.0596
+    ],
+    "needless": [
+     10004,
+     160000,
+     0.0625
+    ],
+    "needless_price": 3.0012,
+    "reasons": {
+     "few": 54,
+     "low_confidence": 5398,
+     "published": 149996,
+     "warning": 4552
+    },
+    "saved": 0.0,
+    "tail_coverage": 0.9349,
+    "utility": [
+     0.5609,
+     0.5537,
+     0.5681
+    ],
+    "utility_vs_always": [
+     -0.038,
+     -0.04,
+     -0.0359
+    ]
+   },
+   "MAIN": {
+    "alarms_by_30": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "alarms_to_end": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "coverage": [
+     149269,
+     160000,
+     0.9329
+    ],
+    "coverage_ci": [
+     0.9329,
+     0.9321,
+     0.9337
+    ],
+    "excess_per_series": [
+     -7.4124,
+     -7.5295,
+     -7.2953
+    ],
+    "excess_vs_always": [
+     0.5641,
+     0.5355,
+     0.5927
+    ],
+    "false": [
+     0,
+     2000,
+     0.0,
+     0.0019
+    ],
+    "gap_kept": [
+     149269,
+     -0.0993
+    ],
+    "needless": [
+     10731,
+     160000,
+     0.0671
+    ],
+    "needless_price": 3.2193,
+    "reasons": {
+     "confident": 149269,
+     "scarce": 10000,
+     "suspect": 731
+    },
+    "saved": 0.0,
+    "tail_coverage": 0.9971,
+    "utility": [
+     0.5572,
+     0.5513,
+     0.5631
+    ],
+    "utility_vs_always": [
+     -0.0416,
+     -0.0431,
+     -0.0402
+    ]
+   },
+   "alarm_main_minus_BUDGET": [
+    0,
+    0.0,
+    0.0
+   ],
+   "alarm_main_minus_FROZEN07": [
+    -0.0045,
+    -0.0074,
+    -0.0016
+   ],
+   "utility_main_minus_BUDGET": [
+    -0.0416,
+    -0.0431,
+    -0.0402
+   ],
+   "utility_main_minus_FROZEN07": [
+    -0.0037,
+    -0.0062,
+    -0.0011
+   ]
+  }
+ },
+ "limits": {
+  "H": 11.477,
+  "Hw": 1.132,
+  "above_warning": 0.099835625,
+  "reached": 0.039995,
+  "runs": 200000
+ },
+ "p0": 800,
+ "seeds": [
+  73000,
+  74999
+ ]
+}
