@@ -13,6 +13,12 @@ class ConfigError(ValueError):
     """A misconfigured consultation is never an instruction to turn it off."""
 
 
+def check_shelf(packet):
+    """A disabled feature must be an explicit JSON false, never a false-like string."""
+    if type(packet) is not dict or type(packet.get('shelf')) is not bool:
+        raise ConfigError('shelf must be a boolean')
+
+
 class Ballot(list):
     """In-process source tag. For persistence use the named vote_receipt envelope."""
     def __init__(self, source, records):
@@ -21,6 +27,8 @@ class Ballot(list):
 
 
 def combine(view, out, votes, labels='AB'):
+    if view is not None:
+        check_shelf(view)
     if type(labels) is not str or labels not in ('A','B','AB'):
         raise ConfigError('expected A, B or AB')
     if (view is None or type(votes) is not list or len(votes) != len(labels)
@@ -47,6 +55,7 @@ def combine(view, out, votes, labels='AB'):
 
 
 def consult(p, out, mode, calls):
+    check_shelf(p)
     if type(mode) is not str:
         raise ConfigError('mode must be a string')
     if mode == 'off':
