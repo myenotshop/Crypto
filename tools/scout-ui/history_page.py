@@ -38,7 +38,7 @@ from pathlib import Path
 # Everything executed here, besides the 35 kit modules that the catalog pins itself.
 PINNED = {
     'catalog_launch.py': '8f08b4ac2e77afa27218f6ab20a7b3a5bd3e6f908dc59b627988666396b4c3c8',
-    'manifest_check.py': '5fe96ce17c78669197ad151a06d92b91294f10ba62db4c09aed4d2b99e1bd6de',
+    'manifest_check.py': 'fab7a79ec26d188cda0b56170e8b7d0a86ee90e9613c83b3b6cf1992c2b2ae6f',
     'history_catalog.py': '0a6207d19f1cf72ab62b40d08952ec59dda0037bf38dbd1eeebe6faa1336c30e'}
 REPORT = 'b74cc0240ea75aa2cd45977b13b138610a0d265b58ad896824bcb276a128815c'
 USAGE = 'Формат команды: history_page.py --package PACKAGE --closed PROFILE SHA=KIT [SHA=KIT ...]'

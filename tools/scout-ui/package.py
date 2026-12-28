@@ -31,6 +31,9 @@ def pack(path, html, rev):
     # Optional HTML report, also manual. history_page.py is its trust root.
     files['history_page.py'] = (here / 'history_page.py').read_bytes()
     files['history_report.py'] = (here / 'history_report.py').read_bytes()
+    # The same with proven costs, also manual. history_cost_report.py is its own trust root.
+    files['history_cost_report.py'] = (here / 'history_cost_report.py').read_bytes()
+    files['history_money.py'] = (here / 'history_money.py').read_bytes()
     files['Отчёт истории.txt'] = (here / 'Отчёт истории.txt').read_text(encoding='utf8').replace(
         '\r\n', '\n').replace('\n', '\r\n').encode('utf-8-sig')
     files[html.name] = html.read_bytes()
@@ -60,7 +63,8 @@ def pack(path, html, rev):
         size = candidate.stat().st_size
         os.replace(candidate, path)
     print('OK', len(files), size)
-    print('history_page.py', sha256(files['history_page.py']).hexdigest())
+    for name in ('history_page.py', 'history_cost_report.py'):
+        print(name, sha256(files[name]).hexdigest())
 
 
 if __name__ == '__main__':

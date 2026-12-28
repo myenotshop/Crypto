@@ -319,7 +319,7 @@ class Whole(unittest.TestCase):
         code, html = self.cli('--closed', empty, NEW)
         self.assertEqual((code, Page(html).counts), (0, [0] * 5))
         self.assertIn('Это не доказывает, что попыток не было', html)
-        for args in ((self.home, NEW), ('--closed', self.home), ('--closed', '', NEW), ('--out', 'x.html', '--closed', self.home, NEW),
+        for args in ((self.home, NEW), ('--closed', self.home), ('--closed', '', NEW),
                      ('--closed', self.root / 'none', NEW), ('--closed', self.home, NEW, f'{t.SAME}={t.KITS[t.OLD]}')):
             with self.subTest(args=args[0]):
                 code, html = self.cli(*args)

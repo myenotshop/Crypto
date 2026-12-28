@@ -1,19 +1,31 @@
-"""One readable page: every visible attempt, and money only where it is proven. Laboratory tool, not in the ZIP.
+"""One readable page: every visible attempt, and money only where it is proven.
 
-python3 -I -B history_cost_report.py --closed PROFILE SHA=KIT [SHA=KIT ...] > REPORT.html
+py -3 -I -B history_cost_report.py --out NEW.html --closed PROFILE SHA=KIT [SHA=KIT ...]
 
+Run from the unpacked ZIP: its manifest must name exactly the pinned programs. history_page.py checks
+the destination and publishes; NEW.html appears complete or not at all.
 One catalog run feeds both the counts and the cost detail: one snapshot, one read per ID and kit.
-Keep REPORT.html outside PROFILE, the shell creates it before this program starts.
-Exit code 0: report. 2: a refusal page with no counts and no numbers. 3: the page was not written completely.
+Exit code 0: report written. 2: refused, no file. 3: writing failed, no file.
+Laboratory form, page on stdout and no manifest check: the same without --out NEW.html.
+There 2 is a refusal page and 3 an incomplete one; keep a redirected file outside PROFILE.
+Integrity only: this file is the trust root, a replaced copy of it is not detected.
 """
-import contextlib, io, json, sys, types
+import sys
+
+if __name__ == '__main__' and not sys.flags.isolated:
+    # Without -I a stray json.py beside this file would run before any check.
+    sys.stderr and sys.stderr.write('Отчёт не создан. Нужен запуск с ключами -I -B\n')
+    raise SystemExit(2)
+
+import contextlib, io, json, types
 from hashlib import sha256
 from pathlib import Path
 
 PINNED = {
     'history_money.py': '531a4b5928f0a0cbe3df36b2ab062f8feb5b41a5166284ece4611b5e57ee31d4',   # pins the catalog
     'history_report.py': 'b74cc0240ea75aa2cd45977b13b138610a0d265b58ad896824bcb276a128815c',
-    'history_page.py': 'aa2b735864ce94c1f97d4bd08554cbf507960c8bc02854a68bf1e570324d0065'}
+    'history_page.py': 'bb58423f29c2be7fd90f53821b3dc4abf53fcc81f64747863125ccdc50cac085'}
+SAVE_USAGE = 'Формат команды: history_cost_report.py --out НОВЫЙ.html --closed PROFILE SHA=KIT [SHA=KIT ...]'
 USAGE = 'Формат команды: history_cost_report.py --closed PROFILE SHA=KIT [SHA=KIT ...]'
 CONTRACT = 'enot-scout-cost-detail/1'
 UNITS = dict(money='synthetic_integer_unit', quantity='one_synthetic_unit', real_currency=None)
@@ -229,21 +241,64 @@ def build(args):
         raise Refused('Ответ каталога не соответствует схеме') from None
 
 
+def package(writer, before=None):
+    """Verify one release; the second verification must see the exact first manifest and root."""
+    home = Path(__file__).resolve().parent
+    manifest = home / 'manifest.json'
+    root = home / 'history_cost_report.py'
+    def stamp():
+        need(not manifest.is_symlink() and manifest.is_file(), 'Комплект не прошёл сверку: манифест отсутствует или является ссылкой')
+        need(not root.is_symlink() and root.is_file(), 'Комплект не прошёл сверку: файл отчёта отсутствует или является ссылкой')
+        return manifest.read_bytes(), sha256(root.read_bytes()).hexdigest()
+
+    try:
+        identity = stamp()
+        need(before is None or identity == before, 'Комплект изменился между начальной и заключительной сверками')
+        files = writer.program(home)    # pinned bytes only, nothing is run yet
+        pins = {**writer.PINNED, **PINNED, 'history_cost_report.py': identity[1]}
+        entries = writer.module('manifest_check', files['manifest_check.py']).verify_manifest(home)
+        # Check that the verified mapping described the bytes held at both ends
+        # of this verification, rather than a different (also valid) manifest.
+        need(identity == stamp() and entries == json.loads(identity[0]),
+             'Комплект изменился во время сверки')
+    except (OSError, ValueError, RecursionError) as error:
+        raise Refused(f'Комплект не прошёл сверку: {error}') from None
+    for name, digest in pins.items():
+        need(entries.get(name) == digest, f'Манифест не совпадает с закреплённым SHA-256: {name}')
+    return identity
+
+
 def main(args):
-    # history_page.py already knows how to write one page completely or report code 3.
+    # history_page.py already knows how to publish one new file, or to write one page completely.
     writer = pinned('history_page.py')
-    writer.build, writer.Refused = build, Refused
-    return writer.main(args if args[:1] == ['--closed'] else [])
+    writer.Refused, writer.SAVE_USAGE = Refused, SAVE_USAGE
+    if args[:1] != ['--out']:
+        writer.build = build
+        return writer.main(args if args[:1] == ['--closed'] else [])
+
+    def whole(given, own):
+        made = build(given[2:])         # without --package HOME: the pins are already here
+        package(writer, initial)        # the same release, not just any valid release
+        return made
+
+    writer.build = whole
+    try:
+        writer.gate(args, '--out', SAVE_USAGE)
+        initial = package(writer)       # before any look at the profile, the kits or the destination
+    except Refused as error:
+        writer.say('stderr', f'Отчёт не создан. {error}')
+        return 2
+    except (Exception, KeyboardInterrupt) as error:
+        writer.say('stderr', f'Отчёт не создан. Проверка прервана ошибкой {type(error).__name__}')
+        return 2
+    return writer.main(args)
 
 
 if __name__ == '__main__':
-    if sys.stdout is None:
+    if sys.stdout is None and sys.argv[1:2] != ['--out']:
         raise SystemExit(3)
-    if not sys.flags.isolated:
-        sys.stderr and sys.stderr.write('Run with: python3 -I -B\n')
-        raise SystemExit(2)
     try:
         raise SystemExit(main(sys.argv[1:]))
     except (Refused, OSError) as error:
-        sys.stderr and sys.stderr.write(f'Report was not made: {ascii(str(error))}\n')
+        sys.stderr and sys.stderr.write(f'Отчёт не создан. {error}\n')
         raise SystemExit(2)

@@ -87,7 +87,7 @@ elif step=='restart':
 elif step=='catalog':
     import json, subprocess
     # Starting the app must not load the manual tool.
-    assert not {'history_catalog','catalog_launch','history_page','history_report'} & set(sys.modules)
+    assert not {'history_catalog','catalog_launch','history_page','history_report','history_cost_report','history_money'} & set(sys.modules)
     profile=root/'Профиль'
     snapshot=app.inventory(profile)
     for args in ([],[str(profile)],[str(profile),'--closed']):
@@ -139,13 +139,16 @@ elif step=='catalog':
         assert run.returncode==2 and not marker.exists(), 'unverified catalog executed'
         assert json.loads(run.stdout.decode('utf-8'))['precondition']=='kit_not_verified'
     # The report command writes one new file outside the profile and the kit, or nothing.
-    with tempfile.TemporaryDirectory() as tmp:
-        page=Path(tmp)/'report.html'
-        run=call(root/'history_page.py','--out',str(page),'--closed',str(profile),spec)
-        assert run.returncode==0 and page.read_text(encoding='utf-8').endswith('</html>\n'), run.stderr
-        assert [x.name for x in Path(tmp).iterdir()]==[page.name]
-    run=call(root/'history_page.py','--out',str(profile/'report.html'),'--closed',str(profile),spec)
-    assert run.returncode==2, run.stderr
+    for script, money in (('history_page.py',False),('history_cost_report.py',True)):
+        with tempfile.TemporaryDirectory() as tmp:
+            page=Path(tmp)/'report.html'
+            run=call(root/script,'--out',str(page),'--closed',str(profile),spec)
+            assert run.returncode==0, run.stderr
+            html=page.read_text(encoding='utf-8')
+            assert html.endswith('</html>\n') and ('После комиссий' in html)==money, script
+            assert [x.name for x in Path(tmp).iterdir()]==[page.name]
+        run=call(root/script,'--out',str(profile/'report.html'),'--closed',str(profile),spec)
+        assert run.returncode==2, run.stderr
     assert app.inventory(profile)==snapshot
 else:
     raise ValueError(step)
