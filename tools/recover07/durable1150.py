@@ -34,8 +34,8 @@ class DurableJournal:
         fd = os.open(j.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
         os.close(fd)
         with j._tx(check=False) as db:
-            db.execute("CREATE TABLE metadata (version TEXT NOT NULL)")
-            db.execute("INSERT INTO metadata VALUES (?)", (VERSION,))
+            db.execute("CREATE TABLE metadata (version TEXT NOT NULL, seq INTEGER NOT NULL, tip TEXT NOT NULL)")
+            db.execute("INSERT INTO metadata VALUES (?,?,?)", (VERSION,0,GENESIS))
             db.execute("CREATE TABLE events (seq INTEGER PRIMARY KEY, op TEXT NOT NULL, data TEXT NOT NULL, result TEXT NOT NULL, digest TEXT NOT NULL)")
         return j
 
@@ -97,13 +97,16 @@ class DurableJournal:
             if canon(got) != result:
                 raise ValueError('journal replay mismatch')
             prev = digest
+        if db.execute("SELECT seq,tip FROM metadata").fetchall() != [(seq,prev)]:
+            raise ValueError("journal tail mismatch")
         return j,gates,receipts,prev,seq
 
     @staticmethod
     def _append(db, seq, prev, op, data, result):
         data, result = canon(data), canon(result)
-        db.execute('INSERT INTO events VALUES (?,?,?,?,?)',
-                   (seq+1,op,data,result,chain(prev,op,data,result)))
+        digest = chain(prev,op,data,result)
+        db.execute('INSERT INTO events VALUES (?,?,?,?,?)', (seq+1,op,data,result,digest))
+        db.execute('UPDATE metadata SET seq=?,tip=?', (seq+1,digest))
 
     def register(self, signal, p0, guess, times):
         data = [signal,p0,guess,list(times)]
