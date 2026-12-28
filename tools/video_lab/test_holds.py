@@ -60,7 +60,12 @@ assert.equal(f[current][6],Math.max(...f.filter(r=>r[0]>f[1][0]&&r[0]<1.5).map(r
                         js(page, """
 el("cues").children[1].onclick();
 assert.match(el("note").textContent,/не подтверждено/);
-assert.ok(el("after").hidden);
+assert.equal(covered,false);
+if(held.has(f[current])&&f[current][2]==="candidate"){
+ assert.match(el("note").textContent,/На начало кадра/);
+ assert.equal(el("after").hidden,false);
+ assert.match(el("right").textContent,new RegExp("№"+current+" · "+f[current][0]+" с$"));
+}else assert.ok(el("after").hidden);
 assert.ok(!validMark(["Экран",0,4]));
 assert.ok(validMark(["Экран",0,.8]));
 assert.ok(validMark(["Экран",2.5,3]));

@@ -130,6 +130,11 @@ def matrix_key(value):
 IDENTITY = ("65536 0 0", "0 65536 0", "0 0 1073741824")
 
 
+def video_tolerance(duration, tick):
+    """Allow one rounding tick only when it is shorter than the last display."""
+    return tick if duration > tick else 0
+
+
 class Track:
     def __init__(self, info):
         self.info = info
@@ -210,14 +215,15 @@ class Track:
             self.flags.add("non_increasing_pts")
         if self.end is not None:
             delta = t - self.end
-            if abs(delta) > self.tick:
+            tolerance = self.tick if self.audio else video_tolerance(self.end-self.last, self.tick)
+            if abs(delta) > tolerance:
                 self.intervals.append(dict(kind="gap" if delta > 0 else "overlap",
                                            from_s=sec(min(t, self.end)), to_s=sec(max(t, self.end))))
-            if delta > self.tick:
+            if delta > tolerance:
                 self.gaps += 1
                 self.max_gap = max(self.max_gap, delta)
                 self.flags.add("timestamp_gap")
-            if delta < -self.tick:
+            if delta < -tolerance:
                 self.overlaps += 1
                 self.flags.add("timestamp_overlap")
         self.last = t
@@ -247,6 +253,10 @@ class Track:
                     threshold = min(Fraction(1), ticks * self.tick * 3)
                     advisory = ticks * self.tick * Fraction(3, 2)
                     break
+            # A global median can hide a long sample in a faster section.
+            # Adjacent tick counts alone are consistent with CFR rounding.
+            if max(self.video_ticks) - min(self.video_ticks) > 1:
+                self.flags.add("variable_frame_duration")
             if max(self.video_ticks) * self.tick > threshold:
                 self.flags.add("possible_video_hold")
             elif max(self.video_ticks) * self.tick > advisory:
@@ -901,7 +911,8 @@ def inspect_media(name, *, timeout=7200, expected_sha256=None, max_end_s=None):
                 reference_match=True if expected_sha256 is not None else None,
                 timestamps="discontinuous" if any(t.intervals for t in tracks.values())
                 else "unknown" if flags.intersection({"mp4_clock_unknown", "mp4_clock_shift", "missing_pts", "unknown_frame_duration",
-                                                       "non_increasing_pts", "possible_video_hold", "possible_short_hold"}) else "no_gap_detected",
+                                                       "non_increasing_pts", "variable_frame_duration",
+                                                       "possible_video_hold", "possible_short_hold"}) else "no_gap_detected",
                 container_family=fmt["format_name"], start_s=sec(start), duration_s=sec(duration),
                 audio="present" if audio else "absent", audio_minus_video_s=sec(offset),
                 audio_end_minus_video_s=sec(tail), streams=reports, flags=sorted(flags), screen_checked=False, audio_checked=False)

@@ -10,7 +10,7 @@ import tempfile
 import threading
 import zlib
 
-from media import LIMITS, IntakeError, fingerprint, inspect_media, local_path, run
+from media import LIMITS, IntakeError, fingerprint, inspect_media, local_path, run, video_tolerance
 from speech import local
 from regions import Grid, Pairs
 import warnings
@@ -171,9 +171,10 @@ def analyse(name, folder, *, threshold=1, budget=512*1024**2):
                     if prior_pts is not None:
                         row["since_previous_s"] = float((pts-prior_pts)*tick)
                         row["prior_end_delta_ticks"] = None if prior_end is None else pts-prior_end
+                        tol = video_tolerance(prior_end-prior_pts, 1) if prior_end is not None else 0
                         row["boundary"] = ("unknown" if prior_end is None else
-                                           "gap" if pts > prior_end+1 else
-                                           "overlap" if pts < prior_end-1 else "continuous")
+                                           "gap" if pts > prior_end+tol else
+                                           "overlap" if pts < prior_end-tol else "continuous")
                     distance = near.add(rgb, delta, row.get("boundary"))
                     if distance is not None:
                         row["near_anchor_peak"] = distance

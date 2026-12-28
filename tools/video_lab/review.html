@@ -254,6 +254,11 @@ if(losses.length){
 }
 if(m.streams?.some(t=>t.kind==="audio"&&t.channels===2))el("channels").hidden=false;
 const holes=[];
+if(m.flags?.includes("variable_frame_duration")){
+ const timing="Длительность кадров меняется. Короткое движение могло остаться за кадром. Это не доказывает потерю. Сверьте переходы с оригиналом.";
+ el("screen").textContent+=" "+timing;
+ holes.push(timing);
+}
 const threshold=m.streams?.find(r=>r.kind==="video")?.hold_threshold_s;
 const holds=f.filter(r=>Number.isFinite(threshold)&&r[5]!==null&&r[5]-r[0]>threshold+1e-9);
 const held=new Set(holds);
