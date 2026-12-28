@@ -318,6 +318,13 @@ def _mp4_reader(path):
 CLOCK_LIMIT = 131072
 
 
+class _ClockIssue(ValueError):
+    """Only internally generated explanations may reach the intake report."""
+    def __init__(self, reason, note):
+        super().__init__(note)
+        self.reason = reason
+
+
 def _require_clock(ok):
     if not ok:
         raise ValueError("unsupported or ambiguous MP4 clock")
@@ -337,9 +344,9 @@ def _clock_tables(path, tracks, *, require_video_bounds=False, video_edit=None, 
     """Expected samples in presentation order, identified by local byte ranges."""
     with _mp4_reader(path) as (bounds, read, boxes, single):
         movie = single(bounds, b"moov")
+        if any(boxes(bounds, (b"moof",))) or any(boxes(movie, (b"mvex",))):
+            raise _ClockIssue("fragmented", "Время фрагментированного MP4 не проверено.")
         low, high = single(bounds, b"mdat")
-        _require_clock(not any(boxes(bounds, (b"moof",))) and
-                       not any(boxes(movie, (b"mvex",))))
 
         def scale(parent, tag):
             pos, end = single(parent, tag)
@@ -384,11 +391,19 @@ def _clock_tables(path, tracks, *, require_video_bounds=False, video_edit=None, 
             limit = None
             if any(boxes(part, (b"edts",))):
                 edits = list(rows(single(part, b"edts"), b"elst", ">IiI", 2))
-                _require_clock(all(n and speed == 65536 for n, _, speed in edits))
+                if any(speed != 65536 for _, _, speed in edits):
+                    raise _ClockIssue("edit_rate", "Скорость монтажной правки отличается от 1×.")
+                _require_clock(all(n for n, _, _ in edits))
                 if len(edits) == 2:
                     _require_clock(edits[0][1] == -1)
                     lead, remainder = divmod(edits[0][0]*rate, movie_rate)
-                    _require_clock(not remainder)
+                    if remainder:
+                        units = "отсчётов звука" if audio else "тиков видеодорожки"
+                        raise _ClockIssue(
+                            "fractional_empty_edit",
+                            f"Начальная пауза MP4 составляет {lead} + "
+                            f"{Fraction(remainder, movie_rate)} {units}. "
+                            "Точная привязка без округления не подтверждена.")
                 length, origin, _ = edits[-1]
                 _require_clock(origin >= 0)
                 limit = Fraction(length*rate, movie_rate)
@@ -505,9 +520,12 @@ class EditClock:
     def __init__(self, path, tracks):
         self.tables = {}
         self.delta = {}
+        self.issue = None
         try:
             self.audio_edit = {}
             self.tables = _clock_tables(path, tracks, audio_edit=self.audio_edit)
+        except _ClockIssue as exc:
+            self.issue = (exc.reason, str(exc))
         except (KeyError, ValueError, TypeError, OSError, struct.error, OverflowError):
             pass
 
@@ -533,6 +551,9 @@ class EditClock:
     def report(self, tracks):
         unknown = dict(state="unknown", note="Не удалось сверить время кадров со шкалой MP4. "
                        "Возможен сдвиг. Сверьте с исходной записью.")
+        if self.issue:
+            reason, note = self.issue
+            unknown.update(reason=reason, note=note + " " + unknown["note"])
         if not self.tables or any(t.count != len(self.tables[k]) for k, t in tracks.items()):
             return unknown
         shifts = {t.audio: self.delta[k]*t.tick for k, t in tracks.items()}

@@ -37,7 +37,9 @@ def raw(path, args, bound):
 
 def decode(path, info):
     clock = info["edit_clock"]
-    require(clock and clock["state"] in ("aligned", "shift"), "Не проверено время MP4")
+    if not clock or clock["state"] not in ("aligned", "shift"):
+        detail = (clock or {}).get("note", "")
+        raise media.IntakeError(("Не проверено время MP4. " + detail).strip())
     require(not set(info["flags"]).difference({
         "av_offset", "av_end_difference", "mp4_clock_shift", "possible_video_hold",
         "frame_count_mismatch", "unknown_bounds", "unknown_frame_duration",
