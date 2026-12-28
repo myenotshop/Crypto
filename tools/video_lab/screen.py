@@ -2,6 +2,7 @@
 import argparse
 from fractions import Fraction
 import json
+import re
 from pathlib import Path
 import struct
 import subprocess
@@ -136,8 +137,15 @@ def analyse(name, folder, *, threshold=1, budget=512*1024**2):
         last_pts = int(stamp.split()[0]) if track["frames"] > 1 else first_pts
         table.seek(0)
         stride = width * height * 3
+        # Match ffprobe frame dimensions. Keep codec cropping but do not let
+        # the CLI trim the MP4 clean aperture a second time before RGB output.
+        crop = []
+        if track.get("geometry", {}).get("track_display") in ("aperture", "unverified"):
+            version = re.match(r"^n?(\d+)\.(\d+)", report["versions"]["ffmpeg"])
+            if not version or tuple(map(int, version.groups())) >= (7, 1):
+                crop = ["-apply_cropping", "codec"]
         args = ["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-copyts", "-noautorotate",
-                *LIMITS, "-i", str(source), "-map", "0:"+str(track["index"]),
+                *LIMITS, *crop, "-i", str(source), "-map", "0:"+str(track["index"]),
                 "-fps_mode", "passthrough", "-pix_fmt", "rgb24", "-f", "rawvideo", "-"]
         with subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                               stderr=subprocess.DEVNULL) as proc:
