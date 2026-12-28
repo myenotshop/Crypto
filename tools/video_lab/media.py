@@ -145,6 +145,8 @@ class Track:
         self.padding = Fraction(0)
         self.geometry = {}
         self.previous_sar = None
+        self.frame_size = None
+        self.variable_size = False
         self.container_matrices = {matrix_key(i["displaymatrix"])
                                    for i in info.get("side_data_list", []) if "displaymatrix" in i}
         if not self.audio:
@@ -169,6 +171,11 @@ class Track:
         self.count += 1
         pts = num(frame.get("pts"))
         if not self.audio:
+            size = num(frame.get("width")), num(frame.get("height"))
+            if self.frame_size is None:
+                self.frame_size = size
+            elif self.frame_size != size:
+                self.variable_size = True
             sar = aspect(frame.get("sample_aspect_ratio"))
             self.note_aspect(sar)
             if (self.count > 1 and sar != self.previous_sar and
@@ -258,7 +265,7 @@ class Track:
                     padding_tolerance_s=sec(self.padding), flags=sorted(self.flags))
 
 
-def avc_description(path):
+def mp4_description(path, *, display=False):
     """Read only bounded headers. Ambiguous video tracks/descriptions fail closed."""
     with Path(path).open("rb") as src:
         remaining = 32768
@@ -306,26 +313,79 @@ def avc_description(path):
             if video is not None:
                 raise ValueError
             video = media
+            if display:
+                header, limit = single(track, b"tkhd")
+                version = read(header, limit, 1)[0]
+                if version not in (0, 1) or limit-header != (84, 96)[version]:
+                    raise ValueError
+                dimensions = struct.unpack(">II", read(limit-8, limit, 8))
+                if not all(dimensions):
+                    raise ValueError
         if video is None:
             raise ValueError
         stsd, end = single(single(single(video, b"minf"), b"stbl"), b"stsd")
         if read(stsd, end, 8) != struct.pack(">II", 0, 1):
             raise ValueError
-        entry, = boxes((stsd + 8, end), (b"avc1", b"avc3"))
+        types = (b"avc1", b"avc3")
+        if display:
+            types += (b"vp09", b"vp08", b"hvc1", b"hev1", b"av01", b"mp4v")
+        entry, = boxes((stsd + 8, end), types)
         start, entry_end = entry
         if entry_end != end or start - stsd not in (16, 24):
             raise ValueError
         read(start, end, 78)
         children = start + 78, end
-        single(children, b"avcC")
+        if display:
+            if any(boxes(children, (b"clap",))):
+                return dimensions, "aperture"
+        else:
+            single(children, b"avcC")
         ratios = list(boxes(children, (b"pasp",)))
         if not ratios:
-            return None
+            return (dimensions, None) if display else None
         (p, end), = ratios
         a, b = struct.unpack(">II", read(p, end, 8))
         if not a or not b or end != p + 8:
             raise ValueError
-        return Fraction(a, b)
+        ratio = Fraction(a, b)
+        return (dimensions, ratio) if display else ratio
+
+
+def avc_description(path):
+    return mp4_description(path)
+
+
+def matches_display(dimensions, size, sar):
+    """Project width at the stated height, preserving 16.16 precision."""
+    w, h = dimensions
+    x, y = size
+    expected = Fraction(h*x, y) * sar
+    unit = 1 << 16
+    # Accept fixed-point truncation/rounding, or a whole-pixel rendition
+    # of a fractional width. Do not round an explicit fractional header.
+    error = abs(w - expected)
+    return (error < 1 or
+            (w % unit == h % unit == 0 and error < unit and
+             expected % unit != 0 and error * 500 <= expected))
+
+
+def track_display(path, track):
+    if (track.variable_size or not track.frame_size or
+            not all(v and v > 0 for v in track.frame_size) or
+            display_transform(track.info) not in (None, "identity")):
+        return "unverified"
+    try:
+        dimensions, ratio = mp4_description(path, display=True)
+        if ratio == "aperture":
+            return "aperture"
+        if ratio is None:
+            value = aspect(track.info.get("sample_aspect_ratio")) or "1:1"
+            ratio = Fraction(value.replace(":", "/"))
+        if not matches_display(dimensions, track.frame_size, ratio):
+            return "conflict"
+    except (OSError, ValueError, struct.error):
+        return "unverified"
+    return None
 
 
 def compare_stream(source, probe, expected, ratio, timeout):
@@ -479,10 +539,13 @@ def inspect_media(name, *, timeout=7200, expected_sha256=None):
                     current.note_matrix(value)
 
     run([*probe, "-show_frames", "-show_entries",
-         "frame=stream_index,pts,duration,pkt_duration,nb_samples,sample_aspect_ratio:frame_side_data=displaymatrix", "-of", "compact", str(path)],
+         "frame=stream_index,pts,duration,pkt_duration,nb_samples,width,height,sample_aspect_ratio:frame_side_data=displaymatrix", "-of", "compact", str(path)],
         "frames", consume, timeout, diagnostics)
     if wanted == "mp4":
         for t in video:
+            result = track_display(path, t)
+            if result:
+                t.geometry["track_display"] = result
             if t.info.get("codec_name") == "h264":
                 result = check_avc(path, t.info["index"], t.count, LIMITS, timeout)
                 if result:
