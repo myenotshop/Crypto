@@ -486,6 +486,29 @@ def joint_reason(left, right, offsets):
     return None
 
 
+def background_review(rows):
+    """V51. One decision per original 480 ms block, never count joints twice."""
+    warnings, missing = [], []
+    for row in rows:
+        if row["kind"] != "block":
+            continue
+        local = row.get("masked", {})
+        span = [row["start_s"], row["end_s"]]
+        if local.get("state") != "local_only" or "threshold_db_range" not in local:
+            missing.append(span)
+        elif local["threshold_db_range"][1] > -10:
+            warnings.append(span)
+    def seconds(spans):
+        return round(sum(b-a for a, b in spans), 6)
+    message = "Подмену исключить нельзя. Прослушайте оба файла целиком."
+    if warnings:
+        message = "Ненадёжный фон. Возможны сжатие, изменение громкости или замена звука. " + message
+    if missing:
+        message = "В части блоков фон не измерен. " + message
+    return dict(message=message, unreliable_s=warnings, unreliable_seconds=seconds(warnings),
+                unmeasured_s=missing, unmeasured_seconds=seconds(missing))
+
+
 def band_report(blocks, rates, end, extra=(), summaries=None, breaks=()):
     clip, source = np.concatenate([x[1] for x in blocks]), np.concatenate([x[2] for x in blocks])
     valid = (source[:, 0] > 1e-6) & (clip[:, 0] > 1e-6)
@@ -500,8 +523,10 @@ def band_report(blocks, rates, end, extra=(), summaries=None, breaks=()):
             item.update(state="outside_band", unavailable=unavailable)
             continue
         shapes = [block[3][col-1] for block in blocks]
-        item["shape_blocks"] = shapes
         fine = [group[col-1] for group in extra]
+        if fine:
+            item["background_review"] = background_review(fine)
+        item["shape_blocks"] = shapes
         item["shape_10ms"] = fine
         if summaries is not None:
             item["neighbour_extent"] = neighbour_extent(
@@ -612,7 +637,15 @@ def upper_bands(paths, pair, results):
                 groups.append(dict(clip_channel=channel, original_channel=label, skipped_s=skipped,
                                    bands=band_report(blocks, rates, pair[0].end, extra,
                                                      summaries, breaks) if blocks else []))
-        return dict(state="local_only", rates_hz=rates, pairs=groups, joints_unchecked=unchecked,
+        return dict(state="local_only", rates_hz=rates,
+                    background_method="V51",
+                    background_note="Прослушайте оба файла полностью. Пустые списки не исключают подмену. "
+                                    "Ниже 4 кГц эта проверка не работает. В каждой полосе отдельно "
+                                    "unreliable_s — верхний порог masked своего блока выше −10 дБ, "
+                                    "unmeasured_s — нет локальной оценки. Секунды только по доступным "
+                                    "блокам вырезки. Не складывать полосы и каналы. Пропуски, стыки и "
+                                    "отказы соседней оценки указаны отдельно.",
+                    pairs=groups, joints_unchecked=unchecked,
                     extent_method="V50",
                     extent_note="neighbour_extent — подсказки от 120 мс внутри блока без запаса. Длина неизвестна "
                                 "даже при низком пороге. Длинную замену может скрыть фон, "
