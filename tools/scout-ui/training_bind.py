@@ -11,6 +11,8 @@ and its SHA-256 received separately. This file turns that statement into facts o
     byte for byte, and every file listed there is present in the handoff folder with that digest;
   - no other child of ROOT holds a HANDOFF.json, and ROOT or a folder above it holds no part, profile or nested Архив;
   - ROOT is not a drive root, the home folder or above it, and does not overlap the usual Enot-M1-v01.
+The selected launcher is read as data and executed only after matching the separately pinned SHA-256 of the
+previously tested version. This is a development tool; it is not a replacement for the old standalone launch.
 The result is a map: ROOT is forbidden with all its descendants and ancestors, by real name and by identity, plus what
 training_start.Gate already forbids. Everything else stays subject to that Gate. The map is checked again after the
 operator agrees and right before the first folder is made; any difference refuses.
@@ -27,13 +29,15 @@ if __name__ == '__main__' and not sys.flags.isolated:
     sys.stderr and sys.stderr.write('Тренировка не открыта. Нужен запуск с ключами -I -B\n')
     raise SystemExit(2)
 
-import io, json, os, re, stat, types, zipfile
+import io, json, os, re, stat, types, unicodedata, zipfile
 from hashlib import sha256
 from pathlib import Path
 
 FORMAT = 'enot-training-binding/1'
 HANDOFF_FORMAT, MANIFEST = 'enot-scout-handoff/1', 'HANDOFF.json'
 MAX_ARCHIVE, MAX_FILE = 256 << 20, 64 << 20
+# Exact launcher from the independently reproduced 14b8e648 kit, not from the selected directory.
+LAUNCHER_SHA256 = 'c5161698aa4b6f431ce258d8f2381323e39645a94be619dc1727c262b77496fb'
 # The same signs as training_start.SIGNS, plus the mark and the nested layout refused by training_kit.
 SIGNS = ('sessions', 'receipts', 'disclosures', 'SAMPLE.json', 'HANDOFF.json', 'BUNDLE.json', 'tools/enot-eval',
          'tools/brain02', 'ENOT-TRAINING.json', 'Архив/HANDOFF.json')
@@ -80,15 +84,32 @@ def regular(path, limit, kind):
     st = path.lstat()
     need(stat.S_ISREG(st.st_mode) and not linked(st) and st.st_nlink == 1 and st.st_size <= limit,
          f'Привязка: {kind} не обычный файл, связан с другим или слишком велик')
-    return path.read_bytes()
+    raw = path.read_bytes()
+    need(len(raw) == st.st_size, f'Привязка: размер изменился при чтении: {kind}')
+    return raw
+
+
+def safe_name(name):
+    return (isinstance(name, str) and bool(name) and not any(c in name for c in '\\\0:')
+            and all(part and part not in ('.', '..') and not part.endswith(('.', ' ')) for part in name.split('/')))
 
 
 def handoff_manifest(archive):
     try:
         with zipfile.ZipFile(io.BytesIO(archive)) as z:
+            infos = z.infolist()
+            need(0 < len(infos) <= 256 and sum(x.file_size for x in infos) <= MAX_ARCHIVE,
+                 'Привязка: архив слишком велик или пуст')
+            names = [x.filename for x in infos]
+            need(all(safe_name(x) for x in names) and len(set(names)) == len(names)
+                 and len({unicodedata.normalize('NFKC', x).casefold() for x in names}) == len(names),
+                 'Привязка: повторы или недопустимые имена в архиве')
+            need(all(not x.is_dir() and x.create_system == 3 and stat.S_ISREG(x.external_attr >> 16)
+                     and x.file_size <= MAX_FILE and x.compress_type == zipfile.ZIP_STORED for x in infos),
+                 'Привязка: архив содержит нештатный файл')
             info = z.getinfo(MANIFEST)
-            need(not info.is_dir() and info.file_size < 1 << 20, 'Привязка: в архиве нет обычного HANDOFF.json')
-            return z.read(info)
+            need(info.file_size < 1 << 20, 'Привязка: в архиве нет обычного HANDOFF.json')
+            return z.read(info), {x.filename: sha256(z.read(x)).hexdigest() for x in infos if x.filename != MANIFEST}
     except (KeyError, zipfile.BadZipFile, zipfile.LargeZipFile, EOFError, ValueError, NotImplementedError, RuntimeError):
         raise Refused('Привязка: архив не является комплектом с HANDOFF.json') from None
 
@@ -111,7 +132,7 @@ def bind(kit, root, handoff, archive, number, usual=None):
         need(stat.S_ISDIR(handoff.lstat().st_mode) and stat.S_ISDIR(kit.lstat().st_mode), 'Привязка: папка комплекта не обычная папка')
         raw = regular(archive, MAX_ARCHIVE, 'архив комплекта')
         need(sha256(raw).hexdigest() == number, 'Привязка: заявленный SHA-256 архива не совпал с фактическим')
-        packed = handoff_manifest(raw)
+        packed, archive_files = handoff_manifest(raw)
         unpacked = regular(handoff / MANIFEST, 1 << 20, 'HANDOFF.json')
         need(unpacked == packed, 'Привязка: HANDOFF.json папки не совпадает с архивом: это другой комплект')
         try:
@@ -120,6 +141,24 @@ def bind(kit, root, handoff, archive, number, usual=None):
             raise Refused('Привязка: HANDOFF.json не читается') from None
         need(isinstance(info, dict) and info.get('format') == HANDOFF_FORMAT and isinstance(info.get('files'), dict) and info['files'],
              'Привязка: HANDOFF.json не того формата')
+        need(info['files'] == archive_files, 'Привязка: состав или хеши файлов архива не совпадают с HANDOFF.json')
+        names = set(archive_files) | {MANIFEST}
+        dirs = {p.as_posix() for name in names for p in Path(name).parents if str(p) != '.'}
+        seen_files, seen_dirs, pending = set(), set(), [handoff]
+        device = handoff.lstat().st_dev
+        while pending:
+            for item in pending.pop().iterdir():
+                st = item.lstat()
+                name = item.relative_to(handoff).as_posix()
+                need(not linked(st) and st.st_dev == device, 'Привязка: ссылка или другой том в handoff')
+                if stat.S_ISDIR(st.st_mode):
+                    need(name in dirs and not os.path.ismount(item), 'Привязка: лишняя папка в handoff')
+                    seen_dirs.add(name)
+                    pending.append(item)
+                else:
+                    need(name in names and stat.S_ISREG(st.st_mode), 'Привязка: лишний или особый файл в handoff')
+                    seen_files.add(name)
+        need(seen_files == names and seen_dirs == dirs, 'Привязка: неполная распаковка handoff')
         for name, pin in sorted(info['files'].items()):
             need(isinstance(name, str) and isinstance(pin, str) and '..' not in Path(name).parts and not Path(name).is_absolute(),
                  'Привязка: в HANDOFF.json недопустимое имя')
@@ -137,6 +176,10 @@ def bind(kit, root, handoff, archive, number, usual=None):
                 need(not os.path.lexists(item / MANIFEST), f'Привязка: неоднозначно, второй комплект в корне: {item.name}')
         for p in (root, *root.parents):
             for sign in SIGNS:
+                # The verified handoff may itself be the actual Архив child;
+                # the same sign at any ancestor or in another child still refuses.
+                if p == root and sign == 'Архив/HANDOFF.json' and handoff == root / 'Архив':
+                    continue
                 need(not os.path.lexists(p / sign), f'Привязка: корень вложен в часть передачи или тренировку: {p / sign}')
     except OSError:
         raise Refused('Привязка: путь недоступен') from None
@@ -150,8 +193,10 @@ def bind(kit, root, handoff, archive, number, usual=None):
 
 
 def load_launcher(launcher):
-    path = Path(launcher)
-    raw = path.read_bytes()
+    path = direct(launcher, 'запуск тренировки')
+    need(path.name == 'training.pyw', 'Привязка: нужен проверенный training.pyw')
+    raw = regular(path, 1 << 20, 'training.pyw')
+    need(sha256(raw).hexdigest() == LAUNCHER_SHA256, 'Привязка: запуск не совпадает с проверенной версией')
     made = types.ModuleType('training_launch')
     made.__file__ = str(path)
     exec(compile(raw, made.__file__, 'exec'), made.__dict__)       # __name__ is not __main__: only definitions
@@ -189,6 +234,7 @@ def start(launcher, root, handoff, archive, number, ask=None, say=None, only_map
         launch = load_launcher(launcher)
         here = launch.place(launcher)
         files = launch.scan(here)          # the kit's own check of every file, unchanged
+        need(sha256(files['training.pyw']).hexdigest() == LAUNCHER_SHA256, 'Привязка: запуск изменился при проверке')
         seen = bind(here, root, handoff, archive, number)
         say(json.dumps(seen, ensure_ascii=False, indent=1))
         if only_map:

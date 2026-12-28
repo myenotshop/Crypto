@@ -284,5 +284,49 @@ class Bind(unittest.TestCase):
         self.assertEqual(sha256((HERE / 'training_start.py').read_bytes()).hexdigest(), k.START)
 
 
+    def test_untrusted_launcher_never_executes(self):
+        root=self.delivery('Enot')
+        path=root/'train'/k.LAUNCH
+        marker=self.work/'marker'
+        path.write_text("from pathlib import Path\nPath("+repr(str(marker))+").write_text('synthetic')\n")
+        (code,out,asked),text=self.bound(root/'train',root,'create',self.work/'target')
+        self.assertEqual((code,asked),(2,[]),text)
+        self.assertFalse(marker.exists(),'launcher executed before validation')
+
+    def test_duplicate_manifest_refused(self):
+        root=self.delivery('Enot')
+        z=root/'kit.zip'
+        with zipfile.ZipFile(z,'a') as f: f.writestr('HANDOFF.json',(root/'k/HANDOFF.json').read_bytes())
+        (code,out,asked),text=self.bound(root/'train',root,'create',self.work/'target',number=sha256(z.read_bytes()).hexdigest())
+        self.assertEqual((code,asked),(2,[]),text)
+        self.assertFalse((self.work/'target').exists())
+
+    def test_disagreement_archive_and_manifest_refused(self):
+        root=self.delivery('Enot')
+        z=root/'kit.zip'
+        with zipfile.ZipFile(z) as f: files={i.filename:f.read(i) for i in f.infolist()}
+        files['1 Набор версии 2.zip']=b'different payload'
+        z.write_bytes(k.pack(files))
+        (code,out,asked),text=self.bound(root/'train',root,'create',self.work/'target',number=sha256(z.read_bytes()).hexdigest())
+        self.assertEqual((code,asked),(2,[]),text)
+        self.assertFalse((self.work/'target').exists())
+
+    def test_extra_unpacked_file_refused(self):
+        root=self.delivery('Enot')
+        (root/'k'/'unlisted').write_bytes(b'extra')
+        (code,out,asked),text=self.bound(root/'train',root,'create',self.work/'target')
+        self.assertEqual((code,asked),(2,[]),text)
+        self.assertFalse((self.work/'target').exists())
+
+    def test_verified_archiv_child_is_allowed(self):
+        root = self.delivery('Enot')
+        (root / 'k').rename(root / 'Архив')
+        target = self.work / 'target'
+        before = tree(root)
+        (code, out, asked), text = self.bound(root / 'train', root, 'create', target, handoff=root / 'Архив')
+        self.assertEqual((code, asked), (0, ['action', 'agree', 'show']), text)
+        self.assertTrue((target / t.MARK).is_file())
+        self.assertEqual(tree(root), before)
+
 if __name__ == '__main__':
     unittest.main()
