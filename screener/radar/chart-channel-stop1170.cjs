@@ -19,7 +19,7 @@ function sim(start='good'){
   const data=p==='time'?{serverTime:clock}:Array.from({length:51},(_,i)=>{const t=end-(50-i)*STEP;return [t,'100','105','99','102','1',t+STEP-1]});
   return {status:200,ok:true,json:async()=>data};
  };
- const ctx=vm.createContext({document:doc,Date:Clock,AbortController,localStorage,crypto:require('node:crypto'),setTimeout(f,t){if(t>=10000)timer={f,t};return timer},clearTimeout(t){if(t===timer)timer=null},setInterval(){},requestAnimationFrame(){},performance,fetch});
+ const ctx=vm.createContext({document:doc,Date:Clock,AbortController,localStorage,crypto:require('node:crypto'),setTimeout(f,t){if(t>=10000)timer={f,t};return timer},clearTimeout(t){if(t===timer)timer=null},setInterval(){},requestAnimationFrame(){},performance:{now:()=>clock-NOW},fetch});
  for(const s of scripts)vm.runInContext(s,ctx);
  return {ids,calls,store,mode(v){mode=v},timer:()=>timer,async run(){if(timer){const p=timer;clock+=p.t;await p.f();await tick()}},async advance(n){clock+=n},hide(v){doc.hidden=v;visibility()}};
 }
