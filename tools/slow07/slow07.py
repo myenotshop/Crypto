@@ -6,6 +6,7 @@ import hashlib
 import json
 from bisect import bisect_left
 from functools import lru_cache
+from types import MappingProxyType
 
 N, FEW, LAST, GAPS = 80, 4, 12, 3
 SHIFTS = (150, 300)
@@ -34,7 +35,8 @@ def path(p0, outcomes):
 
 def passport(series, guess, p0, times):
     """Всё, что Енот обещает заранее. times — пары (решение, срок) для каждой позиции."""
-    if type(p0) is not int or not max(SHIFTS) < p0 < 1000 or guess not in (0, 1):
+    if (not isinstance(series, str) or not series or type(p0) is not int
+            or not max(SHIFTS) < p0 < 1000 or type(guess) is not int or guess not in (0, 1)):
         raise ValueError('bad claim')
     times = tuple((at, due) for at, due in times)
     if len(times) != N or any(type(x) is not int for t in times for x in t):
@@ -70,14 +72,46 @@ class Watch:
     """Один ряд, один паспорт. Карточки только добавляются, перезапуска нет."""
 
     def __init__(self, claim, H, Hw, **variant):
-        self.claim, self.args = claim, dict(H=H, Hw=Hw, **variant)
-        self.known, self.cards, self.clock = {}, [], None
-        self.dues = [due for _, due in claim['times']]
+        # Rebuild/verify the passport, rather than trusting a caller-owned dict.
+        # The immutable view holds no nested mutable values.
+        if not isinstance(claim, dict) or set(claim) != {'series', 'guess', 'p0', 'times', 'sha'}:
+            raise ValueError('invalid claim fields')
+        checked = passport(claim['series'], claim['guess'], claim['p0'], claim['times'])
+        if checked['sha'] != claim['sha']:
+            raise ValueError('passport SHA mismatch')
+        self._claim = MappingProxyType(checked)
+        self._args = MappingProxyType(dict(H=H, Hw=Hw, **variant))
+        self._known, self._cards, self._clock = {}, [], None
+        self._dues = tuple(due for _, due in checked['times'])
+
+    @property
+    def claim(self):
+        return self._claim
+
+    @property
+    def args(self):
+        return self._args
+
+    @property
+    def dues(self):
+        return self._dues
+
+    @property
+    def known(self):
+        return MappingProxyType(self._known)
+
+    @property
+    def cards(self):
+        return tuple(dict(c) for c in self._cards)
+
+    @property
+    def clock(self):
+        return self._clock
 
     def _tick(self, t):
         if type(t) is not int or self.clock is not None and t < self.clock:
             raise ValueError('cannot backdate')
-        self.clock = t
+        self._clock = t
 
     def observe(self, i, received, y):
         if type(i) is not int or not 0 <= i < N or type(y) is not int or y not in (0, 1):
@@ -89,11 +123,11 @@ class Watch:
         if received < self.claim['times'][i][1]:
             raise ValueError('outcome before its due time')
         self._tick(received)
-        self.known[i] = (received, y)
+        self._known[i] = (received, y)
 
     def decide(self):
         """Следующая по паспорту позиция. Исход, пришедший в тот же миг, ещё не виден."""
-        i = len(self.cards)
+        i = len(self._cards)
         if i == N:
             raise ValueError('series is over')
         at = self.claim['times'][i][0]
@@ -104,5 +138,5 @@ class Watch:
         card = dict(judge(self.claim['p0'], seen, **self.args), i=i, at=at, claim=self.claim['sha'])
         sure = card['why'] == 'confident'
         card.update(answer=self.claim['guess'] if sure else None, p=self.claim['p0'] if sure else None)
-        self.cards.append(card)
+        self._cards.append(card)
         return dict(card)
