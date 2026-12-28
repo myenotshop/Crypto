@@ -22,6 +22,8 @@ def candidate(plan, ask, head, data, rules):
 
 def resolve(c, draft, fresh, flags, state):
     try:
+        if state.get('paused') is not False:
+            return 'PAUSED'
         verdict=reuse(draft,fresh,flags)
         if verdict!='REUSE_ARITHMETIC_ONLY':
             return verdict
