@@ -84,6 +84,29 @@ elif step=='restart':
     assert store.read(control)[1] is None
     store.reveal(control)
     assert store.read(control)[1]
+elif step=='catalog':
+    import json, subprocess
+    # Starting the app must not load the manual tool.
+    assert 'history_catalog' not in sys.modules
+    profile=root/'Профиль'
+    snapshot=app.inventory(profile)
+    for args in ([],[str(profile)],[str(profile),'--closed']):
+        run=subprocess.run([sys.executable,'-I','-B','-X','utf8',str(root/'history_catalog.py'),*args],
+                           capture_output=True,encoding='utf-8')
+        assert run.returncode==2 and json.loads(run.stdout)['episodes']==[], run.stderr
+    # Exercise the actual CLI with a non-UTF8 pipe prior to the catalog's
+    # initialization; -I avoids relying on PYTHONIOENCODING or local modules.
+    bootstrap = ("import sys,runpy; script,*args=sys.argv[1:]; "
+                 "sys.stdout.reconfigure(encoding='cp1252',errors='strict'); "
+                 "sys.argv=[script,*args]; runpy.run_path(script,run_name='__main__')")
+    run=subprocess.run([sys.executable,'-I','-B','-c',bootstrap,
+                        str(root/'history_catalog.py'),str(profile)],capture_output=True)
+    assert run.returncode==2 and json.loads(run.stdout.decode('utf-8'))['episodes']==[], run.stderr
+    assert app.inventory(profile)==snapshot
+    # The shipped catalog must recognize the engine shipped beside it.
+    sys.path.insert(0,str(root))
+    import history_catalog as c
+    assert any(c.load_kit(f'{sha}={root}')[1] for sha in c.TRUSTED), 'catalog does not know this engine'
 else:
     raise ValueError(step)
 print(step,'OK')

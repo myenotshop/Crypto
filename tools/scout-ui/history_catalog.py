@@ -381,6 +381,10 @@ def main(home, specs, *, closed=False):
 
 
 if __name__ == '__main__':
+    # CLI contract: JSON bytes are UTF-8 regardless of console/pipe encoding.
+    # Backslash-escape any lone surrogate supplied via an OS argument; the
+    # result is still JSON, not a late UnicodeEncodeError after inspection.
+    sys.stdout.reconfigure(encoding='utf-8', errors='backslashreplace')
     args = sys.argv[1:]
     closed = bool(args and args[0] == '--closed')
     if closed:

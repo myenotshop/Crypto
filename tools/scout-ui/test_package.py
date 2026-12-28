@@ -56,9 +56,9 @@ class ReleaseGuard(unittest.TestCase):
         self.target.write_bytes(b'prior')
         self.pack_without_smoke()
         dest = self.unpack()
-        self.assertEqual(len(verify_manifest(dest)), 41)
+        self.assertEqual(len(verify_manifest(dest)), 43)
         (dest / 'unrelated-profile-file').write_text('not a package dependency')
-        self.assertEqual(len(verify_manifest(dest)), 41)
+        self.assertEqual(len(verify_manifest(dest)), 43)
         self.assertIn(self.html.name, (dest / 'Как открыть.txt').read_text(encoding='utf-8-sig'))
 
     def test_missing_modified_and_untrusted_paths(self):
@@ -67,7 +67,8 @@ class ReleaseGuard(unittest.TestCase):
         manifest = dest / 'manifest.json'
         original = manifest.read_text(encoding='utf-8')
         base = json.loads(original)
-        for name in ('tools/enot-eval/costs.py', 'start.py', self.html.name):
+        for name in ('tools/enot-eval/costs.py', 'start.py', self.html.name,
+                     'history_catalog.py', 'Каталог истории.txt'):
             with self.subTest(name=name):
                 file = dest / name
                 raw = file.read_bytes()
@@ -109,3 +110,43 @@ class ReleaseGuard(unittest.TestCase):
                 self.assertIn('Missing or changed package file: tools/enot-eval/case_desktop.py', r.stderr)
                 self.assertNotIn('SyntaxError', r.stderr)
                 self.assertFalse((dest / 'Профиль').exists())
+
+    def test_catalog_is_manual_and_refuses_without_flag(self):
+        self.pack_without_smoke()
+        dest = self.unpack()
+        self.assertEqual((dest / 'history_catalog.py').read_bytes(),
+                         (package.here / 'history_catalog.py').read_bytes())
+        before = sorted(p.relative_to(dest) for p in dest.rglob('*'))
+        run = subprocess.run([sys.executable, '-I', '-B', '-X', 'utf8', str(dest / 'history_catalog.py'),
+                              str(self.root / 'нет такого профиля')], capture_output=True, encoding='utf-8')
+        self.assertEqual(run.returncode, 2, run.stderr)
+        self.assertEqual(json.loads(run.stdout)['episodes'], [])
+        self.assertEqual(json.loads(run.stdout)['precondition'], 'not_attested')
+        self.assertEqual(sorted(p.relative_to(dest) for p in dest.rglob('*')), before)
+
+    def test_catalog_from_zip_non_utf8_stdout(self):
+        self.pack_without_smoke()
+        dest = self.unpack()
+        bootstrap = ("import sys,runpy; script,*args=sys.argv[1:]; "
+                     "sys.stdout.reconfigure(encoding='cp1252',errors='strict'); "
+                     "sys.argv=[script,*args]; runpy.run_path(script,run_name='__main__')")
+        result = subprocess.run([sys.executable,'-I','-B','-c',bootstrap,
+                                 str(dest/'history_catalog.py'),str(self.root/'missing')],
+                                capture_output=True)
+        self.assertEqual(result.returncode,2,result.stderr)
+        out=json.loads(result.stdout.decode('utf-8'))
+        self.assertEqual(out['precondition'],'not_attested')
+        self.assertEqual(out['episodes'],[])
+        self.assertFalse((self.root/'missing').exists())
+
+    def test_manifest_command_line(self):
+        self.pack_without_smoke()
+        dest = self.unpack()
+        def check():
+            return subprocess.run([sys.executable, '-I', '-B', '-X', 'utf8', str(dest / 'manifest_check.py')],
+                                  capture_output=True, encoding='utf-8')
+        self.assertEqual((check().returncode, check().stdout), (0, 'OK 43\n'))
+        with (dest / 'history_catalog.py').open('ab') as file:
+            file.write(b'#')
+        self.assertNotEqual(check().returncode, 0)
+        self.assertIn('Missing or changed package file: history_catalog.py', check().stderr)

@@ -2,7 +2,7 @@
 import json
 import re
 from hashlib import sha256
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 MODULES = {
     'brain02': 'fixture focus_session journal link_m1 review',
@@ -11,7 +11,8 @@ efficiency entry_eligibility equity_grid exit_eligibility filter_evidence linked
 m1_horizon m1_turnover memory minute_chart paired_order panel partial_results radar_rehearsal
 test_intent test_listing_radar test_m1_turnover test_trial test_verified_radar tick_horizon trial volume_scan''',
 }
-ROOT_FILES = {'Разведчик.pyw', 'Как открыть.txt', 'Запуск.cmd', 'start.py', 'manifest_check.py'}
+ROOT_FILES = {'Разведчик.pyw', 'Как открыть.txt', 'Запуск.cmd', 'start.py', 'manifest_check.py',
+              'history_catalog.py', 'Каталог истории.txt'}
 
 
 def module_paths():
@@ -60,3 +61,7 @@ def verify_manifest(root):
         if not path.is_file() or sha256(path.read_bytes()).hexdigest() != digest:
             raise ValueError('Missing or changed package file: ' + name)
     return entries
+
+
+if __name__ == '__main__':
+    print('OK', len(verify_manifest(Path(__file__).resolve().parent)))

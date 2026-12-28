@@ -47,6 +47,28 @@ class Snapshot(unittest.TestCase):
                              capture_output=True, text=True, check=False)
         self.reject((cli.returncode, json.loads(cli.stdout)))
 
+    def test_cli_json_encoding_is_independent_of_initial_stdout(self):
+        # -I keeps Python environment isolated; emulate a non-UTF8 stdout
+        # explicitly before running the exact command-line entry point.
+        bootstrap = (
+            "import runpy,sys; enc,script,*args=sys.argv[1:]; "
+            "sys.stdout.reconfigure(encoding=enc,errors='strict'); "
+            "sys.argv=[script,*args]; runpy.run_path(script,run_name='__main__')"
+        )
+        for encoding in ('cp1252','cp1251','cp866','ascii','utf-16','utf-8'):
+            for args, expected in (([str(self.home/'missing')],2), ([],2),
+                                   (['--closed',str(self.home/'missing')],2),
+                                   (['--closed',str(self.home)],0)):
+                with self.subTest(encoding=encoding,args=args):
+                    run = subprocess.run([sys.executable,'-I','-B','-c',bootstrap,encoding,
+                                          c.__file__,*args],capture_output=True)
+                    self.assertEqual(run.returncode,expected,run.stderr)
+                    out=json.loads(run.stdout.decode('utf-8'))
+                    self.assertEqual(out['episodes'],[])
+                    self.assertNotIn(b'UnicodeEncodeError',run.stderr)
+                    self.assertEqual(out['unchanged'],expected==0)
+        self.assertEqual(c.snapshot_scan(self.home),self.before)
+
     def test_closed_private_copy(self):
         copies = []
         def inspect(copy, specs, temp):
