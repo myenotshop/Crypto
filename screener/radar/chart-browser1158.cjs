@@ -54,7 +54,7 @@ async function route(r){
  const ethMeta=s.meta;offline=true;await field('Refresh').click();
  await settle(()=>document.querySelector('#swFeed').textContent.startsWith('Нет свежих данных'));
  s=await read();console.log('OUTAGE',s);A.equal(s.price,'');A.equal(s.drafts,0);A.equal(s.meta,ethMeta);A.match(s.status,/Остался прежний график/);
- offline=false;now+=STEP;await page.clock.setFixedTime(new Date(now));await field('Refresh').click();await settle(()=>document.querySelector('#swFeed').textContent.startsWith('Binance · получено'));
+ offline=false;now+=STEP;await page.clock.setFixedTime(new Date(now));await field('Auto').click();await settle(()=>document.querySelector('#swFeed').textContent.startsWith('Binance · получено'));
  s=await read();console.log('RESTORE',s);A.equal(s.drafts,1);A.notEqual(s.meta,ethMeta);
  // Replayed pair/interval response with internally coherent but older exchange clock.
  const freshMeta=s.meta;now-=STEP*3;await field('Refresh').click();
