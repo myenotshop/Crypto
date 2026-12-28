@@ -1,0 +1,1510 @@
+{
+ "seed": 719032,
+ "total": 5000,
+ "counts": [
+  "open",
+  "win",
+  "reject",
+  "stop"
+ ],
+ "calibration": {
+  "120": [
+   [
+    0.49,
+    0.02472439229391634
+   ],
+   [
+    0.0,
+    0.021099186147261955
+   ],
+   [
+    0.0,
+    0.016723626797065756
+   ]
+  ],
+  "180": [
+   [
+    0.51,
+    0.02473669215377689
+   ],
+   [
+    0.0,
+    0.021253755371585
+   ],
+   [
+    0.0,
+    0.017403109638492037
+   ]
+  ],
+  "240": [
+   [
+    0.49,
+    0.0248633008770212
+   ],
+   [
+    0.0,
+    0.021337303644608667
+   ],
+   [
+    0.0,
+    0.017987999773038166
+   ]
+  ],
+  "360": [
+   [
+    0.46,
+    0.024893400725932914
+   ],
+   [
+    0.0,
+    0.02155541527019101
+   ],
+   [
+    0.0,
+    0.019168583578085707
+   ]
+  ]
+ },
+ "rows": [
+  {
+   "world": "days",
+   "alt": 0,
+   "case": "primary",
+   "n": 240,
+   "useful": 0,
+   "counts": [
+    5000,
+    0,
+    0,
+    0
+   ],
+   "kinds": [
+    5000,
+    0,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 0,
+   "bound": 0.0014170104584126108,
+   "passed": true,
+   "digest": "e59b2926e52f1c741ea0e2b3c53b88bdf9e3118ceee82709aa73607a06e7b7df"
+  },
+  {
+   "world": "days",
+   "alt": 0,
+   "case": "short",
+   "n": 120,
+   "useful": 0,
+   "counts": [
+    5000,
+    0,
+    0,
+    0
+   ],
+   "kinds": [
+    5000,
+    0,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 0,
+   "bound": 0.0014170104584126108,
+   "passed": true,
+   "digest": "e59b2926e52f1c741ea0e2b3c53b88bdf9e3118ceee82709aa73607a06e7b7df"
+  },
+  {
+   "world": "days",
+   "alt": 0,
+   "case": "middle",
+   "n": 180,
+   "useful": 0,
+   "counts": [
+    5000,
+    0,
+    0,
+    0
+   ],
+   "kinds": [
+    5000,
+    0,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 0,
+   "bound": 0.0014170104584126108,
+   "passed": true,
+   "digest": "e59b2926e52f1c741ea0e2b3c53b88bdf9e3118ceee82709aa73607a06e7b7df"
+  },
+  {
+   "world": "days",
+   "alt": 0,
+   "case": "long",
+   "n": 360,
+   "useful": 0,
+   "counts": [
+    5000,
+    0,
+    0,
+    0
+   ],
+   "kinds": [
+    5000,
+    0,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 0,
+   "bound": 0.0014170104584126108,
+   "passed": true,
+   "digest": "e59b2926e52f1c741ea0e2b3c53b88bdf9e3118ceee82709aa73607a06e7b7df"
+  },
+  {
+   "world": "days",
+   "alt": 0,
+   "case": "separate",
+   "n": 240,
+   "useful": 0,
+   "counts": [
+    5000,
+    0,
+    0,
+    0
+   ],
+   "kinds": [
+    5000,
+    0,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 0,
+   "bound": 0.0014170104584126108,
+   "passed": true,
+   "digest": "e59b2926e52f1c741ea0e2b3c53b88bdf9e3118ceee82709aa73607a06e7b7df"
+  },
+  {
+   "world": "days",
+   "alt": 1,
+   "case": "primary",
+   "n": 240,
+   "useful": 5000,
+   "counts": [
+    0,
+    5000,
+    0,
+    0
+   ],
+   "kinds": [
+    5000,
+    0,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 5000,
+   "bound": 0.9985829895415874,
+   "passed": true,
+   "digest": "74e325b2c11eb4c1302c285ee4c264f42d4b16bdafeafa495c22a91c82a2bc67"
+  },
+  {
+   "world": "days",
+   "alt": 1,
+   "case": "short",
+   "n": 120,
+   "useful": 5000,
+   "counts": [
+    1402,
+    3598,
+    0,
+    0
+   ],
+   "kinds": [
+    5000,
+    0,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 3598,
+   "bound": 0.6992313685817935,
+   "passed": false,
+   "digest": "507d7dcbdc5492a634724bf1966f72b891f85efeee90c21bff2f7a51dda1f340"
+  },
+  {
+   "world": "days",
+   "alt": 1,
+   "case": "middle",
+   "n": 180,
+   "useful": 5000,
+   "counts": [
+    5,
+    4995,
+    0,
+    0
+   ],
+   "kinds": [
+    5000,
+    0,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 4995,
+   "bound": 0.9966623072079901,
+   "passed": true,
+   "digest": "d3fcf1bf4acc0ce450f612f57fcefd19d8ff74775b92b5b34ecbbf3f9f800406"
+  },
+  {
+   "world": "days",
+   "alt": 1,
+   "case": "long",
+   "n": 360,
+   "useful": 5000,
+   "counts": [
+    0,
+    5000,
+    0,
+    0
+   ],
+   "kinds": [
+    5000,
+    0,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 5000,
+   "bound": 0.9985829895415874,
+   "passed": true,
+   "digest": "74e325b2c11eb4c1302c285ee4c264f42d4b16bdafeafa495c22a91c82a2bc67"
+  },
+  {
+   "world": "days",
+   "alt": 1,
+   "case": "separate",
+   "n": 240,
+   "useful": 5000,
+   "counts": [
+    553,
+    4447,
+    0,
+    0
+   ],
+   "kinds": [
+    5000,
+    0,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 4447,
+   "bound": 0.8748127482453731,
+   "passed": true,
+   "digest": "13cb7d8fb738bd0c0722fa8697498b1b163d4a6ef6746543bc6ad19b87489a80"
+  },
+  {
+   "world": "linked",
+   "alt": 0,
+   "case": "primary",
+   "n": 240,
+   "useful": 0,
+   "counts": [
+    4997,
+    0,
+    3,
+    0
+   ],
+   "kinds": [
+    5000,
+    0,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 0,
+   "bound": 0.0014170104584126108,
+   "passed": true,
+   "digest": "69060b60b7694aa5b0fef2fee5bcd50f71c9798fb263cc019e95e9d1d17690e4"
+  },
+  {
+   "world": "linked",
+   "alt": 0,
+   "case": "short",
+   "n": 120,
+   "useful": 0,
+   "counts": [
+    4992,
+    0,
+    8,
+    0
+   ],
+   "kinds": [
+    5000,
+    0,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 0,
+   "bound": 0.0014170104584126108,
+   "passed": true,
+   "digest": "3f2a9fcc6803ac859c9eddcee4deee9740096d2d1b3ab913e1f833eda1b4ddf9"
+  },
+  {
+   "world": "linked",
+   "alt": 0,
+   "case": "middle",
+   "n": 180,
+   "useful": 0,
+   "counts": [
+    4993,
+    0,
+    7,
+    0
+   ],
+   "kinds": [
+    5000,
+    0,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 0,
+   "bound": 0.0014170104584126108,
+   "passed": true,
+   "digest": "8d6a9baf352b367258aa955db99dcfdf3158e90cdffe3145f466604329c56a71"
+  },
+  {
+   "world": "linked",
+   "alt": 0,
+   "case": "long",
+   "n": 360,
+   "useful": 0,
+   "counts": [
+    4996,
+    0,
+    4,
+    0
+   ],
+   "kinds": [
+    5000,
+    0,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 0,
+   "bound": 0.0014170104584126108,
+   "passed": true,
+   "digest": "d20c581bfc95f3958b0c0b7d6399153f2e6f2333cb1699ba0c91d1a9b334a446"
+  },
+  {
+   "world": "linked",
+   "alt": 0,
+   "case": "separate",
+   "n": 240,
+   "useful": 0,
+   "counts": [
+    4997,
+    0,
+    3,
+    0
+   ],
+   "kinds": [
+    5000,
+    0,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 0,
+   "bound": 0.0014170104584126108,
+   "passed": true,
+   "digest": "69060b60b7694aa5b0fef2fee5bcd50f71c9798fb263cc019e95e9d1d17690e4"
+  },
+  {
+   "world": "linked",
+   "alt": 1,
+   "case": "primary",
+   "n": 240,
+   "useful": 4994,
+   "counts": [
+    7,
+    4993,
+    0,
+    0
+   ],
+   "kinds": [
+    5000,
+    0,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 4993,
+   "bound": 0.9960253667139093,
+   "passed": true,
+   "digest": "ac988eac8da0acbfd8d55939edc1f98049f8e6d9ba86c95ad6e2f24a6911cb5c"
+  },
+  {
+   "world": "linked",
+   "alt": 1,
+   "case": "short",
+   "n": 120,
+   "useful": 4994,
+   "counts": [
+    1778,
+    3222,
+    0,
+    0
+   ],
+   "kinds": [
+    5000,
+    0,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 3222,
+   "bound": 0.6228260579304716,
+   "passed": false,
+   "digest": "53592377e6412576e8f7960058a0f2ccf80fb4bb5a907c87dd5ce3a90210ada9"
+  },
+  {
+   "world": "linked",
+   "alt": 1,
+   "case": "middle",
+   "n": 180,
+   "useful": 4994,
+   "counts": [
+    97,
+    4903,
+    0,
+    0
+   ],
+   "kinds": [
+    5000,
+    0,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 4903,
+   "bound": 0.9736716479336288,
+   "passed": true,
+   "digest": "17f7dcdf41e5241a0a242b344f30747c7d136cc5b14edbc721b6bd349af1a2e8"
+  },
+  {
+   "world": "linked",
+   "alt": 1,
+   "case": "long",
+   "n": 360,
+   "useful": 4994,
+   "counts": [
+    6,
+    4994,
+    0,
+    0
+   ],
+   "kinds": [
+    5000,
+    0,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 4994,
+   "bound": 0.9963395316553263,
+   "passed": true,
+   "digest": "79c1881327475633e0f9094d8eee0804c3bb165eb90234773a1d3db09ed16d69"
+  },
+  {
+   "world": "linked",
+   "alt": 1,
+   "case": "separate",
+   "n": 240,
+   "useful": 4994,
+   "counts": [
+    1057,
+    3943,
+    0,
+    0
+   ],
+   "kinds": [
+    5000,
+    0,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 3943,
+   "bound": 0.7699510381434682,
+   "passed": false,
+   "digest": "31dbcff57cd73f0eb585a9bed3602391920dc7c1ec2348eaf696e0c0a9160bf5"
+  },
+  {
+   "world": "regime",
+   "alt": 0,
+   "case": "primary",
+   "n": 240,
+   "useful": 0,
+   "counts": [
+    4321,
+    0,
+    1,
+    678
+   ],
+   "kinds": [
+    0,
+    0,
+    5000
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 0,
+   "bound": 0.0014170104584126108,
+   "passed": true,
+   "digest": "67878700ec2599af650193d04257514b5e62cf082b469a1ddf1c61ce315f8705"
+  },
+  {
+   "world": "regime",
+   "alt": 0,
+   "case": "short",
+   "n": 120,
+   "useful": 0,
+   "counts": [
+    4340,
+    0,
+    1,
+    659
+   ],
+   "kinds": [
+    0,
+    0,
+    5000
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 0,
+   "bound": 0.0014170104584126108,
+   "passed": true,
+   "digest": "c320b23cce7eb5cc0561219f282f05d8fdec6c96e789f851320bde4c7270626d"
+  },
+  {
+   "world": "regime",
+   "alt": 0,
+   "case": "middle",
+   "n": 180,
+   "useful": 0,
+   "counts": [
+    4329,
+    0,
+    1,
+    670
+   ],
+   "kinds": [
+    0,
+    0,
+    5000
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 0,
+   "bound": 0.0014170104584126108,
+   "passed": true,
+   "digest": "4e998c0506a8eda91d25bca8cc8416e3eab1703da2b8ac2977a7c9221464d1dc"
+  },
+  {
+   "world": "regime",
+   "alt": 0,
+   "case": "long",
+   "n": 360,
+   "useful": 0,
+   "counts": [
+    4318,
+    0,
+    1,
+    681
+   ],
+   "kinds": [
+    0,
+    0,
+    5000
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 0,
+   "bound": 0.0014170104584126108,
+   "passed": true,
+   "digest": "db88b74f6fc2e35f6a7c18c0c7bf92733ec489c5c047279e64dc25693119630e"
+  },
+  {
+   "world": "regime",
+   "alt": 0,
+   "case": "separate",
+   "n": 240,
+   "useful": 0,
+   "counts": [
+    4321,
+    0,
+    1,
+    678
+   ],
+   "kinds": [
+    0,
+    0,
+    5000
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 0,
+   "bound": 0.0014170104584126108,
+   "passed": true,
+   "digest": "67878700ec2599af650193d04257514b5e62cf082b469a1ddf1c61ce315f8705"
+  },
+  {
+   "world": "regime",
+   "alt": 1,
+   "case": "primary",
+   "n": 240,
+   "useful": 5000,
+   "counts": [
+    31,
+    4942,
+    0,
+    27
+   ],
+   "kinds": [
+    0,
+    0,
+    5000
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 4942,
+   "bound": 0.9828211269831242,
+   "passed": true,
+   "digest": "d5a8af7025254ff802e01156eae581d7ce91f653a2710119b59b8ee19056a36d"
+  },
+  {
+   "world": "regime",
+   "alt": 1,
+   "case": "short",
+   "n": 120,
+   "useful": 5000,
+   "counts": [
+    232,
+    4741,
+    0,
+    27
+   ],
+   "kinds": [
+    0,
+    0,
+    5000
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 4741,
+   "bound": 0.9376120513458832,
+   "passed": true,
+   "digest": "049b8f79ee84814554dae2c6d82ddfb282022be15a6496230c29418a3faf1914"
+  },
+  {
+   "world": "regime",
+   "alt": 1,
+   "case": "middle",
+   "n": 180,
+   "useful": 5000,
+   "counts": [
+    89,
+    4884,
+    0,
+    27
+   ],
+   "kinds": [
+    0,
+    0,
+    5000
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 4884,
+   "bound": 0.9693196314703411,
+   "passed": true,
+   "digest": "b673fea6cb8b2b2ee25aabd15a5c53441b8d6a94fd71f385b8a74fb148861ce2"
+  },
+  {
+   "world": "regime",
+   "alt": 1,
+   "case": "long",
+   "n": 360,
+   "useful": 5000,
+   "counts": [
+    0,
+    4973,
+    0,
+    27
+   ],
+   "kinds": [
+    0,
+    0,
+    5000
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 4973,
+   "bound": 0.9904933019557223,
+   "passed": true,
+   "digest": "8ee68085fbe5e911f3dc5fb47fe62c7ed3e18976dca90b887c0c59d72881f043"
+  },
+  {
+   "world": "regime",
+   "alt": 1,
+   "case": "separate",
+   "n": 240,
+   "useful": 5000,
+   "counts": [
+    31,
+    4942,
+    0,
+    27
+   ],
+   "kinds": [
+    0,
+    0,
+    5000
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 4942,
+   "bound": 0.9828211269831242,
+   "passed": true,
+   "digest": "d5a8af7025254ff802e01156eae581d7ce91f653a2710119b59b8ee19056a36d"
+  },
+  {
+   "world": "tail",
+   "alt": 0,
+   "case": "primary",
+   "n": 240,
+   "useful": 0,
+   "counts": [
+    4941,
+    0,
+    5,
+    54
+   ],
+   "kinds": [
+    0,
+    5000,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 0,
+   "bound": 0.0014170104584126108,
+   "passed": true,
+   "digest": "4a6bed5adcf2a2e5ccedb15da64289b51ad03d206caadd9d0171efc97090f8db"
+  },
+  {
+   "world": "tail",
+   "alt": 0,
+   "case": "short",
+   "n": 120,
+   "useful": 0,
+   "counts": [
+    4943,
+    0,
+    3,
+    54
+   ],
+   "kinds": [
+    0,
+    5000,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 0,
+   "bound": 0.0014170104584126108,
+   "passed": true,
+   "digest": "d00d497205eaa2f471f7c995dd3a86e6fc7b2383efc2d42d0eea090d3a2ed359"
+  },
+  {
+   "world": "tail",
+   "alt": 0,
+   "case": "middle",
+   "n": 180,
+   "useful": 0,
+   "counts": [
+    4940,
+    0,
+    6,
+    54
+   ],
+   "kinds": [
+    0,
+    5000,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 0,
+   "bound": 0.0014170104584126108,
+   "passed": true,
+   "digest": "7ad8ced57046f965acbb261550d254606ba7f0861a34e3243fb368c7ed11440f"
+  },
+  {
+   "world": "tail",
+   "alt": 0,
+   "case": "long",
+   "n": 360,
+   "useful": 0,
+   "counts": [
+    4941,
+    0,
+    5,
+    54
+   ],
+   "kinds": [
+    0,
+    5000,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 0,
+   "bound": 0.0014170104584126108,
+   "passed": true,
+   "digest": "ce8c4cbd2f05928d2d5a15ce9b88167ef41cad5b98d5d6e3053bc4436ea57c5a"
+  },
+  {
+   "world": "tail",
+   "alt": 0,
+   "case": "separate",
+   "n": 240,
+   "useful": 0,
+   "counts": [
+    4941,
+    0,
+    5,
+    54
+   ],
+   "kinds": [
+    0,
+    5000,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 0,
+   "bound": 0.0014170104584126108,
+   "passed": true,
+   "digest": "4a6bed5adcf2a2e5ccedb15da64289b51ad03d206caadd9d0171efc97090f8db"
+  },
+  {
+   "world": "tail",
+   "alt": 1,
+   "case": "primary",
+   "n": 240,
+   "useful": 5000,
+   "counts": [
+    226,
+    4774,
+    0,
+    0
+   ],
+   "kinds": [
+    0,
+    5000,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 4774,
+   "bound": 0.9448180068540472,
+   "passed": true,
+   "digest": "b0860b8ca96c828100f64af902aaa14cc8d7704a6a563d833f73d92ccbe52271"
+  },
+  {
+   "world": "tail",
+   "alt": 1,
+   "case": "short",
+   "n": 120,
+   "useful": 5000,
+   "counts": [
+    1720,
+    3280,
+    0,
+    0
+   ],
+   "kinds": [
+    0,
+    5000,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 3280,
+   "bound": 0.6345721627741969,
+   "passed": false,
+   "digest": "664608f058d6dffcbba7860825ce705ffb7621a05b66899eeafb946d4741c4d1"
+  },
+  {
+   "world": "tail",
+   "alt": 1,
+   "case": "middle",
+   "n": 180,
+   "useful": 5000,
+   "counts": [
+    660,
+    4340,
+    0,
+    0
+   ],
+   "kinds": [
+    0,
+    5000,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 4340,
+   "bound": 0.8523395001056251,
+   "passed": true,
+   "digest": "ed84f88c9357bc4eab5a4be89a986dd6d87a0204960db99f5bd510933a4ed41a"
+  },
+  {
+   "world": "tail",
+   "alt": 1,
+   "case": "long",
+   "n": 360,
+   "useful": 5000,
+   "counts": [
+    19,
+    4981,
+    0,
+    0
+   ],
+   "kinds": [
+    0,
+    5000,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 4981,
+   "bound": 0.9926015322216838,
+   "passed": true,
+   "digest": "db192630a938adf98fa55a5e252595e23c4e6b41e52438e6cc18eaefa10b31dd"
+  },
+  {
+   "world": "tail",
+   "alt": 1,
+   "case": "separate",
+   "n": 240,
+   "useful": 5000,
+   "counts": [
+    452,
+    4548,
+    0,
+    0
+   ],
+   "kinds": [
+    0,
+    5000,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 4548,
+   "bound": 0.8961774111312073,
+   "passed": true,
+   "digest": "71077b17fd15fa9f2cdead8ae649d84f780db554a466595493d436d27554159b"
+  },
+  {
+   "world": "missing",
+   "alt": 0,
+   "case": "primary",
+   "n": 240,
+   "useful": 0,
+   "counts": [
+    4914,
+    0,
+    0,
+    86
+   ],
+   "kinds": [
+    0,
+    5000,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 0,
+   "bound": 0.0014170104584126108,
+   "passed": true,
+   "digest": "874825e26114aa750b2d5f2efbbcee0a127eb59f5b8c3ebaab49404fe3754038"
+  },
+  {
+   "world": "missing",
+   "alt": 0,
+   "case": "short",
+   "n": 120,
+   "useful": 0,
+   "counts": [
+    4915,
+    0,
+    0,
+    85
+   ],
+   "kinds": [
+    0,
+    5000,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 0,
+   "bound": 0.0014170104584126108,
+   "passed": true,
+   "digest": "9acaabef5be0e7cd2ed1c9f04b715cabc533df9947340c11bb7ec5aea100df07"
+  },
+  {
+   "world": "missing",
+   "alt": 0,
+   "case": "middle",
+   "n": 180,
+   "useful": 0,
+   "counts": [
+    4914,
+    0,
+    0,
+    86
+   ],
+   "kinds": [
+    0,
+    5000,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 0,
+   "bound": 0.0014170104584126108,
+   "passed": true,
+   "digest": "874825e26114aa750b2d5f2efbbcee0a127eb59f5b8c3ebaab49404fe3754038"
+  },
+  {
+   "world": "missing",
+   "alt": 0,
+   "case": "long",
+   "n": 360,
+   "useful": 0,
+   "counts": [
+    4914,
+    0,
+    0,
+    86
+   ],
+   "kinds": [
+    0,
+    5000,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 0,
+   "bound": 0.0014170104584126108,
+   "passed": true,
+   "digest": "874825e26114aa750b2d5f2efbbcee0a127eb59f5b8c3ebaab49404fe3754038"
+  },
+  {
+   "world": "missing",
+   "alt": 0,
+   "case": "separate",
+   "n": 240,
+   "useful": 0,
+   "counts": [
+    4914,
+    0,
+    0,
+    86
+   ],
+   "kinds": [
+    0,
+    5000,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 0,
+   "bound": 0.0014170104584126108,
+   "passed": true,
+   "digest": "874825e26114aa750b2d5f2efbbcee0a127eb59f5b8c3ebaab49404fe3754038"
+  },
+  {
+   "world": "missing",
+   "alt": 1,
+   "case": "primary",
+   "n": 240,
+   "useful": 5000,
+   "counts": [
+    296,
+    4691,
+    0,
+    13
+   ],
+   "kinds": [
+    0,
+    5000,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 4691,
+   "bound": 0.926776174770332,
+   "passed": true,
+   "digest": "0bcedd34f62d9324f6f854a623a94b58a4a32d426baefa7fc36d17b62bc6ffad"
+  },
+  {
+   "world": "missing",
+   "alt": 1,
+   "case": "short",
+   "n": 120,
+   "useful": 5000,
+   "counts": [
+    1840,
+    3147,
+    0,
+    13
+   ],
+   "kinds": [
+    0,
+    5000,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 3147,
+   "bound": 0.6076572814270084,
+   "passed": false,
+   "digest": "ff3e63fc7da0b339c19afab8a3016bb840ea86b93590499a16050ca57dd3d8fe"
+  },
+  {
+   "world": "missing",
+   "alt": 1,
+   "case": "middle",
+   "n": 180,
+   "useful": 5000,
+   "counts": [
+    828,
+    4159,
+    0,
+    13
+   ],
+   "kinds": [
+    0,
+    5000,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 4159,
+   "bound": 0.8146117739203773,
+   "passed": true,
+   "digest": "869e6461acb2d6f245b5e12c59b20aeba4907ea4fdc14f0063864f38d1fb0990"
+  },
+  {
+   "world": "missing",
+   "alt": 1,
+   "case": "long",
+   "n": 360,
+   "useful": 5000,
+   "counts": [
+    49,
+    4938,
+    0,
+    13
+   ],
+   "kinds": [
+    0,
+    5000,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 4938,
+   "bound": 0.9818643947775656,
+   "passed": true,
+   "digest": "b51f0d92c7b3990dce1a7d8e5128fdf4dbc70b931a1ad1aa1e75c2d68fee5cd8"
+  },
+  {
+   "world": "missing",
+   "alt": 1,
+   "case": "separate",
+   "n": 240,
+   "useful": 5000,
+   "counts": [
+    628,
+    4359,
+    0,
+    13
+   ],
+   "kinds": [
+    0,
+    5000,
+    0
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 4359,
+   "bound": 0.8563196589301467,
+   "passed": true,
+   "digest": "6e03217aefa59f9370328ef15e246e49fcba3f6425b50e97eef82d6cb098a20e"
+  },
+  {
+   "world": "combined",
+   "alt": 0,
+   "case": "primary",
+   "n": 240,
+   "useful": 0,
+   "counts": [
+    4170,
+    0,
+    0,
+    830
+   ],
+   "kinds": [
+    0,
+    0,
+    5000
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 0,
+   "bound": 0.0014170104584126108,
+   "passed": true,
+   "digest": "b9771e9a34bbb7ea2a15829255bc2ff4aaa007392b3496497e9d21ada3ef643b"
+  },
+  {
+   "world": "combined",
+   "alt": 0,
+   "case": "short",
+   "n": 120,
+   "useful": 0,
+   "counts": [
+    4206,
+    0,
+    0,
+    794
+   ],
+   "kinds": [
+    0,
+    0,
+    5000
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 0,
+   "bound": 0.0014170104584126108,
+   "passed": true,
+   "digest": "93f57c0ee09d8b8326cc1bf68c0010d4eb776c7bdc857fa0bc19362a444157da"
+  },
+  {
+   "world": "combined",
+   "alt": 0,
+   "case": "middle",
+   "n": 180,
+   "useful": 0,
+   "counts": [
+    4178,
+    0,
+    0,
+    822
+   ],
+   "kinds": [
+    0,
+    0,
+    5000
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 0,
+   "bound": 0.0014170104584126108,
+   "passed": true,
+   "digest": "ca63847d7584ffe416f96f71f391e5256036c0b24fc55c3399af5f917aebf473"
+  },
+  {
+   "world": "combined",
+   "alt": 0,
+   "case": "long",
+   "n": 360,
+   "useful": 0,
+   "counts": [
+    4155,
+    9,
+    0,
+    836
+   ],
+   "kinds": [
+    0,
+    0,
+    5000
+   ],
+   "false_win": 9,
+   "rejected_useful": 0,
+   "event": 9,
+   "bound": 0.004583048711528619,
+   "passed": true,
+   "digest": "b7ce1506c89b5ee831364f9ee3b8ad1d7e1aac550556bed5081fbfa3d0d1fb09"
+  },
+  {
+   "world": "combined",
+   "alt": 0,
+   "case": "separate",
+   "n": 240,
+   "useful": 0,
+   "counts": [
+    4170,
+    0,
+    0,
+    830
+   ],
+   "kinds": [
+    0,
+    0,
+    5000
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 0,
+   "bound": 0.0014170104584126108,
+   "passed": true,
+   "digest": "b9771e9a34bbb7ea2a15829255bc2ff4aaa007392b3496497e9d21ada3ef643b"
+  },
+  {
+   "world": "combined",
+   "alt": 1,
+   "case": "primary",
+   "n": 240,
+   "useful": 5000,
+   "counts": [
+    421,
+    4499,
+    0,
+    80
+   ],
+   "kinds": [
+    0,
+    0,
+    5000
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 4499,
+   "bound": 0.8857915279698663,
+   "passed": true,
+   "digest": "dd731df62fd14b5ad690baca91838def1e264ffd1f5f453423ae757978c7b508"
+  },
+  {
+   "world": "combined",
+   "alt": 1,
+   "case": "short",
+   "n": 120,
+   "useful": 5000,
+   "counts": [
+    2231,
+    2689,
+    0,
+    80
+   ],
+   "kinds": [
+    0,
+    0,
+    5000
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 2689,
+   "bound": 0.5154918479122484,
+   "passed": false,
+   "digest": "9097916e3840fa2a32c0af559522821b159e052151425a14b9e9a2123ca75960"
+  },
+  {
+   "world": "combined",
+   "alt": 1,
+   "case": "middle",
+   "n": 180,
+   "useful": 5000,
+   "counts": [
+    1115,
+    3805,
+    0,
+    80
+   ],
+   "kinds": [
+    0,
+    0,
+    5000
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 3805,
+   "bound": 0.741582655924125,
+   "passed": false,
+   "digest": "deefef3c0db6c14e967a8f20e3e72c000241381fba7db93d4a8252d0f7329426"
+  },
+  {
+   "world": "combined",
+   "alt": 1,
+   "case": "long",
+   "n": 360,
+   "useful": 5000,
+   "counts": [
+    62,
+    4858,
+    0,
+    80
+   ],
+   "kinds": [
+    0,
+    0,
+    5000
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 4858,
+   "bound": 0.9634380448163788,
+   "passed": true,
+   "digest": "afa0001c401e8fad2cd1c001263ecb4bdbe23b3a449a13c09705fa14ad3682c3"
+  },
+  {
+   "world": "combined",
+   "alt": 1,
+   "case": "separate",
+   "n": 240,
+   "useful": 5000,
+   "counts": [
+    1343,
+    3577,
+    0,
+    80
+   ],
+   "kinds": [
+    0,
+    0,
+    5000
+   ],
+   "false_win": 0,
+   "rejected_useful": 0,
+   "event": 3577,
+   "bound": 0.6949471156826349,
+   "passed": false,
+   "digest": "56a24f307f15a4cb8c276ead1e4d42ef76dbca758df02615cd9ceeed317a6c8d"
+  }
+ ]
+}
