@@ -1,5 +1,8 @@
 """Local, post-review MP4 evidence only. Never writes a journal or media."""
 import argparse
+from contextlib import contextmanager
+import tempfile
+import threading
 from fractions import Fraction
 import json
 import subprocess
@@ -746,7 +749,117 @@ def original_coverage(original, results):
                      "Прослушать каждый канал оригинала целиком.")
 
 
-def original_picture(clip, original, anchors, results):
+def detail_size(path):
+    probe = subprocess.run(["ffprobe", "-v", "error", *media.LIMITS,
+                            "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                            "-of", "csv=p=0", str(path)], capture_output=True, timeout=20)
+    require(not probe.returncode and not probe.stderr, "probe")
+    w, h = map(int, probe.stdout.strip().split(b",")[:2])
+    require(min(w, h) >= 10 and not (w % 2 or h % 2) and w*h <= 3840*2160, "size_limit")
+    return w, h
+
+
+@contextmanager
+def detail_reader(path, size, count):
+    # Drain to EOF and check total even if the last requested pair was early.
+    cmd = ["ffmpeg", "-nostdin", "-v", "error", "-xerror", *media.LIMITS,
+           "-threads", "1", "-noautorotate", "-i", str(path), "-map", "0:v:0",
+           "-fps_mode", "passthrough", "-pix_fmt", "yuv420p", "-frames:v", str(count+1),
+           "-threads", "1", "-f", "rawvideo", "-"]
+    n = size[0]*size[1]*3//2
+    with tempfile.TemporaryFile() as err, subprocess.Popen(
+            cmd, stdout=subprocess.PIPE, stderr=err, stdin=subprocess.DEVNULL) as proc:
+        timer = threading.Timer(180, proc.kill)
+        index, frame = -1, None
+
+        def at(target):
+            nonlocal index, frame
+            require(index <= target < count, "order")
+            while index < target:
+                frame = proc.stdout.read(n)
+                require(len(frame) == n, "short_read")
+                index += 1
+            return frame
+
+        try:
+            timer.start()
+            yield at
+            at(count-1)
+            require(not proc.stdout.read(1) and proc.wait() == 0 and not err.tell()
+                    and timer.is_alive(), "decode")
+        finally:
+            timer.cancel()
+            if proc.poll() is None:
+                proc.kill()
+
+
+def detail_scores(a, b, size):
+    w, h = size
+    scores = []
+    pos = 0
+    for width, height, length in ((w, h, 9), (w//2, h//2, 5), (w//2, h//2, 5)):
+        pixels = width*height
+        delta = np.subtract(np.frombuffer(a, np.uint8, pixels, pos),
+                            np.frombuffer(b, np.uint8, pixels, pos),
+                            dtype=np.int16).reshape(height, width)
+        pos += pixels
+        peak = 0
+        for plane in (delta, delta.T):
+            sums = np.cumsum(plane, axis=1, dtype=np.int32)
+            window = sums[:, length-1:]
+            window[:, 1:] -= sums[:, :-length]
+            peak = max(peak, int(window.max()), -int(window.min()))
+        scores.append(peak/length)
+    return scores[0], max(scores[1:])
+
+
+def picture_detail(paths, pair, matches):
+    todo = sorted(set(matches))
+    report = dict(state="no_alignment", pairs=len(todo), checked=0, changes=[],
+                  unchecked_pairs=todo, high_background=None,
+                  note="Только пары из принятых окон. Индексы с нуля, вырезка и оригинал. "
+                       "Остальные кадры не проверены. Сверить changes с увеличением по clip_s "
+                       "и original_s. При high_background много отличий, сжатие может пометить "
+                       "всё. y и uv — пиковые средние со знаком по модулю на 9 и 5 отсчётах "
+                       "YUV420p, порог >24. Бледные линии, мелкие штрихи и цвет могут исчезнуть "
+                       "без отметки. Это не доказательство монтажа. Смотреть весь оригинал.")
+    if not todo:
+        return report
+    try:
+        size, other = map(detail_size, paths)
+        require(size == other, "different_sizes")
+        changes = []
+        start = 0
+        for _ in range(2):
+            with detail_reader(paths[0], size, len(pair[0].video_bounds)) as left, \
+                    detail_reader(paths[1], size, len(pair[1].video_bounds)) as right:
+                previous = -1
+                while start < len(todo):
+                    i, j = todo[start]
+                    if j < previous:
+                        break
+                    y, uv = detail_scores(left(i), right(j), size)
+                    if max(y, uv) > 24:
+                        changes.append(dict(clip_frame=i, original_frame=j, y=round(y, 2),
+                                            uv=round(uv, 2), clip_s=float(pair[0].video_bounds[i][0]),
+                                            original_s=float(pair[1].video_bounds[j][0])))
+                    start += 1
+                    previous = j
+            if start == len(todo):
+                break
+        report.update(state="partial" if start < len(todo) else "local_only",
+                      changes=changes, checked=start, unchecked_pairs=todo[start:],
+                      high_background=4*len(changes) >= start)
+        if start < len(todo):
+            report["reason"] = "pass_limit"
+    except (OSError, ValueError, ArithmeticError, LookupError, TypeError, MemoryError,
+            RuntimeError, subprocess.SubprocessError) as exc:
+        report.update(state="unavailable",
+                      reason=str(exc) if isinstance(exc, media.IntakeError) else "read_error")
+    return report
+
+
+def original_picture(clip, original, anchors, results, matches=None):
     """Only individual anchors within accepted windows, on the video clock."""
     accepted = {row["start_s"] for rows, _ in results for row in rows}
     # Join adjacent windows before bounding a hold. A later isolated match
@@ -763,6 +876,8 @@ def original_picture(clip, original, anchors, results):
             # Align at this pair's presentation starts, not the median.
             length = min(right-left, end-begin, stop-begin)
             if length > 0:
+                if matches is not None:
+                    matches.append((int(i), int(j)))
                 spans[j] = max(spans.get(j, left), left+length)
 
     start = cursor = original.video_bounds[0][0]
@@ -792,7 +907,7 @@ def original_picture(clip, original, anchors, results):
 
 
 def compare(clip, original):
-    out = dict(original_picture=dict(state="unavailable"),
+    out = dict(picture_detail=dict(state="unavailable"), original_picture=dict(state="unavailable"),
                method="V49", original_coverage=dict(state="unavailable"),
                upper_bands=dict(state="unavailable"), state="unknown", windows=[], review_credit=False,
                note="Только совпадения в отдельных окнах. Плюс означает, что картинка позже "
@@ -831,12 +946,16 @@ def compare(clip, original):
             anchors = {}
             results = evidence(*pair, picture_anchors=anchors)
             upper = upper_bands(paths, pair, results)
+            matches = []
+            picture = original_picture(*pair, anchors, results, matches)
+            detail = picture_detail(paths, pair, matches)
         finally:
             if before != [media.fingerprint(p) for p in paths]:
                 out.pop("inputs", None)
                 raise media.IntakeError("Файлы изменились")
         out["original_coverage"] = original_coverage(pair[1], results)
-        out["original_picture"] = original_picture(*pair, anchors, results)
+        out["original_picture"] = picture
+        out["picture_detail"] = detail
         out["upper_bands"] = upper
         if len(results) == 1:
             rows, gaps = results[0]
