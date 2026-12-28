@@ -1,5 +1,6 @@
 """Check both local copies against a trusted original and build receipt."""
 import argparse
+import hashlib
 import json
 import stat
 from fractions import Fraction
@@ -9,7 +10,7 @@ from pathlib import Path
 
 from media import IntakeError, fingerprint, local_path
 from review import manifest
-from speech import local
+from speech import local, parse
 
 
 def ordinary(path):
@@ -91,6 +92,64 @@ def check_tsv(folder, binding, original, expected_sha):
         raise IntakeError(where + " · проверьте файл, формат и контрольную сумму") from None
 
 
+def check_srt(folder, receipt):
+    """Re-read original bytes. Legacy receipts cannot attest the chosen clock."""
+    where = folder.name + "/speech/source.srt"
+    try:
+        raw = (folder/"speech/source.srt").read_bytes()
+        sha = hashlib.sha256(raw).hexdigest()
+        if "external_text" in receipt and receipt["external_text"] != dict(suffix=".srt", sha256=sha):
+            raise IntakeError(where + " · версия SRT")
+        rows = parse(raw, ".srt")
+        where = folder.name + "/speech/result.json"
+        report = json.loads((folder/"speech/result.json").read_bytes())
+        tracks = report["media"]["streams"]
+        first = next(t["first_pts_s"] for t in tracks if t["kind"] == "video")
+        audio = [t["first_pts_s"] for t in tracks if t["kind"] == "audio"]
+        clock = report["caption_clock"]
+        offset = report["captions"]["offset_ms"]
+        origin = {"video": first, "audio": audio[0] if len(audio) == 1 else None,
+                  "container": report["media"]["start_s"], "pts": 0}[clock]
+        if origin is None or type(offset) is not int:
+            raise IntakeError(where + " · отсчёт SRT")
+        if "srt" in receipt:
+            binding = receipt["srt"]
+            if (binding["sha256"] != sha or binding["clock"] != clock or
+                    type(binding["offset_ms"]) is not int or binding["offset_ms"] != offset):
+                raise IntakeError(where + " · привязка SRT")
+        base = Fraction(str(origin))
+        for name in ("speech/result.json", "index.html"):
+            where = folder.name + "/" + name
+            data = report
+            if name == "index.html":
+                html = (folder/name).read_text(encoding="utf8")
+                marker = '<script id="data" type="application/json">'
+                _, found, tail = html.partition(marker)
+                payload, closed, _ = tail.partition("</script>")
+                if not found or not closed or marker in tail:
+                    raise IntakeError(where + " · блок данных")
+                data = json.loads(payload)["speech"]
+            caps = data["captions"]
+            if (data["caption_sha256"] != sha or caps["sha256"] != sha or
+                    data["caption_clock"] != clock or type(caps["offset_ms"]) is not int or
+                    caps["offset_ms"] != offset or type(caps["origin_pts_s"]) not in (int, float)
+                    or caps["origin_pts_s"] != origin or not isinstance(caps["rows"], list)):
+                raise IntakeError(where + " · версия SRT или отсчёт")
+            for i, (src, row) in enumerate(zip_longest(rows, caps["rows"]), 1):
+                if src is None or not isinstance(row, dict):
+                    raise IntakeError(f"{where} · SRT · реплика {i}")
+                start = float(base + Fraction(src["start_ms"] + offset, 1000))
+                end = float(base + Fraction(src["end_ms"] + offset, 1000))
+                for key, value in dict(src, start_pts_s=start, end_pts_s=end, video_s=start-first).items():
+                    if type(row.get(key)) is not type(value) or row[key] != value:
+                        raise IntakeError(f"{where} · SRT · реплика {i} · {key}")
+    except IntakeError:
+        raise
+    except (KeyError, TypeError, AttributeError, StopIteration, ArithmeticError,
+            OSError, RecursionError, ValueError):
+        raise IntakeError(where + " · проверьте SRT, отчёт и страницу") from None
+
+
 def verify(folder, original, tsv=None, tsv_sha256=None):
     root = local(folder)
     if root.name != "ready":
@@ -157,6 +216,10 @@ def check_set(root, source, labels, tsv=None, tsv_sha256=None):
             check_tsv(folder, receipt.get("tsv"), tsv, tsv_sha256)
         if manifest(folder) != expected:
             raise IntakeError("changed_" + label)
+        external = receipt.get("external_text")
+        if ("speech/source.srt" in expected or "srt" in receipt or
+                (isinstance(external, dict) and external.get("suffix") == ".srt")):
+            check_srt(folder, receipt)
         check_evidence(folder, expected)
     return len(expected)
 
