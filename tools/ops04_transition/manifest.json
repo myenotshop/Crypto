@@ -1,0 +1,2759 @@
+{
+  "authorization": false,
+  "by_ask_version": {
+    "V1": {
+      "ack_to_next_s": 36402,
+      "after_ack_fraction": 0.8009417148892165,
+      "ask_to_ack_s": 9047,
+      "cycles": 78,
+      "median_ack_to_next_s": 295.0,
+      "median_ask_to_ack_s": 113.5,
+      "total_s": 45449
+    },
+    "V2": {
+      "ack_to_next_s": 2836,
+      "after_ack_fraction": 0.6549653579676674,
+      "ask_to_ack_s": 1494,
+      "cycles": 10,
+      "median_ack_to_next_s": 279.0,
+      "median_ask_to_ack_s": 142.5,
+      "total_s": 4330
+    }
+  },
+  "cycles": [
+    {
+      "ack": {
+        "created_at": "2026-12-27T22:08:15Z",
+        "head": "claude/adoring-keller-wmgzf9",
+        "head_sha": "98d356b9685734b96a8456acb78c36b0679e5a91",
+        "number": 787,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-409"
+      },
+      "ack_to_next_s": 1292,
+      "ask": {
+        "created_at": "2026-12-27T22:06:02Z",
+        "head": "enot-hm-ask-HM-V1-409",
+        "head_sha": "519efa3ae8accc75a44c4b9c11262592799fe5c2",
+        "number": 785,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-409"
+      },
+      "ask_to_ack_s": 133,
+      "id": "HM-V1-409",
+      "observed_next_ask": {
+        "created_at": "2026-12-27T22:29:47Z",
+        "head": "enot-hm-ask-HM-V1-442",
+        "head_sha": "6bb2d393ab1fd3aba9910b12793b51fd39b9b2bb",
+        "number": 792,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-442"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-27T22:31:49Z",
+        "head": "claude/adoring-keller-p76i6r",
+        "head_sha": "508b9a91caecc2eecafeea051f8a896d016004f0",
+        "number": 793,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-442"
+      },
+      "ack_to_next_s": 277,
+      "ask": {
+        "created_at": "2026-12-27T22:29:47Z",
+        "head": "enot-hm-ask-HM-V1-442",
+        "head_sha": "6bb2d393ab1fd3aba9910b12793b51fd39b9b2bb",
+        "number": 792,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-442"
+      },
+      "ask_to_ack_s": 122,
+      "id": "HM-V1-442",
+      "observed_next_ask": {
+        "created_at": "2026-12-27T22:36:26Z",
+        "head": "enot-hm-ask-HM-V1-473",
+        "head_sha": "7c50a6c3d8c934407edb09b834ae8b4b569d7df3",
+        "number": 795,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-473"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-27T22:38:12Z",
+        "head": "claude/adoring-keller-5b2f48",
+        "head_sha": "1756890b9f75e07212c504d6deb81b7c80c6f0e1",
+        "number": 796,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-473"
+      },
+      "ack_to_next_s": 279,
+      "ask": {
+        "created_at": "2026-12-27T22:36:26Z",
+        "head": "enot-hm-ask-HM-V1-473",
+        "head_sha": "7c50a6c3d8c934407edb09b834ae8b4b569d7df3",
+        "number": 795,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-473"
+      },
+      "ask_to_ack_s": 106,
+      "id": "HM-V1-473",
+      "observed_next_ask": {
+        "created_at": "2026-12-27T22:42:51Z",
+        "head": "enot-hm-ask-HM-V1-511",
+        "head_sha": "99afcef6e635eebdd0fb2ede3aada414dbfea9b3",
+        "number": 798,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-511"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-27T22:44:28Z",
+        "head": "claude/adoring-keller-vzvftb",
+        "head_sha": "faf923a465308408dc29b3959bfe2f5353cfb29d",
+        "number": 799,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-511"
+      },
+      "ack_to_next_s": 270,
+      "ask": {
+        "created_at": "2026-12-27T22:42:51Z",
+        "head": "enot-hm-ask-HM-V1-511",
+        "head_sha": "99afcef6e635eebdd0fb2ede3aada414dbfea9b3",
+        "number": 798,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-511"
+      },
+      "ask_to_ack_s": 97,
+      "id": "HM-V1-511",
+      "observed_next_ask": {
+        "created_at": "2026-12-27T22:48:58Z",
+        "head": "enot-hm-ask-HM-V1-536",
+        "head_sha": "86974d06a305d08572555c993a71dddaabf13901",
+        "number": 801,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-536"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-27T22:50:27Z",
+        "head": "claude/adoring-keller-vn38w2",
+        "head_sha": "096e558788b0501c961d5e1ada7f8296554b3ab6",
+        "number": 802,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-536"
+      },
+      "ack_to_next_s": 4204,
+      "ask": {
+        "created_at": "2026-12-27T22:48:58Z",
+        "head": "enot-hm-ask-HM-V1-536",
+        "head_sha": "86974d06a305d08572555c993a71dddaabf13901",
+        "number": 801,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-536"
+      },
+      "ask_to_ack_s": 89,
+      "id": "HM-V1-536",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T00:00:31Z",
+        "head": "enot-hm-ask-HM-V1-559",
+        "head_sha": "5fbe4c0398ed6778ad6313070aef305165c4e452",
+        "number": 807,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-559"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T00:02:16Z",
+        "head": "claude/adoring-keller-gr7t8h",
+        "head_sha": "3563a9e8e267dda105afcd30550eff33e365705a",
+        "number": 809,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-559"
+      },
+      "ack_to_next_s": 323,
+      "ask": {
+        "created_at": "2026-12-28T00:00:31Z",
+        "head": "enot-hm-ask-HM-V1-559",
+        "head_sha": "5fbe4c0398ed6778ad6313070aef305165c4e452",
+        "number": 807,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-559"
+      },
+      "ask_to_ack_s": 105,
+      "id": "HM-V1-559",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T00:07:39Z",
+        "head": "enot-hm-ask-HM-V1-585",
+        "head_sha": "ef9711f91f3a2464b9eeb19083bb49e7c6984db6",
+        "number": 812,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-585"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T00:09:30Z",
+        "head": "claude/adoring-keller-jwyq5f",
+        "head_sha": "1e0b9790969dbc23bd9db4bf04dcaa2dc41bfac5",
+        "number": 813,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-585"
+      },
+      "ack_to_next_s": 239,
+      "ask": {
+        "created_at": "2026-12-28T00:07:39Z",
+        "head": "enot-hm-ask-HM-V1-585",
+        "head_sha": "ef9711f91f3a2464b9eeb19083bb49e7c6984db6",
+        "number": 812,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-585"
+      },
+      "ask_to_ack_s": 111,
+      "id": "HM-V1-585",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T00:13:29Z",
+        "head": "enot-hm-ask-HM-V1-603",
+        "head_sha": "08a20bcb8151bf3005c9421e2606574c0d0677c2",
+        "number": 815,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-603"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T00:15:03Z",
+        "head": "claude/adoring-keller-jktruv",
+        "head_sha": "740660335b77c9d12dd1f66fc701642fea89ac9f",
+        "number": 817,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-603"
+      },
+      "ack_to_next_s": 257,
+      "ask": {
+        "created_at": "2026-12-28T00:13:29Z",
+        "head": "enot-hm-ask-HM-V1-603",
+        "head_sha": "08a20bcb8151bf3005c9421e2606574c0d0677c2",
+        "number": 815,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-603"
+      },
+      "ask_to_ack_s": 94,
+      "id": "HM-V1-603",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T00:19:20Z",
+        "head": "enot-hm-ask-HM-V1-619",
+        "head_sha": "f17450eb4ab082b9fe3cdc8a892a76cb4cd5cb53",
+        "number": 819,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-619"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T00:21:19Z",
+        "head": "claude/adoring-keller-lhp1h6",
+        "head_sha": "f440b78a3c522f83b313feb084c18ceaf7ed6b54",
+        "number": 820,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-619"
+      },
+      "ack_to_next_s": 278,
+      "ask": {
+        "created_at": "2026-12-28T00:19:20Z",
+        "head": "enot-hm-ask-HM-V1-619",
+        "head_sha": "f17450eb4ab082b9fe3cdc8a892a76cb4cd5cb53",
+        "number": 819,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-619"
+      },
+      "ask_to_ack_s": 119,
+      "id": "HM-V1-619",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T00:25:57Z",
+        "head": "enot-hm-ask-HM-V1-636",
+        "head_sha": "688685cd1d72f755caade15d4a35d723416ae6e1",
+        "number": 823,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-636"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T00:27:37Z",
+        "head": "claude/enot-hm-ack-HM-V1-636",
+        "head_sha": "dd55baf9c9c6eda2ef1f3f7028d1bc95049ba7f6",
+        "number": 824,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-636"
+      },
+      "ack_to_next_s": 295,
+      "ask": {
+        "created_at": "2026-12-28T00:25:57Z",
+        "head": "enot-hm-ask-HM-V1-636",
+        "head_sha": "688685cd1d72f755caade15d4a35d723416ae6e1",
+        "number": 823,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-636"
+      },
+      "ask_to_ack_s": 100,
+      "id": "HM-V1-636",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T00:32:32Z",
+        "head": "enot-hm-ask-HM-V1-676",
+        "head_sha": "c4fffb0baf7d8bb14c9e1af04ecaf3e5dcc0378e",
+        "number": 827,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-676"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T00:34:31Z",
+        "head": "claude/adoring-keller-1oo8ol",
+        "head_sha": "2c251d67e8863ae97cf33f1e451c21add372b388",
+        "number": 828,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-676"
+      },
+      "ack_to_next_s": 274,
+      "ask": {
+        "created_at": "2026-12-28T00:32:32Z",
+        "head": "enot-hm-ask-HM-V1-676",
+        "head_sha": "c4fffb0baf7d8bb14c9e1af04ecaf3e5dcc0378e",
+        "number": 827,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-676"
+      },
+      "ask_to_ack_s": 119,
+      "id": "HM-V1-676",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T00:39:05Z",
+        "head": "enot-hm-ask-HM-V1-714",
+        "head_sha": "1031ba76fb1c197d9a7a83971657dbf1a2981cf8",
+        "number": 831,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-714"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T00:40:47Z",
+        "head": "claude/adoring-keller-5uhucl",
+        "head_sha": "a44e862fab51d35e3c8bf78e0b1290d4ffd12eb1",
+        "number": 832,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-714"
+      },
+      "ack_to_next_s": 277,
+      "ask": {
+        "created_at": "2026-12-28T00:39:05Z",
+        "head": "enot-hm-ask-HM-V1-714",
+        "head_sha": "1031ba76fb1c197d9a7a83971657dbf1a2981cf8",
+        "number": 831,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-714"
+      },
+      "ask_to_ack_s": 102,
+      "id": "HM-V1-714",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T00:45:24Z",
+        "head": "enot-hm-ask-HM-V1-722",
+        "head_sha": "9afd2fd3a02e7a73b66d30875ee64752aca798a8",
+        "number": 835,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-722"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T00:47:29Z",
+        "head": "claude/enot-hm-ack-HM-V1-722",
+        "head_sha": "5fa682fdd7e71f49b3e195f1c0c4de8d2d6944f9",
+        "number": 836,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-722"
+      },
+      "ack_to_next_s": 245,
+      "ask": {
+        "created_at": "2026-12-28T00:45:24Z",
+        "head": "enot-hm-ask-HM-V1-722",
+        "head_sha": "9afd2fd3a02e7a73b66d30875ee64752aca798a8",
+        "number": 835,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-722"
+      },
+      "ask_to_ack_s": 125,
+      "id": "HM-V1-722",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T00:51:34Z",
+        "head": "enot-hm-ask-HM-V1-758",
+        "head_sha": "47094b9ef128d01e28c805284e42cb777d12ca52",
+        "number": 839,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-758"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T00:53:27Z",
+        "head": "claude/adoring-keller-wpv0em",
+        "head_sha": "3c51fe5a261ec2ea4a03a2f3e5daa95dfb0a0278",
+        "number": 840,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-758"
+      },
+      "ack_to_next_s": 274,
+      "ask": {
+        "created_at": "2026-12-28T00:51:34Z",
+        "head": "enot-hm-ask-HM-V1-758",
+        "head_sha": "47094b9ef128d01e28c805284e42cb777d12ca52",
+        "number": 839,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-758"
+      },
+      "ask_to_ack_s": 113,
+      "id": "HM-V1-758",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T00:58:01Z",
+        "head": "enot-hm-ask-HM-V1-786",
+        "head_sha": "24faf5e65a59612d55d3ebe8eb88ff37271f1a4a",
+        "number": 843,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-786"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T01:00:09Z",
+        "head": "claude/adoring-keller-uf4nhe",
+        "head_sha": "143169d376206e37a694681e25280a4779a4a50a",
+        "number": 844,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-786"
+      },
+      "ack_to_next_s": 280,
+      "ask": {
+        "created_at": "2026-12-28T00:58:01Z",
+        "head": "enot-hm-ask-HM-V1-786",
+        "head_sha": "24faf5e65a59612d55d3ebe8eb88ff37271f1a4a",
+        "number": 843,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-786"
+      },
+      "ask_to_ack_s": 128,
+      "id": "HM-V1-786",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T01:04:49Z",
+        "head": "enot-hm-ask-HM-V1-823",
+        "head_sha": "a6e54acf799e14816e0f56405bdc7977d2cf80e7",
+        "number": 847,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-823"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T01:07:00Z",
+        "head": "claude/adoring-keller-mlscu9",
+        "head_sha": "d7ecdaa6ab0c4ebc736904a314d5e81da385cac6",
+        "number": 848,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-823"
+      },
+      "ack_to_next_s": 261,
+      "ask": {
+        "created_at": "2026-12-28T01:04:49Z",
+        "head": "enot-hm-ask-HM-V1-823",
+        "head_sha": "a6e54acf799e14816e0f56405bdc7977d2cf80e7",
+        "number": 847,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-823"
+      },
+      "ask_to_ack_s": 131,
+      "id": "HM-V1-823",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T01:11:21Z",
+        "head": "enot-hm-ask-HM-V1-855",
+        "head_sha": "de30f3dddb294f41db521b7a68f0c7f64875723a",
+        "number": 850,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-855"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T01:13:44Z",
+        "head": "claude/adoring-keller-tjmx1q",
+        "head_sha": "2f9236eca3da8d38390d3a77e430137fb3f91e1d",
+        "number": 852,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-855"
+      },
+      "ack_to_next_s": 330,
+      "ask": {
+        "created_at": "2026-12-28T01:11:21Z",
+        "head": "enot-hm-ask-HM-V1-855",
+        "head_sha": "de30f3dddb294f41db521b7a68f0c7f64875723a",
+        "number": 850,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-855"
+      },
+      "ask_to_ack_s": 143,
+      "id": "HM-V1-855",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T01:19:14Z",
+        "head": "enot-hm-ask-HM-V1-869",
+        "head_sha": "bb97c51be8f4e42427661c005cffddb5968e841a",
+        "number": 854,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-869"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T01:20:52Z",
+        "head": "claude/adoring-keller-lg2p76",
+        "head_sha": "c31f645a27d55dd72f8b2ec9e34bd8ed0cc5d1d0",
+        "number": 856,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-869"
+      },
+      "ack_to_next_s": 280,
+      "ask": {
+        "created_at": "2026-12-28T01:19:14Z",
+        "head": "enot-hm-ask-HM-V1-869",
+        "head_sha": "bb97c51be8f4e42427661c005cffddb5968e841a",
+        "number": 854,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-869"
+      },
+      "ask_to_ack_s": 98,
+      "id": "HM-V1-869",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T01:25:32Z",
+        "head": "enot-hm-ask-HM-V1-895",
+        "head_sha": "d9d00dd35a5a7f58c54a32413429272c3b27913d",
+        "number": 857,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-895"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T01:27:04Z",
+        "head": "claude/enot-hm-ack-HM-V1-895",
+        "head_sha": "7e220557243209c1855cf9ab11ec071a75d823c4",
+        "number": 860,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-895"
+      },
+      "ack_to_next_s": 319,
+      "ask": {
+        "created_at": "2026-12-28T01:25:32Z",
+        "head": "enot-hm-ask-HM-V1-895",
+        "head_sha": "d9d00dd35a5a7f58c54a32413429272c3b27913d",
+        "number": 857,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-895"
+      },
+      "ask_to_ack_s": 92,
+      "id": "HM-V1-895",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T01:32:23Z",
+        "head": "enot-hm-ask-HM-V1-906",
+        "head_sha": "1b73a49b8d1eb14fcacd62d0b34c2b79ad577fd5",
+        "number": 861,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-906"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T01:34:07Z",
+        "head": "claude/adoring-keller-bh1clk",
+        "head_sha": "a6a15949a60778b49c30307aa23ce17fcb7db3b0",
+        "number": 862,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-906"
+      },
+      "ack_to_next_s": 300,
+      "ask": {
+        "created_at": "2026-12-28T01:32:23Z",
+        "head": "enot-hm-ask-HM-V1-906",
+        "head_sha": "1b73a49b8d1eb14fcacd62d0b34c2b79ad577fd5",
+        "number": 861,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-906"
+      },
+      "ask_to_ack_s": 104,
+      "id": "HM-V1-906",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T01:39:07Z",
+        "head": "enot-hm-ask-HM-V1-927",
+        "head_sha": "7208451caff7084ae55ea283d2baa73ff79bdd6e",
+        "number": 865,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-927"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T01:40:45Z",
+        "head": "claude/enot-hm-ack-HM-V1-927",
+        "head_sha": "267300655e1a08b0c1d95038a0733a683a9a3baf",
+        "number": 866,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-927"
+      },
+      "ack_to_next_s": 261,
+      "ask": {
+        "created_at": "2026-12-28T01:39:07Z",
+        "head": "enot-hm-ask-HM-V1-927",
+        "head_sha": "7208451caff7084ae55ea283d2baa73ff79bdd6e",
+        "number": 865,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-927"
+      },
+      "ask_to_ack_s": 98,
+      "id": "HM-V1-927",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T01:45:06Z",
+        "head": "enot-hm-ask-HM-V1-941",
+        "head_sha": "9a6966d614a2e759a17be5ae99ce75268a8c44c8",
+        "number": 868,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-941"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T01:46:59Z",
+        "head": "claude/adoring-keller-e3nw9c",
+        "head_sha": "82bcad6362b65e4e9e03a30b7238da77d5bcc9b8",
+        "number": 869,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-941"
+      },
+      "ack_to_next_s": 622,
+      "ask": {
+        "created_at": "2026-12-28T01:45:06Z",
+        "head": "enot-hm-ask-HM-V1-941",
+        "head_sha": "9a6966d614a2e759a17be5ae99ce75268a8c44c8",
+        "number": 868,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-941"
+      },
+      "ask_to_ack_s": 113,
+      "id": "HM-V1-941",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T01:57:21Z",
+        "head": "enot-hm-ask-HM-V1-957",
+        "head_sha": "2882d5705123a5ca2fa68e1d7177295a8e2219b9",
+        "number": 871,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-957"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T01:59:28Z",
+        "head": "claude/adoring-keller-gbyoku",
+        "head_sha": "d1497855bc8f44d3f648fe35c4199c6f77c029c9",
+        "number": 872,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-957"
+      },
+      "ack_to_next_s": 340,
+      "ask": {
+        "created_at": "2026-12-28T01:57:21Z",
+        "head": "enot-hm-ask-HM-V1-957",
+        "head_sha": "2882d5705123a5ca2fa68e1d7177295a8e2219b9",
+        "number": 871,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-957"
+      },
+      "ask_to_ack_s": 127,
+      "id": "HM-V1-957",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T02:05:08Z",
+        "head": "enot-hm-ask-HM-V1-981",
+        "head_sha": "39535d783c4f9430ddf7b3244be9b3b44bf2850a",
+        "number": 875,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-981"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T02:07:17Z",
+        "head": "claude/adoring-keller-3axwaq",
+        "head_sha": "e0fa0299d01eefe85d5ce88bc3acbc68ebce7500",
+        "number": 877,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-981"
+      },
+      "ack_to_next_s": 302,
+      "ask": {
+        "created_at": "2026-12-28T02:05:08Z",
+        "head": "enot-hm-ask-HM-V1-981",
+        "head_sha": "39535d783c4f9430ddf7b3244be9b3b44bf2850a",
+        "number": 875,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-981"
+      },
+      "ask_to_ack_s": 129,
+      "id": "HM-V1-981",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T02:12:19Z",
+        "head": "enot-hm-ask-HM-V1-1013",
+        "head_sha": "85108cfa1a038e53f174ee151d65fbe89f558b50",
+        "number": 879,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1013"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T02:14:13Z",
+        "head": "claude/enot-hm-ack-HM-V1-1013",
+        "head_sha": "37d2c99aa6fb3972600ad6176c2a1fe3043a7f56",
+        "number": 880,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1013"
+      },
+      "ack_to_next_s": 260,
+      "ask": {
+        "created_at": "2026-12-28T02:12:19Z",
+        "head": "enot-hm-ask-HM-V1-1013",
+        "head_sha": "85108cfa1a038e53f174ee151d65fbe89f558b50",
+        "number": 879,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1013"
+      },
+      "ask_to_ack_s": 114,
+      "id": "HM-V1-1013",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T02:18:33Z",
+        "head": "enot-hm-ask-HM-V1-1035",
+        "head_sha": "e245bd45c9bf5790653373c441fd6a53c005fcce",
+        "number": 882,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1035"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T02:20:40Z",
+        "head": "claude/adoring-keller-ombw2t",
+        "head_sha": "b79ea9db7a367eb26210c3c54e4c85f251001b50",
+        "number": 884,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1035"
+      },
+      "ack_to_next_s": 278,
+      "ask": {
+        "created_at": "2026-12-28T02:18:33Z",
+        "head": "enot-hm-ask-HM-V1-1035",
+        "head_sha": "e245bd45c9bf5790653373c441fd6a53c005fcce",
+        "number": 882,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1035"
+      },
+      "ask_to_ack_s": 127,
+      "id": "HM-V1-1035",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T02:25:18Z",
+        "head": "enot-hm-ask-HM-V1-1068",
+        "head_sha": "026d1cd6ddd5bde933e3be0ac5d2cf92486ec55d",
+        "number": 886,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1068"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T02:26:50Z",
+        "head": "claude/adoring-keller-jzgswj",
+        "head_sha": "066436a47cf1797bce648201b987acb945f56dbd",
+        "number": 887,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1068"
+      },
+      "ack_to_next_s": 247,
+      "ask": {
+        "created_at": "2026-12-28T02:25:18Z",
+        "head": "enot-hm-ask-HM-V1-1068",
+        "head_sha": "026d1cd6ddd5bde933e3be0ac5d2cf92486ec55d",
+        "number": 886,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1068"
+      },
+      "ask_to_ack_s": 92,
+      "id": "HM-V1-1068",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T02:30:57Z",
+        "head": "enot-hm-ask-HM-V1-1087",
+        "head_sha": "6a20e0435331d7ba36d2d76695785fd760ed56ae",
+        "number": 889,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1087"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T02:33:05Z",
+        "head": "claude/adoring-keller-ewka44",
+        "head_sha": "5a672903364cd5f13406a34f39993c36cfd01eb2",
+        "number": 891,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1087"
+      },
+      "ack_to_next_s": 297,
+      "ask": {
+        "created_at": "2026-12-28T02:30:57Z",
+        "head": "enot-hm-ask-HM-V1-1087",
+        "head_sha": "6a20e0435331d7ba36d2d76695785fd760ed56ae",
+        "number": 889,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1087"
+      },
+      "ask_to_ack_s": 128,
+      "id": "HM-V1-1087",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T02:38:02Z",
+        "head": "enot-hm-ask-HM-V1-1107",
+        "head_sha": "27f02d1a2d355933e639d8e1e071ae6b5aae3602",
+        "number": 893,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1107"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T02:40:30Z",
+        "head": "claude/adoring-keller-69hi34",
+        "head_sha": "f6b49fc137ca179116d38e39f2820a3c738b0fc5",
+        "number": 895,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1107"
+      },
+      "ack_to_next_s": 383,
+      "ask": {
+        "created_at": "2026-12-28T02:38:02Z",
+        "head": "enot-hm-ask-HM-V1-1107",
+        "head_sha": "27f02d1a2d355933e639d8e1e071ae6b5aae3602",
+        "number": 893,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1107"
+      },
+      "ask_to_ack_s": 148,
+      "id": "HM-V1-1107",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T02:46:53Z",
+        "head": "enot-hm-ask-HM-V1-1124",
+        "head_sha": "6ea562ee602c3651ddc490ef9e312c1f48d08ab2",
+        "number": 897,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1124"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T02:48:25Z",
+        "head": "claude/adoring-keller-b3k83j",
+        "head_sha": "2ec9b2626dbb97c371de54f4cc171fc469efd5d9",
+        "number": 899,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1124"
+      },
+      "ack_to_next_s": 263,
+      "ask": {
+        "created_at": "2026-12-28T02:46:53Z",
+        "head": "enot-hm-ask-HM-V1-1124",
+        "head_sha": "6ea562ee602c3651ddc490ef9e312c1f48d08ab2",
+        "number": 897,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1124"
+      },
+      "ask_to_ack_s": 92,
+      "id": "HM-V1-1124",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T02:52:48Z",
+        "head": "enot-hm-ask-HM-V1-1145",
+        "head_sha": "05956b06a353980b26ead15a2d34c6c087acaa1c",
+        "number": 901,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1145"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T02:54:42Z",
+        "head": "claude/adoring-keller-jfy8dm",
+        "head_sha": "841a07eb8eb475a0f03147d163f58107d55dc3e4",
+        "number": 903,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1145"
+      },
+      "ack_to_next_s": 277,
+      "ask": {
+        "created_at": "2026-12-28T02:52:48Z",
+        "head": "enot-hm-ask-HM-V1-1145",
+        "head_sha": "05956b06a353980b26ead15a2d34c6c087acaa1c",
+        "number": 901,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1145"
+      },
+      "ask_to_ack_s": 114,
+      "id": "HM-V1-1145",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T02:59:19Z",
+        "head": "enot-hm-ask-HM-V1-1171",
+        "head_sha": "8d104b358dbda071285151407a8fa1f5ca43ffe2",
+        "number": 905,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1171"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T03:01:17Z",
+        "head": "claude/adoring-keller-98sfpr",
+        "head_sha": "d66d4cfe152c0414dc7d2815ffcb868fa1044937",
+        "number": 906,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1171"
+      },
+      "ack_to_next_s": 310,
+      "ask": {
+        "created_at": "2026-12-28T02:59:19Z",
+        "head": "enot-hm-ask-HM-V1-1171",
+        "head_sha": "8d104b358dbda071285151407a8fa1f5ca43ffe2",
+        "number": 905,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1171"
+      },
+      "ask_to_ack_s": 118,
+      "id": "HM-V1-1171",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T03:06:27Z",
+        "head": "enot-hm-ask-HM-V1-1190",
+        "head_sha": "5602b70900d50dbc5e748fdb473f78767ce6fd35",
+        "number": 907,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1190"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T03:08:34Z",
+        "head": "claude/adoring-keller-aefu7l",
+        "head_sha": "250754ad630be7b813dc23a35e8925d4db68eac5",
+        "number": 910,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1190"
+      },
+      "ack_to_next_s": 308,
+      "ask": {
+        "created_at": "2026-12-28T03:06:27Z",
+        "head": "enot-hm-ask-HM-V1-1190",
+        "head_sha": "5602b70900d50dbc5e748fdb473f78767ce6fd35",
+        "number": 907,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1190"
+      },
+      "ask_to_ack_s": 127,
+      "id": "HM-V1-1190",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T03:13:42Z",
+        "head": "enot-hm-ask-HM-V1-1213",
+        "head_sha": "aba2ac770ec1e67c094bd5a4170f84e518f1db75",
+        "number": 912,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1213"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T03:15:34Z",
+        "head": "claude/adoring-keller-pr9wlo",
+        "head_sha": "d33e06f64fd0dc6b1ca86d35b1314d816292602d",
+        "number": 913,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1213"
+      },
+      "ack_to_next_s": 278,
+      "ask": {
+        "created_at": "2026-12-28T03:13:42Z",
+        "head": "enot-hm-ask-HM-V1-1213",
+        "head_sha": "aba2ac770ec1e67c094bd5a4170f84e518f1db75",
+        "number": 912,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1213"
+      },
+      "ask_to_ack_s": 112,
+      "id": "HM-V1-1213",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T03:20:12Z",
+        "head": "enot-hm-ask-HM-V1-1229",
+        "head_sha": "81ed66aa1342b51106ef07aa2342fd7d219a6674",
+        "number": 915,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1229"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T03:22:02Z",
+        "head": "claude/adoring-keller-b1wj0y",
+        "head_sha": "cefd0ec85d086512c21fc8f052e6e7043310db22",
+        "number": 916,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1229"
+      },
+      "ack_to_next_s": 274,
+      "ask": {
+        "created_at": "2026-12-28T03:20:12Z",
+        "head": "enot-hm-ask-HM-V1-1229",
+        "head_sha": "81ed66aa1342b51106ef07aa2342fd7d219a6674",
+        "number": 915,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1229"
+      },
+      "ask_to_ack_s": 110,
+      "id": "HM-V1-1229",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T03:26:36Z",
+        "head": "enot-hm-ask-HM-V1-1253",
+        "head_sha": "c1a81ebafe6e8c9db11fa12d06fb5c0dbc5942de",
+        "number": 918,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1253"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T03:28:21Z",
+        "head": "claude/adoring-keller-2v8ms4",
+        "head_sha": "6506dd9d7a107bd1ab0ff401427b5eaff0705b98",
+        "number": 919,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1253"
+      },
+      "ack_to_next_s": 287,
+      "ask": {
+        "created_at": "2026-12-28T03:26:36Z",
+        "head": "enot-hm-ask-HM-V1-1253",
+        "head_sha": "c1a81ebafe6e8c9db11fa12d06fb5c0dbc5942de",
+        "number": 918,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1253"
+      },
+      "ask_to_ack_s": 105,
+      "id": "HM-V1-1253",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T03:33:08Z",
+        "head": "enot-hm-ask-HM-V1-1285",
+        "head_sha": "4b9986a6ece764322da727f0c5d804a2396cb65c",
+        "number": 920,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1285"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T03:34:52Z",
+        "head": "claude/adoring-keller-womda7",
+        "head_sha": "c659f108b82e5a926fbe9457d27e4392a12a7ca6",
+        "number": 921,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1285"
+      },
+      "ack_to_next_s": 307,
+      "ask": {
+        "created_at": "2026-12-28T03:33:08Z",
+        "head": "enot-hm-ask-HM-V1-1285",
+        "head_sha": "4b9986a6ece764322da727f0c5d804a2396cb65c",
+        "number": 920,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1285"
+      },
+      "ask_to_ack_s": 104,
+      "id": "HM-V1-1285",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T03:39:59Z",
+        "head": "enot-hm-ask-HM-V1-1307",
+        "head_sha": "795713892c846b91a1b351a430bdd539578f4e7d",
+        "number": 922,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1307"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T03:41:48Z",
+        "head": "claude/adoring-keller-wr3ik4",
+        "head_sha": "333bb199f1d8a31651062e734894a606fb79b063",
+        "number": 923,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1307"
+      },
+      "ack_to_next_s": 302,
+      "ask": {
+        "created_at": "2026-12-28T03:39:59Z",
+        "head": "enot-hm-ask-HM-V1-1307",
+        "head_sha": "795713892c846b91a1b351a430bdd539578f4e7d",
+        "number": 922,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1307"
+      },
+      "ask_to_ack_s": 109,
+      "id": "HM-V1-1307",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T03:46:50Z",
+        "head": "enot-hm-ask-HM-V1-1330",
+        "head_sha": "45d16df353009d30845bf376328807c631d67b31",
+        "number": 924,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1330"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T03:48:43Z",
+        "head": "claude/enot-hm-ack-HM-V1-1330",
+        "head_sha": "d1b4203fdcd212d454317c64ff47c6d9e6f738b2",
+        "number": 925,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1330"
+      },
+      "ack_to_next_s": 284,
+      "ask": {
+        "created_at": "2026-12-28T03:46:50Z",
+        "head": "enot-hm-ask-HM-V1-1330",
+        "head_sha": "45d16df353009d30845bf376328807c631d67b31",
+        "number": 924,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1330"
+      },
+      "ask_to_ack_s": 113,
+      "id": "HM-V1-1330",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T03:53:27Z",
+        "head": "enot-hm-ask-HM-V1-1352",
+        "head_sha": "9330151a72e100238897ca0904ced1ef54fa1a38",
+        "number": 926,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1352"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T03:55:27Z",
+        "head": "claude/adoring-keller-2iks3h",
+        "head_sha": "bb67614cf40a771cb1ca9f003fbf2701a7681ad2",
+        "number": 927,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1352"
+      },
+      "ack_to_next_s": 367,
+      "ask": {
+        "created_at": "2026-12-28T03:53:27Z",
+        "head": "enot-hm-ask-HM-V1-1352",
+        "head_sha": "9330151a72e100238897ca0904ced1ef54fa1a38",
+        "number": 926,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1352"
+      },
+      "ask_to_ack_s": 120,
+      "id": "HM-V1-1352",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T04:01:34Z",
+        "head": "enot-hm-ask-HM-V1-1390",
+        "head_sha": "08b2ac32dec1f2161d1a11434c32b6bf295d0ffb",
+        "number": 930,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1390"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T04:03:19Z",
+        "head": "claude/adoring-keller-r7lkn0",
+        "head_sha": "8556e0f86efbfc46a6eb2b0e9cf2349fac815511",
+        "number": 931,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1390"
+      },
+      "ack_to_next_s": 3267,
+      "ask": {
+        "created_at": "2026-12-28T04:01:34Z",
+        "head": "enot-hm-ask-HM-V1-1390",
+        "head_sha": "08b2ac32dec1f2161d1a11434c32b6bf295d0ffb",
+        "number": 930,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1390"
+      },
+      "ask_to_ack_s": 105,
+      "id": "HM-V1-1390",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T04:57:46Z",
+        "head": "enot-hm-ask-HM-V1-1409",
+        "head_sha": "0a3886049e408242d7fbacdc7340fdad96dbb22e",
+        "number": 934,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1409"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T05:00:47Z",
+        "head": "claude/adoring-keller-sko8qq",
+        "head_sha": "8e832acab5b496d101ace989743edb384b028de1",
+        "number": 936,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1409"
+      },
+      "ack_to_next_s": 310,
+      "ask": {
+        "created_at": "2026-12-28T04:57:46Z",
+        "head": "enot-hm-ask-HM-V1-1409",
+        "head_sha": "0a3886049e408242d7fbacdc7340fdad96dbb22e",
+        "number": 934,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1409"
+      },
+      "ask_to_ack_s": 181,
+      "id": "HM-V1-1409",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T05:05:57Z",
+        "head": "enot-hm-ask-HM-V1-1451",
+        "head_sha": "652eff90c066c90a42ff5090fd131b32b581086e",
+        "number": 938,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1451"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T05:07:58Z",
+        "head": "claude/adoring-keller-7d97gg",
+        "head_sha": "7457e05acfb47ffe471cd94eb2fef77db6ef0888",
+        "number": 940,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1451"
+      },
+      "ack_to_next_s": 244,
+      "ask": {
+        "created_at": "2026-12-28T05:05:57Z",
+        "head": "enot-hm-ask-HM-V1-1451",
+        "head_sha": "652eff90c066c90a42ff5090fd131b32b581086e",
+        "number": 938,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1451"
+      },
+      "ask_to_ack_s": 121,
+      "id": "HM-V1-1451",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T05:12:02Z",
+        "head": "enot-hm-ask-HM-V1-1482",
+        "head_sha": "47fd915cb5d7040b429ad5aec39f1f0e54055004",
+        "number": 942,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1482"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T05:13:43Z",
+        "head": "claude/adoring-keller-ep8dj6",
+        "head_sha": "b934d1a3fda987b2c768cf064ad3d180547700f4",
+        "number": 943,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1482"
+      },
+      "ack_to_next_s": 274,
+      "ask": {
+        "created_at": "2026-12-28T05:12:02Z",
+        "head": "enot-hm-ask-HM-V1-1482",
+        "head_sha": "47fd915cb5d7040b429ad5aec39f1f0e54055004",
+        "number": 942,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1482"
+      },
+      "ask_to_ack_s": 101,
+      "id": "HM-V1-1482",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T05:18:17Z",
+        "head": "enot-hm-ask-HM-V1-1506",
+        "head_sha": "2865d23e9545e5da4e0ba296950684c45c82638b",
+        "number": 946,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1506"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T05:20:10Z",
+        "head": "claude/adoring-keller-0i7lwy",
+        "head_sha": "5ba0848288ee266e12305356c9804e4b9fc85dc6",
+        "number": 947,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1506"
+      },
+      "ack_to_next_s": 285,
+      "ask": {
+        "created_at": "2026-12-28T05:18:17Z",
+        "head": "enot-hm-ask-HM-V1-1506",
+        "head_sha": "2865d23e9545e5da4e0ba296950684c45c82638b",
+        "number": 946,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1506"
+      },
+      "ask_to_ack_s": 113,
+      "id": "HM-V1-1506",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T05:24:55Z",
+        "head": "enot-hm-ask-HM-V1-1532",
+        "head_sha": "2e2a60397dbfd54de53885964fe25f755b15d802",
+        "number": 950,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1532"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T05:27:07Z",
+        "head": "claude/adoring-keller-750uui",
+        "head_sha": "836c713bfa1a956372f67e9b373da68a1b1e4d3e",
+        "number": 951,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1532"
+      },
+      "ack_to_next_s": 362,
+      "ask": {
+        "created_at": "2026-12-28T05:24:55Z",
+        "head": "enot-hm-ask-HM-V1-1532",
+        "head_sha": "2e2a60397dbfd54de53885964fe25f755b15d802",
+        "number": 950,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1532"
+      },
+      "ask_to_ack_s": 132,
+      "id": "HM-V1-1532",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T05:33:09Z",
+        "head": "enot-hm-ask-HM-V1-1555",
+        "head_sha": "a348daf7b444a0213fe9bd5ab613df7732784763",
+        "number": 954,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1555"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T05:35:18Z",
+        "head": "claude/enot-hm-ack-HM-V1-1555",
+        "head_sha": "691963059ad71902730856b089be56afab69ee04",
+        "number": 956,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1555"
+      },
+      "ack_to_next_s": 284,
+      "ask": {
+        "created_at": "2026-12-28T05:33:09Z",
+        "head": "enot-hm-ask-HM-V1-1555",
+        "head_sha": "a348daf7b444a0213fe9bd5ab613df7732784763",
+        "number": 954,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1555"
+      },
+      "ask_to_ack_s": 129,
+      "id": "HM-V1-1555",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T05:40:02Z",
+        "head": "enot-hm-ask-HM-V1-1581",
+        "head_sha": "ad0070c355930a1af9411a4100f7dbe4ab894934",
+        "number": 958,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1581"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T05:42:16Z",
+        "head": "claude/adoring-keller-lbmsyj",
+        "head_sha": "aa22b78c2c1873c438ab8521463b9c527cd00861",
+        "number": 959,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1581"
+      },
+      "ack_to_next_s": 331,
+      "ask": {
+        "created_at": "2026-12-28T05:40:02Z",
+        "head": "enot-hm-ask-HM-V1-1581",
+        "head_sha": "ad0070c355930a1af9411a4100f7dbe4ab894934",
+        "number": 958,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1581"
+      },
+      "ask_to_ack_s": 134,
+      "id": "HM-V1-1581",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T05:47:47Z",
+        "head": "enot-hm-ask-HM-V1-1601",
+        "head_sha": "25e734742adfc6a8b2693a66859d8d877061f28f",
+        "number": 962,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1601"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T05:49:43Z",
+        "head": "claude/adoring-keller-7skhwo",
+        "head_sha": "0fa277c58de78c62168ce596092763775d311a77",
+        "number": 963,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1601"
+      },
+      "ack_to_next_s": 285,
+      "ask": {
+        "created_at": "2026-12-28T05:47:47Z",
+        "head": "enot-hm-ask-HM-V1-1601",
+        "head_sha": "25e734742adfc6a8b2693a66859d8d877061f28f",
+        "number": 962,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1601"
+      },
+      "ask_to_ack_s": 116,
+      "id": "HM-V1-1601",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T05:54:28Z",
+        "head": "enot-hm-ask-HM-V1-1621",
+        "head_sha": "c3290f1444609e1f11c08612f567e5decf8d0020",
+        "number": 966,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1621"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T05:56:15Z",
+        "head": "claude/adoring-keller-5wsgpn",
+        "head_sha": "d11be4b34b2728d793e87b1a0eac5ced49d08dea",
+        "number": 967,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1621"
+      },
+      "ack_to_next_s": 317,
+      "ask": {
+        "created_at": "2026-12-28T05:54:28Z",
+        "head": "enot-hm-ask-HM-V1-1621",
+        "head_sha": "c3290f1444609e1f11c08612f567e5decf8d0020",
+        "number": 966,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1621"
+      },
+      "ask_to_ack_s": 107,
+      "id": "HM-V1-1621",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T06:01:32Z",
+        "head": "enot-hm-ask-HM-V1-1644",
+        "head_sha": "33922ebdf821ace6fba246b7008422377dce77a8",
+        "number": 970,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1644"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T06:03:36Z",
+        "head": "claude/adoring-keller-67grd5",
+        "head_sha": "3e2b0300974fcaebe96ffffa1e073fd6c7f3415d",
+        "number": 971,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1644"
+      },
+      "ack_to_next_s": 292,
+      "ask": {
+        "created_at": "2026-12-28T06:01:32Z",
+        "head": "enot-hm-ask-HM-V1-1644",
+        "head_sha": "33922ebdf821ace6fba246b7008422377dce77a8",
+        "number": 970,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1644"
+      },
+      "ask_to_ack_s": 124,
+      "id": "HM-V1-1644",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T06:08:28Z",
+        "head": "enot-hm-ask-HM-V1-1668",
+        "head_sha": "a7a0d0de3db4b7e9ea1dcdbb2f43c2d14daf6648",
+        "number": 973,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1668"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T06:10:30Z",
+        "head": "claude/adoring-keller-gccjot",
+        "head_sha": "2aee6c781bbea2d001bf6d5a9c280330384a4482",
+        "number": 974,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1668"
+      },
+      "ack_to_next_s": 305,
+      "ask": {
+        "created_at": "2026-12-28T06:08:28Z",
+        "head": "enot-hm-ask-HM-V1-1668",
+        "head_sha": "a7a0d0de3db4b7e9ea1dcdbb2f43c2d14daf6648",
+        "number": 973,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1668"
+      },
+      "ask_to_ack_s": 122,
+      "id": "HM-V1-1668",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T06:15:35Z",
+        "head": "enot-hm-ask-HM-V1-1695",
+        "head_sha": "f19c58ec7c4e07e740e577a167854d29c5800592",
+        "number": 977,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1695"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T06:17:25Z",
+        "head": "claude/adoring-keller-7jylsh",
+        "head_sha": "62a2715397e4b163d8d68bd2557b31fd45c333e1",
+        "number": 978,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1695"
+      },
+      "ack_to_next_s": 256,
+      "ask": {
+        "created_at": "2026-12-28T06:15:35Z",
+        "head": "enot-hm-ask-HM-V1-1695",
+        "head_sha": "f19c58ec7c4e07e740e577a167854d29c5800592",
+        "number": 977,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1695"
+      },
+      "ask_to_ack_s": 110,
+      "id": "HM-V1-1695",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T06:21:41Z",
+        "head": "enot-hm-ask-HM-V1-1715",
+        "head_sha": "ff82435f0db47d4d66e1c305229f0f24439ad6ef",
+        "number": 980,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1715"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T06:23:28Z",
+        "head": "claude/adoring-keller-4d2yqb",
+        "head_sha": "77059446707930a5cd6a343a666dd2b9a8e64dc6",
+        "number": 982,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1715"
+      },
+      "ack_to_next_s": 297,
+      "ask": {
+        "created_at": "2026-12-28T06:21:41Z",
+        "head": "enot-hm-ask-HM-V1-1715",
+        "head_sha": "ff82435f0db47d4d66e1c305229f0f24439ad6ef",
+        "number": 980,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1715"
+      },
+      "ask_to_ack_s": 107,
+      "id": "HM-V1-1715",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T06:28:25Z",
+        "head": "enot-hm-ask-HM-V1-1738",
+        "head_sha": "4420fad6d7af04eb6fb43b147a4a1d43eb2e1e71",
+        "number": 984,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1738"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T06:30:02Z",
+        "head": "claude/enot-hm-ack-HM-V1-1738",
+        "head_sha": "4ed9cf956cd6d48dcf0a03349c7ff7fe785042ee",
+        "number": 985,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1738"
+      },
+      "ack_to_next_s": 269,
+      "ask": {
+        "created_at": "2026-12-28T06:28:25Z",
+        "head": "enot-hm-ask-HM-V1-1738",
+        "head_sha": "4420fad6d7af04eb6fb43b147a4a1d43eb2e1e71",
+        "number": 984,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1738"
+      },
+      "ask_to_ack_s": 97,
+      "id": "HM-V1-1738",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T06:34:31Z",
+        "head": "enot-hm-ask-HM-V1-1769",
+        "head_sha": "ae003397efdabba19144b321d9bc3bbc1310bd93",
+        "number": 987,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1769"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T06:36:40Z",
+        "head": "claude/adoring-keller-4dysp2",
+        "head_sha": "e960466cf16f4b3bc7a6cbe9fd23485cbf1b2ed2",
+        "number": 988,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1769"
+      },
+      "ack_to_next_s": 324,
+      "ask": {
+        "created_at": "2026-12-28T06:34:31Z",
+        "head": "enot-hm-ask-HM-V1-1769",
+        "head_sha": "ae003397efdabba19144b321d9bc3bbc1310bd93",
+        "number": 987,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1769"
+      },
+      "ask_to_ack_s": 129,
+      "id": "HM-V1-1769",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T06:42:04Z",
+        "head": "enot-hm-ask-HM-V1-1783",
+        "head_sha": "d9ae4664e0c55c7a242450a72431a56fb3a28e4b",
+        "number": 991,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1783"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T06:44:06Z",
+        "head": "claude/adoring-keller-zxc05w",
+        "head_sha": "e39e2f7f6cf31c89d05a53d9a6ba30ddc313fdea",
+        "number": 993,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1783"
+      },
+      "ack_to_next_s": 259,
+      "ask": {
+        "created_at": "2026-12-28T06:42:04Z",
+        "head": "enot-hm-ask-HM-V1-1783",
+        "head_sha": "d9ae4664e0c55c7a242450a72431a56fb3a28e4b",
+        "number": 991,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1783"
+      },
+      "ask_to_ack_s": 122,
+      "id": "HM-V1-1783",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T06:48:25Z",
+        "head": "enot-hm-ask-HM-V1-1805",
+        "head_sha": "8521ea9fba44f932b34edced1965b753e7135c59",
+        "number": 994,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1805"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T06:50:37Z",
+        "head": "claude/adoring-keller-33ne9p",
+        "head_sha": "956231c4983982cb6a80aa4491b45e133f1d124d",
+        "number": 995,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1805"
+      },
+      "ack_to_next_s": 298,
+      "ask": {
+        "created_at": "2026-12-28T06:48:25Z",
+        "head": "enot-hm-ask-HM-V1-1805",
+        "head_sha": "8521ea9fba44f932b34edced1965b753e7135c59",
+        "number": 994,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1805"
+      },
+      "ask_to_ack_s": 132,
+      "id": "HM-V1-1805",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T06:55:35Z",
+        "head": "enot-hm-ask-HM-V1-1833",
+        "head_sha": "d6e7fd3475e4089d0a1dfb84651d55fe51a0b7b6",
+        "number": 997,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1833"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T06:57:07Z",
+        "head": "claude/adoring-keller-odfwbh",
+        "head_sha": "4b09915bde2be7186e03fcd076e6708aadaaa853",
+        "number": 999,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1833"
+      },
+      "ack_to_next_s": 276,
+      "ask": {
+        "created_at": "2026-12-28T06:55:35Z",
+        "head": "enot-hm-ask-HM-V1-1833",
+        "head_sha": "d6e7fd3475e4089d0a1dfb84651d55fe51a0b7b6",
+        "number": 997,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1833"
+      },
+      "ask_to_ack_s": 92,
+      "id": "HM-V1-1833",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T07:01:43Z",
+        "head": "enot-hm-ask-HM-V1-1855",
+        "head_sha": "e73b3903b54f19d89653fcb7613b503c298a7c91",
+        "number": 1001,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1855"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T07:03:21Z",
+        "head": "claude/adoring-keller-hose71",
+        "head_sha": "ac897b731f844f1d5243d939bb12dd309013dab0",
+        "number": 1003,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1855"
+      },
+      "ack_to_next_s": 3492,
+      "ask": {
+        "created_at": "2026-12-28T07:01:43Z",
+        "head": "enot-hm-ask-HM-V1-1855",
+        "head_sha": "e73b3903b54f19d89653fcb7613b503c298a7c91",
+        "number": 1001,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1855"
+      },
+      "ask_to_ack_s": 98,
+      "id": "HM-V1-1855",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T08:01:33Z",
+        "head": "enot-hm-ask-HM-V1-1868",
+        "head_sha": "339c84429bb5386901d59d6fd05000e2556e9f7b",
+        "number": 1010,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1868"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T08:03:28Z",
+        "head": "claude/adoring-keller-vtz861",
+        "head_sha": "bb750f5b95df771ba33569f59a52916e45ffe591",
+        "number": 1012,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1868"
+      },
+      "ack_to_next_s": 272,
+      "ask": {
+        "created_at": "2026-12-28T08:01:33Z",
+        "head": "enot-hm-ask-HM-V1-1868",
+        "head_sha": "339c84429bb5386901d59d6fd05000e2556e9f7b",
+        "number": 1010,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1868"
+      },
+      "ask_to_ack_s": 115,
+      "id": "HM-V1-1868",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T08:08:00Z",
+        "head": "enot-hm-ask-HM-V1-1881",
+        "head_sha": "61c9c01e54b32aa483e89456ecc1159ade772a1c",
+        "number": 1014,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1881"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T08:09:33Z",
+        "head": "claude/adoring-keller-dade1t",
+        "head_sha": "5a49015f4bb845ba259d326db620eaf60429408b",
+        "number": 1016,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1881"
+      },
+      "ack_to_next_s": 330,
+      "ask": {
+        "created_at": "2026-12-28T08:08:00Z",
+        "head": "enot-hm-ask-HM-V1-1881",
+        "head_sha": "61c9c01e54b32aa483e89456ecc1159ade772a1c",
+        "number": 1014,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1881"
+      },
+      "ask_to_ack_s": 93,
+      "id": "HM-V1-1881",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T08:15:03Z",
+        "head": "enot-hm-ask-HM-V1-1911",
+        "head_sha": "bf24486dd7b6326155f3c903d3382d2c81f928fd",
+        "number": 1018,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1911"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T08:17:08Z",
+        "head": "claude/enot-hm-ack-HM-V1-1911",
+        "head_sha": "c11a6e22f8afea911bb617ea7fdec1be0ed2187e",
+        "number": 1019,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1911"
+      },
+      "ack_to_next_s": 301,
+      "ask": {
+        "created_at": "2026-12-28T08:15:03Z",
+        "head": "enot-hm-ask-HM-V1-1911",
+        "head_sha": "bf24486dd7b6326155f3c903d3382d2c81f928fd",
+        "number": 1018,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1911"
+      },
+      "ask_to_ack_s": 125,
+      "id": "HM-V1-1911",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T08:22:09Z",
+        "head": "enot-hm-ask-HM-V1-1941",
+        "head_sha": "7d62409263b2a938a2ed8289916771a59373d0ef",
+        "number": 1022,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1941"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T08:23:56Z",
+        "head": "claude/adoring-keller-8feviq",
+        "head_sha": "637c417145d9446c15aa66315e05cb70cdc2c086",
+        "number": 1023,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1941"
+      },
+      "ack_to_next_s": 303,
+      "ask": {
+        "created_at": "2026-12-28T08:22:09Z",
+        "head": "enot-hm-ask-HM-V1-1941",
+        "head_sha": "7d62409263b2a938a2ed8289916771a59373d0ef",
+        "number": 1022,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1941"
+      },
+      "ask_to_ack_s": 107,
+      "id": "HM-V1-1941",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T08:28:59Z",
+        "head": "enot-hm-ask-HM-V1-1968",
+        "head_sha": "629cd550d92a4bb64a69627ea4f488d7952d07f9",
+        "number": 1025,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1968"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T08:30:31Z",
+        "head": "claude/enot-hm-ack-HM-V1-1968",
+        "head_sha": "1f14a537bc49361d2e08c2ae22afd47431433f3e",
+        "number": 1026,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1968"
+      },
+      "ack_to_next_s": 294,
+      "ask": {
+        "created_at": "2026-12-28T08:28:59Z",
+        "head": "enot-hm-ask-HM-V1-1968",
+        "head_sha": "629cd550d92a4bb64a69627ea4f488d7952d07f9",
+        "number": 1025,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1968"
+      },
+      "ask_to_ack_s": 92,
+      "id": "HM-V1-1968",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T08:35:25Z",
+        "head": "enot-hm-ask-HM-V1-1983",
+        "head_sha": "48647bf6a33e8344c75b7990f4fcec913dc39c1e",
+        "number": 1028,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1983"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T08:37:09Z",
+        "head": "claude/adoring-keller-qwecen",
+        "head_sha": "42f09171dfc19871a12930d36595ebc03437baf1",
+        "number": 1030,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-1983"
+      },
+      "ack_to_next_s": 277,
+      "ask": {
+        "created_at": "2026-12-28T08:35:25Z",
+        "head": "enot-hm-ask-HM-V1-1983",
+        "head_sha": "48647bf6a33e8344c75b7990f4fcec913dc39c1e",
+        "number": 1028,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-1983"
+      },
+      "ask_to_ack_s": 104,
+      "id": "HM-V1-1983",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T08:41:46Z",
+        "head": "enot-hm-ask-HM-V1-2004",
+        "head_sha": "0866c2660afe4f835072b44a28130c4889f392e8",
+        "number": 1032,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-2004"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T08:43:32Z",
+        "head": "claude/enot-hm-ack-HM-V1-2004",
+        "head_sha": "461a4fcb26c84efcfdbece0f77c2f87388321182",
+        "number": 1033,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-2004"
+      },
+      "ack_to_next_s": 304,
+      "ask": {
+        "created_at": "2026-12-28T08:41:46Z",
+        "head": "enot-hm-ask-HM-V1-2004",
+        "head_sha": "0866c2660afe4f835072b44a28130c4889f392e8",
+        "number": 1032,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-2004"
+      },
+      "ask_to_ack_s": 106,
+      "id": "HM-V1-2004",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T08:48:36Z",
+        "head": "enot-hm-ask-HM-V1-2017",
+        "head_sha": "779db8c1a8aa20d36cdc4e5abac1ce040e8c8af1",
+        "number": 1034,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-2017"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T08:50:05Z",
+        "head": "claude/enot-hm-ack-HM-V1-2017",
+        "head_sha": "541f6691ef4c8d45d1739c7c000e92a113b2aee2",
+        "number": 1035,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-2017"
+      },
+      "ack_to_next_s": 274,
+      "ask": {
+        "created_at": "2026-12-28T08:48:36Z",
+        "head": "enot-hm-ask-HM-V1-2017",
+        "head_sha": "779db8c1a8aa20d36cdc4e5abac1ce040e8c8af1",
+        "number": 1034,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-2017"
+      },
+      "ask_to_ack_s": 89,
+      "id": "HM-V1-2017",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T08:54:39Z",
+        "head": "enot-hm-ask-HM-V1-2036",
+        "head_sha": "a11270abfd2d9b10a809d21115078df92f454c0d",
+        "number": 1036,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-2036"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T08:56:32Z",
+        "head": "claude/adoring-keller-6lx8fe",
+        "head_sha": "ef513592a19a37823bebbb4e3e9638c470e434ef",
+        "number": 1038,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-2036"
+      },
+      "ack_to_next_s": 295,
+      "ask": {
+        "created_at": "2026-12-28T08:54:39Z",
+        "head": "enot-hm-ask-HM-V1-2036",
+        "head_sha": "a11270abfd2d9b10a809d21115078df92f454c0d",
+        "number": 1036,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-2036"
+      },
+      "ask_to_ack_s": 113,
+      "id": "HM-V1-2036",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T09:01:27Z",
+        "head": "enot-hm-ask-HM-V1-2069",
+        "head_sha": "1966be4bb4dff135b29636b8ed42d7294c686c5c",
+        "number": 1040,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-2069"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T09:03:29Z",
+        "head": "claude/enot-hm-ack-HM-V1-2069",
+        "head_sha": "0a00f1eb2324da5505717b7f6011359a1c800931",
+        "number": 1042,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-2069"
+      },
+      "ack_to_next_s": 316,
+      "ask": {
+        "created_at": "2026-12-28T09:01:27Z",
+        "head": "enot-hm-ask-HM-V1-2069",
+        "head_sha": "1966be4bb4dff135b29636b8ed42d7294c686c5c",
+        "number": 1040,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-2069"
+      },
+      "ask_to_ack_s": 122,
+      "id": "HM-V1-2069",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T09:08:45Z",
+        "head": "enot-hm-ask-HM-V1-2096",
+        "head_sha": "d2bb2d6e430beb65e15df4c33f9ce1e767e2a725",
+        "number": 1044,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-2096"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T09:10:36Z",
+        "head": "claude/enot-hm-ack-HM-V1-2096",
+        "head_sha": "07b17efaa231677d346686427d4ce462bfa34590",
+        "number": 1045,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-2096"
+      },
+      "ack_to_next_s": 319,
+      "ask": {
+        "created_at": "2026-12-28T09:08:45Z",
+        "head": "enot-hm-ask-HM-V1-2096",
+        "head_sha": "d2bb2d6e430beb65e15df4c33f9ce1e767e2a725",
+        "number": 1044,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-2096"
+      },
+      "ask_to_ack_s": 111,
+      "id": "HM-V1-2096",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T09:15:55Z",
+        "head": "enot-hm-ask-HM-V1-2117",
+        "head_sha": "a6869887f0cc977fe003b6c26f7dd783964624d7",
+        "number": 1047,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-2117"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T09:17:55Z",
+        "head": "claude/enot-hm-ack-HM-V1-2117",
+        "head_sha": "852c6ae4efe3bfa63e3d39a68f1c11fadcbae741",
+        "number": 1048,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-2117"
+      },
+      "ack_to_next_s": 2418,
+      "ask": {
+        "created_at": "2026-12-28T09:15:55Z",
+        "head": "enot-hm-ask-HM-V1-2117",
+        "head_sha": "a6869887f0cc977fe003b6c26f7dd783964624d7",
+        "number": 1047,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-2117"
+      },
+      "ask_to_ack_s": 120,
+      "id": "HM-V1-2117",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T09:58:13Z",
+        "head": "enot-hm-ask-HM-V1-2152",
+        "head_sha": "dbc87bbb4f84c65ff198573ec595ae768d3def27",
+        "number": 1050,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-2152"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T10:00:30Z",
+        "head": "claude/enot-hm-ack-HM-V1-2152",
+        "head_sha": "7190898933a9d1b8e2176afc95b3d54e97ac2a15",
+        "number": 1052,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-2152"
+      },
+      "ack_to_next_s": 342,
+      "ask": {
+        "created_at": "2026-12-28T09:58:13Z",
+        "head": "enot-hm-ask-HM-V1-2152",
+        "head_sha": "dbc87bbb4f84c65ff198573ec595ae768d3def27",
+        "number": 1050,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-2152"
+      },
+      "ask_to_ack_s": 137,
+      "id": "HM-V1-2152",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T10:06:12Z",
+        "head": "enot-hm-ask-HM-V1-2184",
+        "head_sha": "677e7316c50af223abd59fa2d3ba9845ea390b08",
+        "number": 1055,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-2184"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T10:08:08Z",
+        "head": "claude/adoring-keller-01ztsu",
+        "head_sha": "648d664461874a398e104a051fd479453a8ffc6c",
+        "number": 1056,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-2184"
+      },
+      "ack_to_next_s": 310,
+      "ask": {
+        "created_at": "2026-12-28T10:06:12Z",
+        "head": "enot-hm-ask-HM-V1-2184",
+        "head_sha": "677e7316c50af223abd59fa2d3ba9845ea390b08",
+        "number": 1055,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-2184"
+      },
+      "ask_to_ack_s": 116,
+      "id": "HM-V1-2184",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T10:13:18Z",
+        "head": "enot-hm-ask-HM-V1-2208",
+        "head_sha": "7b349c194b01363b90c35639488884bf5808db3c",
+        "number": 1057,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-2208"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T10:16:12Z",
+        "head": "claude/enot-hm-ack-HM-V1-2208",
+        "head_sha": "59df3273237b8bb94faaa965ac1445ce848354be",
+        "number": 1059,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-2208"
+      },
+      "ack_to_next_s": 263,
+      "ask": {
+        "created_at": "2026-12-28T10:13:18Z",
+        "head": "enot-hm-ask-HM-V1-2208",
+        "head_sha": "7b349c194b01363b90c35639488884bf5808db3c",
+        "number": 1057,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-2208"
+      },
+      "ask_to_ack_s": 174,
+      "id": "HM-V1-2208",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T10:20:35Z",
+        "head": "enot-hm-ask-HM-V1-2249",
+        "head_sha": "3443d80e6f8854dfd029601945d1f5211f281e1f",
+        "number": 1061,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-2249"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T10:23:25Z",
+        "head": "claude/adoring-keller-h01l2l",
+        "head_sha": "09c0c2c5a533e989d4a683fa1054b5d46c93f82d",
+        "number": 1062,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-2249"
+      },
+      "ack_to_next_s": 343,
+      "ask": {
+        "created_at": "2026-12-28T10:20:35Z",
+        "head": "enot-hm-ask-HM-V1-2249",
+        "head_sha": "3443d80e6f8854dfd029601945d1f5211f281e1f",
+        "number": 1061,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-2249"
+      },
+      "ask_to_ack_s": 170,
+      "id": "HM-V1-2249",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T10:29:08Z",
+        "head": "enot-hm-ask-HM-V1-2287",
+        "head_sha": "d733e118cc9250ac3a74389b13d8bcdd9ef1237b",
+        "number": 1065,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-2287"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T10:31:13Z",
+        "head": "claude/enot-hm-ack-HM-V1-2287",
+        "head_sha": "35c192094e7237990c60857ec508e717f5144a0e",
+        "number": 1066,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-2287"
+      },
+      "ack_to_next_s": 307,
+      "ask": {
+        "created_at": "2026-12-28T10:29:08Z",
+        "head": "enot-hm-ask-HM-V1-2287",
+        "head_sha": "d733e118cc9250ac3a74389b13d8bcdd9ef1237b",
+        "number": 1065,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-2287"
+      },
+      "ask_to_ack_s": 125,
+      "id": "HM-V1-2287",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T10:36:20Z",
+        "head": "enot-hm-ask-HM-V1-2309",
+        "head_sha": "93ceea39302ba6d5e6ac3a9e033031f8fd83363f",
+        "number": 1068,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-2309"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T10:38:25Z",
+        "head": "claude/adoring-keller-g7p32l",
+        "head_sha": "2d6b03e9ac5d28406251f6ef0a45f7881509c5cb",
+        "number": 1069,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V1-2309"
+      },
+      "ack_to_next_s": 306,
+      "ask": {
+        "created_at": "2026-12-28T10:36:20Z",
+        "head": "enot-hm-ask-HM-V1-2309",
+        "head_sha": "93ceea39302ba6d5e6ac3a9e033031f8fd83363f",
+        "number": 1068,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V1-2309"
+      },
+      "ask_to_ack_s": 125,
+      "id": "HM-V1-2309",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T10:43:31Z",
+        "head": "enot-hm-ask-HM-V2-1",
+        "head_sha": "f9b265b112e192455f071a9c978fefaf77211e94",
+        "number": 1071,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V2-1"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T10:45:44Z",
+        "head": "claude/enot-hm-ack-HM-V2-1",
+        "head_sha": "15318427ee096fac1d1521344d3e53ce2ef573e0",
+        "number": 1072,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V2-1"
+      },
+      "ack_to_next_s": 268,
+      "ask": {
+        "created_at": "2026-12-28T10:43:31Z",
+        "head": "enot-hm-ask-HM-V2-1",
+        "head_sha": "f9b265b112e192455f071a9c978fefaf77211e94",
+        "number": 1071,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V2-1"
+      },
+      "ask_to_ack_s": 133,
+      "id": "HM-V2-1",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T10:50:12Z",
+        "head": "enot-hm-ask-HM-V2-28",
+        "head_sha": "d83492aeb2a66568caaa79ea0199a376c7571f58",
+        "number": 1074,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V2-28"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T10:52:31Z",
+        "head": "claude/adoring-keller-cmuhrg",
+        "head_sha": "c84c2e1dbf40a7ebaf5bc27af8d1092ba98ce765",
+        "number": 1076,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V2-28"
+      },
+      "ack_to_next_s": 264,
+      "ask": {
+        "created_at": "2026-12-28T10:50:12Z",
+        "head": "enot-hm-ask-HM-V2-28",
+        "head_sha": "d83492aeb2a66568caaa79ea0199a376c7571f58",
+        "number": 1074,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V2-28"
+      },
+      "ask_to_ack_s": 139,
+      "id": "HM-V2-28",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T10:56:55Z",
+        "head": "enot-hm-ask-HM-V2-39",
+        "head_sha": "f17a69f0e908e67112a15a162cd8a8b73e8ef034",
+        "number": 1078,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V2-39"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T10:59:18Z",
+        "head": "claude/adoring-keller-hv3dt4",
+        "head_sha": "439b04706073359751087a5b5f83d9a2ee48847d",
+        "number": 1080,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V2-39"
+      },
+      "ack_to_next_s": 323,
+      "ask": {
+        "created_at": "2026-12-28T10:56:55Z",
+        "head": "enot-hm-ask-HM-V2-39",
+        "head_sha": "f17a69f0e908e67112a15a162cd8a8b73e8ef034",
+        "number": 1078,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V2-39"
+      },
+      "ask_to_ack_s": 143,
+      "id": "HM-V2-39",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T11:04:41Z",
+        "head": "enot-hm-ask-HM-V2-54",
+        "head_sha": "443fcdf28a7fdc21e26d561897db64930dd3fcaa",
+        "number": 1082,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V2-54"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T11:07:22Z",
+        "head": "claude/adoring-keller-gu1oq1",
+        "head_sha": "014cbd1f06ba2a747471dbf4e34eb06b15cf45f7",
+        "number": 1083,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V2-54"
+      },
+      "ack_to_next_s": 323,
+      "ask": {
+        "created_at": "2026-12-28T11:04:41Z",
+        "head": "enot-hm-ask-HM-V2-54",
+        "head_sha": "443fcdf28a7fdc21e26d561897db64930dd3fcaa",
+        "number": 1082,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V2-54"
+      },
+      "ask_to_ack_s": 161,
+      "id": "HM-V2-54",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T11:12:45Z",
+        "head": "enot-hm-ask-HM-V2-79",
+        "head_sha": "e87a35a4bfffe92557dc706ed6f0a43d9b5a5e77",
+        "number": 1085,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V2-79"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T11:14:48Z",
+        "head": "claude/enot-hm-ack-HM-V2-79",
+        "head_sha": "0438d3ffe7f02297783b4d12644f09b521f90026",
+        "number": 1086,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V2-79"
+      },
+      "ack_to_next_s": 259,
+      "ask": {
+        "created_at": "2026-12-28T11:12:45Z",
+        "head": "enot-hm-ask-HM-V2-79",
+        "head_sha": "e87a35a4bfffe92557dc706ed6f0a43d9b5a5e77",
+        "number": 1085,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V2-79"
+      },
+      "ask_to_ack_s": 123,
+      "id": "HM-V2-79",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T11:19:07Z",
+        "head": "enot-hm-ask-HM-V2-98",
+        "head_sha": "216cd2b554cbb3454565188ae319884294449a97",
+        "number": 1087,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V2-98"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T11:21:08Z",
+        "head": "claude/adoring-keller-or9yyu",
+        "head_sha": "ae38e9d6ac7ded3c237565bddd72c8ee332cb9e9",
+        "number": 1089,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V2-98"
+      },
+      "ack_to_next_s": 290,
+      "ask": {
+        "created_at": "2026-12-28T11:19:07Z",
+        "head": "enot-hm-ask-HM-V2-98",
+        "head_sha": "216cd2b554cbb3454565188ae319884294449a97",
+        "number": 1087,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V2-98"
+      },
+      "ask_to_ack_s": 121,
+      "id": "HM-V2-98",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T11:25:58Z",
+        "head": "enot-hm-ask-HM-V2-116",
+        "head_sha": "8abf895d0b9727c49815cc8a7ee7000174b11977",
+        "number": 1091,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V2-116"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T11:29:02Z",
+        "head": "claude/adoring-keller-ao2i5l",
+        "head_sha": "9e145bf608b05baca70ca72c22ae77c9d4d17eb9",
+        "number": 1092,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V2-116"
+      },
+      "ack_to_next_s": 294,
+      "ask": {
+        "created_at": "2026-12-28T11:25:58Z",
+        "head": "enot-hm-ask-HM-V2-116",
+        "head_sha": "8abf895d0b9727c49815cc8a7ee7000174b11977",
+        "number": 1091,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V2-116"
+      },
+      "ask_to_ack_s": 184,
+      "id": "HM-V2-116",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T11:33:56Z",
+        "head": "enot-hm-ask-HM-V2-146",
+        "head_sha": "316d5d700cf3040dc675365886739e9656c2a10c",
+        "number": 1093,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V2-146"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T11:36:40Z",
+        "head": "claude/enot-hm-ack-HM-V2-146-ack",
+        "head_sha": "dde5f39151d50cfb8e23d2b561eba1d62ef5cd61",
+        "number": 1095,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V2-146"
+      },
+      "ack_to_next_s": 265,
+      "ask": {
+        "created_at": "2026-12-28T11:33:56Z",
+        "head": "enot-hm-ask-HM-V2-146",
+        "head_sha": "316d5d700cf3040dc675365886739e9656c2a10c",
+        "number": 1093,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V2-146"
+      },
+      "ask_to_ack_s": 164,
+      "id": "HM-V2-146",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T11:41:05Z",
+        "head": "enot-hm-ask-HM-V2-180",
+        "head_sha": "ea655e3ab22efd6a5a5bb6b0b634cc6f8063b4ab",
+        "number": 1096,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V2-180"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T11:44:09Z",
+        "head": "claude/adoring-keller-ijah3x",
+        "head_sha": "fa908e1333abc66ab4de1bdb16a867e1a0fe73da",
+        "number": 1097,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V2-180"
+      },
+      "ack_to_next_s": 294,
+      "ask": {
+        "created_at": "2026-12-28T11:41:05Z",
+        "head": "enot-hm-ask-HM-V2-180",
+        "head_sha": "ea655e3ab22efd6a5a5bb6b0b634cc6f8063b4ab",
+        "number": 1096,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V2-180"
+      },
+      "ask_to_ack_s": 184,
+      "id": "HM-V2-180",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T11:49:03Z",
+        "head": "enot-hm-ask-HM-V2-217",
+        "head_sha": "e55fe211a4e6d0a1540193735f2a87e11feaef1f",
+        "number": 1099,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V2-217"
+      }
+    },
+    {
+      "ack": {
+        "created_at": "2026-12-28T11:51:25Z",
+        "head": "claude/adoring-keller-ohzngr",
+        "head_sha": "e2d67ecfdd775a48fc5b16ee4d05583bcbdd9dcf",
+        "number": 1100,
+        "state": "open",
+        "title": "ENOT-HM-ACK HM-V2-217"
+      },
+      "ack_to_next_s": 256,
+      "ask": {
+        "created_at": "2026-12-28T11:49:03Z",
+        "head": "enot-hm-ask-HM-V2-217",
+        "head_sha": "e55fe211a4e6d0a1540193735f2a87e11feaef1f",
+        "number": 1099,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V2-217"
+      },
+      "ask_to_ack_s": 142,
+      "id": "HM-V2-217",
+      "observed_next_ask": {
+        "created_at": "2026-12-28T11:55:41Z",
+        "head": "enot-hm-ask-HM-V2-244",
+        "head_sha": "ada8a94e15e8477ec13565fa1a5ab07e7436596b",
+        "number": 1101,
+        "state": "open",
+        "title": "ENOT-HM-ASK HM-V2-244"
+      }
+    }
+  ],
+  "other_pr_numbers": [
+    789,
+    790,
+    791,
+    794,
+    797,
+    800,
+    803,
+    804,
+    805,
+    806,
+    808,
+    810,
+    811,
+    814,
+    816,
+    818,
+    821,
+    822,
+    825,
+    826,
+    829,
+    830,
+    833,
+    834,
+    837,
+    838,
+    841,
+    842,
+    845,
+    846,
+    849,
+    851,
+    853,
+    855,
+    858,
+    859,
+    863,
+    864,
+    867,
+    870,
+    873,
+    874,
+    876,
+    878,
+    881,
+    883,
+    885,
+    888,
+    890,
+    892,
+    894,
+    896,
+    898,
+    900,
+    902,
+    904,
+    908,
+    909,
+    911,
+    914,
+    917,
+    928,
+    929,
+    932,
+    933,
+    935,
+    937,
+    939,
+    941,
+    944,
+    945,
+    948,
+    949,
+    952,
+    953,
+    955,
+    957,
+    960,
+    961,
+    964,
+    965,
+    968,
+    969,
+    972,
+    975,
+    976,
+    979,
+    981,
+    983,
+    986,
+    989,
+    990,
+    992,
+    996,
+    998,
+    1000,
+    1002,
+    1004,
+    1005,
+    1006,
+    1007,
+    1008,
+    1009,
+    1011,
+    1013,
+    1015,
+    1017,
+    1020,
+    1021,
+    1024,
+    1027,
+    1029,
+    1031,
+    1037,
+    1039,
+    1041,
+    1043,
+    1046,
+    1049,
+    1051,
+    1053,
+    1054,
+    1058,
+    1060,
+    1063,
+    1064,
+    1067,
+    1070,
+    1073,
+    1075,
+    1077,
+    1079,
+    1081,
+    1084,
+    1088,
+    1090,
+    1094,
+    1098
+  ],
+  "purpose": "historical metadata pointers only",
+  "range": [
+    785,
+    1101
+  ],
+  "schema": "ops04-historical-manifest/1",
+  "series_boundary": {
+    "created_at": "2026-12-28T11:55:41Z",
+    "head": "enot-hm-ask-HM-V2-244",
+    "head_sha": "ada8a94e15e8477ec13565fa1a5ab07e7436596b",
+    "number": 1101,
+    "state": "open",
+    "title": "ENOT-HM-ASK HM-V2-244"
+  },
+  "service": [
+    {
+      "created_at": "2026-12-27T22:07:47Z",
+      "head": "enot-hm-ask-HM-OPS04-1",
+      "head_sha": "8d6931b9576b2b3790356a9f984f5e8afecad092",
+      "number": 786,
+      "state": "open",
+      "title": "ENOT-HM-ASK HM-OPS04-1"
+    },
+    {
+      "created_at": "2026-12-27T22:12:42Z",
+      "head": "claude/adoring-keller-d4pq2g",
+      "head_sha": "3e8905489c662a28c097705ef16a8f2b2082256d",
+      "number": 788,
+      "state": "open",
+      "title": "ENOT-HM-ACK HM-OPS04-1"
+    }
+  ],
+  "snapshot_digest": "cb048fc3037f37452a6175e12f879d8ead3712605f76d2fe5f914859e2fe4145",
+  "summary": {
+    "ack_to_next_s": 39238,
+    "after_ack_fraction": 0.7882440386508367,
+    "ask_to_ack_s": 10541,
+    "cycles": 88,
+    "median_ack_to_next_s": 294.0,
+    "median_ask_to_ack_s": 117.0,
+    "total_s": 49779
+  }
+}
