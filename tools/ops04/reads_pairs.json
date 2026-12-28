@@ -1,0 +1,102 @@
+{
+  "ref": "38e641b1df256265d84a5b80203e67a858585aee",
+  "lanes": {
+    "SKR5": {
+      "files": [
+        [
+          "AGENTS.md",
+          "fc04cd27d6d80fe9a7f69c164571f8aa2d5f62f4"
+        ],
+        [
+          "ПРОЧТИ-МЕНЯ-ИИ.md",
+          "f90013d6730f1d6ff02a798a3a44028e875e2d55"
+        ],
+        [
+          "карта-проекта.md",
+          "739543a71c33142586bd2a84d203395107a792b6"
+        ],
+        [
+          "обсуждения/обмен/README.md",
+          "5bc182f4a3fd6c4a8f1b8578c91f4a9d41b52d43"
+        ]
+      ],
+      "serial": [
+        1572,
+        1530,
+        1508,
+        1592
+      ],
+      "grouped": [
+        494,
+        430,
+        748,
+        1226
+      ]
+    },
+    "HM": {
+      "files": [
+        [
+          "AGENTS.md",
+          "fc04cd27d6d80fe9a7f69c164571f8aa2d5f62f4"
+        ],
+        [
+          "ПРОЧТИ-МЕНЯ-ИИ.md",
+          "f90013d6730f1d6ff02a798a3a44028e875e2d55"
+        ],
+        [
+          "карта-проекта.md",
+          "739543a71c33142586bd2a84d203395107a792b6"
+        ],
+        [
+          "обсуждения/обучение/README.md",
+          "2f725aa52d247b5a1cfcece4986440b480204d58"
+        ]
+      ],
+      "serial": [
+        1440,
+        1571,
+        1705,
+        1891
+      ],
+      "grouped": [
+        482,
+        374,
+        436,
+        411
+      ]
+    },
+    "VIDEO": {
+      "files": [
+        [
+          "AGENTS.md",
+          "fc04cd27d6d80fe9a7f69c164571f8aa2d5f62f4"
+        ],
+        [
+          "ПРОЧТИ-МЕНЯ-ИИ.md",
+          "f90013d6730f1d6ff02a798a3a44028e875e2d55"
+        ],
+        [
+          "карта-проекта.md",
+          "739543a71c33142586bd2a84d203395107a792b6"
+        ],
+        [
+          "обсуждения/видеолаборатория/README.md",
+          "0fd2d887432872ee514d6bc099936cbb0e7a8519"
+        ]
+      ],
+      "serial": [
+        1866,
+        1678,
+        1432,
+        1463
+      ],
+      "grouped": [
+        2135,
+        393,
+        422,
+        667
+      ]
+    }
+  },
+  "method": "Milliseconds via GitHub connector. For each lane pairs of four files fetched sequentially (serial) and concurrently (grouped), order SG, GS, GS, SG. After two pairs a slow reading was seen and two further pairs run without concurrent project verification. Content and Git blob checked on all reads. No user materials or assignments processed."
+}
