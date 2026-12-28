@@ -154,4 +154,46 @@ el('Archive').onclick=()=>{
  setView('BTCUSDT',archive[f]?f:'15m',archive[f]||archive['15m'],'Архив TradingView')
 };
 el('Auto').onclick();`);
+// Keep one monotonic deadline across graph visibility, manual controls and symbols.
+// A stopped feed is not a running timer; explicit restart cannot shorten the last 5xx wait.
+change('history=false,lastMarketTime=null;', 'history=false,lastMarketTime=null,retryAt=0;');
+change(" clearTimeout(timer);requested=period;\n if(active){", " clearTimeout(timer);requested=period;\n if(active&&document.hidden)return;\n if(active){");
+change("  el('Status').textContent='Загружаю '+sym", `  const remaining=retryAt-performance.now();
+  if(remaining>0){
+   const seconds=Math.ceil(remaining/1000);
+   el('Status').textContent='Временный отказ сервера · до следующего запроса не менее '+seconds+' с.';
+   note(active?'Нет свежих данных · повтор через '+seconds+' с':'Пауза · ручной запрос пока отложен','#ffc36c');
+   return
+  }
+  el('Status').textContent='Загружаю '+sym`);
+change("lastMarketTime=serverTime;el('Status').textContent='';failures=0;", "lastMarketTime=serverTime;el('Status').textContent='';failures=0;retryAt=0;");
+change("  if(job===ctrl&&active){\n   failures++;", `  if(job===ctrl&&Number.isInteger(e.http)&&e.http>=500&&e.http<=599){
+   const wait=active?Math.min(80000,10000*2**(failures+1)):20000;
+   retryAt=Math.max(retryAt,performance.now()+wait)
+  }
+  if(job===ctrl&&active){
+   failures++;`);
+change("if(active&&!document.hidden)timer=setTimeout(()=>load(requested,true),10000*2**failures)", `if(active&&!document.hidden){
+    const remaining=retryAt-performance.now();
+    timer=setTimeout(()=>load(requested,true),remaining>0?Math.ceil(remaining):10000*2**failures)
+   }`);
+// 418/429 with an unreadable/invalid Retry-After has no verified server deadline.
+// Keep a distinct sticky record, never replace it with a finite guessed timeout.
+// The shared guard applies to radar and graph requests in this candidate only.
+change("let warning='',lastNotice='',fallback=false;", "let warning='',lastNotice='',fallback=false,unknown=false;const unknownKey=prefix+'unknown';");
+change("     const db=localStorage;\n     for(let i=", "     const db=localStorage;\n     if(db.getItem(unknownKey)!==null)unknown=true;\n     for(let i=");
+change("if(!key?.startsWith(prefix))continue;", "if(!key?.startsWith(prefix)||key===unknownKey)continue;");
+change("   return now<cooldown;", "   return unknown||now<cooldown;");
+change("   const until=Number.isSafeInteger(target)&&target<=8640000000000000?\n     Math.max(at+minimum,target):at+minimum;", `   const known=Number.isSafeInteger(target)&&target<=8640000000000000;
+   const until=known?Math.max(at+minimum,target):at+minimum;
+   if(!known){
+    unknown=true;
+    try{
+     localStorage.setItem(unknownKey,JSON.stringify({at,http:response.status,reason:'retry-after-unreadable-or-invalid'}));
+     if(localStorage.getItem(unknownKey)===null)throw Error();
+    }catch{
+     caution('Не сохранён запрет: срок сервера неизвестен. Не запускай рынок после перезагрузки или в другой вкладке.')
+    }
+   }`);
+change("   lastNotice='Пауза до '+kyivExact(cooldown)+' по Киеву.';", `   lastNotice=unknown?'Срок ограничения Binance неизвестен: Retry-After недоступен или некорректен. Запросы остановлены до подтверждения разрешённого срока; локальный таймер не снимает запрет.':'Пауза до '+kyivExact(cooldown)+' по Киеву.';`);
 fs.writeFileSync(process.argv[3],html,{flag:'wx'});
