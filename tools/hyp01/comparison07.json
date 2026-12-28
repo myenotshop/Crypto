@@ -1,0 +1,1262 @@
+{
+  "flip": {
+    "Durable": {
+      "alarms": [
+        128,
+        4.0
+      ],
+      "alarms_if_anchor_was_correct": [
+        128,
+        4.0
+      ],
+      "answered_paths": 128,
+      "brier": {
+        "corrected": 0.12646,
+        "raw": 0.124735,
+        "uncut": 0.138909
+      },
+      "excess_paths": 37,
+      "new": [
+        8341,
+        1020
+      ],
+      "old": [
+        8724,
+        1008
+      ],
+      "over": 100,
+      "returned": [
+        128,
+        9.0
+      ],
+      "same_new": [
+        7692,
+        912
+      ],
+      "same_old": [
+        7692,
+        912
+      ],
+      "same_sign_as_old": 0,
+      "strong": {
+        "corrected": [
+          6840,
+          -0.01461
+        ],
+        "raw": [
+          7577,
+          -0.0013
+        ]
+      },
+      "total_alerts": 135,
+      "true_anchors_at_boundary": 128,
+      "unarmed_at_change": 0
+    },
+    "LaterAlarm": {
+      "alarms": [
+        128,
+        4.0
+      ],
+      "alarms_if_anchor_was_correct": [
+        128,
+        4.0
+      ],
+      "answered_paths": 128,
+      "brier": {
+        "corrected": 0.12887,
+        "raw": 0.124735,
+        "uncut": 0.138909
+      },
+      "excess_paths": 36,
+      "new": [
+        8342,
+        1023
+      ],
+      "old": [
+        8724,
+        1008
+      ],
+      "over": 95,
+      "returned": [
+        128,
+        9.0
+      ],
+      "same_new": [
+        7671,
+        911
+      ],
+      "same_old": [
+        7671,
+        911
+      ],
+      "same_sign_as_old": 0,
+      "strong": {
+        "corrected": [
+          4792,
+          -0.00577
+        ],
+        "raw": [
+          7577,
+          -0.0013
+        ]
+      },
+      "total_alerts": 135,
+      "true_anchors_at_boundary": 128,
+      "unarmed_at_change": 0
+    },
+    "LongAudit": {
+      "alarms": [
+        127,
+        3
+      ],
+      "alarms_if_anchor_was_correct": [
+        126,
+        3.0
+      ],
+      "answered_paths": 128,
+      "brier": {
+        "corrected": 0.120571,
+        "raw": 0.119386,
+        "uncut": 0.138909
+      },
+      "excess_paths": 31,
+      "new": [
+        8417,
+        1022
+      ],
+      "old": [
+        8724,
+        1008
+      ],
+      "over": 98,
+      "returned": [
+        127,
+        9
+      ],
+      "same_new": [
+        7801,
+        915
+      ],
+      "same_old": [
+        7801,
+        915
+      ],
+      "same_sign_as_old": 0,
+      "strong": {
+        "corrected": [
+          7361,
+          -0.01505
+        ],
+        "raw": [
+          7824,
+          -0.00306
+        ]
+      },
+      "total_alerts": 153,
+      "true_anchors_at_boundary": 126,
+      "unarmed_at_change": 2
+    },
+    "Monitor": {
+      "alarms": [
+        127,
+        3
+      ],
+      "alarms_if_anchor_was_correct": [
+        126,
+        3.0
+      ],
+      "answered_paths": 128,
+      "brier": {
+        "corrected": 0.12346,
+        "raw": 0.119386,
+        "uncut": 0.138909
+      },
+      "excess_paths": 30,
+      "new": [
+        8427,
+        1024
+      ],
+      "old": [
+        8724,
+        1008
+      ],
+      "over": 86,
+      "returned": [
+        127,
+        9
+      ],
+      "same_new": [
+        7797,
+        915
+      ],
+      "same_old": [
+        7797,
+        915
+      ],
+      "same_sign_as_old": 0,
+      "strong": {
+        "corrected": [
+          5030,
+          -0.00602
+        ],
+        "raw": [
+          7824,
+          -0.00306
+        ]
+      },
+      "total_alerts": 153,
+      "true_anchors_at_boundary": 126,
+      "unarmed_at_change": 2
+    }
+  },
+  "gradual": {
+    "Durable": {
+      "alarms": [
+        128,
+        37.5
+      ],
+      "alarms_if_anchor_was_correct": [
+        128,
+        37.5
+      ],
+      "answered_paths": 128,
+      "brier": {
+        "corrected": 0.211761,
+        "raw": 0.211322,
+        "uncut": 0.209605
+      },
+      "excess_paths": 52,
+      "new": [
+        4269,
+        1016
+      ],
+      "old": [
+        4994,
+        1238
+      ],
+      "over": 434,
+      "returned": [
+        109,
+        22
+      ],
+      "same_new": [
+        3426,
+        765
+      ],
+      "same_old": [
+        3426,
+        765
+      ],
+      "same_sign_as_old": 0,
+      "strong": {
+        "corrected": [
+          2088,
+          0.07502
+        ],
+        "raw": [
+          2616,
+          0.07873
+        ]
+      },
+      "total_alerts": 157,
+      "true_anchors_at_boundary": 128,
+      "unarmed_at_change": 0
+    },
+    "LaterAlarm": {
+      "alarms": [
+        128,
+        37.5
+      ],
+      "alarms_if_anchor_was_correct": [
+        128,
+        37.5
+      ],
+      "answered_paths": 128,
+      "brier": {
+        "corrected": 0.210543,
+        "raw": 0.211322,
+        "uncut": 0.209605
+      },
+      "excess_paths": 31,
+      "new": [
+        4606,
+        1081
+      ],
+      "old": [
+        4994,
+        1238
+      ],
+      "over": 118,
+      "returned": [
+        118,
+        22.0
+      ],
+      "same_new": [
+        3645,
+        803
+      ],
+      "same_old": [
+        3645,
+        803
+      ],
+      "same_sign_as_old": 0,
+      "strong": {
+        "corrected": [
+          1145,
+          0.05967
+        ],
+        "raw": [
+          2616,
+          0.07873
+        ]
+      },
+      "total_alerts": 157,
+      "true_anchors_at_boundary": 128,
+      "unarmed_at_change": 0
+    },
+    "LongAudit": {
+      "alarms": [
+        128,
+        28.0
+      ],
+      "alarms_if_anchor_was_correct": [
+        126,
+        28.0
+      ],
+      "answered_paths": 128,
+      "brier": {
+        "corrected": 0.212404,
+        "raw": 0.211999,
+        "uncut": 0.209605
+      },
+      "excess_paths": 55,
+      "new": [
+        4236,
+        1000
+      ],
+      "old": [
+        4994,
+        1238
+      ],
+      "over": 526,
+      "returned": [
+        115,
+        23
+      ],
+      "same_new": [
+        3469,
+        772
+      ],
+      "same_old": [
+        3469,
+        772
+      ],
+      "same_sign_as_old": 0,
+      "strong": {
+        "corrected": [
+          2161,
+          0.08051
+        ],
+        "raw": [
+          2738,
+          0.08223
+        ]
+      },
+      "total_alerts": 208,
+      "true_anchors_at_boundary": 126,
+      "unarmed_at_change": 2
+    },
+    "Monitor": {
+      "alarms": [
+        128,
+        28.0
+      ],
+      "alarms_if_anchor_was_correct": [
+        126,
+        28.0
+      ],
+      "answered_paths": 128,
+      "brier": {
+        "corrected": 0.210862,
+        "raw": 0.211999,
+        "uncut": 0.209605
+      },
+      "excess_paths": 25,
+      "new": [
+        4605,
+        1074
+      ],
+      "old": [
+        4994,
+        1238
+      ],
+      "over": 75,
+      "returned": [
+        120,
+        23.0
+      ],
+      "same_new": [
+        3719,
+        819
+      ],
+      "same_old": [
+        3719,
+        819
+      ],
+      "same_sign_as_old": 0,
+      "strong": {
+        "corrected": [
+          1157,
+          0.06553
+        ],
+        "raw": [
+          2738,
+          0.08223
+        ]
+      },
+      "total_alerts": 208,
+      "true_anchors_at_boundary": 126,
+      "unarmed_at_change": 2
+    }
+  },
+  "loss": {
+    "Durable": {
+      "alarms": [
+        128,
+        10.0
+      ],
+      "alarms_if_anchor_was_correct": [
+        128,
+        10.0
+      ],
+      "answered_paths": 128,
+      "brier": {
+        "corrected": 0.271186,
+        "raw": 0.2732,
+        "uncut": 0.270435
+      },
+      "excess_paths": 49,
+      "new": [
+        1317,
+        612
+      ],
+      "old": [
+        2529,
+        1245
+      ],
+      "over": 1084,
+      "returned": [
+        78,
+        27.5
+      ],
+      "same_new": [
+        866,
+        408
+      ],
+      "same_old": [
+        866,
+        408
+      ],
+      "same_sign_as_old": 0,
+      "strong": {
+        "corrected": [
+          551,
+          0.32098
+        ],
+        "raw": [
+          698,
+          0.32497
+        ]
+      },
+      "total_alerts": 236,
+      "true_anchors_at_boundary": 128,
+      "unarmed_at_change": 0
+    },
+    "LaterAlarm": {
+      "alarms": [
+        128,
+        10.0
+      ],
+      "alarms_if_anchor_was_correct": [
+        128,
+        10.0
+      ],
+      "answered_paths": 128,
+      "brier": {
+        "corrected": 0.270276,
+        "raw": 0.2732,
+        "uncut": 0.270435
+      },
+      "excess_paths": 9,
+      "new": [
+        1398,
+        655
+      ],
+      "old": [
+        2529,
+        1245
+      ],
+      "over": 20,
+      "returned": [
+        84,
+        28.0
+      ],
+      "same_new": [
+        908,
+        430
+      ],
+      "same_old": [
+        908,
+        430
+      ],
+      "same_sign_as_old": 0,
+      "strong": {
+        "corrected": [
+          227,
+          0.35075
+        ],
+        "raw": [
+          698,
+          0.32497
+        ]
+      },
+      "total_alerts": 236,
+      "true_anchors_at_boundary": 128,
+      "unarmed_at_change": 0
+    },
+    "LongAudit": {
+      "alarms": [
+        128,
+        7.0
+      ],
+      "alarms_if_anchor_was_correct": [
+        126,
+        7.0
+      ],
+      "answered_paths": 128,
+      "brier": {
+        "corrected": 0.270327,
+        "raw": 0.272268,
+        "uncut": 0.270435
+      },
+      "excess_paths": 44,
+      "new": [
+        1250,
+        578
+      ],
+      "old": [
+        2529,
+        1245
+      ],
+      "over": 1024,
+      "returned": [
+        82,
+        28.0
+      ],
+      "same_new": [
+        865,
+        406
+      ],
+      "same_old": [
+        865,
+        406
+      ],
+      "same_sign_as_old": 0,
+      "strong": {
+        "corrected": [
+          564,
+          0.33377
+        ],
+        "raw": [
+          705,
+          0.33096
+        ]
+      },
+      "total_alerts": 273,
+      "true_anchors_at_boundary": 126,
+      "unarmed_at_change": 2
+    },
+    "Monitor": {
+      "alarms": [
+        128,
+        7.0
+      ],
+      "alarms_if_anchor_was_correct": [
+        126,
+        7.0
+      ],
+      "answered_paths": 128,
+      "brier": {
+        "corrected": 0.269367,
+        "raw": 0.272268,
+        "uncut": 0.270435
+      },
+      "excess_paths": 10,
+      "new": [
+        1333,
+        623
+      ],
+      "old": [
+        2529,
+        1245
+      ],
+      "over": 20,
+      "returned": [
+        85,
+        28
+      ],
+      "same_new": [
+        906,
+        429
+      ],
+      "same_old": [
+        906,
+        429
+      ],
+      "same_sign_as_old": 0,
+      "strong": {
+        "corrected": [
+          229,
+          0.36341
+        ],
+        "raw": [
+          705,
+          0.33096
+        ]
+      },
+      "total_alerts": 273,
+      "true_anchors_at_boundary": 126,
+      "unarmed_at_change": 2
+    }
+  },
+  "noise": {
+    "Durable": {
+      "alarms": [
+        110,
+        29.0
+      ],
+      "alarms_if_anchor_was_correct": [
+        15,
+        10
+      ],
+      "answered_paths": 44,
+      "brier": {
+        "corrected": 0.254892,
+        "raw": 0.264758,
+        "uncut": 0.262243
+      },
+      "excess_paths": 107,
+      "new": [
+        211,
+        92
+      ],
+      "old": [
+        2287,
+        1125
+      ],
+      "over": 6761,
+      "returned": [
+        16,
+        33.0
+      ],
+      "same_new": [
+        148,
+        61
+      ],
+      "same_old": [
+        148,
+        61
+      ],
+      "same_sign_as_old": 0,
+      "strong": {
+        "corrected": [
+          4,
+          0.31988
+        ],
+        "raw": [
+          168,
+          0.31854
+        ]
+      },
+      "total_alerts": 170,
+      "true_anchors_at_boundary": 15,
+      "unarmed_at_change": 100
+    },
+    "LaterAlarm": {
+      "alarms": [
+        110,
+        29.0
+      ],
+      "alarms_if_anchor_was_correct": [
+        15,
+        10
+      ],
+      "answered_paths": 97,
+      "brier": {
+        "corrected": 0.263681,
+        "raw": 0.264758,
+        "uncut": 0.262243
+      },
+      "excess_paths": 2,
+      "new": [
+        744,
+        345
+      ],
+      "old": [
+        2287,
+        1125
+      ],
+      "over": 2,
+      "returned": [
+        51,
+        24
+      ],
+      "same_new": [
+        483,
+        214
+      ],
+      "same_old": [
+        483,
+        214
+      ],
+      "same_sign_as_old": 0,
+      "strong": {
+        "corrected": [
+          4,
+          0.34552
+        ],
+        "raw": [
+          168,
+          0.31854
+        ]
+      },
+      "total_alerts": 170,
+      "true_anchors_at_boundary": 15,
+      "unarmed_at_change": 100
+    },
+    "LongAudit": {
+      "alarms": [
+        114,
+        28.0
+      ],
+      "alarms_if_anchor_was_correct": [
+        9,
+        6
+      ],
+      "answered_paths": 41,
+      "brier": {
+        "corrected": 0.255047,
+        "raw": 0.264174,
+        "uncut": 0.262243
+      },
+      "excess_paths": 109,
+      "new": [
+        164,
+        73
+      ],
+      "old": [
+        2287,
+        1125
+      ],
+      "over": 6945,
+      "returned": [
+        14,
+        29.0
+      ],
+      "same_new": [
+        127,
+        55
+      ],
+      "same_old": [
+        127,
+        55
+      ],
+      "same_sign_as_old": 0,
+      "strong": {
+        "corrected": [
+          5,
+          0.47521
+        ],
+        "raw": [
+          184,
+          0.34101
+        ]
+      },
+      "total_alerts": 192,
+      "true_anchors_at_boundary": 9,
+      "unarmed_at_change": 112
+    },
+    "Monitor": {
+      "alarms": [
+        114,
+        28.0
+      ],
+      "alarms_if_anchor_was_correct": [
+        9,
+        6
+      ],
+      "answered_paths": 93,
+      "brier": {
+        "corrected": 0.262985,
+        "raw": 0.264174,
+        "uncut": 0.262243
+      },
+      "excess_paths": 3,
+      "new": [
+        702,
+        329
+      ],
+      "old": [
+        2287,
+        1125
+      ],
+      "over": 4,
+      "returned": [
+        50,
+        25.5
+      ],
+      "same_new": [
+        473,
+        216
+      ],
+      "same_old": [
+        473,
+        216
+      ],
+      "same_sign_as_old": 0,
+      "strong": {
+        "corrected": [
+          6,
+          0.35257
+        ],
+        "raw": [
+          184,
+          0.34101
+        ]
+      },
+      "total_alerts": 192,
+      "true_anchors_at_boundary": 9,
+      "unarmed_at_change": 112
+    }
+  },
+  "softer": {
+    "Durable": {
+      "alarms": [
+        109,
+        24
+      ],
+      "alarms_if_anchor_was_correct": [
+        109,
+        24
+      ],
+      "answered_paths": 128,
+      "brier": {
+        "corrected": 0.239754,
+        "raw": 0.241945,
+        "uncut": 0.240902
+      },
+      "excess_paths": 68,
+      "new": [
+        2967,
+        1000
+      ],
+      "old": [
+        3716,
+        1340
+      ],
+      "over": 819,
+      "returned": [
+        73,
+        17
+      ],
+      "same_new": [
+        2136,
+        723
+      ],
+      "same_old": [
+        2136,
+        723
+      ],
+      "same_sign_as_old": 0,
+      "strong": {
+        "corrected": [
+          944,
+          0.20184
+        ],
+        "raw": [
+          1323,
+          0.2037
+        ]
+      },
+      "total_alerts": 171,
+      "true_anchors_at_boundary": 128,
+      "unarmed_at_change": 0
+    },
+    "LaterAlarm": {
+      "alarms": [
+        109,
+        24
+      ],
+      "alarms_if_anchor_was_correct": [
+        109,
+        24
+      ],
+      "answered_paths": 128,
+      "brier": {
+        "corrected": 0.238681,
+        "raw": 0.241945,
+        "uncut": 0.240902
+      },
+      "excess_paths": 34,
+      "new": [
+        3497,
+        1194
+      ],
+      "old": [
+        3716,
+        1340
+      ],
+      "over": 118,
+      "returned": [
+        82,
+        17.5
+      ],
+      "same_new": [
+        2430,
+        833
+      ],
+      "same_old": [
+        2430,
+        833
+      ],
+      "same_sign_as_old": 0,
+      "strong": {
+        "corrected": [
+          371,
+          0.23236
+        ],
+        "raw": [
+          1323,
+          0.2037
+        ]
+      },
+      "total_alerts": 171,
+      "true_anchors_at_boundary": 128,
+      "unarmed_at_change": 0
+    },
+    "LongAudit": {
+      "alarms": [
+        126,
+        12.0
+      ],
+      "alarms_if_anchor_was_correct": [
+        124,
+        12.0
+      ],
+      "answered_paths": 128,
+      "brier": {
+        "corrected": 0.242472,
+        "raw": 0.245157,
+        "uncut": 0.240902
+      },
+      "excess_paths": 65,
+      "new": [
+        2945,
+        994
+      ],
+      "old": [
+        3716,
+        1340
+      ],
+      "over": 1027,
+      "returned": [
+        105,
+        18
+      ],
+      "same_new": [
+        2172,
+        734
+      ],
+      "same_old": [
+        2172,
+        734
+      ],
+      "same_sign_as_old": 0,
+      "strong": {
+        "corrected": [
+          1022,
+          0.19459
+        ],
+        "raw": [
+          1520,
+          0.1976
+        ]
+      },
+      "total_alerts": 278,
+      "true_anchors_at_boundary": 126,
+      "unarmed_at_change": 2
+    },
+    "Monitor": {
+      "alarms": [
+        126,
+        12.0
+      ],
+      "alarms_if_anchor_was_correct": [
+        124,
+        12.0
+      ],
+      "answered_paths": 128,
+      "brier": {
+        "corrected": 0.241597,
+        "raw": 0.245157,
+        "uncut": 0.240902
+      },
+      "excess_paths": 23,
+      "new": [
+        3374,
+        1156
+      ],
+      "old": [
+        3716,
+        1340
+      ],
+      "over": 61,
+      "returned": [
+        109,
+        18
+      ],
+      "same_new": [
+        2414,
+        824
+      ],
+      "same_old": [
+        2414,
+        824
+      ],
+      "same_sign_as_old": 0,
+      "strong": {
+        "corrected": [
+          401,
+          0.23599
+        ],
+        "raw": [
+          1520,
+          0.1976
+        ]
+      },
+      "total_alerts": 278,
+      "true_anchors_at_boundary": 126,
+      "unarmed_at_change": 2
+    }
+  },
+  "stable": {
+    "Durable": {
+      "alarms": [
+        5,
+        17
+      ],
+      "alarms_if_anchor_was_correct": [
+        5,
+        17
+      ],
+      "answered_paths": 128,
+      "brier": {
+        "corrected": 0.095318,
+        "raw": 0.095127,
+        "uncut": 0.095281
+      },
+      "excess_paths": 45,
+      "new": [
+        9653,
+        946
+      ],
+      "old": [
+        9089,
+        893
+      ],
+      "over": 191,
+      "returned": [
+        5,
+        9
+      ],
+      "same_new": [
+        8866,
+        871
+      ],
+      "same_old": [
+        8866,
+        871
+      ],
+      "same_sign_as_old": 0,
+      "strong": {
+        "corrected": [
+          8053,
+          -0.02232
+        ],
+        "raw": [
+          8119,
+          -0.01723
+        ]
+      },
+      "total_alerts": 5,
+      "true_anchors_at_boundary": 128,
+      "unarmed_at_change": 0
+    },
+    "LaterAlarm": {
+      "alarms": [
+        5,
+        17
+      ],
+      "alarms_if_anchor_was_correct": [
+        5,
+        17
+      ],
+      "answered_paths": 128,
+      "brier": {
+        "corrected": 0.101681,
+        "raw": 0.095127,
+        "uncut": 0.095281
+      },
+      "excess_paths": 45,
+      "new": [
+        9654,
+        946
+      ],
+      "old": [
+        9089,
+        893
+      ],
+      "over": 191,
+      "returned": [
+        5,
+        9
+      ],
+      "same_new": [
+        8867,
+        871
+      ],
+      "same_old": [
+        8867,
+        871
+      ],
+      "same_sign_as_old": 0,
+      "strong": {
+        "corrected": [
+          5396,
+          -0.0188
+        ],
+        "raw": [
+          8119,
+          -0.01723
+        ]
+      },
+      "total_alerts": 5,
+      "true_anchors_at_boundary": 128,
+      "unarmed_at_change": 0
+    },
+    "LongAudit": {
+      "alarms": [
+        24,
+        44.5
+      ],
+      "alarms_if_anchor_was_correct": [
+        24,
+        44.5
+      ],
+      "answered_paths": 128,
+      "brier": {
+        "corrected": 0.095446,
+        "raw": 0.095193,
+        "uncut": 0.095281
+      },
+      "excess_paths": 35,
+      "new": [
+        9631,
+        938
+      ],
+      "old": [
+        9089,
+        893
+      ],
+      "over": 134,
+      "returned": [
+        21,
+        9
+      ],
+      "same_new": [
+        8885,
+        870
+      ],
+      "same_old": [
+        8885,
+        870
+      ],
+      "same_sign_as_old": 0,
+      "strong": {
+        "corrected": [
+          8212,
+          -0.02292
+        ],
+        "raw": [
+          8282,
+          -0.01764
+        ]
+      },
+      "total_alerts": 26,
+      "true_anchors_at_boundary": 126,
+      "unarmed_at_change": 2
+    },
+    "Monitor": {
+      "alarms": [
+        24,
+        44.5
+      ],
+      "alarms_if_anchor_was_correct": [
+        24,
+        44.5
+      ],
+      "answered_paths": 128,
+      "brier": {
+        "corrected": 0.101378,
+        "raw": 0.095193,
+        "uncut": 0.095281
+      },
+      "excess_paths": 35,
+      "new": [
+        9630,
+        938
+      ],
+      "old": [
+        9089,
+        893
+      ],
+      "over": 134,
+      "returned": [
+        21,
+        9
+      ],
+      "same_new": [
+        8884,
+        870
+      ],
+      "same_old": [
+        8884,
+        870
+      ],
+      "same_sign_as_old": 0,
+      "strong": {
+        "corrected": [
+          5525,
+          -0.01881
+        ],
+        "raw": [
+          8282,
+          -0.01764
+        ]
+      },
+      "total_alerts": 26,
+      "true_anchors_at_boundary": 126,
+      "unarmed_at_change": 2
+    }
+  }
+}
