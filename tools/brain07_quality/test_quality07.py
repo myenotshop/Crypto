@@ -47,6 +47,10 @@ class Checks(unittest.TestCase):
         future=[Outcome('6',17,0),Outcome('7',18,1)]
         self.assertEqual(audit(c,obs+future,17,17),audit(list(reversed(c)),list(reversed(obs)),17,17))
         self.assertEqual(audit(c,obs+future,17,20),audit(c,list(reversed(obs+future)),17,20))
+        # A future bad payload is rejected only once it becomes visible.
+        malformed=Outcome('orphan',17,True)
+        self.assertEqual(audit(c,obs+[malformed],17,17),audit(c,obs,17,17))
+        with self.assertRaises(ValueError): audit(c,obs+[malformed],17,18)
     def test_conflicts_and_duplicates(self):
         c,obs=self.fixed()
         self.assertEqual(audit(c,obs,17,17),audit(c+c,obs+obs,17,17))
