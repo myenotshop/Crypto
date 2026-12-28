@@ -529,6 +529,107 @@ class Desktop(TestCase):
                 self.assertNotIn("Порядок 2 · Енот с резервом · чистый итог 0", view)
             self.assertEqual(stamp, desktop.inventory(self.home))
 
+    def test_entry_copy_compares_every_verified_order_without_reveal(self):
+        c = desktop.case
+        from itertools import permutations
+        for leader in (True, False):
+            for lag in (0, 1):
+                with self.subTest(leader=leader, lag=lag):
+                    self.home = self.home.parent / f"plan-{leader}-{lag}"
+                    self.store = desktop.Episodes(self.home)
+                    name = self._entry_clock_plan(leader, lag, lag)
+                    root = self.home.parent / f"copies-{leader}-{lag}"
+                    profiles = {}
+                    for profile, mode in (("demo","demo"), ("same","demo"), ("even","even"),
+                                          ("reverse","reverse"), ("gap-b","gap-b"), ("gap","gap")):
+                        profiles[profile] = desktop.Episodes(shutil.copytree(self.home, root/profile))
+                        with patch.object(c, "_world", return_value=c._world(mode)):
+                            profiles[profile].reveal(name)
+                    stamp = desktop.inventory(root)
+                    with patch.object(c, "_world", side_effect=AssertionError) as future:
+                        records = {p: store.read(name) for p, store in profiles.items()}
+                        self.assertEqual(len({r[0] for r in records.values()}), 1)
+                        self.assertEqual(len({r[1] for r in records.values()}), 5)
+                        for p, q in permutations(profiles, 2):
+                            status, msg = desktop._compare_episode(profiles[p], profiles[q], name)
+                            self.assertEqual(status, "match" if records[p][1]==records[q][1] else "conflict")
+                            self.assertEqual(desktop._TIED_ENTRY in msg, lag == 0)
+                            if status == "match":
+                                continue
+                            self.assertIn(records[p][1], msg)
+                            self.assertIn(records[q][1], msg)
+                            paired = msg.split("Варианты исполнения с резервом")[1]
+                            if lag == 0:
+                                self.assertIn("Порядок 1 · решение до подтверждения запрета", paired)
+                                parts = paired.split("Порядок 2 · до решения известен запрет TEST-A#1")
+                                self.assertEqual(len(parts), 2)
+                                first, second = parts
+                            else:
+                                self.assertIn("Единственный вариант", paired)
+                                first, second = paired, None
+                            for side, key in (("Текущая",p), ("Вторая",q)):
+                                self.assertIn(f"{side} · Енот с резервом · остаток 101 · комиссии 0 · чистый итог 0 · покупок нет", first)
+                                if second is None:
+                                    continue
+                                mode = {"same":"demo","gap":"demo"}.get(key,key)
+                                want = {"demo":(94,-7), "even":(101,0), "reverse":(111,10)}.get(mode)
+                                if want is None:
+                                    self.assertIn(f"{side} · Енот с резервом · окончательный остаток, комиссии и чистый итог не подтверждены", second)
+                                    self.assertIn(f"{side} · Енот с резервом − Лидер оборота: чистый итог неизвестен", second)
+                                else:
+                                    cash, net = want
+                                    value = f"{net:+d}" if net else "0"
+                                    self.assertIn(f"{side} · Енот с резервом · остаток {cash} · комиссии 2 · чистый итог {value} · покупка и продажа", second)
+                                    diff = net if leader else 0
+                                    self.assertIn(f"{side} · Енот с резервом − Лидер оборота: {diff:+d}", second)
+                                    self.assertIn(f"{side} · Енот с резервом − Полный отказ: {net:+d}", second)
+                                if leader:
+                                    self.assertIn(f"{side} · Лидер оборота · остаток 101 · комиссии 0 · чистый итог 0 · покупок нет", first)
+                                elif want is not None:
+                                    self.assertIn(f"{side} · Енот с резервом − Лидер оборота: {-want[1]:+d}", first)
+                            if (p,q) in (("demo","reverse"), ("reverse","demo"), ("demo","gap-b"), ("gap-b","demo")):
+                                self.assertIn(desktop._RETRO, msg)
+                                self.store = profiles[p]
+                                w = self.controller()
+                                w.picker.set(name)
+                                w.open()
+                                pin, result = w.draw.call_args.args[:2]
+                                with patch("tkinter.filedialog.askdirectory", return_value=str(profiles[q].home.resolve())):
+                                    w.compare_copy(name, pin, result)
+                                self.assertEqual(w.label.call_args_list[-2].args[1], msg)
+                                self.assertIsNone(w.active)
+                                w.open()
+                                self.assertEqual(w.draw.call_args.args[:2], (pin,result))
+                        future.assert_not_called()
+                    self.assertEqual(stamp, desktop.inventory(root))
+
+    def test_entry_copy_pending_corruption_and_equal_plan_read_only(self):
+        c = desktop.case
+        name = self._entry_clock_plan(True, 0, 0)
+        other = desktop.Episodes(shutil.copytree(self.home,self.home.parent/"other"))
+        self.store.reveal(name)
+        stamp = desktop.inventory(self.home.parent)
+        with patch.object(c, "_world", side_effect=AssertionError):
+            for a,b in ((self.store,other),(other,self.store)):
+                status,msg = desktop._compare_episode(a,b,name)
+                self.assertEqual(status,"pending")
+                self.assertNotIn("остаток 101",msg)
+        self.assertEqual(stamp,desktop.inventory(self.home.parent))
+        other.reveal(name)
+        for i, leaf in enumerate(("journal/released","screen/after.html")):
+            damaged = desktop.Episodes(shutil.copytree(other.home,self.home.parent/f"bad-{i}"))
+            folder,_ = damaged.paths(name)
+            file=folder/"outcome"/leaf
+            raw=file.read_bytes()
+            file.write_bytes(raw+b"x")
+            stamp=desktop.inventory(self.home.parent)
+            with patch.object(c,"_world",side_effect=AssertionError):
+                for a,b in ((self.store,damaged),(damaged,self.store)):
+                    status,msg=desktop._compare_episode(a,b,name)
+                    self.assertEqual(status,"unchecked")
+                    self.assertNotIn("остаток",msg)
+            self.assertEqual(stamp,desktop.inventory(self.home.parent))
+
     def test_late_leader_copy_conflict_preserves_the_reserve(self):
         c = desktop.case
         name = self._late_leader()

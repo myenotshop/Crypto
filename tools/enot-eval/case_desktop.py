@@ -3389,13 +3389,80 @@ def _credit_text(record):
             f"Зачисление +{at-case.D} мс · свободно {before} → {after} · комиссия выхода {fee}")
 
 
+def _copy_entry_paths(report):
+    """Verified atomic entry paths, keyed by the recorded decision cut."""
+    if not report:
+        return {}
+    batch = report.get("entry_round") or {}
+    if batch.get("status") != "atomic_batch":
+        return {}
+    paths = {}
+    for variant in batch.get("variants") or ():
+        key = (tuple(tuple(k) for k in variant["known_denials"]),
+               variant["after_tied_index"])
+        require(key not in paths, "Repeated entry cut")
+        paths[key] = variant
+    return paths
+
+
+def _copy_entry_value(settled):
+    if settled is None:
+        return "окончательный остаток, комиссии и чистый итог не подтверждены"
+    net = settled["net"]
+    value = "неизвестен" if net is None else f"{net:+d}" if net else "0"
+    result = f"остаток {settled['cash']} · комиссии {settled['fees']} · чистый итог {value}"
+    if not any(r["action"] == "enter" for r in settled["ledger"]):
+        return result + " · покупок нет"
+    if settled["open_keys"]:
+        return result + " · открыты: " + ", ".join(k[1] for k in settled["open_keys"])
+    return result + " · покупка и продажа"
+
+
+def _copy_entry_differences(left, right):
+    """Keep factual alternatives separate, including equal values and unknowns."""
+    first, second = map(_copy_entry_paths, (left, right))
+    tied = len(first) > 1 or len(second) > 1
+    # A single late-denial path is also distinct from reconstructed cards.
+    if not tied and not any(r and r.get("single_case") and case._reserve_lines(r)
+                            for r in (left, right)):
+        return ""
+    lines = ["Варианты исполнения с резервом · отдельно от карточек задним числом."]
+    if tied:
+        lines += [_TIED_ENTRY, "Ни один из вариантов не подтверждён как единственный."]
+    names = dict(case.NAMES, local="Енот с резервом")
+    # Known exclusions carry meaning; the cut distinguishes otherwise similar paths.
+    for i, key in enumerate(sorted(first.keys() | second.keys()), 1):
+        denied, _ = key
+        order = ("до решения известен запрет " + ", ".join(k[1] for k in denied)
+                 if denied else "решение до подтверждения запрета")
+        label = f"Порядок {i}" if tied else "Единственный вариант"
+        lines.append(f"{label} · {order}")
+        for side, group in (("Текущая", first), ("Вторая", second)):
+            variant = group.get(key)
+            if variant is None:
+                lines.append(f"{side} · нет подтверждённого варианта с этим порядком")
+                continue
+            values = {role: account["settled"] for role, account in variant["accounts"].items()}
+            for role in case.ROLES:
+                lines.append(f"{side} · {names[role]} · {_copy_entry_value(values[role])}")
+            local = values["local"]
+            for role in ("A", "B"):
+                peer = values[role]
+                if local is None or peer is None or local["net"] is None or peer["net"] is None:
+                    diff = "чистый итог неизвестен"
+                else:
+                    diff = f"{local['net'] - peer['net']:+d}"
+                lines.append(f"{side} · Енот с резервом − {names[role]}: {diff}")
+    return "\n".join(lines)
+
+
 def _copy_differences(left, right):
     """Only compare verified cards of the same plan. Preserve both full identifiers."""
     if not left or not right or not left["single_case"] or not right["single_case"]:
         return _conditional_copy_differences(left, right)
     lines = []
     heading = "Различия в карточках"
-    reserve = case._reserve_lines(left) or case._reserve_lines(right)
+    reserve = _retrospective(left) or _retrospective(right)
     names = _role_names(left)
     for role in case.ROLES:
         a, b = [report["single_case"]["values"][role] for report in (left, right)]
@@ -3454,6 +3521,8 @@ def _matching_outcomes(left, right):
             earlier = "В текущей" if a < b else "Во второй"
             lines.append(f"{earlier} папке на старой странице нет времени запрета. "
                          "Оно сохранено в журнале. Откройте эпизод в новой версии.")
+    if len(_copy_entry_paths(left)) > 1 or len(_copy_entry_paths(right)) > 1:
+        lines += [_TIED_ENTRY, "Совпадение кодов не подтверждает единственный порядок входа."]
     return "\n".join(lines)
 
 
@@ -3481,6 +3550,10 @@ def _compare_episode(current, other, name, *, displayed=None):
     if left[1] != right[1]:
         differences = _copy_differences(current_record[3], other_record[3]) if (
             len(current_record) == len(other_record) == 4) else "Нет карточек для сравнения."
+        if len(current_record) == len(other_record) == 4:
+            paths = _copy_entry_differences(current_record[3], other_record[3])
+            if paths:
+                differences += "\n" + paths
         return "conflict", ("Один план, разные исходы. Сохраните обе копии.\n"
                             f"{differences}\nТекущий исход · {left[1]}\nВо второй папке · {right[1]}")
     return "match", _matching_outcomes(current_record[3], other_record[3])
