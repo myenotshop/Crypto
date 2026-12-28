@@ -37,7 +37,16 @@ change("if(!active)return;\n if(!document.hidden)", "if(!active)return;\n clearD
 change("active=true;\n el('Auto')", "history=false;active=true;\n el('Auto')");
 change('if(!refresh&&cache.has(id))','if(!history&&!refresh&&cache.has(id))');
 change("if(!refresh&&sym==='BTCUSDT'&&archive[period])", "if(history&&!refresh&&sym==='BTCUSDT'&&archive[period])");
-change("const id=sym+'/'+period;", "const id=sym+'/'+period; if(history&&!refresh&&sym==='BTCUSDT'&&!archive[period]){el('Status').textContent='В архиве нет секундных свечей. Включи рынок.';return} if(refresh||sym!=='BTCUSDT'){if(history)note('Разовый снимок · автообновление выключено');history=false}");
+change("const id=sym+'/'+period;", "const id=sym+'/'+period; if(history&&!refresh&&sym==='BTCUSDT'&&!archive[period]){el('Status').textContent='В архиве нет данных для '+frames[period]+'. Включи рынок.';return} if(refresh||sym!=='BTCUSDT'){if(history)note('Разовый снимок · автообновление выключено');history=false}");
+// Owner decision 25.12.2026: M1 is the shortest working interval. One list feeds buttons, validation and market().
+// Unknown periods stop before any state change, so a refused command leaves the chart and auto-refresh as they were.
+change("const frames={'15s':'15 с','30s':'30 с',", "const frames={");
+change("async function load(period,refresh=false){\n", `async function load(period,refresh=false){
+ if(typeof period!=='string'||!Object.hasOwn(frames,period)){el('Status').textContent='Интервал не поддерживается. Доступны M1 и старше.';return}
+`);
+change('Секундные свечи собираются из сделок и требуют интернета. Для BTC на остальных интервалах доступен архив TradingView.','Самый короткий интервал — 1 минута. Для BTC доступен архив TradingView.');
+// Defense in depth: market is internal, but it too must reject coerced object/array keys before reading time.
+change("||!Object.hasOwn(frames,f))throw Error('Проверь тикер')", "||typeof f!=='string'||!Object.hasOwn(frames,f))throw Error('Проверь тикер или интервал')");
 // Freshness is mandatory for the graph as it already is for the radar's clock.
 // The last *accepted* exchange-time watermark spans symbols/intervals in this tab.
 change("if(path==='time')serverTime=response.serverTime;", `if(path==='time'){
