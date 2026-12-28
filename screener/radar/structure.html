@@ -1,0 +1,40 @@
+<div id="enotSwing">
+<style>
+#enotSwing{margin:16px 0 30px;border-radius:16px;border:1px solid #2b3d52;background:#101b29;overflow:hidden}
+#enotSwing .swLine{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+#enotSwing .swTop{justify-content:space-between;padding:16px 18px 7px}
+#enotSwing .swName{font-size:23px;font-weight:720;letter-spacing:-.025em}
+#enotSwing .swPad{padding:6px 18px}
+#enotSwing button,#enotSwing input,#enotSwing select{padding:7px 10px;font-size:14px}
+#enotSwing #swSymbol{width:92px}
+#enotSwing .swLine label{display:flex;align-items:center;gap:6px;color:#c1d0dd}
+#enotSwing #swLayer{accent-color:#6be2bf;width:18px;height:18px}
+#enotSwing #swPeriods{gap:5px}
+#enotSwing #swPeriods button{border-color:#2f3e51;color:#d4deeb}
+#enotSwing #swPeriods button[aria-pressed=true]{background:#70e0c5;border-color:#70e0c5;color:#09251e;font-weight:700}
+#enotSwing #swCanvas{overflow:auto;scrollbar-width:thin}
+#enotSwing svg{display:block;width:100%;height:auto;min-width:830px;max-height:470px}
+#enotSwing g[data-mark]:focus rect,#enotSwing g[data-mark]:hover rect{stroke-width:2;stroke:white}
+#swStatus{color:#ffc36c;margin:2px 18px}#swWait:empty,#swStatus:empty{display:none}
+#enotSwing #swRange{flex:1;min-width:95px;accent-color:#6be2bf;padding:0}
+#enotSwing #swNote{font-size:15px;line-height:1.6;white-space:pre-wrap;color:#f7deb1;background:#182838;padding:13px 18px}
+#enotSwing #swCount{font-size:13px;color:#abc2d8}
+#enotSwing .swBottom{padding:12px 18px;border-top:1px solid #28394d}
+#enotSwing .swRule{margin:7px 18px 15px;color:#a9bfd7;font-size:13px}
+@media(max-width:680px){#enotSwing .swPad,#enotSwing .swTop,#enotSwing .swBottom{padding:9px 11px}#enotSwing #swNote{font-size:14px;padding:12px}#enotSwing .swRule{margin:8px 11px 12px}#enotSwing #swPeriods button{padding:6px 9px}}
+</style>
+<div class="swLine swTop"><div><div style="color:#74ddc3;font-size:12px;font-weight:700;letter-spacing:.11em">СТРУКТУРА · ПИЛОТ</div><div id="swHeading" class="swName">BTCUSDT.P · 15 м</div></div>
+<div class="swLine"><input id="swSymbol" value="BTC" maxlength="28" spellcheck="false" aria-label="Монета в паре с USDT"><button id="swRefresh" type="button">Обновить</button><a id="swTv" rel="noreferrer noopener" data-tv-link="yes" target="_blank">TradingView ↗</a></div></div>
+<div class="swLine swPad" id="swPeriods" aria-label="Интервал"></div>
+<div class="swLine swPad">
+<label><input id="swLayer" type="checkbox" checked>Разметка</label>
+<select id="swMode" aria-label="Какие точки показывать"><option value="low">Лои · HL / LL</option><option value="high">Хаи · HH / LH</option><option value="all">Лои и хаи</option></select>
+<label>Свечей с каждой стороны<select id="swWidth"><option>1</option><option selected>2</option><option>3</option></select></label></div>
+<div class="swPad"><small id="swMeta">Закрытые свечи · UTC</small></div><div id="swStatus" role="status"></div>
+<div id="swCanvas"></div>
+<div class="swLine swBottom"><button type="button" id="swPrev" aria-label="На свечу назад">←</button><input type="range" id="swRange" aria-label="Последняя закрытая свеча"><button type="button" id="swNext" aria-label="На свечу вперёд">→</button><span id="swCount"></span></div>
+<div class="swPad amber" id="swWait" style="color:#f4c775"></div>
+<div id="swNote" aria-live="polite">Нажми на метку, чтобы сравнить две точки.</div>
+<div class="swRule">Нажми на метку для сравнения с предыдущей точкой того же типа. Золотая полоса отмечает экстремум, синяя — подтверждающую свечу. HL / LL — минимум выше / ниже предыдущего. HH / LH — максимум выше / ниже. L и H — первые опоры, EQL и EQH — равные цены. Сравниваются тени закрытых свечей. Это локальные экстремумы. Значимость для тренда ещё не проверена.</div>
+<div class="swRule">«Обновить» запрашивает разовый снимок Binance Futures. Секундные свечи собираются из сделок и требуют интернета. Для BTC на остальных интервалах доступен архив TradingView. Время на графике — UTC.</div>
+</div>
