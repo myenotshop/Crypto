@@ -304,6 +304,42 @@ def levels(spectrum):
                      for lo, hi in ((200, 3400),)+BANDS], axis=1)
 
 
+def masked_detail(a, b, aligned, active, start):
+    """Local outliers only. Estimate a fixed complex transfer per 250 Hz.
+    Never pool baselines across blocks, channels or gaps.
+    """
+    if active.sum() < 36:
+        return dict(state="sparse")
+    def pool(values):
+        return values.reshape(len(active), -1, 10).sum(axis=2)
+    x, y = pool(abs(a)**2), pool(abs(b)**2)
+    xy = pool(aligned)
+    fit = xy[active] / np.maximum(y[active], 1e-20)
+    gain = np.median(fit.real, axis=0) + 1j*np.median(fit.imag, axis=0)
+    err = np.maximum(0, x + abs(gain)**2*y - 2*(xy*gain.conj()).real)
+    base = np.median(x[active].sum(axis=1))
+    floor = np.median(err[active], axis=0)
+    mad = np.median(abs(err[active]-floor), axis=0)
+    # Fixed minimum relative to total band power, plus a codec noise allowance.
+    limit = np.maximum(max(base*.00025, 1e-10), np.maximum(20*floor, floor+24*mad))
+    bounds = 10*np.log10(limit/base)
+    out = dict(state="local_only", threshold_db_range=[round(float(v), 2)
+                                                       for v in (bounds.min(), bounds.max())])
+    if floor.sum() > .25*base:
+        out.update(state="high_background")
+        return out
+    hits = active[:, None] & (err > limit)
+    spans = []
+    for i in np.flatnonzero((hits[:-2] & hits[1:-1] & hits[2:]).any(axis=1)).tolist():
+        left, right = round(start+.01*i, 6), round(start+.01*i+.06, 6)
+        if spans and left <= spans[-1][1]:
+            spans[-1][1] = right
+        else:
+            spans.append([left, right])
+    out["changes_s"] = spans
+    return out
+
+
 def shape_block(a, b, start, *, dense=False):
     """One matched block. Estimate fine delay from the common low sound only."""
     cross = a[:, :min(a.shape[1], b.shape[1])] * b[:, :min(a.shape[1], b.shape[1])].conj()
@@ -323,6 +359,13 @@ def shape_block(a, b, start, *, dense=False):
     step = .01 if dense else .02
     clock_ok = (valid.sum() >= minimum and
                 np.median(similarity(0, low)[valid]) >= .8)
+    if dense and clock_ok:
+        # Check independent timing at both ends before subtracting sound.
+        edge = np.zeros((2, 8000), complex)
+        edge[:, low] = [cross[:12, low].sum(axis=0), cross[-12:, low].sum(axis=0)]
+        delays = lags[abs(np.fft.ifft(edge)[:, lags]).argmax(axis=1)]
+        stable = abs(delays[0]-delays[1]) <= 3
+        reliable = valid & (similarity(0, low) >= .8)
     items = []
     for col, (lo, hi) in enumerate(BANDS, 1):
         item = dict(start_s=start, end_s=round(start+.48, 6))
@@ -349,6 +392,12 @@ def shape_block(a, b, start, *, dense=False):
             continue
         if dense:
             threshold = min(threshold, mid-.35)
+            bins = slice(lo//25, hi//25)
+            if stable:
+                item["masked"] = masked_detail(a[:, bins], b[:, bins], cross[:, bins],
+                                               active & reliable, start)
+            else:
+                item["masked"] = dict(state="unstable_delay")
         hit = active & (score < threshold)
         spans = []
         for i in np.flatnonzero(hit[:-1] & hit[1:]).tolist():
@@ -396,6 +445,9 @@ def band_report(blocks, rates, end, extra=()):
         item["shape_blocks"] = shapes
         fine = [group[col-1] for group in extra]
         item["shape_10ms"] = fine
+        details = sorted(span for row in fine for span in row.get("masked", {}).get("changes_s", []))
+        item["masked_replay_s"] = listen_first(
+            [dict(start_s=a, end_s=b, listen="first") for a, b in details], end)
         spans = sorted(span for shape in shapes+fine for span in shape.get("changes_s", []))
         item["shape_replay_s"] = listen_first(
             [dict(start_s=a, end_s=b, listen="first") for a, b in spans], end)
@@ -495,13 +547,17 @@ def upper_bands(paths, pair, results):
                 extra.sort(key=lambda group: group[0]["start_s"])
                 groups.append(dict(clip_channel=channel, original_channel=label, skipped_s=skipped,
                                    bands=band_report(blocks, rates, pair[0].end, extra) if blocks else []))
-        return dict(state="local_only", rates_hz=rates, pairs=groups, joints_unchecked=unchecked)
+        return dict(state="local_only", rates_hz=rates, pairs=groups, joints_unchecked=unchecked,
+                    masked_note="Переслушать masked_replay_s. Возможны следы сжатия. "
+                                "threshold_db_range — пороги остатка в дБ относительно мощности полосы. "
+                                "unstable_delay — время меняется. Если masked отсутствует, проверка не выполнена. "
+                                "Пустой список не подтверждает сохранность звука.")
     except (OSError, ValueError, ArithmeticError, subprocess.SubprocessError, AttributeError):
         return dict(state="unavailable", rates_hz=rates)
 
 
 def compare(clip, original):
-    out = dict(method="V48", upper_bands=dict(state="unavailable"), state="unknown", windows=[], review_credit=False,
+    out = dict(method="V49", upper_bands=dict(state="unavailable"), state="unknown", windows=[], review_credit=False,
                note="Только совпадения в отдельных окнах. Плюс означает, что картинка позже "
                     "относительно звука, чем в оригинале. Оценён только основной звук. Даже при нуле "
                     "тихие голоса могут исчезнуть или сдвинуться. Прослушать каждый канал полностью. "
