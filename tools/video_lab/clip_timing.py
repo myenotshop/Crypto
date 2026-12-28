@@ -395,7 +395,30 @@ def neighbour_extent(rows, summaries, breaks):
     return result
 
 
-def shape_block(a, b, start, *, dense=False, summaries=None):
+def band_balance(left, right, reliable, start, original):
+    """V52. One matched block, clip first. Report window support, not event edges."""
+    def spans(mask, count):
+        runs = []
+        edges = np.diff(np.r_[0, mask, 0])
+        for i, j in zip(np.flatnonzero(edges == 1), np.flatnonzero(edges == -1)):
+            if j-i >= count:
+                runs.append([round(start+int(i)*.01, 6), round(start+(int(j)+3)*.01, 6)])
+        return runs
+
+    result = []
+    for col in range(1, len(BANDS)+1):
+        def stronger(x, y):
+            # Power, relative to each side's own low band. No division in pauses.
+            return (reliable & (x[:, col] > np.maximum(1e-8, x[:, 0]*1e-5))
+                    & (x[:, col]*y[:, 0] >= 10**1.2*y[:, col]*x[:, 0]))
+        result.append(dict(clip_start_s=start, original_start_s=round(original, 6),
+                           clip_stronger_s=spans(stronger(left, right), 2),
+                           original_stronger_s=spans(stronger(right, left), 2),
+                           unmeasured_s=spans(~reliable, 1)))
+    return result
+
+
+def shape_block(a, b, start, *, dense=False, summaries=None, balance=None, original=None):
     """One matched block. Estimate fine delay from the common low sound only."""
     cross = a[:, :min(a.shape[1], b.shape[1])] * b[:, :min(a.shape[1], b.shape[1])].conj()
     low = slice(8, 136)
@@ -421,6 +444,9 @@ def shape_block(a, b, start, *, dense=False, summaries=None):
         delays = lags[abs(np.fft.ifft(edge)[:, lags]).argmax(axis=1)]
         stable = abs(delays[0]-delays[1]) <= 3
         reliable = valid & (similarity(0, low) >= .8)
+    if dense and balance is not None:
+        usable = reliable if clock_ok and stable else np.zeros_like(valid)
+        balance.append(band_balance(pa, pb, usable, start, original))
     items = []
     for col, (lo, hi) in enumerate(BANDS, 1):
         item = dict(start_s=start, end_s=round(start+.48, 6))
@@ -509,7 +535,7 @@ def background_review(rows):
                 unmeasured_s=missing, unmeasured_seconds=seconds(missing))
 
 
-def band_report(blocks, rates, end, extra=(), summaries=None, breaks=()):
+def band_report(blocks, rates, end, extra=(), summaries=None, breaks=(), balance=()):
     clip, source = np.concatenate([x[1] for x in blocks]), np.concatenate([x[2] for x in blocks])
     valid = (source[:, 0] > 1e-6) & (clip[:, 0] > 1e-6)
     gain = 10*np.log10((clip[:, 0]+1e-14)/(source[:, 0]+1e-14))
@@ -523,6 +549,8 @@ def band_report(blocks, rates, end, extra=(), summaries=None, breaks=()):
             item.update(state="outside_band", unavailable=unavailable)
             continue
         shapes = [block[3][col-1] for block in blocks]
+        if balance:
+            item["balance"] = [group[col-1] for group in balance]
         fine = [group[col-1] for group in extra]
         if fine:
             item["background_review"] = background_review(fine)
@@ -598,7 +626,7 @@ def upper_bands(paths, pair, results):
                 return a, b, round(ob*rates[1])/rates[1]-round(ca*rates[0])/rates[0]
 
             for row in rows:
-                blocks, skipped, extra = by_label.setdefault(row["source_channel"], ([], [], []))
+                blocks, skipped, extra, balance = by_label.setdefault(row["source_channel"], ([], [], [], []))
                 start = row["start_s"]
                 a, b, delta = frames(row, 0)
                 if a is None or b is None:
@@ -606,7 +634,8 @@ def upper_bands(paths, pair, results):
                     continue
                 # Keep V47 energy and shape evidence independent of extra passes.
                 blocks.append((start, *shape_block(a[::2], b[::2], start)))
-                fine = shape_block(a, b, start, dense=True, summaries=summaries)[2]
+                fine = shape_block(a, b, start, dense=True, summaries=summaries,
+                                   balance=balance, original=row["original_audio_s"])[2]
                 extra.append(fine)
                 for item in fine:
                     item["kind"] = "block"
@@ -632,12 +661,20 @@ def upper_bands(paths, pair, results):
                     unchecked.append(dict(clip_channel=channel, reason=reason,
                                           edges_s=[left["end_s"], right["start_s"]],
                                           replay_s=[left["start_s"], right["end_s"]]))
-            for label, (blocks, skipped, extra) in sorted(by_label.items()):
+            for label, (blocks, skipped, extra, balance) in sorted(by_label.items()):
                 extra.sort(key=lambda group: group[0]["start_s"])
                 groups.append(dict(clip_channel=channel, original_channel=label, skipped_s=skipped,
                                    bands=band_report(blocks, rates, pair[0].end, extra,
-                                                     summaries, breaks) if blocks else []))
+                                                     summaries, breaks, balance) if blocks else []))
         return dict(state="local_only", rates_hz=rates,
+                    balance_method="V52",
+                    balance_note="balance — только сопоставленные блоки по 0,48 с. Время интервалов "
+                                 "по вырезке. Для оригинала прибавьте original_start_s минус clip_start_s. "
+                                 "clip_stronger_s — полоса сильнее в вырезке, original_stronger_s — в оригинале. "
+                                 "Разница от 12 дБ относительно низких частот в двух окнах подряд. "
+                                 "unmeasured_s — ненадёжная опора. Окна по 40 мс могут перекрываться. "
+                                 "Возможны сжатие и шум. Пустые списки не исключают различий. "
+                                 "Части оригинала вне совпадений здесь не видны. Слушайте оба файла полностью.",
                     background_method="V51",
                     background_note="Прослушайте оба файла полностью. Пустые списки не исключают подмену. "
                                     "Ниже 4 кГц эта проверка не работает. В каждой полосе отдельно "
