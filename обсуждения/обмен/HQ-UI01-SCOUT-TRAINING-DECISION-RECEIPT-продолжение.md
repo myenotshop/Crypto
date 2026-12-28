@@ -1,0 +1,7 @@
+# HQ-UI01-SCOUT-TRAINING-DECISION-RECEIPT · единственный цикл
+
+Статус: in_progress · 28.12.2026 · delivery 676bc8c6-02bb-11f2-9ef5-326c2447b658.
+
+[ASK #1109](https://github.com/myenotshop/Crypto/pull/1109), head f4ab59748d1667ad46180517f268fc65741c3076, blob db3d8d8a302ce4e73d52c0fcc0eeb22b25b6b090; [ACK #1110](https://github.com/myenotshop/Crypto/pull/1110), head 894565bd6c022d3405ad93996cef158bb63a1906, blob 441fef8a2b2f3b873ddf3eefa4bce8d28880dd64. Repo private ID 1448269839, author 353347556, ASK enot-ask-HQ-UI01-SCOUT-TRAINING-DECISION-RECEIPT, base main. Main на старте 4a94ec540d5bbf229ed7bad6926d3f42fb981199. Candidate [5b52cebe1348f68d89e6560e95f71346587b3d9c](https://github.com/myenotshop/Crypto/commit/5b52cebe1348f68d89e6560e95f71346587b3d9c), ровно один коммит над 0d71de9740e8db5c687bb49928e353254898081b, пять добавленных файлов.
+
+UI01 — первый приоритет, высокая сложность и ответственность, обеим High. Прежний итог #1108 completed; лаборатория R51 без смены SHA. Пауза ENOT-HM/K02 учтена, EVAL02/видео/память/SCR-008 не трогать. Перепроверить точные исходники и критерии #1109 на изолированной копии; независимо проверить сохранность квитанции и отказ/прерывание в границе профиля, исправить воспроизводимые дефекты отдельно. Затем единственный новый ASK по очереди если лимит и отсутствие параллельной работы подтверждены; собственная независимая проверка реальной синтетической раскладки/совместимости. Не сливать, не менять main-code, никакой торговли, серверов/платных действий.
