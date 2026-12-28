@@ -4,9 +4,11 @@
 """
 import hashlib
 import json
+import math
+from types import MappingProxyType
 from functools import lru_cache
 
-from slow07 import HIT, N, SHIFTS, judge, path
+from slow07 import HIT, N, SHIFTS, judge, path, passport
 
 GRACE, FULL, LIMIT = 30, 20, 20.0       # отсрочка, B при котором π = 1, порог 1/0.05
 
@@ -33,28 +35,73 @@ def weighted(p0, zs, size=N):
 class Audit:
     """Один ряд, один паспорт, один жребий. method: 'fill' — подстановка, 'audit' — (F + W)/2."""
 
+    # The public interface is read-only. This is not a security boundary against
+    # hostile Python code in the same process, nor does it protect a leaked seed.
     def __init__(self, claim, budget, secret, limits, method='audit'):
         if type(budget) is not int or not 0 <= budget <= FULL or method not in ('fill', 'audit'):
             raise ValueError('bad audit passport')
-        self.claim, self.B, self.pi, self.secret = claim, budget, budget / FULL, secret
-        self.H, self.Hw, self.method = limits['H'], limits['Hw'], method
-        body = [claim['sha'], budget, GRACE, LIMIT, method, self.H, self.Hw,
+        if type(secret) is not str or not secret or type(claim['series']) is not str or type(claim['guess']) is not int:
+            raise ValueError('bad audit passport')
+        frozen = passport(claim['series'], claim['guess'], claim['p0'], claim['times'])
+        if frozen['sha'] != claim['sha']:
+            raise ValueError('claim digest mismatch')
+        H, Hw = limits['H'], limits['Hw']
+        if any(type(x) not in (int, float) or not math.isfinite(x) or x <= 0 for x in (H, Hw)) or H < Hw:
+            raise ValueError('bad thresholds')
+        self._claim = MappingProxyType(frozen)
+        self._B, self._pi, self._secret = budget, budget / FULL, secret
+        self._H, self._Hw, self._method = H, Hw, method
+        body = [frozen['sha'], budget, GRACE, LIMIT, method, H, Hw,
                 hashlib.sha256(secret.encode()).hexdigest()]
-        self.sha = hashlib.sha256(json.dumps(body).encode()).hexdigest()
-        self.known, self.asked, self.fate = {}, {}, {}      # fate: вес кандидата, решается один раз
-        self.answered = {}                                  # только ответы на запросы, не поздние исходы
-        self.next = self.step = 0
-        self.clock = None
+        self._sha = hashlib.sha256(json.dumps(body).encode()).hexdigest()
+        self._known, self._asked, self._fate = {}, {}, {}
+        self._answered = {}
+        self._next = self._step = 0
+        self._clock = None
+        self._requests, self._cards = {}, {}
+
+    @property
+    def claim(self): return self._claim
+    @property
+    def B(self): return self._B
+    @property
+    def pi(self): return self._pi
+    @property
+    def secret(self): return self._secret
+    @property
+    def H(self): return self._H
+    @property
+    def Hw(self): return self._Hw
+    @property
+    def method(self): return self._method
+    @property
+    def sha(self): return self._sha
+    @property
+    def known(self): return MappingProxyType(self._known)
+    @property
+    def asked(self): return MappingProxyType(self._asked)
+    @property
+    def fate(self): return MappingProxyType(self._fate)
+    @property
+    def answered(self): return MappingProxyType(self._answered)
+    @property
+    def next(self): return self._next
+    @property
+    def step(self): return self._step
+    @property
+    def clock(self): return self._clock
 
     def _tick(self, t):
         if type(t) is not int or self.clock is not None and t < self.clock:
             raise ValueError('cannot backdate')
-        self.clock = t
+        self._clock = t
 
     def observe(self, i, received, y, audit=False):
         """Исход из первого канала или ответ на запрос. Повтор безвреден, противоречие — отказ."""
         if type(i) is not int or not 0 <= i < N or type(y) is not int or y not in (0, 1):
             raise ValueError('unknown position or outcome')
+        if type(received) is not int or type(audit) is not bool:
+            raise ValueError('bad receipt time or channel')
         if received < self.claim['times'][i][1]:
             raise ValueError('outcome before its due time')
         if audit and (i not in self.asked or received <= self.asked[i]):
@@ -62,27 +109,27 @@ class Audit:
         if i in self.known and self.known[i][1] != y:
             raise ValueError('conflicting outcome')
         self._tick(received)
-        self.known.setdefault(i, (received, y))
+        self._known.setdefault(i, (received, y))
         if audit:
-            self.answered.setdefault(i, (received, y))
+            self._answered.setdefault(i, (received, y))
 
     def _visible(self, i, at):
         return i in self.known and self.known[i][0] < at
 
-    def requests(self, at):
+    def _select_requests(self, at):
         """Кандидаты к моменту at по порядку позиций. Каждый рассматривается один раз."""
         out = []
         while self.next < N and self.claim['times'][self.next][1] + GRACE <= at:
-            i, self.next = self.next, self.next + 1
+            i, self._next = self.next, self.next + 1
             if self._visible(i, at):
                 continue
             if len(self.asked) >= self.B:
-                self.fate[i] = 1                            # π = 0: жребия не было
+                self._fate[i] = 1                            # π = 0: жребия не было
             elif draw(self.secret, i) < self.pi:
-                self.fate[i], self.asked[i] = 1 / self.pi, at
+                self._fate[i], self._asked[i] = 1 / self.pi, at
                 out.append(i)
             else:
-                self.fate[i] = 0
+                self._fate[i] = 0
         return out
 
     def advance(self):
@@ -91,10 +138,25 @@ class Audit:
             raise ValueError('series is over')
         at = self.claim['times'][self.step][0]
         self._tick(at)
-        self.step += 1
-        return at, self.requests(at)
+        self._step += 1
+        batch = tuple(self._select_requests(at))
+        self._requests[at] = batch
+        self._cards[at] = self._compute_card(at)
+        return at, list(batch)
+
+    def requests(self, at):
+        """Повторное чтение уже зарегистрированного пакета, не новая отправка."""
+        if type(at) is not int or at not in self._requests:
+            raise ValueError('no registered decision')
+        return list(self._requests[at])
 
     def card(self, at):
+        """Исторический снимок, который не пересчитывается поздними исходами."""
+        if type(at) is not int or at not in self._cards:
+            raise ValueError('no registered decision')
+        return dict(self._cards[at])
+
+    def _compute_card(self, at):
         p0, good = self.claim['p0'], self.claim['guess']
         due = [i for i, t in enumerate(self.claim['times']) if t[1] < at]
         seen = [int(self.known[i][1] == good) if self._visible(i, at) else None for i in due]
