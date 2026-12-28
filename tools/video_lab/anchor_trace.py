@@ -22,23 +22,59 @@ def delta(left, right, pixels):
 
 NOTE = ("previous_delta и anchor_delta — число изменённых отсчётов Y, U, V "
         "относительно соседа слева и опоры в YUV420p. null — нет сравнения. "
+        "Y — яркость, U и V — цвет. previous_changed и anchor_changed — "
+        "есть ли отличия, null — не сравнивали. hold и previous_hold отмечают "
+        "долгий показ этого и предыдущего кадров, не доказывают потерю. "
         "edge — сила перехода из source_lines.edges, null — отметки нет. "
         "Показаны отличия от указанного опорного кадра. Сжатие может сдвинуть "
         "отметки или скрыть изменение. По ним нельзя установить время действия. "
         "Пустая отметка не исключает движения. Смотреть весь оригинал со звуком.")
 
 REASONS = {
-    "reference": "Опорный кадр, сравнения нет",
-    "gap": "После разрыва выбрана новая опора",
-    "busy": "Частые изменения, сравнение не определено",
-    "overload": "Слишком много отрезков, сравнение не определено",
-    "changed": "Есть изменение, отрезки не определены",
-    "empty": "Отрезков выше порога не найдено",
-    "visible": "Видны отличия от опоры",
+    "busy": "Частые изменения, поиск отрезков пропущен",
+    "overload": "Слишком много отрезков для списка",
+    "changed": "Отрезки яркости от опоры не найдены",
+    "empty": "Сжатие могло скрыть детали",
+    "visible": "Найдены отрезки яркости относительно опоры",
 }
 
 
-def trace(bounds, source, read, size, locate):
+def comparison(i, anchor, adjacent, baseline, state, gap, holds):
+    """Describe decoded samples only. A long display is not a proven cut."""
+    def planes(counts):
+        return ", ".join(name.upper() for name, n in counts.items() if n)
+
+    prev = None if adjacent is None else any(adjacent.values())
+    base = None if baseline is None else any(baseline.values())
+    parts = []
+    hold, prior = holds.get(i), holds.get(i-1)
+    if prior:
+        duration = prior["end_s"] - prior["first_s"]
+        parts.append(f"Кадр {i-1} показан {duration:.6g} с, внутри интервала нет сравнения")
+    if gap:
+        parts.append("Перед кадром разрыв, с предыдущим не сравнивали")
+    elif prev is True:
+        parts.append(f"Отличие от кадра {i-1} ({planes(adjacent)})")
+    elif prev is False:
+        parts.append(f"Кадр совпадает с предыдущим ({i-1})")
+    if base is None:
+        parts.append(f"Новая опора {anchor}, сравнения с опорой нет")
+    elif base:
+        parts.append(f"Отличие от опоры {anchor} ({planes(baseline)})")
+    elif prev:
+        parts.append(f"Возврат к опоре {anchor}")
+    else:
+        parts.append(f"Совпадение с опорой {anchor}")
+    if state in REASONS:
+        parts.append(REASONS[state])
+    if hold:
+        duration = hold["end_s"] - hold["first_s"]
+        parts.append(f"Долгий показ {duration:.6g} с, проверьте интервал в оригинале")
+    return dict(previous_changed=prev, anchor_changed=base, hold=hold,
+                previous_hold=prior, label=". ".join(parts) + ".")
+
+
+def trace(bounds, source, read, size, locate, *, holds=()):
     """Use detail_reader.at and segment_hints. Caller must discard on decode failure.
 
     No frame sampling, interval inference or association between separate marks.
@@ -63,6 +99,7 @@ def trace(bounds, source, read, size, locate):
         busy.update(range(lo, hi+1))
 
     edges = {e["frame"]: e["strength"] for e in source.get("edges", ())}
+    hold_map = {item["frame"]: item for item in holds}
     previous = None
     pixels = size[0]*size[1]
     rows = []
@@ -88,6 +125,6 @@ def trace(bounds, source, read, size, locate):
         rows.append(dict(frame=i, first_s=float(start), end_s=float(end),
                          anchor=anchor, after_gap=i in cuts, state=state,
                          previous_delta=adjacent, anchor_delta=baseline, edge=edges.get(i),
-                         label=REASONS[state], segments=groups))
+                         segments=groups, **comparison(i, anchor, adjacent, baseline,
+                                                       state, i in cuts, hold_map)))
     return dict(state="local_only", note=NOTE, rows=rows)
-

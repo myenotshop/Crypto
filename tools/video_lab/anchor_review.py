@@ -181,7 +181,8 @@ def review(name):
                 raise media.IntakeError(source.get("reason", "source pass"))
             stage = "trace"
             with timing.detail_reader(snapshot, size, len(bounds)) as read:
-                result = trace(bounds, source, read, size, timing.segment_hints)
+                result = trace(bounds, source, read, size, timing.segment_hints,
+                               holds=clock["holds"])
             stage = "changed"
             if media.fingerprint(snapshot) != digest:
                 raise ValueError("copy changed")
