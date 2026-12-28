@@ -53,6 +53,11 @@ class Lines(unittest.TestCase):
             failed = bad.pop('faint_lines')
             self.assertEqual((failed['state'], failed['unchecked_original_frames']), ('unavailable', 96))
             good.pop('faint_lines')
+            # Both optional scans depend on the same contrast calculation.
+            self.assertEqual(good.pop('source_lines')['state'], 'local_only')
+            failed_source = bad.pop('source_lines')
+            self.assertEqual((failed_source['state'], failed_source['checked_transitions']),
+                             ('unavailable', 0))
             self.assertEqual(good, bad)
 
 
