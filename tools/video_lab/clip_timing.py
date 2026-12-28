@@ -1194,7 +1194,133 @@ def original_picture(clip, original, anchors, results, matches=None):
                      "Просмотреть оригинал целиком.")
 
 
-def compare(clip, original):
+def _mark_grid(copy, source):
+    """V86 pilot: refuse the whole comparison on gaps, unequal clocks or cuts."""
+    bounds = copy.video_bounds
+    require(bounds == source.video_bounds and bounds[0][0] == 0
+            and all(b == c for (_, b), (c, _) in zip(bounds, bounds[1:])),
+            "different_frame_grids")
+    require(copy.start == source.start == 0 and copy.pcm.shape == source.pcm.shape,
+            "different_audio_grids")
+    n = len(copy.pcm)//STEP
+    require(n >= 3, "short_audio")
+    locate = [audio_candidates(channel) for channel in source.pcm.T]
+    for block in range(n):
+        offset = STEP*block
+        hits = list(assignments(copy.pcm[offset:offset+STEP], locate))
+        require(all(hit and hit[0] == ch and abs(hit[1]-offset) <= 2
+                    for ch, hit in enumerate(hits)), "uncertain_audio")
+        motion = image_offset(copy, source, offset/RATE, (offset+STEP)/RATE)
+        require(not motion or abs(motion[0]) <= .002, "picture_clock")
+    count = sum(end <= Fraction(n*STEP, RATE) for _, end in bounds)
+    require(count >= 8, "short_video")
+    return count
+
+
+def _mark_windows(path, size, total, count):
+    """Window means over decoded 4:2:0, 8x8 in screen coordinates, stride 4."""
+    w, h = size
+    data = np.empty((count, 3, h//4-1, w//4-1), dtype=np.float32)
+    with detail_reader(path, size, total) as read:
+        for i in range(count):
+            frame = np.frombuffer(read(i), dtype=np.uint8)
+            pos = 0
+            for plane, stride in enumerate((4, 2, 2)):
+                length = (h//4)*(w//4)*stride**2
+                cells = frame[pos:pos+length].reshape(h//4, stride, w//4, stride)
+                sums = cells.sum(axis=(1, 3), dtype=np.uint16)
+                vertical = sums[1:] + sums[:-1]
+                data[i, plane] = (vertical[:, 1:] + vertical[:, :-1]) / (4*stride**2)
+                pos += length
+    return data
+
+
+def _mark_edge(series, strength):
+    changes = np.diff(series)
+    jumps = np.flatnonzero(np.abs(changes) > strength/4)
+    if len(jumps) != 1:
+        return None
+    k = int(jumps[0])+1
+    if min(k, len(series)-k) < 3 or abs(changes[k-1]) < strength/2:
+        return None
+    if max(np.ptp(series[:k]), np.ptp(series[k:])) > strength/4:
+        return None
+    return k, float(changes[k-1])
+
+
+def _mark_scan(a, b, times):
+    # A transient can equally be a deletion and an unrelated insertion.
+    # Only isolated persistent steps may contribute a timing candidate.
+    votes = {}
+    examined = 0
+    concerns = {}
+    for channel, y in np.ndindex(a.shape[1:3]):
+        left, right = a[:, channel, y], b[:, channel, y]
+        residual = left-right
+        bias = np.median(residual, axis=0)
+        noise = np.median(np.abs(residual-bias), axis=0)
+        threshold = np.maximum(2., 8*noise)
+        peaks = np.max(np.abs(residual-bias), axis=0)
+        for col in np.flatnonzero((peaks > threshold) | (np.abs(bias) > 3) | (threshold > 6)):
+            examined += 1
+            require(examined <= 20000, "excessive_differences")
+            x = int(col)
+            box = [4*x, 4*y, 4*x+8, 4*y+8]
+            power = float(peaks[x])
+            reason = "weak_noisy_or_constant"
+            if threshold[x] <= 6 and power >= 1.5*threshold[x]:
+                one = _mark_edge(left[:, x], power)
+                two = _mark_edge(right[:, x], power)
+                reason = "missing_or_ambiguous"
+                if one and two and .5 <= one[1]/two[1] <= 2:
+                    i, j = one[0], two[0]
+                    reason = "codec_or_close_edges"
+                    if abs(i-j) >= 5:
+                        vote = votes.setdefault((i, j), [])
+                        vote.append((power, box, "YUV"[channel]))
+                        continue
+            concerns[reason] = concerns.get(reason, 0)+1
+    rows = []
+    if len(votes) == 1:
+        (i, j), support = next(iter(votes.items()))
+        power, box, plane = max(support)
+        if len(support) >= 2:
+            rows.append(dict(clip_s=times[i], original_s=times[j], frames=i-j,
+                             shift_ms=round(1000*(times[i]-times[j]), 3),
+                             box=box, plane=plane, windows=len(support)))
+        else:
+            concerns["single_window"] = 1
+    elif votes:
+        concerns["conflicting_times"] = sum(map(len, votes.values()))
+    return rows, concerns
+
+
+def mark_timing(paths, pair):
+    """Optional review hints, isolated from the main comparison and its verdict."""
+    end = max(float(track.video_bounds[-1][1]) for track in pair)
+    result = dict(method="V86", state="unavailable", review_credit=False,
+                  candidates=[], unmeasured_s=[[0., end]], review_s=[[0., end]],
+                  note="Только подсказка для просмотра обоих видео целиком. Плюс — в копии позже. "
+                       "Рамка указывает одно окно. Причина и тождество меток неизвестны. "
+                       "Сжатие может изменить время. Пустой список не подтверждает сохранность.")
+    try:
+        w, h = size = detail_size(paths[0])
+        require(size == detail_size(paths[1]) and not (w%4 or h%4), "unsupported_size")
+        total = len(pair[0].video_bounds)
+        require(total*3*(w//4-1)*(h//4-1)*8 <= 128_000_000, "memory_limit")
+        count = _mark_grid(*pair)
+        times = [float(t) for t, _ in pair[0].video_bounds[:count]]
+        until = float(pair[0].video_bounds[count-1][1])
+        a, b = (_mark_windows(path, size, total, count) for path in paths)
+        rows, concerns = _mark_scan(a, b, times)
+        result.update(state="review_only", candidates=rows, uncertain_windows=concerns,
+                      unmeasured_s=[[until, end]] if until < end else [])
+    except (ValueError, OSError, ArithmeticError, LookupError, MemoryError, subprocess.SubprocessError) as exc:
+        result["reason"] = str(exc) if isinstance(exc, media.IntakeError) else "measurement_failed"
+    return result
+
+
+def compare(clip, original, *, marks=False):
     out = dict(faint_lines=dict(state="unavailable"),
                picture_detail=dict(state="unavailable"), original_picture=dict(state="unavailable"),
                method="V49", original_coverage=dict(state="unavailable"),
@@ -1246,11 +1372,15 @@ def compare(clip, original):
             detail = picture_detail(paths, pair, matches)
             lines = faint_lines(paths, pair, matches, detail)
             source = source_lines(paths[1], pair[1].video_bounds)
+            if marks:
+                hints = mark_timing(paths, pair)
         finally:
             if before != [media.fingerprint(p) for p in paths]:
                 out.pop("inputs", None)
                 raise media.IntakeError("Файлы изменились")
         out["original_coverage"] = original_coverage(pair[1], results)
+        if marks:
+            out["mark_timing"] = hints
         out["original_picture"] = picture
         out["picture_detail"] = detail
         out["faint_lines"] = lines
@@ -1284,7 +1414,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="После двух независимых разборов. Только чтение.")
     parser.add_argument("clip")
     parser.add_argument("original")
+    parser.add_argument("--marks", action="store_true", help="V86: проверить отдельные изменения на общей шкале")
     args = parser.parse_args()
-    report = compare(args.clip, args.original)
+    report = compare(args.clip, args.original, marks=args.marks)
     print(json.dumps(report, ensure_ascii=False, indent=2))
     raise SystemExit(int(report["state"] == "unknown"))
