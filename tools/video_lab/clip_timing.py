@@ -1334,15 +1334,136 @@ def _append_interval(intervals, start, stop):
         intervals.append([start, stop])
 
 
+def _isolated_marks(left, right, size):
+    """V88. Average signed residuals per display tile before taking magnitude."""
+    w, h = size
+    rows, cols = h//4, w//4
+    strength = np.zeros((rows-1, cols-1), dtype=np.float32)
+    start = 0
+    for side in (4, 2, 2):
+        n = rows*cols*side**2
+        plane = np.subtract(np.frombuffer(left, 'u1', n, start),
+                            np.frombuffer(right, 'u1', n, start), dtype=np.int16)
+        start += n
+        cells = plane.reshape(rows, side, cols, side).sum((1, 3), dtype=np.int32)
+        np.abs(cells, out=cells)
+        pairs = cells[:, 1:] + cells[:, :-1]
+        window = (pairs[1:] + pairs[:-1]) / (4*side**2)
+        np.maximum(strength, window, out=strength)
+    if strength.max() <= 6:
+        return [], False
+
+    # Prefix sums over windows, with the true sample count at borders.
+    sy, sx = strength.shape
+    y, x = np.ogrid[:sy, :sx]
+    table = np.pad(strength.cumsum(0, dtype=np.float64).cumsum(1), ((1, 0), (1, 0)))
+
+    def square(radius):
+        top, bottom = (y-radius).clip(0), (y+radius+1).clip(max=sy)
+        lo, hi = (x-radius).clip(0), (x+radius+1).clip(max=sx)
+        return (table[bottom, hi] - table[top, hi] - table[bottom, lo] + table[top, lo],
+                (bottom-top)*(hi-lo))
+
+    total, area = square(9)
+    core, inside = square(3)
+    strength[(strength <= 6) | (strength*(area-inside) <= 3*(total-core))] = 0
+    hits = []
+    for _ in range(4):
+        r, c = divmod(int(strength.argmax()), sx)
+        power = float(strength[r, c])
+        if not power:
+            break
+        hits.append((power, [4*c, 4*r, 4*c+8, 4*r+8]))
+        strength[max(0, r-6):r+7, max(0, c-6):c+7] = 0
+    return hits, bool(strength.any())
+
+
+def _focus_order(events, runs, crowded, until):
+    """Rank V88 first. Keep V87 intact, including simultaneous discrepancies."""
+    groups = []
+    active = []
+    for start, end, hits in events:
+        current = []
+        for value, rect in hits:
+            def distance(track):
+                return max(abs(track[4][k]-rect[k]) for k in (0, 1))
+            match = min((t for t in active if t[1] == start), key=distance, default=None)
+            if match is None or distance(match) > 16:
+                match = [start, end, value, rect, rect, start]
+                groups.append(match)
+            else:
+                active.remove(match)
+                match[1], match[4] = end, rect
+                if value > match[2]:
+                    match[2:4], match[5] = [value, rect], start
+            current.append(match)
+        active = current
+
+    groups.sort(key=lambda t: -t[2])
+    selected, spill = [], []
+
+    def add(a, b, peak, box, method, at):
+        if len(selected) >= 24:
+            spill.append((a, b))
+            return
+        selected.append(dict(source=method, difference_s=[a, b], peak=peak, box=box,
+                             peak_s=at, replay_s=[max(0., a-.2), min(until, b+.2)]))
+
+    for a, b, peak, box, _, at in groups:
+        add(a, b, peak, box, "V88", at)
+    for a, b, peak, box in sorted(runs, key=lambda t: -t[2]):
+        if b-a <= .600000001 and not any(
+                a <= p["peak_s"] < b and p["box"] == box
+                for p in selected if p["source"] == "V88"):
+            add(a, b, peak, box, "V87", None)
+    overflow = []
+    for start, stop in sorted(spill):
+        if overflow and overflow[-1][1] >= start:
+            overflow[-1][1] = max(stop, overflow[-1][1])
+        else:
+            overflow.append([start, stop])
+    # A short list formed by dropping overflow must not look like a time saving.
+    end = seconds = 0.
+    for a, b in sorted(p["replay_s"] for p in selected):
+        seconds += max(0., b-max(end, a))
+        end = max(end, b)
+    return dict(method="V88", state="review_order", review_credit=False,
+                shortlist_s=round(seconds, 6),
+                overloaded=bool(spill or crowded or seconds >= .8*until),
+                places=selected, overflow_s=overflow, crowded_s=crowded,
+                doubts_s=[r[:2] for r in runs],
+                note="Сначала места V88, затем короткие V87. replay_s для обоих видео. "
+                     "Рамка V88 относится к пику peak_s. Рядом могут быть другие отличия. "
+                     "overflow_s — за пределами списка, crowded_s — больше четырёх зон, "
+                     "doubts_s — все сомнения V87, включая совпадающее время. Не складывать. "
+                     "shortlist_s — длительность подсказок с запасом, не экономия. "
+                     "При overloaded смотреть подряд из-за перегрузки списка. "
+                     "Пустой список ничего не доказывает. Проверить оба видео и звук полностью.")
+
+
 def _review_places(paths, bounds, size, count):
     require(size[0]*size[1] <= 1920*1080, "memory_limit")
     require(count <= 18000, "frame_limit")
     runs, noisy, broad = [], [], []
+    events, crowded = [], []
+    focus = dict(method="V88", state="unavailable", review_credit=False, places=[])
     with detail_reader(paths[0], size, len(bounds)) as left, detail_reader(
             paths[1], size, len(bounds)) as right:
         for i in range(count):
             a, b = map(float, bounds[i])
-            high, floor, wide, box = _local_difference(left(i), right(i), size)
+            one, two = left(i), right(i)
+            high, floor, wide, box = _local_difference(one, two, size)
+            # The signed peak cannot exceed V87's absolute peak.
+            if high > 6 and events is not None:
+                try:
+                    hits, more = _isolated_marks(one, two, size)
+                    if hits:
+                        events.append((a, b, hits))
+                    if more:
+                        _append_interval(crowded, a, b)
+                except _MARK_FAILURES:
+                    events = None
+                    focus["reason"] = "measurement_failed"
             if floor > 4.5 or wide:
                 _append_interval(noisy, a, b)
             if wide:
@@ -1371,7 +1492,14 @@ def _review_places(paths, bounds, size, count):
         else:
             unlisted.append([a, b])
     share = sum(b-a for a, b in watch)/until
-    return dict(state="review_only", places=places, overflow=bool(unlisted),
+    if events is not None:
+        try:
+            focus = _focus_order(events, runs, crowded, until)
+        except _MARK_FAILURES:
+            focus["reason"] = "measurement_failed"
+    focus["unmeasured_s"] = ([[0., float(bounds[-1][1])]] if focus["state"] == "unavailable"
+                             else [[until, float(bounds[-1][1])]] if count < len(bounds) else [])
+    return dict(state="review_only", places=places, focus=focus, overflow=bool(unlisted),
                 unlisted_s=unlisted, noisy=noisy, broad_s=broad,
                 watch_share=round(share, 4), low_selectivity=share >= .8,
                 unmeasured_s=[[until, float(bounds[-1][1])]] if count < len(bounds) else [])
