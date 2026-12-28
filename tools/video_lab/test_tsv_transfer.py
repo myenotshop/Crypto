@@ -96,6 +96,7 @@ class Transfer(unittest.TestCase):
         ui = Mock()
         ui.file.side_effect = [ready/"receipt.json", self.video, self.tsv]*2
         ui.choice.side_effect = ["A", "external"]*2
+        ui.reference.return_value = (None, None)
         ui.confirm.return_value = True
         launch = Mock()
         reopen(ui, launch)

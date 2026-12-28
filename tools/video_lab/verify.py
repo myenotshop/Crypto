@@ -25,7 +25,7 @@ def ordinary(path):
         raise IntakeError("shared_file")
 
 
-def check_tsv(folder, binding, original, expected_sha):
+def check_tsv(folder, binding, original, expected_sha, expected_count=None):
     """Check saved rows and page separately, including legacy 0.2 packages."""
     where = folder.name + "/speech/source.tsv"
     try:
@@ -37,7 +37,12 @@ def check_tsv(folder, binding, original, expected_sha):
                                                        external.splitlines(True)), 1):
                     if a != b:
                         raise IntakeError(f"{where} · строка {i} · байты")
-        info = inspect_tsv(raw, digest=expected_sha)
+        if expected_count is not None and (type(expected_count) is not int or expected_count < 1):
+            raise IntakeError(where + " · задайте положительное целое число строк TSV")
+        try:
+            info = inspect_tsv(raw, digest=expected_sha, expected=expected_count)
+        except ValueError as exc:
+            raise IntakeError(f"{where} · TSV · {exc}") from None
         sha = info["sha256"]
         where = folder.name + "/speech/result.json"
         report = json.loads((folder/"speech/result.json").read_bytes())
@@ -158,21 +163,36 @@ def check_srt(folder, receipt, srt_sha256=None, srt_count=None):
         raise IntakeError(where + " · проверьте SRT, отчёт и страницу") from None
 
 
-def verify(folder, original, tsv=None, tsv_sha256=None, *, srt_sha256=None, srt_count=None):
+def tsv_status(digest, count, original=None):
+    checks = []
+    if original:
+        checks.append("Сверено с внешним TSV.")
+    if digest is not None:
+        checks.append("Байты TSV совпали с заданным SHA256.")
+    if count is not None:
+        checks.append(f"Совпало число строк TSV ({count}).")
+        if not original and digest is None:
+            checks.append("Текст не проверен.")
+    if not checks:
+        checks.append("Полнота TSV не подтверждена.")
+    return " ".join(checks) + " Полнота речи и соответствие звуку не проверены."
+
+
+def verify(folder, original, tsv=None, tsv_sha256=None, *, tsv_count=None, srt_sha256=None, srt_count=None):
     root = local(folder)
     if root.name != "ready":
         raise IntakeError("not_ready")
     return check_contents(root, original, tsv, tsv_sha256,
-                     srt_sha256=srt_sha256, srt_count=srt_count)
+                     tsv_count=tsv_count, srt_sha256=srt_sha256, srt_count=srt_count)
 
 
-def check_contents(root, original, tsv=None, tsv_sha256=None, *, srt_sha256=None, srt_count=None):
+def check_contents(root, original, tsv=None, tsv_sha256=None, *, tsv_count=None, srt_sha256=None, srt_count=None):
     """Also used by the builder before publication of its own stage."""
     return check_set(root, local_path(original), ("A","B"), tsv, tsv_sha256,
-                     srt_sha256=srt_sha256, srt_count=srt_count)
+                     tsv_count=tsv_count, srt_sha256=srt_sha256, srt_count=srt_count)
 
 
-def verify_single(folder, trusted, *, srt_sha256=None, srt_count=None):
+def verify_single(folder, trusted, *, tsv_sha256=None, tsv_count=None, srt_sha256=None, srt_count=None):
     root = local(folder)
     receipt = root/"receipt.json"
     if root.name != "single":
@@ -187,7 +207,8 @@ def verify_single(folder, trusted, *, srt_sha256=None, srt_count=None):
     movies = [root/side/name for name in ("lesson.mp4","lesson.webm") if (root/side/name).is_file()]
     if len(movies) != 1:
         raise IntakeError("missing_movie")
-    count = check_set(root, movies[0], (side,), srt_sha256=srt_sha256, srt_count=srt_count)
+    count = check_set(root, movies[0], (side,), tsv_sha256=tsv_sha256, tsv_count=tsv_count,
+                      srt_sha256=srt_sha256, srt_count=srt_count)
     if fingerprint(receipt) != trusted:
         raise IntakeError("changed_receipt")
     return side,count
@@ -205,7 +226,7 @@ def check_evidence(folder, expected):
         raise IntakeError("evidence_changed")
 
 
-def check_set(root, source, labels, tsv=None, tsv_sha256=None, *, srt_sha256=None, srt_count=None):
+def check_set(root, source, labels, tsv=None, tsv_sha256=None, *, tsv_count=None, srt_sha256=None, srt_count=None):
     ordinary(root)
     if {p.name for p in root.iterdir()} != {"receipt.json",*labels}:
         raise IntakeError("unexpected_contents")
@@ -219,13 +240,15 @@ def check_set(root, source, labels, tsv=None, tsv_sha256=None, *, srt_sha256=Non
             not {"index.html", "speech/result.json", "screen/frames.jsonl",
                  "screen/events.jsonl", "screen/screen.json"} <= expected.keys()):
         raise IntakeError("receipt_incomplete")
+    if (tsv is not None or tsv_sha256 is not None or tsv_count is not None) and "speech/source.tsv" not in expected:
+        raise IntakeError("В пакете нет TSV.")
     if (srt_sha256 is not None or srt_count is not None) and "speech/source.srt" not in expected:
         raise IntakeError("В пакете нет внешнего SRT.")
     for label in labels:
         folder = root/label
         if ("speech/source.tsv" in expected or tsv is not None or tsv_sha256 is not None
                 or "tsv" in receipt or (folder/"speech/source.tsv").exists()):
-            check_tsv(folder, receipt.get("tsv"), tsv, tsv_sha256)
+            check_tsv(folder, receipt.get("tsv"), tsv, tsv_sha256, tsv_count)
         if manifest(folder) != expected:
             raise IntakeError("changed_" + label)
         external = receipt.get("external_text")
@@ -242,12 +265,13 @@ if __name__ == "__main__":
     p.add_argument("original")
     p.add_argument("--tsv", help="Оригинал TSV вне копий")
     p.add_argument("--tsv-sha256", help="Отдельно сохранённый SHA256 TSV")
+    p.add_argument("--tsv-count", type=int, help="Ожидаемое число строк TSV")
     p.add_argument("--srt-sha256", help="Заранее сохранённый SHA256 полного SRT")
     p.add_argument("--srt-count", type=int, help="Ожидаемое число реплик SRT")
     args = p.parse_args()
     try:
         count = verify(args.ready, args.original, args.tsv, args.tsv_sha256,
-                       srt_sha256=args.srt_sha256, srt_count=args.srt_count)
+                       tsv_count=args.tsv_count, srt_sha256=args.srt_sha256, srt_count=args.srt_count)
     except (OSError, ValueError, RecursionError) as exc:
         print("Сверка не пройдена.", str(exc) if isinstance(exc, IntakeError) else "Проверьте путь и квитанцию.")
         raise SystemExit(2)
@@ -255,6 +279,8 @@ if __name__ == "__main__":
         print("Байты SRT совпали с заданным SHA256. Полнота речи не проверена.")
     elif args.srt_count is not None:
         print("Совпало число реплик SRT. Содержание с внешней версией не сверено.")
-    elif not args.tsv and not args.tsv_sha256:
+    if args.tsv or args.tsv_sha256 is not None or args.tsv_count is not None:
+        print(tsv_status(args.tsv_sha256, args.tsv_count, args.tsv))
+    elif args.srt_sha256 is None and args.srt_count is None:
         print("Внешняя версия текста при этой проверке не задана.")
     print(f"Совпало файлов в каждой копии — {count}. Доверие к самой квитанции проверяется отдельно.")

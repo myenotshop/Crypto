@@ -3,7 +3,7 @@ import os
 
 from media import IntakeError, fingerprint
 from own import Cancelled, Dialogs, pick, required, srt_status
-from verify import verify, verify_single
+from verify import tsv_status, verify, verify_single
 
 
 def late_srt(ui, root):
@@ -13,6 +13,17 @@ def late_srt(ui, root):
     ref = (dict(reference_sha256=digest, expected_count=count)
            if digest is not None or count is not None else None)
     return dict(srt_sha256=digest, srt_count=count), srt_status(ref)
+
+
+def references(ui, root, original=None):
+    options, status = late_srt(ui, root)
+    if status:
+        status = "При этом открытии SRT проверен внутри пакета. " + status
+    if any((root/side/"speech/source.tsv").is_file() for side in ("A", "B")):
+        digest, count = ui.reference("TSV")
+        options.update(tsv_sha256=digest, tsv_count=count)
+        status = (status + " " + tsv_status(digest, count, original)).strip()
+    return options, status
 
 
 def reopen(ui, launch):
@@ -25,7 +36,7 @@ def reopen(ui, launch):
         trusted = required(ui.stamp()).strip().lower()
         if trusted != stamp:
             raise IntakeError("untrusted_receipt")
-        options, status = late_srt(ui, root)
+        options, status = references(ui, root)
         side, count = verify_single(root, trusted, **options)
         message = f"Копия {side} совпала с доверенной квитанцией. Файлов — {count}."
     else:
@@ -40,22 +51,20 @@ def reopen(ui, launch):
         if (root/"A/speech/source.tsv").is_file() or (root/"B/speech/source.tsv").is_file():
             mode = required(ui.choice("С чем сверить текст?", {
                 "external": "С исходным TSV и квитанцией",
-                "internal": "Только с копиями и квитанцией (без исходного TSV)"}))
+                "internal": "Без исходного TSV (можно задать SHA256 и число строк)"}))
             if mode == "external":
                 tsv = pick(ui, "Исходный TSV вне папки копий", "*.tsv", (".tsv",))
                 if root in tsv.parents:
                     raise IntakeError("Выберите внешний исходник TSV.")
             elif mode != "internal":
                 raise Cancelled
-        options, status = late_srt(ui, root)
+        options, status = references(ui, root, tsv)
         count = verify(root, movie, tsv, **options)
         message = f"В A и B совпало по {count} файлов."
-        if tsv:
-            message += " Сверено с внешним TSV."
-        elif (root/"A/speech/source.tsv").is_file():
+        if not tsv and (root/"A/speech/source.tsv").is_file():
             message += " Без внешнего TSV."
     if status:
-        message += " При этом открытии SRT проверен внутри пакета. " + status
+        message += " " + status
     if fingerprint(receipt) != stamp:
         raise IntakeError("Квитанция изменилась.")
     page = root / side / "index.html"
