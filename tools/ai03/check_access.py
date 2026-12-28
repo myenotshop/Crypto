@@ -60,14 +60,40 @@ def before():
 CASES = ('off','wrong','saved5','saved9','crossed','off_again','near')
 
 
+def checked_export(db, through):
+    """Check the SQLite lookup path and the full schedule of this open fixture."""
+    from vote_receipt import _unique
+    pending = {(side+'-'+name, t) for side in 'hl' for name in CASES
+               for t in range(8, through+1)}
+    lines = []
+    for ep, t, raw in db.execute('SELECT ep,t,record FROM log ORDER BY rowid'):
+        row = json.loads(raw, object_pairs_hook=_unique)
+        if (type(ep) is not str or type(t) is not int or row['ep'] != ep
+                or type(row['input']['t']) is not int or row['input']['t'] != t
+                or type(row['answer']['t']) is not int or row['answer']['t'] != t):
+            raise ValueError('journal key mismatch')
+        if (ep, t) not in pending:
+            raise ValueError('unexpected or repeated cut')
+        pending.remove((ep, t))
+        lines.append(raw+'\n')
+    if pending:
+        raise ValueError('incomplete journal')
+    return ''.join(lines)
+
+
 def tick(root, t):
     import reader_memory
     import strict_advisors as strict
+    if t not in range(8,12):
+        raise ValueError('outside fixture')
     root.mkdir(exist_ok=True)
+    if t > 8 and not (root/'reader.db').is_file():
+        raise ValueError('missing journal')
     db = journal.open_db(root/'reader.db')
     try:
-        if t > 8:
-            assert journal.export(db) == (root/f'log-{t-1}').read_text()
+        expected = (root/f'log-{t-1}').read_text() if t > 8 else ''
+        if checked_export(db, t-1) != expected:
+            raise ValueError('journal differs from prior export')
         with (root/f'events-{t}').open('x') as trace:
             for side in 'hl':
                 for name in CASES:
@@ -99,7 +125,7 @@ def tick(root, t):
                     print(c.encode(dict(ep=ep, t=t, delivery=memo, actions=actions,
                                         calls=sum(calls.values()), first=a.digest(item))),
                           file=trace, flush=True)
-        (root/f'log-{t}').write_text(journal.export(db))
+        (root/f'log-{t}').write_text(checked_export(db, t))
     finally:
         db.close()
 
@@ -146,7 +172,7 @@ def read(root):
     c.answer = journal.answer = a.enot.scan = a.ballot = c.exact = c.strict = unavailable
     db = sqlite3.connect((root/'reader.db').resolve().as_uri()+'?mode=ro', uri=True)
     try:
-        final = journal.export(db)
+        final = checked_export(db, 11)
     finally:
         db.close()
     assert final == (root/'log-11').read_text()
