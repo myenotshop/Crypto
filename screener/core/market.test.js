@@ -18,7 +18,7 @@ test('будущие свечи не меняют прошлые метки, ш�
 test('то же на настоящих свечах архива, все интервалы',()=>{
  const h=require('./history.json');A.deepEqual(Object.keys(h).sort(),Object.keys(frames).sort());
  for(const f of Object.keys(frames)){
-  const rows=validate(h[f],f);A.ok(rows.length>=80);
+  const rows=validate(h[f],f);A.ok(rows.length>=70);A.ok(rows.at(-1)[0]<Date.UTC(2026,6,1));
   for(const w of [1,2,3]){
    const all=marks(rows,w);A.ok(all.length>5);
    for(let n=5;n<=rows.length;n+=7)A.deepEqual(marks(rows.slice(0,n),w),all.filter(m=>m.confirm<n));

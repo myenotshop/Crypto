@@ -1,8 +1,9 @@
 <article id="enotChart">
 <style>
-body[data-screen=chart] main>:not(header,#enotChart),
-body[data-screen=paper] main>:not(header,#msg,#pauseWarning,#paper),
-body[data-screen=radar] main>:is(#enotChart,#paper){display:none!important}
+body[data-screen=chart] main>:not(header,#enotChart,#trial),
+body[data-screen=paper] main>:not(header,#trial,#msg,#pauseWarning,#paper),
+body[data-screen=proof] main>:not(header,#proof),
+body[data-screen=radar] main>:is(#enotChart,#trial,#proof,#paper){display:none!important}
 #screens{margin:0;gap:4px}
 #screens button{border-color:transparent;background:none;color:var(--muted)}
 #screens button[aria-pressed=true]{color:var(--ink);background:var(--panel);border-color:var(--border);font-weight:650}
@@ -27,7 +28,7 @@ body[data-screen=radar] main>:is(#enotChart,#paper){display:none!important}
 </style>
 <div class="row"><span id="chName"></span><strong id="chPrice"></strong><small id="chLeft"></small>
 <form id="chPick" class="row push" style="margin-block:0"><input id="chSymbol" list="chPins" maxlength="36" spellcheck="false" autocomplete="off" aria-label="Монета в паре с USDT"><datalist id="chPins"></datalist><button>Показать</button><a id="chTv" target="_blank" rel="noopener noreferrer">TradingView ↗</a></form></div>
-<div class="row"><div class="row" id="chPeriods" aria-label="Интервал" style="margin-block:0"></div><button type="button" id="chLayer" class="push" aria-pressed="false">Урок 1 · Разметка</button></div>
+<div class="row"><div class="row" id="chPeriods" aria-label="Интервал" style="margin-block:0"></div><span class="row push" style="margin-block:0"><button type="button" id="chLayer" aria-pressed="false">Урок 1 · Разметка</button><button type="button" id="chTrades" aria-pressed="false">Сделки Енота</button></span></div>
 <div class="row"><span id="chFeed" role="status"></span><span class="row push" style="margin-block:0"><button type="button" id="chLive">Живой рынок</button><button type="button" id="chArchive">Архив BTC</button></span></div>
 <div id="chPlot"><div id="chHover"></div><div id="chEmpty">Загружаю свечи Binance…</div></div>
 <div class="row"><small>Повтор истории</small><button type="button" id="chPrev" aria-label="На свечу назад">←</button><input type="range" id="chRange" aria-label="Последняя видимая свеча"><button type="button" id="chNext" aria-label="На свечу вперёд">→</button><small id="chCount"></small></div>

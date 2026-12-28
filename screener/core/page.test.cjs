@@ -1,7 +1,7 @@
 'use strict';
 // Настоящий Chromium, ответы Binance имитируются. Нужен Playwright: node --test page.test.cjs
 const {test:one,describe,before,after}=require('node:test'),A=require('node:assert/strict'),path=require('node:path'),{pathToFileURL}=require('node:url');
-const {chromium}=require('playwright'),{next}=require('./market.js');
+const {chromium}=require('playwright'),{next,parse}=require('./market.js'),Trade=require('./trade.js');
 const url=pathToFileURL(process.env.ENOT_PAGE||path.join(__dirname,'Enot.html')).href,MIN=60000;
 let browser;
 before(async()=>{browser=await chromium.launch()});
@@ -18,6 +18,11 @@ function exchange(){
    return [t,...r.map(v=>v.toFixed(2)),'10',next(t,f)-1,'900000',open?m.trades:80];
   },
   klines(q){
+   if(q.get('startTime')){
+    const s=q.get('symbol'),f=q.get('interval'),size=next(0,f),out=[];
+    for(let t=Math.ceil(+q.get('startTime')/size)*size;t<=m.now&&out.length<+q.get('limit');t+=size)out.push(m.bar(s,f,t,t+size>m.now));
+    return out;
+   }
    const s=q.get('symbol'),f=q.get('interval'),n=+q.get('limit'),now=q.get('endTime')?+q.get('endTime'):m.now-m.late;
    const size=next(0,f==='1M'||f==='1w'?'1d':f),out=[];
    let t=Math.floor(now/size)*size;
@@ -44,6 +49,7 @@ async function start(m,{size={width:1360,height:900},touch=false,context}={}){
   if(m.fail)return route.fulfill({status:m.fail,headers,json:{}});
   if(m.hold&&u.search.includes(m.hold.match)){const body=m.klines(u.searchParams);await m.hold.until;return json(body)}
   if(p==='time')return json({serverTime:m.now});
+  if(p==='fundingRate')return json([0,1,2].map(k=>({symbol:u.searchParams.get('symbol'),fundingTime:floor(m.now,8*36e5)-k*8*36e5+3,fundingRate:'0.00010000'})).reverse().filter(x=>x.fundingTime>=+u.searchParams.get('startTime')));
   if(p==='klines')return u.searchParams.get('symbol')==='NOPEUSDT'?route.fulfill({status:400,headers,json:{code:-1121}}):json(m.klines(u.searchParams));
   const list=['SOLUSDT','XRPUSDT','DOGEUSDT'];
   if(p==='exchangeInfo')return json({rateLimits:[{rateLimitType:'REQUEST_WEIGHT',interval:'MINUTE',intervalNum:1,limit:2400}],symbols:['BTCUSDT',...list].map(symbol=>({symbol,pair:symbol,status:'TRADING',contractType:'PERPETUAL',quoteAsset:'USDT',marginAsset:'USDT',baseAsset:symbol.slice(0,-4),underlyingType:'COIN',underlyingSubType:[]}))});
@@ -165,12 +171,68 @@ test('радар работает рядом с графиком, монета �
 test('телефон: без вылета вбок, касание выбирает метку',async()=>{
  const m=exchange(),s=await start(m,{size:{width:390,height:844},touch:true});await s.until('source','live');
  await s.page.tap('#chLayer');
- for(const name of ['chart','radar','paper']){
+ for(const name of ['chart','radar','paper','proof']){
   await s.page.tap(`[data-screen=${name}]`);
   A.ok(await s.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name);
  }
  await s.page.tap('[data-screen=chart]');const box=await s.page.locator('#chPlot').boundingBox();let ok=false;
  for(let x=box.x+30;x<box.x+box.width-90&&!ok;x+=24){await s.page.touchscreen.tap(x,box.y+box.height*.4);await s.page.waitForTimeout(350);ok=/подтверждено/.test(await s.page.locator('#chNote').textContent())}
  A.ok(ok);await s.done();
+});
+test('пробная сделка: журнал равен движку, перезапуск, обрыв, пауза, вторая вкладка',async()=>{
+ const m=exchange(),size=36e5;m.now=floor(Date.now(),size)+1000;const s=await start(m);
+ await s.until('source','live');A.ok(await s.page.locator('#trStart').isEnabled());
+ await s.page.click('[data-tf="1h"]');await s.until('tf','1h');await s.page.click('#trStart');
+ const book=()=>s.page.evaluate(()=>JSON.parse(localStorage.getItem('enot-trial-v1')));
+ await s.page.waitForFunction(()=>localStorage.getItem('enot-trial-v1'));
+ const from=(await book()).state.cursor;A.equal(from,floor(m.now,size)-size);A.equal((await book()).events.length,0);
+ const tick=async()=>{await s.page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));};
+ const sync=()=>s.page.waitForFunction(t=>JSON.parse(localStorage.getItem('enot-trial-v1')).state.cursor===t,floor(m.now,size)-size,{timeout:9000,polling:50});
+ for(let i=0;i<40;i++){m.now+=size;await tick();await sync()}
+ const expected=()=>{
+  const q=new URLSearchParams({symbol:'BTCUSDT',interval:'1h',startTime:from-250*size,limit:1000});
+  const state=Trade.create(1000,from),rows=parse(m.klines(q),'1h',m.now).closed;
+  return {events:Trade.advance(state,rows,'1h'),state};
+ };
+ const same=async()=>{const b=await book(),e=expected(),plain=x=>x.map(({type,t,d,why,entry,stop,price})=>({type,t,d,why,entry,stop,price}));A.deepEqual(plain(b.events),plain(JSON.parse(JSON.stringify(e.events))));A.equal(b.state.cursor,e.state.cursor);return b};
+ let b=await same();A.ok(b.events.some(e=>e.type==='exit'));A.ok(b.events.filter(e=>e.type==='plan'||e.type==='skip').every(e=>e.intime));
+ // Счёт сходится с журналом, стоп есть у каждого входа.
+ const net=b.events.filter(e=>e.type==='exit').reduce((x,e)=>x+e.net,0);A.ok(Math.abs(b.state.equity-1000-net)<1e-9);
+ A.ok(b.events.filter(e=>e.type==='enter').every(e=>e.d*(e.entry-e.stop)>0));
+ A.ok(await s.page.locator('#trRows tr').count()>3);A.ok(+await s.page.locator('#trial').getAttribute('data-pins')>1);
+ // Обрыв: ничего не записано, потом досчитано.
+ m.fail='offline';m.now+=3*size;await tick();await s.page.waitForFunction(()=>/Нет связи/.test(document.getElementById('trFeed').textContent));
+ A.equal((await book()).state.cursor,b.state.cursor);m.fail=null;await tick();await sync();await same();
+ // Программа была закрыта 30 часов: решения восстановлены и помечены.
+ await s.page.goto('about:blank');m.now+=30*size;const old=b.events.length;await s.page.goto(url);await sync();b=await same();
+ A.ok(b.events.slice(old).some(e=>e.type!=='enter'&&!e.intime));
+ const two=await start(m,{context:s.ctx});await two.page.waitForFunction(()=>/другой вкладке/.test(document.getElementById('trNow').textContent));
+ A.ok(!await two.page.locator('#trStart').isEnabled());await two.page.close();
+ // Закрытие журнала сохраняет файл.
+ s.page.on('dialog',d=>d.accept());const [file]=await Promise.all([s.page.waitForEvent('download'),s.page.click('#trStop')]);
+ A.match(file.suggestedFilename(),/^enot-trial-BTC-1h/);A.equal(await book(),null);A.ok(await s.page.locator('#trStart').isVisible());
+ await s.done();
+});
+test('журнал не сохраняется или повреждён: наблюдение останавливается, старое не стирается',async()=>{
+ const m=exchange(),s=await start(m);await s.until('source','live');
+ await s.page.evaluate(()=>{const f=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='enot-trial-v1')throw Error('full');return f.call(this,k,v)}});
+ await s.page.click('#trStart');await s.page.waitForFunction(()=>/не сохранился/.test(document.getElementById('trFeed').textContent));
+ A.equal(await s.page.evaluate(()=>localStorage.getItem('enot-trial-v1')),null);
+ await s.page.evaluate(()=>{delete Storage.prototype.setItem});await s.page.reload();
+ for(const text of ['{битый','{"v":1}']){
+  await s.page.evaluate(x=>localStorage.setItem('enot-trial-v1',x),text);await s.page.reload();
+  await s.page.waitForFunction(()=>/повреждён/.test(document.getElementById('trNow').textContent));
+  A.equal(await s.page.evaluate(()=>localStorage.getItem('enot-trial-v1')),text);
+ }
+ await s.done();
+});
+test('сделки на архиве: до выбранной свечи, вкладка «Проверка» без сети',async()=>{
+ const m=exchange();m.fail='offline';const s=await start(m);
+ await s.page.click('#chArchive');await s.page.click('#chTrades');await s.page.click('[data-tf="1h"]');
+ const pins=async()=>+await s.page.locator('#trial').getAttribute('data-pins'),all=await pins();A.ok(all>10);
+ await s.page.evaluate(()=>{const r=document.getElementById('chRange');r.value=250;r.dispatchEvent(new Event('input'))});A.ok(await pins()<all&&await pins()>0);
+ await s.page.click('[data-screen=proof]');A.equal(await s.page.locator('#pfRows tr').count(),9);A.match(await s.page.locator('#pfVerdict').textContent(),/не зарабатывает/);
+ await s.page.locator('#pfPlot [data-v="3"]').click();A.match(await s.page.locator('#pfTip').textContent(),/^1 ч · точка ±1/);A.ok(!await s.page.locator('#trial').isVisible());
+ await s.done();
 });
 });

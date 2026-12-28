@@ -12,14 +12,14 @@ function screen(name){
 }
 for(const b of $('screens').children)b.onclick=()=>screen(b.dataset.screen);
 
-const KEY='enot-chart-v1',view={symbol:'BTCUSDT',tf:'15m',layer:false,mode:'all',width:2};
+const KEY='enot-chart-v1',view={symbol:'BTCUSDT',tf:'15m',layer:false,trades:false,mode:'all',width:2};
 try{
  const s=JSON.parse(localStorage.getItem(KEY))||{};
  if(Market.ticker(s.symbol||'')===s.symbol)view.symbol=s.symbol;
  if(Object.hasOwn(frames,s.tf))view.tf=s.tf;
  if(['all','low','high'].includes(s.mode))view.mode=s.mode;
  if([1,2,3].includes(s.width))view.width=s.width;
- view.layer=s.layer===true;
+ view.layer=s.layer===true;view.trades=s.trades===true;
 }catch{}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(view))}catch{}};
 
@@ -59,6 +59,8 @@ const colors={HL:'#65e2bf',HH:'#65e2bf',LL:'#ff9988',LH:'#ff9988'};
 const names={L:'Первый минимум',H:'Первый максимум',HL:'Минимум выше предыдущего',LL:'Минимум ниже предыдущего',LH:'Максимум ниже предыдущего',HH:'Максимум выше предыдущего',EQL:'Равные минимумы',EQH:'Равные максимумы'};
 
 const visible=()=>end===null?shown.rows:shown.rows.slice(0,end);
+const watchers=[];
+const tell=()=>{const v=shown&&{symbol:shown.symbol,tf:shown.tf,source:shown.source,rows:visible(),live:shown.source==='live'&&end===null,trades:view.trades};for(const f of watchers)f(v)};
 function feedText(state,text){el('Feed').dataset.state=state;el('Feed').textContent=text}
 function price(){
  const open=end===null&&live?shown?.open:null;
@@ -107,6 +109,7 @@ function mark(){
   !q?'Меток на графике '+current.length+'. Нажми на любую, чтобы увидеть, с чем Енот её сравнил.':
   q.tag+' · '+names[q.tag]+' · '+(q.prev?money(q.prev.p,digits)+' ('+stamp(rows[q.prev.i][0])+') → ':'')+money(q.p,digits)+' ('+stamp(q.t)+') · подтверждено ✓ закрытием в '+stamp(Market.next(rows[q.confirm][0],shown.tf));
  root.dataset.marks=current.map(m=>m.tag+':'+m.t).join(' ');
+ tell();
 }
 function show(symbol,tf,rows,open,source){
  const same=shown&&shown.symbol===symbol&&shown.tf===tf&&shown.source===source;
@@ -210,6 +213,8 @@ el('Symbol').onfocus=()=>{
 el('Live').onclick=()=>{live=true;open(view.symbol,view.tf)};
 el('Archive').onclick=()=>{live=false;open('BTCUSDT',view.tf)};
 el('Layer').onclick=()=>{view.layer=!view.layer;chosen=-1;save();mark()};
+function trades(on){view.trades=on;el('Trades').setAttribute('aria-pressed',String(on));save();tell()}
+el('Trades').onclick=()=>trades(!view.trades);el('Trades').setAttribute('aria-pressed',String(view.trades));
 el('Mode').value=view.mode;el('Width').value=view.width;
 el('Mode').onchange=()=>{view.mode=el('Mode').value;save();mark()};
 el('Width').onchange=()=>{view.width=Number(el('Width').value);chosen=-1;save();mark()};
@@ -252,5 +257,8 @@ setInterval(()=>{
  const s=o?Math.max(0,Math.ceil((Market.next(o[0],shown.tf)-Date.now()-shift)/1000)):0;
  el('Left').textContent=o?'до закрытия '+(s>=86400?Math.floor(s/86400)+' д ':'')+(s>=3600?String(Math.floor(s%86400/3600)).padStart(2,'0')+':':'')+String(Math.floor(s%3600/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'):'';
 },500);
+// Для пробной сделки: свечи на экране, рисование и общий формат чисел.
+window.EnotChart={candles,trades,clock,stamp:t=>{const p=parts(t);return p.day+'.'+p.month+' '+p.hour+':'+p.minute},money,
+ onDraw(f){watchers.push(f);tell()},open(symbol,tf){live=true;screen('chart');open(symbol,tf)}};
 screen('chart');open(view.symbol,view.tf);
 })();

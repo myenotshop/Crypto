@@ -3,7 +3,7 @@
 // node check.cjs --no-browser — без браузера.
 const fs=require('node:fs'),path=require('node:path'),{spawn}=require('node:child_process'),{build}=require('./build.cjs');
 if(build()!==fs.readFileSync(path.join(__dirname,'Enot.html'),'utf8'))throw Error('Enot.html отличается от исходников. Запусти node build.cjs.');
-const jobs=[['расчёты',['--test','market.test.js']],['радар',['../radar/check.cjs','2']]];
+const jobs=[['расчёты',['--test','market.test.js','trade.test.js','backtest.test.js']],['радар',['../radar/check.cjs','2']]];
 if(!process.argv.includes('--no-browser'))jobs.push(['браузер',['--test','page.test.cjs']]);
 for(const [name,args] of jobs){
  const p=spawn(process.execPath,args,{cwd:__dirname});let log='';
