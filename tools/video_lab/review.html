@@ -313,6 +313,12 @@ const streamWarning=transform==="mirror"?"Зеркальное отражени�
 const geometry=displayStream?.geometry??{};
 const geometryNotes=[];
 if(streamWarning)geometryNotes.push(streamWarning);
+if(geometry.track_display==="conflict")
+ geometryNotes.push("Размер показа MP4 не согласуется с пропорциями кадров. В разных плеерах наклон линий может отличаться");
+if(geometry.track_display==="aperture")
+ geometryNotes.push("Не удалось проверить размер показа MP4 из-за границ видимой области. На PNG могут быть видны края, скрытые плеером");
+if(geometry.track_display==="unverified")
+ geometryNotes.push("Не удалось проверить размер показа MP4. Сверьте форму графика с оригиналом");
 if(geometry.avc_aspect==="conflict")
  geometryNotes.push("MP4 и H.264 указывают разные пропорции пикселя. Нельзя уверенно судить о форме графика");
 if(geometry.avc_aspect==="unverified")
