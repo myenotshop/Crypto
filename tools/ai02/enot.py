@@ -1,5 +1,5 @@
 """Enot AI02. Local, deterministic candle reader. Synthetic ticks/minutes only."""
-from itertools import groupby
+from itertools import accumulate, groupby
 import json
 import sys
 
@@ -47,6 +47,15 @@ def scan(bars, field, tol, shelf):
     # Mirror lows so both sides use the same strict inequality.
     sign = 1 if field == 'h' else -1
     x = [sign * b[field] for b in bars]
+    # Only the visible prefix reaches scan. Lookup of a later breach is
+    # retrospective within that prefix. Never move confirmation back in time.
+    received = list(accumulate((bar['received'] for bar in bars), max))
+    above = [None] * len(x)
+    pending_levels = []
+    for pos, value in enumerate(x):
+        while pending_levels and x[pending_levels[-1]] < value:
+            above[pending_levels.pop()] = pos
+        pending_levels.append(pos)
     groups = []
     comparisons = []
     anchor = None
@@ -64,7 +73,7 @@ def scan(bars, field, tol, shelf):
         if anchor is not None:
             a = anchor
             diff = price-x[a]
-            breach = next((p for p in range(a+1,len(x)) if x[p] > x[a]), None)
+            breach = above[a]
             status = 'shelf_candidate' if flat else 'pair'
             if tol is None:
                 status = 'unknown_tolerance'
@@ -76,19 +85,19 @@ def scan(bars, field, tol, shelf):
                 status = 'breached_later'
             comparisons.append(dict(first=a+1, second=i+1, last=j+1,
                 delta_ticks=sign*diff, kind='flat' if flat else 'pivot',
-                known=max(b['received'] for b in bars[:j+2]), state=status,
+                known=received[j+1], state=status,
                 breach=None if breach is None else dict(slot=breach+1,
-                    price=sign*x[breach], known=max(b['received'] for b in bars[:breach+1]))))
+                    price=sign*x[breach], known=received[breach])))
         if not flat:
             anchor = i
     # A right neighbour is needed to confirm a pivot, not to observe a breach.
     edge = None
     pending = False
     if anchor is not None:
-        b = next((k for k in range(anchor+1,len(x)) if x[k] > x[anchor]), None)
+        b = above[anchor]
         if b is not None:
             edge = dict(first=anchor+1, slot=b+1, price=sign*x[b],
-                        known=max(r['received'] for r in bars[:b+1]))
+                        known=received[b])
         elif x[-1] >= x[-2]:
             pending = True
     return dict(groups=groups, comparisons=comparisons, pending=pending,
@@ -97,6 +106,9 @@ def scan(bars, field, tol, shelf):
 
 def decide(rows, t, length, tolerance=None, shelf=True):
     rows = cut(rows, t, length)
+    if type(shelf) is not bool:
+        return dict(version=VERSION, t=t, tolerance=None, sides={}, action='abstain',
+                    issues=[['shelf_flag', None]])
     bars, issues = validate(rows,t,length)
     tol = tolerance if type(tolerance) is int and tolerance >= 0 else None
     out = dict(version=VERSION, t=t, tolerance=tol, issues=issues, sides={})
