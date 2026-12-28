@@ -834,6 +834,71 @@ def line_strength(a, b, size):
     return best / 16
 
 
+def segment_hints(a, b, size):
+    """Locate runs, keeping possible translations distinct from isolated changes."""
+    w, h = size
+    delta = np.subtract(np.frombuffer(b, 'u1', w*h), np.frombuffer(a, 'u1', w*h),
+                        dtype=np.int16).reshape(h, w)
+    found = []
+    for axis, plane in (("row", delta), ("column", delta.T)):
+        length = plane.shape[1] // 16 * 16
+        if length < 64:
+            continue
+        blocks = plane[:, :length].reshape(len(plane), -1, 16).sum(2, dtype=np.int16)
+        for sign in (1, -1):
+            signed = blocks * sign
+            mask = signed > 160
+            mask[3:] &= signed[3:] - signed[:-3] > 160
+            mask[:-3] &= signed[:-3] - signed[3:] > 160
+            two = mask[:, 1:] & mask[:, :-1]
+            runs = two[:, 2:] & two[:, :-2]
+            borders = np.diff(runs.astype('i1'), axis=1, prepend=np.int8(0), append=np.int8(0))
+            if np.count_nonzero(borders) > 2*(32-len(found)):
+                return None  # mark the whole transition, never a partial shortlist
+            for (pos, left), (_, right) in zip(np.argwhere(borders == 1),
+                                               np.argwhere(borders == -1)):
+                start, end = int(left)*16, (int(right)+3)*16
+                found.append(dict(axis=axis, position=int(pos), start=start, end=end,
+                                  sign=sign, long=end-start >= max(144, .6*plane.shape[1])))
+    groups = dict(isolated=[], possible_motion=[], long_lines=[])
+    # One disappearing segment cannot explain two new ones. Prefer close spans,
+    # then the smallest displacement. This is a hint, never a tracking decision.
+    matches = []
+    for i, s in enumerate(found):
+        for j, t in enumerate(found[:i]):
+            if t['axis'] != s['axis'] or t['sign'] == s['sign']:
+                continue
+            displacement = abs(t['position']-s['position'])
+            error = max(abs(t['start']-s['start']), abs(t['end']-s['end']))
+            if displacement and error <= 16:
+                matches.append((error, displacement, i, j))
+    used = set()
+    for _, _, i, j in sorted(matches):
+        if i not in used and j not in used:
+            used.update((i, j))
+    for i, s in enumerate(found):
+        paired = i in used
+        s['paired'] = paired
+        key = 'long_lines' if s['long'] else 'possible_motion' if paired else 'isolated'
+        groups[key].append(s)
+    return groups
+
+
+def navigation():
+    return dict(state="local_only", isolated=[], possible_motion=[], long_lines=[],
+                uncertain=[], boundaries=[],
+                note="Секунды оригинала. Только переходы edges, не зачёт. row — строка, "
+                     "column — столбец, position и отрезок [start,end) в пикселях от нуля, "
+                     "по блокам 16. sign +1 — ярче, −1 — темнее. isolated — отдельные "
+                     "изменения. paired — похожий отрезок обратного знака в другом месте, "
+                     "возможно движение. Проверить также possible_motion и длинные long_lines, "
+                     "там могут быть уровни. Наложение и полоса ±3 вокруг каждого отрезка "
+                     "не оценены. uncertain — слишком много отрезков или нет локализации. "
+                     "boundaries — кадры без соседа с одной стороны. Слабые, плавные или "
+                     "стёртые сжатием линии могут пропасть. Пустота ничего не доказывает. "
+                     "Смотреть весь оригинал.")
+
+
 def source_lines(path, bounds):
     """Local navigation only. Never feed these hints into pair selection."""
     report = dict(state="unavailable", checked_transitions=0, edges=[], differences=[],
@@ -850,6 +915,7 @@ def source_lines(path, bounds):
         size = detail_size(path)
         require(max(size) >= 64 and len(bounds) >= 2, "insufficient_data")
         edges, differences, busy, breaks = [], [], [], []
+        nav = navigation()
         streak = hits = 0
 
         def span(first, last):
@@ -860,6 +926,9 @@ def source_lines(path, bounds):
             for i, (start, stop) in enumerate(bounds):
                 require(start < stop and (not i or bounds[i-1][1] <= start), "clock")
                 frame = read(i)
+                if (not i or bounds[i-1][1] != start or i+1 == len(bounds)
+                        or bounds[i+1][0] != stop):
+                    nav['boundaries'].append(span(i, i))
                 if not i or bounds[i-1][1] != start:
                     if i:
                         breaks.append(dict(frame=i, original_s=float(start)))
@@ -871,6 +940,20 @@ def source_lines(path, bounds):
                 edge = score > 10
                 if edge:
                     edges.append(dict(frame=i, original_s=float(start), strength=score))
+                    if nav['state'] == 'local_only':
+                        try:
+                            groups = segment_hints(prev, frame, size)
+                            when = dict(frame=i, original_s=float(start))
+                            if not groups or not any(groups.values()):
+                                nav['uncertain'].append(when)
+                            else:
+                                for key, items in groups.items():
+                                    if items:
+                                        nav[key].append(dict(**when, segments=items))
+                        except (ValueError, ArithmeticError, LookupError, TypeError,
+                                MemoryError, RuntimeError, OSError):
+                            nav = navigation()
+                            nav['state'] = 'unavailable'
                 streak = streak+1 if edge else 0
                 if streak >= 5:
                     # Rebase through a busy run, retaining even the boundary edges.
@@ -891,6 +974,9 @@ def source_lines(path, bounds):
                 hits += int(edge or different)
                 prev = frame
         checked = len(bounds)-1-len(breaks)
+        if not checked:
+            nav['state'] = 'no_pairs'
+        report['navigation'] = nav
         report.update(state="local_only" if checked else "no_pairs", checked_transitions=checked,
                       edges=edges, differences=differences, busy=busy, breaks=breaks,
                       high_background=4*hits >= checked if checked else None)
