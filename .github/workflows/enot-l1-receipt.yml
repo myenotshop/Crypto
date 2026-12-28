@@ -1,0 +1,27 @@
+name: Enot L1 measurement receipt
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'отчёты/замеры-редактора/L1-*.json'
+permissions:
+  pull-requests: write
+jobs:
+  signal:
+    if: github.repository == 'myenotshop/Crypto' && github.event.repository.private && github.actor == 'myenotshop' && startsWith(github.event.head_commit.message, 'Енот · замер L1 ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Notify L1 review once per commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          pr='repos/myenotshop/Crypto/issues/1163/comments'
+          marker="ENOT-L1-015 MEASURED $GITHUB_SHA"
+          seen=$(gh api "$pr" --paginate --jq '.[] | select(.user.login=="github-actions[bot]") | .body')
+          if ! grep -Fxq "$marker" <<< "$seen"; then
+            gh api "$pr" --method POST -f body="$marker" --silent
+          fi
