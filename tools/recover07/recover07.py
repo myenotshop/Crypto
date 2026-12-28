@@ -70,7 +70,7 @@ class Gate:
 
     def observe(self, position, received, y, audit=False):
         """position — тик решения. True, если это новое доказательство, False для старого или повторного исхода."""
-        if type(position) is not int or type(received) is not int or type(y) is not int or y not in (0, 1):
+        if type(position) is not int or type(received) is not int or type(y) is not int or y not in (0, 1) or type(audit) is not bool:
             raise ValueError('bad outcome')
         if position <= self._start:
             return False                                        # решено до сигнала: восстановленное старое не считается
