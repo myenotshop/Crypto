@@ -130,12 +130,74 @@ def inspect(source, before):
             print(name, 'blocked')
 
 
+def stop_again(root, target, t):
+    # After one more full event, interrupt recovery before the last episode.
+    original = sim.journal.append
+
+    def interrupted(db, ep, packet):
+        if ep == sim.ORDER[-1]:
+            os._exit(74)
+        assert ep == sim.ORDER[-2]
+        return original(db, ep, packet)
+
+    sim.journal.append = interrupted
+    sim.recover(root, target, t)
+    raise AssertionError('recovery did not stop')
+
+
+def repeated(source):
+    """Build only the prefix available at each cut. Never copy a future row."""
+    with TemporaryDirectory() as tmp:
+        for t in (8, 9, 10):
+            root, middle, target = (Path(tmp)/f'{label}-{t}' for label in ('old','mid','new'))
+            root.mkdir()
+            for k in range(8, t):
+                for name in ('events','log'):
+                    shutil.copyfile(source/f'{name}-{k}', root/f'{name}-{k}')
+            events, export = f'events-{t}', f'log-{t}'
+            lines = (source/events).read_bytes().splitlines(keepends=True)
+            rows = (source/export).read_text().splitlines()
+            (root/events).write_bytes(b''.join(lines[:-2]))
+            db = sim.journal.open_db(root/'reader.db')
+            try:
+                with db:
+                    for line in rows[:-2]:
+                        entry = json.loads(line)
+                        db.execute('INSERT INTO log VALUES (?,?,?)',
+                                   (entry['ep'], entry['input']['t'], line))
+            finally:
+                db.close()
+            saved = state(root)
+            child = subprocess.run([sys.executable,'-I','-B',__file__,'stop-again',
+                                    str(root),str(middle),str(t)], capture_output=True, timeout=20)
+            assert child.returncode == 74, child.stderr
+            assert state(root) == saved and not (middle/export).exists()
+            assert (middle/events).read_bytes() == b''.join(lines[:-1])
+            frozen = state(middle)
+            # Start a new interpreter reading only the recovered copy.
+            subprocess.run([sys.executable,'-I','-B',sim.__file__,'recover',
+                            str(middle),str(target),str(t)], check=True, timeout=20)
+            assert state(middle) == frozen and state(root) == saved
+            for name in (events, export):
+                assert (target/name).read_bytes() == (source/name).read_bytes()
+            last = json.loads((target/events).read_text().splitlines()[-1])
+            assert last['ep'] == 'l-near'
+            assert (last['delivery'] is not None) == (t == 9)
+            assert last['actions']['off'] == ('abstain' if t == 8 else 'mark')
+            assert last['actions']['bound/A'] == last['actions']['bound/AB'] == 'abstain'
+            print(t, '12 -> 13 -> 14', last['actions']['off'], last['actions']['bound/AB'])
+
+
 if __name__ == '__main__':
     if not __debug__:
         raise RuntimeError('assertions required')
     sys.addaudithook(sim.a.offline)
+    if sys.argv[1] == 'stop-again':
+        stop_again(Path(sys.argv[2]), Path(sys.argv[3]), int(sys.argv[4]))
     op, path = sys.argv[1:]
-    if op in ('between','orphan'):
+    if op == 'again':
+        repeated(Path(path))
+    elif op in ('between','orphan'):
         interrupt(Path(path),op)
     else:
         assert op in ('before','after')
