@@ -67,25 +67,38 @@ class Grid:
 
 class Pairs:
     """Balance eight time slices by pair count, prefer locally unusual changes."""
+    # At most one rejected neighbour. Larger frames use the uncached path.
+    cache_bytes = 16 * 1024**2
+
     def __init__(self, root, budget, encode):
         self.root, self.budget, self.encode = root, budget, encode
         self.used = 0
         self.refs, self.sizes = {}, {}
         self.groups = [[] for _ in range(8)]
+        self._pending = None
 
     def path(self, i):
         return self.root / f"frame-{i:09d}.png"
 
     def offer(self, i, fraction, score, before, after):
+        pending, self._pending = self._pending, None
         if not self.budget:
             return
         target = self.groups[min(7, max(0, int(8*fraction)))]
         entry = score, zlib.crc32(str(i).encode("ascii")), i
         # No partial pair. Account for shared neighbours, including during eviction.
         add = {}
-        for j, rgb in ((i-1, before), (i, after)):
-            if j not in self.refs:
-                add[j] = self.encode(rgb)
+        if i-1 not in self.refs:
+            if pending is not None and pending[0] == i-1 and pending[1] is before:
+                add[i-1] = pending[2]
+            else:
+                add[i-1] = self.encode(before)
+        del pending
+        if i not in self.refs:
+            data = add[i] = self.encode(after)
+            if (type(after) is bytes and type(data) is bytes
+                    and len(after) + len(data) <= self.cache_bytes):
+                self._pending = (i, after, data)
         if sum(len(v) for v in add.values())+self.sizes.get(i-1, 0) > self.budget:
             return
         for j in (i-1, i):
@@ -108,8 +121,11 @@ class Pairs:
             if j in self.refs:
                 with self.path(j).open("xb") as out:
                     out.write(data)
+        if i in self.refs:
+            self._pending = None
 
     def finish(self, spool):
+        self._pending = None
         missing, first = 0, None
         active = {}
         spool.seek(0)
