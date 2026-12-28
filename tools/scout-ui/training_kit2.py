@@ -15,7 +15,11 @@ Only the bound launcher is the supported writer; intentionally extracting and ex
   - training_bind.bind turns that into a map or refuses; any cancel or refusal ends before the first write;
   - shows the map (what is protected: R with all inside and above it; what is unknown: parts placed outside R)
     and asks for agreement; then training_start.main with protect=[R], the binding checked again after the profile
-    agreement and right before the first folder is made.
+    agreement and right before the first folder is made;
+  - after the window is open the same map, the kit folder and the private runtime copy are compared again on entry
+    into every action of the window (list, new attempt and plan, reading, reveal); any difference stops that window
+    for good before the action lists, writes or reveals anything, with the reason shown. No locking: a change made
+    during an action, after its check, is not excluded.
 Trust boundary, named here and in the guide: SHA-256 of the kit-2 ZIP, SHA-256 of Проверка/training_kit2.py and
 SHA-256 of the handoff ZIP, all three received separately from the files. Inside them nothing is a trust root:
 the launcher pins the other files, TRAINING.json is derived, this checker rebuilds the archive byte for byte;
@@ -84,6 +88,8 @@ FILES = __FILES__
 META = __META__
 RUNTIME = __RUNTIME__
 NAMES = frozenset((*FILES, OWN, 'TRAINING.json'))
+ACTIONS = (('names', 'список истории'), ('new', 'новая попытка и план'), ('read', 'чтение истории и результата'),
+           ('reveal', 'раскрытие исхода'))
 DIRS = frozenset(p.as_posix() for name in NAMES for p in Path(name).parents if str(p) != '.')
 NO_BINDING = ('Без привязки тренировка не открывается: нужны корень передачи, папка комплекта передачи, '
               'его архив и SHA-256 архива, полученный отдельно')
@@ -154,6 +160,39 @@ def runtime(raw):
         found = {x.filename: z.read(x) for x in infos}
     need(all(sha256(found[x]).hexdigest() == RUNTIME[x] for x in RUNTIME), 'Служебные файлы изменены')
     return found
+
+
+def unchanged(folder, payload):
+    # The private runtime copy holds exactly the payload, byte for byte, nothing more.
+    found, pending = {}, [folder]
+    while pending:
+        for item in pending.pop().iterdir():
+            st, name = item.lstat(), item.relative_to(folder).as_posix()
+            if stat.S_ISDIR(st.st_mode) and not linked(st):
+                pending.append(item)
+            elif not (stat.S_ISREG(st.st_mode) and not linked(st) and name in payload):
+                return False
+            else:
+                found[name] = item.read_bytes()
+    return found == payload
+
+
+def hold(store, check):
+    # The window's own store, with the binding checked on entry into each action, before it lists, writes or reveals.
+    base, inside = type(store), []
+    def guarded(name, kind):
+        def call(self, *args, **named):
+            if inside:                      # a nested call of the same action was already checked on entry
+                return getattr(base, name)(self, *args, **named)
+            check(kind)
+            inside.append(name)
+            try:
+                return getattr(base, name)(self, *args, **named)
+            finally:
+                inside.pop()
+        return call
+    store.__class__ = type('Held', (base,), {x: guarded(x, kind) for x, kind in ACTIONS})
+    return store
 
 
 def materialize(folder, payload):
@@ -255,6 +294,30 @@ def start(file, ask=None, say=None, only_map=None):
             raise made.Refused(str(error) if type(error).__name__ == 'Refused' else 'Привязка недоступна') from None
         if not same:
             raise made.Refused('Привязка изменилась после согласия. Ничего не создано')
+
+    stopped, folder = [], None
+    def current(kind):
+        # The consent was given to this exact map; any later difference stops this window for good, before the action.
+        if stopped:
+            raise ValueError(stopped[0])
+        try:
+            again()
+            need(folder is not None and unchanged(folder, payload), 'Служебная копия программы изменилась')
+        except Exception as error:
+            reason = str(error) if type(error).__name__ == 'Refused' else 'Привязка недоступна: ' + type(error).__name__
+            stopped.append(f'Учебное окно остановлено. Привязка изменилась после открытия, действие «{kind}» не выполнено, '
+                           f'ничего не записано и не раскрыто. {reason}. Закройте окно, восстановите раскладку '
+                           'и откройте тренировку заново')
+            say(stopped[0])
+            try:
+                ask.refuse(stopped[0])
+            except Exception:
+                pass
+            raise ValueError(stopped[0]) from None
+
+    class Held(binder.Bound):
+        def show(self, app, store, path):
+            return self.ask.show(app, hold(store, current), path)
     say(f'Файлы тренировки сверены: {len(files)}. Защищён корень передачи: {seen["root"]}')
     try:
         # Only now create a private disposable runtime; no executable engine files in the unpacked kit.
@@ -263,7 +326,7 @@ def start(file, ask=None, say=None, only_map=None):
             materialize(folder, payload)
             made.HERE = folder
             made.__file__ = str(folder / 'training_start.py')
-            return made.main(binder.Bound(ask, again), protect=[Path(seen['root'])])
+            return made.main(Held(ask, again), protect=[Path(seen['root'])])
     except (Exception, KeyboardInterrupt) as error:
         text = 'Тренировка не открыта. Служебная копия недоступна: ' + type(error).__name__
         say(text)
@@ -326,6 +389,9 @@ py -3 -I -B C:\\Enot\\train2\\{checks}\\{own} --check-unpacked C:\\Enot\\train2.
 Что защищено и что нет
 {unproven}
 Не переносите части передачи за пределы корня: перенесённая часть станет неизвестной.
+Пока окно открыто, перед каждым действием (список, новая попытка, чтение, раскрытие) карта, папка комплекта и служебная копия
+сверяются заново. Если что-то переименовано, перемещено, подменено или изменено, окно останавливается до действия: ничего не
+записано и не раскрыто. Закройте его, восстановите раскладку и откройте тренировку заново; то же окно не продолжит.
 Между проверкой и записью папки сверяются заново, но не блокируются: одновременную подмену другой программой это не исключает.
 
 Чему доверять
@@ -370,7 +436,8 @@ def contents(fixed, own):
              GUIDE: dos(TEXT.format(cmd=CMD, checks=CHECKS, own=OWN, note=NOTE, manifest=MANIFEST, unproven=UNPROVEN))}
     header = dict(format=FORMAT, synthetic=True, market_data=False, training_start=START, training_bind=BIND, engine=ENGINE,
                   start=[CMD, LAUNCH], runtime=PAYLOAD, runtime_files={x: digest(fixed[x]) for x in sorted(fixed)}, binding='обязательна: корень, папка комплекта передачи, его архив и SHA-256',
-                  protects='явно указанный и проверенный корень передачи', unproven=UNPROVEN, note=NOTE,
+                  protects='явно указанный и проверенный корень передачи',
+                  actions='карта, комплект и служебная копия сверяются перед каждым действием окна', unproven=UNPROVEN, note=NOTE,
                   history='enot-scout-training-kit/1 сохраняется отдельно и защищённым входом не является')
     files[LAUNCH] = dos(LAUNCHER.replace('__FILES__', '{\n' + ''.join(
         f'    {name!r}: {digest(raw)!r},\n' for name, raw in sorted(files.items())) + '}').replace('__META__', repr(header)).replace('__RUNTIME__', repr(header['runtime_files'])), 'utf-8')

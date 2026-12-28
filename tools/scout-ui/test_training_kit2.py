@@ -70,6 +70,62 @@ class P:
             out = [name, pin, result, [report['single_case']['values'][r]['net'] for r in ('local', 'A', 'B')] if report else None, s.names()]
         elif step == 'reveal':
             pin = s.read(name)[0]; out = s.reveal(name, expected_pin=pin)
+        elif step.startswith('stale-'):
+            # The window is open and agreed; the layout changes between actions, never inside one.
+            act, change = step[6:], swap.split('+')
+            pin = s.read(name)[0] if act == 'reveal' else None
+            mutate(change[0])
+            snap = layout()
+            def attempt():
+                try:
+                    if act == 'new':
+                        s.new()
+                    elif act == 'reveal':
+                        s.reveal(name, expected_pin=pin)
+                    elif act == 'read':
+                        s.read(name)
+                    else:
+                        s.names()
+                    return 'done'
+                except Exception as error:
+                    return [type(error).__name__, str(error)]
+            got = attempt()
+            if 'restore' in change:
+                mutate('restore-' + change[0])
+            act = 'names'          # the next action of the same window: the list
+            out = [got, attempt(), snap == layout()]
+def layout():
+    rows = []
+    for top, dirs, files in sorted(os.walk(os.path.dirname(root))):
+        for x in sorted(dirs + files):
+            st = os.lstat(os.path.join(top, x)); rows.append([os.path.join(top, x), st.st_ino, st.st_size, st.st_mtime_ns])
+    return rows
+def append(path, raw=b'\0'):
+    with open(path, 'ab') as f:
+        f.write(raw)
+def mutate(change):
+    kit = os.path.dirname(launcher)
+    if change == 'root-copy':
+        os.rename(root, root + '.old'); shutil.copytree(root + '.old', root)
+    elif change == 'part-renamed':
+        os.rename(os.path.join(root, 'b'), os.path.join(root, 'b2'))
+    elif change == 'restore-part-renamed':
+        os.rename(os.path.join(root, 'b2'), os.path.join(root, 'b'))
+    elif change == 'archive':
+        append(archive)
+    elif change == 'unpacked':
+        part = sorted(x for x in os.listdir(handoff) if x != 'HANDOFF.json' and os.path.isfile(os.path.join(handoff, x)))[0]
+        append(os.path.join(handoff, part))
+    elif change == 'kit':
+        append(os.path.join(kit, 'Начните с этого файла.txt'), b'\r\n')
+    elif change == 'kit-moved':
+        os.rename(kit, kit + '.old'); shutil.copytree(kit + '.old', kit)
+    elif change == 'runtime':
+        home = os.path.expanduser('~')
+        [tmp] = [os.path.join(home, x) for x in os.listdir(home) if x.startswith('enot-training-runtime-')]
+        append(os.path.join(tmp, 'tools', 'enot-eval', 'panel.py'), b'\n')
+    else:
+        assert change == 'none', change
 out = None
 code = m.start(launcher, P())
 print(json.dumps([code, out, asked]))
@@ -362,6 +418,66 @@ class Kit2(unittest.TestCase):
                 self.assertIn('Привязка', text)
                 self.assertFalse(target.exists())
 
+    # (5) the open window: the binding is checked again before each action, not only at the start
+
+    def stale_profile(self, label):
+        """One profile outside every root, with a plan-only attempt and a revealed one, made by the lawful path."""
+        shell = self.work / f'{label}-setup'
+        shell.mkdir()
+        with patch.object(self, 'work', shell):
+            root = self.delivery()
+        folder = self.top / 'Training' / label
+        folder.parent.mkdir(exist_ok=True)
+        def go(step, name='-'):
+            (code, out, asked), text = self.run_kit(root, step, folder, name)
+            self.assertEqual(code, 0, text)
+            return out
+        go('create')
+        plan_only = go('plan')[0]
+        revealed = go('plan')[0]
+        go('reveal', revealed)
+        return folder, plan_only, revealed
+
+    def test_binding_rechecked_before_each_action(self):
+        folder, plan_only, revealed = self.stale_profile('stale')
+        acts = {'names': '-', 'new': '-', 'read': revealed, 'reveal': plan_only}
+        for change in ('root-copy', 'part-renamed', 'archive', 'unpacked', 'kit', 'kit-moved', 'runtime'):
+            for act, name in acts.items():
+                with self.subTest(change=change, act=act):
+                    shell = self.work / f'{change}-{act}'
+                    shell.mkdir()
+                    with patch.object(self, 'work', shell):
+                        root = self.delivery()
+                    before = tree(folder)
+                    (code, out, asked), text = self.run_kit(root, 'open', folder, name, swap='-')
+                    self.assertEqual(code, 0, text)
+                    (code, out, asked), text = self.run_kit(root, f'stale-{act}', folder, name, swap=change)
+                    self.assertEqual((code, asked), (0, ['binding', 'agree', 'action', 'agree', 'show']), text)
+                    got, later, untouched = out
+                    self.assertEqual(got[0], 'ValueError', text)
+                    self.assertIn('Привязка изменилась после открытия', got[1])
+                    self.assertEqual(later[0], 'ValueError', 'a stale window must stay stopped')
+                    self.assertIn('Привязка изменилась после открытия', later[1])
+                    self.assertTrue(untouched, 'the delivery or the kit was written by the refused action')
+                    self.assertEqual(tree(folder), before, 'the training profile was written after the change')
+                    self.assertEqual(text.count('REFUSE Учебное окно остановлено'), 1, text)
+                    self.assertNotIn('"net"', text)
+
+    def test_unchanged_and_restored_layout_keep_working(self):
+        folder, plan_only, revealed = self.stale_profile('kept')
+        root = self.delivery()
+        for act, name in (('names', '-'), ('read', revealed), ('new', '-'), ('reveal', plan_only)):
+            with self.subTest(act):
+                (code, out, asked), text = self.run_kit(root, f'stale-{act}', folder, name, swap='none')
+                self.assertEqual((code, out), (0, ['done', 'done', True]), text)
+                self.assertNotIn('REFUSE', text)
+        # a part renamed and put back inside one session: that session stays stopped, a newly opened one works
+        (code, out, asked), text = self.run_kit(root, 'stale-names', folder, '-', swap='part-renamed+restore')
+        self.assertEqual(code, 0, text)
+        self.assertEqual([x[0] for x in out[:2]], ['ValueError', 'ValueError'], text)
+        self.assertEqual(self.run_kit(root, 'again', folder, revealed)[0][0], 0)
+        (code, out, asked), text = self.run_kit(root, 'stale-read', folder, revealed, swap='none')
+        self.assertEqual(out, ['done', 'done', True], text)
 
     def test_no_direct_unbound_start(self):
         root = self.delivery()
