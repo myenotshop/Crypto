@@ -35,7 +35,7 @@ def plan(source, media, start, stop):
         audio = None
     if video["rotation"] or video["display_transform"] not in (None, "identity"):
         raise IntakeError("display_transform")
-    if video.get("geometry", {}).get("avc_aspect"):
+    if any(video.get("geometry", {}).get(key) for key in ("avc_aspect", "track_display")):
         raise IntakeError("pixel_aspect")
     if any(t["gaps"] or t["overlaps"] or
             set(t["flags"]) & {"non_increasing_pts", "missing_pts", "frame_count_mismatch"}
