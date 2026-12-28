@@ -190,7 +190,10 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <div class="sub" id="storageNote"></div>
 <p>Фиксируем появление раннего роста или всплеска по фильтрам BTC и спреда при завершении прохода. Поиск по тикеру и вкладки влияют только на показ. При смене порогов старые записи сохраняют свои условия. История хранит 120 последних наблюдений. При перезагрузке используем минуту и состав последнего отбора, даже если новых строк не было. После перерыва или выхода из отбора возможна новая запись. В старых файлах без этих данных продолжение может записаться повторно. Активность означает, что на одной из следующих трёх минут выполнялось хотя бы одно условие всплеска, в том числе по обороту за 5 минут. Сравнение идёт по закрытым минутам и не учитывает исполнение сделки.</p>
 </details>
-<div id="watchhead"  class="line"><b>Мои монеты</b><form id="edit"><input id="add" type="text" aria-label="Добавить тикер" maxlength="250" placeholder="STRK, SOL, …"><button type="submit">+ Добавить</button></form></div>
+<div id="watchhead"  class="line"><b>Мои монеты</b>
+<label for="tvPeriod">TradingView · <select id="tvPeriod" aria-label="Интервал графика TradingView">
+<option value="1">М1</option><option value="5">М5</option><option value="15" selected>М15</option><option value="60">Н1</option><option value="240">Н4</option></select></label><form id="edit"><input id="add" type="text" aria-label="Добавить тикер" maxlength="250" placeholder="STRK, SOL, …"><button type="submit">+ Добавить</button></form></div>
+<small>TV ↗ открывает текущий график бессрочного контракта Binance. При скрытии вкладки радар остановится.</small>
 <div id="watch"></div><div id="watchmsg">Здесь видны все фазы. Звезда добавляет монету, крестик убирает её из списка.</div>
 <details id="anchors"><summary>Откат от импульса · задать две цены</summary>
 <form id="measure"><nav><label>Монета<input id="ticker" maxlength="30" value="STRK" required></label><label>Старт<input id="start" inputmode="decimal" placeholder="0,05519" required></label><label>Конец<input id="end" inputmode="decimal" placeholder="0,05881" required></label><button type="submit">Отметить</button><button type="button" id="clear">Убрать замер</button></nav></form>

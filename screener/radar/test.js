@@ -85,7 +85,7 @@ function simulate(status=200,localStorage,quotes){
  const ctx=vm.createContext({document:doc,localStorage,fetch,Date:FakeDate,setTimeout,clearTimeout,AbortController,setInterval(){},URL});
  vm.runInContext(read('radar.js')+'\n'+read('history.js')+'\n'+read('feed.js')+'\n'+read('view.js')+'\n'+read('journal.js'),ctx);
  vm.runInContext("for(const id of Object.keys(fields))$(id).value=fields[id][1];$('mode').value='now';$('weak').checked=$('liquid').checked=true",ctx);
- return {elements,run:()=>vm.runInContext('scan(new AbortController().signal)',ctx)};
+ return {elements,doc,run:()=>vm.runInContext('scan(new AbortController().signal)',ctx)};
 }
 test('public scan to rendered candidate with a simulated exchange',async()=>{
  const env=simulate();await env.run();const d=env.elements;
@@ -172,6 +172,8 @@ test('embedded radar pauses before opening a ticker, no chart on return',()=>{
  vm.runInContext('('+bridge.toString()+')(el,()=>false,select);',ctx);
  vm.runInContext(read('radar.js')+'\n'+read('history.js')+'\n'+read('feed.js')+'\n'+read('view.js')+'\n'+read('journal.js')+'\nrunning=true;',ctx);
  elements.radarOpen.onclick();assert.ok(desk.open);assert.equal(inputs.back.hidden,false);
+ root.click({target:{closest:()=>({dataset:{tv:'STRKUSDT'},href:'https://www.tradingview.com/chart/?symbol=BINANCE%3ASTRKUSDT.P&interval=15'})},preventDefault(){assert.fail('blocked TradingView')}});
+ assert.equal(desk.open,true);assert.deepEqual(picks,[]);
  root.click({target:{closest:()=>({href:'https://digash.live/app/coins-view/BINANCE_FUTURES/STRKUSDT'})},preventDefault(){}});
  assert.deepEqual(picks,['STRKUSDT']);assert.equal(vm.runInContext('running',ctx),false);
  assert.equal(desk.open,false);elements.radarOpen.onclick();inputs.back.onclick();
@@ -472,4 +474,27 @@ test('paper UI renders stored plan and refuses unsafe symbols',()=>{
  const storage={getItem:k=>k==='enot-paper-v1'?JSON.stringify(state):null};
  const state=startPaper();assert.match(simulate(200,storage).elements.paperRows.innerHTML,/ETHUSDT/);
  state.log[0].symbol='<img>USDT';assert.equal(simulate(200,storage).elements.paperRows.innerHTML,'');
+});
+test('TradingView changes only the chart links, with no rescanning',async()=>{
+ const env=simulate(),d=env.elements;
+ d.tvPeriod.value='15';await env.run();
+ assert.match(d.rows.innerHTML,/BINANCE%3AETHUSDT\.P&amp;interval=15"/);
+ assert.match(d.watch.innerHTML,/data-tv="STRKUSDT" target="_blank" rel="noopener noreferrer"/);
+ assert.match(d.rows.innerHTML,/digash\.live/);
+ const link={dataset:{tv:'ETHUSDT'},setAttribute(k,v){this[k]=v},removeAttribute(k){delete this[k]}};
+ env.doc.querySelectorAll=s=>{assert.equal(s,'a[data-tv]');return [link]};
+ for(const name of ['watch','rows'])Object.defineProperty(d[name],'innerHTML',{set(){assert.fail('redraw')}});
+ for(const value of ['1','5','15','60','240']){
+  d.tvPeriod.value=value;d.tvPeriod.onchange();
+  assert.equal(link.href,'https://www.tradingview.com/chart/?symbol=BINANCE%3AETHUSDT.P&interval='+value);
+  assert.equal(link.title,link['aria-label']);assert.equal(link.hidden,false);
+ }
+ d.tvPeriod.value='5&other=bad';d.tvPeriod.onchange();
+ assert.equal(link.href,undefined);assert.equal(link.hidden,true);
+});
+test('TradingView shortcut does not redirect ambiguous symbols',()=>{
+ const env=simulate(),d=env.elements;d.tvPeriod.value='15';
+ d.add={value:'1000PEPE, АБВ, ABC_DEF'};d.edit.onsubmit({preventDefault(){}});
+ assert.match(d.watch.innerHTML,/1000PEPEUSDT\.P&amp;interval=15/);
+ assert.doesNotMatch(d.watch.innerHTML,/BINANCE%3A(?:АБВ|ABC_DEF)/);
 });

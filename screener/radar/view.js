@@ -89,11 +89,30 @@ function btcNote(x,p){
  const warning=x.weakSensitive?'<br>Отбор зависит от последней минуты<br>Без неё · '+btcReason(x.withoutLast,p):'';
  return '<small class="btcNote'+(warning?' wake':'')+'">'+btcReason(x,p)+warning+'</small>';
 }
+// A manual shortcut only. No vendor script, account data or history is transmitted on load.
+function tvTarget(symbol){
+ if(!valid(symbol)||!/^[A-Z0-9]{1,32}USDT$/.test(symbol))return '';
+ const minutes=$('tvPeriod').value;
+ if(!['1','5','15','60','240'].includes(minutes))return '';
+ const label='TradingView · Binance '+symbol+'.P · '+minutes+' мин · текущий рынок';
+ return {label,href:'https://www.tradingview.com/chart/?symbol=BINANCE%3A'+symbol+'.P&interval='+minutes};
+}
+function tvChartLink(symbol){
+ const t=tvTarget(symbol);
+ return t?' <a data-tv="'+symbol+'" target="_blank" rel="noopener noreferrer" title="'+t.label+'" aria-label="'+t.label+'" href="'+t.href.replace('&','&amp;')+'">TV ↗</a>':'';
+}
+function refreshTV(){
+ for(const a of scope.querySelectorAll('a[data-tv]')){
+   const t=tvTarget(a.dataset.tv);
+   if(!t){a.removeAttribute('href');a.hidden=true;continue}
+   a.href=t.href;a.title=t.label;a.setAttribute('aria-label',t.label);a.hidden=false;
+ }
+}
 function watch(){
  $('watch').innerHTML=[...pins].map(symbol=>{
    const x=data.find(a=>a.symbol===symbol);
    const label=!snap?'Ждёт сканирования':!snap.universe.includes(symbol)?'Нет пары в списке Binance':'Нет свежего ряда свечей';
-   return '<div class="pin"><div class="line"><a target="_blank" rel="noopener noreferrer" href="https://digash.live/app/coins-view/BINANCE_FUTURES/'+encodeURIComponent(symbol)+'">'+symbol.slice(0,-4)+' ↗</a><button class="icon" aria-label="Убрать '+symbol+'" data-pin="'+symbol+'">×</button></div>'+
+   return '<div class="pin"><div class="line"><a target="_blank" rel="noopener noreferrer" href="https://digash.live/app/coins-view/BINANCE_FUTURES/'+encodeURIComponent(symbol)+'">'+symbol.slice(0,-4)+' ↗</a>'+tvChartLink(symbol)+'<button class="icon" aria-label="Убрать '+symbol+'" data-pin="'+symbol+'">×</button></div>'+
     measured(symbol,x)+(x?'<small>Закрытие М1 · '+price(x.close)+'</small><div class="'+x.phase+'">'+waveLabel(x)+' · '+(x.delta>0?'+':'')+fmt(x.delta)+'% за 5м</div><small>1м '+turnover(x.q)+' · '+fmt(x.r1,1)+'×</small><small>5м '+turnover(x.q5)+' · '+fmt(x.r5,1)+'×</small><small>BTC 15м / 1ч / лаг · '+fmt(x.fast)+' / '+fmt(x.hour)+' / '+fmt(x.lag)+'</small>'+btcNote(x,x.thresholds)+'<small>Спред '+spreadLabel(x.spread,x.tableSpreadLimit)+'</small>':'<small>'+label+'</small>')+'</div>';
  }).join('');
 }
@@ -119,6 +138,7 @@ function togglePin(e){
 }
 $('watch').onclick=togglePin;$('rows').onclick=togglePin;
 function init(){
+ $('tvPeriod').onchange=refreshTV;
  $('settings').innerHTML=Object.entries(fields).map(([id,[label,value,min,max,step]])=>
   '<label>'+label+'<input type="number" id="'+id+'" value="'+value+'" min="'+min+'" max="'+max+'" step="'+step+'"></label>').join('');
  for(const id of [...Object.keys(fields),'mode','sort','weak','liquid','find'])$(id).oninput=draw;
@@ -171,7 +191,7 @@ function draw(capture=false){
    const movement={up:'рост',down:'снижение',swing:'колебания'}[x.regime];
    const ratio=(v,r)=>'<td>'+(r===null?'—':fmt(r,1)+'×')+'<small>'+turnover(v)+'</small></td>';
    const cc=(r,limit)=>'<td class="'+(incomplete(x)||x.weakSensitive?'fade':Math.abs(r)<limit?'yes':'no')+'">'+fmt(r)+'</td>';
-   return '<tr><td><button class="icon" aria-label="Избранное '+x.symbol+'" data-pin="'+x.symbol+'">'+(pins.has(x.symbol)?'★':'☆')+'</button><a target="_blank" rel="noopener noreferrer" href="https://digash.live/app/coins-view/BINANCE_FUTURES/'+encodeURIComponent(x.symbol)+'">'+x.symbol.slice(0,-4)+' ↗</a><button data-focus="'+x.symbol+'" aria-label="Поток М1 '+x.symbol+'">М1</button>'+btcNote(x,p)+'</td>'+
+   return '<tr><td><button class="icon" aria-label="Избранное '+x.symbol+'" data-pin="'+x.symbol+'">'+(pins.has(x.symbol)?'★':'☆')+'</button><a target="_blank" rel="noopener noreferrer" href="https://digash.live/app/coins-view/BINANCE_FUTURES/'+encodeURIComponent(x.symbol)+'">'+x.symbol.slice(0,-4)+' ↗</a>'+tvChartLink(x.symbol)+'<button data-focus="'+x.symbol+'" aria-label="Поток М1 '+x.symbol+'">М1</button>'+btcNote(x,p)+'</td>'+
     '<td>'+fmt(x.band)+'% / '+fmt(x.recent)+'%<small>'+(x.moving?movement:'вне отбора')+'</small></td>'+
     '<td class="'+x.phase+'">'+waveLabel(x)+'</td>'+ratio(x.q,x.r1)+ratio(x.q5,x.r5)+
     '<td>'+bars(x.history)+'</td><td class="'+(x.delta>0?'yes':x.delta<0?'no':'fade')+'">'+(x.delta>0?'+':'')+fmt(x.delta)+'%</td>'+
@@ -445,7 +465,7 @@ if(panel){
  set('intro','Нажми на тикер для перехода на график М1 в Штабе. При выходе радар остановится.');
  scope.addEventListener('click',e=>{
    const link=e.target.closest('a');
-   if(!link||e.ctrlKey||e.metaKey||e.shiftKey)return;
+   if(!link||link.dataset?.tv||e.ctrlKey||e.metaKey||e.shiftKey)return;
    e.preventDefault();
    const symbol=decodeURIComponent(link.href.split('/').pop());
    if(valid(symbol))fire('enot-chart',symbol);
