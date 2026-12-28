@@ -35,7 +35,9 @@ def damage(root, ep, field, value):
 
 def prior(source, root):
     root.mkdir()
-    shutil.copyfile(source/'log-10', root/'log-10')
+    for t in range(8,11):
+        for stem in ('events','log'):
+            shutil.copyfile(source/f'{stem}-{t}', root/f'{stem}-{t}')
     db = journal.open_db(root/'reader.db')
     try:
         with db:
