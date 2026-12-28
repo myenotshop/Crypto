@@ -304,7 +304,7 @@ def levels(spectrum):
                      for lo, hi in ((200, 3400),)+BANDS], axis=1)
 
 
-def masked_detail(a, b, aligned, active, start):
+def masked_detail(a, b, aligned, active, start, summary=None):
     """Local outliers only. Estimate a fixed complex transfer per 250 Hz.
     Never pool baselines across blocks, channels or gaps.
     """
@@ -328,6 +328,20 @@ def masked_detail(a, b, aligned, active, start):
     if floor.sum() > .25*base:
         out.update(state="high_background")
         return out
+    if summary is not None:
+        # A partial edit can bias a narrow fit even in unchanged frames.
+        # Require disagreement with a second, robust band-wide fit as well.
+        broad = np.median(fit.real) + 1j*np.median(fit.imag)
+        wide = x + abs(broad)**2*y - 2*(xy*broad.conjugate()).real
+        residual = np.maximum(0, np.minimum(wide, err))/base
+        centre = np.median(residual[active], axis=0)
+        summary.update(active=active, residual=residual, floor=centre,
+                       mad=np.median(abs(residual[active]-centre), axis=0), base=base)
+    out["changes_s"] = residual_spans(active, err, limit, start)
+    return out
+
+
+def residual_spans(active, err, limit, start):
     hits = active[:, None] & (err > limit)
     spans = []
     for i in np.flatnonzero((hits[:-2] & hits[1:-1] & hits[2:]).any(axis=1)).tolist():
@@ -336,11 +350,52 @@ def masked_detail(a, b, aligned, active, start):
             spans[-1][1] = right
         else:
             spans.append([left, right])
-    out["changes_s"] = spans
-    return out
+    return spans
 
 
-def shape_block(a, b, start, *, dense=False):
+def neighbour_extent(rows, summaries, breaks):
+    """Additional, unpadded evidence. Keep even touching blocks separate."""
+    result = []
+    for i, row in enumerate(rows):
+        start = row["start_s"]
+        record = dict(start_s=start, end_s=row["end_s"])
+        result.append(record)
+        own = summaries.get(start)
+        if not own:
+            record.update(state=row.get("masked", row)["state"])
+            continue
+        nearby = []
+        for direction in (-1, 1):
+            for distance in range(1, 4):
+                j = i + distance*direction
+                if not 0 <= j < len(rows):
+                    break
+                left, right = sorted((j, j-direction))
+                edge = rows[left]["end_s"]
+                other = summaries.get(rows[j]["start_s"])
+                if edge != rows[right]["start_s"] or edge in breaks or not other:
+                    break
+                nearby.append(other)
+        record["neighbours"] = len(nearby)
+        if len(nearby) < 3:
+            record.update(state="few_neighbours")
+            continue
+        floor = np.median([v["floor"] for v in nearby], axis=0)
+        mad = np.median([v["mad"] for v in nearby], axis=0)
+        limit = np.maximum(max(.00025, 1e-10/own["base"]),
+                           np.maximum(20*floor, floor+24*mad))
+        bounds = 10*np.log10(limit)
+        spans = residual_spans(own["active"], own["residual"], limit, start)
+        # Only the supplementary long-event estimate requires a quarter block.
+        # Never discard short events from the independent local replay list.
+        sustained = [[a, b] for a, b in spans if round(b-a, 6) >= .12]
+        record.update(state="estimate_only",
+                      threshold_db_range=[round(float(v), 2) for v in (bounds.min(), bounds.max())],
+                      changes_s=sustained)
+    return result
+
+
+def shape_block(a, b, start, *, dense=False, summaries=None):
     """One matched block. Estimate fine delay from the common low sound only."""
     cross = a[:, :min(a.shape[1], b.shape[1])] * b[:, :min(a.shape[1], b.shape[1])].conj()
     low = slice(8, 136)
@@ -394,8 +449,11 @@ def shape_block(a, b, start, *, dense=False):
             threshold = min(threshold, mid-.35)
             bins = slice(lo//25, hi//25)
             if stable:
+                summary = {} if summaries is not None else None
                 item["masked"] = masked_detail(a[:, bins], b[:, bins], cross[:, bins],
-                                               active & reliable, start)
+                                               active & reliable, start, summary)
+                if summary:
+                    summaries[col-1][start] = summary
             else:
                 item["masked"] = dict(state="unstable_delay")
         hit = active & (score < threshold)
@@ -428,7 +486,7 @@ def joint_reason(left, right, offsets):
     return None
 
 
-def band_report(blocks, rates, end, extra=()):
+def band_report(blocks, rates, end, extra=(), summaries=None, breaks=()):
     clip, source = np.concatenate([x[1] for x in blocks]), np.concatenate([x[2] for x in blocks])
     valid = (source[:, 0] > 1e-6) & (clip[:, 0] > 1e-6)
     gain = 10*np.log10((clip[:, 0]+1e-14)/(source[:, 0]+1e-14))
@@ -445,6 +503,9 @@ def band_report(blocks, rates, end, extra=()):
         item["shape_blocks"] = shapes
         fine = [group[col-1] for group in extra]
         item["shape_10ms"] = fine
+        if summaries is not None:
+            item["neighbour_extent"] = neighbour_extent(
+                [row for row in fine if row["kind"] == "block"], summaries[col-1], breaks)
         details = sorted(span for row in fine for span in row.get("masked", {}).get("changes_s", []))
         item["masked_replay_s"] = listen_first(
             [dict(start_s=a, end_s=b, listen="first") for a, b in details], end)
@@ -501,6 +562,8 @@ def upper_bands(paths, pair, results):
             channel = "LR"[index] if len(results)==2 else "mono"
             by_label = {}
             offsets = {}
+            summaries = [{} for _ in BANDS]
+            breaks = set()
 
             def frames(row, shift):
                 ca = row["start_s"]+shift-pair[0].start
@@ -518,7 +581,7 @@ def upper_bands(paths, pair, results):
                     continue
                 # Keep V47 energy and shape evidence independent of extra passes.
                 blocks.append((start, *shape_block(a[::2], b[::2], start)))
-                fine = shape_block(a, b, start, dense=True)[2]
+                fine = shape_block(a, b, start, dense=True, summaries=summaries)[2]
                 extra.append(fine)
                 for item in fine:
                     item["kind"] = "block"
@@ -540,14 +603,21 @@ def upper_bands(paths, pair, results):
                                    for item, (_, hi) in zip(joint, BANDS)):
                             reason = "no_reliable_band"
                 if reason:
+                    breaks.add(left["end_s"])
                     unchecked.append(dict(clip_channel=channel, reason=reason,
                                           edges_s=[left["end_s"], right["start_s"]],
                                           replay_s=[left["start_s"], right["end_s"]]))
             for label, (blocks, skipped, extra) in sorted(by_label.items()):
                 extra.sort(key=lambda group: group[0]["start_s"])
                 groups.append(dict(clip_channel=channel, original_channel=label, skipped_s=skipped,
-                                   bands=band_report(blocks, rates, pair[0].end, extra) if blocks else []))
+                                   bands=band_report(blocks, rates, pair[0].end, extra,
+                                                     summaries, breaks) if blocks else []))
         return dict(state="local_only", rates_hz=rates, pairs=groups, joints_unchecked=unchecked,
+                    extent_method="V50",
+                    extent_note="neighbour_extent — подсказки от 120 мс внутри блока без запаса. Длина неизвестна "
+                                "даже при низком пороге. Длинную замену может скрыть фон, "
+                                "а изменение громкости или сжатие дать ложную отметку. "
+                                "few_neighbours — мало соседей. Прослушать весь оригинал и вырезку.",
                     masked_note="Переслушать masked_replay_s. Возможны следы сжатия. "
                                 "threshold_db_range — пороги остатка в дБ относительно мощности полосы. "
                                 "unstable_delay — время меняется. Если masked отсутствует, проверка не выполнена. "
