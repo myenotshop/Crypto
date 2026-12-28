@@ -60,3 +60,21 @@ class VariableClock(unittest.TestCase):
                             self.assertAlmostEqual(row["original_video_s"], row["start_s"], places=6)
                         self.assertEqual(out["picture_detail"]["state"], "local_only")
                         self.assertEqual(out["faint_lines"]["state"], "local_only")
+
+    def test_missing_frames_inside_and_across_windows(self):
+        with tempfile.TemporaryDirectory() as root:
+            original = Path(root)/"original.mp4"
+            fixtures.Timing.make(original)
+            for last in (77, 101):
+                with self.subTest(last=last):
+                    cut = Path(root)/f"cut-{last}.mp4"
+                    fixtures.Timing.make(cut, extra=(
+                        "-vf", f"select='not(between(n,77,{last}))'", "-fps_mode", "vfr"))
+                    out = ct.compare(cut, original)
+                    self.assertFalse(out["review_credit"])
+                    self.assertTrue(out["windows"])
+                    self.assertIn("original_picture.unmatched_s", out["note"])
+                    gaps = out["original_picture"]["unmatched_s"]
+                    self.assertTrue(any(a <= 77/25 and b >= (last+1)/25 for a, b in gaps))
+                    if last == 101:
+                        self.assertTrue(any(a <= 3.08 and b >= 4.08 for a, b in out["unverified_s"]))
