@@ -1,0 +1,1709 @@
+{
+ "stable90/time": {
+  "drift07": {
+   "right": 19242,
+   "wrong": 2124,
+   "held": 2634,
+   "post_right": 0,
+   "post_wrong": 0,
+   "post_held": 0,
+   "utility": 0.4212,
+   "published": {
+    "n": 21366,
+    "said": 0.8388,
+    "hit": 0.9006,
+    "over": -0.0618,
+    "ece": 0.0656,
+    "brier": 0.0956
+   },
+   "shadow": {
+    "n": 23167,
+    "said": 0.8279,
+    "hit": 0.9,
+    "over": -0.0722,
+    "ece": 0.0756,
+    "brier": 0.0986
+   },
+   "false": {
+    "series": 200,
+    "with_alarm": 4,
+    "alarms": 4
+   }
+  },
+  "window": {
+   "right": 19227,
+   "wrong": 2126,
+   "held": 2647,
+   "post_right": 0,
+   "post_wrong": 0,
+   "post_held": 0,
+   "utility": 0.4202,
+   "published": {
+    "n": 21353,
+    "said": 0.8388,
+    "hit": 0.9004,
+    "over": -0.0617,
+    "ece": 0.0654,
+    "brier": 0.0957
+   },
+   "shadow": {
+    "n": 23183,
+    "said": 0.8277,
+    "hit": 0.9,
+    "over": -0.0723,
+    "ece": 0.0758,
+    "brier": 0.0987
+   }
+  },
+  "guard06": {
+   "right": 13248,
+   "wrong": 1467,
+   "held": 9285,
+   "post_right": 0,
+   "post_wrong": 0,
+   "post_held": 0,
+   "utility": 0.275,
+   "published": null,
+   "shadow": null
+  },
+  "always": {
+   "right": 21614,
+   "wrong": 2386,
+   "held": 0,
+   "post_right": 0,
+   "post_wrong": 0,
+   "post_held": 0,
+   "utility": -0.8987,
+   "published": null,
+   "shadow": null
+  },
+  "oracle": {
+   "right": 21614,
+   "wrong": 2386,
+   "held": 0,
+   "post_right": 0,
+   "post_wrong": 0,
+   "post_held": 0,
+   "utility": 0.501,
+   "published": {
+    "n": 24000,
+    "said": 0.9,
+    "hit": 0.9006,
+    "over": -0.0006,
+    "ece": 0.0006,
+    "brier": 0.0895
+   },
+   "shadow": null
+  }
+ },
+ "stable80/time": {
+  "drift07": {
+   "right": 11327,
+   "wrong": 2774,
+   "held": 9899,
+   "post_right": 0,
+   "post_wrong": 0,
+   "post_held": 0,
+   "utility": 0.2173,
+   "published": {
+    "n": 14101,
+    "said": 0.7986,
+    "hit": 0.8033,
+    "over": -0.0046,
+    "ece": 0.0407,
+    "brier": 0.1602
+   },
+   "shadow": {
+    "n": 23056,
+    "said": 0.7498,
+    "hit": 0.8007,
+    "over": -0.0508,
+    "ece": 0.0729,
+    "brier": 0.1676
+   },
+   "false": {
+    "series": 200,
+    "with_alarm": 7,
+    "alarms": 7
+   }
+  },
+  "window": {
+   "right": 11330,
+   "wrong": 2773,
+   "held": 9897,
+   "post_right": 0,
+   "post_wrong": 0,
+   "post_held": 0,
+   "utility": 0.2174,
+   "published": {
+    "n": 14103,
+    "said": 0.7986,
+    "hit": 0.8034,
+    "over": -0.0048,
+    "ece": 0.0407,
+    "brier": 0.1602
+   },
+   "shadow": {
+    "n": 23087,
+    "said": 0.7496,
+    "hit": 0.8007,
+    "over": -0.0511,
+    "ece": 0.0731,
+    "brier": 0.1677
+   }
+  },
+  "guard06": {
+   "right": 5455,
+   "wrong": 1328,
+   "held": 17217,
+   "post_right": 0,
+   "post_wrong": 0,
+   "post_held": 0,
+   "utility": 0.1169,
+   "published": null,
+   "shadow": null
+  },
+  "always": {
+   "right": 19251,
+   "wrong": 4749,
+   "held": 0,
+   "post_right": 0,
+   "post_wrong": 0,
+   "post_held": 0,
+   "utility": -1.0979,
+   "published": null,
+   "shadow": null
+  },
+  "oracle": {
+   "right": 19251,
+   "wrong": 4749,
+   "held": 0,
+   "post_right": 0,
+   "post_wrong": 0,
+   "post_held": 0,
+   "utility": 0.3064,
+   "published": {
+    "n": 24000,
+    "said": 0.8,
+    "hit": 0.8021,
+    "over": -0.0021,
+    "ece": 0.0021,
+    "brier": 0.1587
+   },
+   "shadow": null
+  }
+ },
+ "noise/time": {
+  "drift07": {
+   "right": 145,
+   "wrong": 145,
+   "held": 23710,
+   "post_right": 0,
+   "post_wrong": 0,
+   "post_held": 0,
+   "utility": 0.1399,
+   "published": {
+    "n": 290,
+    "said": 0.7656,
+    "hit": 0.5,
+    "over": 0.2656,
+    "ece": 0.2656,
+    "brier": 0.3207
+   },
+   "shadow": {
+    "n": 19066,
+    "said": 0.5901,
+    "hit": 0.4994,
+    "over": 0.0907,
+    "ece": 0.0907,
+    "brier": 0.2606
+   },
+   "false": {
+    "series": 200,
+    "with_alarm": 47,
+    "alarms": 47
+   }
+  },
+  "window": {
+   "right": 147,
+   "wrong": 140,
+   "held": 23713,
+   "post_right": 0,
+   "post_wrong": 0,
+   "post_held": 0,
+   "utility": 0.1399,
+   "published": {
+    "n": 287,
+    "said": 0.7648,
+    "hit": 0.5122,
+    "over": 0.2526,
+    "ece": 0.2526,
+    "brier": 0.3138
+   },
+   "shadow": {
+    "n": 19158,
+    "said": 0.5895,
+    "hit": 0.4994,
+    "over": 0.0901,
+    "ece": 0.0901,
+    "brier": 0.2604
+   }
+  },
+  "guard06": {
+   "right": 45,
+   "wrong": 60,
+   "held": 23895,
+   "post_right": 0,
+   "post_wrong": 0,
+   "post_held": 0,
+   "utility": 0.0737,
+   "published": null,
+   "shadow": null
+  },
+  "always": {
+   "right": 12022,
+   "wrong": 11978,
+   "held": 0,
+   "post_right": 0,
+   "post_wrong": 0,
+   "post_held": 0,
+   "utility": -1.694,
+   "published": null,
+   "shadow": null
+  },
+  "oracle": {
+   "right": 0,
+   "wrong": 0,
+   "held": 24000,
+   "post_right": 0,
+   "post_wrong": 0,
+   "post_held": 0,
+   "utility": 0.1958,
+   "published": null,
+   "shadow": null
+  }
+ },
+ "flip/time": {
+  "drift07": {
+   "right": 16584,
+   "wrong": 2464,
+   "held": 4952,
+   "post_right": 7836,
+   "post_wrong": 1450,
+   "post_held": 2714,
+   "utility": 0.3479,
+   "published": {
+    "n": 19048,
+    "said": 0.8326,
+    "hit": 0.8706,
+    "over": -0.0381,
+    "ece": 0.0447,
+    "brier": 0.115
+   },
+   "shadow": {
+    "n": 22474,
+    "said": 0.8094,
+    "hit": 0.8517,
+    "over": -0.0423,
+    "ece": 0.049,
+    "brier": 0.1258
+   },
+   "false": {
+    "series": 200,
+    "with_alarm": 3,
+    "alarms": 3
+   },
+   "detect": {
+    "series": 200,
+    "missed": 46,
+    "median": 5.0,
+    "p90": 8
+   },
+   "withdraw": {
+    "series": 200,
+    "missed": 0,
+    "median": 3.0,
+    "p90": 5
+   }
+  },
+  "window": {
+   "right": 16199,
+   "wrong": 2472,
+   "held": 5329,
+   "post_right": 7448,
+   "post_wrong": 1457,
+   "post_held": 3095,
+   "utility": 0.3396,
+   "published": {
+    "n": 18671,
+    "said": 0.8322,
+    "hit": 0.8676,
+    "over": -0.0354,
+    "ece": 0.0426,
+    "brier": 0.1168
+   },
+   "shadow": {
+    "n": 22939,
+    "said": 0.7992,
+    "hit": 0.8282,
+    "over": -0.029,
+    "ece": 0.0423,
+    "brier": 0.1353
+   },
+   "withdraw": {
+    "series": 200,
+    "missed": 0,
+    "median": 3.5,
+    "p90": 6
+   }
+  },
+  "guard06": {
+   "right": 11405,
+   "wrong": 1440,
+   "held": 11155,
+   "post_right": 5720,
+   "post_wrong": 787,
+   "post_held": 5493,
+   "utility": 0.2309,
+   "published": null,
+   "shadow": null,
+   "withdraw": {
+    "series": 200,
+    "missed": 0,
+    "median": 1.0,
+    "p90": 1
+   }
+  },
+  "always": {
+   "right": 11955,
+   "wrong": 12045,
+   "held": 0,
+   "post_right": 1207,
+   "post_wrong": 10793,
+   "post_held": 0,
+   "utility": -1.7093,
+   "published": null,
+   "shadow": null,
+   "withdraw": {
+    "series": 200,
+    "missed": 200,
+    "median": null,
+    "p90": null
+   }
+  },
+  "oracle": {
+   "right": 21541,
+   "wrong": 2459,
+   "held": 0,
+   "post_right": 10793,
+   "post_wrong": 1207,
+   "post_held": 0,
+   "utility": 0.5006,
+   "published": {
+    "n": 24000,
+    "said": 0.9,
+    "hit": 0.8975,
+    "over": 0.0025,
+    "ece": 0.0025,
+    "brier": 0.092
+   },
+   "shadow": null,
+   "withdraw": {
+    "series": 200,
+    "missed": 0,
+    "median": 0.0,
+    "p90": 0
+   }
+  }
+ },
+ "break/time": {
+  "drift07": {
+   "right": 9554,
+   "wrong": 1712,
+   "held": 12734,
+   "post_right": 732,
+   "post_wrong": 725,
+   "post_held": 10543,
+   "utility": 0.2407,
+   "published": {
+    "n": 11266,
+    "said": 0.8318,
+    "hit": 0.848,
+    "over": -0.0163,
+    "ece": 0.0236,
+    "brier": 0.1282
+   },
+   "shadow": {
+    "n": 21114,
+    "said": 0.7272,
+    "hit": 0.708,
+    "over": 0.0192,
+    "ece": 0.0434,
+    "brier": 0.1829
+   },
+   "false": {
+    "series": 200,
+    "with_alarm": 4,
+    "alarms": 4
+   },
+   "detect": {
+    "series": 200,
+    "missed": 121,
+    "median": 7,
+    "p90": 24
+   },
+   "withdraw": {
+    "series": 200,
+    "missed": 0,
+    "median": 6.0,
+    "p90": 12
+   }
+  },
+  "window": {
+   "right": 9580,
+   "wrong": 1728,
+   "held": 12692,
+   "post_right": 739,
+   "post_wrong": 740,
+   "post_held": 10521,
+   "utility": 0.24,
+   "published": {
+    "n": 11308,
+    "said": 0.8313,
+    "hit": 0.8472,
+    "over": -0.0159,
+    "ece": 0.0232,
+    "brier": 0.1286
+   },
+   "shadow": {
+    "n": 21463,
+    "said": 0.7254,
+    "hit": 0.7039,
+    "over": 0.0215,
+    "ece": 0.0453,
+    "brier": 0.1843
+   },
+   "withdraw": {
+    "series": 200,
+    "missed": 0,
+    "median": 6.0,
+    "p90": 12
+   }
+  },
+  "guard06": {
+   "right": 6116,
+   "wrong": 845,
+   "held": 17039,
+   "post_right": 237,
+   "post_wrong": 217,
+   "post_held": 11546,
+   "utility": 0.1545,
+   "published": null,
+   "shadow": null,
+   "withdraw": {
+    "series": 200,
+    "missed": 0,
+    "median": 1.0,
+    "p90": 4
+   }
+  },
+  "always": {
+   "right": 16735,
+   "wrong": 7265,
+   "held": 0,
+   "post_right": 5949,
+   "post_wrong": 6051,
+   "post_held": 0,
+   "utility": -1.2995,
+   "published": null,
+   "shadow": null,
+   "withdraw": {
+    "series": 200,
+    "missed": 200,
+    "median": null,
+    "p90": null
+   }
+  },
+  "oracle": {
+   "right": 10786,
+   "wrong": 1214,
+   "held": 12000,
+   "post_right": 0,
+   "post_wrong": 0,
+   "post_held": 12000,
+   "utility": 0.3429,
+   "published": {
+    "n": 12000,
+    "said": 0.9,
+    "hit": 0.8988,
+    "over": 0.0012,
+    "ece": 0.0012,
+    "brier": 0.0909
+   },
+   "shadow": null,
+   "withdraw": {
+    "series": 200,
+    "missed": 0,
+    "median": 0.0,
+    "p90": 0
+   }
+  }
+ },
+ "fade/time": {
+  "drift07": {
+   "right": 10408,
+   "wrong": 2002,
+   "held": 11590,
+   "post_right": 5033,
+   "post_wrong": 1397,
+   "post_held": 9570,
+   "utility": 0.2391,
+   "published": {
+    "n": 12410,
+    "said": 0.8214,
+    "hit": 0.8387,
+    "over": -0.0173,
+    "ece": 0.0299,
+    "brier": 0.1357
+   },
+   "shadow": {
+    "n": 22041,
+    "said": 0.7364,
+    "hit": 0.7379,
+    "over": -0.0016,
+    "ece": 0.0288,
+    "brier": 0.178
+   },
+   "false": {
+    "series": 200,
+    "with_alarm": 1,
+    "alarms": 1
+   },
+   "detect": {
+    "series": 200,
+    "missed": 175,
+    "median": 40,
+    "p90": 74
+   },
+   "withdraw": {
+    "series": 200,
+    "missed": 0,
+    "median": 27.0,
+    "p90": 42
+   }
+  },
+  "window": {
+   "right": 10426,
+   "wrong": 2008,
+   "held": 11566,
+   "post_right": 5046,
+   "post_wrong": 1401,
+   "post_held": 9553,
+   "utility": 0.2391,
+   "published": {
+    "n": 12434,
+    "said": 0.8213,
+    "hit": 0.8385,
+    "over": -0.0172,
+    "ece": 0.0298,
+    "brier": 0.1358
+   },
+   "shadow": {
+    "n": 22114,
+    "said": 0.7358,
+    "hit": 0.7372,
+    "over": -0.0014,
+    "ece": 0.0288,
+    "brier": 0.1782
+   },
+   "withdraw": {
+    "series": 200,
+    "missed": 0,
+    "median": 27.0,
+    "p90": 42
+   }
+  },
+  "guard06": {
+   "right": 5920,
+   "wrong": 997,
+   "held": 17083,
+   "post_right": 2544,
+   "post_wrong": 620,
+   "post_held": 12836,
+   "utility": 0.1414,
+   "published": null,
+   "shadow": null,
+   "withdraw": {
+    "series": 200,
+    "missed": 0,
+    "median": 4.0,
+    "p90": 12
+   }
+  },
+  "always": {
+   "right": 17655,
+   "wrong": 6345,
+   "held": 0,
+   "post_right": 10479,
+   "post_wrong": 5521,
+   "post_held": 0,
+   "utility": -1.2249,
+   "published": null,
+   "shadow": null,
+   "withdraw": {
+    "series": 200,
+    "missed": 200,
+    "median": null,
+    "p90": null
+   }
+  },
+  "oracle": {
+   "right": 11009,
+   "wrong": 1591,
+   "held": 11400,
+   "post_right": 3833,
+   "post_wrong": 767,
+   "post_held": 11400,
+   "utility": 0.3261,
+   "published": {
+    "n": 12600,
+    "said": 0.8732,
+    "hit": 0.8737,
+    "over": -0.0005,
+    "ece": 0.0034,
+    "brier": 0.1087
+   },
+   "shadow": null,
+   "withdraw": {
+    "series": 200,
+    "missed": 0,
+    "median": 23.0,
+    "p90": 23
+   }
+  }
+ },
+ "recover/time": {
+  "drift07": {
+   "right": 10779,
+   "wrong": 1800,
+   "held": 11421,
+   "post_right": 5366,
+   "post_wrong": 1217,
+   "post_held": 9417,
+   "utility": 0.2629,
+   "published": {
+    "n": 12579,
+    "said": 0.8304,
+    "hit": 0.8569,
+    "over": -0.0265,
+    "ece": 0.0323,
+    "brier": 0.123
+   },
+   "shadow": {
+    "n": 21699,
+    "said": 0.7435,
+    "hit": 0.7615,
+    "over": -0.018,
+    "ece": 0.0289,
+    "brier": 0.166
+   },
+   "false": {
+    "series": 200,
+    "with_alarm": 0,
+    "alarms": 0
+   },
+   "detect": {
+    "series": 200,
+    "missed": 112,
+    "median": 8.0,
+    "p90": 23
+   },
+   "withdraw": {
+    "series": 200,
+    "missed": 0,
+    "median": 6.0,
+    "p90": 12
+   },
+   "back": {
+    "series": 200,
+    "missed": 0,
+    "median": 13.0,
+    "p90": 18
+   }
+  },
+  "window": {
+   "right": 10744,
+   "wrong": 1816,
+   "held": 11440,
+   "post_right": 5331,
+   "post_wrong": 1233,
+   "post_held": 9436,
+   "utility": 0.2605,
+   "published": {
+    "n": 12560,
+    "said": 0.83,
+    "hit": 0.8554,
+    "over": -0.0255,
+    "ece": 0.0313,
+    "brier": 0.1239
+   },
+   "shadow": {
+    "n": 22041,
+    "said": 0.7401,
+    "hit": 0.7568,
+    "over": -0.0167,
+    "ece": 0.0287,
+    "brier": 0.1679
+   },
+   "withdraw": {
+    "series": 200,
+    "missed": 0,
+    "median": 7.0,
+    "p90": 12
+   },
+   "back": {
+    "series": 200,
+    "missed": 0,
+    "median": 13.0,
+    "p90": 18
+   }
+  },
+  "guard06": {
+   "right": 7372,
+   "wrong": 994,
+   "held": 15634,
+   "post_right": 3930,
+   "post_wrong": 605,
+   "post_held": 11465,
+   "utility": 0.1712,
+   "published": null,
+   "shadow": null,
+   "withdraw": {
+    "series": 200,
+    "missed": 0,
+    "median": 1.0,
+    "p90": 3
+   },
+   "back": {
+    "series": 200,
+    "missed": 0,
+    "median": 12.0,
+    "p90": 20
+   }
+  },
+  "always": {
+   "right": 18361,
+   "wrong": 5639,
+   "held": 0,
+   "post_right": 11169,
+   "post_wrong": 4831,
+   "post_held": 0,
+   "utility": -1.1662,
+   "published": null,
+   "shadow": null,
+   "withdraw": {
+    "series": 200,
+    "missed": 200,
+    "median": null,
+    "p90": null
+   },
+   "back": {
+    "series": 200,
+    "missed": 0,
+    "median": 0.0,
+    "p90": 0
+   }
+  },
+  "oracle": {
+   "right": 14413,
+   "wrong": 1587,
+   "held": 8000,
+   "post_right": 7221,
+   "post_wrong": 779,
+   "post_held": 8000,
+   "utility": 0.3973,
+   "published": {
+    "n": 16000,
+    "said": 0.9,
+    "hit": 0.9008,
+    "over": -0.0008,
+    "ece": 0.0008,
+    "brier": 0.0893
+   },
+   "shadow": null,
+   "withdraw": {
+    "series": 200,
+    "missed": 0,
+    "median": 0.0,
+    "p90": 0
+   },
+   "back": {
+    "series": 200,
+    "missed": 0,
+    "median": 0.0,
+    "p90": 0
+   }
+  }
+ },
+ "pause_flip/time": {
+  "drift07": {
+   "right": 16867,
+   "wrong": 1946,
+   "held": 5187,
+   "post_right": 7854,
+   "post_wrong": 987,
+   "post_held": 3159,
+   "utility": 0.3789,
+   "published": {
+    "n": 18813,
+    "said": 0.8361,
+    "hit": 0.8966,
+    "over": -0.0605,
+    "ece": 0.0638,
+    "brier": 0.0981
+   },
+   "shadow": {
+    "n": 22483,
+    "said": 0.8141,
+    "hit": 0.8592,
+    "over": -0.0451,
+    "ece": 0.0521,
+    "brier": 0.1213
+   },
+   "false": {
+    "series": 200,
+    "with_alarm": 1,
+    "alarms": 1
+   },
+   "detect": {
+    "series": 200,
+    "missed": 43,
+    "median": 5,
+    "p90": 8
+   },
+   "withdraw": {
+    "series": 200,
+    "missed": 0,
+    "median": 0.0,
+    "p90": 0
+   }
+  },
+  "window": {
+   "right": 16389,
+   "wrong": 1965,
+   "held": 5646,
+   "post_right": 7376,
+   "post_wrong": 1006,
+   "post_held": 3618,
+   "utility": 0.3679,
+   "published": {
+    "n": 18354,
+    "said": 0.8363,
+    "hit": 0.8929,
+    "over": -0.0567,
+    "ece": 0.0604,
+    "brier": 0.1
+   },
+   "shadow": {
+    "n": 22953,
+    "said": 0.8034,
+    "hit": 0.8326,
+    "over": -0.0292,
+    "ece": 0.0411,
+    "brier": 0.1322
+   },
+   "withdraw": {
+    "series": 200,
+    "missed": 0,
+    "median": 0.0,
+    "p90": 0
+   }
+  },
+  "guard06": {
+   "right": 11720,
+   "wrong": 1434,
+   "held": 10846,
+   "post_right": 5833,
+   "post_wrong": 805,
+   "post_held": 5362,
+   "utility": 0.2375,
+   "published": null,
+   "shadow": null,
+   "withdraw": {
+    "series": 200,
+    "missed": 0,
+    "median": 1.0,
+    "p90": 1
+   }
+  },
+  "always": {
+   "right": 12035,
+   "wrong": 11965,
+   "held": 0,
+   "post_right": 1194,
+   "post_wrong": 10806,
+   "post_held": 0,
+   "utility": -1.696,
+   "published": null,
+   "shadow": null,
+   "withdraw": {
+    "series": 200,
+    "missed": 200,
+    "median": null,
+    "p90": null
+   }
+  },
+  "oracle": {
+   "right": 21647,
+   "wrong": 2353,
+   "held": 0,
+   "post_right": 10806,
+   "post_wrong": 1194,
+   "post_held": 0,
+   "utility": 0.5028,
+   "published": {
+    "n": 24000,
+    "said": 0.9,
+    "hit": 0.902,
+    "over": -0.002,
+    "ece": 0.002,
+    "brier": 0.0884
+   },
+   "shadow": null,
+   "withdraw": {
+    "series": 200,
+    "missed": 0,
+    "median": 0.0,
+    "p90": 0
+   }
+  }
+ },
+ "stable90/late": {
+  "drift07": {
+   "right": 13643,
+   "wrong": 1511,
+   "held": 8846,
+   "post_right": 0,
+   "post_wrong": 0,
+   "post_held": 0,
+   "utility": 0.2968,
+   "published": {
+    "n": 15154,
+    "said": 0.8386,
+    "hit": 0.9003,
+    "over": -0.0617,
+    "ece": 0.0651,
+    "brier": 0.0959
+   },
+   "shadow": {
+    "n": 22737,
+    "said": 0.8278,
+    "hit": 0.9001,
+    "over": -0.0723,
+    "ece": 0.0755,
+    "brier": 0.0987
+   },
+   "false": {
+    "series": 200,
+    "with_alarm": 10,
+    "alarms": 10
+   }
+  },
+  "window": {
+   "right": 13649,
+   "wrong": 1512,
+   "held": 8839,
+   "post_right": 0,
+   "post_wrong": 0,
+   "post_held": 0,
+   "utility": 0.2965,
+   "published": {
+    "n": 15161,
+    "said": 0.8384,
+    "hit": 0.9003,
+    "over": -0.0618,
+    "ece": 0.0651,
+    "brier": 0.0959
+   },
+   "shadow": {
+    "n": 22766,
+    "said": 0.8275,
+    "hit": 0.9001,
+    "over": -0.0726,
+    "ece": 0.0757,
+    "brier": 0.0988
+   }
+  },
+  "guard06": {
+   "right": 12658,
+   "wrong": 1388,
+   "held": 9954,
+   "post_right": 0,
+   "post_wrong": 0,
+   "post_held": 0,
+   "utility": 0.2584,
+   "published": null,
+   "shadow": null
+  },
+  "always": {
+   "right": 21614,
+   "wrong": 2386,
+   "held": 0,
+   "post_right": 0,
+   "post_wrong": 0,
+   "post_held": 0,
+   "utility": -0.8987,
+   "published": null,
+   "shadow": null
+  },
+  "oracle": {
+   "right": 21614,
+   "wrong": 2386,
+   "held": 0,
+   "post_right": 0,
+   "post_wrong": 0,
+   "post_held": 0,
+   "utility": 0.501,
+   "published": {
+    "n": 24000,
+    "said": 0.9,
+    "hit": 0.9006,
+    "over": -0.0006,
+    "ece": 0.0006,
+    "brier": 0.0895
+   },
+   "shadow": null
+  }
+ },
+ "stable90/lost": {
+  "drift07": {
+   "right": 15318,
+   "wrong": 1715,
+   "held": 6967,
+   "post_right": 0,
+   "post_wrong": 0,
+   "post_held": 0,
+   "utility": 0.3336,
+   "published": {
+    "n": 17033,
+    "said": 0.8385,
+    "hit": 0.8993,
+    "over": -0.0609,
+    "ece": 0.0663,
+    "brier": 0.0967
+   },
+   "shadow": {
+    "n": 22956,
+    "said": 0.8271,
+    "hit": 0.8999,
+    "over": -0.0728,
+    "ece": 0.0771,
+    "brier": 0.0991
+   },
+   "false": {
+    "series": 200,
+    "with_alarm": 2,
+    "alarms": 2
+   }
+  },
+  "window": {
+   "right": 15332,
+   "wrong": 1716,
+   "held": 6952,
+   "post_right": 0,
+   "post_wrong": 0,
+   "post_held": 0,
+   "utility": 0.3338,
+   "published": {
+    "n": 17048,
+    "said": 0.8383,
+    "hit": 0.8993,
+    "over": -0.0611,
+    "ece": 0.0665,
+    "brier": 0.0967
+   },
+   "shadow": {
+    "n": 22965,
+    "said": 0.827,
+    "hit": 0.8999,
+    "over": -0.0729,
+    "ece": 0.0772,
+    "brier": 0.0991
+   }
+  },
+  "guard06": {
+   "right": 12943,
+   "wrong": 1448,
+   "held": 9609,
+   "post_right": 0,
+   "post_wrong": 0,
+   "post_held": 0,
+   "utility": 0.2645,
+   "published": null,
+   "shadow": null
+  },
+  "always": {
+   "right": 21614,
+   "wrong": 2386,
+   "held": 0,
+   "post_right": 0,
+   "post_wrong": 0,
+   "post_held": 0,
+   "utility": -0.8987,
+   "published": null,
+   "shadow": null
+  },
+  "oracle": {
+   "right": 21614,
+   "wrong": 2386,
+   "held": 0,
+   "post_right": 0,
+   "post_wrong": 0,
+   "post_held": 0,
+   "utility": 0.501,
+   "published": {
+    "n": 24000,
+    "said": 0.9,
+    "hit": 0.9006,
+    "over": -0.0006,
+    "ece": 0.0006,
+    "brier": 0.0895
+   },
+   "shadow": null
+  }
+ },
+ "stable90/hidden": {
+  "drift07": {
+   "right": 20112,
+   "wrong": 2224,
+   "held": 1664,
+   "post_right": 0,
+   "post_wrong": 0,
+   "post_held": 0,
+   "utility": 0.433,
+   "published": {
+    "n": 22336,
+    "said": 0.87,
+    "hit": 0.9004,
+    "over": -0.0304,
+    "ece": 0.0399,
+    "brier": 0.0922
+   },
+   "shadow": {
+    "n": 23154,
+    "said": 0.8657,
+    "hit": 0.9001,
+    "over": -0.0344,
+    "ece": 0.0437,
+    "brier": 0.0932
+   },
+   "false": {
+    "series": 200,
+    "with_alarm": 0,
+    "alarms": 0
+   }
+  },
+  "window": {
+   "right": 20112,
+   "wrong": 2224,
+   "held": 1664,
+   "post_right": 0,
+   "post_wrong": 0,
+   "post_held": 0,
+   "utility": 0.4325,
+   "published": {
+    "n": 22336,
+    "said": 0.87,
+    "hit": 0.9004,
+    "over": -0.0304,
+    "ece": 0.0399,
+    "brier": 0.0922
+   },
+   "shadow": {
+    "n": 23154,
+    "said": 0.8657,
+    "hit": 0.9001,
+    "over": -0.0344,
+    "ece": 0.0437,
+    "brier": 0.0932
+   }
+  },
+  "guard06": {
+   "right": 16737,
+   "wrong": 1858,
+   "held": 5405,
+   "post_right": 0,
+   "post_wrong": 0,
+   "post_held": 0,
+   "utility": 0.3233,
+   "published": null,
+   "shadow": null
+  },
+  "always": {
+   "right": 21614,
+   "wrong": 2386,
+   "held": 0,
+   "post_right": 0,
+   "post_wrong": 0,
+   "post_held": 0,
+   "utility": -0.8987,
+   "published": null,
+   "shadow": null
+  },
+  "oracle": {
+   "right": 21614,
+   "wrong": 2386,
+   "held": 0,
+   "post_right": 0,
+   "post_wrong": 0,
+   "post_held": 0,
+   "utility": 0.501,
+   "published": {
+    "n": 24000,
+    "said": 0.9,
+    "hit": 0.9006,
+    "over": -0.0006,
+    "ece": 0.0006,
+    "brier": 0.0895
+   },
+   "shadow": null
+  }
+ },
+ "flip/late": {
+  "drift07": {
+   "right": 11649,
+   "wrong": 1877,
+   "held": 10474,
+   "post_right": 5554,
+   "post_wrong": 1219,
+   "post_held": 5227,
+   "utility": 0.2378,
+   "published": {
+    "n": 13526,
+    "said": 0.8331,
+    "hit": 0.8612,
+    "over": -0.0281,
+    "ece": 0.0361,
+    "brier": 0.121
+   },
+   "shadow": {
+    "n": 21962,
+    "said": 0.8127,
+    "hit": 0.8456,
+    "over": -0.033,
+    "ece": 0.0431,
+    "brier": 0.1321
+   },
+   "false": {
+    "series": 200,
+    "with_alarm": 8,
+    "alarms": 9
+   },
+   "detect": {
+    "series": 200,
+    "missed": 12,
+    "median": 6.0,
+    "p90": 9
+   },
+   "withdraw": {
+    "series": 200,
+    "missed": 0,
+    "median": 2.0,
+    "p90": 5
+   }
+  },
+  "window": {
+   "right": 11248,
+   "wrong": 1877,
+   "held": 10875,
+   "post_right": 5150,
+   "post_wrong": 1214,
+   "post_held": 5636,
+   "utility": 0.2295,
+   "published": {
+    "n": 13125,
+    "said": 0.8324,
+    "hit": 0.857,
+    "over": -0.0246,
+    "ece": 0.0326,
+    "brier": 0.1235
+   },
+   "shadow": {
+    "n": 22529,
+    "said": 0.7988,
+    "hit": 0.8143,
+    "over": -0.0156,
+    "ece": 0.0326,
+    "brier": 0.1447
+   },
+   "withdraw": {
+    "series": 200,
+    "missed": 0,
+    "median": 2.0,
+    "p90": 5
+   }
+  },
+  "guard06": {
+   "right": 10460,
+   "wrong": 1503,
+   "held": 12037,
+   "post_right": 5298,
+   "post_wrong": 892,
+   "post_held": 5810,
+   "utility": 0.2051,
+   "published": null,
+   "shadow": null,
+   "withdraw": {
+    "series": 200,
+    "missed": 0,
+    "median": 1.0,
+    "p90": 4
+   }
+  },
+  "always": {
+   "right": 11955,
+   "wrong": 12045,
+   "held": 0,
+   "post_right": 1207,
+   "post_wrong": 10793,
+   "post_held": 0,
+   "utility": -1.7093,
+   "published": null,
+   "shadow": null,
+   "withdraw": {
+    "series": 200,
+    "missed": 200,
+    "median": null,
+    "p90": null
+   }
+  },
+  "oracle": {
+   "right": 21541,
+   "wrong": 2459,
+   "held": 0,
+   "post_right": 10793,
+   "post_wrong": 1207,
+   "post_held": 0,
+   "utility": 0.5006,
+   "published": {
+    "n": 24000,
+    "said": 0.9,
+    "hit": 0.8975,
+    "over": 0.0025,
+    "ece": 0.0025,
+    "brier": 0.092
+   },
+   "shadow": null,
+   "withdraw": {
+    "series": 200,
+    "missed": 0,
+    "median": 0.0,
+    "p90": 0
+   }
+  }
+ },
+ "flip/lost": {
+  "drift07": {
+   "right": 12615,
+   "wrong": 1961,
+   "held": 9424,
+   "post_right": 5780,
+   "post_wrong": 1191,
+   "post_held": 5029,
+   "utility": 0.2604,
+   "published": {
+    "n": 14576,
+    "said": 0.8328,
+    "hit": 0.8655,
+    "over": -0.0327,
+    "ece": 0.0409,
+    "brier": 0.1182
+   },
+   "shadow": {
+    "n": 22091,
+    "said": 0.8047,
+    "hit": 0.8422,
+    "over": -0.0375,
+    "ece": 0.0454,
+    "brier": 0.1318
+   },
+   "false": {
+    "series": 200,
+    "with_alarm": 1,
+    "alarms": 1
+   },
+   "detect": {
+    "series": 200,
+    "missed": 47,
+    "median": 6,
+    "p90": 10
+   },
+   "withdraw": {
+    "series": 200,
+    "missed": 0,
+    "median": 3.0,
+    "p90": 5
+   }
+  },
+  "window": {
+   "right": 12193,
+   "wrong": 1959,
+   "held": 9848,
+   "post_right": 5358,
+   "post_wrong": 1189,
+   "post_held": 5453,
+   "utility": 0.2518,
+   "published": {
+    "n": 14152,
+    "said": 0.8327,
+    "hit": 0.8616,
+    "over": -0.0289,
+    "ece": 0.0373,
+    "brier": 0.1204
+   },
+   "shadow": {
+    "n": 22648,
+    "said": 0.792,
+    "hit": 0.8124,
+    "over": -0.0204,
+    "ece": 0.0336,
+    "brier": 0.1436
+   },
+   "withdraw": {
+    "series": 200,
+    "missed": 0,
+    "median": 3.0,
+    "p90": 6
+   }
+  },
+  "guard06": {
+   "right": 10939,
+   "wrong": 1376,
+   "held": 11685,
+   "post_right": 5484,
+   "post_wrong": 768,
+   "post_held": 5748,
+   "utility": 0.2221,
+   "published": null,
+   "shadow": null,
+   "withdraw": {
+    "series": 200,
+    "missed": 0,
+    "median": 1.0,
+    "p90": 2
+   }
+  },
+  "always": {
+   "right": 11955,
+   "wrong": 12045,
+   "held": 0,
+   "post_right": 1207,
+   "post_wrong": 10793,
+   "post_held": 0,
+   "utility": -1.7093,
+   "published": null,
+   "shadow": null,
+   "withdraw": {
+    "series": 200,
+    "missed": 200,
+    "median": null,
+    "p90": null
+   }
+  },
+  "oracle": {
+   "right": 21541,
+   "wrong": 2459,
+   "held": 0,
+   "post_right": 10793,
+   "post_wrong": 1207,
+   "post_held": 0,
+   "utility": 0.5006,
+   "published": {
+    "n": 24000,
+    "said": 0.9,
+    "hit": 0.8975,
+    "over": 0.0025,
+    "ece": 0.0025,
+    "brier": 0.092
+   },
+   "shadow": null,
+   "withdraw": {
+    "series": 200,
+    "missed": 0,
+    "median": 0.0,
+    "p90": 0
+   }
+  }
+ },
+ "flip/hidden": {
+  "drift07": {
+   "right": 10332,
+   "wrong": 2022,
+   "held": 11646,
+   "post_right": 1046,
+   "post_wrong": 931,
+   "post_held": 10023,
+   "utility": 0.2453,
+   "published": {
+    "n": 12354,
+    "said": 0.8551,
+    "hit": 0.8363,
+    "over": 0.0188,
+    "ece": 0.021,
+    "brier": 0.1369
+   },
+   "shadow": {
+    "n": 21670,
+    "said": 0.8009,
+    "hit": 0.8176,
+    "over": -0.0167,
+    "ece": 0.049,
+    "brier": 0.153
+   },
+   "false": {
+    "series": 200,
+    "with_alarm": 0,
+    "alarms": 0
+   },
+   "detect": {
+    "series": 200,
+    "missed": 17,
+    "median": 9,
+    "p90": 16
+   },
+   "withdraw": {
+    "series": 200,
+    "missed": 0,
+    "median": 4.0,
+    "p90": 7
+   }
+  },
+  "window": {
+   "right": 10233,
+   "wrong": 2097,
+   "held": 11670,
+   "post_right": 947,
+   "post_wrong": 1006,
+   "post_held": 10047,
+   "utility": 0.2388,
+   "published": {
+    "n": 12330,
+    "said": 0.8546,
+    "hit": 0.8299,
+    "over": 0.0247,
+    "ece": 0.0247,
+    "brier": 0.1405
+   },
+   "shadow": {
+    "n": 22719,
+    "said": 0.7837,
+    "hit": 0.7485,
+    "over": 0.0352,
+    "ece": 0.0352,
+    "brier": 0.1779
+   },
+   "withdraw": {
+    "series": 200,
+    "missed": 0,
+    "median": 5.0,
+    "p90": 7
+   }
+  },
+  "guard06": {
+   "right": 9522,
+   "wrong": 1447,
+   "held": 13031,
+   "post_right": 2283,
+   "post_wrong": 618,
+   "post_held": 9099,
+   "utility": 0.1913,
+   "published": null,
+   "shadow": null,
+   "withdraw": {
+    "series": 200,
+    "missed": 0,
+    "median": 1.0,
+    "p90": 3
+   }
+  },
+  "always": {
+   "right": 11955,
+   "wrong": 12045,
+   "held": 0,
+   "post_right": 1207,
+   "post_wrong": 10793,
+   "post_held": 0,
+   "utility": -1.7093,
+   "published": null,
+   "shadow": null,
+   "withdraw": {
+    "series": 200,
+    "missed": 200,
+    "median": null,
+    "p90": null
+   }
+  },
+  "oracle": {
+   "right": 21541,
+   "wrong": 2459,
+   "held": 0,
+   "post_right": 10793,
+   "post_wrong": 1207,
+   "post_held": 0,
+   "utility": 0.5006,
+   "published": {
+    "n": 24000,
+    "said": 0.9,
+    "hit": 0.8975,
+    "over": 0.0025,
+    "ece": 0.0025,
+    "brier": 0.092
+   },
+   "shadow": null,
+   "withdraw": {
+    "series": 200,
+    "missed": 0,
+    "median": 0.0,
+    "p90": 0
+   }
+  }
+ },
+ "utility_diff": {
+  "window": [
+   0.0029,
+   0.0024,
+   0.0034
+  ],
+  "guard06": [
+   0.1059,
+   0.1031,
+   0.1087
+  ],
+  "always": [
+   1.6293,
+   1.6215,
+   1.6374
+  ],
+  "oracle": [
+   -0.1031,
+   -0.1048,
+   -0.1015
+  ]
+ },
+ "utility_mean": {
+  "drift07": 0.281,
+  "window": 0.2781,
+  "guard06": 0.1751,
+  "always": -1.3483,
+  "oracle": 0.3841
+ },
+ "params": {
+  "H": 50,
+  "W": 20,
+  "warn": 0,
+  "seeds": [
+   7000,
+   7199
+  ]
+ }
+}
