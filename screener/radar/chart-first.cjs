@@ -110,6 +110,23 @@ change(`rows=validate(raw.filter(x=>x[6]<now).map(x=>{
   }),f)`, "rows=decodeKlines(raw,f).filter(x=>x[5]<now).map(x=>x.slice(0,5))");
 change("const last=response.at(-1);","const last=decodeKlines(response,period).at(-1);");
 change("last[6]>=serverTime","last[5]>=serverTime");
+// Opaque fetch rejection can hide a legal/access/rate-limit refusal. Do not guess HTTP status
+// or auto-retry a refusal whose permission and cooldown cannot be read. User can explicitly retry.
+change("const response=await get(path,signal);",`let response;
+   try{response=await get(path,signal)}
+   catch(e){
+    if(e?.name==='TypeError'&&!signal.aborted)
+     throw Object.assign(Error('Ответ недоступен: сеть или политика доступа; код HTTP неизвестен. Автообновление не повторяет запрос. Проверь разрешённый доступ перед ручным запуском.'),{fatal:true,issue:'opaque'});
+    throw e
+   }`);
+change("if(e.fatal||failures>=4)stopFeed('Связь не подтверждена · автообновление остановлено');",
+ "if(e.fatal||failures>=4)stopFeed(e.issue==='opaque'?'Нет свежих данных · автообновление остановлено':'Связь не подтверждена · автообновление остановлено');");
+change("stopFeed('Пауза · на экране сохранённый график')",
+ "stopFeed(rows.length?'Пауза · на экране сохранённый график':'Пауза · график не загружен')");
+// A deliberate one-shot Refresh after a stopped feed is a new snapshot, not automatic recovery.
+change("note('Binance · получено на '+stamp(serverTime,true)+' UTC · каждые 10 с · разметка по закрытым свечам','#6be2bf')\n  }",
+ "note('Binance · получено на '+stamp(serverTime,true)+' UTC · каждые 10 с · разметка по закрытым свечам','#6be2bf')\n  }else note('Разовый снимок Binance · автообновление выключено')");
+
 // Freshness is mandatory for the graph as it already is for the radar's clock.
 // The last *accepted* exchange-time watermark spans symbols/intervals in this tab.
 change("if(path==='time')serverTime=response.serverTime;", `if(path==='time'){
