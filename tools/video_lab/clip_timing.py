@@ -283,7 +283,7 @@ def native(path, track):
     return pcm[:track.samples]
 
 
-def levels(data, rate, offset, channel):
+def spectra(data, rate, offset, channel):
     """23 overlapping spectra strictly inside this accepted 480 ms block."""
     hop = rate//50
     start = round(offset*rate)
@@ -292,10 +292,68 @@ def levels(data, rate, offset, channel):
     samples = data[start:start+24*hop, channel]
     frames = np.lib.stride_tricks.sliding_window_view(samples, 2*hop)[::hop]
     taper = np.hanning(2*hop)
-    power = abs(np.fft.rfft(frames*taper))**2 / (hop*(taper@taper))
+    return np.fft.rfft(frames*taper) / np.sqrt(hop*(taper@taper))
+
+
+def levels(spectrum):
+    power = abs(spectrum)**2
     # 25 Hz bins, upper bound exclusive.
     return np.stack([power[:, lo//25:hi//25].sum(axis=1)
                      for lo, hi in ((200, 3400),)+BANDS], axis=1)
+
+
+def shape_block(a, b, start):
+    """One matched block. Estimate fine delay from the common low sound only."""
+    cross = a[:, :min(a.shape[1], b.shape[1])] * b[:, :min(a.shape[1], b.shape[1])].conj()
+    low = slice(8, 136)
+    # 25 Hz grid, zero pad to 200 kHz. Positive frequencies only.
+    corr = np.zeros(8000, complex)
+    corr[low] = cross[:, low].sum(axis=0)
+    lags = np.arange(-200, 201)
+    lag = int(lags[abs(np.fft.ifft(corr)[lags]).argmax()])
+    cross *= np.exp(2j*np.pi*lag/8000*np.arange(cross.shape[1]))
+    pa, pb = levels(a), levels(b)
+    valid = (pa[:, 0] > 1e-6) & (pb[:, 0] > 1e-6)
+    def similarity(col, bins):
+        return abs(cross[:, bins].sum(axis=1))/np.sqrt(
+            np.maximum(1e-30, pa[:, col]*pb[:, col]))
+    clock_ok = (valid.sum() >= 6 and
+                np.median(similarity(0, low)[valid]) >= .8)
+    items = []
+    for col, (lo, hi) in enumerate(BANDS, 1):
+        item = dict(start_s=start, end_s=round(start+.48, 6))
+        items.append(item)
+        if hi//25 >= cross.shape[1]:
+            item.update(state="outside_band")
+            continue
+        active = (valid & (pa[:, col] > np.maximum(1e-8, pa[:, 0]*1e-6))
+                  & (pb[:, col] > np.maximum(1e-8, pb[:, 0]*1e-6)))
+        item["active_frames"] = int(active.sum())
+        if not clock_ok:
+            item.update(state="uncertain_delay")
+            continue
+        if active.sum() < 6:
+            item.update(state="insufficient_signal")
+            continue
+        score = similarity(col, slice(lo//25, hi//25))
+        mid = np.median(score[active])
+        spread = np.median(abs(score[active]-mid))
+        item.update(median=round(float(mid), 4), correction_us=lag*5)
+        threshold = mid-max(.25, 6*spread)
+        if mid < .6 or threshold < .3:
+            item.update(state="high_background")
+            continue
+        hit = active & (score < threshold)
+        spans = []
+        for i in np.flatnonzero(hit[:-1] & hit[1:]).tolist():
+            left = round(start+.02*i, 6)
+            right = round(left+.06, 6)
+            if spans and left <= spans[-1][1]:
+                spans[-1][1] = right
+            else:
+                spans.append([left, right])
+        item.update(state="local_only", changes_s=spans)
+    return pa, pb, items
 
 
 def band_report(blocks, rates, end):
@@ -311,6 +369,11 @@ def band_report(blocks, rates, end):
         if unavailable:
             item.update(state="outside_band", unavailable=unavailable)
             continue
+        shapes = [block[3][col-1] for block in blocks]
+        item["shape_blocks"] = shapes
+        item["shape_replay_s"] = listen_first(
+            [dict(start_s=a, end_s=b, listen="first") for shape in shapes
+             for a, b in shape.get("changes_s", [])], end)
         active = valid & (source[:, col] > np.maximum(1e-8, source[:, 0]*1e-6))
         item["active_frames"] = int(active.sum())
         if active.sum() < 2:
@@ -334,7 +397,7 @@ def band_report(blocks, rates, end):
             limit = median-max(9, 6*mad)
         flags = (active & (delta < limit)).reshape(len(blocks), -1)
         spans = []
-        for (start, _, _), hits in zip(blocks, flags):
+        for (start, _, _, _), hits in zip(blocks, flags):
             # Two consecutive hits. Never infer a match across a gap or cut.
             for i in np.flatnonzero(hits[:-1] & hits[1:]).tolist():
                 a = round(start+i*.02, 6)
@@ -364,12 +427,12 @@ def upper_bands(paths, pair, results):
                     if row["source_channel"] != label:
                         continue
                     start = row["start_s"]
-                    a = levels(c, rates[0], start-pair[0].start, index)
-                    b = levels(o, rates[1], row["original_audio_s"]-pair[1].start, int(label == "R"))
+                    a = spectra(c, rates[0], start-pair[0].start, index)
+                    b = spectra(o, rates[1], row["original_audio_s"]-pair[1].start, int(label == "R"))
                     if a is None or b is None:
                         skipped.append([start, row["end_s"]])
                     else:
-                        blocks.append((start, a, b))
+                        blocks.append((start, *shape_block(a, b, start)))
                 groups.append(dict(clip_channel="LR"[index] if len(results)==2 else "mono",
                                    original_channel=label, skipped_s=skipped,
                                    bands=band_report(blocks, rates, pair[0].end) if blocks else []))
@@ -379,7 +442,7 @@ def upper_bands(paths, pair, results):
 
 
 def compare(clip, original):
-    out = dict(method="V46", upper_bands=dict(state="unavailable"), state="unknown", windows=[], review_credit=False,
+    out = dict(method="V47", upper_bands=dict(state="unavailable"), state="unknown", windows=[], review_credit=False,
                note="Только совпадения в отдельных окнах. Плюс означает, что картинка позже "
                     "относительно звука, чем в оригинале. Оценён только основной звук. Даже при нуле "
                     "тихие голоса могут исчезнуть или сдвинуться. Прослушать каждый канал полностью. "
@@ -393,6 +456,11 @@ def compare(clip, original):
                     "outside_band — частоты недоступны, insufficient_signal — мало сигнала. "
                     "Пробелы, skipped_s, unavailable и no_alignment не проверены. Даже measured может "
                     "пропустить подмену, короткую потерю и деталь под шумом. Сжатие тоже меняет спектр. "
+                    "shape_blocks — отдельная проверка сходства звука внутри полосы. "
+                    "changes_s — различия в секундах вырезки, shape_replay_s — переслушать с запасом. "
+                    "correction_us уточняет только сравнение формы. uncertain_delay — ненадёжная привязка. "
+                    "В local_only проверены только активные окна, при менее чем 23 возможны пробелы. "
+                    "Замены на стыках, под шумом и на большей части блока могут остаться незаметны. "
                     "Это не доказательство монтажа или сохранности реплик.")
     try:
         require(np is not None, "Для сравнения нужен NumPy")
