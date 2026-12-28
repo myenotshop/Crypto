@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Енот v0.1 «Разведчик» · Учебный экран</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f1;color:#122f2a;font:15px/1.48 'Segoe UI',Arial,'DejaVu Sans',sans-serif;font-variant-numeric:tabular-nums}
+:root{--green:#066854;--muted:#516b64;--line:#dce5df;--mint:#dff3e8;--orange:#92430e;--warm:#fff1d9}
+header{background:#103e35;color:white}.inner,main{width:min(1250px,94%);margin:auto}nav,.row,.logo,.tools,.controls,.tag,.title,.tabs,.status,.legend{display:flex;align-items:center;gap:12px}
+nav,.row,.title{justify-content:space-between}nav{min-height:76px;flex-wrap:wrap;padding:13px 0}.logo{font-size:21px;letter-spacing:-.5px;font-weight:750}.logo svg{width:46px;height:43px}
+.sub{color:#bae1d0;font-weight:500;margin-left:5px;font-size:15px;letter-spacing:0}
+button,select{cursor:pointer;border:1px solid #ccdad3;border-radius:10px;font:inherit;font-weight:600;padding:10px 15px;color:inherit;background:white;transition:background .16s}
+button:hover,select:hover{background:#e6f2ed}button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #c48029;outline-offset:3px}
+button[disabled]{opacity:.55;cursor:default}nav button{background:#ffffff0c;border-color:#ffffff40;color:white}nav button:hover{background:#ffffff20}
+main{padding:25px 0 38px}.label,small,.muted,.explain,.legend{color:var(--muted)}.label{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1.4px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,3vw,36px);line-height:1.19;letter-spacing:-1.1px;margin:6px 0}
+h2{font-size:21px;letter-spacing:-.5px;line-height:1.27}h3{font-size:16px}p{margin-top:6px}
+.title{margin-bottom:20px;flex-wrap:wrap}.tag{background:var(--mint);font-weight:650;line-height:1.3;font-size:13px;gap:6px;padding:6px 10px;border-radius:7px;color:var(--green);display:inline-flex}.tag.amber{color:#805000;background:var(--warm)}
+.primary{color:white;background:#076d58;border-color:#076d58;padding:13px 21px;font-size:16px}.primary:hover{background:#0d5547}
+.panel,details{border-radius:17px;border:1px solid var(--line);background:white;padding:21px 23px;min-width:0}
+.layout{display:grid;grid-template-columns:minmax(0,1.66fr) minmax(325px,1fr);gap:16px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:17px 0}
+.tabs button{padding:11px 13px;text-align:left;font-size:15px;min-width:0;overflow-wrap:anywhere;border-color:#dce5de;line-height:1.42}
+.tabs button[aria-pressed=true]{background:#edf8f2;border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green);color:#075746}
+.tabs small{display:block;font-weight:500;margin-top:3px}.tabs b{font-size:18px}.tabs .row{gap:3px}
+.legend{flex-wrap:wrap;gap:15px;font-size:13px}.legend i{width:16px;height:3px;background:#087864;display:inline-block;margin:3px 6px 3px 0;vertical-align:middle}.legend .gold{background:#aa650c}
+.chart svg{display:block;width:100%;font-family:inherit;overflow:visible}.chart{margin:6px 0 0}.chart svg text{fill:#536f66}.caption{font-size:13px;color:var(--muted);padding:10px 0 0;border-top:1px solid var(--line)}
+.reason{padding:12px 0;display:flex;gap:12px;align-items:flex-start;border-bottom:1px solid var(--line)}
+.reason p{margin-top:2px;font-size:14px;color:#36534d}.sign{flex:0 0 25px;font-size:17px;font-weight:bold;border-radius:8px;text-align:center;background:#dff4eb;color:#096a52}
+.neg{background:var(--warm);color:var(--orange)}.choice{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:14px 0 10px}.choice span,.result small{display:block;font-size:13px;color:var(--muted)}.choice b{font-size:21px;display:block}.note{background:#f1f5f2;border-radius:10px;padding:11px 13px;font-size:13px;color:#36554b}
+#outcome{margin:0 0 16px}.results{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.result{padding:15px 18px}.result strong{font-size:30px;line-height:1.15;letter-spacing:-.8px}.pos{color:#006b53}.loss{color:#ab422a}.result .row{gap:4px;flex-wrap:wrap}.result p{font-size:14px;margin:8px 0 4px}
+.summary{font-weight:550;color:#154639;background:#e1eee5;border-radius:11px;padding:12px 17px;margin-top:10px}
+details{margin-top:15px;padding:15px 21px;font-size:14px}summary{cursor:pointer;font-weight:650;font-size:15px}
+code{font-size:12px;overflow-wrap:anywhere}footer{margin-top:18px;color:var(--muted);font-size:13px}#notice{color:#874019;margin-bottom:12px}
+#history{margin-bottom:16px}#history button{margin:6px 7px 0 0;font-size:14px}.tools{flex-wrap:wrap}
+[hidden]{display:none!important}.eyebrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.results{gap:8px}.result{padding:14px}.logo{font-size:19px}.tools{gap:8px}.inner,main{width:94%}}
+@media(max-width:660px){body{font-size:14px}.panel,details{padding:15px;border-radius:13px}main{padding-top:18px}.results{grid-template-columns:1fr}.result strong{font-size:23px}.result p{margin:3px 0}.label{font-size:10px;letter-spacing:1px}h2{font-size:18px}.tabs{gap:6px;margin:12px 0}.tabs button{font-size:13px;padding:8px}.tabs .row{display:block}.tabs b{font-size:15px}.tabs small{font-size:12px}.tabs .row span{display:block;font-size:12px}.tools,nav{gap:7px}.tools button{padding:8px 11px;font-size:13px}.controls{width:100%;gap:6px}.controls button{flex:auto;padding:12px 7px;font-size:14px}.title{margin-bottom:13px}.layout{gap:11px}.logo svg{width:38px;height:34px}.logo{gap:8px}.sub{font-size:14px}.caption{font-size:12px}.tag{font-size:12px}.legend{font-size:12px;gap:10px}}
+nav,.reason,.logo,.legend,.eyebrow,.tools,.controls{gap:0}.logo svg,.sign,.eyebrow .label,.legend span,.tools button+button,.controls button+button{margin-right:10px}.tools button+button,.controls button+button{margin:0 0 0 8px}.controls button[hidden]+button{margin:0}.legend{margin-top:4px}.logo{padding:4px 0}.controls{padding-top:5px}.tools{padding:3px 0}
+@media(max-width:660px){.tabs button{font-size:12px;padding:6px 4px}.tabs small{font-size:11px}.inner,main{width:94%}.tools button{padding:7px 9px;font-size:12px}.eyebrow .tag{font-size:11px}nav{padding:8px 0}.tabs{gap:5px}.controls button{padding:11px 5px;font-size:13px}.row{gap:4px}}
+@media(max-width:380px){.tabs button{font-size:11px}.tabs small{font-size:10px}.tabs .row span{font-size:10px}.tools button{padding:7px;font-size:11px}.title{gap:7px}.eyebrow .tag{font-size:10px}.row h2{font-size:16px}.controls button{font-size:12px}}
+</style></head>
+<body>
+<header><div class="inner"><nav><div class="logo">
+<svg viewBox="0 0 56 48" aria-hidden="true"><path fill="#b9f2ce" d="M6 22Q-1 5 6 2Q13 0 20 9Q28 6 36 9Q45-1 51 3Q56 7 50 22L55 31Q46 37 35 40L28 46L21 40Q9 38 1 31Z"/><path fill="#104e40" d="M7 28Q12 12 24 21L28 26L32 21Q44 12 49 28Q38 37 28 31Q18 37 7 28Z"/><circle cx="18" cy="26" r="3" fill="white"/><circle cx="38" cy="26" r="3" fill="white"/><path fill="#0d382c" d="M23 35Q28 33 33 35L28 40Z"/></svg>
+ЕНОТ <span class="sub">v0.1 «Разведчик»</span></div>
+<div class="tools"><button id="historyBtn" aria-expanded="false" aria-controls="history">Открыть прежний</button><button id="new">+ Новый пример</button></div></nav></div></header>
+<main>
+<noscript>Откройте этот файл в браузере с включённым JavaScript.</noscript>
+<div id="notice" role="alert" hidden></div>
+<section id="history" class="panel" hidden><h2>История просмотров</h2><p class="muted" id="saved"></p><div id="list"></div></section>
+<div class="title"><div><div class="eyebrow"><span class="label" id="index"></span><span class="tag amber">Учебные данные · имитация</span></div><h1 id="headline"></h1><div id="lead" class="muted"></div></div>
+<div class="controls"><button id="back" hidden>До решения</button><button class="primary" id="reveal"></button></div></div>
+<div id="outcome" hidden aria-live="polite"></div>
+<div class="layout">
+<section class="panel"><div class="row"><h2>Радар за минуту</h2><span class="tag">3 инструмента</span></div>
+<div class="tabs" id="tabs" aria-label="Выберите инструмент"></div>
+<div class="row"><h3 id="symbol"></h3><span class="muted" id="quote"></span></div>
+<div id="chart" class="chart"></div><div class="legend" id="legend"></div><p class="caption" id="chartnote"></p></section>
+<section class="panel" id="plan"></section></div>
+<details id="audit"><summary>Что было известно в момент решения</summary><div id="facts"></div></details>
+<details><summary>Как устроен этот пример</summary>
+<p>Пять вариантов одной и той же минуты. Начальные данные и план одинаковы, дальнейшие цены различаются. «Новый пример» открывает следующий вариант без показа итога. После пятого цикл начинается заново.</p>
+<p>Это автономный просмотр заранее рассчитанных вариантов. Для обучения и независимого экзамена они непригодны. Енот имитирует выбор по одному правилу. Торговли, подключения к бирже и запросов к моделям нет.</p>
+<p>У каждого подхода свой условный счёт из 101 единицы. Покупка одной единицы инструмента, комиссия 1 за каждую сторону. Выход по времени через 60 секунд. Просадка измерена с шагом 10 секунд. Один пример ничего не доказывает о доходности.</p>
+<p>История запоминается в этом браузере на этом устройстве при доступном локальном хранилище. Исходы уже находятся в файле. Повторное открытие HTML не сверяет исходный журнал программы.</p></details>
+<footer>Енот v0.1 «Разведчик» · Портативный просмотр · Сборка 3e3da8bb</footer>
+</main><script>
+'use strict';
+const data=__BUNDLE__;
+const el=id=>document.getElementById(id),key='enot-demo-01:'+data.id,coins=data.coins;
+let active=0, sel=0, shown=false, db={active:0,order:[0],opened:[],sel:0,shown:false};
+function warn(s){el('notice').textContent=s;el('notice').hidden=!s}
+function save(){
+ db.active=active;db.sel=sel;db.shown=shown;
+ try{localStorage.setItem(key,JSON.stringify(db))}catch(e){warn('Браузер не сохраняет историю. Она доступна только пока открыта страница.')}
+}
+function init(){
+ try{
+ let raw=localStorage.getItem(key);if(!raw)return;
+ let v=JSON.parse(raw),valid=i=>Number.isInteger(i)&&i>=0&&i<data.cases.length;
+ if(!Array.isArray(v.order)||!Array.isArray(v.opened)||new Set(v.order).size!==v.order.length||new Set(v.opened).size!==v.opened.length||!v.order.every(valid)||!v.order.includes(v.active)||v.order.length>5||v.opened.length>5||!v.opened.every(i=>v.order.includes(i))||![0,1,2].includes(v.sel)||typeof v.shown!=='boolean'||(v.shown&&!v.opened.includes(v.active)))throw Error();
+ db=v;active=v.active;sel=v.sel;shown=v.shown
+ }catch(e){active=sel=0;shown=false;db={active:0,order:[0],opened:[],sel:0,shown:false};warn('Сохранённый просмотр недоступен. Открыт исходный пример без результата.')}
+}
+function signed(x){return x==null?'Нет цены':x<0?'−'+(-x):x>0?'+'+x:'0'}
+function tag(n){return '0'+(n+1)}
+function openCase(i,old){
+ active=i;shown=old&&db.opened.includes(i);sel=0;db.order=[i,...db.order.filter(j=>j!==i)];
+ historyBox(false);render();window.scrollTo(0,0)
+}
+function historyBox(on){
+ el('history').hidden=!on;el('historyBtn').setAttribute('aria-expanded',String(on));if(!on)return;
+ el('saved').textContent='Нажми на пример, чтобы вернуться к нему. Можно заново скрыть результат.';
+ el('list').textContent='';db.order.forEach(i=>{let b=document.createElement('button');b.textContent='№ '+tag(i)+(db.opened.includes(i)?' · итог открыт':' · до раскрытия');b.onclick=()=>openCase(i,true);el('list').appendChild(b)})
+}
+el('historyBtn').onclick=()=>historyBox(el('history').hidden);
+el('new').onclick=()=>openCase((active+1)%data.cases.length,false);
+el('reveal').onclick=()=>{historyBox(false);if(shown){openCase((active+1)%data.cases.length,false);return}shown=true;sel=0;if(!db.opened.includes(active))db.opened.push(active);render()};
+el('back').onclick=()=>{historyBox(false);shown=false;render()};
+function chart(){
+ const a=coins[sel], more=shown&&sel<2, ans=data.cases[active];
+ let raw=a.samples.map(p=>[p[0]-61.5,p[1]]), fut=more?ans.paths[sel]:[];
+ const box=el('chart'),w=Math.max(250,Math.floor(box.getBoundingClientRect().width||520)),h=w<450?190:220;
+ const left=41,right=w-13,top=23,end=h-29;
+ let all=raw.concat(fut).map(p=>p[1]),min=Math.min(...all),max=Math.max(...all),step=Math.max(1,Math.ceil((max-min)/4));
+ min=Math.floor(min/step)*step;max=Math.ceil(max/step)*step;if(min===max)max+=1;
+ const x=t=>left+(t+61.5)*(right-left)/(more?121.5:61.5),y=v=>end-(v-min)/(max-min)*(end-top);
+ let s='<svg role="img" aria-label="Цены сделок '+a.name+'" viewBox="0 0 '+w+' '+h+'">';
+ const line=(x1,y1,x2,y2,col,dash='')=>'<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+col+'" stroke-dasharray="'+dash+'"/>';
+ const txt=(i,j,z,align='middle')=>'<text font-size="11" x="'+i+'" y="'+j+'" text-anchor="'+align+'">'+z+'</text>';
+ if(more)s+='<rect x="'+x(0)+'" y="6" width="'+(right-x(0))+'" height="'+(end-6)+'" fill="#fff9ee"/>';
+ for(let k=min;k<=max;k+=step)s+=line(left,y(k),right,y(k),'#e1e9e4')+txt(left-17,y(k)+4,k,'end');
+ let ticks=more?(w<415?[-60,-30,0,30,60]:[-60,-45,-30,-15,0,15,30,45,60]):(w<345?[-60,-30,0]:[-60,-45,-30,-15,0]);
+ for(let k of ticks)s+=txt(x(k),end+21,k===0?(w<405?'План':'Решение'):(k>0?'+':'−')+Math.abs(k)+' с',k===(more?60:0)?'end':'middle');
+ s+=line(x(0),10,x(0),end+3,'#93a89f','4 3');
+ function draw(series,color,gap){
+ series.forEach(([t,v],i)=>{
+ let prev=series[i-1];
+ if(prev&&t-prev[0]===gap)s+='<line x1="'+x(prev[0])+'" x2="'+x(t)+'" y1="'+y(prev[1])+'" y2="'+y(v)+'" stroke="'+color+'" stroke-width="2.8"/>';
+ s+='<circle cx="'+x(t)+'" cy="'+y(v)+'" r="4.8" fill="'+color+'" stroke="white" stroke-width="1.6"><title>'+t+' с · Цена '+v+'</title></circle>';
+ if(w>=490||!more||i===0||i===series.length-1)s+=txt(x(t),y(v)-9,v);
+ })}
+ draw(raw,'#007560',15);draw(fut,'#a45e08',10);
+ box.innerHTML=s+'</svg>';
+ el('symbol').textContent=a.name;el('quote').textContent='Цена до решения · '+a.samples[3][1];
+ el('legend').innerHTML='<span><i></i>До решения</span>'+(more?'<span><i class="gold"></i>После решения</span>':'');
+ el('chartnote').textContent='Время отсчитывается от решения. Точки — цены сделок. '+(sel===2?'C выбыл на этапе отбора, дальнейших цен нет.':more?(fut.length===7?'Итог считается по цене через 60 секунд.':'На участке с пропуском цену не дорисовываем.'):'Четыре сделки за минуту. Будущие цены скрыты.');
+}
+function render(){
+ const result=data.cases[active],seen=db.opened.includes(active);
+ el('index').textContent='Пример '+tag(active)+' из 05';
+ el('headline').textContent=shown?'Что произошло за минуту':'Как Енот выбирает инструмент';
+ el('lead').textContent=shown?'У каждого варианта свой счёт. Комиссии уже вычтены.':'Один и тот же старт. Пять разных продолжений. Все суммы в условных единицах.';
+ el('reveal').textContent=shown?'Следующий пример':seen?'Показать итог':'Раскрыть результат';
+ el('back').hidden=!shown;el('back').textContent='Скрыть итог';
+ el('tabs').innerHTML=coins.map((c,i)=>'<button aria-pressed="'+(i===sel)+'"><span class="row"><b>'+String.fromCharCode(65+i)+'</b><span>'+['Выбор','Альтернатива','Отсев'][i]+'</span></span><small>Оборот '+c.turn+'</small></button>').join('');
+ Array.from(el('tabs').children).forEach((b,i)=>b.onclick=()=>{sel=i;render();el('tabs').children[i].focus({preventScroll:true})});
+ el('outcome').hidden=!shown;el('outcome').innerHTML='';
+ if(shown){
+ const insights=['Правило Енота выиграло в этом варианте. Для проверки открой следующий пример с тем же началом.',
+ 'Решение осталось прежним, а выиграл B. До раскрытия отличить эти два продолжения было невозможно.',
+ 'Для A нет цены на момент выхода. Отсутствующий результат нельзя считать нулём.',
+ 'У B и отказа один итог, но у B счёт по пути просел на 41. Выбери B на графике.',
+ 'Для A известен итог, но внутри минуты пропущена цена. Точная просадка остаётся неизвестной.'];
+ el('outcome').innerHTML='<div class="results">'+result.results.map((v,i)=>{
+ const price=coins[i].price;
+ let calc=i===2?'Без сделок и комиссий':v.exit===null?'Покупка по '+price+' · комиссия '+v.fees:'Выход '+v.exit+' − вход '+price+' − комиссии '+v.fees;
+ return '<article class="panel result"><div class="row"><b>'+['Енот · A','По обороту · B','Без входа'][i]+'</b><strong class="'+(v.net>0?'pos':v.net<0?'loss':'')+'">'+signed(v.net)+'</strong></div><p>'+calc+'</p><small>'+(v.net===null?'Свободно ':'На счёте ')+v.cash+' · '+v.dd+'</small></article>'
+ }).join('')+'</div><div class="summary">'+insights[active]+'</div>';
+ }
+ const reason=(icon,t,s,negative=false)=>'<div class="reason"><div class="sign '+(negative?'neg':'')+'">'+icon+'</div><div><strong>'+t+'</strong><p>'+s+'</p></div></div>';
+ let c=coins[sel],body;
+ if(sel===0)body=reason('+','Открытый интерес выше','У A показатель равен 900, у B — 700. Учебное правило ставит A первым.')+reason('−','По обороту впереди B','У A оборот 230, у B — 287. Другое правило выбрало бы B.',true)+reason('=','На две покупки не хватает','Счёт — 101. Покупка A с комиссией стоит 61. Остаётся 40, а на B нужно 71.');
+ if(sel===1)body=reason('+','Самый большой оборот','За минуту у B набралось 287 против 230 у A. Это выбор альтернативного правила.')+reason('−','Меньше открытый интерес','У B он равен 700, у A — 900. В плане Енота B идёт вторым.',true)+reason('=','Покупка на отдельном счёте','На B нужна 71 единица с комиссией. После покупки A остаётся только 40. Для сравнения у каждого правила есть свои 101.');
+ if(sel===2)body=reason('×','Оборот ниже порога','Минимум 150 за минуту. У C только 98. До сравнения открытого интереса он не дошёл.',true)+reason('=','Почему это важно','В исходном списке остаются все три инструмента. Так видно, по какому правилу исключён C.');
+ el('plan').innerHTML='<div class="row"><h2>'+['Почему выбран A','Почему B второй','Почему C исключён'][sel]+'</h2><span class="tag">'+['План','Сравнение','Фильтр'][sel]+'</span></div>'+body+(sel!==2?'<div class="choice"><div><span>Вход</span><b>'+c.price+'</b></div><div><span>Отмена</span><b>'+c.cancel+'</b></div><div><span>Цель</span><b>'+c.goal+'</b></div></div><div class="note">При выходе точно по цене отмены убыток с комиссиями составил бы 22 из 101. Это не предел потерь. В примере выход через минуту, уровни не исполняются.</div>':'<p class="note">У C нет плана входа и расчёта прибыли. Это отсев по известной причине.</p>');
+ el('facts').innerHTML='<p>'+data.timing+'</p><p>Решение принято через 1,5 секунды после конца наблюдаемой минуты. План записан до подтверждения допуска. Выбор в плане сам по себе не означает исполненную покупку.</p><p>Исходный снимок</p><code>'+data.id+'</code>'+(shown?'<p>Раскрытый вариант</p><code>'+result.id+'</code>':'');
+ chart();save()
+}
+window.addEventListener('resize',chart);init();render()
+</script></body></html>
