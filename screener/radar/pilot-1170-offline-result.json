@@ -1,0 +1,133 @@
+{
+  "schema": "enot-pilot-offline/1",
+  "scope": "synthetic-only; not live, not browser, not training credit",
+  "source_commit": "160907f77b40cd9b5b1a33db93b879eed10ecaca",
+  "node": "v24.24.0",
+  "builds": [
+    {
+      "build": 1,
+      "exit": 0,
+      "sha256": "d59e1c6355ec14d0dd2f3abf775fcd27efa1a172907d9d3f7ad35bab7b415083"
+    },
+    {
+      "build": 2,
+      "exit": 0,
+      "sha256": "d59e1c6355ec14d0dd2f3abf775fcd27efa1a172907d9d3f7ad35bab7b415083"
+    }
+  ],
+  "checks": [
+    {
+      "build": 1,
+      "name": "chart-channel-stop1170.cjs",
+      "exit": 0,
+      "last": "23/23",
+      "pass": true
+    },
+    {
+      "build": 1,
+      "name": "chart-kline-guard1167.cjs",
+      "exit": 0,
+      "last": "44/44",
+      "pass": true
+    },
+    {
+      "build": 1,
+      "name": "chart-label-times1167.cjs",
+      "exit": 0,
+      "last": "27/27",
+      "pass": true
+    },
+    {
+      "build": 1,
+      "name": "chart-m1boundary.cjs",
+      "exit": 0,
+      "last": "34/34",
+      "pass": true
+    },
+    {
+      "build": 1,
+      "name": "chart-freshness1158.cjs",
+      "exit": 0,
+      "last": "13/13",
+      "pass": true
+    },
+    {
+      "build": 1,
+      "name": "chart-archive-edge1164.cjs",
+      "exit": 0,
+      "last": "9/9",
+      "pass": true
+    },
+    {
+      "build": 1,
+      "name": "chart-race1164.cjs",
+      "exit": 0,
+      "last": "10/10",
+      "pass": true
+    },
+    {
+      "build": 1,
+      "name": "chart-test.cjs",
+      "exit": 0,
+      "last": "market auto, incomplete bar exclusion, retry, failure, pause, SOL, replay OK",
+      "pass": true
+    },
+    {
+      "build": 2,
+      "name": "chart-channel-stop1170.cjs",
+      "exit": 0,
+      "last": "23/23",
+      "pass": true
+    },
+    {
+      "build": 2,
+      "name": "chart-kline-guard1167.cjs",
+      "exit": 0,
+      "last": "44/44",
+      "pass": true
+    },
+    {
+      "build": 2,
+      "name": "chart-label-times1167.cjs",
+      "exit": 0,
+      "last": "27/27",
+      "pass": true
+    },
+    {
+      "build": 2,
+      "name": "chart-m1boundary.cjs",
+      "exit": 0,
+      "last": "34/34",
+      "pass": true
+    },
+    {
+      "build": 2,
+      "name": "chart-freshness1158.cjs",
+      "exit": 0,
+      "last": "13/13",
+      "pass": true
+    },
+    {
+      "build": 2,
+      "name": "chart-archive-edge1164.cjs",
+      "exit": 0,
+      "last": "9/9",
+      "pass": true
+    },
+    {
+      "build": 2,
+      "name": "chart-race1164.cjs",
+      "exit": 0,
+      "last": "10/10",
+      "pass": true
+    },
+    {
+      "build": 2,
+      "name": "chart-test.cjs",
+      "exit": 0,
+      "last": "market auto, incomplete bar exclusion, retry, failure, pause, SOL, replay OK",
+      "pass": true
+    }
+  ],
+  "pass": true
+}
