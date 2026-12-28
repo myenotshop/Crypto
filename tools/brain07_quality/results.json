@@ -1,0 +1,422 @@
+{
+  "flip/hidden": {
+    "DRIFT07": {
+      "incomplete": {
+        "avg_confidence": 0.818721136767318,
+        "brier": [
+          0.274711676731794,
+          0.5237099005328597
+        ],
+        "full_accuracy": [
+          0.23978685612788633,
+          0.6341030195381883
+        ],
+        "gap": [
+          0.18461811722912966,
+          0.5789342806394316
+        ],
+        "held": 1837,
+        "hits_known": 135,
+        "known_held": 1119,
+        "known_published": 341,
+        "observed_accuracy": 0.39589442815249265,
+        "published": 563,
+        "status": "proved_excess",
+        "total": 2400,
+        "unknown_published": 222
+      },
+      "oracle_only_eval": {
+        "avg_confidence": 0.818721136767318,
+        "brier": [
+          0.44578805328596804,
+          0.44578805328596804
+        ],
+        "full_accuracy": [
+          0.36589698046181174,
+          0.36589698046181174
+        ],
+        "gap": [
+          0.4528241563055062,
+          0.4528241563055062
+        ],
+        "held": 1837,
+        "hits_known": 206,
+        "known_held": 1837,
+        "known_published": 563,
+        "observed_accuracy": 0.36589698046181174,
+        "published": 563,
+        "status": "proved_excess",
+        "total": 2400,
+        "unknown_published": 0
+      }
+    },
+    "V2": {
+      "incomplete": {
+        "avg_confidence": 0.8888,
+        "brier": [
+          0.6824396,
+          0.7936396
+        ],
+        "full_accuracy": [
+          0.0,
+          0.2
+        ],
+        "gap": [
+          0.6888,
+          0.8888
+        ],
+        "held": 2395,
+        "hits_known": 0,
+        "known_held": 1456,
+        "known_published": 4,
+        "observed_accuracy": 0.0,
+        "published": 5,
+        "status": "proved_excess",
+        "total": 2400,
+        "unknown_published": 1
+      },
+      "oracle_only_eval": {
+        "avg_confidence": 0.8888,
+        "brier": [
+          0.7936396,
+          0.7936396
+        ],
+        "full_accuracy": [
+          0.0,
+          0.0
+        ],
+        "gap": [
+          0.8888,
+          0.8888
+        ],
+        "held": 2395,
+        "hits_known": 0,
+        "known_held": 2395,
+        "known_published": 5,
+        "observed_accuracy": 0.0,
+        "published": 5,
+        "status": "proved_excess",
+        "total": 2400,
+        "unknown_published": 0
+      }
+    },
+    "V3": {
+      "incomplete": {
+        "avg_confidence": 0.8888,
+        "brier": [
+          0.6824396,
+          0.7936396
+        ],
+        "full_accuracy": [
+          0.0,
+          0.2
+        ],
+        "gap": [
+          0.6888,
+          0.8888
+        ],
+        "held": 2395,
+        "hits_known": 0,
+        "known_held": 1456,
+        "known_published": 4,
+        "observed_accuracy": 0.0,
+        "published": 5,
+        "status": "proved_excess",
+        "total": 2400,
+        "unknown_published": 1
+      },
+      "oracle_only_eval": {
+        "avg_confidence": 0.8888,
+        "brier": [
+          0.7936396,
+          0.7936396
+        ],
+        "full_accuracy": [
+          0.0,
+          0.0
+        ],
+        "gap": [
+          0.8888,
+          0.8888
+        ],
+        "held": 2395,
+        "hits_known": 0,
+        "known_held": 2395,
+        "known_published": 5,
+        "observed_accuracy": 0.0,
+        "published": 5,
+        "status": "proved_excess",
+        "total": 2400,
+        "unknown_published": 0
+      }
+    }
+  },
+  "loss/hidden": {
+    "DRIFT07": {
+      "incomplete": {
+        "avg_confidence": 0.8093606710158434,
+        "brier": [
+          0.2124184529356943,
+          0.3326067101584343
+        ],
+        "full_accuracy": [
+          0.5293569431500466,
+          0.7241379310344828
+        ],
+        "gap": [
+          0.08522273998136067,
+          0.28000372786579686
+        ],
+        "held": 1327,
+        "hits_known": 568,
+        "known_held": 1014,
+        "known_published": 864,
+        "observed_accuracy": 0.6574074074074074,
+        "published": 1073,
+        "status": "undetermined",
+        "total": 2400,
+        "unknown_published": 209
+      },
+      "oracle_only_eval": {
+        "avg_confidence": 0.8093606710158434,
+        "brier": [
+          0.3326067101584343,
+          0.3326067101584343
+        ],
+        "full_accuracy": [
+          0.5293569431500466,
+          0.5293569431500466
+        ],
+        "gap": [
+          0.28000372786579686,
+          0.28000372786579686
+        ],
+        "held": 1327,
+        "hits_known": 568,
+        "known_held": 1327,
+        "known_published": 1073,
+        "observed_accuracy": 0.5293569431500466,
+        "published": 1073,
+        "status": "proved_excess",
+        "total": 2400,
+        "unknown_published": 0
+      }
+    },
+    "V2": {
+      "incomplete": {
+        "avg_confidence": 0.8656666666666667,
+        "brier": [
+          0.33754433333333334,
+          0.4023776666666667
+        ],
+        "full_accuracy": [
+          0.5,
+          0.5833333333333334
+        ],
+        "gap": [
+          0.2823333333333333,
+          0.36566666666666664
+        ],
+        "held": 2388,
+        "hits_known": 6,
+        "known_held": 1867,
+        "known_published": 11,
+        "observed_accuracy": 0.5454545454545454,
+        "published": 12,
+        "status": "proved_excess",
+        "total": 2400,
+        "unknown_published": 1
+      },
+      "oracle_only_eval": {
+        "avg_confidence": 0.8656666666666667,
+        "brier": [
+          0.4023776666666667,
+          0.4023776666666667
+        ],
+        "full_accuracy": [
+          0.5,
+          0.5
+        ],
+        "gap": [
+          0.36566666666666664,
+          0.36566666666666664
+        ],
+        "held": 2388,
+        "hits_known": 6,
+        "known_held": 2388,
+        "known_published": 12,
+        "observed_accuracy": 0.5,
+        "published": 12,
+        "status": "proved_excess",
+        "total": 2400,
+        "unknown_published": 0
+      }
+    },
+    "V3": {
+      "incomplete": {
+        "avg_confidence": 0.8656666666666667,
+        "brier": [
+          0.33754433333333334,
+          0.4023776666666667
+        ],
+        "full_accuracy": [
+          0.5,
+          0.5833333333333334
+        ],
+        "gap": [
+          0.2823333333333333,
+          0.36566666666666664
+        ],
+        "held": 2388,
+        "hits_known": 6,
+        "known_held": 1867,
+        "known_published": 11,
+        "observed_accuracy": 0.5454545454545454,
+        "published": 12,
+        "status": "proved_excess",
+        "total": 2400,
+        "unknown_published": 1
+      },
+      "oracle_only_eval": {
+        "avg_confidence": 0.8656666666666667,
+        "brier": [
+          0.4023776666666667,
+          0.4023776666666667
+        ],
+        "full_accuracy": [
+          0.5,
+          0.5
+        ],
+        "gap": [
+          0.36566666666666664,
+          0.36566666666666664
+        ],
+        "held": 2388,
+        "hits_known": 6,
+        "known_held": 2388,
+        "known_published": 12,
+        "observed_accuracy": 0.5,
+        "published": 12,
+        "status": "proved_excess",
+        "total": 2400,
+        "unknown_published": 0
+      }
+    }
+  },
+  "stable/random": {
+    "DRIFT07": {
+      "incomplete": {
+        "avg_confidence": 0.8409247094492168,
+        "brier": [
+          0.08343785683004884,
+          0.15587275661108305
+        ],
+        "full_accuracy": [
+          0.8120262758969177,
+          0.9184773454606704
+        ],
+        "gap": [
+          -0.0775526360114536,
+          0.02889843355229914
+        ],
+        "held": 463,
+        "hits_known": 4821,
+        "known_held": 411,
+        "known_published": 5305,
+        "observed_accuracy": 0.9087653157398681,
+        "published": 5937,
+        "status": "excluded_excess",
+        "total": 6400,
+        "unknown_published": 632
+      },
+      "oracle_only_eval": {
+        "avg_confidence": 0.8409247094492168,
+        "brier": [
+          0.08993002459154455,
+          0.08993002459154455
+        ],
+        "full_accuracy": [
+          0.9090449722081859,
+          0.9090449722081859
+        ],
+        "gap": [
+          -0.06812026275896918,
+          -0.06812026275896918
+        ],
+        "held": 463,
+        "hits_known": 5397,
+        "known_held": 463,
+        "known_published": 5937,
+        "observed_accuracy": 0.9090449722081859,
+        "published": 5937,
+        "status": "excluded_excess",
+        "total": 6400,
+        "unknown_published": 0
+      }
+    },
+    "V2": {
+      "incomplete": {
+        "avg_confidence": null,
+        "brier": null,
+        "full_accuracy": null,
+        "gap": null,
+        "held": 6400,
+        "hits_known": 0,
+        "known_held": 5716,
+        "known_published": 0,
+        "observed_accuracy": null,
+        "published": 0,
+        "status": "no_published",
+        "total": 6400,
+        "unknown_published": 0
+      },
+      "oracle_only_eval": {
+        "avg_confidence": null,
+        "brier": null,
+        "full_accuracy": null,
+        "gap": null,
+        "held": 6400,
+        "hits_known": 0,
+        "known_held": 6400,
+        "known_published": 0,
+        "observed_accuracy": null,
+        "published": 0,
+        "status": "no_published",
+        "total": 6400,
+        "unknown_published": 0
+      }
+    },
+    "V3": {
+      "incomplete": {
+        "avg_confidence": null,
+        "brier": null,
+        "full_accuracy": null,
+        "gap": null,
+        "held": 6400,
+        "hits_known": 0,
+        "known_held": 5716,
+        "known_published": 0,
+        "observed_accuracy": null,
+        "published": 0,
+        "status": "no_published",
+        "total": 6400,
+        "unknown_published": 0
+      },
+      "oracle_only_eval": {
+        "avg_confidence": null,
+        "brier": null,
+        "full_accuracy": null,
+        "gap": null,
+        "held": 6400,
+        "hits_known": 0,
+        "known_held": 6400,
+        "known_published": 0,
+        "observed_accuracy": null,
+        "published": 0,
+        "status": "no_published",
+        "total": 6400,
+        "unknown_published": 0
+      }
+    }
+  }
+}
