@@ -33,6 +33,7 @@ def _binding(run, ep, packet, answer):
 
 def capture(run, ep, packet):
     """Freeze the anonymous visible packet and its first reply before any consultation."""
+    strict.check_shelf(packet)
     p = json.loads(a.c.encode(packet), object_pairs_hook=_unique)
     if (type(p) is not dict or set(p) != {'t','length','tolerance','shelf','rows'}
             or type(p['t']) is not int or type(p['rows']) is not list
@@ -48,6 +49,7 @@ def _context(run, first, label):
             or label not in ('A','B','AB')):
         raise ValueError('first record or mode')
     ep, p, out = first['ep'], first['packet'], first['answer']
+    strict.check_shelf(p)
     if first['binding'] != _binding(run, ep, p, out):
         raise ValueError('first reply does not match the capture')
     t = p['t']
