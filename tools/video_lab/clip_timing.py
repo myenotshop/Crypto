@@ -69,6 +69,8 @@ def decode(path, info):
     pad = 1 + (int(2048*at*RATE) if a["codec"] == "aac" else 0)
     require(count <= len(pcm) <= count+pad, "Число отсчётов изменилось")
     return SimpleNamespace(frames=frames, times=times, pcm=pcm[:count],
+                           rate=int(1/at), samples=int(duration/at),
+                           padding=2048 if a["codec"] == "aac" else 0,
                            start=float(ar[0][2]*at), end=end)
 
 
@@ -264,15 +266,134 @@ def supported(windows, end, count):
     return result, gaps
 
 
+# Secondary listening guide only. The timing estimator still works at 8 kHz.
+BANDS = ((4000, 6000), (6000, 8000), (8000, 11000),
+         (11000, 13000), (13000, 16000), (16000, 20000))
+
+
+def native(path, track):
+    rate = track.rate
+    require(8000 <= rate <= 96000 and rate % 50 == 0, "Частота вне пилота")
+    channels = track.pcm.shape[1]
+    data = raw(path, ["-map", "0:a:0", "-t", str(LIMIT+1), "-f", "f32le"],
+               (LIMIT+1)*rate*channels*4)
+    pcm = np.frombuffer(data, "<f4").reshape(-1, channels)
+    require(track.samples <= len(pcm) <= track.samples+track.padding and
+            np.isfinite(pcm).all(), "Не проверены исходные отсчёты")
+    return pcm[:track.samples]
+
+
+def levels(data, rate, offset, channel):
+    """23 overlapping spectra strictly inside this accepted 480 ms block."""
+    hop = rate//50
+    start = round(offset*rate)
+    if start < 0 or start+24*hop > len(data):
+        return None
+    samples = data[start:start+24*hop, channel]
+    frames = np.lib.stride_tricks.sliding_window_view(samples, 2*hop)[::hop]
+    taper = np.hanning(2*hop)
+    power = abs(np.fft.rfft(frames*taper))**2 / (hop*(taper@taper))
+    # 25 Hz bins, upper bound exclusive.
+    return np.stack([power[:, lo//25:hi//25].sum(axis=1)
+                     for lo, hi in ((200, 3400),)+BANDS], axis=1)
+
+
+def band_report(blocks, rates, end):
+    clip, source = np.concatenate([x[1] for x in blocks]), np.concatenate([x[2] for x in blocks])
+    valid = (source[:, 0] > 1e-6) & (clip[:, 0] > 1e-6)
+    gain = 10*np.log10((clip[:, 0]+1e-14)/(source[:, 0]+1e-14))
+    bands = []
+    for col, (lo, hi) in enumerate(BANDS, 1):
+        item = dict(hz=[lo, hi])
+        bands.append(item)
+        unavailable = [name for name, rate in zip(("clip", "original"), rates)
+                       if hi > rate*.49]
+        if unavailable:
+            item.update(state="outside_band", unavailable=unavailable)
+            continue
+        active = valid & (source[:, col] > np.maximum(1e-8, source[:, 0]*1e-6))
+        item["active_frames"] = int(active.sum())
+        if active.sum() < 2:
+            item["state"] = "insufficient_signal"
+            continue
+        delta = 10*np.log10((clip[:, col]+1e-14)/(source[:, col]+1e-14))-gain
+        median = np.median(delta[active])
+        mad = np.median(abs(delta[active]-median))
+        item["median_db"] = round(float(median), 2)
+        if active.sum()*2 < len(active):
+            item["state"] = "sparse"
+            limit = -9
+        elif median < -9:
+            item["state"] = "overall_drop"
+            continue
+        elif mad > 3:
+            item["state"] = "unstable"
+            continue
+        else:
+            item["state"] = "measured"
+            limit = median-max(9, 6*mad)
+        flags = (active & (delta < limit)).reshape(len(blocks), -1)
+        spans = []
+        for (start, _, _), hits in zip(blocks, flags):
+            # Two consecutive hits. Never infer a match across a gap or cut.
+            for i in np.flatnonzero(hits[:-1] & hits[1:]).tolist():
+                a = round(start+i*.02, 6)
+                b = round(a+.06, 6)
+                if spans and a <= spans[-1][1]:
+                    spans[-1][1] = b
+                else:
+                    spans.append([a, b])
+        item["drops_s"] = spans
+        item["replay_s"] = listen_first(
+            [dict(start_s=a, end_s=b, listen="first") for a, b in spans], end)
+    return bands
+
+
+def upper_bands(paths, pair, results):
+    """Use the actual source channel and clock of each match, never a global shift."""
+    if not any(rows for rows, _ in results):
+        return dict(state="no_alignment")
+    rates = [track.rate for track in pair]
+    try:
+        c, o = [native(p, t) for p, t in zip(paths, pair)]
+        groups = []
+        for index, (rows, _) in enumerate(results):
+            for label in sorted({row["source_channel"] for row in rows}):
+                blocks, skipped = [], []
+                for row in rows:
+                    if row["source_channel"] != label:
+                        continue
+                    start = row["start_s"]
+                    a = levels(c, rates[0], start-pair[0].start, index)
+                    b = levels(o, rates[1], row["original_audio_s"]-pair[1].start, int(label == "R"))
+                    if a is None or b is None:
+                        skipped.append([start, row["end_s"]])
+                    else:
+                        blocks.append((start, a, b))
+                groups.append(dict(clip_channel="LR"[index] if len(results)==2 else "mono",
+                                   original_channel=label, skipped_s=skipped,
+                                   bands=band_report(blocks, rates, pair[0].end) if blocks else []))
+        return dict(state="local_only", rates_hz=rates, pairs=groups)
+    except (OSError, ValueError, ArithmeticError, subprocess.SubprocessError, AttributeError):
+        return dict(state="unavailable", rates_hz=rates)
+
+
 def compare(clip, original):
-    out = dict(method="V45", state="unknown", windows=[], review_credit=False,
+    out = dict(method="V46", upper_bands=dict(state="unavailable"), state="unknown", windows=[], review_credit=False,
                note="Только совпадения в отдельных окнах. Плюс означает, что картинка позже "
                     "относительно звука, чем в оригинале. Оценён только основной звук. Даже при нуле "
                     "тихие голоса могут исчезнуть или сдвинуться. Прослушать каждый канал полностью. "
                     "listen_first_s — секунды вырезки с запасом по 0,48 с. listen=first — переслушать сначала, full — в общем порядке. "
                     "high_background — большие общие различия, few_samples — мало окон, "
                     "unmeasured — остаток не измерен. В этих случаях порядок не определён. "
-                    "Остаток при 8 кГц не доказывает монтаж или сохранность реплик.")
+                    "Время и остаток оценены ниже 4 кГц. upper_bands отдельно ищет сильное ослабление "
+                    "в полосах 4–20 кГц только в привязанных окнах. rates_hz — вырезка, оригинал. "
+                    "drops_s — подозрительные секунды вырезки, replay_s — с запасом. "
+                    "overall_drop — общее ослабление, sparse — мало активных участков, unstable — разброс, "
+                    "outside_band — частоты недоступны, insufficient_signal — мало сигнала. "
+                    "Пробелы, skipped_s, unavailable и no_alignment не проверены. Даже measured может "
+                    "пропустить подмену, короткую потерю и деталь под шумом. Сжатие тоже меняет спектр. "
+                    "Это не доказательство монтажа или сохранности реплик.")
     try:
         require(np is not None, "Для сравнения нужен NumPy")
         paths = [media.local_path(x) for x in (clip, original)]
@@ -285,10 +406,12 @@ def compare(clip, original):
         try:
             pair = [decode(p, r) for p, r in zip(paths, reports)]
             results = evidence(*pair)
+            upper = upper_bands(paths, pair, results)
         finally:
             if before != [media.fingerprint(p) for p in paths]:
                 out.pop("inputs", None)
                 raise media.IntakeError("Файлы изменились")
+        out["upper_bands"] = upper
         if len(results) == 1:
             rows, gaps = results[0]
             out.update(windows=rows, unverified_s=gaps, listen_first_s=listen_first(rows, pair[0].end))
