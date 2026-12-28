@@ -125,6 +125,30 @@ def inspect(source, before):
             assert not (partial/'events-11').exists() and not (partial/'log-11').exists()
             print('incomplete history blocked before writing')
 
+            for scenario, reason in [('extra', 'unexpected or repeated cut'),
+                                     ('missing', 'missing journal'),
+                                     ('different', 'journal differs from prior export')]:
+                target = base/scenario
+                prior(source, target)
+                if scenario == 'extra':
+                    db = sqlite3.connect(target/'reader.db')
+                    try:
+                        row = json.loads((source/'log-11').read_text().splitlines()[-1])
+                        with db:
+                            db.execute('INSERT INTO log VALUES (?,?,?)',
+                                       (row['ep'], 11, encode(row)))
+                        (target/'log-10').write_text(journal.export(db))
+                    finally:
+                        db.close()
+                elif scenario == 'missing':
+                    (target/'reader.db').unlink()
+                else:
+                    shutil.copyfile(source/'log-9', target/'log-10')
+                snapshot = {f.name:f.read_bytes() for f in target.iterdir()}
+                rejected(run(target, True), reason)
+                assert snapshot == {f.name:f.read_bytes() for f in target.iterdir()}
+                print(scenario, 'blocked without writes')
+
 
 if __name__ == '__main__':
     if not __debug__:
