@@ -1,8 +1,8 @@
 """Whole offline bundle: real main ZIP, real reader ZIPs, refusals, then the report from what was unpacked.
 
-python3 -B test_bundle_kit.py OLD_KIT NEW_KIT
-MAIN_ZIP=main.zip takes the main archive already built from BASE. Without it the archive is built from this
-folder, which fits only while the packed files are still those of BASE.
+MAIN_SOURCE=FOLDER python3 -B test_bundle_kit.py OLD_KIT NEW_KIT
+FOLDER is `git archive BASE tools` unpacked: version 1 is compared with its own sources, not with this folder,
+whose window is newer (see test_selector_bundle.py). MAIN_ZIP=main.zip takes a main archive already built from BASE.
 Synthetic profiles only, no network. Folders are the reader sources, as for test_reader_kit.py.
 """
 import hashlib, importlib.util, io, json, os, re, shutil, stat, subprocess, sys, tempfile, unittest, warnings, zipfile
@@ -17,8 +17,10 @@ d, WATCH = kit_test.d, kit_test.WATCH
 OLD, NEW, SAME, state = d.OLD, d.NEW, d.SAME, d.state
 HERE = Path(__file__).resolve().parent
 TOOL = HERE / 'bundle_kit.py'
+SOURCE = Path(os.environ.get('MAIN_SOURCE') or HERE.parent.parent).resolve() / 'tools/scout-ui'     # what the main ZIP was packed from
 HTML = 'Enot_0.1_Razvedchik.html'
 ISOLATED = [sys.executable, '-I', '-B']
+UNLISTED = ()           # files of the main ZIP that its own manifest.json does not name
 NAMES = ['1 Разведчик.zip', '2 Чтение 1c77623a.zip', '3 Чтение 8e65772b.zip', 'Начните здесь.txt', 'BUNDLE.json']
 
 
@@ -45,7 +47,7 @@ def setUpModule():
     home = ROOT / 'входы'
     home.mkdir()
     run = lambda *a: subprocess.run([sys.executable, *map(str, a)], check=True, capture_output=True)
-    run('-B', HERE / 'build.py', home / HTML)
+    run('-B', SOURCE / 'build.py', home / HTML)
     if os.environ.get('MAIN_ZIP'):
         shutil.copyfile(os.environ['MAIN_ZIP'], home / 'main.zip')
         with zipfile.ZipFile(home / 'main.zip') as archive:
@@ -54,7 +56,7 @@ def setUpModule():
             raise ValueError('Expected exactly one root HTML in the supplied main ZIP')
         HTML = pages[0]
     else:
-        run('-B', HERE / 'package.py', home / 'main.zip', home / HTML, BASE)
+        run('-B', SOURCE / 'package.py', home / 'main.zip', home / HTML, BASE)
     INPUT = {'main': home / 'main.zip'}
     for build, source in ((OLD, OLD), (NEW, NEW), (SAME, NEW)):
         INPUT[build] = home / f'{build}.zip'
@@ -78,7 +80,8 @@ def rezip(raw, edit=lambda files: files, info=lambda x: x, method=zipfile.ZIP_DE
 def honest(files):
     """A self-consistent manifest over whatever the files now are."""
     files = {k: v for k, v in files.items() if k != 'manifest.json'}
-    return {**files, 'manifest.json': json.dumps({k: sha(v) for k, v in files.items()}, ensure_ascii=False, indent=2).encode()}
+    return {**files, 'manifest.json': json.dumps({k: sha(v) for k, v in files.items() if k not in UNLISTED},
+                                                  ensure_ascii=False, indent=2).encode()}
 
 
 class Case(unittest.TestCase):
@@ -98,8 +101,8 @@ class Case(unittest.TestCase):
             row += ['--reader', x, path, sha(path.read_bytes())]
         return [str(x) for x in (*row, '--out', out or self.out)]
 
-    def call(self, *args, tool=TOOL, flags=('-I', '-B'), **kw):
-        return subprocess.run([sys.executable, *flags, str(tool), *args], capture_output=True, **kw)
+    def call(self, *args, tool=None, flags=('-I', '-B'), **kw):
+        return subprocess.run([sys.executable, *flags, str(tool or TOOL), *args], capture_output=True, **kw)
 
     def refused(self, run, reason, left=()):
         self.assertEqual(run.returncode, 2, run.stderr.decode())
@@ -163,15 +166,15 @@ class Bundle(Case):
             self.assertEqual((row['reader'], row['same_bytes'], row['file']), (SAME, [NEW], '3 Чтение 4aee7535.zip'))
         self.refused(self.call(*self.args((NEW, SAME), out=self.dir / 'x.zip')), 'одинаковые байты', left=[self.out])
 
-    def test_main_files_are_those_of_this_folder(self):
-        """The pinned fingerprint is not only a number: compare with the sources beside this test."""
+    def test_main_files_are_those_of_its_own_base(self):
+        """The pinned fingerprint is not only a number: compare with the sources of BASE."""
         tool, _ = self.quiet()
         files = tool.entries(INPUT['main'].read_bytes())
         for name in manifest_check.module_paths():
-            self.assertEqual(files[name], (HERE.parent.parent / name).read_bytes())
+            self.assertEqual(files[name], (SOURCE.parent.parent / name).read_bytes())
         for name in manifest_check.ROOT_FILES:
             if name.endswith(('.py', '.pyw')) and name != 'start.py':
-                self.assertEqual(files[name], (HERE / name).read_bytes())
+                self.assertEqual(files[name], (SOURCE / name).read_bytes())
         self.assertEqual({x: files[x] for x in catalog.FILES}, {x: (Path(d.t.KITS[NEW]) / x).read_bytes() for x in catalog.FILES})
 
     def test_nothing_else_is_opened_written_or_started(self):
@@ -480,7 +483,7 @@ class Moments(Case):
 
     def test_damaged_bundle_is_not_published(self):
         cut = lambda pack: lambda files: pack(files)[:-30]
-        swap = lambda pack: lambda files: pack(files).replace(b'enot-scout-bundle/1', b'enot-scout-bundle/2')
+        swap = lambda pack: lambda files: pack(files).replace(b'enot-scout-bundle/', b'enot-scout-bundle?')
         extra = lambda pack: lambda files: pack({**files, 'x.txt': b'x'} if 'BUNDLE.json' in files else files)
         less = lambda pack: lambda files: pack({k: v for k, v in files.items() if k != 'BUNDLE.json'})
         def twice(pack):
