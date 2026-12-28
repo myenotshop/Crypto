@@ -61,9 +61,21 @@ CASES = ('off','wrong','saved5','saved9','crossed','off_again','near')
 ORDER = tuple(side+'-'+name for side in 'hl' for name in CASES)
 
 
+def check_schema(db):
+    """Only the open replay writer's own table is supported, without migrations."""
+    from contextlib import closing
+    # replay.append inserts positionally. Matching old rows by name is insufficient.
+    query = ("SELECT type,name,sql FROM main.sqlite_master "
+             "WHERE tbl_name='log' COLLATE NOCASE ORDER BY type,name")
+    with closing(journal.open_db(':memory:')) as reference:
+        if db.execute(query).fetchall() != reference.execute(query).fetchall():
+            raise ValueError('incompatible journal schema')
+
+
 def checked_export(db, through, partial=None):
     """Check the SQLite lookup path and the full schedule of this open fixture."""
     from vote_receipt import DECISION, _unique
+    check_schema(db)
     if a.enot.VERSION != DECISION:
         raise ValueError('incompatible decision version')
     pending = {(ep, t) for t in range(8, through+1)
@@ -94,7 +106,7 @@ def tick(root, t):
         raise ValueError('missing journal')
     if (root/f'log-{t}').exists() or (root/f'events-{t}').exists():
         raise ValueError('cut output already exists')
-    if t == 8:
+    if t == 8 and not (root/'reader.db').exists():
         db = journal.open_db(root/'reader.db')
     else:
         import sqlite3
