@@ -29,31 +29,53 @@ def score(plan, run):
     counts = {s:[0,0] for s in skills}
     require(type(plan["cases"]) is list and plan["cases"], "empty exam")
     expected = {}
+    disputed = {}
+    omitted = {s:0 for s in skills}
     for case in plan["cases"]:
         key = case["episode"]
         require(label(key) and key not in expected, "repeated episode")
         targets = case["expected"]
-        require(type(targets) is dict and targets and targets.keys() <= counts.keys()
-                and all(label(v) for v in targets.values()), "invalid reference")
-        expected[key] = targets
+        unclear = case.get("unresolved", {})
+        require(type(targets) is dict and type(unclear) is dict and (targets or unclear)
+                and (targets.keys() | unclear.keys()) <= counts.keys()
+                and not (targets.keys() & unclear.keys())
+                and all(label(reason) for reason in unclear.values()), "invalid reference")
+        expected[key] = {}
+        for skill, target in targets.items():
+            options = [target] if label(target) else target
+            require(type(options) is list and options and all(label(v) for v in options)
+                    and len(set(options)) == len(options), "invalid options")
+            expected[key][skill] = options
+        disputed[key] = unclear
+        for skill in unclear:
+            omitted[skill] += 1
+    minima = plan.get("minimum", {})
+    require(type(minima) is dict and minima.keys() <= counts.keys()
+            and all(type(n) is int and n > 0 for n in minima.values())
+            and all(not n or s in minima for s,n in omitted.items()), "missing or invalid minimum")
     answers = run["answers"]
     require(type(answers) is dict and answers.keys() <= expected.keys(), "unknown episode")
-    errors = []
+    errors, review = [], []
     for key, targets in expected.items():
         got = answers.get(key,{})
-        require(type(got) is dict and got.keys() <= targets.keys(), "unmatched output")
-        for skill, target in targets.items():
-            ok = target == got.get(skill)
+        require(type(got) is dict and got.keys() <= (targets.keys() | disputed[key].keys()),
+                "unmatched output")
+        for skill, reason in disputed[key].items():
+            review.append(dict(episode=key, skill=skill, reason=reason, answer=got.get(skill)))
+        for skill, options in targets.items():
+            ok = got.get(skill) in options
             counts[skill][0] += int(ok)
             counts[skill][1] += 1
             if not ok:
                 errors.append([key,skill,"missing" if skill not in got else "wrong"])
-    require(all(n for _,n in counts.values()), "untested skill")
-    good = lambda hit,n: 100*hit >= 99*n
+    shortfall = {s: minima.get(s,1)-n for s,(_,n) in counts.items() if n < minima.get(s,1)}
+    require(all(n or omitted[s] for s,(_,n) in counts.items()), "untested skill")
+    good = lambda hit,n: n > 0 and 100*hit >= 99*n
     total = [sum(v) for v in zip(*counts.values())]
-    passed = good(*total) and all(good(*v) for v in counts.values())
+    passed = not shortfall and good(*total) and all(good(*v) for v in counts.values())
     return dict(status="score_met_review_required" if passed else "blocked",
-                by_skill={s:dict(correct=h,total=n,met=good(h,n)) for s,(h,n) in counts.items()},
+                review=review,shortfall=shortfall,
+                by_skill={s:dict(correct=h,total=n,unresolved=omitted[s],met=good(h,n) and s not in shortfall) for s,(h,n) in counts.items()},
                 correct=total[0],total=total[1],errors=errors)
 
 if __name__ == "__main__":

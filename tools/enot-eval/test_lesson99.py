@@ -51,3 +51,40 @@ class TestLesson99(unittest.TestCase):
         p,r=fixture()
         r["answers"]["extra"]={}
         with self.assertRaises(ValueError):score(p,r)
+    def test_allowed_alternatives(self):
+        p,r=fixture()
+        for e in p["cases"]: e["expected"]["mark"]=["A","B"]
+        for v in r["answers"].values():v["mark"]="B"
+        self.assertEqual(score(p,r)["correct"],200)
+        for v in r["answers"].values():v["mark"]="A,B"
+        self.assertEqual(score(p,r)["status"],"blocked")
+    def test_unresolved_only_affects_one_label(self):
+        p,r=fixture(101)
+        p["minimum"]={"mark":100}
+        del p["cases"][0]["expected"]["mark"]
+        p["cases"][0]["unresolved"]={"mark":"two scales"}
+        r["answers"]["0"]["decision"]="wrong"
+        out=score(p,r)
+        self.assertEqual((out["correct"],out["total"],len(out["review"])),(200,201,1))
+        self.assertEqual(out["status"],"score_met_review_required")
+        p["minimum"]["mark"]=101
+        self.assertEqual(score(p,r)["shortfall"],{"mark":1})
+        self.assertEqual(score(p,r)["status"],"blocked")
+        del p["minimum"]
+        with self.assertRaises(ValueError):score(p,r)
+    def test_no_double_grading(self):
+        p,r=fixture()
+        p["cases"][0]["unresolved"]={"mark":"conflict"}
+        p["minimum"]={"mark":90}
+        with self.assertRaises(ValueError):score(p,r)
+    def test_unknown_for_all_does_not_pass(self):
+        p,r=fixture(2)
+        for c in p["cases"]:
+            c["unresolved"]={"mark":"two scales"}
+            del c["expected"]["mark"]
+        p["minimum"]={"mark":1}
+        self.assertEqual(score(p,r)["status"],"blocked")
+    def test_no_blanket_abstention(self):
+        p,r=fixture()
+        for a in r["answers"].values():a["decision"]="abstain"
+        self.assertEqual(score(p,r)["by_skill"]["decision"]["correct"],50)
