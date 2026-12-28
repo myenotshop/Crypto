@@ -10,7 +10,7 @@ from pathlib import Path
 
 from media import IntakeError, fingerprint, local_path
 from review import manifest
-from speech import local, parse
+from speech import local, parse, srt_reference
 
 
 def ordinary(path):
@@ -92,7 +92,7 @@ def check_tsv(folder, binding, original, expected_sha):
         raise IntakeError(where + " · проверьте файл, формат и контрольную сумму") from None
 
 
-def check_srt(folder, receipt):
+def check_srt(folder, receipt, srt_sha256=None, srt_count=None):
     """Re-read original bytes. Legacy receipts cannot attest the chosen clock."""
     where = folder.name + "/speech/source.srt"
     try:
@@ -101,6 +101,12 @@ def check_srt(folder, receipt):
         if "external_text" in receipt and receipt["external_text"] != dict(suffix=".srt", sha256=sha):
             raise IntakeError(where + " · версия SRT")
         rows = parse(raw, ".srt")
+        srt_reference(sha, len(rows), srt_sha256, srt_count)
+        saved = receipt.get("srt", {}).get("reference")
+        if saved is not None:
+            ref = srt_reference(sha, len(rows), saved["reference_sha256"], saved["expected_count"])
+            if ref != saved:
+                raise IntakeError(where + " · эталон SRT")
         where = folder.name + "/speech/result.json"
         report = json.loads((folder/"speech/result.json").read_bytes())
         tracks = report["media"]["streams"]
@@ -129,6 +135,8 @@ def check_srt(folder, receipt):
                 if not found or not closed or marker in tail:
                     raise IntakeError(where + " · блок данных")
                 data = json.loads(payload)["speech"]
+            if json.dumps(data.get("srt_reference"), sort_keys=True) != json.dumps(saved, sort_keys=True):
+                raise IntakeError(where + " · эталон SRT")
             caps = data["captions"]
             if (data["caption_sha256"] != sha or caps["sha256"] != sha or
                     data["caption_clock"] != clock or type(caps["offset_ms"]) is not int or
@@ -150,16 +158,18 @@ def check_srt(folder, receipt):
         raise IntakeError(where + " · проверьте SRT, отчёт и страницу") from None
 
 
-def verify(folder, original, tsv=None, tsv_sha256=None):
+def verify(folder, original, tsv=None, tsv_sha256=None, *, srt_sha256=None, srt_count=None):
     root = local(folder)
     if root.name != "ready":
         raise IntakeError("not_ready")
-    return check_contents(root, original, tsv, tsv_sha256)
+    return check_contents(root, original, tsv, tsv_sha256,
+                     srt_sha256=srt_sha256, srt_count=srt_count)
 
 
-def check_contents(root, original, tsv=None, tsv_sha256=None):
+def check_contents(root, original, tsv=None, tsv_sha256=None, *, srt_sha256=None, srt_count=None):
     """Also used by the builder before publication of its own stage."""
-    return check_set(root, local_path(original), ("A","B"), tsv, tsv_sha256)
+    return check_set(root, local_path(original), ("A","B"), tsv, tsv_sha256,
+                     srt_sha256=srt_sha256, srt_count=srt_count)
 
 
 def verify_single(folder, trusted):
@@ -195,7 +205,7 @@ def check_evidence(folder, expected):
         raise IntakeError("evidence_changed")
 
 
-def check_set(root, source, labels, tsv=None, tsv_sha256=None):
+def check_set(root, source, labels, tsv=None, tsv_sha256=None, *, srt_sha256=None, srt_count=None):
     ordinary(root)
     if {p.name for p in root.iterdir()} != {"receipt.json",*labels}:
         raise IntakeError("unexpected_contents")
@@ -209,6 +219,8 @@ def check_set(root, source, labels, tsv=None, tsv_sha256=None):
             not {"index.html", "speech/result.json", "screen/frames.jsonl",
                  "screen/events.jsonl", "screen/screen.json"} <= expected.keys()):
         raise IntakeError("receipt_incomplete")
+    if (srt_sha256 is not None or srt_count is not None) and "speech/source.srt" not in expected:
+        raise IntakeError("В пакете нет внешнего SRT.")
     for label in labels:
         folder = root/label
         if ("speech/source.tsv" in expected or tsv is not None or tsv_sha256 is not None
@@ -219,7 +231,7 @@ def check_set(root, source, labels, tsv=None, tsv_sha256=None):
         external = receipt.get("external_text")
         if ("speech/source.srt" in expected or "srt" in receipt or
                 (isinstance(external, dict) and external.get("suffix") == ".srt")):
-            check_srt(folder, receipt)
+            check_srt(folder, receipt, srt_sha256, srt_count)
         check_evidence(folder, expected)
     return len(expected)
 
@@ -230,12 +242,19 @@ if __name__ == "__main__":
     p.add_argument("original")
     p.add_argument("--tsv", help="Оригинал TSV вне копий")
     p.add_argument("--tsv-sha256", help="Отдельно сохранённый SHA256 TSV")
+    p.add_argument("--srt-sha256", help="Заранее сохранённый SHA256 полного SRT")
+    p.add_argument("--srt-count", type=int, help="Ожидаемое число реплик SRT")
     args = p.parse_args()
     try:
-        count = verify(args.ready, args.original, args.tsv, args.tsv_sha256)
+        count = verify(args.ready, args.original, args.tsv, args.tsv_sha256,
+                       srt_sha256=args.srt_sha256, srt_count=args.srt_count)
     except (OSError, ValueError, RecursionError) as exc:
         print("Сверка не пройдена.", str(exc) if isinstance(exc, IntakeError) else "Проверьте путь и квитанцию.")
         raise SystemExit(2)
-    if not args.tsv and not args.tsv_sha256:
+    if args.srt_sha256 is not None:
+        print("Байты SRT совпали с заданным SHA256. Полнота речи не проверена.")
+    elif args.srt_count is not None:
+        print("Совпало число реплик SRT. Содержание с внешней версией не сверено.")
+    elif not args.tsv and not args.tsv_sha256:
         print("Внешняя версия текста при этой проверке не задана.")
     print(f"Совпало файлов в каждой копии — {count}. Доверие к самой квитанции проверяется отдельно.")

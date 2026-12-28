@@ -41,6 +41,8 @@ def reopen(ui, launch):
             message += " Сверено с внешним TSV."
         elif (root/"A/speech/source.tsv").is_file():
             message += " Без внешнего TSV."
+    if (root/side/"speech/source.srt").is_file():
+        message += " Сверено внутри пакета. Новый внешний эталон SRT не вводился. Полнота речи не проверена."
     if fingerprint(receipt) != stamp:
         raise IntakeError("Квитанция изменилась.")
     page = root / side / "index.html"

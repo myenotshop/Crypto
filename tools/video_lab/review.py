@@ -12,7 +12,7 @@ import uuid
 
 from media import IntakeError, fingerprint, local_path
 from screen import analyse
-from speech import local, prepare
+from speech import local, prepare, srt_reference
 
 
 def manifest(folder):
@@ -110,8 +110,10 @@ def build(name, folder, *, budget=512*1024**2, threshold=1, before_publish=None,
                    bytes_both=2*sum(p.stat().st_size for p in a.rglob("*") if p.is_file()),
                    screen_checked=False, audio_checked=False, skill_assessed=False)
     if incoming and not tsv:
+        ref = srt_reference(initial, len(speech["captions"]["rows"]),
+                            options.get("srt_sha256"), options.get("srt_count"))
         receipt["srt"] = dict(sha256=initial, clock=options.get("clock"),
-                              offset_ms=options.get("offset_ms", 0))
+                              offset_ms=options.get("offset_ms", 0), reference=ref)
     if tsv:
         receipt["tsv"] = dict(sha256=initial, clock=options.get("clock"),
                               offset_ms=options.get("offset_ms", 0),
@@ -234,6 +236,8 @@ def main():
     p = argparse.ArgumentParser(description="Енот · Видеолаборатория")
     p.add_argument("name", help="Локальный файл MP4 или WebM")
     p.add_argument("folder", help="Существующая личная папка на локальном диске")
+    p.add_argument("--srt-sha256", help="Заранее сохранённый SHA256 полного SRT")
+    p.add_argument("--srt-count", type=int, help="Ожидаемое число реплик SRT")
     p.add_argument("--captions")
     p.add_argument("--tsv-sha256", help="Полученный заранее SHA256 полного TSV")
     p.add_argument("--tsv-count", type=int, help="Ожидаемое число строк TSV")
@@ -255,6 +259,10 @@ def main():
               str(exc) if isinstance(exc, IntakeError) else "Проверьте файл, место и программы.")
         raise SystemExit(2)
     print("Откройте index.html отдельно в A и B внутри", ready)
+    if args["captions"] and Path(args["captions"]).suffix.lower() == ".srt":
+        print("SRT совпал с заданным SHA256." if args["srt_sha256"] else
+              "Без внешней суммы SRT. Число реплик не доказывает сохранность текста.")
+        print("Полнота речи не проверена.")
     if launch and os.name == "nt":
         try:
             os.startfile(str(ready / "A" / "index.html"))

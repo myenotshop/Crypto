@@ -226,8 +226,23 @@ def _has_model(model):
     return True
 
 
+def srt_reference(sha, count, digest=None, expected=None):
+    """Check the exact input bytes and/or number of blocks, never speech coverage."""
+    if digest is not None and (type(digest) is not str or
+                               not re.fullmatch("[0-9a-fA-F]{64}", digest) or digest.lower() != sha):
+        raise IntakeError("SRT отличается от заданного SHA256 или сумма неверна.")
+    if expected is not None and (type(expected) is not int or expected < 1 or expected != count):
+        raise IntakeError("Проверьте число реплик SRT.")
+    if digest is not None or expected is not None:
+        return dict(reference_sha256=sha if digest is not None else None, expected_count=expected)
+    return None
+
+
 def prepare(name, folder, *, captions=None, clock=None, offset_ms=0, model=None, cli=None, language="auto",
-            tsv_sha256=None, tsv_count=None):
+            tsv_sha256=None, tsv_count=None, srt_sha256=None, srt_count=None):
+    if srt_sha256 is not None or srt_count is not None:
+        if not captions or Path(captions).suffix.lower() != ".srt":
+            raise IntakeError("Нужен внешний SRT.")
     if tsv_sha256 is not None or tsv_count is not None:
         if not captions or Path(captions).suffix.lower() != ".tsv":
             raise IntakeError("TSV required for reference")
@@ -314,6 +329,8 @@ def prepare(name, folder, *, captions=None, clock=None, offset_ms=0, model=None,
     elif sub:
         raw = sub.read_bytes()
         suffix = sub.suffix.lower()
+        if suffix != ".srt" and (srt_sha256 is not None or srt_count is not None):
+            raise IntakeError("Нужен внешний SRT.")
         if suffix == ".tsv":
             try:
                 info = inspect_tsv(raw, expected=tsv_count, digest=tsv_sha256)
@@ -330,12 +347,17 @@ def prepare(name, folder, *, captions=None, clock=None, offset_ms=0, model=None,
         result["caption_sha256"] = hashlib.sha256(raw).hexdigest()
         try:
             result["captions"] = align(raw, suffix, origin, video, audio, offset_ms)
-        except (ValueError, ArithmeticError):
+        except (ValueError, ArithmeticError) as error:
             if captions:
+                if isinstance(error, UnicodeDecodeError):
+                    raise IntakeError("SRT требует UTF-8.") from None
                 raise
             # Quarantine the complete original instead of silently skipping a cue.
             result["asr"] = "invalid_engine_output" if raw.removeprefix(b"\xef\xbb\xbf").strip() else "no_speech_reported"
         if captions:
+            if suffix == ".srt":
+                result["srt_reference"] = srt_reference(
+                    result["caption_sha256"], len(result["captions"]["rows"]), srt_sha256, srt_count)
             # File identity cannot establish which edit or clock the author used.
             result["external_timing"] = dict(origins_pts_s=origins, verified=False)
             for row in result["captions"]["rows"]:
@@ -358,6 +380,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("name")
     parser.add_argument("folder", help="existing private local output directory")
+    parser.add_argument("--srt-sha256", help="Заранее сохранённый SHA256 полного SRT")
+    parser.add_argument("--srt-count", type=int, help="Ожидаемое число реплик SRT")
     parser.add_argument("--captions")
     parser.add_argument("--clock", choices=["video", "audio", "container", "pts"],
                         help="Required for external captions: first frame, WAV, container start or absolute PTS")
