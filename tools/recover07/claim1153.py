@@ -14,7 +14,10 @@ def historical_claim(journal, gate, as_of):
         raise TypeError("verified local DurableJournal required")
     if type(as_of) is not int:
         raise ValueError("as_of must be an integer tick")
-    snap = journal.snapshot(gate)  # verifies chain, replay, tail
+    return project(journal.snapshot(gate), gate, as_of)  # snapshot verifies chain, replay, tail
+
+def project(snap, gate, as_of):
+    """Pure projection of an already verified snapshot. It verifies nothing about the journal itself."""
     signal, p0, _, times, *_ = json.loads(snap["passport"])
     if as_of < signal["at"]:
         raise ValueError("as_of precedes signal")
