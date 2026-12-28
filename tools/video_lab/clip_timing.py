@@ -42,7 +42,7 @@ def decode(path, info):
     }), "Есть дополнительные предупреждения при чтении")
     streams = {s["kind"]: s for s in info["streams"]}
     require(len(info["streams"]) == 2 and set(streams) == {"audio", "video"}
-            and streams["audio"]["channels"] == 1, "Нужны одно видео и один моноканал")
+            and streams["audio"]["channels"] in (1, 2), "Нужны видео и одна моно- или стереодорожка")
     tracks = {}
     for s in streams.values():
         tick = Fraction(s["time_base"])
@@ -63,8 +63,8 @@ def decode(path, info):
     require(len(video) == len(vr)*PIXELS, "Число кадров изменилось")
     frames = np.frombuffer(video, np.uint8).reshape(-1, PIXELS).astype(np.float32)
     audio = raw(path, ["-map", "0:a:0", "-ar", str(RATE), "-t", str(LIMIT+1),
-                       "-f", "s16le"], 2*RATE*(LIMIT+1))
-    pcm = np.frombuffer(audio, "<i2").astype(float)/32768
+                       "-f", "s16le"], 2*a["channels"]*RATE*(LIMIT+1))
+    pcm = np.frombuffer(audio, "<i2").astype(float).reshape(-1, a["channels"])/32768
     count = int(duration*RATE)
     pad = 1 + (int(2048*at*RATE) if a["codec"] == "aac" else 0)
     require(count <= len(pcm) <= count+pad, "Число отсчётов изменилось")
@@ -72,7 +72,15 @@ def decode(path, info):
                            start=float(ar[0][2]*at), end=end)
 
 
-def audio_positions(pcm):
+# Interpolate only near the best absolute peak. A half-sample cut can
+# otherwise lose the entire match at 8 kHz. Never extrapolate past the ends.
+if np is not None:
+    _TAPS = np.arange(-24, 25)
+    _PHASE = np.arange(-4, 5)/8
+    _KERNEL = np.sinc(_PHASE[:, None]-_TAPS)*np.hanning(len(_TAPS))
+
+
+def audio_candidates(pcm):
     # Sliding normalized correlation against every possible source start.
     n = len(pcm)-STEP+1
     require(n > 0, "Слишком короткий оригинал")
@@ -89,15 +97,40 @@ def audio_positions(pcm):
         x = block-block.mean()
         energy = np.sqrt(x @ x)
         if energy < .002*np.sqrt(STEP):
-            return None
+            return None, False
         cross = np.fft.irfft(spectrum*np.fft.rfft(x[::-1], size), size)[STEP-1:len(pcm)]
         score = cross/(np.maximum(norm, .001*np.sqrt(STEP))*energy)
-        j = int(score.argmax())
-        if score[j] < .93:
-            return None
+        j = int(np.abs(score).argmax())
+        peak, at = score[j], j
+        if 24 <= j < n-24 and abs(peak) >= .5:
+            refined = _KERNEL @ score[j-24:j+25]
+            best = int(np.abs(refined).argmax())
+            peak, at = refined[best], j+float(_PHASE[best])
+        # Even an inverted, delayed or repeated copy in another channel
+        # is competition for this assignment.
+        competing = abs(peak) >= .50
+        if not .93 <= peak <= 1.01:
+            return None, competing
         score[max(0, j-24):j+25] = 0
-        return j if np.max(np.abs(score)) < .78 else None
+        return (at if np.max(np.abs(score)) < .55 else None), competing
     return locate
+
+
+def audio_positions(pcm):
+    locate = audio_candidates(pcm)
+    return lambda block: locate(block)[0]
+
+
+def assignments(block, searches):
+    pairs = [[search(x) for search in searches] for x in block.T]
+    for row in pairs:
+        for j, (at, _) in enumerate(row):
+            if (at is not None and sum(hit for _, hit in row) == 1
+                    and sum(other[j][1] for other in pairs) == 1):
+                yield (j, at)
+                break
+        else:
+            yield None
 
 
 def image_offset(clip, original, begin, stop):
@@ -122,20 +155,27 @@ def image_offset(clip, original, begin, stop):
 
 
 def evidence(clip, original):
-    locate = audio_positions(original.pcm)
-    windows = []
+    count = clip.pcm.shape[1]
+    require(count == original.pcm.shape[1], "Разное число каналов")
+    searches = [audio_candidates(x) for x in original.pcm.T]
+    channels = [[] for _ in searches]
     for k in range(0, len(clip.pcm)-STEP+1, STEP):
         start = clip.start+k/RATE
         stop = clip.start+(k+STEP)/RATE
-        at = locate(clip.pcm[k:k+STEP])
-        match = None if at is None else image_offset(clip, original, start, stop)
-        if not match:
-            windows.append(None)
-            continue
-        dv, hits = match
-        da = start-(original.start+at/RATE)
-        windows.append((start, stop, dv, da, hits))
+        matches = list(assignments(clip.pcm[k:k+STEP], searches))
+        image = image_offset(clip, original, start, stop) if any(matches) else None
+        for windows, match in zip(channels, matches):
+            if not image or not match:
+                windows.append(None)
+                continue
+            dv, hits = image
+            source, at = match
+            da = start-(original.start+at/RATE)
+            windows.append((start, stop, dv, da, hits, source))
+    return [supported(windows, clip.end, count) for windows in channels]
 
+
+def supported(windows, end, count):
     # Reject isolated hits, even if many lie on opposite sides of a gap.
     result = []
     for i, row in enumerate(windows):
@@ -143,9 +183,11 @@ def evidence(clip, original):
             continue
         for left in range(max(i-2, 0), min(i+1, len(windows)-2)):
             group = windows[left:left+3]
-            if all(group) and all(np.ptp([r[col] for r in group]) <= .002 for col in (2, 3)):
-                start, stop, dv, da, hits = row
+            if (all(group) and len({r[5] for r in group}) == 1
+                    and all(np.ptp([r[col] for r in group]) <= .002 for col in (2, 3))):
+                start, stop, dv, da, hits, source = row
                 result.append(dict(start_s=round(start, 6), end_s=round(stop, 6),
+                                   source_channel="LR"[source] if count == 2 else "mono",
                                    image_hits=hits, relative_ms=round((dv-da)*1000, 3),
                                    original_video_s=round(start-dv, 6),
                                    original_audio_s=round(start-da, 6)))
@@ -156,15 +198,16 @@ def evidence(clip, original):
         if row["start_s"] > last:
             gaps.append([last, row["start_s"]])
         last = row["end_s"]
-    if round(clip.end, 6) > last:
-        gaps.append([last, round(clip.end, 6)])
+    if round(end, 6) > last:
+        gaps.append([last, round(end, 6)])
     return result, gaps
 
 
 def compare(clip, original):
-    out = dict(method="V43", state="unknown", windows=[], review_credit=False,
+    out = dict(method="V44", state="unknown", windows=[], review_credit=False,
                note="Только совпадения в отдельных окнах. Плюс означает, что картинка позже "
-                    "относительно звука, чем в оригинале. Ноль не подтверждает весь монтаж.")
+                    "относительно звука, чем в оригинале. Оценён только основной звук. Даже при нуле "
+                    "тихие голоса могут быть сдвинуты. Прослушать каждый канал полностью.")
     try:
         require(np is not None, "Для сравнения нужен NumPy")
         paths = [media.local_path(x) for x in (clip, original)]
@@ -176,16 +219,27 @@ def compare(clip, original):
                          for key, r in zip(("clip", "original"), reports)}
         try:
             pair = [decode(p, r) for p, r in zip(paths, reports)]
-            rows, gaps = evidence(*pair)
+            results = evidence(*pair)
         finally:
             if before != [media.fingerprint(p) for p in paths]:
                 out.pop("inputs", None)
                 raise media.IntakeError("Файлы изменились")
-        out.update(windows=rows, unverified_s=gaps)
-        if rows:
-            out["state"] = "local_estimates"
+        if len(results) == 1:
+            rows, gaps = results[0]
+            out.update(windows=rows, unverified_s=gaps)
+            if rows:
+                out["state"] = "local_estimates"
         else:
-            out["reason"] = "Нет трёх соседних однозначных совпадений обеих дорожек"
+            out["channels"] = {
+                label: dict(windows=rows, unverified_s=gaps,
+                            state="local_estimates" if rows else "unknown")
+                for label, (rows, gaps) in zip("LR", results)}
+            seen = {r["source_channel"] for rows, _ in results for r in rows}
+            out["unmatched_original_channels"] = sorted(set("LR")-seen)
+            if len(seen) == 2 and all(rows for rows, _ in results):
+                out["state"] = "local_estimates"
+        if out["state"] == "unknown":
+            out["reason"] = "Не для всех каналов найдены три соседних однозначных окна с картинкой"
     except media.IntakeError as exc:
         out["reason"] = str(exc)
     except (OSError, ValueError, ArithmeticError, LookupError, TypeError, subprocess.SubprocessError):
