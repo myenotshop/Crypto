@@ -769,7 +769,13 @@ def detail_reader(path, size, count):
     n = size[0]*size[1]*3//2
     with tempfile.TemporaryFile() as err, subprocess.Popen(
             cmd, stdout=subprocess.PIPE, stderr=err, stdin=subprocess.DEVNULL) as proc:
-        timer = threading.Timer(180, proc.kill)
+        expired = threading.Event()
+
+        def expire():
+            expired.set()
+            proc.kill()
+
+        timer = threading.Timer(180, expire)
         index, frame = -1, None
 
         def at(target):
@@ -786,7 +792,11 @@ def detail_reader(path, size, count):
             yield at
             at(count-1)
             require(not proc.stdout.read(1) and proc.wait() == 0 and not err.tell()
-                    and timer.is_alive(), "decode")
+                    and not expired.is_set(), "decode")
+        except (OSError, media.IntakeError) as exc:
+            if expired.is_set():
+                raise media.IntakeError("timeout") from exc
+            raise
         finally:
             timer.cancel()
             if proc.poll() is None:
@@ -1250,3 +1260,4 @@ if __name__ == "__main__":
     report = compare(args.clip, args.original)
     print(json.dumps(report, ensure_ascii=False, indent=2))
     raise SystemExit(int(report["state"] == "unknown"))
+
