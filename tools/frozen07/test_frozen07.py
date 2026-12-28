@@ -36,6 +36,32 @@ class Claim(unittest.TestCase):
         drive([0] * 30, m, start=40)
         self.assertEqual([m.recall(c['id']) for c in cards], cards)
 
+    def test_first_claim_support_is_exact_window_after_long_warmup(self):
+        for mode in ('first', 'ladder'):
+            with tempfile.TemporaryDirectory() as d:
+                path = str(Path(d) / 'history.db')
+                m = f.Monitor(path, mode=mode)
+                _, cards = drive([0, 1] * 15 + [1] * 20, m)
+                made = next(c for c in cards if c['claim'])
+                self.assertEqual(made['id'], 'a41')
+                self.assertEqual((made['n'], made['yes'], made['confidence']), (20, 16, 750))
+                self.assertEqual(made['claim']['n'], made['n'])
+                self.assertEqual(made['claim']['p0'], made['confidence'])
+                m.close()
+                m = f.Monitor(path, mode=mode)
+                self.assertEqual(m.recall(made['id']), made)
+                m.close()
+
+    def test_legacy_claim_support_schema_is_not_silently_mixed(self):
+        import sqlite3
+        with tempfile.TemporaryDirectory() as d:
+            path = str(Path(d) / 'old.db')
+            f.Monitor(path).close()
+            with sqlite3.connect(path) as db:
+                db.execute("UPDATE log SET body=replace(body,'frozen07/2','frozen07/1') WHERE kind='model'")
+            with self.assertRaises(ValueError):
+                f.Monitor(path)
+
     def test_estimate_falls_but_claim_stays(self):
         m, _ = drive([1] * 7)
         before = m.recall('a6')
