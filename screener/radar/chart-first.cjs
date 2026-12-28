@@ -85,6 +85,31 @@ change("async function load(period,refresh=false){\n", `async function load(peri
 change('Секундные свечи собираются из сделок и требуют интернета. Для BTC на остальных интервалах доступен архив TradingView.','Самый короткий интервал — 1 минута. Для BTC доступен архив TradingView.');
 // Defense in depth: market is internal, but it too must reject coerced object/array keys before reading time.
 change("||!Object.hasOwn(frames,f))throw Error('Проверь тикер')", "||typeof f!=='string'||!Object.hasOwn(frames,f))throw Error('Проверь тикер или интервал')");
+// Strictly decode every raw candle, including the open/future tail, before filtering.
+// Never let Number(true), Number(['100']) or hexadecimal/whitespace strings become market prices.
+// Keep the sampled-time boundary: a valid later candle can arrive while reading klines, but is not drawn.
+change("async function market(symbol,f,read,signal){",String.raw`function decodeKlines(raw,f){
+ if(!Array.isArray(raw)||raw.length>151)throw Error('Неверный массив свечей Binance');
+ const out=raw.map(x=>{
+  if(!Array.isArray(x)||x.length<7||!Number.isSafeInteger(x[0])||!Number.isSafeInteger(x[6])||next(x[0],f)!==x[6]+1)
+   throw Error('Неверная строка или время закрытия Binance');
+  const p=x.slice(1,5).map(v=>{
+   if(typeof v!=='number'&&(typeof v!=='string'||!/^(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/.test(v)))
+    throw Error('Неверный тип цены Binance');
+   return Number(v)
+  });
+  return [x[0],...p,x[6]]
+ });
+ validate(out,f);
+ return out
+}
+async function market(symbol,f,read,signal){`);
+change(`rows=validate(raw.filter(x=>x[6]<now).map(x=>{
+   if(next(x[0],f)!==x[6]+1)throw Error('Проверь время закрытия');
+   return [x[0],...x.slice(1,5).map(Number)]
+  }),f)`, "rows=decodeKlines(raw,f).filter(x=>x[5]<now).map(x=>x.slice(0,5))");
+change("const last=response.at(-1);","const last=decodeKlines(response,period).at(-1);");
+change("last[6]>=serverTime","last[5]>=serverTime");
 // Freshness is mandatory for the graph as it already is for the radar's clock.
 // The last *accepted* exchange-time watermark spans symbols/intervals in this tab.
 change("if(path==='time')serverTime=response.serverTime;", `if(path==='time'){
@@ -96,9 +121,7 @@ change("if(path==='time')serverTime=response.serverTime;", `if(path==='time'){
    }`);
 change('let serverTime,price,seenTrades=false;', "let serverTime,price,openBar=null,seenTrades=false;");
 change('price=Number(last[4])',`{
-     openBar=[last[0],...last.slice(1,5).map(Number)];
-     validate([openBar],period);
-     if(next(last[0],period)!==last[6]+1)throw Error('Неверное время открытой свечи');
+     openBar=last.slice(0,5);
      price=openBar[4]
     }`);
 change('cache.set(id,data);setView',`draft=active?openBar:null;
