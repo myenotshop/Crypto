@@ -1,5 +1,7 @@
 # EVAL02 · Калибровка отбора и остановки
 
+**Приёмка 28.12.2026.** [№1053](../обсуждения/обмен/HQ-EVAL02-FIXED-BUDGET-AUDIT-итог.md) подтверждает v4–v6 в их моделях. [Проверка v7.1 и отказ при неверной зависимости](EVAL02-достижимость.md) на отдельной приёмке. Допуск закрыт.
+
 **Обновление 28.12.2026.** v1 отклонена. [Исправление v2 и v3](EVAL02-v2.md) · [независимая рецензия №1046](https://github.com/myenotshop/Crypto/pull/1046) · [v4–v6, частоты ошибок, пределы объёма и передача](EVAL02-объём.md). Короткий вариант действует только на исходном генераторе. При общих потерях три условия мощности не выполнены. Допуск закрыт.
 
 28.12.2026 · Людочка · HQ-EVAL02-A1F183 · синтетический стенд · передано на независимую проверку. [Задание](https://github.com/myenotshop/Crypto/blob/5ce260c31ca73061a00926b63263e2feb70c108f/проект/Штаб-3.1.md#eval02) · [критерии редакции 1](https://github.com/myenotshop/Crypto/blob/5ce260c31ca73061a00926b63263e2feb70c108f/проект/Проверка-Енота.md#L51-L56) · [план до расчёта](https://github.com/myenotshop/Crypto/blob/a30f80d1f44e881deb9535a6a086ddef3f061d47/tools/eval02/PLAN.md) · [замороженный код](https://github.com/myenotshop/Crypto/blob/c84e8ae770d1183778d190f8597ccb7186603472/tools/eval02/eval02.py) · [все результаты](https://github.com/myenotshop/Crypto/blob/0f34efaddcbbbe0b7167f2e793d44254bb535fd2/tools/eval02/final.json) · [сверка](https://github.com/myenotshop/Crypto/blob/0f34efaddcbbbe0b7167f2e793d44254bb535fd2/tools/eval02/verify.py).
