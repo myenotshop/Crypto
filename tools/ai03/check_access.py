@@ -1,5 +1,8 @@
 """Open SIM/M1 only. Simulate a missing third bar and intermittent delivery."""
+from collections import Counter
 from pathlib import Path
+from time import perf_counter
+import json
 from tempfile import TemporaryDirectory
 import sys
 
@@ -54,7 +57,174 @@ def before():
                     raise AssertionError('expected prefix conflict')
 
 
+CASES = ('off','wrong','saved5','saved9','crossed','off_again','near')
+
+
+def tick(root, t):
+    import reader_memory
+    import strict_advisors as strict
+    root.mkdir(exist_ok=True)
+    db = journal.open_db(root/'reader.db')
+    try:
+        if t > 8:
+            assert journal.export(db) == (root/f'log-{t-1}').read_text()
+        with (root/f'events-{t}').open('x') as trace:
+            for side in 'hl':
+                for name in CASES:
+                    ep = side+'-'+name
+                    rows = sample(side, 1 if name == 'near' else 0)
+                    p = gap(rows, t)
+                    memo = None
+                    if name in ('saved5','saved9','near','wrong') and t in (9,11):
+                        memo = ('other' if name == 'wrong' else ep,
+                                9 if name == 'saved9' else 5, c.encode(rows[2]))
+                    if name == 'crossed' and t == 11:
+                        memo = (ep,5,c.encode(rows[2]))
+                    if name.startswith('off'):
+                        visible = p
+                    else:
+                        visible = reader_memory.visible(db, ep, p, memo)
+                    start = perf_counter()
+                    item = journal.append(db, ep, visible)
+                    elapsed = perf_counter()-start
+                    assert not db.in_transaction
+                    # The first reply has committed. Only now consult the imitations.
+                    calls, actions = Counter(), {}
+                    for mode in ('bound/A','bound/B','bound/AB','off'):
+                        start = perf_counter()
+                        actions[mode], _ = strict.consult(visible,item['answer'],mode,calls)
+                        assert elapsed + perf_counter()-start < 1
+                    assert actions['off'] == item['answer']['action']
+                    assert not any(k.startswith('off') for k in calls)
+                    print(c.encode(dict(ep=ep, t=t, delivery=memo, actions=actions,
+                                        calls=sum(calls.values()), first=a.digest(item))),
+                          file=trace, flush=True)
+        (root/f'log-{t}').write_text(journal.export(db))
+    finally:
+        db.close()
+
+
+def read(root):
+    from check_vote_replay import unavailable
+    import sqlite3
+    c.answer = journal.answer = a.enot.scan = a.ballot = c.exact = c.strict = unavailable
+    db = sqlite3.connect((root/'reader.db').resolve().as_uri()+'?mode=ro', uri=True)
+    try:
+        final = journal.export(db)
+    finally:
+        db.close()
+    assert final == (root/'log-11').read_text()
+    items = [json.loads(s) for s in final.splitlines()]
+    by = {(r['ep'], r['input']['t']): r for r in items}
+    assert len(items) == len(by) == 56
+    totals = Counter()
+    for t in range(8,12):
+        prefix = (root/f'log-{t}').read_text()
+        assert final.startswith(prefix) and len(prefix.splitlines()) == (t-7)*14
+        events = [json.loads(s) for s in (root/f'events-{t}').read_text().splitlines()]
+        assert len(events) == len({e['ep'] for e in events}) == 14
+        for event in events:
+            ep = event['ep']
+            side, name = ep.split('-')
+            row = by[ep,t]
+            assert event['t'] == t and a.digest(row) == event['first']
+            source = event['delivery']
+            if source is not None:
+                assert json.loads(source[2])['received'] == 3
+                assert source[1] == (9 if name == 'saved9' else 5)
+            recovered = name in ('saved5','saved9','near')
+            access = 9 if recovered else 11 if name == 'crossed' else None
+            out = row['answer']
+            seen = [r for r in row['input']['rows'] if r['end'] == 3]
+            if access is None or t < access:
+                expected = 'abstain'
+                assert not seen and out['issues'] == [['missing',[3]]]
+                assert event['calls'] == 0
+            else:
+                assert len(seen) == 1 and seen[0]['received'] == access
+                assert event['calls'] == 4
+                pair, = out['sides'][side]['comparisons']
+                assert (pair['first'],pair['second'],pair['known']) == (2,7,access)
+                expected = 'no_match' if t == 11 else 'mark'
+                if t == 10:
+                    assert source is None and seen[0] in by[ep,9]['input']['rows']
+                    totals['retained'] += 1
+                if t == 11:
+                    assert pair['breach']['known'] == 11
+                    assert row['previous_pair_t'] == [[side,2,7,9 if recovered else None]]
+                    totals['recorded_before_cross'] += int(recovered)
+            assert out['action'] == expected
+            if name in ('wrong','off_again'):
+                base = by[side+'-off',t]
+                assert row['input'] == base['input'] and out == base['answer']
+            for mode, action in event['actions'].items():
+                lost = name == 'near' and expected == 'mark' and mode in ('bound/A','bound/AB')
+                assert action == ('abstain' if lost else expected)
+                if lost:
+                    totals[mode] += 1
+            totals[expected] += 1
+            print(c.encode([ep,t,expected,event['actions'],row['previous_pair_t']]))
+    assert totals == {'retained':6, 'recorded_before_cross':6, 'bound/A':4,
+                      'bound/AB':4, 'abstain':36, 'mark':12, 'no_match':8}
+    print(c.encode(totals))
+
+
+def faults(root):
+    import reader_memory
+    from check_vote_replay import unavailable
+    c.answer = journal.answer = a.enot.scan = a.ballot = unavailable
+    db = journal.open_db(':memory:')
+    try:
+        for line in (root/'log-10').read_text().splitlines():
+            item = json.loads(line)
+            db.execute('INSERT INTO log VALUES (?,?,?)', (item['ep'], item['input']['t'], line))
+        db.commit()
+        original = journal.export(db)
+        assert original == (root/'log-10').read_text()
+        for side in 'hl':
+            rows = sample(side)
+            raw = c.encode(rows[2])
+            fresh = side+'-new'
+            seen = side+'-saved5'
+            p = gap(rows, 11)
+            for bad in [(fresh,13,raw), (fresh,2,raw), (fresh,True,raw),
+                        (fresh,5,raw[:-1]), (fresh,5,'{"end":3,'+raw[1:]),
+                        (fresh,5,c.encode(dict(rows[2],final=False))),
+                        (fresh,5,c.encode(dict(rows[2],received=6))),
+                        (fresh,5,c.encode(dict(rows[2],h=0))),
+                        (seen,5,raw), (fresh,5)]:
+                assert reader_memory.visible(db,fresh,p,bad) == p
+            conflict = (seen,5,c.encode(dict(rows[2],c=501)))
+            try:
+                reader_memory.visible(db,seen,p,conflict)
+            except ValueError as exc:
+                assert str(exc) == 'conflicting final'
+            else:
+                raise AssertionError('overwrote final')
+            retained = reader_memory.visible(db,seen,p,None)
+            assert c.packet(retained['rows'], 10, 11)['rows'] == by_previous(db,seen)
+        assert journal.export(db) == original
+    finally:
+        db.close()
+    print('20 invalid inputs ignored, 2 conflicts rejected, 2 prefixes retained')
+
+
+def by_previous(db, ep):
+    record, = db.execute('SELECT record FROM log WHERE ep=? AND t=10',(ep,)).fetchone()
+    return json.loads(record)['input']['rows']
+
+
 if __name__ == '__main__':
     sys.addaudithook(a.offline)
-    assert sys.argv[1:] == ['before']
-    before()
+    if not __debug__:
+        raise RuntimeError('assertions required')
+    if sys.argv[1:] == ['before']:
+        before()
+    elif sys.argv[1] == 'tick':
+        tick(Path(sys.argv[2]), int(sys.argv[3]))
+    elif sys.argv[1] == 'faults':
+        faults(Path(sys.argv[2]))
+    elif sys.argv[1] == 'read':
+        read(Path(sys.argv[2]))
+    else:
+        raise ValueError('expected before, tick, faults or read')
