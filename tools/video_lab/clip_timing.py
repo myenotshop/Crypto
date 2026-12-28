@@ -884,6 +884,52 @@ def segment_hints(a, b, size):
     return groups
 
 
+def motion_context(nav, breaks):
+    """Index existing isolated hints, without filtering or changing their order."""
+    by_frame = {}
+    for key in ('isolated', 'possible_motion', 'long_lines'):
+        for event in nav[key]:
+            by_frame.setdefault(event['frame'], []).extend(event['segments'])
+    cuts = {b['frame'] for b in breaks}
+    rows = []
+    for event in nav['isolated']:
+        i = event['frame']
+        neighbours = []
+        for direction in (-1, 1):
+            for distance in (1, 2, 3):
+                j = i + distance * direction
+                if j in cuts:
+                    break
+                if j in by_frame:
+                    neighbours.append((j, by_frame[j]))
+        nearby = []
+        for index, s in enumerate(event['segments']):
+            support = []
+            for j, items in neighbours:
+                if not any(t['axis'] != s['axis'] for t in items):
+                    continue
+                if any(t['axis'] == s['axis']
+                       and 0 < abs(t['position'] - s['position']) <= 5
+                       and min(s['end'], t['end']) - max(s['start'], t['start']) >= 48
+                       for t in items):
+                    support.append(j)
+            if len(support) >= 2:
+                nearby.append(dict(index=index, frames=sorted(support)))
+        rows.append(dict(frame=i, original_s=event['original_s'], nearby=nearby,
+                         other=[k for k in range(len(event['segments']))
+                                if not any(x['index'] == k for x in nearby)]))
+    return dict(state='local_only', rows=rows, total=len(rows),
+                other_transitions=sum(bool(r['other']) for r in rows),
+                nearby_transitions=sum(bool(r['nearby']) for r in rows),
+                note='Для каждой записи isolated указаны индексы от нуля в её segments. '
+                     'nearby — в двух или более соседних переходах в пределах ±3 кадров '
+                     'есть изменение по другой оси и похожий отрезок на расстоянии 1–5 '
+                     'пикселей с перекрытием от 48. frames — номера этих переходов. '
+                     'Возможны и перекрестие, и движение уровня автора. other — остальные. '
+                     'В одном переходе могут быть оба вида. Проверять оба списка и весь '
+                     'оригинал. Это не оценка важности и не зачёт.')
+
+
 def navigation():
     return dict(state="local_only", isolated=[], possible_motion=[], long_lines=[],
                 uncertain=[], boundaries=[],
@@ -976,6 +1022,12 @@ def source_lines(path, bounds):
         checked = len(bounds)-1-len(breaks)
         if not checked:
             nav['state'] = 'no_pairs'
+        if nav['state'] == 'local_only':
+            try:
+                nav['motion_context'] = motion_context(nav, breaks)
+            except (ValueError, ArithmeticError, LookupError, TypeError,
+                    MemoryError, RuntimeError, OSError):
+                nav['motion_context'] = dict(state='unavailable')
         report['navigation'] = nav
         report.update(state="local_only" if checked else "no_pairs", checked_transitions=checked,
                       edges=edges, differences=differences, busy=busy, breaks=breaks,
