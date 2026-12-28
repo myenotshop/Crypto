@@ -36,7 +36,7 @@ def explain(card):
             'majority': 'Есть устойчивое большинство'}[card['why']]
     answer = {CONTINUE: 'ожидаю продолжение', STOP: 'не ожидаю продолжения',
               PASS: 'воздерживаюсь'}[card['answer']]
-    bucket = 'от 3 медиан' if card['group'] == 'high' else 'от 2 до 3 медиан, без верхней границы'
+    bucket = 'от 3 медиан' if card['group'] == 'high' else 'от двух до трёх медиан (менее трёх)'
     return (f'{head}, {answer}. Оборот за 5 минут — {bucket}. '
             f'Из {n} похожих эпизодов продолжение через 15 минут было в {yes}, '
             f'без продолжения — {n-yes}.')
@@ -55,10 +55,25 @@ def writing(db):
 
 class Brain:
     """Append-only API. One local SIM database per experiment, trusted event clock."""
+    version = MODEL
+
     def __init__(self, core, path):
         self.k = core
         self.db = sqlite3.connect(path, isolation_level=None)
         self.db.execute('PRAGMA foreign_keys=ON')
+        try:
+            with writing(self.db):
+                self.db.execute('CREATE TABLE IF NOT EXISTS model(id INTEGER PRIMARY KEY CHECK(id=1), version TEXT NOT NULL)')
+                if not self.db.execute('SELECT 1 FROM model').fetchone():
+                    old = self.db.execute("SELECT 1 FROM sqlite_master WHERE name='episodes'").fetchone()
+                    if old and self.version != MODEL:
+                        raise ValueError('use a fresh experiment for a new version')
+                    self.db.execute('INSERT INTO model VALUES (1,?)', (self.version,))
+                if self.db.execute('SELECT version FROM model').fetchone()[0] != self.version:
+                    raise ValueError('different experiment version')
+        except BaseException:
+            self.db.close()
+            raise
         self.db.executescript("""
         CREATE TABLE IF NOT EXISTS episodes(
           at INTEGER PRIMARY KEY, family TEXT UNIQUE NOT NULL, bucket TEXT,
@@ -77,7 +92,7 @@ class Brain:
         if not row:
             raise KeyError(at)
         card = json.loads(row[0])
-        if card['model'] != MODEL or card['radar']['at'] != at:
+        if card['model'] != self.version or card['radar']['at'] != at:
             raise ValueError('different version or time')
         return card
 
@@ -141,12 +156,16 @@ class Brain:
                         break
                 peers.reverse()
                 answer, why = vote(peers)
-            card = dict(model=MODEL, family=family, radar=asdict(reading), side=side,
+            card = dict(model=self.version, family=family, radar=asdict(reading), side=side,
                         price=price, group=bucket, ratio=volumes, peers=peers,
                         answer=answer, why=why)
+            self.before_save(card)
             self.db.execute('INSERT INTO episodes VALUES (?,?,?,?,?)',
                             (at, family, bucket, encode(card), encode(known)))
             return json.loads(encode(card))
+
+    def before_save(self, card):
+        pass
 
     def verify_radar(self, at):
         card = self.recall(at)
