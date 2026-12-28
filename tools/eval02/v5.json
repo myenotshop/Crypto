@@ -1,0 +1,1124 @@
+{
+ "seed": 719042,
+ "total": 5000,
+ "counts": [
+  "open",
+  "win",
+  "reject",
+  "stop"
+ ],
+ "rows": [
+  {
+   "world": "days",
+   "cluster": 0,
+   "alt": 0,
+   "lengths": [
+    6
+   ],
+   "n": 1200,
+   "useful": 0,
+   "counts": [
+    5000,
+    0,
+    0,
+    0
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 0,
+   "bound": 0.0013805971534753645,
+   "passed": true,
+   "sha256": "10de15f2cd593b1badf8262619b2c7857473ca9449a16ca8f795ebfe523455d4"
+  },
+  {
+   "world": "days",
+   "cluster": 0,
+   "alt": 0,
+   "lengths": [
+    6,
+    12
+   ],
+   "n": 2160,
+   "useful": 0,
+   "counts": [
+    5000,
+    0,
+    0,
+    0
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 0,
+   "bound": 0.0013805971534753645,
+   "passed": true,
+   "sha256": "10de15f2cd593b1badf8262619b2c7857473ca9449a16ca8f795ebfe523455d4"
+  },
+  {
+   "world": "days",
+   "cluster": 0,
+   "alt": 1,
+   "lengths": [
+    6
+   ],
+   "n": 1200,
+   "useful": 5000,
+   "counts": [
+    0,
+    5000,
+    0,
+    0
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 5000,
+   "bound": 0.9986194028465246,
+   "passed": true,
+   "sha256": "7dd0dc773ca6fee782a4832c796aafd8a7508e4075068f30608e71018fce741f"
+  },
+  {
+   "world": "days",
+   "cluster": 0,
+   "alt": 1,
+   "lengths": [
+    6,
+    12
+   ],
+   "n": 2160,
+   "useful": 5000,
+   "counts": [
+    0,
+    5000,
+    0,
+    0
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 5000,
+   "bound": 0.9986194028465246,
+   "passed": true,
+   "sha256": "7dd0dc773ca6fee782a4832c796aafd8a7508e4075068f30608e71018fce741f"
+  },
+  {
+   "world": "linked",
+   "cluster": 0,
+   "alt": 0,
+   "lengths": [
+    6
+   ],
+   "n": 1200,
+   "useful": 0,
+   "counts": [
+    5000,
+    0,
+    0,
+    0
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 0,
+   "bound": 0.0013805971534753645,
+   "passed": true,
+   "sha256": "97660f43b40cbe2b7c0954c8b64e5b47822d74ab3b536b7f2b97a2450a4d93ba"
+  },
+  {
+   "world": "linked",
+   "cluster": 0,
+   "alt": 0,
+   "lengths": [
+    6,
+    12
+   ],
+   "n": 2160,
+   "useful": 0,
+   "counts": [
+    5000,
+    0,
+    0,
+    0
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 0,
+   "bound": 0.0013805971534753645,
+   "passed": true,
+   "sha256": "97660f43b40cbe2b7c0954c8b64e5b47822d74ab3b536b7f2b97a2450a4d93ba"
+  },
+  {
+   "world": "linked",
+   "cluster": 0,
+   "alt": 1,
+   "lengths": [
+    6
+   ],
+   "n": 1200,
+   "useful": 5000,
+   "counts": [
+    0,
+    5000,
+    0,
+    0
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 5000,
+   "bound": 0.9986194028465246,
+   "passed": true,
+   "sha256": "fd52ef2302d9e9b5e3ff65a200c02fb2afe28b85e5ae26045a12f1d2ab09417d"
+  },
+  {
+   "world": "linked",
+   "cluster": 0,
+   "alt": 1,
+   "lengths": [
+    6,
+    12
+   ],
+   "n": 2160,
+   "useful": 5000,
+   "counts": [
+    0,
+    5000,
+    0,
+    0
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 5000,
+   "bound": 0.9986194028465246,
+   "passed": true,
+   "sha256": "fd52ef2302d9e9b5e3ff65a200c02fb2afe28b85e5ae26045a12f1d2ab09417d"
+  },
+  {
+   "world": "regime",
+   "cluster": 0,
+   "alt": 0,
+   "lengths": [
+    6
+   ],
+   "n": 1200,
+   "useful": 0,
+   "counts": [
+    4366,
+    0,
+    0,
+    634
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 0,
+   "bound": 0.0013805971534753645,
+   "passed": true,
+   "sha256": "12411477ab3db4f66f7a3e2e7560b4c70de8055fea93cdfa1d3bd05f96e1d6e2"
+  },
+  {
+   "world": "regime",
+   "cluster": 0,
+   "alt": 0,
+   "lengths": [
+    6,
+    12
+   ],
+   "n": 2160,
+   "useful": 0,
+   "counts": [
+    4366,
+    0,
+    0,
+    634
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 0,
+   "bound": 0.0013805971534753645,
+   "passed": true,
+   "sha256": "12411477ab3db4f66f7a3e2e7560b4c70de8055fea93cdfa1d3bd05f96e1d6e2"
+  },
+  {
+   "world": "regime",
+   "cluster": 0,
+   "alt": 1,
+   "lengths": [
+    6
+   ],
+   "n": 1200,
+   "useful": 4982,
+   "counts": [
+    351,
+    4612,
+    0,
+    37
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 4612,
+   "bound": 0.9100342505024906,
+   "passed": true,
+   "sha256": "67227a4e1c141f0f7f24be10fabbd73a8d6dc91f8769908b8d9c5c690bab30ad"
+  },
+  {
+   "world": "regime",
+   "cluster": 0,
+   "alt": 1,
+   "lengths": [
+    6,
+    12
+   ],
+   "n": 2160,
+   "useful": 4982,
+   "counts": [
+    188,
+    4775,
+    0,
+    37
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 4775,
+   "bound": 0.9452154602079877,
+   "passed": true,
+   "sha256": "283cac8b1b10ecb21d109f1e7a45dc5491a20cefd12bca1202831414a793a4c1"
+  },
+  {
+   "world": "tail",
+   "cluster": 0,
+   "alt": 0,
+   "lengths": [
+    6
+   ],
+   "n": 1200,
+   "useful": 0,
+   "counts": [
+    4950,
+    0,
+    0,
+    50
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 0,
+   "bound": 0.0013805971534753645,
+   "passed": true,
+   "sha256": "f88a439fe59360262b5be7c96f2b4785338a59db0dfc9245ac6b510030c8b37e"
+  },
+  {
+   "world": "tail",
+   "cluster": 0,
+   "alt": 0,
+   "lengths": [
+    6,
+    12
+   ],
+   "n": 2160,
+   "useful": 0,
+   "counts": [
+    4950,
+    0,
+    0,
+    50
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 0,
+   "bound": 0.0013805971534753645,
+   "passed": true,
+   "sha256": "f88a439fe59360262b5be7c96f2b4785338a59db0dfc9245ac6b510030c8b37e"
+  },
+  {
+   "world": "tail",
+   "cluster": 0,
+   "alt": 1,
+   "lengths": [
+    6
+   ],
+   "n": 1200,
+   "useful": 5000,
+   "counts": [
+    0,
+    5000,
+    0,
+    0
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 5000,
+   "bound": 0.9986194028465246,
+   "passed": true,
+   "sha256": "00a8392fb680f650c24e2636e98ce0438bb2563e2ef548719e5c994915b6db77"
+  },
+  {
+   "world": "tail",
+   "cluster": 0,
+   "alt": 1,
+   "lengths": [
+    6,
+    12
+   ],
+   "n": 2160,
+   "useful": 5000,
+   "counts": [
+    0,
+    5000,
+    0,
+    0
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 5000,
+   "bound": 0.9986194028465246,
+   "passed": true,
+   "sha256": "00a8392fb680f650c24e2636e98ce0438bb2563e2ef548719e5c994915b6db77"
+  },
+  {
+   "world": "missing",
+   "cluster": 0,
+   "alt": 0,
+   "lengths": [
+    6
+   ],
+   "n": 1200,
+   "useful": 0,
+   "counts": [
+    4916,
+    0,
+    0,
+    84
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 0,
+   "bound": 0.0013805971534753645,
+   "passed": true,
+   "sha256": "b37055e83e71844c34acdabf7bfd8236e515d344b6ce250b3865a5754ccd213d"
+  },
+  {
+   "world": "missing",
+   "cluster": 0,
+   "alt": 0,
+   "lengths": [
+    6,
+    12
+   ],
+   "n": 2160,
+   "useful": 0,
+   "counts": [
+    4916,
+    0,
+    0,
+    84
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 0,
+   "bound": 0.0013805971534753645,
+   "passed": true,
+   "sha256": "b37055e83e71844c34acdabf7bfd8236e515d344b6ce250b3865a5754ccd213d"
+  },
+  {
+   "world": "missing",
+   "cluster": 0,
+   "alt": 1,
+   "lengths": [
+    6
+   ],
+   "n": 1200,
+   "useful": 5000,
+   "counts": [
+    1,
+    4988,
+    0,
+    11
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 4988,
+   "bound": 0.9946029221224237,
+   "passed": true,
+   "sha256": "37913c400a18f0c920579848be7c8cc833aea601ac31f2a9c629246e85c67f8a"
+  },
+  {
+   "world": "missing",
+   "cluster": 0,
+   "alt": 1,
+   "lengths": [
+    6,
+    12
+   ],
+   "n": 2160,
+   "useful": 5000,
+   "counts": [
+    0,
+    4989,
+    0,
+    11
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 4989,
+   "bound": 0.9948896034798388,
+   "passed": true,
+   "sha256": "fa510df8390d42604c0b758e8a762be16bd0f45b13d0453afdd22c1b09c56e93"
+  },
+  {
+   "world": "combined",
+   "cluster": 0,
+   "alt": 0,
+   "lengths": [
+    6
+   ],
+   "n": 1200,
+   "useful": 0,
+   "counts": [
+    4183,
+    1,
+    0,
+    816
+   ],
+   "false_win": 1,
+   "reject_useful": 0,
+   "event": 1,
+   "bound": 0.001845163009493604,
+   "passed": true,
+   "sha256": "f57592a98b3fa342f2d98449a4cba86d5b2fe5a4864bf8eaf25f0a2e19e56750"
+  },
+  {
+   "world": "combined",
+   "cluster": 0,
+   "alt": 0,
+   "lengths": [
+    6,
+    12
+   ],
+   "n": 2160,
+   "useful": 0,
+   "counts": [
+    4184,
+    0,
+    0,
+    816
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 0,
+   "bound": 0.0013805971534753645,
+   "passed": true,
+   "sha256": "bf07e731abce0539ef6f4285106af28fb48af3b0df68b5ae00def2f212161db3"
+  },
+  {
+   "world": "combined",
+   "cluster": 0,
+   "alt": 1,
+   "lengths": [
+    6
+   ],
+   "n": 1200,
+   "useful": 4963,
+   "counts": [
+    670,
+    4230,
+    0,
+    100
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 4230,
+   "bound": 0.829662926788122,
+   "passed": true,
+   "sha256": "2d51eeae2eda894c74396ab349908eb40d02873413db1d2b9a4fb9404e93444c"
+  },
+  {
+   "world": "combined",
+   "cluster": 0,
+   "alt": 1,
+   "lengths": [
+    6,
+    12
+   ],
+   "n": 2160,
+   "useful": 4963,
+   "counts": [
+    435,
+    4465,
+    0,
+    100
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 4465,
+   "bound": 0.8788609313003534,
+   "passed": true,
+   "sha256": "1308059cce86eb834cb27e8acdfc14e061da1f7ae805ffa54c8f498b403dbd83"
+  },
+  {
+   "world": "missing",
+   "cluster": 6,
+   "alt": 0,
+   "lengths": [
+    6
+   ],
+   "n": 1200,
+   "useful": 0,
+   "counts": [
+    4187,
+    0,
+    0,
+    813
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 0,
+   "bound": 0.0013805971534753645,
+   "passed": true,
+   "sha256": "bf40d9cd10d370f3172038f6ffe19a2edabe40e8fc54a027f78b516bfd5439ac"
+  },
+  {
+   "world": "missing",
+   "cluster": 6,
+   "alt": 1,
+   "lengths": [
+    6
+   ],
+   "n": 1200,
+   "useful": 5000,
+   "counts": [
+    1272,
+    3173,
+    0,
+    555
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 3173,
+   "bound": 0.6132847667163981,
+   "passed": false,
+   "sha256": "6ecd27d0b27ca7ab2d5af2126650717cddfde3a874357ba3a4cf654cbcb156d0"
+  },
+  {
+   "world": "combined",
+   "cluster": 6,
+   "alt": 0,
+   "lengths": [
+    6
+   ],
+   "n": 1200,
+   "useful": 0,
+   "counts": [
+    3803,
+    0,
+    0,
+    1197
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 0,
+   "bound": 0.0013805971534753645,
+   "passed": true,
+   "sha256": "8f7ef85c174d40b449034639aed83c8a5d790ecae760d44c7fe3ec4b33c326a3"
+  },
+  {
+   "world": "combined",
+   "cluster": 6,
+   "alt": 1,
+   "lengths": [
+    6
+   ],
+   "n": 1200,
+   "useful": 4891,
+   "counts": [
+    1763,
+    2662,
+    0,
+    575
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 2662,
+   "bound": 0.5104626220293822,
+   "passed": false,
+   "sha256": "cc44b55530ebc1a3c0dd116f68f9a36dc715d533f8f31a76d8b7f54098bc14aa"
+  },
+  {
+   "world": "review",
+   "cluster": 6,
+   "alt": 0,
+   "lengths": [
+    6
+   ],
+   "n": 1200,
+   "useful": 0,
+   "counts": [
+    2873,
+    11,
+    0,
+    2116
+   ],
+   "false_win": 11,
+   "reject_useful": 0,
+   "event": 11,
+   "bound": 0.0051103965201612115,
+   "passed": true,
+   "sha256": "0777d2298efc62dc11a97420458a1d2d55364508d677d14e638c4003c4e21b94"
+  },
+  {
+   "world": "review",
+   "cluster": 6,
+   "alt": 1,
+   "lengths": [
+    6
+   ],
+   "n": 1200,
+   "useful": 4858,
+   "counts": [
+    2983,
+    1485,
+    0,
+    532
+   ],
+   "false_win": 1,
+   "reject_useful": 0,
+   "event": 1484,
+   "bound": 0.27701829884659956,
+   "passed": false,
+   "sha256": "1eaa65a2d57a8f6f52bba950261ca3df938fcaadf2f238c3e09db18933ac20f1"
+  },
+  {
+   "world": "missing",
+   "cluster": 12,
+   "alt": 0,
+   "lengths": [
+    12
+   ],
+   "n": 2160,
+   "useful": 0,
+   "counts": [
+    4073,
+    0,
+    0,
+    927
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 0,
+   "bound": 0.0013805971534753645,
+   "passed": true,
+   "sha256": "e62285341befa00482fc2f01ef7fff190c1c466507fc9db5559672b19d909d9e"
+  },
+  {
+   "world": "missing",
+   "cluster": 12,
+   "alt": 1,
+   "lengths": [
+    12
+   ],
+   "n": 2160,
+   "useful": 5000,
+   "counts": [
+    1197,
+    3134,
+    0,
+    669
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 3134,
+   "bound": 0.6054030655868501,
+   "passed": false,
+   "sha256": "5e1f0229320a90f87f5b3e63520c8aa4d83490c9bb27f3244fc29a04e616d112"
+  },
+  {
+   "world": "combined",
+   "cluster": 12,
+   "alt": 0,
+   "lengths": [
+    12
+   ],
+   "n": 2160,
+   "useful": 0,
+   "counts": [
+    3701,
+    0,
+    0,
+    1299
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 0,
+   "bound": 0.0013805971534753645,
+   "passed": true,
+   "sha256": "4d909881e5b849cbf9d7a9b06b054d4d6c7701831a07800c6688bdf18f589cc2"
+  },
+  {
+   "world": "combined",
+   "cluster": 12,
+   "alt": 1,
+   "lengths": [
+    12
+   ],
+   "n": 2160,
+   "useful": 4918,
+   "counts": [
+    1754,
+    2539,
+    0,
+    707
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 2539,
+   "bound": 0.4858525562854465,
+   "passed": false,
+   "sha256": "296cb4e68f30ab058a8b29d90da7d5cfed14f1e963b1d44f75f442a37f588f39"
+  },
+  {
+   "world": "review",
+   "cluster": 12,
+   "alt": 0,
+   "lengths": [
+    12
+   ],
+   "n": 2160,
+   "useful": 0,
+   "counts": [
+    2752,
+    33,
+    0,
+    2215
+   ],
+   "false_win": 33,
+   "reject_useful": 0,
+   "event": 33,
+   "bound": 0.010955086709191344,
+   "passed": true,
+   "sha256": "6659c89aaf3e1a7b6788927547163b439805e38e5ea093fcce7bae206ff5cf03"
+  },
+  {
+   "world": "review",
+   "cluster": 12,
+   "alt": 1,
+   "lengths": [
+    12
+   ],
+   "n": 2160,
+   "useful": 4924,
+   "counts": [
+    2566,
+    1192,
+    0,
+    1242
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 1192,
+   "bound": 0.22003926462016468,
+   "passed": false,
+   "sha256": "22190da9ed7d3e401735d2527d52b6f70886cf5b4cc501ecda491075920c2686"
+  },
+  {
+   "world": "missing",
+   "cluster": 24,
+   "alt": 0,
+   "lengths": [
+    24
+   ],
+   "n": 4320,
+   "useful": 0,
+   "counts": [
+    4023,
+    0,
+    0,
+    977
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 0,
+   "bound": 0.0013805971534753645,
+   "passed": true,
+   "sha256": "c1bcf09f9230bf278373b99b1a8a86d4de033e624f0f901b800cc0eb4c673229"
+  },
+  {
+   "world": "missing",
+   "cluster": 24,
+   "alt": 1,
+   "lengths": [
+    24
+   ],
+   "n": 4320,
+   "useful": 4996,
+   "counts": [
+    973,
+    3306,
+    0,
+    721
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 3306,
+   "bound": 0.6402086245421956,
+   "passed": false,
+   "sha256": "979f55b684afe12c890722fbadb8e3ade6b63d9a5fa48fe477e00f9edd13a313"
+  },
+  {
+   "world": "combined",
+   "cluster": 24,
+   "alt": 0,
+   "lengths": [
+    24
+   ],
+   "n": 4320,
+   "useful": 0,
+   "counts": [
+    3815,
+    0,
+    0,
+    1185
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 0,
+   "bound": 0.0013805971534753645,
+   "passed": true,
+   "sha256": "13842216de91d883083aa5bbceeb41ead9ba8094ad28c78a5a1a3c337fc159b1"
+  },
+  {
+   "world": "combined",
+   "cluster": 24,
+   "alt": 1,
+   "lengths": [
+    24
+   ],
+   "n": 4320,
+   "useful": 4967,
+   "counts": [
+    1603,
+    2672,
+    0,
+    725
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 2672,
+   "bound": 0.5124657720258708,
+   "passed": false,
+   "sha256": "07221c71ccd044dc87db1eb3f5564987b155a5c16da89567af0b444a66b30755"
+  },
+  {
+   "world": "review",
+   "cluster": 24,
+   "alt": 0,
+   "lengths": [
+    24
+   ],
+   "n": 4320,
+   "useful": 0,
+   "counts": [
+    2631,
+    31,
+    0,
+    2338
+   ],
+   "false_win": 31,
+   "reject_useful": 0,
+   "event": 31,
+   "bound": 0.01044926526035242,
+   "passed": true,
+   "sha256": "183090b0db0b6ed225a7a74b0eb399d8768a02dcab860c6d7e20d10dd71130f5"
+  },
+  {
+   "world": "review",
+   "cluster": 24,
+   "alt": 1,
+   "lengths": [
+    24
+   ],
+   "n": 4320,
+   "useful": 4764,
+   "counts": [
+    2481,
+    1030,
+    0,
+    1489
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 1030,
+   "bound": 0.18862926984598027,
+   "passed": false,
+   "sha256": "cd3890d735b25ccd10fac6334b8d6141367f1a69efc034b9b6b833ce830b14d2"
+  },
+  {
+   "world": "missing",
+   "cluster": 60,
+   "alt": 0,
+   "lengths": [
+    60
+   ],
+   "n": 10800,
+   "useful": 0,
+   "counts": [
+    4006,
+    0,
+    0,
+    994
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 0,
+   "bound": 0.0013805971534753645,
+   "passed": true,
+   "sha256": "c5b238e1500c3c7000c5bc9bf2f034765196500bd064c9763b1ab21ace0ef89b"
+  },
+  {
+   "world": "missing",
+   "cluster": 60,
+   "alt": 1,
+   "lengths": [
+    60
+   ],
+   "n": 10800,
+   "useful": 5000,
+   "counts": [
+    943,
+    3236,
+    0,
+    821
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 3236,
+   "bound": 0.6260293419370004,
+   "passed": false,
+   "sha256": "0e549976f5833a0eabb90dbd61868653bc3a34ec855b4dcd0851ff79c7677662"
+  },
+  {
+   "world": "combined",
+   "cluster": 60,
+   "alt": 0,
+   "lengths": [
+    60
+   ],
+   "n": 10800,
+   "useful": 0,
+   "counts": [
+    3699,
+    0,
+    0,
+    1301
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 0,
+   "bound": 0.0013805971534753645,
+   "passed": true,
+   "sha256": "fc4ccb11b24ca97f85f246f68b36faab3724060edda132f4eeb47d33043bc2a1"
+  },
+  {
+   "world": "combined",
+   "cluster": 60,
+   "alt": 1,
+   "lengths": [
+    60
+   ],
+   "n": 10800,
+   "useful": 4966,
+   "counts": [
+    1472,
+    2769,
+    0,
+    759
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 2769,
+   "bound": 0.5319146305207281,
+   "passed": false,
+   "sha256": "d79f506dcc64f3ad9a94333535d2024695e5f3e1584aee767f8657f5cd746097"
+  },
+  {
+   "world": "review",
+   "cluster": 60,
+   "alt": 0,
+   "lengths": [
+    60
+   ],
+   "n": 10800,
+   "useful": 0,
+   "counts": [
+    2460,
+    17,
+    0,
+    2523
+   ],
+   "false_win": 17,
+   "reject_useful": 0,
+   "event": 17,
+   "bound": 0.006786967972514484,
+   "passed": true,
+   "sha256": "cfa82cbe1b390b51ff646dc2d43265e33105d051e16058b56d9706b3b293e020"
+  },
+  {
+   "world": "review",
+   "cluster": 60,
+   "alt": 1,
+   "lengths": [
+    60
+   ],
+   "n": 10800,
+   "useful": 4986,
+   "counts": [
+    2252,
+    1110,
+    0,
+    1638
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 1110,
+   "bound": 0.20412041493741961,
+   "passed": false,
+   "sha256": "b3fa52d5e6df452137dd39c550c2951bd7132f665a82a3c99026940a2a0d57a3"
+  },
+  {
+   "world": "skew",
+   "cluster": 6,
+   "alt": 0,
+   "lengths": [
+    6
+   ],
+   "n": 1200,
+   "useful": 0,
+   "counts": [
+    4520,
+    0,
+    0,
+    480
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 0,
+   "bound": 0.0013805971534753645,
+   "passed": true,
+   "sha256": "a0d3b8e91b0b724a83382792136cdd089f1ad76bb437b3842711aadc936da6a2"
+  },
+  {
+   "world": "double",
+   "cluster": 12,
+   "alt": 0,
+   "lengths": [
+    12
+   ],
+   "n": 2160,
+   "useful": 0,
+   "counts": [
+    3757,
+    0,
+    0,
+    1243
+   ],
+   "false_win": 0,
+   "reject_useful": 0,
+   "event": 0,
+   "bound": 0.0013805971534753645,
+   "passed": true,
+   "sha256": "989f491c730e6a15821335b3d1f5f08d7c998c05556547adc8d69713dee586bb"
+  }
+ ]
+}
