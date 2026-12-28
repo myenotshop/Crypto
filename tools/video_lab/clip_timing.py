@@ -208,7 +208,7 @@ def listen_first(rows, end):
         start = max(0, round(row["start_s"]-STEP/RATE, 6))
         stop = round(min(end, row["end_s"]+STEP/RATE), 6)
         if intervals and intervals[-1][1] >= start:
-            intervals[-1][1] = stop
+            intervals[-1][1] = max(intervals[-1][1], stop)
         else:
             intervals.append([start, stop])
     return intervals
@@ -283,14 +283,16 @@ def native(path, track):
     return pcm[:track.samples]
 
 
-def spectra(data, rate, offset, channel):
-    """23 overlapping spectra strictly inside this accepted 480 ms block."""
+def spectra(data, rate, offset, channel, *, dense=False):
+    """23 or 45 overlapping spectra strictly inside this accepted 480 ms block."""
     hop = rate//50
     start = round(offset*rate)
     if start < 0 or start+24*hop > len(data):
         return None
     samples = data[start:start+24*hop, channel]
-    frames = np.lib.stride_tricks.sliding_window_view(samples, 2*hop)[::hop]
+    windows = np.lib.stride_tricks.sliding_window_view(samples, 2*hop)
+    # At 22050 Hz a 10 ms step alternates between 220 and 221 samples.
+    frames = windows[np.arange(45)*hop//2] if dense else windows[::hop]
     taper = np.hanning(2*hop)
     return np.fft.rfft(frames*taper) / np.sqrt(hop*(taper@taper))
 
@@ -302,7 +304,7 @@ def levels(spectrum):
                      for lo, hi in ((200, 3400),)+BANDS], axis=1)
 
 
-def shape_block(a, b, start):
+def shape_block(a, b, start, *, dense=False):
     """One matched block. Estimate fine delay from the common low sound only."""
     cross = a[:, :min(a.shape[1], b.shape[1])] * b[:, :min(a.shape[1], b.shape[1])].conj()
     low = slice(8, 136)
@@ -317,7 +319,9 @@ def shape_block(a, b, start):
     def similarity(col, bins):
         return abs(cross[:, bins].sum(axis=1))/np.sqrt(
             np.maximum(1e-30, pa[:, col]*pb[:, col]))
-    clock_ok = (valid.sum() >= 6 and
+    minimum = 12 if dense else 6
+    step = .01 if dense else .02
+    clock_ok = (valid.sum() >= minimum and
                 np.median(similarity(0, low)[valid]) >= .8)
     items = []
     for col, (lo, hi) in enumerate(BANDS, 1):
@@ -332,7 +336,7 @@ def shape_block(a, b, start):
         if not clock_ok:
             item.update(state="uncertain_delay")
             continue
-        if active.sum() < 6:
+        if active.sum() < minimum:
             item.update(state="insufficient_signal")
             continue
         score = similarity(col, slice(lo//25, hi//25))
@@ -343,11 +347,13 @@ def shape_block(a, b, start):
         if mid < .6 or threshold < .3:
             item.update(state="high_background")
             continue
+        if dense:
+            threshold = min(threshold, mid-.35)
         hit = active & (score < threshold)
         spans = []
         for i in np.flatnonzero(hit[:-1] & hit[1:]).tolist():
-            left = round(start+.02*i, 6)
-            right = round(left+.06, 6)
+            left = round(start+step*i, 6)
+            right = round(left+.04+step, 6)
             if spans and left <= spans[-1][1]:
                 spans[-1][1] = right
             else:
@@ -356,7 +362,24 @@ def shape_block(a, b, start):
     return pa, pb, items
 
 
-def band_report(blocks, rates, end):
+def joint_reason(left, right, offsets):
+    if left["end_s"] != right["start_s"]:
+        return "gap"
+    if left["source_channel"] != right["source_channel"]:
+        return "channel_change"
+    tolerance = 30e-6 + 1e-12
+    for key in ("original_audio_s", "original_video_s"):
+        if abs(right[key]-left[key]-.48) > tolerance:
+            return key.removesuffix("_s")+"_jump"
+    a, b = (offsets.get(row["start_s"]) for row in (left, right))
+    if a is None or b is None:
+        return "uncertain_delay"
+    if abs(a-b) > tolerance:
+        return "fine_jump"
+    return None
+
+
+def band_report(blocks, rates, end, extra=()):
     clip, source = np.concatenate([x[1] for x in blocks]), np.concatenate([x[2] for x in blocks])
     valid = (source[:, 0] > 1e-6) & (clip[:, 0] > 1e-6)
     gain = 10*np.log10((clip[:, 0]+1e-14)/(source[:, 0]+1e-14))
@@ -371,9 +394,11 @@ def band_report(blocks, rates, end):
             continue
         shapes = [block[3][col-1] for block in blocks]
         item["shape_blocks"] = shapes
+        fine = [group[col-1] for group in extra]
+        item["shape_10ms"] = fine
+        spans = sorted(span for shape in shapes+fine for span in shape.get("changes_s", []))
         item["shape_replay_s"] = listen_first(
-            [dict(start_s=a, end_s=b, listen="first") for shape in shapes
-             for a, b in shape.get("changes_s", [])], end)
+            [dict(start_s=a, end_s=b, listen="first") for a, b in spans], end)
         active = valid & (source[:, col] > np.maximum(1e-8, source[:, 0]*1e-6))
         item["active_frames"] = int(active.sum())
         if active.sum() < 2:
@@ -419,30 +444,64 @@ def upper_bands(paths, pair, results):
     rates = [track.rate for track in pair]
     try:
         c, o = [native(p, t) for p, t in zip(paths, pair)]
-        groups = []
+        groups, unchecked = [], []
         for index, (rows, _) in enumerate(results):
-            for label in sorted({row["source_channel"] for row in rows}):
-                blocks, skipped = [], []
-                for row in rows:
-                    if row["source_channel"] != label:
-                        continue
-                    start = row["start_s"]
-                    a = spectra(c, rates[0], start-pair[0].start, index)
-                    b = spectra(o, rates[1], row["original_audio_s"]-pair[1].start, int(label == "R"))
+            channel = "LR"[index] if len(results)==2 else "mono"
+            by_label = {}
+            offsets = {}
+
+            def frames(row, shift):
+                ca = row["start_s"]+shift-pair[0].start
+                ob = row["original_audio_s"]+shift-pair[1].start
+                a = spectra(c, rates[0], ca, index, dense=True)
+                b = spectra(o, rates[1], ob, int(row["source_channel"] == "R"), dense=True)
+                return a, b, round(ob*rates[1])/rates[1]-round(ca*rates[0])/rates[0]
+
+            for row in rows:
+                blocks, skipped, extra = by_label.setdefault(row["source_channel"], ([], [], []))
+                start = row["start_s"]
+                a, b, delta = frames(row, 0)
+                if a is None or b is None:
+                    skipped.append([start, row["end_s"]])
+                    continue
+                # Keep V47 energy and shape evidence independent of extra passes.
+                blocks.append((start, *shape_block(a[::2], b[::2], start)))
+                fine = shape_block(a, b, start, dense=True)[2]
+                extra.append(fine)
+                for item in fine:
+                    item["kind"] = "block"
+                    if "correction_us" in item:
+                        offsets[start] = delta-item["correction_us"]/1e6
+
+            for left, right in zip(rows, rows[1:]):
+                reason = joint_reason(left, right, offsets)
+                if not reason:
+                    a, b, _ = frames(left, .24)
                     if a is None or b is None:
-                        skipped.append([start, row["end_s"]])
+                        reason = "missing_samples"
                     else:
-                        blocks.append((start, *shape_block(a, b, start)))
-                groups.append(dict(clip_channel="LR"[index] if len(results)==2 else "mono",
-                                   original_channel=label, skipped_s=skipped,
-                                   bands=band_report(blocks, rates, pair[0].end) if blocks else []))
-        return dict(state="local_only", rates_hz=rates, pairs=groups)
+                        joint = shape_block(a, b, round(left["start_s"]+.24, 6), dense=True)[2]
+                        for item in joint:
+                            item["kind"] = "joint"
+                        by_label[left["source_channel"]][2].append(joint)
+                        if not any(item["state"] == "local_only" and hi <= min(rates)*.49
+                                   for item, (_, hi) in zip(joint, BANDS)):
+                            reason = "no_reliable_band"
+                if reason:
+                    unchecked.append(dict(clip_channel=channel, reason=reason,
+                                          edges_s=[left["end_s"], right["start_s"]],
+                                          replay_s=[left["start_s"], right["end_s"]]))
+            for label, (blocks, skipped, extra) in sorted(by_label.items()):
+                extra.sort(key=lambda group: group[0]["start_s"])
+                groups.append(dict(clip_channel=channel, original_channel=label, skipped_s=skipped,
+                                   bands=band_report(blocks, rates, pair[0].end, extra) if blocks else []))
+        return dict(state="local_only", rates_hz=rates, pairs=groups, joints_unchecked=unchecked)
     except (OSError, ValueError, ArithmeticError, subprocess.SubprocessError, AttributeError):
         return dict(state="unavailable", rates_hz=rates)
 
 
 def compare(clip, original):
-    out = dict(method="V47", upper_bands=dict(state="unavailable"), state="unknown", windows=[], review_credit=False,
+    out = dict(method="V48", upper_bands=dict(state="unavailable"), state="unknown", windows=[], review_credit=False,
                note="Только совпадения в отдельных окнах. Плюс означает, что картинка позже "
                     "относительно звука, чем в оригинале. Оценён только основной звук. Даже при нуле "
                     "тихие голоса могут исчезнуть или сдвинуться. Прослушать каждый канал полностью. "
@@ -459,7 +518,10 @@ def compare(clip, original):
                     "shape_blocks — отдельная проверка сходства звука внутри полосы. "
                     "changes_s — различия в секундах вырезки, shape_replay_s — переслушать с запасом. "
                     "correction_us уточняет только сравнение формы. uncertain_delay — ненадёжная привязка. "
-                    "В local_only проверены только активные окна, при менее чем 23 возможны пробелы. "
+                    "В local_only проверены только активные окна, в shape_blocks их до 23. "
+                    "shape_10ms — до 45 окон на блок или стык (joint), отказы видны по каждой полосе. "
+                    "joints_unchecked — стыки без общей проверки, replay_s в них переслушать целиком. "
+                    "Списки воспроизведения могут охватывать пробел, совпадение там не установлено. "
                     "Замены на стыках, под шумом и на большей части блока могут остаться незаметны. "
                     "Это не доказательство монтажа или сохранности реплик.")
     try:
