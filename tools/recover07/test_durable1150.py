@@ -1,5 +1,6 @@
 """Regression tests on temporary files only."""
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from pathlib import Path
 import json, os, sqlite3, subprocess, sys, tempfile, unittest
 from test_recover07 import SIGNAL, P0, TIMES, play, signal
@@ -124,11 +125,49 @@ class Durable(unittest.TestCase):
 
     def test_accidental_row_corruption_fails_closed(self):
         self.j.advance(self.key,0)
-        with sqlite3.connect(self.path) as db: db.execute("UPDATE events SET result='{}' WHERE seq=2")
+        with closing(sqlite3.connect(self.path)) as db, db: db.execute("UPDATE events SET result='{}' WHERE seq=2")
         with self.assertRaises(ValueError): DurableJournal.open_existing(self.path)
 
+    def test_tail_deletion_fails_closed(self):
+        self.j.advance(self.key,0)
+        with closing(sqlite3.connect(self.path)) as db, db: db.execute("DELETE FROM events WHERE seq=2")
+        with self.assertRaises(ValueError): DurableJournal.open_existing(self.path)
+
+    def test_subprocess_restores_outcomes_and_budget(self):
+        for n in range(9):
+            r=self.j.advance(self.key,n)
+        before=self.j.snapshot(self.key)
+        position=next(iter(before['asked']))
+        at=before['asked'][position]
+        now=before['cards'][-1]['at']+1
+        self.assertGreater(now,at)
+        c=self.child(f"j=DurableJournal.open_existing(path)\nj.observe(key,{TIMES[position][0]},{now},1,True); os._exit(25)")
+        self.assertEqual(c.returncode,25,c.stderr)
+        after=DurableJournal.open_existing(self.path).snapshot(self.key)
+        self.assertEqual(after['known'][position],(now,1))
+        self.assertEqual(after['asked'],before['asked'])
+        self.assertEqual(after['cards'],before['cards'])
+
+    def test_new_episode_preserves_old_and_rejects_old_mutation(self):
+        for n in range(TICKS):
+            at=TIMES[n][0]
+            if n>=3:
+                pos,due=TIMES[n-3]
+                self.j.observe(self.key,pos,due+1,1)
+            r=self.j.advance(self.key,n)
+            if r['receipt']['card']['state']=='opened':break
+        old=self.j.snapshot(self.key)
+        start=TIMES[n][0]+100
+        t=[(start+10*(i+1),start+10*(i+1)+20) for i in range(TICKS)]
+        h=self.j.register(signal(at=start,claim='b'*64),P0,1,t)
+        j=DurableJournal.open_existing(self.path)
+        self.assertEqual(j.snapshot(h)['state'],'waiting')
+        self.assertEqual(j.snapshot(self.key)['cards'],old['cards'])
+        self.assertTrue(j.advance(self.key,n)['replay'])
+        with self.assertRaises(ValueError):j.advance(self.key,n+1)
+
     def test_version_mismatch_rejected(self):
-        with sqlite3.connect(self.path) as db: db.execute("UPDATE metadata SET version='other'")
+        with closing(sqlite3.connect(self.path)) as db, db: db.execute("UPDATE metadata SET version='other'")
         with self.assertRaises(ValueError): DurableJournal.open_existing(self.path)
 
 if __name__=='__main__': unittest.main(argv=sys.argv[:1])
