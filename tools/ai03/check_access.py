@@ -62,7 +62,9 @@ CASES = ('off','wrong','saved5','saved9','crossed','off_again','near')
 
 def checked_export(db, through):
     """Check the SQLite lookup path and the full schedule of this open fixture."""
-    from vote_receipt import _unique
+    from vote_receipt import DECISION, _unique
+    if a.enot.VERSION != DECISION:
+        raise ValueError('incompatible decision version')
     pending = {(side+'-'+name, t) for side in 'hl' for name in CASES
                for t in range(8, through+1)}
     lines = []
@@ -72,6 +74,8 @@ def checked_export(db, through):
                 or type(row['input']['t']) is not int or row['input']['t'] != t
                 or type(row['answer']['t']) is not int or row['answer']['t'] != t):
             raise ValueError('journal key mismatch')
+        if row['answer'].get('version') != DECISION:
+            raise ValueError('incompatible decision version')
         if (ep, t) not in pending:
             raise ValueError('unexpected or repeated cut')
         pending.remove((ep, t))
@@ -89,11 +93,19 @@ def tick(root, t):
     root.mkdir(exist_ok=True)
     if t > 8 and not (root/'reader.db').is_file():
         raise ValueError('missing journal')
-    db = journal.open_db(root/'reader.db')
+    if (root/f'log-{t}').exists() or (root/f'events-{t}').exists():
+        raise ValueError('cut output already exists')
+    if t == 8:
+        db = journal.open_db(root/'reader.db')
+    else:
+        import sqlite3
+        db = sqlite3.connect((root/'reader.db').resolve().as_uri()+'?mode=rw', uri=True)
     try:
-        expected = (root/f'log-{t-1}').read_text() if t > 8 else ''
-        if checked_export(db, t-1) != expected:
-            raise ValueError('journal differs from prior export')
+        final = checked_export(db, t-1)
+        if t > 8:
+            if final != (root/f'log-{t-1}').read_text():
+                raise ValueError('journal differs from prior export')
+            verify_history(root, final, t-1)
         with (root/f'events-{t}').open('x') as trace:
             for side in 'hl':
                 for name in CASES:
@@ -167,7 +179,6 @@ def check_event(event, t, row):
 
 def read(root):
     from check_vote_replay import unavailable
-    from vote_receipt import _unique
     import sqlite3
     c.answer = journal.answer = a.enot.scan = a.ballot = c.exact = c.strict = unavailable
     db = sqlite3.connect((root/'reader.db').resolve().as_uri()+'?mode=ro', uri=True)
@@ -175,16 +186,29 @@ def read(root):
         final = checked_export(db, 11)
     finally:
         db.close()
-    assert final == (root/'log-11').read_text()
-    items = [json.loads(s, object_pairs_hook=_unique) for s in final.splitlines()]
+    report, totals = verify_history(root, final, 11)
+    assert totals == {'retained':6, 'recorded_before_cross':6, 'bound/A':4,
+                      'bound/AB':4, 'abstain':36, 'mark':12, 'no_match':8}
+    print(*report, c.encode(totals), sep='\n')
+
+
+def verify_history(root, final, through):
+    """Use identical checks for read and resume, with no decision or advisor calls."""
+    from vote_receipt import _unique
+    lines = final.splitlines(keepends=True)
+    items = [json.loads(s, object_pairs_hook=_unique) for s in lines]
     by = {(r['ep'], r['input']['t']): r for r in items}
-    assert len(items) == len(by) == 56
+    assert len(items) == len(by) == (through-7)*14
     totals = Counter()
     report = []
     expected_eps = {side+'-'+name for side in 'hl' for name in CASES}
-    for t in range(8,12):
+    for t in range(8,through+1):
+        if not all((root/f'{stem}-{t}').is_file() for stem in ('events','log')):
+            raise ValueError('missing cut evidence')
         prefix = (root/f'log-{t}').read_text()
-        assert final.startswith(prefix) and len(prefix.splitlines()) == (t-7)*14
+        stop = (t-7)*14
+        if prefix != ''.join(lines[:stop]) or any(r['input']['t'] != t for r in items[stop-14:stop]):
+            raise ValueError('invalid cut prefix')
         events = [json.loads(s, object_pairs_hook=_unique)
                   for s in (root/f'events-{t}').read_text().splitlines()]
         if (len(events) != len(expected_eps)
@@ -229,10 +253,7 @@ def read(root):
                     totals[mode] += 1
             totals[expected] += 1
             report.append(c.encode([ep,t,expected,event['actions'],row['previous_pair_t']]))
-    assert totals == {'retained':6, 'recorded_before_cross':6, 'bound/A':4,
-                      'bound/AB':4, 'abstain':36, 'mark':12, 'no_match':8}
-    # Do not emit a partial report if a later episode fails.
-    print(*report, c.encode(totals), sep='\n')
+    return report, totals
 
 
 def faults(root):
