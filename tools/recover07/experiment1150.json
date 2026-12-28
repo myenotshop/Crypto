@@ -1,0 +1,608 @@
+{
+  "rows": {
+    "false50/800/full": {
+      "n": 1000,
+      "policies": {
+        "BASE": {
+          "early": 299,
+          "gate_asks": 0,
+          "good": 48300,
+          "loss_openings_vs_base": 0,
+          "opened": 549,
+          "paired_delta_95": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "refused_good": 48300,
+          "right": 8407,
+          "said": 12945,
+          "stopped": 0,
+          "utility": -0.035935,
+          "watch_asks": 0
+        },
+        "NEVER": {
+          "early": 299,
+          "gate_asks": 0,
+          "good": 48300,
+          "loss_openings_vs_base": 0,
+          "opened": 549,
+          "paired_delta_95": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "refused_good": 48300,
+          "right": 8407,
+          "said": 12945,
+          "stopped": 0,
+          "utility": -0.035935,
+          "watch_asks": 0
+        },
+        "STOP2": {
+          "early": 299,
+          "gate_asks": 0,
+          "good": 48300,
+          "loss_openings_vs_base": 0,
+          "opened": 549,
+          "paired_delta_95": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "refused_good": 48300,
+          "right": 8407,
+          "said": 12945,
+          "stopped": 0,
+          "utility": -0.035935,
+          "watch_asks": 0
+        }
+      },
+      "signals": 966
+    },
+    "mild/800/errors/biased": {
+      "n": 1000,
+      "policies": {
+        "BASE": {
+          "early": 15,
+          "gate_asks": 8426,
+          "good": 36,
+          "loss_openings_vs_base": 0,
+          "opened": 15,
+          "paired_delta_95": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "refused_good": 36,
+          "right": 145,
+          "said": 232,
+          "stopped": 0,
+          "utility": -0.012788,
+          "watch_asks": 101
+        },
+        "NEVER": {
+          "early": 3,
+          "gate_asks": 0,
+          "good": 36,
+          "loss_openings_vs_base": 12,
+          "opened": 3,
+          "paired_delta_95": [
+            0.012582,
+            0.011718,
+            0.013447
+          ],
+          "refused_good": 36,
+          "right": 25,
+          "said": 38,
+          "stopped": 0,
+          "utility": -0.000206,
+          "watch_asks": 16
+        },
+        "STOP2": {
+          "early": 5,
+          "gate_asks": 1739,
+          "good": 36,
+          "loss_openings_vs_base": 10,
+          "opened": 5,
+          "paired_delta_95": [
+            0.009949,
+            0.009168,
+            0.010729
+          ],
+          "refused_good": 36,
+          "right": 31,
+          "said": 54,
+          "stopped": 503,
+          "utility": -0.00284,
+          "watch_asks": 32
+        }
+      },
+      "signals": 505
+    },
+    "mild/800/errors/clean": {
+      "n": 1000,
+      "policies": {
+        "BASE": {
+          "early": 17,
+          "gate_asks": 6366,
+          "good": 36,
+          "loss_openings_vs_base": 0,
+          "opened": 17,
+          "paired_delta_95": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "refused_good": 36,
+          "right": 162,
+          "said": 259,
+          "stopped": 0,
+          "utility": -0.010259,
+          "watch_asks": 115
+        },
+        "NEVER": {
+          "early": 3,
+          "gate_asks": 0,
+          "good": 36,
+          "loss_openings_vs_base": 14,
+          "opened": 3,
+          "paired_delta_95": [
+            0.010053,
+            0.009115,
+            0.010991
+          ],
+          "refused_good": 36,
+          "right": 25,
+          "said": 38,
+          "stopped": 0,
+          "utility": -0.000206,
+          "watch_asks": 16
+        },
+        "STOP2": {
+          "early": 17,
+          "gate_asks": 6366,
+          "good": 36,
+          "loss_openings_vs_base": 0,
+          "opened": 17,
+          "paired_delta_95": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "refused_good": 36,
+          "right": 162,
+          "said": 259,
+          "stopped": 0,
+          "utility": -0.010259,
+          "watch_asks": 115
+        }
+      },
+      "signals": 505
+    },
+    "mild/800/errors/dead": {
+      "n": 1000,
+      "policies": {
+        "BASE": {
+          "early": 3,
+          "gate_asks": 8835,
+          "good": 36,
+          "loss_openings_vs_base": 0,
+          "opened": 3,
+          "paired_delta_95": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "refused_good": 36,
+          "right": 23,
+          "said": 34,
+          "stopped": 0,
+          "utility": -0.011817,
+          "watch_asks": 16
+        },
+        "NEVER": {
+          "early": 3,
+          "gate_asks": 0,
+          "good": 36,
+          "loss_openings_vs_base": 0,
+          "opened": 3,
+          "paired_delta_95": [
+            0.011663,
+            0.011505,
+            0.011822
+          ],
+          "refused_good": 36,
+          "right": 23,
+          "said": 34,
+          "stopped": 0,
+          "utility": -0.000153,
+          "watch_asks": 16
+        },
+        "STOP2": {
+          "early": 3,
+          "gate_asks": 1231,
+          "good": 36,
+          "loss_openings_vs_base": 0,
+          "opened": 3,
+          "paired_delta_95": [
+            0.010038,
+            0.00988,
+            0.010196
+          ],
+          "refused_good": 36,
+          "right": 23,
+          "said": 34,
+          "stopped": 505,
+          "utility": -0.001778,
+          "watch_asks": 16
+        }
+      },
+      "signals": 505
+    },
+    "mild/900/errors/biased": {
+      "n": 1000,
+      "policies": {
+        "BASE": {
+          "early": 22,
+          "gate_asks": 8533,
+          "good": 20,
+          "loss_openings_vs_base": 0,
+          "opened": 22,
+          "paired_delta_95": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "refused_good": 20,
+          "right": 143,
+          "said": 203,
+          "stopped": 0,
+          "utility": -0.009168,
+          "watch_asks": 105
+        },
+        "NEVER": {
+          "early": 1,
+          "gate_asks": 0,
+          "good": 20,
+          "loss_openings_vs_base": 21,
+          "opened": 1,
+          "paired_delta_95": [
+            0.009187,
+            0.008698,
+            0.009675
+          ],
+          "refused_good": 20,
+          "right": 2,
+          "said": 2,
+          "stopped": 0,
+          "utility": 1.8e-05,
+          "watch_asks": 2
+        },
+        "STOP2": {
+          "early": 10,
+          "gate_asks": 2257,
+          "good": 20,
+          "loss_openings_vs_base": 12,
+          "opened": 10,
+          "paired_delta_95": [
+            0.006784,
+            0.00631,
+            0.007258
+          ],
+          "refused_good": 20,
+          "right": 59,
+          "said": 80,
+          "stopped": 648,
+          "utility": -0.002385,
+          "watch_asks": 46
+        }
+      },
+      "signals": 655
+    },
+    "mild/900/errors/dead": {
+      "n": 1000,
+      "policies": {
+        "BASE": {
+          "early": 1,
+          "gate_asks": 9232,
+          "good": 20,
+          "loss_openings_vs_base": 0,
+          "opened": 1,
+          "paired_delta_95": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "refused_good": 20,
+          "right": 2,
+          "said": 2,
+          "stopped": 0,
+          "utility": -0.009378,
+          "watch_asks": 2
+        },
+        "NEVER": {
+          "early": 1,
+          "gate_asks": 0,
+          "good": 20,
+          "loss_openings_vs_base": 0,
+          "opened": 1,
+          "paired_delta_95": [
+            0.009396,
+            0.009214,
+            0.009579
+          ],
+          "refused_good": 20,
+          "right": 2,
+          "said": 2,
+          "stopped": 0,
+          "utility": 1.8e-05,
+          "watch_asks": 2
+        },
+        "STOP2": {
+          "early": 1,
+          "gate_asks": 1532,
+          "good": 20,
+          "loss_openings_vs_base": 0,
+          "opened": 1,
+          "paired_delta_95": [
+            0.007837,
+            0.007657,
+            0.008018
+          ],
+          "refused_good": 20,
+          "right": 2,
+          "said": 2,
+          "stopped": 655,
+          "utility": -0.001541,
+          "watch_asks": 2
+        }
+      },
+      "signals": 655
+    },
+    "recover/800/errors/biased": {
+      "n": 1000,
+      "policies": {
+        "BASE": {
+          "early": 0,
+          "gate_asks": 12681,
+          "good": 135240,
+          "loss_openings_vs_base": 0,
+          "opened": 645,
+          "paired_delta_95": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "refused_good": 108946,
+          "right": 21025,
+          "said": 26294,
+          "stopped": 0,
+          "utility": 0.025551,
+          "watch_asks": 2475
+        },
+        "NEVER": {
+          "early": 0,
+          "gate_asks": 0,
+          "good": 135240,
+          "loss_openings_vs_base": 287,
+          "opened": 358,
+          "paired_delta_95": [
+            -0.007494,
+            -0.010526,
+            -0.004463
+          ],
+          "refused_good": 121407,
+          "right": 11061,
+          "said": 13833,
+          "stopped": 0,
+          "utility": 0.018057,
+          "watch_asks": 1285
+        },
+        "STOP2": {
+          "early": 0,
+          "gate_asks": 3130,
+          "good": 135240,
+          "loss_openings_vs_base": 267,
+          "opened": 378,
+          "paired_delta_95": [
+            -0.008599,
+            -0.011571,
+            -0.005627
+          ],
+          "refused_good": 120246,
+          "right": 11973,
+          "said": 14994,
+          "stopped": 949,
+          "utility": 0.016952,
+          "watch_asks": 1406
+        }
+      },
+      "signals": 966
+    },
+    "recover/800/errors/clean": {
+      "n": 1000,
+      "policies": {
+        "BASE": {
+          "early": 0,
+          "gate_asks": 11169,
+          "good": 135240,
+          "loss_openings_vs_base": 0,
+          "opened": 661,
+          "paired_delta_95": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "refused_good": 107950,
+          "right": 21826,
+          "said": 27290,
+          "stopped": 0,
+          "utility": 0.028029,
+          "watch_asks": 2557
+        },
+        "NEVER": {
+          "early": 0,
+          "gate_asks": 0,
+          "good": 135240,
+          "loss_openings_vs_base": 303,
+          "opened": 358,
+          "paired_delta_95": [
+            -0.009675,
+            -0.01279,
+            -0.00656
+          ],
+          "refused_good": 121204,
+          "right": 11224,
+          "said": 14036,
+          "stopped": 0,
+          "utility": 0.018354,
+          "watch_asks": 1285
+        },
+        "STOP2": {
+          "early": 0,
+          "gate_asks": 11169,
+          "good": 135240,
+          "loss_openings_vs_base": 0,
+          "opened": 661,
+          "paired_delta_95": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "refused_good": 107950,
+          "right": 21826,
+          "said": 27290,
+          "stopped": 0,
+          "utility": 0.028029,
+          "watch_asks": 2557
+        }
+      },
+      "signals": 966
+    },
+    "recover/800/errors/dead": {
+      "n": 1000,
+      "policies": {
+        "BASE": {
+          "early": 0,
+          "gate_asks": 13709,
+          "good": 135240,
+          "loss_openings_vs_base": 0,
+          "opened": 358,
+          "paired_delta_95": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "refused_good": 122295,
+          "right": 10356,
+          "said": 12945,
+          "stopped": 0,
+          "utility": 0.00752,
+          "watch_asks": 1285
+        },
+        "NEVER": {
+          "early": 0,
+          "gate_asks": 0,
+          "good": 135240,
+          "loss_openings_vs_base": 0,
+          "opened": 358,
+          "paired_delta_95": [
+            0.009461,
+            0.009298,
+            0.009624
+          ],
+          "refused_good": 122295,
+          "right": 10356,
+          "said": 12945,
+          "stopped": 0,
+          "utility": 0.016981,
+          "watch_asks": 1285
+        },
+        "STOP2": {
+          "early": 0,
+          "gate_asks": 2365,
+          "good": 135240,
+          "loss_openings_vs_base": 0,
+          "opened": 358,
+          "paired_delta_95": [
+            0.007829,
+            0.007669,
+            0.007988
+          ],
+          "refused_good": 122295,
+          "right": 10356,
+          "said": 12945,
+          "stopped": 965,
+          "utility": 0.015349,
+          "watch_asks": 1285
+        }
+      },
+      "signals": 966
+    },
+    "recover/900/errors/clean": {
+      "n": 1000,
+      "policies": {
+        "BASE": {
+          "early": 0,
+          "gate_asks": 7517,
+          "good": 138320,
+          "loss_openings_vs_base": 0,
+          "opened": 824,
+          "paired_delta_95": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "refused_good": 104100,
+          "right": 30802,
+          "said": 34220,
+          "stopped": 0,
+          "utility": 0.13207,
+          "watch_asks": 2236
+        },
+        "NEVER": {
+          "early": 0,
+          "gate_asks": 0,
+          "good": 138320,
+          "loss_openings_vs_base": 389,
+          "opened": 435,
+          "paired_delta_95": [
+            -0.066402,
+            -0.072,
+            -0.060804
+          ],
+          "refused_good": 122312,
+          "right": 14465,
+          "said": 16008,
+          "stopped": 0,
+          "utility": 0.065667,
+          "watch_asks": 1041
+        },
+        "STOP2": {
+          "early": 0,
+          "gate_asks": 7517,
+          "good": 138320,
+          "loss_openings_vs_base": 0,
+          "opened": 824,
+          "paired_delta_95": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "refused_good": 104100,
+          "right": 30802,
+          "said": 34220,
+          "stopped": 0,
+          "utility": 0.13207,
+          "watch_asks": 2236
+        }
+      },
+      "signals": 988
+    }
+  },
+  "seeds": [
+    130000,
+    130999
+  ]
+}
