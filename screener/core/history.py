@@ -1,23 +1,33 @@
-"""Учебный архив BTCUSDT из открытых файлов data.binance.vision.
+"""Открытая история Binance USDT-M из data.binance.vision.
 
-python3 history.py 2026-12-27 history.json
+python3 history.py archive 2026-06-30 history.json       учебный архив BTC внутри программы
+python3 history.py months BTCUSDT,ETHUSDT 2024-01 2026-06 ПАПКА    M15 и финансирование для бэктеста
+
 Каждый файл сверяется с его контрольной суммой SHA256. Ключи не нужны.
 Строка: [начало UTC мс, open, high, low, close, оборот USDT].
+Июль–декабрь 2026 закреплены за однократной итоговой проверкой (BT-LEVEL-01), отсюда они не скачиваются.
 """
 import concurrent.futures as futures
 import datetime as dt
 import hashlib
 import io
 import json
+import os
 import sys
 import urllib.request
 import zipfile
 
 ROOT = 'https://data.binance.vision/data/futures/um/'
 KEEP = 500
+CLOSED_FROM = '2026-07'
 DAY = 86400000
 # Сколько свечей интервала помещается в сутки.
 FRAMES = {'1m': 1440, '3m': 480, '5m': 288, '15m': 96, '1h': 24, '4h': 6}
+
+
+def allowed(period):
+    if period[:7] >= CLOSED_FROM:
+        raise SystemExit('Период с июля 2026 закрыт для разработки: ' + period)
 
 
 def read(path):
@@ -25,14 +35,17 @@ def read(path):
         return r.read()
 
 
-def bars(path):
+def table(path):
     raw = read(path)
     if hashlib.sha256(raw).hexdigest() != read(path + '.CHECKSUM').decode().split()[0]:
         raise SystemExit('Контрольная сумма не совпала: ' + path)
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
         lines = z.read(z.namelist()[0]).decode().splitlines()
-    rows = (line.split(',') for line in lines)
-    return [[int(r[0]), *map(float, r[1:5]), round(float(r[7]))] for r in rows if r[0].isdigit()]
+    return [r for r in (line.split(',') for line in lines) if r[0].isdigit()]
+
+
+def bars(path):
+    return [[int(r[0]), *map(float, r[1:5]), round(float(r[7]))] for r in table(path)]
 
 
 def daily(frame, day):
@@ -47,7 +60,8 @@ def group(rows, key):
             for g in out.values()]
 
 
-def main(last, target):
+def archive(last, target):
+    allowed(last)
     last = dt.date.fromisoformat(last)
     back = lambda n: [last - dt.timedelta(i) for i in range(n)][::-1]
     out = {}
@@ -75,5 +89,25 @@ def main(last, target):
     print({k: len(v) for k, v in out.items()})
 
 
+def months(symbols, first, last, folder):
+    allowed(last)
+    y, m = map(int, first.split('-'))
+    names = []
+    while f'{y}-{m:02d}' <= last:
+        names.append(f'{y}-{m:02d}')
+        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    os.makedirs(folder, exist_ok=True)
+    with futures.ThreadPoolExecutor(16) as pool:
+        for s in symbols.split(','):
+            rows = [r for part in pool.map(lambda n: bars(f'monthly/klines/{s}/15m/{s}-15m-{n}.zip'), names) for r in part]
+            # Ставка финансирования: [время, доля номинала]. Плюс платят лонги.
+            fund = [[int(r[0]), float(r[2])] for part in
+                    pool.map(lambda n: table(f'monthly/fundingRate/{s}/{s}-fundingRate-{n}.zip'), names) for r in part]
+            gaps = sum(b[0] - a[0] != 900000 for a, b in zip(rows, rows[1:]))
+            with open(os.path.join(folder, s + '.json'), 'w', encoding='utf8') as f:
+                json.dump({'symbol': s, 'rows': rows, 'funding': fund}, f, separators=(',', ':'))
+            print(s, len(rows), 'свечей, разрывов', gaps, 'ставок', len(fund), flush=True)
+
+
 if __name__ == '__main__':
-    main(sys.argv[1], sys.argv[2])
+    {'archive': archive, 'months': months}[sys.argv[1]](*sys.argv[2:])
