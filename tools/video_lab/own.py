@@ -9,6 +9,7 @@ from media import IntakeError, fingerprint, inspect_media, local_path
 from review import build
 from speech import align, local
 from verify import check_contents
+from url_import import canonical_youtube, download, resolve_downloader
 
 TITLE = "Енот · Своя запись"
 CLOCKS = {"video": "Первый кадр", "audio": "Начало звука",
@@ -51,8 +52,9 @@ def pick(ui, label, pattern, extensions=None):
     return check_drive(local(path, extensions) if extensions else local_path(path))
 
 
-def plan(ui):
-    movie = pick(ui, "Выберите локальную запись вне облачной папки", "*.mp4 *.webm")
+def plan(ui, movie=None, source_note=""):
+    if movie is None:
+        movie = pick(ui, "Выберите локальную запись вне облачной папки", "*.mp4 *.webm")
     print("Проверяю запись. Для длинного файла это может занять время.", flush=True)
     report = inspect_media(movie)
     audios = [t for t in report["streams"] if t["kind"] == "audio"]
@@ -115,13 +117,31 @@ def plan(ui):
               f"Длительность по контейнеру — {report['duration_s']} с · {sound}\n" + detail)
     if report["unprocessed"]:
         detail += "\nЕсть необработанные дорожки, например субтитры. Проверьте оригинал."
+    if source_note:
+        detail += "\n" + source_note
     return movie, opts, expected, detail
 
 
 def run(ui, home, open_file):
     dependencies()
     home = check_drive(local(check_drive(Path(home))))
-    movie, opts, expected, detail = plan(ui)
+    # Source selection is separate from existing processing and remains optional
+    # for non-interactive test/automation callers.
+    source = required(ui.source()) if hasattr(ui, "source") else "file"
+    if source == "youtube":
+        url = canonical_youtube(required(ui.link()))
+        exe = resolve_downloader()
+        if not ui.confirm("Скачать одну запись, если у вас есть право на загрузку?\n"
+                          + url + "\nПеревод и все исходные дорожки не гарантированы. "
+                          "Интернет и утилита: " + exe[0]):
+            raise Cancelled
+        movie = check_drive(local_path(download(url, home, downloader=lambda: exe)))
+        movie, opts, expected, detail = plan(
+            ui, movie, "Ссылка: " + url + "\nПлатформенная копия; сведения в source.json рядом с файлом.")
+    elif source == "file":
+        movie, opts, expected, detail = plan(ui)
+    else:
+        raise IntakeError("Неизвестный способ загрузки.")
     free = shutil.disk_usage(home).free
     minimum = 2 * movie.stat().st_size
     if free <= minimum:
@@ -206,6 +226,14 @@ class Dialogs:
         self.root = tk.Tk()
         self.root.withdraw()
         self.tk, self.files, self.msg, self.simple = tk, filedialog, messagebox, simpledialog
+
+    def source(self):
+        return self.choice("Откуда взять видео?", {"file": "Выбрать файл MP4 / WebM",
+                 "youtube": "Вставить ссылку YouTube"})
+
+    def link(self):
+        return self.simple.askstring(TITLE, "Вставьте HTTPS-ссылку на своё или разрешённое видео YouTube.",
+                                     parent=self.root)
 
     def file(self, label, pattern):
         return self.files.askopenfilename(title=label, filetypes=[(label, pattern)], parent=self.root)
