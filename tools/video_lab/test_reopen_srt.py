@@ -29,7 +29,7 @@ class Late(unittest.TestCase):
         ui, launch = Mock(), Mock()
         ui.file.side_effect = [receipt, self.movie]
         ui.stamp.return_value = pin or own.fingerprint(receipt)
-        ui.choice.return_value = "A"
+        ui.choice.side_effect = ["A", "pin" if confirmed else "legacy"]
         ui.confirm.return_value = confirmed
         ui.simple.askstring.side_effect = answers
         ui.reference.side_effect = lambda kind: own.Dialogs.reference(ui, kind)
@@ -98,7 +98,8 @@ class Late(unittest.TestCase):
     def test_no_text(self):
         ready = own.build(self.movie, self.single.parent)
         ui, launch = Mock(), Mock()
-        ui.choice.return_value = "B"
+        ui.choice.side_effect = ["B", "legacy"]
+        ui.confirm.return_value = True
         ui.file.side_effect = [ready/"receipt.json", self.movie]
         reopen.reopen(ui, launch)
         ui.reference.assert_not_called()

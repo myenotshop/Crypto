@@ -3,7 +3,7 @@ import os
 
 from media import IntakeError, fingerprint
 from own import Cancelled, Dialogs, pick, required, srt_status
-from verify import PAIR_NOTE, tsv_status, verify, verify_single
+from verify import PAIR_NOTE, receipt_status, tsv_status, verify, verify_single
 
 
 def late_srt(ui, root):
@@ -44,8 +44,16 @@ def reopen(ui, launch):
         side = required(ui.choice("Открыть после проверки", {"A": "Копия A", "B": "Копия B"}))
         if side not in ("A", "B"):
             raise Cancelled
-        if not ui.confirm("SHA256 квитанции\n" + stamp +
-                          "\nСовпадает с сохранённым при подготовке? При сомнениях отмените."):
+        trust = required(ui.choice("Есть отдельно сохранённый SHA256 квитанции этой подготовки?", {
+            "pin": "Ввести сохранённую сумму из EnotVideoPins или от владельца",
+            "legacy": "Эталона нет — только внутренняя проверка и сверка с исходником"}))
+        if trust == "pin":
+            trusted = required(ui.stamp())
+        elif trust == "legacy" and ui.confirm(
+                "Квитанция не сверена с эталоном. Другая подготовка того же урока может пройти "
+                "проверку. Открывайте только свои материалы. Продолжить без эталона?"):
+            trusted = None
+        else:
             raise Cancelled
         tsv = None
         if (root/"A/speech/source.tsv").is_file() or (root/"B/speech/source.tsv").is_file():
@@ -57,8 +65,8 @@ def reopen(ui, launch):
             elif mode != "internal":
                 raise Cancelled
         options, status = references(ui, root, tsv)
-        count = verify(root, movie, tsv, **options)
-        message = f"В A и B совпало по {count} файлов. {PAIR_NOTE}"
+        count = verify(root, movie, tsv, trusted=trusted, **options)
+        message = receipt_status(stamp, trusted is not None) + f"\nВ A и B совпало по {count} файлов. {PAIR_NOTE}"
         if not tsv and (root/"A/speech/source.tsv").is_file():
             message += " Без внешнего TSV."
     if status:
@@ -78,7 +86,9 @@ if __name__ == "__main__":
     except Cancelled:
         print("Отменено.")
     except IntakeError as error:
-        print("Открытие прервано.", error)
+        message = {"untrusted_receipt": "Проверьте сохранённый SHA256 квитанции.",
+                   "changed_receipt": "Квитанция изменилась."}.get(str(error), str(error))
+        print("Открытие прервано.", message)
         raise SystemExit(2)
     except (Exception, KeyboardInterrupt):
         print("Открытие прервано. Проверьте состав папки, исходник для пары, квитанцию, её SHA256 и браузер. "

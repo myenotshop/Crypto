@@ -44,7 +44,7 @@ class LateTSV(unittest.TestCase):
         ui.file.side_effect = [receipt, self.movie, self.text]
         ui.stamp.return_value = stamp or fingerprint(receipt)
         ui.confirm.return_value = True
-        ui.choice.side_effect = ["B", "external" if external else "internal"]
+        ui.choice.side_effect = ["B", "pin", "external" if external else "internal"]
         ui.simple.askstring.side_effect = answers
         ui.reference.side_effect = lambda kind: Dialogs.reference(ui, kind)
         if isinstance(expected, str):

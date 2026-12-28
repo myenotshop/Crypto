@@ -34,7 +34,7 @@ class PairSources(unittest.TestCase):
         ui, launch = Mock(), Mock()
         ui.file.side_effect = [self.ready/"receipt.json", movie, text]
         ui.confirm.return_value = True
-        ui.choice.side_effect = ["B", "external"]
+        ui.choice.side_effect = ["B", "legacy", "external"]
         ui.reference.return_value = (None, None)
         cli = subprocess.run([sys.executable, "-B", str(Path(__file__).with_name("verify.py")),
                               self.ready, movie, "--tsv", text], timeout=20,

@@ -187,7 +187,16 @@ def tsv_status(digest, count, original=None):
     return " ".join(checks) + " Полнота речи и соответствие звуку не проверены."
 
 
-def verify(folder, original, tsv=None, tsv_sha256=None, *, tsv_count=None, srt_sha256=None, srt_count=None):
+def verify(folder, original, tsv=None, tsv_sha256=None, *, tsv_count=None, srt_sha256=None, srt_count=None,
+           trusted=None):
+    count, _ = verify_pair(folder, original, tsv, tsv_sha256, tsv_count=tsv_count,
+                           srt_sha256=srt_sha256, srt_count=srt_count, trusted=trusted)
+    return count
+
+
+def verify_pair(folder, original, tsv=None, tsv_sha256=None, *, tsv_count=None, srt_sha256=None,
+                srt_count=None, trusted=None):
+    """Return count and digest of the receipt actually checked. None opts out of pinning."""
     root = local(folder)
     if root.name != "ready":
         raise IntakeError("not_ready")
@@ -204,8 +213,23 @@ def verify(folder, original, tsv=None, tsv_sha256=None, *, tsv_count=None, srt_s
         if root in path.parents:
             raise IntakeError(message)
         external.append((path.stat(), message))
-    return check_set(root, movie, ("A", "B"), tsv, tsv_sha256, source_ids=external,
-                     tsv_count=tsv_count, srt_sha256=srt_sha256, srt_count=srt_count)
+    receipt = root / "receipt.json"
+    ordinary(receipt)
+    stamp = fingerprint(receipt)
+    if trusted is not None and (not isinstance(trusted, str) or trusted.strip().lower() != stamp):
+        raise IntakeError("SHA256 квитанции не совпал с сохранённым эталоном.")
+    count = check_set(root, movie, ("A", "B"), tsv, tsv_sha256, source_ids=external,
+                      tsv_count=tsv_count, srt_sha256=srt_sha256, srt_count=srt_count,
+                      receipt_stamp=stamp)
+    if fingerprint(receipt) != stamp:
+        raise IntakeError("Квитанция изменилась.")
+    return count, stamp
+
+
+def receipt_status(stamp, pinned):
+    status = ("Квитанция совпала с заданным эталоном." if pinned else
+              "Квитанция не сверена с эталоном. Другая подготовка может пройти проверку.")
+    return f"{status} Автор и полнота урока не проверены.\nSHA256 receipt.json — {stamp}"
 
 
 def check_contents(root, original, tsv=None, tsv_sha256=None, *, tsv_count=None, srt_sha256=None, srt_count=None):
@@ -230,7 +254,7 @@ def verify_single(folder, trusted, *, tsv_sha256=None, tsv_count=None, srt_sha25
     if len(movies) != 1:
         raise IntakeError("missing_movie")
     count = check_set(root, movies[0], (side,), tsv_sha256=tsv_sha256, tsv_count=tsv_count,
-                      srt_sha256=srt_sha256, srt_count=srt_count)
+                      srt_sha256=srt_sha256, srt_count=srt_count, receipt_stamp=trusted)
     if fingerprint(receipt) != trusted:
         raise IntakeError("changed_receipt")
     return side,count
@@ -249,12 +273,15 @@ def check_evidence(folder, expected):
 
 
 def check_set(root, source, labels, tsv=None, tsv_sha256=None, *, tsv_count=None, srt_sha256=None, srt_count=None,
-              source_ids=()):
+              source_ids=(), receipt_stamp=None):
     ordinary(root, source_ids)
     if {p.name for p in root.iterdir()} != {"receipt.json",*labels}:
         raise IntakeError("unexpected_contents")
     digest = fingerprint(source)
-    receipt = json.loads((root / "receipt.json").read_bytes())
+    raw = (root / "receipt.json").read_bytes()
+    if receipt_stamp is not None and hashlib.sha256(raw).hexdigest() != receipt_stamp:
+        raise IntakeError("changed_receipt")
+    receipt = json.loads(raw)
     if not isinstance(receipt, dict) or receipt.get("source_sha256") != digest:
         raise IntakeError("wrong_source")
     expected = receipt.get("files")
@@ -286,6 +313,7 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description="Сверить две копии с квитанцией и исходным видео")
     p.add_argument("ready")
     p.add_argument("original")
+    p.add_argument("--receipt-sha256", help="SHA256 квитанции, сохранённый отдельно при подготовке")
     p.add_argument("--tsv", help="Оригинал TSV вне копий")
     p.add_argument("--tsv-sha256", help="Отдельно сохранённый SHA256 TSV")
     p.add_argument("--tsv-count", type=int, help="Ожидаемое число строк TSV")
@@ -293,11 +321,13 @@ if __name__ == "__main__":
     p.add_argument("--srt-count", type=int, help="Ожидаемое число реплик SRT")
     args = p.parse_args()
     try:
-        count = verify(args.ready, args.original, args.tsv, args.tsv_sha256,
-                       tsv_count=args.tsv_count, srt_sha256=args.srt_sha256, srt_count=args.srt_count)
+        count, stamp = verify_pair(args.ready, args.original, args.tsv, args.tsv_sha256,
+                                   tsv_count=args.tsv_count, srt_sha256=args.srt_sha256,
+                                   srt_count=args.srt_count, trusted=args.receipt_sha256)
     except (OSError, ValueError, RecursionError) as exc:
         print("Сверка не пройдена.", str(exc) if isinstance(exc, IntakeError) else "Проверьте путь и квитанцию.")
         raise SystemExit(2)
+    print(receipt_status(stamp, args.receipt_sha256 is not None))
     print(PAIR_NOTE)
     if args.srt_sha256 is not None:
         print("Байты SRT совпали с заданным SHA256. Полнота речи не проверена.")
@@ -307,4 +337,4 @@ if __name__ == "__main__":
         print(tsv_status(args.tsv_sha256, args.tsv_count, args.tsv))
     elif args.srt_sha256 is None and args.srt_count is None:
         print("Внешняя версия текста при этой проверке не задана.")
-    print(f"Совпало файлов в каждой копии — {count}. Доверие к самой квитанции проверяется отдельно.")
+    print(f"Совпало файлов в каждой копии — {count}.")
