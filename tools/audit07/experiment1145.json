@@ -1,0 +1,260 @@
+{
+  "budget": 10,
+  "rows": {
+    "fade/900/late/clean": {
+      "AUDIT10": {
+        "alarms": 993,
+        "first_alarm_tick_median": 57,
+        "n": 1000
+      },
+      "F20": {
+        "alarms": 992,
+        "first_alarm_tick_median": 57.0,
+        "n": 1000
+      },
+      "F_only_vs_weighted": 0,
+      "F_over_oracle_paths": 0,
+      "F_over_oracle_ticks": 0,
+      "ORACLE20": {
+        "alarms": 996,
+        "first_alarm_tick_median": 54.0,
+        "n": 1000
+      },
+      "reported_errors": 1558,
+      "requests": 9996,
+      "responses": 9994,
+      "unknown_due": 2592,
+      "weighted_only_vs_F": 1
+    },
+    "stable/800/0.3/clean": {
+      "AUDIT10": {
+        "alarms": 6,
+        "first_alarm_tick_median": 44.5,
+        "n": 1000
+      },
+      "F20": {
+        "alarms": 0,
+        "first_alarm_tick_median": null,
+        "n": 1000
+      },
+      "F_only_vs_weighted": 0,
+      "F_over_oracle_paths": 0,
+      "F_over_oracle_ticks": 0,
+      "ORACLE20": {
+        "alarms": 15,
+        "first_alarm_tick_median": 57,
+        "n": 1000
+      },
+      "reported_errors": 1886,
+      "requests": 9286,
+      "responses": 9229,
+      "unknown_due": 13877,
+      "weighted_only_vs_F": 6
+    },
+    "stable/800/0.3/liar": {
+      "AUDIT10": {
+        "alarms": 61,
+        "first_alarm_tick_median": 46,
+        "n": 1000
+      },
+      "F20": {
+        "alarms": 9,
+        "first_alarm_tick_median": 55,
+        "n": 1000
+      },
+      "F_only_vs_weighted": 0,
+      "F_over_oracle_paths": 874,
+      "F_over_oracle_ticks": 46045,
+      "ORACLE20": {
+        "alarms": 15,
+        "first_alarm_tick_median": 57,
+        "n": 1000
+      },
+      "reported_errors": 4050,
+      "requests": 9286,
+      "responses": 9229,
+      "unknown_due": 13877,
+      "weighted_only_vs_F": 52
+    },
+    "stable/800/errors/clean": {
+      "AUDIT10": {
+        "alarms": 5,
+        "first_alarm_tick_median": 65,
+        "n": 1000
+      },
+      "F20": {
+        "alarms": 0,
+        "first_alarm_tick_median": null,
+        "n": 1000
+      },
+      "F_only_vs_weighted": 0,
+      "F_over_oracle_paths": 0,
+      "F_over_oracle_ticks": 0,
+      "ORACLE20": {
+        "alarms": 15,
+        "first_alarm_tick_median": 57,
+        "n": 1000
+      },
+      "reported_errors": 3632,
+      "requests": 5265,
+      "responses": 5173,
+      "unknown_due": 5671,
+      "weighted_only_vs_F": 5
+    },
+    "stable/800/leak/clean": {
+      "AUDIT10": {
+        "alarms": 115,
+        "first_alarm_tick_median": 50,
+        "n": 1000
+      },
+      "F20": {
+        "alarms": 12,
+        "first_alarm_tick_median": 60.5,
+        "n": 1000
+      },
+      "F_only_vs_weighted": 0,
+      "F_over_oracle_paths": 0,
+      "F_over_oracle_ticks": 0,
+      "ORACLE20": {
+        "alarms": 15,
+        "first_alarm_tick_median": 57,
+        "n": 1000
+      },
+      "reported_errors": 7160,
+      "requests": 7271,
+      "responses": 7160,
+      "unknown_due": 550,
+      "weighted_only_vs_F": 103
+    },
+    "stable/900/leak/clean": {
+      "AUDIT10": {
+        "alarms": 80,
+        "first_alarm_tick_median": 53.0,
+        "n": 1000
+      },
+      "F20": {
+        "alarms": 17,
+        "first_alarm_tick_median": 54,
+        "n": 1000
+      },
+      "F_only_vs_weighted": 0,
+      "F_over_oracle_paths": 0,
+      "F_over_oracle_ticks": 0,
+      "ORACLE20": {
+        "alarms": 19,
+        "first_alarm_tick_median": 53,
+        "n": 1000
+      },
+      "reported_errors": 3652,
+      "requests": 3716,
+      "responses": 3652,
+      "unknown_due": 185,
+      "weighted_only_vs_F": 63
+    },
+    "weak/800/errors/clean": {
+      "AUDIT10": {
+        "alarms": 211,
+        "first_alarm_tick_median": 66,
+        "n": 1000
+      },
+      "F20": {
+        "alarms": 67,
+        "first_alarm_tick_median": 67,
+        "n": 1000
+      },
+      "F_only_vs_weighted": 0,
+      "F_over_oracle_paths": 0,
+      "F_over_oracle_ticks": 0,
+      "ORACLE20": {
+        "alarms": 468,
+        "first_alarm_tick_median": 62.0,
+        "n": 1000
+      },
+      "reported_errors": 5099,
+      "requests": 6593,
+      "responses": 6462,
+      "unknown_due": 7412,
+      "weighted_only_vs_F": 144
+    },
+    "weak/900/errors/biased": {
+      "AUDIT10": {
+        "alarms": 336,
+        "first_alarm_tick_median": 62.0,
+        "n": 1000
+      },
+      "F20": {
+        "alarms": 302,
+        "first_alarm_tick_median": 62.0,
+        "n": 1000
+      },
+      "F_only_vs_weighted": 0,
+      "F_over_oracle_paths": 0,
+      "F_over_oracle_ticks": 0,
+      "ORACLE20": {
+        "alarms": 969,
+        "first_alarm_tick_median": 50,
+        "n": 1000
+      },
+      "reported_errors": 917,
+      "requests": 6050,
+      "responses": 2282,
+      "unknown_due": 10364,
+      "weighted_only_vs_F": 34
+    },
+    "weak/900/errors/clean": {
+      "AUDIT10": {
+        "alarms": 792,
+        "first_alarm_tick_median": 57.0,
+        "n": 1000
+      },
+      "F20": {
+        "alarms": 684,
+        "first_alarm_tick_median": 60.0,
+        "n": 1000
+      },
+      "F_only_vs_weighted": 0,
+      "F_over_oracle_paths": 0,
+      "F_over_oracle_ticks": 0,
+      "ORACLE20": {
+        "alarms": 969,
+        "first_alarm_tick_median": 50,
+        "n": 1000
+      },
+      "reported_errors": 4479,
+      "requests": 6050,
+      "responses": 5908,
+      "unknown_due": 6743,
+      "weighted_only_vs_F": 108
+    },
+    "weak/900/errors/dead": {
+      "AUDIT10": {
+        "alarms": 204,
+        "first_alarm_tick_median": 64.0,
+        "n": 1000
+      },
+      "F20": {
+        "alarms": 204,
+        "first_alarm_tick_median": 64.0,
+        "n": 1000
+      },
+      "F_only_vs_weighted": 0,
+      "F_over_oracle_paths": 0,
+      "F_over_oracle_ticks": 0,
+      "ORACLE20": {
+        "alarms": 969,
+        "first_alarm_tick_median": 50,
+        "n": 1000
+      },
+      "reported_errors": 0,
+      "requests": 6050,
+      "responses": 0,
+      "unknown_due": 12642,
+      "weighted_only_vs_F": 0
+    }
+  },
+  "seeds": [
+    100000,
+    100999
+  ],
+  "threshold": 20.0
+}
