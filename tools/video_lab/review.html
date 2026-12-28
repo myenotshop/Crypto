@@ -313,6 +313,10 @@ const streamWarning=transform==="mirror"?"Зеркальное отражени�
 const geometry=displayStream?.geometry??{};
 const geometryNotes=[];
 if(streamWarning)geometryNotes.push(streamWarning);
+if(geometry.avc_aspect==="conflict")
+ geometryNotes.push("MP4 и H.264 указывают разные пропорции пикселя. Нельзя уверенно судить о форме графика");
+if(geometry.avc_aspect==="unverified")
+ geometryNotes.push("Не удалось сверить пропорции MP4 и H.264. Форма графика не подтверждена");
 if(Number.isInteger(geometry.matrix_frame))
  geometryNotes.push("Преобразование в кадре №"+geometry.matrix_frame+" (с нуля). Плеер может изменить ориентацию");
 if(geometry.pixel_ratios?.length){

@@ -1,5 +1,6 @@
 """Read-only local MP4/WebM intake. Python 3.9+, installed FFmpeg and ffprobe."""
 import argparse
+import struct
 from collections import Counter
 import hashlib
 import json
@@ -257,6 +258,159 @@ class Track:
                     padding_tolerance_s=sec(self.padding), flags=sorted(self.flags))
 
 
+def avc_description(path):
+    """Read only bounded headers. Ambiguous video tracks/descriptions fail closed."""
+    with Path(path).open("rb") as src:
+        remaining = 32768
+
+        def read(pos, end, n):
+            if pos + n > end:
+                raise ValueError
+            src.seek(pos)
+            data = src.read(n)
+            if len(data) != n:
+                raise ValueError
+            return data
+
+        def boxes(bounds, names):
+            nonlocal remaining
+            pos, end = bounds
+            while pos < end:
+                remaining -= 1
+                if remaining < 0:
+                    raise ValueError
+                size, name = struct.unpack(">I4s", read(pos, end, 8))
+                body = pos + 8
+                if size == 1:
+                    size, = struct.unpack(">Q", read(body, end, 8))
+                    body += 8
+                elif not size:
+                    size = end - pos
+                pos += size
+                if pos < body or pos > end:
+                    raise ValueError
+                if name in names:
+                    yield body, pos
+
+        def single(bounds, name):
+            item, = boxes(bounds, (name,))
+            return item
+
+        movie = single((0, src.seek(0, 2)), b"moov")
+        video = None
+        for track in boxes(movie, (b"trak",)):
+            media = single(track, b"mdia")
+            h, end = single(media, b"hdlr")
+            if read(h + 8, end, 4) != b"vide":
+                continue
+            if video is not None:
+                raise ValueError
+            video = media
+        if video is None:
+            raise ValueError
+        stsd, end = single(single(single(video, b"minf"), b"stbl"), b"stsd")
+        if read(stsd, end, 8) != struct.pack(">II", 0, 1):
+            raise ValueError
+        entry, = boxes((stsd + 8, end), (b"avc1", b"avc3"))
+        start, entry_end = entry
+        if entry_end != end or start - stsd not in (16, 24):
+            raise ValueError
+        read(start, end, 78)
+        children = start + 78, end
+        single(children, b"avcC")
+        ratios = list(boxes(children, (b"pasp",)))
+        if not ratios:
+            return None
+        (p, end), = ratios
+        a, b = struct.unpack(">II", read(p, end, 8))
+        if not a or not b or end != p + 8:
+            raise ValueError
+        return Fraction(a, b)
+
+
+def compare_stream(source, probe, expected, ratio, timeout):
+    """Drain both diagnostic streams concurrently, retaining no message bodies."""
+    issue = threading.Event()
+    expired = threading.Event()
+
+    def drain(pipe):
+        while pipe.read(8192):
+            issue.set()
+
+    opts = dict(stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    with subprocess.Popen(source, stdin=subprocess.DEVNULL, **opts) as writer:
+        try:
+            reader = subprocess.Popen(probe, stdin=writer.stdout, **opts)
+        except BaseException:
+            writer.kill()
+            raise
+        writer.stdout.close()
+
+        def stop():
+            expired.set()
+            for proc in (writer, reader):
+                if proc.poll() is None:
+                    proc.kill()
+
+        with reader:
+            timer = threading.Timer(timeout, stop)
+            timer.start()
+            threads = []
+            try:
+                for pipe in (writer.stderr, reader.stderr):
+                    thread = threading.Thread(target=drain, args=(pipe,))
+                    thread.start()
+                    threads.append(thread)
+                count = 0
+                conflict = False
+                while True:
+                    line = reader.stdout.readline(65537)
+                    if not line:
+                        break
+                    if len(line) > 65536:
+                        raise ValueError
+                    if not line.strip() or line.startswith(b"side_data|"):
+                        continue
+                    prefix, _, tail = line.partition(b"=")
+                    if prefix != b"frame|sample_aspect_ratio":
+                        raise ValueError
+                    count += 1
+                    value = tail.split(b"|", 1)[0].strip()
+                    if value not in (b"N/A", b"0:1"):
+                        a, b = map(int, value.split(b":"))
+                        if min(a, b) <= 0:
+                            raise ValueError
+                        conflict |= Fraction(a, b) != ratio
+                codes = writer.wait(), reader.wait()
+            finally:
+                timer.cancel()
+                for proc in (writer, reader):
+                    if proc.poll() is None:
+                        proc.kill()
+                for thread in threads:
+                    thread.join()
+            if any(codes) or expired.is_set() or issue.is_set() or count != expected:
+                return "unverified"
+            return "conflict" if conflict else None
+
+
+def check_avc(path, index, count, limits, timeout):
+    try:
+        ratio = avc_description(path)
+        if ratio is None:
+            # No explicit pasp to override the normal per-frame check.
+            return None
+        source = ["ffmpeg", "-nostdin", "-v", "error", "-xerror", *limits,
+                  "-i", str(path), "-map", f"0:{index}", "-c:v", "copy",
+                  "-bsf:v", "h264_mp4toannexb", "-f", "h264", "pipe:1"]
+        probe = ["ffprobe", "-v", "error", "-protocol_whitelist", "pipe",
+                 "-f", "h264", "-show_entries", "frame=sample_aspect_ratio",
+                 "-of", "compact", "pipe:0"]
+        return compare_stream(source, probe, count, ratio, timeout)
+    except (OSError, ValueError, struct.error):
+        return "unverified"
+
+
 def inspect_media(name, *, timeout=7200, expected_sha256=None):
     path = local_path(name)
     digest = fingerprint(path)
@@ -327,6 +481,12 @@ def inspect_media(name, *, timeout=7200, expected_sha256=None):
     run([*probe, "-show_frames", "-show_entries",
          "frame=stream_index,pts,duration,pkt_duration,nb_samples,sample_aspect_ratio:frame_side_data=displaymatrix", "-of", "compact", str(path)],
         "frames", consume, timeout, diagnostics)
+    if wanted == "mp4":
+        for t in video:
+            if t.info.get("codec_name") == "h264":
+                result = check_avc(path, t.info["index"], t.count, LIMITS, timeout)
+                if result:
+                    t.geometry["avc_aspect"] = result
     if fingerprint(path) != digest:
         raise IntakeError("source_changed")
     if expected_sha256 is None:
