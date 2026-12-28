@@ -68,7 +68,16 @@ def decode(path, info):
     count = int(duration*RATE)
     pad = 1 + (int(2048*at*RATE) if a["codec"] == "aac" else 0)
     require(count <= len(pcm) <= count+pad, "Число отсчётов изменилось")
+    # MP4 samples in presentation order. Never fill a gap with a hold
+    # inferred from the next timestamp or the audio duration.
+    bounds = []
+    for i, (_, _, pts, length) in enumerate(vr):
+        stop = pts + length
+        if i+1 < len(vr):
+            stop = min(stop, vr[i+1][2])
+        bounds.append((pts*vt, stop*vt))
     return SimpleNamespace(frames=frames, times=times, pcm=pcm[:count],
+                           video_bounds=bounds, audio_begin=ar[0][2]*at,
                            rate=int(1/at), samples=int(duration/at),
                            padding=2048 if a["codec"] == "aac" else 0,
                            start=float(ar[0][2]*at), end=end)
@@ -135,7 +144,7 @@ def assignments(block, searches):
             yield None
 
 
-def image_offset(clip, original, begin, stop):
+def image_offset(clip, original, begin, stop, anchors=None):
     indexes = np.flatnonzero((clip.times >= begin) & (clip.times < stop))
     offsets = []
     for i in indexes:
@@ -147,6 +156,8 @@ def image_offset(clip, original, begin, stop):
         errors[j] = np.inf
         if best > 3 or errors.min() < max(1.5, best*1.5+.45):
             continue
+        if anchors is not None and np.max(np.abs(original.frames[j]-clip.frames[i])) <= 20:
+            anchors.append((int(i), j))
         offsets.append((clip.times[i], clip.times[i]-original.times[j]))
     if len(offsets) < 3 or offsets[-1][0]-offsets[0][0] < .24:
         return None
@@ -214,7 +225,7 @@ def listen_first(rows, end):
     return intervals
 
 
-def evidence(clip, original):
+def evidence(clip, original, *, picture_anchors=None):
     count = clip.pcm.shape[1]
     require(count == original.pcm.shape[1], "Разное число каналов")
     searches = [audio_candidates(x) for x in original.pcm.T]
@@ -223,7 +234,10 @@ def evidence(clip, original):
         start = clip.start+k/RATE
         stop = clip.start+(k+STEP)/RATE
         matches = list(assignments(clip.pcm[k:k+STEP], searches))
-        image = image_offset(clip, original, start, stop) if any(matches) else None
+        pairs = [] if picture_anchors is not None else None
+        image = image_offset(clip, original, start, stop, pairs) if any(matches) else None
+        if image and pairs is not None:
+            picture_anchors[k] = pairs
         for windows, match in zip(channels, matches):
             if not image or not match:
                 windows.append(None)
@@ -732,8 +746,54 @@ def original_coverage(original, results):
                      "Прослушать каждый канал оригинала целиком.")
 
 
+def original_picture(clip, original, anchors, results):
+    """Only individual anchors within accepted windows, on the video clock."""
+    accepted = {row["start_s"] for rows, _ in results for row in rows}
+    # Join adjacent windows before bounding a hold. A later isolated match
+    # must never bridge a rejected window. Keys use supported() precision.
+    ends = {}
+    for k in sorted(anchors, reverse=True):
+        if round(clip.start+k/RATE, 6) in accepted:
+            ends[k] = ends.get(k+STEP, (clip.audio_begin + Fraction(k+STEP, RATE)))
+    spans = {}
+    for k, stop in ends.items():
+        for i, j in anchors[k]:
+            left, right = original.video_bounds[j]
+            begin, end = clip.video_bounds[i]
+            # Align at this pair's presentation starts, not the median.
+            length = min(right-left, end-begin, stop-begin)
+            if length > 0:
+                spans[j] = max(spans.get(j, left), left+length)
+
+    start = cursor = original.video_bounds[0][0]
+    last, finish = original.video_bounds[-1]
+    known = finish > last
+    gaps = []
+    for j, right in sorted(spans.items()):
+        left = original.video_bounds[j][0]
+        if left > cursor:
+            gaps.append([float(cursor), float(left)])
+        cursor = max(cursor, right)
+    if cursor < finish:
+        gaps.append([float(cursor), float(finish)])
+    return dict(state="local_matches" if spans else "no_alignment",
+                video_s=[float(start), float(finish) if known else None], unmatched_s=gaps,
+                tail="known" if known else "unknown", last_frame_s=float(last),
+                frames=len(original.video_bounds), anchor_frames=len(spans),
+                unanchored_frames=[j for j in range(len(original.video_bounds)) if j not in spans],
+                max_cell_delta=20,
+                note="unmatched_s — секунды оригинала без индивидуальной опоры по картинке. "
+                     "unanchored_frames — номера кадров без опоры с нуля. Частичные совпадения "
+                     "могут оставлять пробелы по времени. При tail=unknown с last_frame_s "
+                     "длительность неизвестна. Статика, повторы, тишина и сжатие "
+                     "тоже мешают привязке. Это не доказательство потери. На сетке 32×18 "
+                     "даже вне списка можно пропустить линию, цифру или курсор. "
+                     "Просмотреть оригинал целиком.")
+
+
 def compare(clip, original):
-    out = dict(method="V49", original_coverage=dict(state="unavailable"),
+    out = dict(original_picture=dict(state="unavailable"),
+               method="V49", original_coverage=dict(state="unavailable"),
                upper_bands=dict(state="unavailable"), state="unknown", windows=[], review_credit=False,
                note="Только совпадения в отдельных окнах. Плюс означает, что картинка позже "
                     "относительно звука, чем в оригинале. Оценён только основной звук. Даже при нуле "
@@ -768,13 +828,15 @@ def compare(clip, original):
                          for key, r in zip(("clip", "original"), reports)}
         try:
             pair = [decode(p, r) for p, r in zip(paths, reports)]
-            results = evidence(*pair)
+            anchors = {}
+            results = evidence(*pair, picture_anchors=anchors)
             upper = upper_bands(paths, pair, results)
         finally:
             if before != [media.fingerprint(p) for p in paths]:
                 out.pop("inputs", None)
                 raise media.IntakeError("Файлы изменились")
         out["original_coverage"] = original_coverage(pair[1], results)
+        out["original_picture"] = original_picture(*pair, anchors, results)
         out["upper_bands"] = upper
         if len(results) == 1:
             rows, gaps = results[0]
