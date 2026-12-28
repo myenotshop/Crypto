@@ -114,7 +114,7 @@ class Catalog(unittest.TestCase):
         cls.tmp.cleanup()
 
     def read(self,*spec,home=None,env=None):
-        r=subprocess.run([sys.executable,'-I','-B',str(Path(c.__file__).resolve()),str(home or self.home),*spec],
+        r=subprocess.run([sys.executable,'-I','-B',str(Path(c.__file__).resolve()),'--closed',str(home or self.home),*spec],
                          capture_output=True,text=True,env=env)
         self.assertIn(r.returncode,(0,2),r.stderr)
         return r.returncode,json.loads(r.stdout)

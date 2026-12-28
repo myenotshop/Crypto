@@ -215,8 +215,86 @@ def state(whole, detail, got):
     return 'неизвестно'
 
 
-def main(home, specs):
+MAX_BYTES = 512 * 1024 * 1024
+MAX_ENTRIES = 25000
+MAX_DEPTH = 80
+
+def identity(st):
+    return (st.st_dev, st.st_ino, st.st_mode, st.st_nlink, st.st_size,
+            st.st_mtime_ns, st.st_ctime_ns)
+
+def snapshot_scan(home, destination=None):
+    """One bounded observation, optionally copying exactly the bytes hashed.
+
+    Caller must ensure the profile is quiescent or an immutable snapshot.
+    This is NOT a filesystem transaction or protection from a hostile writer.
+    """
     home = checked_root(home)
+    used, entries = 0, 0
+    rows = []
+
+    def visit(p, dest, depth):
+        nonlocal used, entries
+        entries += 1
+        if entries > MAX_ENTRIES or depth > MAX_DEPTH:
+            raise ValueError('Snapshot entry/depth limit')
+        if linked(p):
+            raise ValueError('Linked snapshot entry')
+        st = p.lstat()
+        token = identity(st)
+        name = p.relative_to(home).as_posix()
+        if stat.S_ISDIR(st.st_mode):
+            if dest is not None:
+                dest.mkdir()
+            rows.append([name, token, None])
+            # Iteration is bounded even before sorting a directory.
+            children = []
+            with os.scandir(p) as it:
+                for item in it:
+                    children.append(item.name)
+                    if entries + len(children) > MAX_ENTRIES:
+                        raise ValueError('Snapshot entry limit')
+            for child in sorted(children):
+                visit(p / child, dest / child if dest is not None else None, depth+1)
+        elif stat.S_ISREG(st.st_mode) and st.st_nlink == 1:
+            if st.st_size > MAX_BYTES - used:
+                raise ValueError('Snapshot byte limit')
+            flags = (os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0)
+                     | getattr(os, 'O_NONBLOCK', 0) | getattr(os, 'O_BINARY', 0))
+            h = sha256()
+            count = 0
+            with os.fdopen(os.open(p, flags), 'rb') as f:
+                if identity(os.fstat(f.fileno())) != token:
+                    raise ValueError('Snapshot file changed on open')
+                out = dest.open('xb') if dest is not None else None
+                try:
+                    while True:
+                        raw = f.read(min(1024*1024, MAX_BYTES-used+1))
+                        if not raw:
+                            break
+                        used += len(raw)
+                        count += len(raw)
+                        if used > MAX_BYTES or count > st.st_size:
+                            raise ValueError('Snapshot file grew or exceeded byte limit')
+                        h.update(raw)
+                        if out is not None:
+                            out.write(raw)
+                finally:
+                    if out is not None:
+                        out.close()
+                if count != st.st_size or identity(os.fstat(f.fileno())) != token:
+                    raise ValueError('Snapshot file changed while reading')
+            rows.append([name, token, h.hexdigest()])
+        else:
+            raise ValueError('Special or hard-linked snapshot entry')
+        if linked(p) or identity(p.lstat()) != token:
+            raise ValueError('Snapshot entry changed')
+
+    visit(home, destination, 0)
+    return digest(canon(rows))
+
+
+def temp_workspace(home):
     # tempfile.gettempdir() probes by creating files. Do not call it before
     # validating the candidate directory against the profile.
     temp_path = next((os.environ[k] for k in ('TMPDIR', 'TEMP', 'TMP') if os.environ.get(k)), None)
@@ -226,6 +304,10 @@ def main(home, specs):
     temp_root = checked_root(temp_path)
     if temp_root == home or home in temp_root.parents:
         raise ValueError('Temporary workspace is inside the profile')
+    return temp_root
+
+
+def inspect_copy(home, specs, temp_root):
     before, rows = tree(home, True), []
     names = sorted({p.name for x in ('sessions', 'receipts', 'disclosures') if (home / x).is_dir()
                     for p in (home / x).iterdir() if EPISODE.fullmatch(p.name)})
@@ -261,22 +343,50 @@ def main(home, specs):
         same = tree(home, True) == before
     except (OSError, ValueError):
         same = False
-    if not same:                           # профиль менялся во время обхода
-        for row in rows:
-            row.update(fit=None, record='неизвестно', detail='профиль изменился во время проверки',
-                       why='профиль изменился во время проверки')
-            for item in row['kits']:
-                item.update(state='неизвестно', raw=None)
-    print(json.dumps(dict(unchanged=same, episodes=rows), ensure_ascii=False, indent=1))
-    return 0 if same else 2
+    if not same:
+        raise ValueError('Private copy changed during inspection')
+    return rows
+
+
+ATTESTED = 'caller_attested_closed_or_immutable_snapshot'
+
+def main(home, specs, *, closed=False):
+    def emit(code, **values):
+        print(json.dumps(values, ensure_ascii=False, indent=1))
+        return code
+
+    # Gate before ANY profile path lookup, temp creation or reader launch.
+    if closed is not True:
+        return emit(2, unchanged=False, observed_same=None, episodes=[],
+                    precondition='not_attested',
+                    error='Требуется --closed: все писатели остановлены или источник неизменяем')
+    try:
+        home = checked_root(home)
+        temp_root = temp_workspace(home)
+        with tempfile.TemporaryDirectory(prefix='enot-snapshot-', dir=temp_root) as tmp:
+            private = Path(tmp)
+            copy = private / 'profile'
+            before = snapshot_scan(home, copy)
+            rows = inspect_copy(copy, specs, private)
+            same = snapshot_scan(home) == before
+        if not same:
+            return emit(2, unchanged=False, observed_same=False, episodes=[],
+                        precondition=ATTESTED, error='Два наблюдения источника различаются')
+        return emit(0, unchanged=True, observed_same=True, episodes=rows,
+                    precondition=ATTESTED, snapshot_kind='private_copy_not_atomic')
+    except (OSError, ValueError, RecursionError):
+        return emit(2, unchanged=False, observed_same=None, episodes=[],
+                    precondition=ATTESTED,
+                    error='Профиль изменился, недоступен или превышен предел безопасной копии')
 
 
 if __name__ == '__main__':
-    if len(sys.argv) < 2:
-        raise SystemExit('usage: history_catalog.py PROFILE [SHA=KIT ...]')
-    try:
-        raise SystemExit(main(sys.argv[1], sys.argv[2:]))
-    except (OSError, ValueError):
-        print(json.dumps({'unchanged': False, 'episodes': [], 'error': 'Профиль или путь недоступен для безопасной проверки'},
-                         ensure_ascii=False))
+    args = sys.argv[1:]
+    closed = bool(args and args[0] == '--closed')
+    if closed:
+        args = args[1:]
+    if not args or args[0].startswith('-') or any(x.startswith('-') for x in args[1:]):
+        print(json.dumps(dict(unchanged=False, observed_same=None, episodes=[],
+                             error='usage: history_catalog.py --closed PROFILE [SHA=KIT ...]')))
         raise SystemExit(2)
+    raise SystemExit(main(args[0], args[1:], closed=closed))
