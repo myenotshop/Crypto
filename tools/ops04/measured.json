@@ -1,11 +1,11 @@
 {
   "all": {
     "n": 2159,
-    "reply": 10540,
+    "reply": 10541,
     "review": 19737,
     "prepare": 17396,
-    "publish": 2106,
-    "post": 39239,
+    "publish": 2105,
+    "post": 39238,
     "cycle": 49779,
     "already_prepared": 0,
     "cycles": 88,
@@ -19,15 +19,15 @@
     "launch_sample": 24,
     "launch_sum_ms": 420382,
     "launch_median_ms": 13699.5,
-    "sampled_post": 9205
+    "sampled_post": 9204
   },
   "sensitivity_only_under_800s": {
     "n": 2036,
-    "reply": 9995,
+    "reply": 9996,
     "review": 15378,
     "prepare": 7301,
-    "publish": 1887,
-    "post": 24566,
+    "publish": 1886,
+    "post": 24565,
     "cycle": 34561,
     "already_prepared": 0,
     "cycles": 83,
@@ -41,7 +41,7 @@
     "launch_sample": 23,
     "launch_sum_ms": 402856,
     "launch_median_ms": 13578,
-    "sampled_post": 6787
+    "sampled_post": 6786
   },
   "long_cycles": [
     {
