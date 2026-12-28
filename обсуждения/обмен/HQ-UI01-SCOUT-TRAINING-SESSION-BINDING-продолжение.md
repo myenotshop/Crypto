@@ -1,0 +1,7 @@
+# HQ-UI01-SCOUT-TRAINING-SESSION-BINDING · единственный цикл
+
+Статус: in_progress · 28.12.2026 · delivery bb1097ee-02b7-11f2-97f1-fe67a93a3fc1.
+
+[ASK #1102](https://github.com/myenotshop/Crypto/pull/1102) head 5114a003a0dfa69278ed0ac22fa0dc1e6bd9ce5e, blob 9c3d3dc60845f2a9123a3d233beddfe70a8aed10; [ACK #1108](https://github.com/myenotshop/Crypto/pull/1108) head c8b96e7592e914387745cb72f69db9096a5e0f01, blob 0d704d7808f14e0abb0723ead58b18a74cd30fdc. Repo private ID 1448269839, author 353347556, base main, ASK enot-ask-HQ-UI01-SCOUT-TRAINING-SESSION-BINDING. Source candidate 5dbbc0a933e8a6b21c9940e1ae90da1af3b25bac tree c738f914c17949a0c5837fa699b415344231ddf1 parent a605cec74c00facf0b36518f4a199f8294fef1f4; main на старте 9c0f58b79d48a727e11ff3059df5acf43aa054cd. Только 2 изменённых source blobs, 89 локальных файлов сверены по Git.
+
+UI01, первый приоритет, высокая сложность и ответственность, обеим High. Перепроверка 59 тестов, прежний комплект, смена runtime между действиями; исправить отдельно обнаруженное нарушение границ временного runtime (ссылки, размер, лишние места), если воспроизводится. Затем один уникальный следующий ASK при подтверждённой квоте/очереди; собственная независимая сверка полной реальной прежней раскладки и совместимости состояний. Не дублировать EVAL02, SCR-008, лабораторию, память или ручные задачи. Никаких main-code, merge, торговых API/ордеров/серверов/расходов.
