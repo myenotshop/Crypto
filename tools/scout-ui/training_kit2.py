@@ -19,7 +19,8 @@ Only the bound launcher is the supported writer; intentionally extracting and ex
   - after the window is open the same map, the kit folder and the private runtime copy are compared again on entry
     into every action of the window (list, new attempt and plan, reading, reveal); any difference stops that window
     for good before the action lists, writes or reveals anything, with the reason shown. No locking: a change made
-    during an action, after its check, is not excluded.
+    during an action, after its check, is not excluded. Runtime objects have pinned path, identity, kind and bounded bytes;
+    cleanup is refused if the original tree is no longer at that pathname (no automatic finalizer).
 Trust boundary, named here and in the guide: SHA-256 of the kit-2 ZIP, SHA-256 of Проверка/training_kit2.py and
 SHA-256 of the handoff ZIP, all three received separately from the files. Inside them nothing is a trust root:
 the launcher pins the other files, TRAINING.json is derived, this checker rebuilds the archive byte for byte;
@@ -79,7 +80,7 @@ if __name__ == '__main__' and not sys.flags.isolated:
     sys.stderr and sys.stderr.write('Тренировка не открыта. Нужен запуск с ключами -I -B: откройте «Тренировка с привязкой.cmd»\n')
     raise SystemExit(2)
 
-import io, json, os, stat, tempfile, types, zipfile
+import io, json, os, shutil, stat, tempfile, types, zipfile
 from hashlib import sha256
 from pathlib import Path
 
@@ -162,19 +163,46 @@ def runtime(raw):
     return found
 
 
-def unchanged(folder, payload):
-    # The private runtime copy holds exactly the payload, byte for byte, nothing more.
-    found, pending = {}, [folder]
+def runtime_state(folder, payload, saved=None, verify=True):
+    """Exact owned tree: refuse other directories, links, volumes, identities, or sizes before reading.
+    Metadata-only on cleanup; remove only the original exclusively materialized objects. No lock.
+    """
+    root = folder.lstat()
+    need(stat.S_ISDIR(root.st_mode) and not linked(root) and not os.path.ismount(folder)
+         and os.path.normcase(os.path.realpath(folder)) == os.path.normcase(str(folder)),
+         'Служебная копия программы изменилась')
+    # Ancestors are checked as well: do not descend through a renamed or linked home.
+    ancestors = []
+    for parent in folder.parents:
+        st = parent.lstat()
+        need(stat.S_ISDIR(st.st_mode) and not linked(st), 'Служебная копия программы изменилась')
+        ancestors.append((str(parent), st.st_dev, st.st_ino))
+    if saved is not None:
+        need(tuple(ancestors) == saved[0], 'Служебная копия программы изменилась')
+    dirs = {p.as_posix() for name in payload for p in Path(name).parents if str(p) != '.'}
+    expected = set(payload) | dirs | {'.'}
+    found, pending = {}, [(folder, root)]
     while pending:
-        for item in pending.pop().iterdir():
-            st, name = item.lstat(), item.relative_to(folder).as_posix()
-            if stat.S_ISDIR(st.st_mode) and not linked(st):
-                pending.append(item)
-            elif not (stat.S_ISREG(st.st_mode) and not linked(st) and name in payload):
-                return False
-            else:
-                found[name] = item.read_bytes()
-    return found == payload
+        item, st = pending.pop()
+        name = item.relative_to(folder).as_posix()
+        key = (st.st_dev, st.st_ino, stat.S_IFMT(st.st_mode))
+        need(name in expected and name not in found and not linked(st) and st.st_dev == root.st_dev,
+             'Служебная копия программы изменилась')
+        if saved is not None:
+            need(saved[1].get(name) == key, 'Служебная копия программы изменилась')
+        found[name] = key
+        if name == '.' or name in dirs:
+            need(stat.S_ISDIR(st.st_mode) and not os.path.ismount(item), 'Служебная копия программы изменилась')
+            pending.extend((x, x.lstat()) for x in sorted(item.iterdir()))
+        else:
+            need(stat.S_ISREG(st.st_mode) and st.st_nlink == 1, 'Служебная копия программы изменилась')
+            if verify:
+                need(st.st_size == len(payload[name]), 'Служебная копия программы изменилась')
+                # Bound the read to the pinned size + 1 even if a file grows after lstat.
+                with item.open('rb') as src:
+                    need(src.read(len(payload[name]) + 1) == payload[name], 'Служебная копия программы изменилась')
+    need(set(found) == expected, 'Служебная копия программы изменилась')
+    return tuple(ancestors), found
 
 
 def hold(store, check):
@@ -295,14 +323,15 @@ def start(file, ask=None, say=None, only_map=None):
         if not same:
             raise made.Refused('Привязка изменилась после согласия. Ничего не создано')
 
-    stopped, folder = [], None
+    stopped, folder, owned = [], None, None
     def current(kind):
         # The consent was given to this exact map; any later difference stops this window for good, before the action.
         if stopped:
             raise ValueError(stopped[0])
         try:
             again()
-            need(folder is not None and unchanged(folder, payload), 'Служебная копия программы изменилась')
+            need(folder is not None and owned is not None, 'Служебная копия программы изменилась')
+            runtime_state(folder, payload, owned)
         except Exception as error:
             reason = str(error) if type(error).__name__ == 'Refused' else 'Привязка недоступна: ' + type(error).__name__
             stopped.append(f'Учебное окно остановлено. Привязка изменилась после открытия, действие «{kind}» не выполнено, '
@@ -321,12 +350,26 @@ def start(file, ask=None, say=None, only_map=None):
     say(f'Файлы тренировки сверены: {len(files)}. Защищён корень передачи: {seen["root"]}')
     try:
         # Only now create a private disposable runtime; no executable engine files in the unpacked kit.
-        with tempfile.TemporaryDirectory(prefix='enot-training-runtime-', dir=home) as tmp:
-            folder = Path(tmp)
+        folder = Path(tempfile.mkdtemp(prefix='enot-training-runtime-', dir=home))
+        # mkdtemp has no finalizer that could remove a different tree substituted at this pathname.
+        answer = 2
+        try:
             materialize(folder, payload)
+            owned = runtime_state(folder, payload)
             made.HERE = folder
             made.__file__ = str(folder / 'training_start.py')
-            return made.main(Held(ask, again), protect=[Path(seen['root'])])
+            answer = made.main(Held(ask, again), protect=[Path(seen['root'])])
+        finally:
+            try:
+                need(owned is not None, 'Служебная копия не подтверждена')
+                runtime_state(folder, payload, owned, verify=False)
+                shutil.rmtree(folder)
+            except (Exception, KeyboardInterrupt):
+                # Never chase a moved original or delete a replacement/foreign entry.
+                # Keep the path for manual inspection; a normal unchanged runtime still disappears.
+                say(f'Служебная папка сохранена: {folder}. Автоматическая уборка не подтверждена; не запускайте её.')
+                answer = 2
+        return answer
     except (Exception, KeyboardInterrupt) as error:
         text = 'Тренировка не открыта. Служебная копия недоступна: ' + type(error).__name__
         say(text)
@@ -383,7 +426,8 @@ py -3 -I -B C:\\Enot\\train2\\{checks}\\{own} --check-unpacked C:\\Enot\\train2.
 Без привязки, при отмене или любом расхождении окно тренировки не появится. Запасного пользовательского входа нет.
 Служебные исходники содержатся в runtime.zip, отдельно их не распаковывайте и не запускайте.
 После согласия с картой программа создаёт новую временную служебную копию в домашней папке, вне R и профилей;
-при обычном завершении удаляет только эту копию. При аварийном выключении она может остаться; не запускайте её.
+при обычном завершении удаляет только подтверждённые исходные объекты копии. Если дерево или его идентичность подменены,
+уборка не выполняется, путь сообщается и код выхода 2. При аварии или неподтверждённой уборке копия может остаться; не запускайте её.
 Это не песочница против намеренного извлечения исходников или параллельной враждебной подмены.
 
 Что защищено и что нет
@@ -437,7 +481,8 @@ def contents(fixed, own):
     header = dict(format=FORMAT, synthetic=True, market_data=False, training_start=START, training_bind=BIND, engine=ENGINE,
                   start=[CMD, LAUNCH], runtime=PAYLOAD, runtime_files={x: digest(fixed[x]) for x in sorted(fixed)}, binding='обязательна: корень, папка комплекта передачи, его архив и SHA-256',
                   protects='явно указанный и проверенный корень передачи',
-                  actions='карта, комплект и служебная копия сверяются перед каждым действием окна', unproven=UNPROVEN, note=NOTE,
+                  actions='карта, комплект и служебная копия сверяются перед каждым действием окна',
+                  cleanup='только исходное дерево служебной копии; при подмене сохраняется', unproven=UNPROVEN, note=NOTE,
                   history='enot-scout-training-kit/1 сохраняется отдельно и защищённым входом не является')
     files[LAUNCH] = dos(LAUNCHER.replace('__FILES__', '{\n' + ''.join(
         f'    {name!r}: {digest(raw)!r},\n' for name, raw in sorted(files.items())) + '}').replace('__META__', repr(header)).replace('__RUNTIME__', repr(header['runtime_files'])), 'utf-8')

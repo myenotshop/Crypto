@@ -89,6 +89,15 @@ class P:
                     return 'done'
                 except Exception as error:
                     return [type(error).__name__, str(error)]
+            # Audit only the replaced runtime panel, not any protected/real files.
+            if change[0] in ('owned-hardlink', 'owned-oversize'):
+                home = os.path.expanduser('~')
+                [rt] = [os.path.join(home, x) for x in os.listdir(home) if x.startswith('enot-training-runtime-')]
+                monitored = os.path.join(rt, 'tools','enot-eval','panel.py')
+                def audit(event, args):
+                    if event == 'open' and isinstance(args[0], (str, bytes, os.PathLike)) and os.fsdecode(args[0]) == monitored:
+                        print('UNOWNED_OR_OVERSIZE_READ')
+                sys.addaudithook(audit)
             got = attempt()
             if 'restore' in change:
                 mutate('restore-' + change[0])
@@ -120,6 +129,35 @@ def mutate(change):
         append(os.path.join(kit, 'Начните с этого файла.txt'), b'\r\n')
     elif change == 'kit-moved':
         os.rename(kit, kit + '.old'); shutil.copytree(kit + '.old', kit)
+    elif change.startswith('owned-'):
+        home = os.path.expanduser('~')
+        [tmp] = [os.path.join(home, x) for x in os.listdir(home) if x.startswith('enot-training-runtime-')]
+        if change == 'owned-copy':
+            os.rename(tmp, os.path.join(home, 'original-runtime'))
+            shutil.copytree(os.path.join(home, 'original-runtime'), tmp)
+        elif change == 'owned-root-link':
+            os.rename(tmp, os.path.join(home, 'original-runtime'))
+            os.symlink(os.path.join(home, 'original-runtime'), tmp, target_is_directory=True)
+        elif change == 'owned-foreign':
+            alien = os.path.join(home, 'alien')
+            os.mkdir(alien)
+            open(os.path.join(alien, 'sentinel.txt'), 'wb').write(b'foreign synthetic data')
+            os.rename(tmp, os.path.join(home, 'original-runtime'))
+            os.rename(alien, tmp)
+        elif change == 'owned-hardlink':
+            panel = os.path.join(tmp, 'tools', 'enot-eval', 'panel.py')
+            external = os.path.join(home, 'external-panel.py')
+            shutil.copyfile(panel, external)
+            os.unlink(panel)
+            os.link(external, panel)
+        elif change == 'owned-empty-dir':
+            os.mkdir(os.path.join(tmp, 'foreign-empty'))
+        elif change == 'owned-oversize':
+            panel = os.path.join(tmp, 'tools', 'enot-eval', 'panel.py')
+            with open(panel, 'ab') as fp:
+                fp.truncate(16 << 20)
+        else:
+            assert False, change
     elif change == 'runtime':
         home = os.path.expanduser('~')
         [tmp] = [os.path.join(home, x) for x in os.listdir(home) if x.startswith('enot-training-runtime-')]
@@ -478,6 +516,58 @@ class Kit2(unittest.TestCase):
         self.assertEqual(self.run_kit(root, 'again', folder, revealed)[0][0], 0)
         (code, out, asked), text = self.run_kit(root, 'stale-read', folder, revealed, swap='none')
         self.assertEqual(out, ['done', 'done', True], text)
+
+    def test_private_runtime_ownership_and_safe_cleanup(self):
+        folder, plan_only, revealed = self.stale_profile('owned')
+        for change in ('owned-copy', 'owned-root-link', 'owned-foreign', 'owned-hardlink', 'owned-empty-dir', 'owned-oversize'):
+            with self.subTest(change=change):
+                shell = self.work / change
+                shell.mkdir()
+                with patch.object(self, 'work', shell):
+                    root = self.delivery()
+                before = tree(folder), tree(root), tree(self.usual)
+                try:
+                    (code,out,asked), text = self.run_kit(root, 'stale-names', folder, '-', swap=change)
+                    retained = list(self.home.glob('enot-training-runtime-*'))
+                    print('OWNERSHIP', change, 'code', code, 'action', str(out[0])[:100] if out else None,
+                          'retained', len(retained), 'sentinel', any((x/'sentinel.txt').is_file() for x in retained),
+                          'read', 'UNOWNED_OR_OVERSIZE_READ' in text)
+                    self.assertNotIn('UNOWNED_OR_OVERSIZE_READ', text)
+                    if change == 'owned-oversize':
+                        self.assertEqual(code, 0, text) # same owned inode; safe cleanup, byte check refused
+                        self.assertFalse(retained, text)
+                    else:
+                        self.assertEqual(code, 2, text)
+                        self.assertEqual(len(retained), 1, text)
+                        self.assertIn('Служебная папка сохранена', text)
+                    self.assertIsInstance(out[0], list, text)
+                    self.assertEqual(out[0][0], 'ValueError', text)
+                    self.assertEqual(out[1][0], 'ValueError', text)
+                    self.assertIn('Служебная копия программы изменилась', out[0][1])
+                    if change == 'owned-foreign':
+                        self.assertEqual((retained[0]/'sentinel.txt').read_bytes(), b'foreign synthetic data')
+                    elif change == 'owned-copy':
+                        self.assertTrue((retained[0]/'training_start.py').is_file())
+                        self.assertTrue((self.home/'original-runtime'/'training_start.py').is_file())
+                    elif change == 'owned-root-link':
+                        self.assertTrue(retained[0].is_symlink())
+                        self.assertTrue((self.home/'original-runtime'/'training_start.py').is_file())
+                    elif change == 'owned-hardlink':
+                        panel=retained[0]/'tools/enot-eval/panel.py'
+                        self.assertEqual(panel.stat().st_ino,(self.home/'external-panel.py').stat().st_ino)
+                        self.assertEqual(panel.stat().st_nlink,2)
+                    elif change == 'owned-empty-dir':
+                        self.assertTrue((retained[0]/'foreign-empty').is_dir())
+                    self.assertEqual((tree(folder),tree(root),tree(self.usual)),before)
+                finally:
+                    # Test-fixture cleanup only; product is forbidden to touch unowned folders.
+                    for item in [*self.home.glob('enot-training-runtime-*'), self.home/'original-runtime', self.home/'external-panel.py']:
+                        if item.is_symlink():
+                            item.unlink()
+                        elif item.is_dir():
+                            shutil.rmtree(item)
+                        elif item.exists():
+                            item.unlink()
 
     def test_no_direct_unbound_start(self):
         root = self.delivery()
