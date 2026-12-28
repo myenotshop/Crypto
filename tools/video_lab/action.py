@@ -16,6 +16,12 @@ from speech import local, parse
 from verify import ordinary
 
 
+def check_aspect(row):
+    # N/A means no explicit stretch (common in otherwise ordinary clips).
+    if row.get("sample_aspect_ratio") not in ("1:1", "N/A", "0:1"):
+        raise IntakeError("pixel_aspect")
+
+
 def plan(source, media, start, stop):
     """Use decoder indices, never seek by keyframe or resample the picture."""
     tracks = {t["kind"]: t for t in media["streams"]}
@@ -27,7 +33,9 @@ def plan(source, media, start, stop):
     if audio and audio["codec"] not in ("alac", "flac"):
         del tracks["audio"]
         audio = None
-    if video["rotation"] or any(t["gaps"] or t["overlaps"] or
+    if video["rotation"] or video["display_transform"] not in (None, "identity"):
+        raise IntakeError("display_transform")
+    if any(t["gaps"] or t["overlaps"] or
             set(t["flags"]) & {"non_increasing_pts", "missing_pts", "frame_count_mismatch"}
             for t in tracks.values()):
         raise IntakeError("unconfirmed_timeline")
@@ -47,11 +55,25 @@ def plan(source, media, start, stop):
     count = samples = 0
     size = last_end = None
 
+    # PNGs have square pixels and raw() disables autorotation. Check both
+    # container and decoder metadata, including later keyframes and repeated
+    # side data. An angle of zero does not rule out a reflection.
+    checked_stream = False
+
     def collect(line):
-        nonlocal count, samples, size, last_end
+        nonlocal count, samples, size, last_end, checked_stream
+        fields = [x.split("=", 1) for x in line.decode().strip().split("|") if "=" in x]
+        for key, value in fields:
+            if key.split(":")[-1] == "displaymatrix":
+                rows = [r.partition(":")[2].split() for r in value.split(r"\n") if r.strip()]
+                if rows != [["65536", "0", "0"], ["0", "65536", "0"], ["0", "0", "1073741824"]]:
+                    raise IntakeError("display_transform")
+        row = dict(fields)
+        if line.startswith(b"stream|") and int(row["index"]) == video["index"]:
+            check_aspect(row)
+            checked_stream = True
         if not line.startswith(b"frame|"):
             return
-        row = dict(x.split("=", 1) for x in line.decode().strip().split("|") if "=" in x)
         t = by_id.get(int(row["stream_index"]))
         if not t:
             return
@@ -63,6 +85,7 @@ def plan(source, media, start, stop):
                 raise IntakeError("audio_clock_uncertain")
             samples += int(row["nb_samples"])
             return
+        check_aspect(row)
         wh = int(row["width"]), int(row["height"])
         if size and size != wh:
             raise IntakeError("size_change")
@@ -75,8 +98,11 @@ def plan(source, media, start, stop):
         count += 1
 
     run(["ffprobe", "-v", "error", *LIMITS, "-show_frames", "-show_entries",
-         "frame=stream_index,pts,duration,pkt_duration,nb_samples,width,height",
+         "frame=stream_index,pts,duration,pkt_duration,nb_samples,width,height,sample_aspect_ratio"
+         ":frame_side_data=displaymatrix:stream=index,sample_aspect_ratio:stream_side_data=displaymatrix",
          "-of", "compact", str(source)], "action_clock", collect, 7200)
+    if not checked_stream:
+        raise IntakeError("pixel_aspect")
     if not pictures or count != video["frames"] or last_end < first["video"] + stop:
         raise IntakeError("outside_video")
     sound = None
@@ -199,5 +225,9 @@ if __name__ == "__main__":
             print("В окне нет подтверждённого звука. Сверьте оригинал отдельно.")
         print("Проверьте подсказки. Для задания копируйте только single.")
     except (ValueError, OSError, KeyError, ArithmeticError, subprocess.SubprocessError) as e:
+        reasons = {
+            "display_transform": "Ориентация кадра не подтверждена. Сверьте показ оригинала.",
+            "pixel_aspect": "Не подтверждены пропорции пикселя. Сверьте показ оригинала.",
+        }
         p.exit(2, "Подготовка остановлена. Не выдавайте pending. "+
-               (str(e) if isinstance(e, IntakeError) else "Проверьте запись и программы.")+"\n")
+               (reasons.get(str(e), str(e)) if isinstance(e, IntakeError) else "Проверьте запись и программы.")+"\n")
