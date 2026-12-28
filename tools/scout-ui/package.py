@@ -28,6 +28,11 @@ def pack(path, html, rev):
     files['catalog_launch.py'] = (here / 'catalog_launch.py').read_bytes()
     files['Каталог истории.txt'] = (here / 'Каталог истории.txt').read_text(encoding='utf8').replace(
         '\r\n', '\n').replace('\n', '\r\n').encode('utf-8-sig')
+    # Optional HTML report, also manual. history_page.py is its trust root.
+    files['history_page.py'] = (here / 'history_page.py').read_bytes()
+    files['history_report.py'] = (here / 'history_report.py').read_bytes()
+    files['Отчёт истории.txt'] = (here / 'Отчёт истории.txt').read_text(encoding='utf8').replace(
+        '\r\n', '\n').replace('\n', '\r\n').encode('utf-8-sig')
     files[html.name] = html.read_bytes()
     files['manifest.json'] = json.dumps({k: sha256(v).hexdigest() for k, v in files.items()},
                                         ensure_ascii=False, indent=2).encode()
@@ -55,6 +60,7 @@ def pack(path, html, rev):
         size = candidate.stat().st_size
         os.replace(candidate, path)
     print('OK', len(files), size)
+    print('history_page.py', sha256(files['history_page.py']).hexdigest())
 
 
 if __name__ == '__main__':

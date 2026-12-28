@@ -49,7 +49,7 @@ def verified_catalog(root, expected=None):
     # Optional trusted pins come from the in-process caller, not the package.
     # The same manifest parsed here must agree before *any* package code runs.
     if expected is not None:
-        for name in ('manifest_check.py', 'history_catalog.py'):
+        for name in sorted({'manifest_check.py', 'history_catalog.py', *expected}):
             if entries.get(name) != expected.get(name) or not expected.get(name):
                 raise ValueError('Package differs from trusted pin: ' + name)
     # The checker is package code too: hash it before running it, do not import it.
