@@ -1,0 +1,2700 @@
+{
+  "alpha": 0.05,
+  "claim_p0": 0.8,
+  "cohorts": {
+    "fresh": {
+      "fade/hidden": {
+        "budget": {
+          "alarm_ci95": [
+            0.027795,
+            0.043987
+          ],
+          "alarms": 70,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.001917
+          ],
+          "median_tick": 75.0,
+          "missed": 1930,
+          "n": 2000
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.828999,
+            0.860677
+          ],
+          "alarms": 1691,
+          "by30": 6,
+          "by30_ci95": [
+            0.001376,
+            0.00653
+          ],
+          "median_tick": 67,
+          "missed": 309,
+          "n": 2000
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.240762,
+            0.27916
+          ],
+          "alarms": 519,
+          "by30": 2,
+          "by30_ci95": [
+            0.000274,
+            0.003639
+          ],
+          "median_tick": 70,
+          "missed": 1481,
+          "n": 2000
+        },
+        "unknown": 24970
+      },
+      "fade/late": {
+        "budget": {
+          "alarm_ci95": [
+            0.041735,
+            0.060988
+          ],
+          "alarms": 101,
+          "by30": 1,
+          "by30_ci95": [
+            8.8e-05,
+            0.002827
+          ],
+          "median_tick": 73,
+          "missed": 1899,
+          "n": 2000
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.828999,
+            0.860677
+          ],
+          "alarms": 1691,
+          "by30": 6,
+          "by30_ci95": [
+            0.001376,
+            0.00653
+          ],
+          "median_tick": 67,
+          "missed": 309,
+          "n": 2000
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.272976,
+            0.31282
+          ],
+          "alarms": 585,
+          "by30": 7,
+          "by30_ci95": [
+            0.001696,
+            0.007207
+          ],
+          "median_tick": 69,
+          "missed": 1415,
+          "n": 2000
+        },
+        "unknown": 68423
+      },
+      "fade/random": {
+        "budget": {
+          "alarm_ci95": [
+            0.63895,
+            0.680437
+          ],
+          "alarms": 1320,
+          "by30": 3,
+          "by30_ci95": [
+            0.00051,
+            0.004401
+          ],
+          "median_tick": 71.0,
+          "missed": 680,
+          "n": 2000
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.828999,
+            0.860677
+          ],
+          "alarms": 1691,
+          "by30": 6,
+          "by30_ci95": [
+            0.001376,
+            0.00653
+          ],
+          "median_tick": 67,
+          "missed": 309,
+          "n": 2000
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.886075,
+            0.912391
+          ],
+          "alarms": 1800,
+          "by30": 56,
+          "by30_ci95": [
+            0.021625,
+            0.036185
+          ],
+          "median_tick": 60.0,
+          "missed": 200,
+          "n": 2000
+        },
+        "unknown": 15932
+      },
+      "fade/time": {
+        "budget": {
+          "alarm_ci95": [
+            0.828999,
+            0.860677
+          ],
+          "alarms": 1691,
+          "by30": 6,
+          "by30_ci95": [
+            0.001376,
+            0.00653
+          ],
+          "median_tick": 67,
+          "missed": 309,
+          "n": 2000
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.828999,
+            0.860677
+          ],
+          "alarms": 1691,
+          "by30": 6,
+          "by30_ci95": [
+            0.001376,
+            0.00653
+          ],
+          "median_tick": 67,
+          "missed": 309,
+          "n": 2000
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.956567,
+            0.972648
+          ],
+          "alarms": 1931,
+          "by30": 85,
+          "by30_ci95": [
+            0.034501,
+            0.052253
+          ],
+          "median_tick": 55,
+          "missed": 69,
+          "n": 2000
+        },
+        "unknown": 0
+      },
+      "flip/hidden": {
+        "budget": {
+          "alarm_ci95": [
+            0.996361,
+            0.999726
+          ],
+          "alarms": 1998,
+          "by30": 1514,
+          "by30_ci95": [
+            0.737722,
+            0.775293
+          ],
+          "median_tick": 21.0,
+          "missed": 2,
+          "n": 2000
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.998083,
+            1
+          ],
+          "alarms": 2000,
+          "by30": 2000,
+          "by30_ci95": [
+            0.998083,
+            1
+          ],
+          "median_tick": 8.0,
+          "missed": 0,
+          "n": 2000
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.998083,
+            1
+          ],
+          "alarms": 2000,
+          "by30": 1749,
+          "by30_ci95": [
+            0.859259,
+            0.888305
+          ],
+          "median_tick": 18.0,
+          "missed": 0,
+          "n": 2000
+        },
+        "unknown": 64803
+      },
+      "flip/late": {
+        "budget": {
+          "alarm_ci95": [
+            0.998083,
+            1
+          ],
+          "alarms": 2000,
+          "by30": 1605,
+          "by30_ci95": [
+            0.784479,
+            0.819361
+          ],
+          "median_tick": 20.0,
+          "missed": 0,
+          "n": 2000
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.998083,
+            1
+          ],
+          "alarms": 2000,
+          "by30": 2000,
+          "by30_ci95": [
+            0.998083,
+            1
+          ],
+          "median_tick": 8.0,
+          "missed": 0,
+          "n": 2000
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.998083,
+            1
+          ],
+          "alarms": 2000,
+          "by30": 1800,
+          "by30_ci95": [
+            0.886075,
+            0.912391
+          ],
+          "median_tick": 17.0,
+          "missed": 0,
+          "n": 2000
+        },
+        "unknown": 68423
+      },
+      "flip/random": {
+        "budget": {
+          "alarm_ci95": [
+            0.998083,
+            1
+          ],
+          "alarms": 2000,
+          "by30": 2000,
+          "by30_ci95": [
+            0.998083,
+            1
+          ],
+          "median_tick": 10.0,
+          "missed": 0,
+          "n": 2000
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.998083,
+            1
+          ],
+          "alarms": 2000,
+          "by30": 2000,
+          "by30_ci95": [
+            0.998083,
+            1
+          ],
+          "median_tick": 8.0,
+          "missed": 0,
+          "n": 2000
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.998083,
+            1
+          ],
+          "alarms": 2000,
+          "by30": 2000,
+          "by30_ci95": [
+            0.998083,
+            1
+          ],
+          "median_tick": 10.0,
+          "missed": 0,
+          "n": 2000
+        },
+        "unknown": 15932
+      },
+      "flip/time": {
+        "budget": {
+          "alarm_ci95": [
+            0.998083,
+            1
+          ],
+          "alarms": 2000,
+          "by30": 2000,
+          "by30_ci95": [
+            0.998083,
+            1
+          ],
+          "median_tick": 8.0,
+          "missed": 0,
+          "n": 2000
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.998083,
+            1
+          ],
+          "alarms": 2000,
+          "by30": 2000,
+          "by30_ci95": [
+            0.998083,
+            1
+          ],
+          "median_tick": 8.0,
+          "missed": 0,
+          "n": 2000
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.998083,
+            1
+          ],
+          "alarms": 2000,
+          "by30": 2000,
+          "by30_ci95": [
+            0.998083,
+            1
+          ],
+          "median_tick": 9.0,
+          "missed": 0,
+          "n": 2000
+        },
+        "unknown": 0
+      },
+      "loss/hidden": {
+        "budget": {
+          "alarm_ci95": [
+            0.212569,
+            0.249464
+          ],
+          "alarms": 461,
+          "by30": 148,
+          "by30_ci95": [
+            0.063326,
+            0.086307
+          ],
+          "median_tick": 45,
+          "missed": 1539,
+          "n": 2000
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.997173,
+            0.999912
+          ],
+          "alarms": 1999,
+          "by30": 1539,
+          "by30_ci95": [
+            0.750536,
+            0.787431
+          ],
+          "median_tick": 21,
+          "missed": 1,
+          "n": 2000
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.522609,
+            0.56622
+          ],
+          "alarms": 1089,
+          "by30": 347,
+          "by30_ci95": [
+            0.157534,
+            0.190718
+          ],
+          "median_tick": 42,
+          "missed": 911,
+          "n": 2000
+        },
+        "unknown": 36017
+      },
+      "loss/late": {
+        "budget": {
+          "alarm_ci95": [
+            0.274443,
+            0.314347
+          ],
+          "alarms": 588,
+          "by30": 163,
+          "by30_ci95": [
+            0.070296,
+            0.094309
+          ],
+          "median_tick": 48.0,
+          "missed": 1412,
+          "n": 2000
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.997173,
+            0.999912
+          ],
+          "alarms": 1999,
+          "by30": 1539,
+          "by30_ci95": [
+            0.750536,
+            0.787431
+          ],
+          "median_tick": 21,
+          "missed": 1,
+          "n": 2000
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.579868,
+            0.622743
+          ],
+          "alarms": 1203,
+          "by30": 426,
+          "by30_ci95": [
+            0.195615,
+            0.231485
+          ],
+          "median_tick": 39,
+          "missed": 797,
+          "n": 2000
+        },
+        "unknown": 68423
+      },
+      "loss/random": {
+        "budget": {
+          "alarm_ci95": [
+            0.9834,
+            0.992725
+          ],
+          "alarms": 1978,
+          "by30": 1198,
+          "by30_ci95": [
+            0.57735,
+            0.62027
+          ],
+          "median_tick": 27.0,
+          "missed": 22,
+          "n": 2000
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.997173,
+            0.999912
+          ],
+          "alarms": 1999,
+          "by30": 1539,
+          "by30_ci95": [
+            0.750536,
+            0.787431
+          ],
+          "median_tick": 21,
+          "missed": 1,
+          "n": 2000
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.992793,
+            0.998304
+          ],
+          "alarms": 1993,
+          "by30": 1535,
+          "by30_ci95": [
+            0.748484,
+            0.78549
+          ],
+          "median_tick": 20,
+          "missed": 7,
+          "n": 2000
+        },
+        "unknown": 15932
+      },
+      "loss/time": {
+        "budget": {
+          "alarm_ci95": [
+            0.997173,
+            0.999912
+          ],
+          "alarms": 1999,
+          "by30": 1539,
+          "by30_ci95": [
+            0.750536,
+            0.787431
+          ],
+          "median_tick": 21,
+          "missed": 1,
+          "n": 2000
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.997173,
+            0.999912
+          ],
+          "alarms": 1999,
+          "by30": 1539,
+          "by30_ci95": [
+            0.750536,
+            0.787431
+          ],
+          "median_tick": 21,
+          "missed": 1,
+          "n": 2000
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.998083,
+            1
+          ],
+          "alarms": 2000,
+          "by30": 1755,
+          "by30_ci95": [
+            0.862403,
+            0.89115
+          ],
+          "median_tick": 17.0,
+          "missed": 0,
+          "n": 2000
+        },
+        "unknown": 0
+      },
+      "recover/hidden": {
+        "budget": {
+          "alarm_ci95": [
+            0.103169,
+            0.131302
+          ],
+          "alarms": 233,
+          "by30": 148,
+          "by30_ci95": [
+            0.063326,
+            0.086307
+          ],
+          "median_tick": 27,
+          "missed": 1767,
+          "n": 2000
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.927646,
+            0.948671
+          ],
+          "alarms": 1878,
+          "by30": 1539,
+          "by30_ci95": [
+            0.750536,
+            0.787431
+          ],
+          "median_tick": 20.0,
+          "missed": 122,
+          "n": 2000
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.275911,
+            0.315874
+          ],
+          "alarms": 591,
+          "by30": 347,
+          "by30_ci95": [
+            0.157534,
+            0.190718
+          ],
+          "median_tick": 28,
+          "missed": 1409,
+          "n": 2000
+        },
+        "unknown": 21609
+      },
+      "recover/late": {
+        "budget": {
+          "alarm_ci95": [
+            0.117868,
+            0.147543
+          ],
+          "alarms": 264,
+          "by30": 163,
+          "by30_ci95": [
+            0.070296,
+            0.094309
+          ],
+          "median_tick": 27.0,
+          "missed": 1736,
+          "n": 2000
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.927646,
+            0.948671
+          ],
+          "alarms": 1878,
+          "by30": 1539,
+          "by30_ci95": [
+            0.750536,
+            0.787431
+          ],
+          "median_tick": 20.0,
+          "missed": 122,
+          "n": 2000
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.33334,
+            0.37522
+          ],
+          "alarms": 708,
+          "by30": 426,
+          "by30_ci95": [
+            0.195615,
+            0.231485
+          ],
+          "median_tick": 27.0,
+          "missed": 1292,
+          "n": 2000
+        },
+        "unknown": 68423
+      },
+      "recover/random": {
+        "budget": {
+          "alarm_ci95": [
+            0.810318,
+            0.843427
+          ],
+          "alarms": 1655,
+          "by30": 1198,
+          "by30_ci95": [
+            0.57735,
+            0.62027
+          ],
+          "median_tick": 23,
+          "missed": 345,
+          "n": 2000
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.927646,
+            0.948671
+          ],
+          "alarms": 1878,
+          "by30": 1539,
+          "by30_ci95": [
+            0.750536,
+            0.787431
+          ],
+          "median_tick": 20.0,
+          "missed": 122,
+          "n": 2000
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.917438,
+            0.939915
+          ],
+          "alarms": 1859,
+          "by30": 1535,
+          "by30_ci95": [
+            0.748484,
+            0.78549
+          ],
+          "median_tick": 19,
+          "missed": 141,
+          "n": 2000
+        },
+        "unknown": 15932
+      },
+      "recover/time": {
+        "budget": {
+          "alarm_ci95": [
+            0.927646,
+            0.948671
+          ],
+          "alarms": 1878,
+          "by30": 1539,
+          "by30_ci95": [
+            0.750536,
+            0.787431
+          ],
+          "median_tick": 20.0,
+          "missed": 122,
+          "n": 2000
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.927646,
+            0.948671
+          ],
+          "alarms": 1878,
+          "by30": 1539,
+          "by30_ci95": [
+            0.750536,
+            0.787431
+          ],
+          "median_tick": 20.0,
+          "missed": 122,
+          "n": 2000
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.971737,
+            0.984427
+          ],
+          "alarms": 1958,
+          "by30": 1755,
+          "by30_ci95": [
+            0.862403,
+            0.89115
+          ],
+          "median_tick": 17.0,
+          "missed": 42,
+          "n": 2000
+        },
+        "unknown": 0
+      },
+      "soften/hidden": {
+        "budget": {
+          "alarm_ci95": [
+            0.010527,
+            0.021333
+          ],
+          "alarms": 30,
+          "by30": 13,
+          "by30_ci95": [
+            0.003803,
+            0.01109
+          ],
+          "median_tick": 34.5,
+          "missed": 1970,
+          "n": 2000
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.701954,
+            0.741195
+          ],
+          "alarms": 1444,
+          "by30": 476,
+          "by30_ci95": [
+            0.219849,
+            0.257155
+          ],
+          "median_tick": 43.0,
+          "missed": 556,
+          "n": 2000
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.111695,
+            0.140741
+          ],
+          "alarms": 251,
+          "by30": 57,
+          "by30_ci95": [
+            0.022062,
+            0.036745
+          ],
+          "median_tick": 48,
+          "missed": 1749,
+          "n": 2000
+        },
+        "unknown": 25214
+      },
+      "soften/late": {
+        "budget": {
+          "alarm_ci95": [
+            0.015573,
+            0.028263
+          ],
+          "alarms": 42,
+          "by30": 16,
+          "by30_ci95": [
+            0.00493,
+            0.012956
+          ],
+          "median_tick": 41.5,
+          "missed": 1958,
+          "n": 2000
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.701954,
+            0.741195
+          ],
+          "alarms": 1444,
+          "by30": 476,
+          "by30_ci95": [
+            0.219849,
+            0.257155
+          ],
+          "median_tick": 43.0,
+          "missed": 556,
+          "n": 2000
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.151775,
+            0.1845
+          ],
+          "alarms": 335,
+          "by30": 90,
+          "by30_ci95": [
+            0.036754,
+            0.054991
+          ],
+          "median_tick": 47,
+          "missed": 1665,
+          "n": 2000
+        },
+        "unknown": 68423
+      },
+      "soften/random": {
+        "budget": {
+          "alarm_ci95": [
+            0.444721,
+            0.488408
+          ],
+          "alarms": 933,
+          "by30": 299,
+          "by30_ci95": [
+            0.134545,
+            0.165799
+          ],
+          "median_tick": 44,
+          "missed": 1067,
+          "n": 2000
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.701954,
+            0.741195
+          ],
+          "alarms": 1444,
+          "by30": 476,
+          "by30_ci95": [
+            0.219849,
+            0.257155
+          ],
+          "median_tick": 43.0,
+          "missed": 556,
+          "n": 2000
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.733626,
+            0.771404
+          ],
+          "alarms": 1506,
+          "by30": 588,
+          "by30_ci95": [
+            0.274443,
+            0.314347
+          ],
+          "median_tick": 37.0,
+          "missed": 494,
+          "n": 2000
+        },
+        "unknown": 15932
+      },
+      "soften/time": {
+        "budget": {
+          "alarm_ci95": [
+            0.701954,
+            0.741195
+          ],
+          "alarms": 1444,
+          "by30": 476,
+          "by30_ci95": [
+            0.219849,
+            0.257155
+          ],
+          "median_tick": 43.0,
+          "missed": 556,
+          "n": 2000
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.701954,
+            0.741195
+          ],
+          "alarms": 1444,
+          "by30": 476,
+          "by30_ci95": [
+            0.219849,
+            0.257155
+          ],
+          "median_tick": 43.0,
+          "missed": 556,
+          "n": 2000
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.869223,
+            0.897304
+          ],
+          "alarms": 1768,
+          "by30": 819,
+          "by30_ci95": [
+            0.388142,
+            0.431205
+          ],
+          "median_tick": 32.0,
+          "missed": 232,
+          "n": 2000
+        },
+        "unknown": 0
+      },
+      "stable80/hidden": {
+        "budget": {
+          "alarm_ci95": [
+            8.8e-05,
+            0.002827
+          ],
+          "alarms": 1,
+          "by30": 1,
+          "by30_ci95": [
+            8.8e-05,
+            0.002827
+          ],
+          "median_tick": 8,
+          "missed": 1999,
+          "n": 2000
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.014722,
+            0.027119
+          ],
+          "alarms": 40,
+          "by30": 22,
+          "by30_ci95": [
+            0.007275,
+            0.0166
+          ],
+          "median_tick": 30.0,
+          "missed": 1960,
+          "n": 2000
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.003074,
+            0.009822
+          ],
+          "alarms": 11,
+          "by30": 1,
+          "by30_ci95": [
+            8.8e-05,
+            0.002827
+          ],
+          "median_tick": 63,
+          "missed": 1989,
+          "n": 2000
+        },
+        "unknown": 14381
+      },
+      "stable80/late": {
+        "budget": {
+          "alarm_ci95": [
+            0.00051,
+            0.004401
+          ],
+          "alarms": 3,
+          "by30": 3,
+          "by30_ci95": [
+            0.00051,
+            0.004401
+          ],
+          "median_tick": 14,
+          "missed": 1997,
+          "n": 2000
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.014722,
+            0.027119
+          ],
+          "alarms": 40,
+          "by30": 22,
+          "by30_ci95": [
+            0.007275,
+            0.0166
+          ],
+          "median_tick": 30.0,
+          "missed": 1960,
+          "n": 2000
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.00609,
+            0.014791
+          ],
+          "alarms": 19,
+          "by30": 9,
+          "by30_ci95": [
+            0.002369,
+            0.008531
+          ],
+          "median_tick": 40,
+          "missed": 1981,
+          "n": 2000
+        },
+        "unknown": 68423
+      },
+      "stable80/random": {
+        "budget": {
+          "alarm_ci95": [
+            0.00455,
+            0.012338
+          ],
+          "alarms": 15,
+          "by30": 10,
+          "by30_ci95": [
+            0.002718,
+            0.00918
+          ],
+          "median_tick": 24,
+          "missed": 1985,
+          "n": 2000
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.014722,
+            0.027119
+          ],
+          "alarms": 40,
+          "by30": 22,
+          "by30_ci95": [
+            0.007275,
+            0.0166
+          ],
+          "median_tick": 30.0,
+          "missed": 1960,
+          "n": 2000
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.084322,
+            0.110225
+          ],
+          "alarms": 193,
+          "by30": 61,
+          "by30_ci95": [
+            0.023817,
+            0.038983
+          ],
+          "median_tick": 43,
+          "missed": 1807,
+          "n": 2000
+        },
+        "unknown": 15932
+      },
+      "stable80/time": {
+        "budget": {
+          "alarm_ci95": [
+            0.014722,
+            0.027119
+          ],
+          "alarms": 40,
+          "by30": 22,
+          "by30_ci95": [
+            0.007275,
+            0.0166
+          ],
+          "median_tick": 30.0,
+          "missed": 1960,
+          "n": 2000
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.014722,
+            0.027119
+          ],
+          "alarms": 40,
+          "by30": 22,
+          "by30_ci95": [
+            0.007275,
+            0.0166
+          ],
+          "median_tick": 30.0,
+          "missed": 1960,
+          "n": 2000
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.140758,
+            0.172561
+          ],
+          "alarms": 312,
+          "by30": 100,
+          "by30_ci95": [
+            0.041281,
+            0.060444
+          ],
+          "median_tick": 43.0,
+          "missed": 1688,
+          "n": 2000
+        },
+        "unknown": 0
+      },
+      "stable90/hidden": {
+        "budget": {
+          "alarm_ci95": [
+            0,
+            0.001917
+          ],
+          "alarms": 0,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.001917
+          ],
+          "median_tick": null,
+          "missed": 2000,
+          "n": 2000
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            8.8e-05,
+            0.002827
+          ],
+          "alarms": 1,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.001917
+          ],
+          "median_tick": 67,
+          "missed": 1999,
+          "n": 2000
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            8.8e-05,
+            0.002827
+          ],
+          "alarms": 1,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.001917
+          ],
+          "median_tick": 72,
+          "missed": 1999,
+          "n": 2000
+        },
+        "unknown": 7112
+      },
+      "stable90/late": {
+        "budget": {
+          "alarm_ci95": [
+            0,
+            0.001917
+          ],
+          "alarms": 0,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.001917
+          ],
+          "median_tick": null,
+          "missed": 2000,
+          "n": 2000
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            8.8e-05,
+            0.002827
+          ],
+          "alarms": 1,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.001917
+          ],
+          "median_tick": 67,
+          "missed": 1999,
+          "n": 2000
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0,
+            0.001917
+          ],
+          "alarms": 0,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.001917
+          ],
+          "median_tick": null,
+          "missed": 2000,
+          "n": 2000
+        },
+        "unknown": 68423
+      },
+      "stable90/random": {
+        "budget": {
+          "alarm_ci95": [
+            0,
+            0.001917
+          ],
+          "alarms": 0,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.001917
+          ],
+          "median_tick": null,
+          "missed": 2000,
+          "n": 2000
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            8.8e-05,
+            0.002827
+          ],
+          "alarms": 1,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.001917
+          ],
+          "median_tick": 67,
+          "missed": 1999,
+          "n": 2000
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.001696,
+            0.007207
+          ],
+          "alarms": 7,
+          "by30": 1,
+          "by30_ci95": [
+            8.8e-05,
+            0.002827
+          ],
+          "median_tick": 47,
+          "missed": 1993,
+          "n": 2000
+        },
+        "unknown": 15932
+      },
+      "stable90/time": {
+        "budget": {
+          "alarm_ci95": [
+            8.8e-05,
+            0.002827
+          ],
+          "alarms": 1,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.001917
+          ],
+          "median_tick": 67,
+          "missed": 1999,
+          "n": 2000
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            8.8e-05,
+            0.002827
+          ],
+          "alarms": 1,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.001917
+          ],
+          "median_tick": 67,
+          "missed": 1999,
+          "n": 2000
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.002028,
+            0.007874
+          ],
+          "alarms": 8,
+          "by30": 1,
+          "by30_ci95": [
+            8.8e-05,
+            0.002827
+          ],
+          "median_tick": 54.5,
+          "missed": 1992,
+          "n": 2000
+        },
+        "unknown": 0
+      }
+    },
+    "regression": {
+      "fade/hidden": {
+        "budget": {
+          "alarm_ci95": [
+            0.023852,
+            0.083298
+          ],
+          "alarms": 9,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.018846
+          ],
+          "median_tick": 75,
+          "missed": 191,
+          "n": 200
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.816335,
+            0.909719
+          ],
+          "alarms": 174,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.018846
+          ],
+          "median_tick": 66.5,
+          "missed": 26,
+          "n": 200
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.190568,
+            0.309044
+          ],
+          "alarms": 49,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.018846
+          ],
+          "median_tick": 71,
+          "missed": 151,
+          "n": 200
+        },
+        "unknown": 2565
+      },
+      "fade/late": {
+        "budget": {
+          "alarm_ci95": [
+            0.023852,
+            0.083298
+          ],
+          "alarms": 9,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.018846
+          ],
+          "median_tick": 72,
+          "missed": 191,
+          "n": 200
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.816335,
+            0.909719
+          ],
+          "alarms": 174,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.018846
+          ],
+          "median_tick": 66.5,
+          "missed": 26,
+          "n": 200
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.249988,
+            0.377173
+          ],
+          "alarms": 62,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.018846
+          ],
+          "median_tick": 66.5,
+          "missed": 138,
+          "n": 200
+        },
+        "unknown": 6818
+      },
+      "fade/random": {
+        "budget": {
+          "alarm_ci95": [
+            0.61248,
+            0.740736
+          ],
+          "alarms": 136,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.018846
+          ],
+          "median_tick": 69.0,
+          "missed": 64,
+          "n": 200
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.816335,
+            0.909719
+          ],
+          "alarms": 174,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.018846
+          ],
+          "median_tick": 66.5,
+          "missed": 26,
+          "n": 200
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.862233,
+            0.942313
+          ],
+          "alarms": 182,
+          "by30": 2,
+          "by30_ci95": [
+            0.002747,
+            0.035722
+          ],
+          "median_tick": 58.0,
+          "missed": 18,
+          "n": 200
+        },
+        "unknown": 1597
+      },
+      "fade/time": {
+        "budget": {
+          "alarm_ci95": [
+            0.816335,
+            0.909719
+          ],
+          "alarms": 174,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.018846
+          ],
+          "median_tick": 66.5,
+          "missed": 26,
+          "n": 200
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.816335,
+            0.909719
+          ],
+          "alarms": 174,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.018846
+          ],
+          "median_tick": 66.5,
+          "missed": 26,
+          "n": 200
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.936105,
+            0.98618
+          ],
+          "alarms": 194,
+          "by30": 8,
+          "by30_ci95": [
+            0.020405,
+            0.076933
+          ],
+          "median_tick": 54.0,
+          "missed": 6,
+          "n": 200
+        },
+        "unknown": 0
+      },
+      "flip/hidden": {
+        "budget": {
+          "alarm_ci95": [
+            0.981154,
+            1
+          ],
+          "alarms": 200,
+          "by30": 152,
+          "by30_ci95": [
+            0.696265,
+            0.813935
+          ],
+          "median_tick": 21.0,
+          "missed": 0,
+          "n": 200
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.981154,
+            1
+          ],
+          "alarms": 200,
+          "by30": 200,
+          "by30_ci95": [
+            0.981154,
+            1
+          ],
+          "median_tick": 8.0,
+          "missed": 0,
+          "n": 200
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.981154,
+            1
+          ],
+          "alarms": 200,
+          "by30": 177,
+          "by30_ci95": [
+            0.833352,
+            0.922137
+          ],
+          "median_tick": 17.0,
+          "missed": 0,
+          "n": 200
+        },
+        "unknown": 6537
+      },
+      "flip/late": {
+        "budget": {
+          "alarm_ci95": [
+            0.981154,
+            1
+          ],
+          "alarms": 200,
+          "by30": 173,
+          "by30_ci95": [
+            0.810707,
+            0.905535
+          ],
+          "median_tick": 20.0,
+          "missed": 0,
+          "n": 200
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.981154,
+            1
+          ],
+          "alarms": 200,
+          "by30": 200,
+          "by30_ci95": [
+            0.981154,
+            1
+          ],
+          "median_tick": 8.0,
+          "missed": 0,
+          "n": 200
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.981154,
+            1
+          ],
+          "alarms": 200,
+          "by30": 187,
+          "by30_ci95": [
+            0.89198,
+            0.961624
+          ],
+          "median_tick": 17.0,
+          "missed": 0,
+          "n": 200
+        },
+        "unknown": 6818
+      },
+      "flip/random": {
+        "budget": {
+          "alarm_ci95": [
+            0.981154,
+            1
+          ],
+          "alarms": 200,
+          "by30": 200,
+          "by30_ci95": [
+            0.981154,
+            1
+          ],
+          "median_tick": 10.0,
+          "missed": 0,
+          "n": 200
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.981154,
+            1
+          ],
+          "alarms": 200,
+          "by30": 200,
+          "by30_ci95": [
+            0.981154,
+            1
+          ],
+          "median_tick": 8.0,
+          "missed": 0,
+          "n": 200
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.981154,
+            1
+          ],
+          "alarms": 200,
+          "by30": 200,
+          "by30_ci95": [
+            0.981154,
+            1
+          ],
+          "median_tick": 10.0,
+          "missed": 0,
+          "n": 200
+        },
+        "unknown": 1597
+      },
+      "flip/time": {
+        "budget": {
+          "alarm_ci95": [
+            0.981154,
+            1
+          ],
+          "alarms": 200,
+          "by30": 200,
+          "by30_ci95": [
+            0.981154,
+            1
+          ],
+          "median_tick": 8.0,
+          "missed": 0,
+          "n": 200
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.981154,
+            1
+          ],
+          "alarms": 200,
+          "by30": 200,
+          "by30_ci95": [
+            0.981154,
+            1
+          ],
+          "median_tick": 8.0,
+          "missed": 0,
+          "n": 200
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.981154,
+            1
+          ],
+          "alarms": 200,
+          "by30": 200,
+          "by30_ci95": [
+            0.981154,
+            1
+          ],
+          "median_tick": 9.0,
+          "missed": 0,
+          "n": 200
+        },
+        "unknown": 0
+      },
+      "loss/hidden": {
+        "budget": {
+          "alarm_ci95": [
+            0.132946,
+            0.239116
+          ],
+          "alarms": 36,
+          "by30": 11,
+          "by30_ci95": [
+            0.030985,
+            0.095788
+          ],
+          "median_tick": 40.0,
+          "missed": 164,
+          "n": 200
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.981154,
+            1
+          ],
+          "alarms": 200,
+          "by30": 163,
+          "by30_ci95": [
+            0.755428,
+            0.862699
+          ],
+          "median_tick": 20.0,
+          "missed": 0,
+          "n": 200
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.441185,
+            0.578438
+          ],
+          "alarms": 102,
+          "by30": 31,
+          "by30_ci95": [
+            0.111396,
+            0.211608
+          ],
+          "median_tick": 41.0,
+          "missed": 98,
+          "n": 200
+        },
+        "unknown": 3652
+      },
+      "loss/late": {
+        "budget": {
+          "alarm_ci95": [
+            0.263915,
+            0.392681
+          ],
+          "alarms": 65,
+          "by30": 23,
+          "by30_ci95": [
+            0.077863,
+            0.166648
+          ],
+          "median_tick": 43,
+          "missed": 135,
+          "n": 200
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.981154,
+            1
+          ],
+          "alarms": 200,
+          "by30": 163,
+          "by30_ci95": [
+            0.755428,
+            0.862699
+          ],
+          "median_tick": 20.0,
+          "missed": 0,
+          "n": 200
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.566316,
+            0.698596
+          ],
+          "alarms": 127,
+          "by30": 51,
+          "by30_ci95": [
+            0.199604,
+            0.319631
+          ],
+          "median_tick": 37,
+          "missed": 73,
+          "n": 200
+        },
+        "unknown": 6818
+      },
+      "loss/random": {
+        "budget": {
+          "alarm_ci95": [
+            0.972226,
+            0.999117
+          ],
+          "alarms": 199,
+          "by30": 135,
+          "by30_ci95": [
+            0.607319,
+            0.736085
+          ],
+          "median_tick": 24,
+          "missed": 1,
+          "n": 200
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.981154,
+            1
+          ],
+          "alarms": 200,
+          "by30": 163,
+          "by30_ci95": [
+            0.755428,
+            0.862699
+          ],
+          "median_tick": 20.0,
+          "missed": 0,
+          "n": 200
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.972226,
+            0.999117
+          ],
+          "alarms": 199,
+          "by30": 157,
+          "by30_ci95": [
+            0.722976,
+            0.836282
+          ],
+          "median_tick": 19,
+          "missed": 1,
+          "n": 200
+        },
+        "unknown": 1597
+      },
+      "loss/time": {
+        "budget": {
+          "alarm_ci95": [
+            0.981154,
+            1
+          ],
+          "alarms": 200,
+          "by30": 163,
+          "by30_ci95": [
+            0.755428,
+            0.862699
+          ],
+          "median_tick": 20.0,
+          "missed": 0,
+          "n": 200
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.981154,
+            1
+          ],
+          "alarms": 200,
+          "by30": 163,
+          "by30_ci95": [
+            0.755428,
+            0.862699
+          ],
+          "median_tick": 20.0,
+          "missed": 0,
+          "n": 200
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.981154,
+            1
+          ],
+          "alarms": 200,
+          "by30": 181,
+          "by30_ci95": [
+            0.856397,
+            0.938337
+          ],
+          "median_tick": 16.0,
+          "missed": 0,
+          "n": 200
+        },
+        "unknown": 0
+      },
+      "recover/hidden": {
+        "budget": {
+          "alarm_ci95": [
+            0.06567,
+            0.149407
+          ],
+          "alarms": 20,
+          "by30": 11,
+          "by30_ci95": [
+            0.030985,
+            0.095788
+          ],
+          "median_tick": 29.5,
+          "missed": 180,
+          "n": 200
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.898067,
+            0.965348
+          ],
+          "alarms": 188,
+          "by30": 163,
+          "by30_ci95": [
+            0.755428,
+            0.862699
+          ],
+          "median_tick": 18.5,
+          "missed": 12,
+          "n": 200
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.231539,
+            0.356376
+          ],
+          "alarms": 58,
+          "by30": 31,
+          "by30_ci95": [
+            0.111396,
+            0.211608
+          ],
+          "median_tick": 26.5,
+          "missed": 142,
+          "n": 200
+        },
+        "unknown": 2181
+      },
+      "recover/late": {
+        "budget": {
+          "alarm_ci95": [
+            0.124278,
+            0.22816
+          ],
+          "alarms": 34,
+          "by30": 23,
+          "by30_ci95": [
+            0.077863,
+            0.166648
+          ],
+          "median_tick": 25.5,
+          "missed": 166,
+          "n": 200
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.898067,
+            0.965348
+          ],
+          "alarms": 188,
+          "by30": 163,
+          "by30_ci95": [
+            0.755428,
+            0.862699
+          ],
+          "median_tick": 18.5,
+          "missed": 12,
+          "n": 200
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.315589,
+            0.448934
+          ],
+          "alarms": 76,
+          "by30": 51,
+          "by30_ci95": [
+            0.199604,
+            0.319631
+          ],
+          "median_tick": 25.5,
+          "missed": 124,
+          "n": 200
+        },
+        "unknown": 6818
+      },
+      "recover/random": {
+        "budget": {
+          "alarm_ci95": [
+            0.788392,
+            0.888604
+          ],
+          "alarms": 169,
+          "by30": 135,
+          "by30_ci95": [
+            0.607319,
+            0.736085
+          ],
+          "median_tick": 21,
+          "missed": 31,
+          "n": 200
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.898067,
+            0.965348
+          ],
+          "alarms": 188,
+          "by30": 163,
+          "by30_ci95": [
+            0.755428,
+            0.862699
+          ],
+          "median_tick": 18.5,
+          "missed": 12,
+          "n": 200
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.87401,
+            0.95016
+          ],
+          "alarms": 184,
+          "by30": 157,
+          "by30_ci95": [
+            0.722976,
+            0.836282
+          ],
+          "median_tick": 19.0,
+          "missed": 16,
+          "n": 200
+        },
+        "unknown": 1597
+      },
+      "recover/time": {
+        "budget": {
+          "alarm_ci95": [
+            0.898067,
+            0.965348
+          ],
+          "alarms": 188,
+          "by30": 163,
+          "by30_ci95": [
+            0.755428,
+            0.862699
+          ],
+          "median_tick": 18.5,
+          "missed": 12,
+          "n": 200
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.898067,
+            0.965348
+          ],
+          "alarms": 188,
+          "by30": 163,
+          "by30_ci95": [
+            0.755428,
+            0.862699
+          ],
+          "median_tick": 18.5,
+          "missed": 12,
+          "n": 200
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.942821,
+            0.989275
+          ],
+          "alarms": 195,
+          "by30": 181,
+          "by30_ci95": [
+            0.856397,
+            0.938337
+          ],
+          "median_tick": 16,
+          "missed": 5,
+          "n": 200
+        },
+        "unknown": 0
+      },
+      "soften/hidden": {
+        "budget": {
+          "alarm_ci95": [
+            0.010725,
+            0.057179
+          ],
+          "alarms": 5,
+          "by30": 2,
+          "by30_ci95": [
+            0.002747,
+            0.035722
+          ],
+          "median_tick": 32,
+          "missed": 195,
+          "n": 200
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.712258,
+            0.827377
+          ],
+          "alarms": 155,
+          "by30": 53,
+          "by30_ci95": [
+            0.208681,
+            0.330177
+          ],
+          "median_tick": 40,
+          "missed": 45,
+          "n": 200
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.098669,
+            0.1949
+          ],
+          "alarms": 28,
+          "by30": 7,
+          "by30_ci95": [
+            0.017055,
+            0.070471
+          ],
+          "median_tick": 53.5,
+          "missed": 172,
+          "n": 200
+        },
+        "unknown": 2548
+      },
+      "soften/late": {
+        "budget": {
+          "alarm_ci95": [
+            0.007804,
+            0.050288
+          ],
+          "alarms": 4,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.018846
+          ],
+          "median_tick": 43.5,
+          "missed": 196,
+          "n": 200
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.712258,
+            0.827377
+          ],
+          "alarms": 155,
+          "by30": 53,
+          "by30_ci95": [
+            0.208681,
+            0.330177
+          ],
+          "median_tick": 40,
+          "missed": 45,
+          "n": 200
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.141671,
+            0.250014
+          ],
+          "alarms": 38,
+          "by30": 11,
+          "by30_ci95": [
+            0.030985,
+            0.095788
+          ],
+          "median_tick": 41.0,
+          "missed": 162,
+          "n": 200
+        },
+        "unknown": 6818
+      },
+      "soften/random": {
+        "budget": {
+          "alarm_ci95": [
+            0.470822,
+            0.607671
+          ],
+          "alarms": 108,
+          "by30": 28,
+          "by30_ci95": [
+            0.098669,
+            0.1949
+          ],
+          "median_tick": 46.0,
+          "missed": 92,
+          "n": 200
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.712258,
+            0.827377
+          ],
+          "alarms": 155,
+          "by30": 53,
+          "by30_ci95": [
+            0.208681,
+            0.330177
+          ],
+          "median_tick": 40,
+          "missed": 45,
+          "n": 200
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.717611,
+            0.831835
+          ],
+          "alarms": 156,
+          "by30": 61,
+          "by30_ci95": [
+            0.245363,
+            0.371987
+          ],
+          "median_tick": 38.5,
+          "missed": 44,
+          "n": 200
+        },
+        "unknown": 1597
+      },
+      "soften/time": {
+        "budget": {
+          "alarm_ci95": [
+            0.712258,
+            0.827377
+          ],
+          "alarms": 155,
+          "by30": 53,
+          "by30_ci95": [
+            0.208681,
+            0.330177
+          ],
+          "median_tick": 40,
+          "missed": 45,
+          "n": 200
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.712258,
+            0.827377
+          ],
+          "alarms": 155,
+          "by30": 53,
+          "by30_ci95": [
+            0.208681,
+            0.330177
+          ],
+          "median_tick": 40,
+          "missed": 45,
+          "n": 200
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.850593,
+            0.93433
+          ],
+          "alarms": 180,
+          "by30": 88,
+          "by30_ci95": [
+            0.372977,
+            0.509285
+          ],
+          "median_tick": 32.0,
+          "missed": 20,
+          "n": 200
+        },
+        "unknown": 0
+      },
+      "stable80/hidden": {
+        "budget": {
+          "alarm_ci95": [
+            0,
+            0.018846
+          ],
+          "alarms": 0,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.018846
+          ],
+          "median_tick": null,
+          "missed": 200,
+          "n": 200
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.007804,
+            0.050288
+          ],
+          "alarms": 4,
+          "by30": 2,
+          "by30_ci95": [
+            0.002747,
+            0.035722
+          ],
+          "median_tick": 40.0,
+          "missed": 196,
+          "n": 200
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.002747,
+            0.035722
+          ],
+          "alarms": 2,
+          "by30": 1,
+          "by30_ci95": [
+            0.000883,
+            0.027774
+          ],
+          "median_tick": 26.5,
+          "missed": 198,
+          "n": 200
+        },
+        "unknown": 1427
+      },
+      "stable80/late": {
+        "budget": {
+          "alarm_ci95": [
+            0,
+            0.018846
+          ],
+          "alarms": 0,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.018846
+          ],
+          "median_tick": null,
+          "missed": 200,
+          "n": 200
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.007804,
+            0.050288
+          ],
+          "alarms": 4,
+          "by30": 2,
+          "by30_ci95": [
+            0.002747,
+            0.035722
+          ],
+          "median_tick": 40.0,
+          "missed": 196,
+          "n": 200
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.000883,
+            0.027774
+          ],
+          "alarms": 1,
+          "by30": 1,
+          "by30_ci95": [
+            0.000883,
+            0.027774
+          ],
+          "median_tick": 13,
+          "missed": 199,
+          "n": 200
+        },
+        "unknown": 6818
+      },
+      "stable80/random": {
+        "budget": {
+          "alarm_ci95": [
+            0.005114,
+            0.043166
+          ],
+          "alarms": 3,
+          "by30": 2,
+          "by30_ci95": [
+            0.002747,
+            0.035722
+          ],
+          "median_tick": 15,
+          "missed": 197,
+          "n": 200
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.007804,
+            0.050288
+          ],
+          "alarms": 4,
+          "by30": 2,
+          "by30_ci95": [
+            0.002747,
+            0.035722
+          ],
+          "median_tick": 40.0,
+          "missed": 196,
+          "n": 200
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.06567,
+            0.149407
+          ],
+          "alarms": 20,
+          "by30": 5,
+          "by30_ci95": [
+            0.010725,
+            0.057179
+          ],
+          "median_tick": 46.5,
+          "missed": 180,
+          "n": 200
+        },
+        "unknown": 1597
+      },
+      "stable80/time": {
+        "budget": {
+          "alarm_ci95": [
+            0.007804,
+            0.050288
+          ],
+          "alarms": 4,
+          "by30": 2,
+          "by30_ci95": [
+            0.002747,
+            0.035722
+          ],
+          "median_tick": 40.0,
+          "missed": 196,
+          "n": 200
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0.007804,
+            0.050288
+          ],
+          "alarms": 4,
+          "by30": 2,
+          "by30_ci95": [
+            0.002747,
+            0.035722
+          ],
+          "median_tick": 40.0,
+          "missed": 196,
+          "n": 200
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0.115673,
+            0.217142
+          ],
+          "alarms": 32,
+          "by30": 9,
+          "by30_ci95": [
+            0.023852,
+            0.083298
+          ],
+          "median_tick": 47.0,
+          "missed": 168,
+          "n": 200
+        },
+        "unknown": 0
+      },
+      "stable90/hidden": {
+        "budget": {
+          "alarm_ci95": [
+            0,
+            0.018846
+          ],
+          "alarms": 0,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.018846
+          ],
+          "median_tick": null,
+          "missed": 200,
+          "n": 200
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0,
+            0.018846
+          ],
+          "alarms": 0,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.018846
+          ],
+          "median_tick": null,
+          "missed": 200,
+          "n": 200
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0,
+            0.018846
+          ],
+          "alarms": 0,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.018846
+          ],
+          "median_tick": null,
+          "missed": 200,
+          "n": 200
+        },
+        "unknown": 724
+      },
+      "stable90/late": {
+        "budget": {
+          "alarm_ci95": [
+            0,
+            0.018846
+          ],
+          "alarms": 0,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.018846
+          ],
+          "median_tick": null,
+          "missed": 200,
+          "n": 200
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0,
+            0.018846
+          ],
+          "alarms": 0,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.018846
+          ],
+          "median_tick": null,
+          "missed": 200,
+          "n": 200
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0,
+            0.018846
+          ],
+          "alarms": 0,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.018846
+          ],
+          "median_tick": null,
+          "missed": 200,
+          "n": 200
+        },
+        "unknown": 6818
+      },
+      "stable90/random": {
+        "budget": {
+          "alarm_ci95": [
+            0,
+            0.018846
+          ],
+          "alarms": 0,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.018846
+          ],
+          "median_tick": null,
+          "missed": 200,
+          "n": 200
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0,
+            0.018846
+          ],
+          "alarms": 0,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.018846
+          ],
+          "median_tick": null,
+          "missed": 200,
+          "n": 200
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0,
+            0.018846
+          ],
+          "alarms": 0,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.018846
+          ],
+          "median_tick": null,
+          "missed": 200,
+          "n": 200
+        },
+        "unknown": 1597
+      },
+      "stable90/time": {
+        "budget": {
+          "alarm_ci95": [
+            0,
+            0.018846
+          ],
+          "alarms": 0,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.018846
+          ],
+          "median_tick": null,
+          "missed": 200,
+          "n": 200
+        },
+        "oracle_budget": {
+          "alarm_ci95": [
+            0,
+            0.018846
+          ],
+          "alarms": 0,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.018846
+          ],
+          "median_tick": null,
+          "missed": 200,
+          "n": 200
+        },
+        "reset_H50": {
+          "alarm_ci95": [
+            0,
+            0.018846
+          ],
+          "alarms": 0,
+          "by30": 0,
+          "by30_ci95": [
+            0,
+            0.018846
+          ],
+          "median_tick": null,
+          "missed": 200,
+          "n": 200
+        },
+        "unknown": 0
+      }
+    }
+  },
+  "grace": 5,
+  "horizon": 80
+}
