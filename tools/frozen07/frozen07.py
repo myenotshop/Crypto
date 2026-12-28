@@ -8,7 +8,7 @@ import sqlite3
 from bisect import bisect_right, insort
 from math import sqrt
 
-MODEL = 'frozen07/1'
+MODEL = 'frozen07/2'  # new claim support semantics; do not mix old journals
 DAY = 86_400_000
 DEFAULTS = dict(mode='first', z=0, H=50, Hw=3, alts=[500], mute=True)   # lab07f.py tune, seed 30000-30119
 # Текущая оценка и отказы повторяют DRIFT07 ba588c88.
@@ -141,7 +141,7 @@ class Context:
         if why != 'published' or warning:
             return None
         if not trials:
-            return dict(guess=guess, p0=min(conf, TOP), n=len(memory))
+            return dict(guess=guess, p0=min(conf, TOP), n=min(len(memory), W))
         if self.p['mode'] == 'first' or trials[0].claim['guess'] != guess:
             return None
         n = len(memory)
