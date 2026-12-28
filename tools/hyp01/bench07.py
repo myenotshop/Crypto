@@ -5,8 +5,8 @@ from statistics import mean, median
 from brain06 import CONTINUE, STOP, PASS, vote
 from brain07 import Monitor
 
-def run(seq):
-    m, frozen = Monitor(), Monitor(reset=False)
+def run(seq, factory=Monitor):
+    m, frozen = factory(), Monitor(reset=False)
     rows = []
     history = []
     for i,y in enumerate(seq,1):
