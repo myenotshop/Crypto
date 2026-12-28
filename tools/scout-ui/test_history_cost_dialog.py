@@ -32,7 +32,7 @@ class Ask:
 
     folder = confirm = error = next
 
-    def new_file(self):
+    def new_file(self, title=''):
         return self.next('new file')
 
 

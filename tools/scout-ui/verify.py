@@ -87,7 +87,7 @@ elif step=='restart':
 elif step=='catalog':
     import json, subprocess
     # Starting the app must not load the manual tool.
-    assert not {'history_catalog','catalog_launch','history_page','history_report','history_cost_report','history_money','history_cost_dialog'} & set(sys.modules)
+    assert not {'history_catalog','catalog_launch','history_page','history_report','history_cost_report','history_money','history_cost_dialog','episode_view'} & set(sys.modules)
     profile=root/'Профиль'
     snapshot=app.inventory(profile)
     for args in ([],[str(profile)],[str(profile),'--closed']):
@@ -157,7 +157,7 @@ elif step=='catalog':
         class Ask:
             folders=[str(profile),str(root)]
             def folder(self,title): return self.folders.pop(0)
-            def new_file(self): return str(page)
+            def new_file(self,title=''): return str(page)
             def confirm(self,text): return True
         c=d.Controller(release,Ask())
         c.choose_profile(); c.add_kit(known[-1]); c.choose_out()
@@ -165,6 +165,14 @@ elif step=='catalog':
         c.attest(True)
         c.finish(c.work(c.begin()))
         assert c.status.startswith('Отчёт создан.') and page.is_file(), c.status
+        # Second tab: the saved plan of one record that this build confirmed.
+        assert c.listed, c.view
+        c.pick(next(r['id'] for r in answer['episodes'] if r['fit'] and r['record']=='целая'))
+        page=page.with_name('plan.html')
+        assert c.begin_view('plan') is None and not page.exists(), 'viewed without attestation'
+        c.attest(True)
+        c.finish_view(c.work_view(c.begin_view('plan')))
+        assert c.view.startswith('Экран плана создан.') and page.is_file(), c.view
     assert app.inventory(profile)==snapshot
 else:
     raise ValueError(step)

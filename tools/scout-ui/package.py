@@ -44,6 +44,8 @@ def pack(path, html, rev):
                                         ensure_ascii=False, indent=2).encode()
     # Same filesystem for atomic replacement; a failed check leaves no new
     # public target and never overwrites a previous target.
+    # Pinned by history_cost_dialog.py itself. Listing it would change manifest_check.py and every pin above it.
+    files['episode_view.py'] = (here / 'episode_view.py').read_bytes()
     with tempfile.TemporaryDirectory(dir=path.parent, prefix='.enot-build-') as tmp:
         candidate = Path(tmp) / 'candidate.zip'
         with zipfile.ZipFile(candidate, 'w', zipfile.ZIP_DEFLATED) as z:

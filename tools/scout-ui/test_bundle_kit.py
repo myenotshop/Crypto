@@ -1,6 +1,8 @@
 """Whole offline bundle: real main ZIP, real reader ZIPs, refusals, then the report from what was unpacked.
 
 python3 -B test_bundle_kit.py OLD_KIT NEW_KIT
+MAIN_ZIP=main.zip takes the main archive already built from BASE. Without it the archive is built from this
+folder, which fits only while the packed files are still those of BASE.
 Synthetic profiles only, no network. Folders are the reader sources, as for test_reader_kit.py.
 """
 import hashlib, importlib.util, io, json, os, re, shutil, stat, subprocess, sys, tempfile, unittest, warnings, zipfile
@@ -36,7 +38,7 @@ BASE = load().BASE
 
 def setUpModule():
     """One real build of everything; the seven package.py steps run here as well."""
-    global ROOT, INPUT
+    global ROOT, INPUT, HTML
     tmp = tempfile.TemporaryDirectory()
     unittest.addModuleCleanup(tmp.cleanup)
     ROOT = Path(tmp.name).resolve()
@@ -44,7 +46,15 @@ def setUpModule():
     home.mkdir()
     run = lambda *a: subprocess.run([sys.executable, *map(str, a)], check=True, capture_output=True)
     run('-B', HERE / 'build.py', home / HTML)
-    run('-B', HERE / 'package.py', home / 'main.zip', home / HTML, BASE)
+    if os.environ.get('MAIN_ZIP'):
+        shutil.copyfile(os.environ['MAIN_ZIP'], home / 'main.zip')
+        with zipfile.ZipFile(home / 'main.zip') as archive:
+            pages = [name for name in archive.namelist() if manifest_check.html_name(name)]
+        if len(pages) != 1:
+            raise ValueError('Expected exactly one root HTML in the supplied main ZIP')
+        HTML = pages[0]
+    else:
+        run('-B', HERE / 'package.py', home / 'main.zip', home / HTML, BASE)
     INPUT = {'main': home / 'main.zip'}
     for build, source in ((OLD, OLD), (NEW, NEW), (SAME, NEW)):
         INPUT[build] = home / f'{build}.zip'
