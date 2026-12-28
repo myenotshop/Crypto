@@ -1,6 +1,7 @@
 """Local post-review navigation. Same intake limits as clip_timing.decode."""
 import argparse
 import errno
+from fractions import Fraction
 import hashlib
 from contextlib import contextmanager
 from pathlib import Path
@@ -22,7 +23,11 @@ MESSAGES = {
     "disk": "Недостаточно места для временных данных.",
     "changed": "Не удалось подтвердить неизменность файла или копии. Повторите на стабильном оригинале.",
     "intake": "Не удалось проверить контейнер, дорожки или средства FFmpeg.",
-    "decode": "Не удалось сверить время или декодировать потоки. Нужны видео и одна моно- или стереодорожка.",
+    "decode": "Не удалось сверить время или декодировать потоки.",
+    "tracks": "Нужны видео и одна моно- или стереодорожка.",
+    "clock": "Не подтверждена шкала MP4. В том числе не поддерживаются фрагментированные файлы.",
+    "gap": "При чтении найден разрыв временных меток. Сверьте картинку и звук.",
+    "warnings": "Предупреждения при чтении не позволяют сравнивать кадры.",
     "size": "Не удалось проверить размер кадра. Нужны чётные стороны и до 3840×2160 точек по площади.",
     "limit": "Предел пилота — конец шкалы до 60 с и до 1800 кадров. Проверьте также заявленное время и смещение начала.",
     "interrupted": "Проверка прервана.",
@@ -44,7 +49,11 @@ def failure(stage, exc=None):
     elif isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
         code = "disk"
     elif isinstance(exc, media.IntakeError):
-        code = {media.VIDEO_BOUNDS_ERROR: "video_bounds",
+        code = {"Не проверено время MP4": "clock",
+                "Нужны видео и одна моно- или стереодорожка": "tracks",
+                "Разрыв звука": "gap", "timestamp_gap": "gap",
+                "Есть дополнительные предупреждения при чтении": "warnings",
+                media.VIDEO_BOUNDS_ERROR: "video_bounds",
                 "declared_limit": "limit", "input": "input", "insufficient_data": "insufficient",
                 "timeout": "timeout", "source_mismatch": "changed",
                 "source_changed": "changed", "size_limit": "size",
@@ -96,6 +105,40 @@ def read_original(path, length, dst=None):
     return digest.hexdigest()
 
 
+def clock_review(info, decoded):
+    """Distinguish probe observations (including unknowns) from MP4 samples."""
+    intake = {key: info[key] for key in ("flags", "timestamps", "audio_minus_video_s",
+                                         "audio_end_minus_video_s", "edit_clock")}
+    intake["streams"] = [
+        {k: track[k] for k in ("kind", "first_pts_s", "last_end_s", "flags")}
+        for track in info["streams"]]
+    bounds = decoded.video_bounds
+    durations = sorted(end - start for start, end in bounds)
+    typical = durations[(len(durations) - 1) // 2]
+    short = typical * Fraction(3, 2)
+    long = min(1, typical * 3)
+    holds = []
+    for i, (start, end) in enumerate(bounds):
+        duration = end - start
+        if duration > long or duration > short:
+            holds.append(dict(frame=i, first_s=float(start), end_s=float(end),
+                              flag="possible_video_hold" if duration > long
+                              else "possible_short_hold"))
+    audio = decoded.audio_begin
+    audio_end = audio + Fraction(decoded.samples, decoded.rate)
+    first, last = bounds[0][0], bounds[-1][1]
+    return dict(intake=intake,
+                mp4=dict(video_s=[float(first), float(last)],
+                         audio_s=[float(audio), float(audio_end)],
+                         audio_minus_video_s=float(audio - first),
+                         audio_end_minus_video_s=float(audio_end - last)),
+                stretch_threshold_s=float(short), hold_threshold_s=float(long), holds=holds,
+                note="Приём и шкала MP4 показаны отдельно. null — неизвестно. "
+                     "Разности в секундах, звук минус видео. Проверьте начало и конец "
+                     "обеих дорожек, включая звук вне картинки. Отметки долгого показа "
+                     "не доказывают потери. Отсутствие отметок не подтверждает полноту.")
+
+
 def review(name):
     stage = "input"
     try:
@@ -120,7 +163,16 @@ def review(name):
             info = media.inspect_media(snapshot, expected_sha256=digest, timeout=120,
                                        max_end_s=timing.LIMIT)
             stage = "decode"
-            bounds = timing.decode(snapshot, info).video_bounds
+            try:
+                decoded = timing.decode(snapshot, info)
+            except media.IntakeError as exc:
+                if (str(exc) == "Есть дополнительные предупреждения при чтении"
+                        and "timestamp_gap" in info["flags"]):
+                    raise media.IntakeError("timestamp_gap") from exc
+                raise
+            bounds = decoded.video_bounds
+            clock = clock_review(info, decoded)
+            del decoded
             stage = "size"
             size = timing.detail_size(snapshot)
             stage = "lines"
@@ -138,7 +190,7 @@ def review(name):
         if not path.is_file() or digest != read_original(path, length):
             raise ValueError("source changed")
         return dict(state="local_only", sha256=digest, size=size,
-                    source_lines=source, anchor_trace=result,
+                    source_lines=source, anchor_trace=result, timing=clock,
                     note="Отрезки по яркости, изменения по YUV420p. Номера кадров от нуля. "
                          "Координаты даны до поворота. Звук не оценён. "
                          "Список отличий не заменяет просмотр и прослушивание.")
