@@ -1,0 +1,57 @@
+{
+  "ref": "d77b13965ee356014f5884a9511e93a38f6cfe6b",
+  "files": [
+    "AGENTS.md",
+    "задачи.md",
+    "ПРОЧТИ-МЕНЯ-ИИ.md",
+    "обсуждения/обучение/README.md"
+  ],
+  "sha": [
+    "d9834d79809dc9260fce4014b25fdc3c29deddb0",
+    "b5404999ac832d61b5608723c050bb3afaaefe1b",
+    "d76b89f8d9ccef6710e8b81d38db1c5c437be5ba",
+    "ea2707cba30b5a7fce9c22e60f2f25c95ed06887"
+  ],
+  "times": [
+    [
+      "serial",
+      2127,
+      4
+    ],
+    [
+      "grouped",
+      507,
+      4
+    ],
+    [
+      "grouped",
+      528,
+      4
+    ],
+    [
+      "serial",
+      1707,
+      4
+    ],
+    [
+      "serial",
+      2740,
+      4
+    ],
+    [
+      "grouped",
+      976,
+      4
+    ],
+    [
+      "grouped",
+      1356,
+      4
+    ],
+    [
+      "serial",
+      2697,
+      4
+    ]
+  ]
+}
