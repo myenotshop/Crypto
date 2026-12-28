@@ -16,7 +16,8 @@ const mock=async url=>{
  return {status:200,ok:true,json:async()=>url.endsWith('/time')?{serverTime:900000*50+3000}:Array.from({length:51},(_,i)=>[i*900000,20,25,14+i%5,20+calls.length/2,1,(i+1)*900000-1])}
 };
 const later=(f,t)=>{if(t>=10000)timer={f,t};return timer};
-const env=vm.createContext({document:doc,AbortController,crypto:require('node:crypto'),setTimeout:later,clearTimeout:id=>{if(timer===id)timer=null},setInterval(){},requestAnimationFrame(){},performance,fetch:mock});
+class FixtureClock extends Date { static now(){return 900000*50+3000;} }
+const env=vm.createContext({Date:FixtureClock,document:doc,AbortController,crypto:require('node:crypto'),setTimeout:later,clearTimeout:id=>{if(timer===id)timer=null},setInterval(){},requestAnimationFrame(){},performance,fetch:mock});
 for(const s of scripts)vm.runInContext(s,env);
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 (async()=>{
