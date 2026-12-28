@@ -82,7 +82,7 @@ class LateTSV(unittest.TestCase):
     def test_external(self):
         self.addCleanup(self.text.unlink, missing_ok=True)
         self.text.write_bytes(self.lost)
-        self.attempt(self.ready, [self.actual, "4"], "Сверено с внешним TSV", True)
+        self.attempt(self.ready, [self.actual, "4"], "Сверено с TSV вне папки пары", True)
         self.attempt(self.ready, [self.full, "4"], IntakeError, True)
         self.text.write_bytes(self.raw)
         self.attempt(self.ready, [self.actual, "4"], IntakeError, True)

@@ -3,7 +3,7 @@ import os
 
 from media import IntakeError, fingerprint
 from own import Cancelled, Dialogs, pick, required, srt_status
-from verify import tsv_status, verify, verify_single
+from verify import PAIR_NOTE, tsv_status, verify, verify_single
 
 
 def late_srt(ui, root):
@@ -40,7 +40,7 @@ def reopen(ui, launch):
         side, count = verify_single(root, trusted, **options)
         message = f"Копия {side} совпала с доверенной квитанцией. Файлов — {count}."
     else:
-        movie = pick(ui, "Исходное видео для сверки обеих копий", "*.mp4 *.webm")
+        movie = pick(ui, "Исходное видео вне папки копий", "*.mp4 *.webm")
         side = required(ui.choice("Открыть после проверки", {"A": "Копия A", "B": "Копия B"}))
         if side not in ("A", "B"):
             raise Cancelled
@@ -54,13 +54,11 @@ def reopen(ui, launch):
                 "internal": "Без исходного TSV (можно задать SHA256 и число строк)"}))
             if mode == "external":
                 tsv = pick(ui, "Исходный TSV вне папки копий", "*.tsv", (".tsv",))
-                if root in tsv.parents:
-                    raise IntakeError("Выберите внешний исходник TSV.")
             elif mode != "internal":
                 raise Cancelled
         options, status = references(ui, root, tsv)
         count = verify(root, movie, tsv, **options)
-        message = f"В A и B совпало по {count} файлов."
+        message = f"В A и B совпало по {count} файлов. {PAIR_NOTE}"
         if not tsv and (root/"A/speech/source.tsv").is_file():
             message += " Без внешнего TSV."
     if status:

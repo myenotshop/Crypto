@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 import stat
+from os.path import samestat
 from fractions import Fraction
 from itertools import zip_longest
 from timeline import inspect_tsv
@@ -13,16 +14,24 @@ from review import manifest
 from speech import local, parse, srt_reference
 
 
-def ordinary(path):
+PAIR_NOTE = ("Видео выбрано вне папки пары. Происхождение выбранных файлов не доказано. "
+             "Отдельная копия с теми же байтами пройдёт сверку.")
+
+
+def ordinary(path, external=()):
     meta = path.lstat()
     if (not (stat.S_ISREG(meta.st_mode) or stat.S_ISDIR(meta.st_mode))
             or getattr(meta, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
         raise IntakeError("link_or_special_file")
     if stat.S_ISDIR(meta.st_mode):
         for child in path.iterdir():
-            ordinary(child)
-    elif meta.st_nlink != 1:
-        raise IntakeError("shared_file")
+            ordinary(child, external)
+    else:
+        for identity, message in external:
+            if samestat(meta, identity):
+                raise IntakeError(message)
+        if meta.st_nlink != 1:
+            raise IntakeError("shared_file")
 
 
 def check_tsv(folder, binding, original, expected_sha, expected_count=None):
@@ -166,7 +175,7 @@ def check_srt(folder, receipt, srt_sha256=None, srt_count=None):
 def tsv_status(digest, count, original=None):
     checks = []
     if original:
-        checks.append("Сверено с внешним TSV.")
+        checks.append("Сверено с TSV вне папки пары.")
     if digest is not None:
         checks.append("Байты TSV совпали с заданным SHA256.")
     if count is not None:
@@ -182,7 +191,20 @@ def verify(folder, original, tsv=None, tsv_sha256=None, *, tsv_count=None, srt_s
     root = local(folder)
     if root.name != "ready":
         raise IntakeError("not_ready")
-    return check_contents(root, original, tsv, tsv_sha256,
+    movie = local_path(original)
+    if tsv is not None:
+        tsv = local(tsv, (".tsv",))
+    # Pair verification only. Compare file IDs in the existing safety walk,
+    # including aliases where resolved path components differ across drives.
+    external = []
+    for path, kind in ((movie, "видео"), (tsv, "TSV")):
+        if path is None:
+            continue
+        message = f"Выберите {kind} вне папки пары, без ссылок на её файлы."
+        if root in path.parents:
+            raise IntakeError(message)
+        external.append((path.stat(), message))
+    return check_set(root, movie, ("A", "B"), tsv, tsv_sha256, source_ids=external,
                      tsv_count=tsv_count, srt_sha256=srt_sha256, srt_count=srt_count)
 
 
@@ -226,8 +248,9 @@ def check_evidence(folder, expected):
         raise IntakeError("evidence_changed")
 
 
-def check_set(root, source, labels, tsv=None, tsv_sha256=None, *, tsv_count=None, srt_sha256=None, srt_count=None):
-    ordinary(root)
+def check_set(root, source, labels, tsv=None, tsv_sha256=None, *, tsv_count=None, srt_sha256=None, srt_count=None,
+              source_ids=()):
+    ordinary(root, source_ids)
     if {p.name for p in root.iterdir()} != {"receipt.json",*labels}:
         raise IntakeError("unexpected_contents")
     digest = fingerprint(source)
@@ -275,6 +298,7 @@ if __name__ == "__main__":
     except (OSError, ValueError, RecursionError) as exc:
         print("Сверка не пройдена.", str(exc) if isinstance(exc, IntakeError) else "Проверьте путь и квитанцию.")
         raise SystemExit(2)
+    print(PAIR_NOTE)
     if args.srt_sha256 is not None:
         print("Байты SRT совпали с заданным SHA256. Полнота речи не проверена.")
     elif args.srt_count is not None:
