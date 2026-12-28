@@ -39,26 +39,70 @@ def prepare(prev_id, prev_ask, prev_ask_head, prev_to, cue_to, path, data, rules
              path=path, blob=blob_sha(data), cue_from=a, cue_to=cue_to, line_from=lo, line_to=hi, fragment_sha256=f, rules_sha256=h(rules))
     c["digest"] = digest(c); return c
 
-def _prs(s, kind, i): return [p for p in s["prs"] if p["title"].strip() == "ENOT-HM-%s %s" % (kind, i)]
+def _prs(s, kind, i): return [p for p in s["prs"] if p["title"] == "ENOT-HM-%s %s" % (kind, i)]
 def _pair(c, s):
     a, b = _prs(s, "ASK", c["prev_id"]), _prs(s, "ACK", c["prev_id"])
     return (a[0], b[0]) if len(a) == len(b) == 1 else (None, None)
 
 def c_digest(c, s): return c["digest"] == digest(c)
-def c_sealed(c, s):  # время наблюдения квитанции даёт внешняя сторона, не сама квитанция
-    t = s["observed"].get(digest(c)); acks = [p["created"] for p in _prs(s, "ACK", c["prev_id"])]
-    return t is not None and all(t < x for x in acks)
-def c_events(c, s): return len(s["prs"]) == len({p["n"] for p in s["prs"]}) and {p["n"] for p in s["prs"]} == set(range(s["first_pr"], s["last_pr"] + 1))
+def c_sealed(c, s):  # externally observed, strictly inside the ASK→ACK window
+    t = s["observed"].get(digest(c))
+    asks = _prs(s, "ASK", c["prev_id"])
+    acks = _prs(s, "ACK", c["prev_id"])
+    # Pair uniqueness is an independent gate; do not mistake no pair for READY.
+    return type(t) is int and 0 < t <= s["now"] and all(p["created"] < t for p in asks) and all(t < p["created"] for p in acks)
+
+def c_events(c, s):
+    first, last, now = s["first_pr"], s["last_pr"], s["now"]
+    if any(type(v) is not int for v in (first,last,now)) or not (0 < first <= last and now > 0):
+        return False
+    prs = s["prs"]
+    if not isinstance(prs, list) or len(prs) != last-first+1:
+        return False
+    if any(type(p["n"]) is not int or type(p["created"]) is not int or not 0 < p["created"] <= now for p in prs):
+        return False
+    # No potentially enormous allocated range from untrusted boundary values.
+    return sorted(p["n"] for p in prs) == list(range(first,last+1))
+
+def _verified_pair(a, b, i):
+    return bool(a) and bool(b) and a["created"] < b["created"] and a["ref"] == "enot-hm-ask-" + i and all(
+        p["user"] == "myenotshop" and p["same_repo"] is True and p["base"] == "main"
+        and type(p["head"]) is str and re.fullmatch(r"[0-9a-f]{40}", p["head"]) is not None
+        for p in (a,b))
+
 def c_pair(c, s):
     a, b = _pair(c, s)
-    return bool(a) and a["n"] == c["prev_ask"] and a["head"] == c["prev_ask_head"] and a["created"] < b["created"] and \
-        a["ref"] == "enot-hm-ask-" + c["prev_id"] and all(p["user"] == "myenotshop" and p["same_repo"] and p["base"] == "main" for p in (a, b))
-def c_accepted(c, s):  # приёмка смысла остаётся за участницей: читается только её готовый итог
+    return _verified_pair(a,b,c["prev_id"]) and a["n"] == c["prev_ask"] and a["head"] == c["prev_ask_head"]
+
+def c_accepted(c, s):  # semantic acceptance is external and pinned to the exact pair
     r = s["results"].get(c["prev_id"]); acks = _prs(s, "ACK", c["prev_id"])
     return bool(r) and r["status"] == "accepted" and r["ask_head"] == c["prev_ask_head"] and [p["head"] for p in acks] == [r["ack_head"]]
-def c_unique(c, s): return not any(c["next_id"] in (p["title"] + " " + p["ref"]).replace("enot-hm-ask-", " ").split() for p in s["prs"]) and c["next_id"] not in s["results"] and c["next_id"] not in s["branches"]
-def c_parallel(c, s): return not [p["n"] for p in s["prs"] if p["title"].startswith("ENOT-HM-ASK ") and p["title"].split()[-1] not in s["results"]
-                                  and p["title"].split()[-1] not in (c["prev_id"], c["next_id"])]
+
+def c_unique(c, s):
+    i = c["next_id"]
+    branch_aliases = {i, "enot-hm-ask-"+i, "refs/heads/enot-hm-ask-"+i}
+    return (not any(i in (p["title"] + " " + p["ref"]).replace("enot-hm-ask-", " ").split()
+                    for p in s["prs"])
+            and i not in s["results"] and branch_aliases.isdisjoint(s["branches"]))
+
+def c_parallel(c, s):
+    for p in s["prs"]:
+        title = p["title"]
+        if not title.strip().startswith("ENOT-HM-ASK "):
+            continue
+        match = re.fullmatch(r"ENOT-HM-ASK (HM-[A-Z0-9-]+)", title)
+        if match is None:
+            return False
+        i = match[1]
+        if i in (c["prev_id"],c["next_id"]):
+            continue
+        a, b = _prs(s, "ASK", i), _prs(s, "ACK", i)
+        r = s["results"].get(i)
+        if not (len(a)==len(b)==1 and _verified_pair(a[0],b[0],i) and r and
+                r["status"]=="accepted" and r["ask_head"]==a[0]["head"] and r["ack_head"]==b[0]["head"]):
+            return False
+    return True
+
 def c_source(c, s):
     d = s["sources"].get(c["path"])
     return d is not None and blob_sha(d) == c["blob"] and fragment(d, c["cue_from"], c["cue_to"]) == (c["line_from"], c["line_to"], c["fragment_sha256"])
@@ -66,7 +110,10 @@ def c_rules(c, s): return s["rules"] is not None and h(s["rules"]) == c["rules_s
 def c_continuity(c, s): return s["prev_to"] is not None and c["cue_from"] == s["prev_to"] + 1 and c["next_id"] == "%s-%d" % (c["prev_id"].rsplit("-", 1)[0], c["cue_from"])
 def c_pause(c, s): return s["paused"] is False
 def c_quota(c, s):
-    q = s["quota"]; return q is not None and 0 <= q["used"] < QUOTA_LIMIT and 0 <= s["now"] - q["at"] <= QUOTA_AGE
+    q = s["quota"]
+    # Caller must supply maximum of all relevant confirmed included-quota windows.
+    return (isinstance(q,dict) and type(q["used"]) in (float,int) and type(q["at"]) is int
+            and type(s["now"]) is int and 0 <= q["used"] < QUOTA_LIMIT and 0 <= s["now"] - q["at"] <= QUOTA_AGE)
 CHECKS = dict(digest=c_digest, sealed=c_sealed, events=c_events, pair=c_pair, accepted=c_accepted, unique=c_unique, parallel=c_parallel,
               source=c_source, rules=c_rules, continuity=c_continuity, pause=c_pause, quota=c_quota)
 
