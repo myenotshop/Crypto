@@ -2,8 +2,17 @@
 import os
 
 from media import IntakeError, fingerprint
-from own import Cancelled, Dialogs, pick, required
+from own import Cancelled, Dialogs, pick, required, srt_status
 from verify import verify, verify_single
+
+
+def late_srt(ui, root):
+    if not any((root/side/"speech/source.srt").is_file() for side in ("A", "B")):
+        return {}, ""
+    digest, count = ui.reference("SRT")
+    ref = (dict(reference_sha256=digest, expected_count=count)
+           if digest is not None or count is not None else None)
+    return dict(srt_sha256=digest, srt_count=count), srt_status(ref)
 
 
 def reopen(ui, launch):
@@ -14,7 +23,10 @@ def reopen(ui, launch):
     stamp = fingerprint(receipt)
     if root.name == "single":
         trusted = required(ui.stamp()).strip().lower()
-        side,count = verify_single(root,trusted)
+        if trusted != stamp:
+            raise IntakeError("untrusted_receipt")
+        options, status = late_srt(ui, root)
+        side, count = verify_single(root, trusted, **options)
         message = f"Копия {side} совпала с доверенной квитанцией. Файлов — {count}."
     else:
         movie = pick(ui, "Исходное видео для сверки обеих копий", "*.mp4 *.webm")
@@ -35,14 +47,15 @@ def reopen(ui, launch):
                     raise IntakeError("Выберите внешний исходник TSV.")
             elif mode != "internal":
                 raise Cancelled
-        count = verify(root, movie, tsv)
+        options, status = late_srt(ui, root)
+        count = verify(root, movie, tsv, **options)
         message = f"В A и B совпало по {count} файлов."
         if tsv:
             message += " Сверено с внешним TSV."
         elif (root/"A/speech/source.tsv").is_file():
             message += " Без внешнего TSV."
-    if (root/side/"speech/source.srt").is_file():
-        message += " Сверено внутри пакета. Новый внешний эталон SRT не вводился. Полнота речи не проверена."
+    if status:
+        message += " При этом открытии SRT проверен внутри пакета. " + status
     if fingerprint(receipt) != stamp:
         raise IntakeError("Квитанция изменилась.")
     page = root / side / "index.html"

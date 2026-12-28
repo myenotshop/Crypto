@@ -172,7 +172,7 @@ def check_contents(root, original, tsv=None, tsv_sha256=None, *, srt_sha256=None
                      srt_sha256=srt_sha256, srt_count=srt_count)
 
 
-def verify_single(folder, trusted):
+def verify_single(folder, trusted, *, srt_sha256=None, srt_count=None):
     root = local(folder)
     receipt = root/"receipt.json"
     if root.name != "single":
@@ -187,7 +187,7 @@ def verify_single(folder, trusted):
     movies = [root/side/name for name in ("lesson.mp4","lesson.webm") if (root/side/name).is_file()]
     if len(movies) != 1:
         raise IntakeError("missing_movie")
-    count = check_set(root,movies[0],(side,))
+    count = check_set(root, movies[0], (side,), srt_sha256=srt_sha256, srt_count=srt_count)
     if fingerprint(receipt) != trusted:
         raise IntakeError("changed_receipt")
     return side,count
