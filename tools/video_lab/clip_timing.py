@@ -51,10 +51,12 @@ def decode(path, info):
         tick = Fraction(s["time_base"])
         tracks[s["index"]] = SimpleNamespace(audio=s["kind"] == "audio", tick=tick,
                                              info=dict(s, sample_rate=1/tick))
-    table = media._clock_tables(path, tracks)
+    table = media._clock_tables(path, tracks, require_video_bounds=True)
     v, a = streams["video"], streams["audio"]
     vr, ar = table[v["index"]], table[a["index"]]
     vt, at = tracks[v["index"]].tick, tracks[a["index"]].tick
+    require(all(x[2]+x[3] == y[2] for x, y in zip(vr, vr[1:])),
+            media.VIDEO_BOUNDS_ERROR)
     require(all(x[2]+x[3] == y[2] for x, y in zip(ar, ar[1:])), "Разрыв звука")
     duration = sum(x[3] for x in ar)*at
     times = np.array([float(x[2]*vt) for x in vr])
@@ -73,12 +75,7 @@ def decode(path, info):
     require(count <= len(pcm) <= count+pad, "Число отсчётов изменилось")
     # MP4 samples in presentation order. Never fill a gap with a hold
     # inferred from the next timestamp or the audio duration.
-    bounds = []
-    for i, (_, _, pts, length) in enumerate(vr):
-        stop = pts + length
-        if i+1 < len(vr):
-            stop = min(stop, vr[i+1][2])
-        bounds.append((pts*vt, stop*vt))
+    bounds = [(pts*vt, (pts+length)*vt) for _, _, pts, length in vr]
     return SimpleNamespace(frames=frames, times=times, pcm=pcm[:count],
                            video_bounds=bounds, audio_begin=ar[0][2]*at,
                            rate=int(1/at), samples=int(duration/at),

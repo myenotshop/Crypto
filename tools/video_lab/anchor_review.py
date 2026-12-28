@@ -15,6 +15,7 @@ from anchor_trace import trace
 
 
 MESSAGES = {
+    "video_bounds": media.VIDEO_BOUNDS_ERROR,
     "input": "Проверьте доступ к локальному файлу MP4.",
     "numpy": "Для сравнения нужен NumPy.",
     "temporary": "Проверьте локальную временную папку и права на запись и удаление.",
@@ -43,7 +44,8 @@ def failure(stage, exc=None):
     elif isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
         code = "disk"
     elif isinstance(exc, media.IntakeError):
-        code = {"declared_limit": "limit", "input": "input", "insufficient_data": "insufficient",
+        code = {media.VIDEO_BOUNDS_ERROR: "video_bounds",
+                "declared_limit": "limit", "input": "input", "insufficient_data": "insufficient",
                 "timeout": "timeout", "source_mismatch": "changed",
                 "source_changed": "changed", "size_limit": "size",
                 "Пилот до 60 с и 1800 кадров на файл": "limit"}.get(str(exc), stage)

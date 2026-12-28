@@ -318,7 +318,17 @@ def _require_clock(ok):
         raise ValueError("unsupported or ambiguous MP4 clock")
 
 
-def _clock_tables(path, tracks):
+VIDEO_BOUNDS_ERROR = "Нельзя подтвердить длительности показа кадров MP4. Возможны пропуски."
+
+
+def _check_video_steps(durations, offsets):
+    # stts advances decoding time. Sorting by PTS does not convert its
+    # variable steps into display durations, including the final sample.
+    if not all(durations) or (any(offsets) and min(durations) != max(durations)):
+        raise IntakeError(VIDEO_BOUNDS_ERROR)
+
+
+def _clock_tables(path, tracks, *, require_video_bounds=False):
     """Expected samples in presentation order, identified by local byte ranges."""
     with _mp4_reader(path) as (bounds, read, boxes, single):
         movie = single(bounds, b"moov")
@@ -425,6 +435,13 @@ def _clock_tables(path, tracks):
                 # First audio packet may be trimmed, not silently discarded.
                 visible.append((pos, size, lead+max(pts, 0), duration+min(pts, 0)))
             _require_clock(visible)
+            if require_video_bounds and not audio:
+                # A terminal zero sample strictly outside the visible interval
+                # at the edit boundary contributes no displayed frame.
+                if (limit is not None and len(visible) == n-1
+                        and samples[-1][0] == limit and samples[-1][3] == 0):
+                    durations = durations[:-1]
+                _check_video_steps(durations, offsets)
             result[track.info["index"]] = visible
         ranges.sort()
         _require_clock(all(a[1] <= b[0] for a, b in zip(ranges, ranges[1:])))
