@@ -307,11 +307,25 @@ function playerOrigin(){
 }
 const displayStream=m.streams?.find(r=>r.kind==="video");
 const rotation=displayStream?.rotation, transform=displayStream?.display_transform;
-const displayWarning=transform==="mirror"?"Зеркальное отражение в файле, возможен также поворот":
+const streamWarning=transform==="mirror"?"Зеркальное отражение в файле, возможен также поворот":
  ["unknown","other"].includes(transform)?"Преобразование изображения в файле, ориентация не подтверждена":
  rotation?"Поворот в файле "+rotation+"°":"";
-const cellOrientation=displayWarning?" (номера до поворота и отражения, плеер может показывать иначе)":"";
-if(displayWarning)put("orientation",displayWarning+". Номера относятся к исходной сетке PNG. Сверьте снимки, если они есть.");
+const geometry=displayStream?.geometry??{};
+const geometryNotes=[];
+if(streamWarning)geometryNotes.push(streamWarning);
+if(Number.isInteger(geometry.matrix_frame))
+ geometryNotes.push("Преобразование в кадре №"+geometry.matrix_frame+" (с нуля). Плеер может изменить ориентацию");
+if(geometry.pixel_ratios?.length){
+ let note="Пропорции пикселя "+geometry.pixel_ratios.join(", ")+(geometry.more_ratios?" и другие":"")+
+  ". Плеер может растянуть изображение относительно PNG. Сверьте углы и расстояния";
+ if(Number.isInteger(geometry.change_frame))note+=". Первая смена пропорций — кадр №"+geometry.change_frame+
+  " (с нуля)"+(Number.isFinite(geometry.change_pts_s)?", PTS "+Number(geometry.change_pts_s.toFixed(6))+" с":"");
+ geometryNotes.push(note);
+}
+const displayWarning=geometryNotes.length?geometryNotes.join(". ")+
+ ". Номера относятся к исходной сетке PNG. Просмотр не подтверждает совпадение геометрии.":"";
+const cellOrientation=displayWarning?" (исходная сетка PNG, плеер может показывать иначе)":"";
+if(displayWarning)put("orientation",displayWarning);
 if(d.grid){
  const [cols,rows]=d.grid;
  put("gridHint","Сетка "+cols+"×"+rows+" слева направо, сверху вниз по исходному кадру. Ряды "+
@@ -654,6 +668,7 @@ function report(){
   "Вне дорожки экрана · "+outside(videoTrack)+" · вне звуковой дорожки · "+outside(audioTrack),
   "Экран · "+state(videoTrack)+" · вне данных или сбой "+rangesText(minus(domain,availableScreen)),
   "Звук · "+state(audioTrack)+" · вне данных или сбой "+rangesText(minus(domain,audioBase))];
+ if(displayWarning)warnings.push(displayWarning);
  if(stretches.length)warnings.push(caution);
  if(risks)warnings.unshift(risks);
  if(trackWarning)warnings.unshift(trackWarning);
