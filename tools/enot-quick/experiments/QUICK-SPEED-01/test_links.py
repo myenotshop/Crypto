@@ -115,6 +115,16 @@ class Meaning(unittest.TestCase):
     def test_one_showing_across_part_border(self):
         views=[dict(ETH,id='1.1',frames=[46,47]),dict(ETH,id='2.1',frames=[48,49]),dict(ETH,id='2.2',frames=[60])]
         self.assertEqual([v['frames'] for v in links.joined(views,range(120))],[[46,47,48,49],[60]])
+    def test_spoken_number_differs_and_is_corrected_later(self):
+        # Учебный аналог случая 3.2: сказано 0.75, на экране 0.705, поправка звучит в другой части.
+        chart=dict(EMPTY,symbol='EURUSD',labels=['середина 0.705'])
+        said=lambda x:dict(symbols=['EURUSD'],labels=['середина '+x])
+        book,_,_,_=lesson({i:chart for i in range(28,36)},{1:said('0.75'),2:said('0.705')},self.times,
+                          [cue(1,30000,33000,'середина 0.75'),cue(2,80000,83000,'не 0.75, а 0.705')])
+        first,second=book['claims']['Codex']
+        self.assertNotIn('confirmed',[x['status'] for x in first['links']])
+        self.assertEqual((second['status'],second['links'][0]['relation']),('confirmed','earlier'))
+        self.assertEqual(first['labels'],['середина 0.75'])       # сказанное не исправлено молча
     def test_silent_frames_are_listed(self):
         book,_,_,_=lesson({},{},self.times,[cue(1,30000,33000)])
         self.assertEqual([(x['first'],x['last']) for x in book['no_speech']],[(0,29),(33,119)])
