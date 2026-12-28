@@ -1295,6 +1295,88 @@ def _mark_scan(a, b, times):
     return rows, concerns
 
 
+# V87. Inspect the entire duration of each difference, not just its edges.
+# A missing moving pointer can occupy a different cell on every frame.
+_MARK_FAILURES = (ValueError, OSError, ArithmeticError, LookupError, MemoryError,
+                  subprocess.SubprocessError)
+
+
+def _local_difference(left, right, size):
+    """Peak mean absolute Y/U/V residual in overlapping 8x8 display cells."""
+    cols, rows = (n//4 for n in size)
+    peak = np.zeros((rows-1, cols-1), dtype=np.float32)
+    offset = 0
+    for scale in (4, 2, 2):
+        length = rows*cols*scale*scale
+        x = np.frombuffer(left, np.uint8, length, offset)
+        y = np.frombuffer(right, np.uint8, length, offset)
+        diff = np.subtract(x, y, dtype=np.int16)
+        np.abs(diff, out=diff)
+        tile = diff.reshape(rows, scale, cols, scale).sum((1, 3), dtype=np.int32)
+        block = tile[1:] + tile[:-1]
+        np.maximum(peak, (block[:, 1:] + block[:, :-1]) * (0.25/scale**2), out=peak)
+        offset += length
+    row, col = np.unravel_index(peak.argmax(), peak.shape)
+    high = float(peak[row, col])
+    # Ignore a few isolated cells when estimating compression noise.
+    # Broad disagreements remain review items even with no isolated peak.
+    rank = peak.size - 1 - min(160, peak.size//20)
+    floor = max(4.5, 2*float(np.partition(peak.ravel(), rank)[rank]))
+    widespread = np.count_nonzero(peak > 9) >= max(1, peak.size//20)
+    box = [int(4*col), int(4*row), int(4*col+8), int(4*row+8)]
+    return high, floor, bool(widespread), box
+
+
+def _append_interval(intervals, start, stop):
+    if intervals and intervals[-1][1] == start:
+        intervals[-1][1] = stop
+    else:
+        intervals.append([start, stop])
+
+
+def _review_places(paths, bounds, size, count):
+    require(size[0]*size[1] <= 1920*1080, "memory_limit")
+    require(count <= 18000, "frame_limit")
+    runs, noisy, broad = [], [], []
+    with detail_reader(paths[0], size, len(bounds)) as left, detail_reader(
+            paths[1], size, len(bounds)) as right:
+        for i in range(count):
+            a, b = map(float, bounds[i])
+            high, floor, wide, box = _local_difference(left(i), right(i), size)
+            if floor > 4.5 or wide:
+                _append_interval(noisy, a, b)
+            if wide:
+                _append_interval(broad, a, b)
+            if high <= floor and not wide:
+                continue
+            if runs and runs[-1][1] == a:
+                runs[-1][1] = b
+                if high > runs[-1][2]:
+                    runs[-1][2:] = high, box
+            else:
+                runs.append([a, b, high, box])
+    until = float(bounds[count-1][1])
+    # Preserve clean gaps, even when the suggested playback margins overlap.
+    kept = sorted(runs, key=lambda run: -run[2])[:12]
+    places, unlisted, watch = [], [], []
+    for a, b, high, box in runs:
+        start, stop = max(0., a-.2), min(until, b+.2)
+        if watch and start <= watch[-1][1]:
+            watch[-1][1] = stop
+        else:
+            watch.append([start, stop])
+        if len(places) < 12 and [a, b, high, box] in kept:
+            places.append(dict(clip_s=[start, stop], original_s=[start, stop],
+                               difference_s=[a, b], peak=high, box=box))
+        else:
+            unlisted.append([a, b])
+    share = sum(b-a for a, b in watch)/until
+    return dict(state="review_only", places=places, overflow=bool(unlisted),
+                unlisted_s=unlisted, noisy=noisy, broad_s=broad,
+                watch_share=round(share, 4), low_selectivity=share >= .8,
+                unmeasured_s=[[until, float(bounds[-1][1])]] if count < len(bounds) else [])
+
+
 def mark_timing(paths, pair):
     """Optional review hints, isolated from the main comparison and its verdict."""
     end = max(float(track.video_bounds[-1][1]) for track in pair)
@@ -1303,20 +1385,37 @@ def mark_timing(paths, pair):
                   note="Только подсказка для просмотра обоих видео целиком. Плюс — в копии позже. "
                        "Рамка указывает одно окно. Причина и тождество меток неизвестны. "
                        "Сжатие может изменить время. Пустой список не подтверждает сохранность.")
+    places = result["places"] = dict(
+        method="V87", state="unavailable", review_credit=False, places=[], unlisted_s=[],
+        overflow=False, noisy=[], broad_s=[], unmeasured_s=[[0., end]],
+        note="На общей шкале обоих видео difference_s — видимое отличие, clip_s и original_s "
+             "— куда перемотать с запасом. Рамка только для самого сильного окна. "
+             "unlisted_s — остальные отличия на обеих шкалах. noisy — слабые детали могли "
+             "потеряться, broad_s — обширные отличия. watch_share учитывает все места "
+             "с запасом. low_selectivity — занято от 80%, смотреть подряд, рамку нельзя считать "
+             "локализацией события. unmeasured_s не проверено. Сжатие может создать или скрыть отличие. "
+             "Пустой список ничего не доказывает. Проверить оба видео и весь звук полностью.")
     try:
         w, h = size = detail_size(paths[0])
         require(size == detail_size(paths[1]) and not (w%4 or h%4), "unsupported_size")
         total = len(pair[0].video_bounds)
-        require(total*3*(w//4-1)*(h//4-1)*8 <= 128_000_000, "memory_limit")
+        require(total <= 18000, "frame_limit")
         count = _mark_grid(*pair)
+        try:
+            places.update(_review_places(paths, pair[0].video_bounds, size, count))
+        except _MARK_FAILURES as exc:
+            places["reason"] = str(exc) if isinstance(exc, media.IntakeError) else "measurement_failed"
+        require(total*3*(w//4-1)*(h//4-1)*8 <= 128_000_000, "memory_limit")
         times = [float(t) for t, _ in pair[0].video_bounds[:count]]
         until = float(pair[0].video_bounds[count-1][1])
         a, b = (_mark_windows(path, size, total, count) for path in paths)
         rows, concerns = _mark_scan(a, b, times)
         result.update(state="review_only", candidates=rows, uncertain_windows=concerns,
                       unmeasured_s=[[until, end]] if until < end else [])
-    except (ValueError, OSError, ArithmeticError, LookupError, MemoryError, subprocess.SubprocessError) as exc:
+    except _MARK_FAILURES as exc:
         result["reason"] = str(exc) if isinstance(exc, media.IntakeError) else "measurement_failed"
+        if places["state"] == "unavailable":
+            places.setdefault("reason", result["reason"])
     return result
 
 
@@ -1414,7 +1513,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="После двух независимых разборов. Только чтение.")
     parser.add_argument("clip")
     parser.add_argument("original")
-    parser.add_argument("--marks", action="store_true", help="V86: проверить отдельные изменения на общей шкале")
+    parser.add_argument("--marks", action="store_true", help="V86/V87: проверить отдельные изменения на общей шкале")
     args = parser.parse_args()
     report = compare(args.clip, args.original, marks=args.marks)
     print(json.dumps(report, ensure_ascii=False, indent=2))
