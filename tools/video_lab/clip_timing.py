@@ -955,7 +955,7 @@ def navigation():
                      "Смотреть весь оригинал.")
 
 
-def source_lines(path, bounds):
+def source_lines(path, bounds, *, strict=False):
     """Local navigation only. Never feed these hints into pair selection."""
     report = dict(state="unavailable", checked_transitions=0, edges=[], differences=[],
                   busy=[], breaks=[], high_background=None,
@@ -1008,6 +1008,8 @@ def source_lines(path, bounds):
                                         nav[key].append(dict(**when, segments=items))
                         except (ValueError, ArithmeticError, LookupError, TypeError,
                                 MemoryError, RuntimeError, OSError):
+                            if strict:
+                                raise
                             nav = navigation()
                             nav['state'] = 'unavailable'
                 streak = streak+1 if edge else 0
@@ -1037,6 +1039,8 @@ def source_lines(path, bounds):
                 nav['motion_context'] = motion_context(nav, breaks)
             except (ValueError, ArithmeticError, LookupError, TypeError,
                     MemoryError, RuntimeError, OSError):
+                if strict:
+                    raise
                 nav['motion_context'] = dict(state='unavailable')
         report['navigation'] = nav
         report.update(state="local_only" if checked else "no_pairs", checked_transitions=checked,
@@ -1044,6 +1048,8 @@ def source_lines(path, bounds):
                       high_background=4*hits >= checked if checked else None)
     except (OSError, ValueError, ArithmeticError, LookupError, TypeError, MemoryError,
             RuntimeError, subprocess.SubprocessError) as exc:
+        if strict:
+            raise
         report["reason"] = str(exc) if isinstance(exc, media.IntakeError) else "read_error"
     return report
 
@@ -1260,4 +1266,3 @@ if __name__ == "__main__":
     report = compare(args.clip, args.original)
     print(json.dumps(report, ensure_ascii=False, indent=2))
     raise SystemExit(int(report["state"] == "unknown"))
-

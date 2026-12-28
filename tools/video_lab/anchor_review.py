@@ -1,6 +1,8 @@
 """Local post-review navigation. Same intake limits as clip_timing.decode."""
 import argparse
 import errno
+import hashlib
+from contextlib import contextmanager
 from pathlib import Path
 import tempfile
 import json
@@ -21,7 +23,9 @@ MESSAGES = {
     "intake": "Не удалось проверить контейнер, дорожки или средства FFmpeg.",
     "decode": "Не удалось сверить время или декодировать потоки. Нужны видео и одна моно- или стереодорожка.",
     "size": "Не удалось проверить размер кадра. Нужны чётные стороны и до 3840×2160 точек по площади.",
-    "limit": "Предел пилота 60 секунд и 1800 кадров.",
+    "limit": "Предел пилота — конец шкалы до 60 с и до 1800 кадров. Проверьте также заявленное время и смещение начала.",
+    "interrupted": "Проверка прервана.",
+    "insufficient": "Нужны минимум два соседних кадра и большая сторона от 64 пикселей.",
     "timeout": "Истекло время обработки. Проверьте нагрузку на компьютер.",
     "lines": "Не удалось проверить переходы между соседними кадрами.",
     "trace": "Не удалось дочитать кадры или сверить их с опорой.",
@@ -39,11 +43,55 @@ def failure(stage, exc=None):
     elif isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
         code = "disk"
     elif isinstance(exc, media.IntakeError):
-        code = {"timeout": "timeout", "source_mismatch": "changed",
+        code = {"declared_limit": "limit", "input": "input", "insufficient_data": "insufficient",
+                "timeout": "timeout", "source_mismatch": "changed",
                 "source_changed": "changed", "size_limit": "size",
                 "Пилот до 60 с и 1800 кадров на файл": "limit"}.get(str(exc), stage)
     return dict(state="unavailable", stage=stage, reason=code,
                 note=MESSAGES[code] + " Сравнение не выполнено. Откройте оригинал.")
+
+
+@contextmanager
+def workspace(root):
+    directory = tempfile.TemporaryDirectory(prefix="enot-", dir=str(root))
+    try:
+        yield Path(directory.name)
+    except BaseException as original:
+        try:
+            directory.cleanup()
+        except OSError:
+            original.cleanup_failed = True
+        raise
+    else:
+        directory.cleanup()
+
+
+def read_original(path, length, dst=None):
+    # Bound every read, including hashing a recording that is still growing.
+    digest = hashlib.sha256()
+    try:
+        with path.open("rb") as src:
+            while length:
+                block = src.read(min(length, 1024 * 1024))
+                if not block:
+                    raise media.IntakeError("source_changed")
+                if dst is not None:
+                    try:
+                        if dst.write(block) != len(block):
+                            raise media.IntakeError("short_write")
+                    except OSError as exc:
+                        if exc.errno == errno.ENOSPC or isinstance(exc, TimeoutError):
+                            raise
+                        raise media.IntakeError("short_write") from exc
+                digest.update(block)
+                length -= len(block)
+            if src.read(1):
+                raise media.IntakeError("source_changed")
+    except OSError as exc:
+        if exc.errno == errno.ENOSPC or isinstance(exc, TimeoutError):
+            raise
+        raise media.IntakeError("input") from exc
+    return digest.hexdigest()
 
 
 def review(name):
@@ -54,31 +102,27 @@ def review(name):
             return failure("numpy")
         if path.suffix.lower() != ".mp4":
             raise ValueError("format or dependency")
-        digest = media.fingerprint(path)
+        length = path.stat().st_size
+        digest = read_original(path, length)
         # All tools reopen by name. Keep the same independent bytes across passes.
         stage = "temporary"
         temp_root = Path(tempfile.gettempdir()).resolve(strict=True)
         if str(temp_root).replace(chr(92), "/").startswith("//"):
             raise ValueError("network temp")
-        with tempfile.TemporaryDirectory(prefix="enot-", dir=str(temp_root)) as tmp:
-            snapshot = Path(tmp) / "input.mp4"
-            with path.open("rb") as src, snapshot.open("xb") as dst:
-                remaining = path.stat().st_size
-                while remaining:
-                    block = src.read(min(remaining, 1024 * 1024))
-                    if not block or dst.write(block) != len(block):
-                        raise ValueError("short copy")
-                    remaining -= len(block)
-                if src.read(1):
-                    raise ValueError("source grew")
+        with workspace(temp_root) as tmp:
+            snapshot = tmp / "input.mp4"
+            with snapshot.open("xb") as dst:
+                if read_original(path, length, dst) != digest:
+                    raise media.IntakeError("source_changed")
             stage = "intake"
-            info = media.inspect_media(snapshot, expected_sha256=digest, timeout=120)
+            info = media.inspect_media(snapshot, expected_sha256=digest, timeout=120,
+                                       max_end_s=timing.LIMIT)
             stage = "decode"
             bounds = timing.decode(snapshot, info).video_bounds
             stage = "size"
             size = timing.detail_size(snapshot)
             stage = "lines"
-            source = timing.source_lines(snapshot, bounds)
+            source = timing.source_lines(snapshot, bounds, strict=True)
             if source["state"] != "local_only":
                 raise media.IntakeError(source.get("reason", "source pass"))
             stage = "trace"
@@ -89,7 +133,7 @@ def review(name):
                 raise ValueError("copy changed")
             stage = "temporary"
         stage = "changed"
-        if digest != media.fingerprint(path):
+        if not path.is_file() or digest != read_original(path, length):
             raise ValueError("source changed")
         return dict(state="local_only", sha256=digest, size=size,
                     source_lines=source, anchor_trace=result,
@@ -98,17 +142,36 @@ def review(name):
                          "Список отличий не заменяет просмотр и прослушивание.")
     except (OSError, ValueError, ArithmeticError, LookupError, TypeError, RuntimeError,
             MemoryError, subprocess.SubprocessError) as exc:
-        return failure(stage, exc)
+        result = failure(stage, exc)
+        if getattr(exc, "cleanup_failed", False):
+            result["note"] += " Возможно, временная копия осталась на диске."
+        return result
+
+
+class SafeParser(argparse.ArgumentParser):
+    def error(self, message):
+        raise ValueError("arguments")
+
+
+def main():
+    parser = SafeParser(prog="anchor_review.py", allow_abbrev=False,
+                        description='Укажите путь в кавычках. После двух разборов. '
+                                    'При аварийном выходе в TEMP может остаться копия.')
+    parser.add_argument("original")
+    try:
+        report = review(parser.parse_args().original)
+    except ValueError:
+        report = failure("input")
+    except KeyboardInterrupt:
+        report = failure("interrupted")
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    print(json.dumps(report, ensure_ascii=False, allow_nan=False))
+    return int(report["state"] != "local_only")
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="После двух разборов. Оригинал только для чтения. Нужна временная локальная копия.")
-    parser.add_argument("original")
-    args = parser.parse_args()
-    report = review(args.original)
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8")
-    json.dump(report, sys.stdout, ensure_ascii=False, allow_nan=False)
-    print()
-    raise SystemExit(int(report["state"] != "local_only"))
-
+    try:
+        raise SystemExit(main())
+    except KeyboardInterrupt:
+        raise SystemExit(130) from None

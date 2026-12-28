@@ -675,7 +675,7 @@ def check_avc(path, index, count, limits, timeout, size=None, geometry=None):
         return "unverified"
 
 
-def inspect_media(name, *, timeout=7200, expected_sha256=None):
+def inspect_media(name, *, timeout=7200, expected_sha256=None, max_end_s=None):
     path = local_path(name)
     digest = fingerprint(path)
     if expected_sha256 is not None and digest != expected_sha256.lower():
@@ -711,6 +711,13 @@ def inspect_media(name, *, timeout=7200, expected_sha256=None):
     audio = [t for t in tracks.values() if t.audio]
     if not video:
         raise IntakeError("video_required")
+
+    # Optional rejection only. Metadata can never establish a successful review.
+    if max_end_s is not None:
+        for track in [fmt, *(t.info for t in tracks.values())]:
+            length = num(track.get("duration"))
+            if length is not None and (num(track.get("start_time")) or 0) + length > max_end_s:
+                raise IntakeError("declared_limit")
 
     def decode(line):
         if line.strip():
