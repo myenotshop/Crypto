@@ -1,0 +1,47 @@
+{
+  "normal": {
+    "first_warning": 22,
+    "first_alarm_seen": 24,
+    "first_return": 32,
+    "waiting_decisions": 0,
+    "max_queued": 0,
+    "refusals": 10,
+    "issued": 22
+  },
+  "late": {
+    "first_warning": null,
+    "first_alarm_seen": 29,
+    "first_return": null,
+    "waiting_decisions": 8,
+    "max_queued": 7,
+    "refusals": 31,
+    "issued": 1
+  },
+  "lost": {
+    "first_warning": null,
+    "first_alarm_seen": null,
+    "first_return": null,
+    "waiting_decisions": 31,
+    "max_queued": 30,
+    "refusals": 31,
+    "issued": 1
+  },
+  "stable": {
+    "first_warning": null,
+    "first_alarm_seen": null,
+    "first_return": null,
+    "waiting_decisions": 0,
+    "max_queued": 0,
+    "refusals": 0,
+    "issued": 32
+  },
+  "stable_two_late": {
+    "first_warning": null,
+    "first_alarm_seen": null,
+    "first_return": null,
+    "waiting_decisions": 8,
+    "max_queued": 6,
+    "refusals": 8,
+    "issued": 24
+  }
+}
