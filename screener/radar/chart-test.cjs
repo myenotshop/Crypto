@@ -11,7 +11,8 @@ const doc={hidden:false,addEventListener(){},getElementById(id){return id==='eno
 let calls=[],timer;
 const mock=async url=>{
  calls.push(url);
- if(calls.length===5)throw new TypeError('offline');
+ // Readable temporary server error must retain bounded backoff; opaque failure is checked separately.
+ if(calls.length===5)return {status:503,ok:false};
  if(calls.length>=7)return {status:403,ok:false};
  return {status:200,ok:true,json:async()=>url.endsWith('/time')?{serverTime:900000*50+3000}:Array.from({length:51},(_,i)=>[i*900000,20,25,14+i%5,20+calls.length/2,1,(i+1)*900000-1])}
 };
