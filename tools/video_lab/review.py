@@ -1,6 +1,6 @@
 """One local run. Publish two isolated, byte-identical review folders."""
 import argparse
-from bisect import bisect_left, bisect_right
+from bisect import bisect_right
 import json
 import os
 from pathlib import Path
@@ -20,25 +20,81 @@ def manifest(folder):
             for p in sorted(folder.rglob("*")) if p.is_file()}
 
 
+def timing_events(frames, track):
+    """Mirror review.html pauseAt. A known gap belongs to intervals, not its left frame."""
+    limits = [track.get(key) for key in ("hold_threshold_s", "stretch_threshold_s")]
+    limit = min((v for v in limits if v is not None), default=float("inf"))
+    spacing = float("inf")
+    if len(frames) > 1 and any(r[4] == "unknown" for r in frames):
+        steps = sorted(frames[i][0]-frames[i-1][0] for i in range(1, len(frames)))
+        spacing = 1.5*steps[(len(steps)-1)//2]
+        del steps
+
+    def length(i):
+        row = frames[i]
+        if row[5] is not None:
+            return row[5]-row[0]
+        if i+1 < len(frames) and frames[i+1][4] == "unknown":
+            return frames[i+1][0]-row[0]
+        return 0
+
+    def step(i):
+        return frames[i+1][0]-frames[i][0] if i+1 < len(frames) else 0
+
+    def slow(i, measure):
+        value = measure(i)
+        if value <= 0:
+            return False
+        nearby = sorted(v for j in range(max(0, i-5), min(len(frames), i+6))
+                        if j != i and (v := measure(j)) > 0)
+        return len(nearby) >= 4 and value > 1.5*nearby[len(nearby)//2]+1e-9
+
+    for i, row in enumerate(frames):
+        start, end = row[0], row[5]
+        following = frames[i+1] if i+1 < len(frames) else None
+        if end is not None and end-start > limit+1e-9:
+            yield start, end, "hold"
+        elif following and following[4] == "unknown" and step(i) > spacing+1e-9:
+            yield start, following[0], "spacing"
+        elif slow(i, length):
+            yield (start, end, "frame") if end is not None else (start, following[0], "spacing")
+        elif following and following[4] != "gap" and slow(i, step):
+            yield start, following[0], "step" if end is not None else "spacing"
+
+
 def mark_stretches(frames, speech):
-    """Index half-open PTS intervals, including overlaps. TSV gives points only."""
+    """First half-open intersection per type. TSV gives points only."""
     captions = speech.get("captions")
-    if not captions:
+    if not captions or not captions["rows"]:
         return
     track = next(t for t in speech["media"]["streams"] if t["kind"] == "video")
-    limit = min(track["hold_threshold_s"], track["stretch_threshold_s"]) if track.get("stretch_threshold_s") is not None else None
-    if limit is None:
-        return
-    starts, ends = [], []
-    for start, _, _, _, _, end, *_ in frames:
-        if end is not None and end-start > limit+1e-9:
-            starts.append(start)
-            ends.append(max(end, ends[-1]) if ends else end)
-    for cue in captions["rows"]:
-        start, end = cue["start_pts_s"], cue["end_pts_s"]
-        n = bisect_right(starts, start) if end is None else bisect_left(starts, end)
-        if n and ends[n-1] > start and "possible_video_hold" not in cue["flags"]:
-            cue["flags"].append("possible_video_hold")
+
+    def attach(events, flag):
+        # Retain only increasing right edges. A contained interval cannot
+        # be the first match. Bisect on ends also handles nested cues.
+        ends, index = [], []
+        for left, right, kind in events:
+            if not ends or right > ends[-1]:
+                ends.append(right)
+                index.append((left, right, kind))
+        for cue in captions["rows"]:
+            start, end = cue["start_pts_s"], cue["end_pts_s"]
+            i = bisect_right(ends, start)
+            if i == len(index):
+                continue
+            left, right, kind = index[i]
+            if (left > start if end is None else left >= end):
+                continue
+            if flag not in cue["flags"]:
+                cue["flags"].append(flag)
+            if "video_hint" not in cue or left < cue["video_hint"][0]:
+                cue["video_hint"] = [left, right, kind]
+
+    events = list(timing_events(frames, track))
+    attach((e for e in events if e[2] == "hold"), "possible_video_hold")
+    attach((e for e in events if e[2] != "hold"), "video_timing_change")
+    attach(sorted((g["from_s"], g["to_s"], g["kind"]) for g in track.get("intervals", [])),
+           "video_discontinuity")
 
 
 def page(folder, speech, screen):

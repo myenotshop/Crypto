@@ -105,6 +105,8 @@ a{color:#95e4d8}figure{margin:0}img{display:block}figcaption{color:#b5cbdc}[hidd
 <small id="visible" aria-live="polite"></small>
 <div id="cues"></div>
 <p id="selected"></p><p id="quote"></p>
+<button id="cueTiming" hidden>К началу первого предупреждения</button>
+<button id="cueReturn" hidden>Вернуться к реплике</button>
 <p id="channels" hidden>Стерео · WAV от начала звуковой дорожки.
 <a href="speech/left.wav" target="_blank" rel="noopener">Левый канал</a> ·
 <a href="speech/right.wav" target="_blank" rel="noopener">Правый канал</a></p>
@@ -234,7 +236,7 @@ const words={gap:"разрыв",overlap:"наложение",unknown:"неизв
  whole_second_start_only:"только начало, до секунды",manual_offset_unverified:"ручная поправка",
  check_sparse_text:"редкий текст",same_start:"одинаковое начало",
  outside_video:"за границами видео",no_audio:"нет звука",outside_audio:"за границами звука",
- possible_video_hold:"возможная потеря изображения",video_discontinuity:"разрыв изображения",audio_discontinuity:"разрыв звука"};
+ possible_video_hold:"возможная потеря изображения",video_timing_change:"проверьте темп видео",video_discontinuity:"разрыв или наложение меток видео",audio_discontinuity:"разрыв звука"};
 const labels={mix_loss:"Нужна проверка каналов",no_audio:"нет дорожки",model_missing:"нет модели",external_captions:"внешний текст",
  local_unverified:"локальное распознавание",invalid_engine_output:"ошибка распознавания",
  engine_or_model_missing:"нет программы или модели",engine_missing:"нет программы",
@@ -451,7 +453,14 @@ function tileSteps(row){
  }
  return " · шаг RGB по ячейкам "+values.join(", ");
 }
-function show(t,chosen=null){
+function timingLabel(r){
+ if(!r?.video_hint)return "";
+ const [from,to,kind]=r.video_hint;
+ const label={hold:"растянутый кадр",frame:"кадр дольше соседних",spacing:"шаг при неизвестном конце кадра",
+  step:"шаг между началами кадров",gap:"разрыв меток видео",overlap:"наложение меток видео"}[kind];
+ return label+" · PTS "+from+"–"+to+" с";
+}
+function show(t,chosen=null,back=null){
  if(!Number.isFinite(t))return;
  el("begin").value=el("finish").value="";
  put("markStatus","");
@@ -515,6 +524,13 @@ function show(t,chosen=null){
  const next=f[current+1];
  if(chosen&&next&&next[0]-t<=.001000001)
   el("note").textContent+=" До кадра №"+(current+1)+" не более 1 мс. Возможна погрешность метки. Сравните обе стороны кнопкой «Кадр →».";
+ const jump=el("cueTiming"),ret=el("cueReturn");
+ jump.hidden=!chosen?.video_hint;
+ jump.onclick=jump.hidden?null:()=>show(chosen.video_hint[0],null,chosen);
+ ret.hidden=!back;
+ ret.onclick=back?()=>show(back.start_pts_s,back):null;
+ if(back)ret.textContent="Вернуться к реплике №"+back.number;
+ if(chosen?.video_hint)el("note").textContent+=" Темп в реплике · "+timingLabel(chosen)+". Сверьте оригинал. Это не доказательство потери.";
  const focus=chosen?el("cues").children[cues.indexOf(chosen)]:el("cues").querySelector(".active:not([hidden])");
  if(focus)el("cues").scrollTop=focus.offsetTop-el("cues").offsetTop;
  try{el("journal").value=snapshot()}catch{el("journal").value=""}
@@ -524,6 +540,9 @@ cues.forEach((r,i)=>{
  const b=document.createElement("button");b.dataset.n=i;
  b.textContent="№"+r.number+" · "+(s.tsv?r.stamp+" → ":"")+r.start_pts_s+"–"+(r.end_pts_s??"?")+" с\n"+r.text;
  if(r.flags.includes("possible_video_hold"))b.textContent+=" · Проверьте растянутый кадр";
+ if(r.flags.includes("video_discontinuity")&&!["gap","overlap"].includes(r.video_hint?.[2]))
+  b.textContent+=" · Разрыв или наложение меток видео";
+ if(r.video_hint)b.textContent+=" · "+timingLabel(r);
  b.onclick=()=>show(r.start_pts_s,r);el("cues").append(b);
 });
 function filterCues(event){
