@@ -15,7 +15,7 @@ change('Нажми на метку, чтобы сравнить две точк�
 change('id="swNote" aria-live', 'id="swNote" hidden aria-live');
 change('<div class="swRule">Нажми на метку','<details style="padding:8px 18px;color:#b2c9df"><summary style="cursor:pointer">Как читать график и разметку</summary><div class="swRule">Нажми на метку');
 change('Время на графике — UTC.</div>', 'Время на графике — UTC. Пунктиром отмечена открытая свеча, если доступны её данные. При просмотре истории и выборе метки обновление приостанавливается.</div></details>');
-change("let active=false,timer,failures=0,requested=f;", "let active=false,timer,failures=0,requested=f,draft=null,history=false;");
+change("let active=false,timer,failures=0,requested=f;", "let active=false,timer,failures=0,requested=f,draft=null,history=false,lastMarketTime=null;");
 change("function info(){", "function info(){el('Note').hidden=!el('Layer').checked;");
 change("el('Canvas').innerHTML=chart(v,f,current,chosen,42,pending);",`
  const showDraft=!!(active&&draft&&end===rows.length&&draft[0]===next(v.at(-1)[0],f));
@@ -38,6 +38,15 @@ change("active=true;\n el('Auto')", "history=false;active=true;\n el('Auto')");
 change('if(!refresh&&cache.has(id))','if(!history&&!refresh&&cache.has(id))');
 change("if(!refresh&&sym==='BTCUSDT'&&archive[period])", "if(history&&!refresh&&sym==='BTCUSDT'&&archive[period])");
 change("const id=sym+'/'+period;", "const id=sym+'/'+period; if(history&&!refresh&&sym==='BTCUSDT'&&!archive[period]){el('Status').textContent='В архиве нет секундных свечей. Включи рынок.';return} if(refresh||sym!=='BTCUSDT'){if(history)note('Разовый снимок · автообновление выключено');history=false}");
+// Freshness is mandatory for the graph as it already is for the radar's clock.
+// The last *accepted* exchange-time watermark spans symbols/intervals in this tab.
+change("if(path==='time')serverTime=response.serverTime;", `if(path==='time'){
+    serverTime=response.serverTime;
+    if(!Number.isSafeInteger(serverTime)||Math.abs(serverTime-Date.now())>90000)
+     throw Error('Время Binance расходится с часами компьютера. Срез пропущен.');
+    if(lastMarketTime!==null&&serverTime<lastMarketTime)
+     throw Error('Время Binance вернулось назад. Срез пропущен.');
+   }`);
 change('let serverTime,price,seenTrades=false;', "let serverTime,price,openBar=null,seenTrades=false;");
 change('price=Number(last[4])',`{
      openBar=[last[0],...last.slice(1,5).map(Number)];
@@ -47,6 +56,8 @@ change('price=Number(last[4])',`{
     }`);
 change('cache.set(id,data);setView',`draft=active?openBar:null;
   cache.set(id,data);setView`);
+change("note('Проверяю данные Binance…');el('Price').textContent=''", "clearDraft();note('Проверяю данные Binance…');el('Price').textContent=''");
+change("el('Status').textContent='';failures=0;", "lastMarketTime=serverTime;el('Status').textContent='';failures=0;");
 change("if(job===ctrl)el('Status').textContent=sym", "if(job===ctrl)clearDraft();if(job===ctrl)el('Status').textContent=sym");
 change("if(archive[f])setView(symbol,f,archive[f],'Архив TradingView');\nelse el('Status').textContent='Нажми «Обновить» для загрузки закрытых свечей Binance.';",`
 el('Archive').onclick=()=>{
