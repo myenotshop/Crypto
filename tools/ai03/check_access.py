@@ -58,15 +58,16 @@ def before():
 
 
 CASES = ('off','wrong','saved5','saved9','crossed','off_again','near')
+ORDER = tuple(side+'-'+name for side in 'hl' for name in CASES)
 
 
-def checked_export(db, through):
+def checked_export(db, through, partial=None):
     """Check the SQLite lookup path and the full schedule of this open fixture."""
     from vote_receipt import DECISION, _unique
     if a.enot.VERSION != DECISION:
         raise ValueError('incompatible decision version')
-    pending = {(side+'-'+name, t) for side in 'hl' for name in CASES
-               for t in range(8, through+1)}
+    pending = {(ep, t) for t in range(8, through+1)
+               for ep in (ORDER[:partial] if t == through else ORDER)}
     lines = []
     for ep, t, raw in db.execute('SELECT ep,t,record FROM log ORDER BY rowid'):
         row = json.loads(raw, object_pairs_hook=_unique)
@@ -86,8 +87,6 @@ def checked_export(db, through):
 
 
 def tick(root, t):
-    import reader_memory
-    import strict_advisors as strict
     if t not in range(8,12):
         raise ValueError('outside fixture')
     root.mkdir(exist_ok=True)
@@ -106,40 +105,46 @@ def tick(root, t):
             if final != (root/f'log-{t-1}').read_text():
                 raise ValueError('journal differs from prior export')
             verify_history(root, final, t-1)
-        with (root/f'events-{t}').open('x') as trace:
-            for side in 'hl':
-                for name in CASES:
-                    ep = side+'-'+name
-                    rows = sample(side, 1 if name == 'near' else 0)
-                    p = gap(rows, t)
-                    memo = None
-                    if name in ('saved5','saved9','near','wrong') and t in (9,11):
-                        memo = ('other' if name == 'wrong' else ep,
-                                9 if name == 'saved9' else 5, c.encode(rows[2]))
-                    if name == 'crossed' and t == 11:
-                        memo = (ep,5,c.encode(rows[2]))
-                    if name.startswith('off'):
-                        visible = p
-                    else:
-                        visible = reader_memory.visible(db, ep, p, memo)
-                    start = perf_counter()
-                    item = journal.append(db, ep, visible)
-                    elapsed = perf_counter()-start
-                    assert not db.in_transaction
-                    # The first reply has committed. Only now consult the imitations.
-                    calls, actions = Counter(), {}
-                    for mode in ('bound/A','bound/B','bound/AB','off'):
-                        start = perf_counter()
-                        actions[mode], _ = strict.consult(visible,item['answer'],mode,calls)
-                        assert elapsed + perf_counter()-start < 1
-                    assert actions['off'] == item['answer']['action']
-                    assert not any(k.startswith('off') for k in calls)
-                    print(c.encode(dict(ep=ep, t=t, delivery=memo, actions=actions,
-                                        calls=sum(calls.values()), first=a.digest(item))),
-                          file=trace, flush=True)
-        (root/f'log-{t}').write_text(checked_export(db, t))
+        write_remaining(root, t, db, 0)
     finally:
         db.close()
+
+
+def write_remaining(root, t, db, completed):
+    import reader_memory
+    import strict_advisors as strict
+    with (root/f'events-{t}').open('a' if completed else 'x') as trace:
+        for ep in ORDER[completed:]:
+            side, name = ep.split('-')
+            rows = sample(side, 1 if name == 'near' else 0)
+            p = gap(rows, t)
+            memo = None
+            if name in ('saved5','saved9','near','wrong') and t in (9,11):
+                memo = ('other' if name == 'wrong' else ep,
+                        9 if name == 'saved9' else 5, c.encode(rows[2]))
+            if name == 'crossed' and t == 11:
+                memo = (ep,5,c.encode(rows[2]))
+            if name.startswith('off'):
+                visible = p
+            else:
+                visible = reader_memory.visible(db, ep, p, memo)
+            start = perf_counter()
+            item = journal.append(db, ep, visible)
+            elapsed = perf_counter()-start
+            assert not db.in_transaction
+            # The first reply has committed. Only now consult the imitations.
+            calls, actions = Counter(), {}
+            for mode in ('bound/A','bound/B','bound/AB','off'):
+                start = perf_counter()
+                actions[mode], _ = strict.consult(visible,item['answer'],mode,calls)
+                assert elapsed + perf_counter()-start < 1
+            assert actions['off'] == item['answer']['action']
+            assert not any(k.startswith('off') for k in calls)
+            print(c.encode(dict(ep=ep, t=t, delivery=memo, actions=actions,
+                                calls=sum(calls.values()), first=a.digest(item))),
+                  file=trace, flush=True)
+    with (root/f'log-{t}').open('x') as export:
+        export.write(checked_export(db, t))
 
 
 def check_event(event, t, row):
@@ -192,22 +197,29 @@ def read(root):
     print(*report, c.encode(totals), sep='\n')
 
 
-def verify_history(root, final, through):
+def verify_history(root, final, through, partial=None):
     """Use identical checks for read and resume, with no decision or advisor calls."""
     from vote_receipt import _unique
     lines = final.splitlines(keepends=True)
     items = [json.loads(s, object_pairs_hook=_unique) for s in lines]
     by = {(r['ep'], r['input']['t']): r for r in items}
-    assert len(items) == len(by) == (through-7)*14
+    assert len(items) == len(by) == (through-8)*len(ORDER) + len(ORDER[:partial])
     totals = Counter()
     report = []
-    expected_eps = {side+'-'+name for side in 'hl' for name in CASES}
     for t in range(8,through+1):
-        if not all((root/f'{stem}-{t}').is_file() for stem in ('events','log')):
+        interrupted = partial is not None and t == through
+        order = ORDER[:partial] if interrupted else ORDER
+        expected_eps = set(order)
+        start = (t-8)*len(ORDER)
+        stop = start+len(order)
+        if not (root/f'events-{t}').is_file():
             raise ValueError('missing cut evidence')
-        prefix = (root/f'log-{t}').read_text()
-        stop = (t-7)*14
-        if prefix != ''.join(lines[:stop]) or any(r['input']['t'] != t for r in items[stop-14:stop]):
+        if not interrupted:
+            if not (root/f'log-{t}').is_file():
+                raise ValueError('missing cut evidence')
+            if (root/f'log-{t}').read_text() != ''.join(lines[:stop]):
+                raise ValueError('invalid cut prefix')
+        if any(r['input']['t'] != t for r in items[start:stop]):
             raise ValueError('invalid cut prefix')
         events = [json.loads(s, object_pairs_hook=_unique)
                   for s in (root/f'events-{t}').read_text().splitlines()]
@@ -215,6 +227,9 @@ def verify_history(root, final, through):
                 or any(type(e) is not dict or type(e.get('ep')) is not str for e in events)
                 or {e['ep'] for e in events} != expected_eps):
             raise ValueError('incomplete or repeated episodes')
+        if interrupted and (tuple(e['ep'] for e in events) != order
+                            or tuple(r['ep'] for r in items[start:stop]) != order):
+            raise ValueError('partial cut out of order')
         for event in events:
             ep = event['ep']
             side, name = ep.split('-')
@@ -254,6 +269,42 @@ def verify_history(root, final, through):
             totals[expected] += 1
             report.append(c.encode([ep,t,expected,event['actions'],row['previous_pair_t']]))
     return report, totals
+
+
+def recover(source, target, t):
+    """Resume a stopped single writer only at a fully recorded episode boundary."""
+    import shutil
+    import sqlite3
+    if not __debug__:
+        raise RuntimeError('assertions required')
+    source, target = source.resolve(), target.resolve()
+    if target.is_relative_to(source) or target.exists() or t not in range(8,12):
+        raise ValueError('expected a new separate directory and valid cut')
+    if (source/f'log-{t}').exists() or any((source/f'{stem}-{k}').exists()
+            for stem in ('events','log') for k in range(t+1,12)):
+        raise ValueError('not the last unfinished cut')
+    # Capture a disposable snapshot. Do not modify, truncate or overwrite the source.
+    with TemporaryDirectory(dir=target.parent) as tmp:
+        work = Path(tmp)/'snapshot'
+        work.mkdir()
+        for k in range(8,t+1):
+            for stem in (('events',) if k == t else ('events','log')):
+                name = f'{stem}-{k}'
+                shutil.copyfile(source/name, work/name)
+        data = (work/f'events-{t}').read_bytes()
+        done = len(data.splitlines())
+        if not data.endswith(b'\n') or not 1 <= done <= len(ORDER):
+            raise ValueError('incomplete event boundary')
+        from contextlib import closing
+        with closing(sqlite3.connect((source/'reader.db').as_uri()+'?mode=ro', uri=True)) as old, \
+                closing(sqlite3.connect(work/'reader.db')) as db:
+            old.backup(db)
+            final = checked_export(db, t, partial=done)
+            verify_history(work, final, t, partial=done)
+        # Keep any subsequent new commits even if a second interruption occurs.
+        work.rename(target)
+    with closing(sqlite3.connect((target/'reader.db').as_uri()+'?mode=rw',uri=True)) as db:
+        write_remaining(target, t, db, done)
 
 
 def faults(root):
@@ -309,9 +360,11 @@ if __name__ == '__main__':
         before()
     elif sys.argv[1] == 'tick':
         tick(Path(sys.argv[2]), int(sys.argv[3]))
+    elif sys.argv[1] == 'recover':
+        recover(Path(sys.argv[2]), Path(sys.argv[3]), int(sys.argv[4]))
     elif sys.argv[1] == 'faults':
         faults(Path(sys.argv[2]))
     elif sys.argv[1] == 'read':
         read(Path(sys.argv[2]))
     else:
-        raise ValueError('expected before, tick, faults or read')
+        raise ValueError('expected before, tick, recover, faults or read')
