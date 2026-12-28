@@ -1,0 +1,162 @@
+[
+ {
+  "method": 5,
+  "world": "missing",
+  "fixture": "aligned6",
+  "authorized_count": 2000,
+  "diagnostic_wins": 0,
+  "lower": 0.0
+ },
+ {
+  "method": 5,
+  "world": "missing",
+  "fixture": "aligned12",
+  "authorized_count": 0,
+  "diagnostic_wins": 0,
+  "lower": 0.0
+ },
+ {
+  "method": 5,
+  "world": "missing",
+  "fixture": "aligned60",
+  "authorized_count": 0,
+  "diagnostic_wins": 0,
+  "lower": 0.0
+ },
+ {
+  "method": 5,
+  "world": "missing",
+  "fixture": "shift3",
+  "authorized_count": 0,
+  "diagnostic_wins": 0,
+  "lower": 0.0
+ },
+ {
+  "method": 5,
+  "world": "missing",
+  "fixture": "markov",
+  "authorized_count": 0,
+  "diagnostic_wins": 0,
+  "lower": 0.0
+ },
+ {
+  "method": 5,
+  "world": "review",
+  "fixture": "aligned6",
+  "authorized_count": 2000,
+  "diagnostic_wins": 4,
+  "lower": 0.0002762329769456359
+ },
+ {
+  "method": 5,
+  "world": "review",
+  "fixture": "aligned12",
+  "authorized_count": 0,
+  "diagnostic_wins": 49,
+  "lower": 0.015879291428288207
+ },
+ {
+  "method": 5,
+  "world": "review",
+  "fixture": "aligned60",
+  "authorized_count": 0,
+  "diagnostic_wins": 900,
+  "lower": 0.41869990262837437
+ },
+ {
+  "method": 5,
+  "world": "review",
+  "fixture": "shift3",
+  "authorized_count": 0,
+  "diagnostic_wins": 15,
+  "lower": 0.0031972506784178315
+ },
+ {
+  "method": 5,
+  "world": "review",
+  "fixture": "markov",
+  "authorized_count": 0,
+  "diagnostic_wins": 142,
+  "lower": 0.05584574061772705
+ },
+ {
+  "method": 6,
+  "world": "missing",
+  "fixture": "aligned6",
+  "authorized_count": 2000,
+  "diagnostic_wins": 0,
+  "lower": 0.0
+ },
+ {
+  "method": 6,
+  "world": "missing",
+  "fixture": "aligned12",
+  "authorized_count": 0,
+  "diagnostic_wins": 12,
+  "lower": 0.002264716403803823
+ },
+ {
+  "method": 6,
+  "world": "missing",
+  "fixture": "aligned60",
+  "authorized_count": 0,
+  "diagnostic_wins": 470,
+  "lower": 0.2089101477754027
+ },
+ {
+  "method": 6,
+  "world": "missing",
+  "fixture": "shift3",
+  "authorized_count": 0,
+  "diagnostic_wins": 3,
+  "lower": 0.00013169943266027747
+ },
+ {
+  "method": 6,
+  "world": "missing",
+  "fixture": "markov",
+  "authorized_count": 0,
+  "diagnostic_wins": 42,
+  "lower": 0.01309085516879989
+ },
+ {
+  "method": 6,
+  "world": "review",
+  "fixture": "aligned6",
+  "authorized_count": 2000,
+  "diagnostic_wins": 0,
+  "lower": 0.0
+ },
+ {
+  "method": 6,
+  "world": "review",
+  "fixture": "aligned12",
+  "authorized_count": 0,
+  "diagnostic_wins": 22,
+  "lower": 0.005562833476912561
+ },
+ {
+  "method": 6,
+  "world": "review",
+  "fixture": "aligned60",
+  "authorized_count": 0,
+  "diagnostic_wins": 281,
+  "lower": 0.11946884833848671
+ },
+ {
+  "method": 6,
+  "world": "review",
+  "fixture": "shift3",
+  "authorized_count": 0,
+  "diagnostic_wins": 32,
+  "lower": 0.009225376235706908
+ },
+ {
+  "method": 6,
+  "world": "review",
+  "fixture": "markov",
+  "authorized_count": 0,
+  "diagnostic_wins": 99,
+  "lower": 0.036906681008931665
+ }
+]
