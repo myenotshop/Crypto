@@ -696,8 +696,45 @@ def upper_bands(paths, pair, results):
         return dict(state="unavailable", rates_hz=rates)
 
 
+def original_coverage(original, results):
+    """Complement of local matches on the native audio clock, per source."""
+    # Use the precision of the published timestamps. Never extend a match
+    # to video end, AAC padding or the next window across a splice.
+    scale = 1_000_000
+    begin = round(original.start * scale)
+    end = round((original.start + original.samples / original.rate) * scale)
+    width = round(STEP * scale / RATE)
+    intervals = {key: [] for key in (("mono",) if len(results) == 1 else ("L", "R"))}
+    for rows, _ in results:
+        for row in rows:
+            left = round(row["original_audio_s"] * scale)
+            right = min(end, left + width)
+            if right > max(left, begin):
+                intervals[row["source_channel"]].append((max(left, begin), right))
+
+    channels = {}
+    for key, spans in intervals.items():
+        gaps = []
+        cursor = begin
+        for left, right in sorted(spans):
+            if left > cursor:
+                gaps.append([cursor / scale, left / scale])
+            cursor = max(cursor, right)
+        if cursor < end:
+            gaps.append([cursor / scale, end / scale])
+        channels[key] = dict(state="local_matches" if spans else "no_alignment",
+                             unmatched_s=gaps)
+    return dict(state="computed", audio_s=[begin / scale, end / scale],
+                window_s=width / scale, channels=channels,
+                note="unmatched_s — интервалы звука оригинала без привязки к вырезке. "
+                     "Границы приблизительны. Это не доказательство вырезания. "
+                     "Даже при пустом списке могут пропасть тихая реплика или короткий звук. "
+                     "Прослушать каждый канал оригинала целиком.")
+
+
 def compare(clip, original):
-    out = dict(method="V49", upper_bands=dict(state="unavailable"), state="unknown", windows=[], review_credit=False,
+    out = dict(method="V49", original_coverage=dict(state="unavailable"),
+               upper_bands=dict(state="unavailable"), state="unknown", windows=[], review_credit=False,
                note="Только совпадения в отдельных окнах. Плюс означает, что картинка позже "
                     "относительно звука, чем в оригинале. Оценён только основной звук. Даже при нуле "
                     "тихие голоса могут исчезнуть или сдвинуться. Прослушать каждый канал полностью. "
@@ -737,6 +774,7 @@ def compare(clip, original):
             if before != [media.fingerprint(p) for p in paths]:
                 out.pop("inputs", None)
                 raise media.IntakeError("Файлы изменились")
+        out["original_coverage"] = original_coverage(pair[1], results)
         out["upper_bands"] = upper
         if len(results) == 1:
             rows, gaps = results[0]
