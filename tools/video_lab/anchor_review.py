@@ -1,5 +1,6 @@
 """Local post-review navigation. Same intake limits as clip_timing.decode."""
 import argparse
+import errno
 from pathlib import Path
 import tempfile
 import json
@@ -11,13 +12,51 @@ import media
 from anchor_trace import trace
 
 
+MESSAGES = {
+    "input": "Проверьте доступ к локальному файлу MP4.",
+    "numpy": "Для сравнения нужен NumPy.",
+    "temporary": "Проверьте локальную временную папку и права на запись и удаление.",
+    "disk": "Недостаточно места для временных данных.",
+    "changed": "Не удалось подтвердить неизменность файла или копии. Повторите на стабильном оригинале.",
+    "intake": "Не удалось проверить контейнер, дорожки или средства FFmpeg.",
+    "decode": "Не удалось сверить время или декодировать потоки. Нужны видео и одна моно- или стереодорожка.",
+    "size": "Не удалось проверить размер кадра. Нужны чётные стороны и до 3840×2160 точек по площади.",
+    "limit": "Предел пилота 60 секунд и 1800 кадров.",
+    "timeout": "Истекло время обработки. Проверьте нагрузку на компьютер.",
+    "lines": "Не удалось проверить переходы между соседними кадрами.",
+    "trace": "Не удалось дочитать кадры или сверить их с опорой.",
+    "memory": "Не хватило оперативной памяти.",
+}
+
+
+def failure(stage, exc=None):
+    # Only public codes and fixed text. Never echo paths, tool messages or commands.
+    code = stage
+    if isinstance(exc, MemoryError):
+        code = "memory"
+    elif isinstance(exc, (TimeoutError, subprocess.TimeoutExpired)):
+        code = "timeout"
+    elif isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
+        code = "disk"
+    elif isinstance(exc, media.IntakeError):
+        code = {"timeout": "timeout", "source_mismatch": "changed",
+                "source_changed": "changed", "size_limit": "size",
+                "Пилот до 60 с и 1800 кадров на файл": "limit"}.get(str(exc), stage)
+    return dict(state="unavailable", stage=stage, reason=code,
+                note=MESSAGES[code] + " Сравнение не выполнено. Откройте оригинал.")
+
+
 def review(name):
+    stage = "input"
     try:
         path = media.local_path(name)
-        if path.suffix.lower() != ".mp4" or timing.np is None:
+        if timing.np is None:
+            return failure("numpy")
+        if path.suffix.lower() != ".mp4":
             raise ValueError("format or dependency")
         digest = media.fingerprint(path)
         # All tools reopen by name. Keep the same independent bytes across passes.
+        stage = "temporary"
         temp_root = Path(tempfile.gettempdir()).resolve(strict=True)
         if str(temp_root).replace(chr(92), "/").startswith("//"):
             raise ValueError("network temp")
@@ -32,16 +71,24 @@ def review(name):
                     remaining -= len(block)
                 if src.read(1):
                     raise ValueError("source grew")
+            stage = "intake"
             info = media.inspect_media(snapshot, expected_sha256=digest, timeout=120)
+            stage = "decode"
             bounds = timing.decode(snapshot, info).video_bounds
+            stage = "size"
             size = timing.detail_size(snapshot)
+            stage = "lines"
             source = timing.source_lines(snapshot, bounds)
             if source["state"] != "local_only":
-                raise ValueError("source pass")
+                raise media.IntakeError(source.get("reason", "source pass"))
+            stage = "trace"
             with timing.detail_reader(snapshot, size, len(bounds)) as read:
                 result = trace(bounds, source, read, size, timing.segment_hints)
+            stage = "changed"
             if media.fingerprint(snapshot) != digest:
                 raise ValueError("copy changed")
+            stage = "temporary"
+        stage = "changed"
         if digest != media.fingerprint(path):
             raise ValueError("source changed")
         return dict(state="local_only", sha256=digest, size=size,
@@ -50,11 +97,8 @@ def review(name):
                          "Координаты даны до поворота. Звук не оценён. "
                          "Список отличий не заменяет просмотр и прослушивание.")
     except (OSError, ValueError, ArithmeticError, LookupError, TypeError, RuntimeError,
-            MemoryError, subprocess.SubprocessError):
-        return dict(state="unavailable",
-                    note="Сравнение недоступно. Проверьте неизменность файла, "
-                         "время дорожек, формат MP4, NumPy и FFmpeg. "
-                         "Предел пилота 60 секунд и 1800 кадров. Откройте оригинал.")
+            MemoryError, subprocess.SubprocessError) as exc:
+        return failure(stage, exc)
 
 
 if __name__ == "__main__":
