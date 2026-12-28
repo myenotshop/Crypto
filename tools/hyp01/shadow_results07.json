@@ -1,0 +1,41 @@
+{
+  "0.5": {
+    "windows": 27000,
+    "flagged": 4830,
+    "trials": 1000,
+    "trials_flagged": 880
+  },
+  "0.8": {
+    "windows": 27000,
+    "flagged": 171,
+    "trials": 1000,
+    "trials_flagged": 93
+  },
+  "normal": {
+    "first_warning": 22,
+    "first_alarm_seen": 24,
+    "first_return": 32,
+    "waiting_decisions": 0,
+    "max_queued": 0,
+    "refusals": 10,
+    "issued": 50
+  },
+  "late": {
+    "first_warning": null,
+    "first_alarm_seen": 29,
+    "first_return": 56,
+    "waiting_decisions": 8,
+    "max_queued": 7,
+    "refusals": 35,
+    "issued": 25
+  },
+  "lost": {
+    "first_warning": null,
+    "first_alarm_seen": null,
+    "first_return": null,
+    "waiting_decisions": 59,
+    "max_queued": 58,
+    "refusals": 59,
+    "issued": 1
+  }
+}
