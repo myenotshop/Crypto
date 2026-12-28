@@ -47,9 +47,15 @@ def prior(source, root):
         db.close()
 
 
-def rejected(result):
+def rejected(result, reason='journal key mismatch'):
     assert result.returncode != 0 and not result.stdout
-    assert result.stderr.splitlines()[-1] == 'ValueError: journal key mismatch', result.stderr
+    assert result.stderr.splitlines()[-1] == 'ValueError: '+reason, result.stderr
+
+
+def previous(folder):
+    item, = [r for r in map(json.loads,(folder/'log-11').read_text().splitlines())
+             if r['ep']=='h-saved5' and r['input']['t']==11]
+    return item['previous_pair_t']
 
 
 def inspect(source, before):
@@ -79,10 +85,6 @@ def inspect(source, before):
         result = run(root, True)
         if before:
             assert result.returncode == 0, result.stderr
-            def previous(folder):
-                item, = [r for r in map(json.loads,(folder/'log-11').read_text().splitlines())
-                         if r['ep']=='h-saved5' and r['input']['t']==11]
-                return item['previous_pair_t']
             assert previous(source) == [['h',2,7,9]]
             assert previous(root) == [['h',2,7,10]]
             print('first mark moved from 9 to 10')
@@ -99,6 +101,29 @@ def inspect(source, before):
             for path in ('log-11','events-11'):
                 assert (fixed/path).read_bytes() == (source/path).read_bytes()
             print('clean prefix reproduced the original cut')
+
+        # The DB and its last export can agree and still omit one planned cut.
+        partial = base/'partial'
+        prior(source, partial)
+        db = sqlite3.connect(partial/'reader.db')
+        try:
+            with db:
+                assert db.execute('DELETE FROM log WHERE ep=? AND t=9',
+                                  ('h-saved5',)).rowcount == 1
+            (partial/'log-10').write_text(journal.export(db))
+        finally:
+            db.close()
+        snapshot = (partial/'reader.db').read_bytes()
+        result = run(partial, True)
+        if before:
+            assert result.returncode == 0, result.stderr
+            assert previous(partial) == [['h',2,7,10]]
+            print('matching incomplete export also moved first mark to 10')
+        else:
+            rejected(result, 'incomplete journal')
+            assert (partial/'reader.db').read_bytes() == snapshot
+            assert not (partial/'events-11').exists() and not (partial/'log-11').exists()
+            print('incomplete history blocked before writing')
 
 
 if __name__ == '__main__':
