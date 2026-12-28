@@ -47,7 +47,7 @@ class ReviewClock(unittest.TestCase):
                 bounds.append((start, start + F(length, 1000)))
                 start = bounds[-1][1]
             audio = SimpleNamespace(video_bounds=bounds, audio_begin=F(0), samples=48000,
-                                    rate=48000)
+                                    rate=48000, audio_edit={})
             clock = ar.clock_review(info, audio)
             self.assertEqual([h["frame"] for h in clock["holds"]], expected)
             self.assertIsNone(clock["intake"]["audio_end_minus_video_s"])
