@@ -87,7 +87,7 @@ elif step=='restart':
 elif step=='catalog':
     import json, subprocess
     # Starting the app must not load the manual tool.
-    assert not {'history_catalog','catalog_launch','history_page','history_report','history_cost_report','history_money'} & set(sys.modules)
+    assert not {'history_catalog','catalog_launch','history_page','history_report','history_cost_report','history_money','history_cost_dialog'} & set(sys.modules)
     profile=root/'Профиль'
     snapshot=app.inventory(profile)
     for args in ([],[str(profile)],[str(profile),'--closed']):
@@ -149,6 +149,22 @@ elif step=='catalog':
             assert [x.name for x in Path(tmp).iterdir()]==[page.name]
         run=call(root/script,'--out',str(profile/'report.html'),'--closed',str(profile),spec)
         assert run.returncode==2, run.stderr
+    # The window's controller, without Tk: the same command from chosen folders.
+    import history_cost_dialog as d
+    release=d.Release(root)
+    with tempfile.TemporaryDirectory() as tmp:
+        page=Path(tmp).resolve()/'report.html'
+        class Ask:
+            folders=[str(profile),str(root)]
+            def folder(self,title): return self.folders.pop(0)
+            def new_file(self): return str(page)
+            def confirm(self,text): return True
+        c=d.Controller(release,Ask())
+        c.choose_profile(); c.add_kit(known[-1]); c.choose_out()
+        assert c.begin() is None and not page.exists(), 'started without attestation'
+        c.attest(True)
+        c.finish(c.work(c.begin()))
+        assert c.status.startswith('Отчёт создан.') and page.is_file(), c.status
     assert app.inventory(profile)==snapshot
 else:
     raise ValueError(step)

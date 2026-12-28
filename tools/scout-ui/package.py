@@ -34,6 +34,9 @@ def pack(path, html, rev):
     # The same with proven costs, also manual. history_cost_report.py is its own trust root.
     files['history_cost_report.py'] = (here / 'history_cost_report.py').read_bytes()
     files['history_money.py'] = (here / 'history_money.py').read_bytes()
+    # A window over that one command, also manual. history_cost_dialog.py is its own trust root.
+    files['history_cost_dialog.py'] = (here / 'history_cost_dialog.py').read_bytes()
+    files['Отчёт расходов.cmd'] = files['Запуск.cmd'].replace(b'start.py', b'history_cost_dialog.py')
     files['Отчёт истории.txt'] = (here / 'Отчёт истории.txt').read_text(encoding='utf8').replace(
         '\r\n', '\n').replace('\n', '\r\n').encode('utf-8-sig')
     files[html.name] = html.read_bytes()
@@ -63,7 +66,7 @@ def pack(path, html, rev):
         size = candidate.stat().st_size
         os.replace(candidate, path)
     print('OK', len(files), size)
-    for name in ('history_page.py', 'history_cost_report.py'):
+    for name in ('history_page.py', 'history_cost_report.py', 'history_cost_dialog.py'):
         print(name, sha256(files[name]).hexdigest())
 
 

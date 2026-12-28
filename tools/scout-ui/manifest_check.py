@@ -14,7 +14,8 @@ test_intent test_listing_radar test_m1_turnover test_trial test_verified_radar t
 ROOT_FILES = {'Разведчик.pyw', 'Как открыть.txt', 'Запуск.cmd', 'start.py', 'manifest_check.py',
               'history_catalog.py', 'catalog_launch.py', 'Каталог истории.txt',
               'history_page.py', 'history_report.py', 'Отчёт истории.txt',
-              'history_cost_report.py', 'history_money.py'}
+              'history_cost_report.py', 'history_money.py',
+              'history_cost_dialog.py', 'Отчёт расходов.cmd'}
 
 
 def module_paths():

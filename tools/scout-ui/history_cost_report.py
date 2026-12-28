@@ -24,7 +24,7 @@ from pathlib import Path
 PINNED = {
     'history_money.py': '531a4b5928f0a0cbe3df36b2ab062f8feb5b41a5166284ece4611b5e57ee31d4',   # pins the catalog
     'history_report.py': 'b74cc0240ea75aa2cd45977b13b138610a0d265b58ad896824bcb276a128815c',
-    'history_page.py': 'bb58423f29c2be7fd90f53821b3dc4abf53fcc81f64747863125ccdc50cac085'}
+    'history_page.py': '5357fb37e375eae674b0fa0df1dc9c103f5d821d2746cc270e8af0dd70db78ad'}
 SAVE_USAGE = 'Формат команды: history_cost_report.py --out НОВЫЙ.html --closed PROFILE SHA=KIT [SHA=KIT ...]'
 USAGE = 'Формат команды: history_cost_report.py --closed PROFILE SHA=KIT [SHA=KIT ...]'
 CONTRACT = 'enot-scout-cost-detail/1'
