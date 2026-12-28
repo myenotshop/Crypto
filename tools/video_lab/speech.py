@@ -282,8 +282,9 @@ def prepare(name, folder, *, captions=None, clock=None, offset_ms=0, model=None,
     origin = video["first_pts_s"]
     sub = None
     if captions:
-        origin = {"video": origin, "audio": audio and audio["first_pts_s"],
-                  "container": report["start_s"], "pts": 0}[clock]
+        origins = {"video": origin, "audio": audio and audio["first_pts_s"],
+                   "container": report["start_s"], "pts": 0}
+        origin = origins[clock]
         if origin is None:
             raise IntakeError("caption_clock_unavailable")
         sub = local(captions, (".srt", ".tsv"))
@@ -335,6 +336,10 @@ def prepare(name, folder, *, captions=None, clock=None, offset_ms=0, model=None,
             # Quarantine the complete original instead of silently skipping a cue.
             result["asr"] = "invalid_engine_output" if raw.removeprefix(b"\xef\xbb\xbf").strip() else "no_speech_reported"
         if captions:
+            # File identity cannot establish which edit or clock the author used.
+            result["external_timing"] = dict(origins_pts_s=origins, verified=False)
+            for row in result["captions"]["rows"]:
+                row["flags"].append("external_timing_unverified")
             with (root / ("source" + suffix)).open("xb") as out:
                 out.write(raw)
     data = result["captions"]

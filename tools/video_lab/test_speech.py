@@ -82,6 +82,8 @@ class SpeechTests(unittest.TestCase):
         self.assertIsNone(data["rows"][-1]["end_pts_s"])
         self.assertEqual(data["review"][-1]["kind"], "tail_unknown")
         self.assertIn("no_audio", data["rows"][0]["flags"])
+        self.assertIsNone(r["external_timing"]["origins_pts_s"]["audio"])
+        self.assertTrue(all("external_timing_unverified" in row["flags"] for row in data["rows"]))
 
     def test_missing_weights(self):
         _, r = speech.prepare(self.sound(), self.root, model=self.root / "absent.bin",
@@ -109,6 +111,8 @@ class SpeechTests(unittest.TestCase):
         self.assertAlmostEqual(r["captions"]["rows"][0]["video_s"],
                                r["media"]["audio_minus_video_s"]+.01)
         self.assertFalse(r["captions"]["speech_verified"])
+        self.assertNotIn("external_timing", r)
+        self.assertFalse(any("external_timing_unverified" in row["flags"] for row in r["captions"]["rows"]))
 
     def test_video_clock(self):
         video = dict(first_pts_s=2.5, last_end_s=6.5)

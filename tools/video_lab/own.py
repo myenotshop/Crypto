@@ -11,7 +11,7 @@ from speech import align, local
 from verify import check_contents
 
 TITLE = "Енот · Своя запись"
-CLOCKS = {"video": "Первый кадр", "audio": "Начало звука",
+CLOCKS = {"video": "Первый кадр", "audio": "Начало WAV этой подготовки",
           "container": "Начало контейнера", "pts": "Абсолютные PTS"}
 MIB = 1024**2
 
@@ -74,7 +74,11 @@ def plan(ui):
     if mode == "sub":
         sub = pick(ui, "Текст в UTF-8", "*.srt *.tsv", (".srt", ".tsv"))
         options = {k: f"{CLOCKS[k]} · {v} с" for k, v in clocks.items() if v is not None}
-        clock = required(ui.choice("Что означает ноль в этом тексте?", options))
+        prompt = ("Откуда автор считал время? Если не знаете, отмените и выберите «Без текста». "
+                  "После монтажа или смены темпа общей поправки может не хватить.")
+        if audio:
+            prompt += " Ноль WAV может отличаться от начала записи до кодирования."
+        clock = required(ui.choice(prompt, options))
         offset = required(ui.offset())
         try:
             cue = align(sub.read_bytes(), sub.suffix.lower(), clocks[clock], video, audio, offset)

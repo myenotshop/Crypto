@@ -44,7 +44,9 @@ class Own(unittest.TestCase):
             self.assertEqual(data["media"]["sha256"], own.fingerprint(src))
             if mode == "sub":
                 self.assertIn(self.sub.name, msg)
-                self.assertEqual(data["captions"]["rows"][0]["flags"], [])
+                self.assertEqual(data["captions"]["rows"][0]["flags"], ["external_timing_unverified"])
+                self.assertIn("Начало WAV этой подготовки", ui.choice.call_args.args[1]["audio"])
+                self.assertFalse(data["external_timing"]["verified"])
                 self.assertIn("Соответствие текста звуку не проверено", page.read_text(encoding="utf8"))
             else:
                 self.assertIsNone(data["captions"])

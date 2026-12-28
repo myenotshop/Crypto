@@ -100,6 +100,7 @@ a{color:#95e4d8}figure{margin:0}img{display:block}figcaption{color:#b5cbdc}[hidd
 <aside>
 <h2>Исходные реплики</h2>
 <div id="origin"></div>
+<div id="captionWarning" hidden></div>
 <input id="filter" autocomplete="off" spellcheck="false" type="search" placeholder="Поиск по словам" aria-label="Поиск по словам">
 <small id="visible" aria-live="polite"></small>
 <div id="cues"></div>
@@ -223,12 +224,13 @@ if(s.audio_tracks){
   node.href=audioDir+(i?"right":"left")+".wav";
  el("movie").muted=true;
 }
-const clocks={video:"первый кадр",audio:"начало звука",container:"начало контейнера",pts:"абсолютные PTS"};
+const clocks={video:"первый кадр",audio:"начало WAV этой подготовки",container:"начало контейнера",pts:"абсолютные PTS"};
 put("identity","Видео · SHA256 "+(m.sha256||"—").slice(0,12)+" · длительность по контейнеру "+
  (m.duration_s??"неизвестна")+" с"+(s.caption_sha256?" · текст "+s.caption_sha256.slice(0,12)+
  " · ноль меток — "+clocks[s.caption_clock]:" · без файла реплик"));
 const v=el("movie"), a=el("audio"), cues=s.captions?.rows||[], zero=m.start_s;
 const words={gap:"разрыв",overlap:"наложение",unknown:"неизвестна",continuous:"стык",
+ external_timing_unverified:"время внешней метки не проверено",
  whole_second_start_only:"только начало, до секунды",manual_offset_unverified:"ручная поправка",
  check_sparse_text:"редкий текст",same_start:"одинаковое начало",
  outside_video:"за границами видео",no_audio:"нет звука",outside_audio:"за границами звука",
@@ -293,6 +295,20 @@ if(s.tsv){
 put("holes",holes.slice(0,50).join(" · ")+(holes.length>50?" · Полный список ниже.":""));
 put("gaps",JSON.stringify({растянутые_кадры:stretches.map(r=>[r[0],r[5]]),долгие_кадры:holds.map(r=>[r[0],r[5]]),дорожки:m.streams,интервалы:s.review_by_track,риски:m.flags,изменения_по_ячейкам:d.counts},null,2));
 put("origin",s.captions?"Ноль меток PTS "+s.captions.origin_pts_s+" с · поправка "+s.captions.offset_ms+" мс":"Привязанных реплик нет");
+if(s.external_timing){
+ const origin=s.captions.origin_pts_s;
+ const references=Object.entries(s.external_timing.origins_pts_s)
+  .filter(([,value])=>Number.isFinite(value))
+  .map(([key,value])=>{
+   const delta=Number(((value-origin)*1000).toFixed(3));
+   return clocks[key]+" "+value+" с ("+(delta>0?"+":"")+delta+" мс)";
+  });
+ put("origin",el("origin").textContent+" · разница с выбранным нулём до поправки: "+references.join(" · "));
+ put("captionWarning","Время внешних меток не проверено. "+
+  (s.sound?"Начало WAV может отличаться от исходного звука до кодирования. ":"")+
+  "После монтажа или смены темпа общая поправка может не помочь. Сверяйте каждую реплику с записью, даже если начало, середина и конец совпали.");
+ el("captionWarning").hidden=false;
+}
 let current=0, target=f[0][0], stop=null;
 v.onerror=()=>put("problem","Плеер не открыл оригинал. Проверьте формат и файл в папке.");
 v.src=m.container_family.includes("webm")?"lesson.webm":"lesson.mp4";
