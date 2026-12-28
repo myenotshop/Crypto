@@ -75,6 +75,12 @@ def block(root):
         p, out = row['packet'], row['answer']
         if type(p['shelf']) is bool:
             continue
+        try:
+            strict.combine(a.snapshot(p), out, [])
+        except strict.ConfigError:
+            counts['combine'] += 1
+        else:
+            raise AssertionError('invalid flag reached combination')
         for label in ('A','B','AB'):
             try:
                 vr.record(RUN, row, label, calls)
@@ -97,7 +103,55 @@ def block(root):
                 counts['capture'] += 1
             else:
                 raise AssertionError(bad)
-    assert not calls and counts == dict(record=30, mode=70, capture=20)
+    assert not calls and counts == dict(record=30, mode=70, capture=20, combine=10)
+    print(c.encode(counts))
+
+
+def fresh(root):
+    # A strict pivot on the same side must survive removal of shelf detection.
+    with (root/'strict').open('x') as primary:
+        for side in 'hl':
+            for flag in (True, False):
+                for state in ('full', 'unknown', 'gap'):
+                    p = packet(side, flag, flat=False)
+                    if state == 'unknown':
+                        p['tolerance'] = None
+                    if state == 'gap':
+                        p['rows'] = [r for r in p['rows'] if r['end'] != 9]
+                    ep = side+'-'+state
+                    start = perf_counter()
+                    row = vr.capture(RUN, ep, p)
+                    elapsed = perf_counter()-start
+                    print(c.encode(row), file=primary, flush=True)
+                    expected = 'mark' if state == 'full' else 'abstain'
+                    assert row['answer']['action'] == expected
+                    calls = Counter()
+                    start = perf_counter()
+                    body, ticket = vr.record(RUN, row, 'AB', calls)
+                    assert elapsed + perf_counter()-start < 1
+                    assert sum(calls.values()) == (2 if state == 'full' else 0)
+                    assert strict.consult(p, row['answer'], 'off', calls) == (expected, [])
+                    assert sum(calls.values()) == (2 if state == 'full' else 0)
+                    key = vr.storage_key(RUN, row, 'AB', 12)
+                    (root/key).write_text(c.encode([body, ticket]))
+
+
+def repeat(root):
+    rows = [json.loads(s) for s in (root/'strict').read_text().splitlines()]
+    assert len(rows) == 12
+    counts = Counter()
+    for i, row in enumerate(rows):
+        key = vr.storage_key(RUN, row, 'AB', 12)
+        body, ticket = json.loads((root/key).read_text())
+        expected = 'mark' if row['ep'].endswith('-full') else 'abstain'
+        assert vr.restore(RUN, row, 'AB', 12, ticket, body) == (expected, 'ok')
+        counts[expected] += 1
+        other = rows[i+3 if row['packet']['shelf'] else i-3]
+        assert other['ep'] == row['ep'] and other['answer'] == row['answer']
+        assert other['packet']['shelf'] != row['packet']['shelf']
+        assert vr.restore(RUN, other, 'AB', 12, ticket, body) == ('abstain','context')
+        counts['crossed'] += 1
+    assert counts == dict(mark=4, abstain=8, crossed=12)
     print(c.encode(counts))
 
 
@@ -107,10 +161,13 @@ if __name__ == '__main__':
     assert version in ('before','after')
     if op == 'write':
         write(Path(path), version == 'before')
+    elif op == 'fresh':
+        assert version == 'after'
+        fresh(Path(path))
     else:
         c.answer = a.ballot = a.enot.scan = c.exact = c.strict = unavailable
         if op == 'read':
             read(Path(path), version == 'before')
         else:
-            assert op == 'block' and version == 'after'
-            block(Path(path))
+            assert version == 'after'
+            {'block': block, 'repeat': repeat}[op](Path(path))
