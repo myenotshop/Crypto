@@ -2,6 +2,7 @@
 from collections import Counter
 from pathlib import Path
 import json
+import re
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -12,6 +13,7 @@ from check_vote_replay import decode
 SCHEMA = 'ai03.bound/2'
 POLICY = strict.POLICY
 DECISION = '1.1'
+MAX_VOTE_BYTES = 65536
 
 
 def _unique(pairs):
@@ -63,7 +65,10 @@ def record(run, first, label, calls: Counter):
     ballots = None if groups is None else [
         dict(source=name, records=items) for name, items in zip(label, groups, strict=True)]
     body = dict(context=context, ballots=ballots, action=action)
-    return a.c.encode(body), a.digest(body)
+    data = a.c.encode(body)
+    if len(data.encode('utf-8')) > MAX_VOTE_BYTES:
+        raise ValueError('oversize vote')
+    return data, a.digest(body)
 
 
 def restore(run, first, label, at, receipt, data):
@@ -76,7 +81,8 @@ def restore(run, first, label, at, receipt, data):
         context = _context(run, first, label)
         if type(at) is not int or at != context['at']:
             return 'abstain', 'wrong_cut'
-        if type(data) is not str or len(data) > 65536:
+        if (type(data) is not str or len(data) > MAX_VOTE_BYTES
+                or len(data.encode('utf-8')) > MAX_VOTE_BYTES):
             return 'abstain', 'invalid_record'
         body = json.loads(data, object_pairs_hook=_unique)
         if type(body) is not dict or set(body) != {'context','action','ballots'}:
@@ -112,10 +118,43 @@ def restore(run, first, label, at, receipt, data):
 
 def _read(path):
     with path.open('rb') as stream:
-        data = stream.read(65537)
-    if len(data) > 65536:
+        data = stream.read(MAX_VOTE_BYTES + 1)
+    if len(data) > MAX_VOTE_BYTES:
         raise ValueError('oversize')
     return data.decode('utf-8')
+
+
+# c.encode writes the manifest in sorted order, without spaces. Each
+# entry includes its trailing comma or closing brace. A large index must
+# be validated to the end, even when the requested key appears first.
+_ENTRY = re.compile(rb'"([0-9a-f]{64})":"([0-9a-f]{64})"([,}])')
+_ENTRY_BYTES = 2 * 64 + 6
+
+
+def _lookup(path, key):
+    with path.open('rb') as stream:
+        # Preserve the original JSON reader for small, possibly pretty-printed indexes.
+        prefix = stream.read(65537)
+        if len(prefix) <= 65536:
+            index = json.loads(prefix.decode('utf-8'), object_pairs_hook=_unique)
+            if type(index) is not dict:
+                raise ValueError('invalid index')
+            return index.get(key)
+        stream.seek(0)
+        if stream.read(1) != b'{':
+            raise ValueError('invalid index header')
+        previous, wanted, ticket = b'', key.encode('ascii'), None
+        while True:
+            entry = _ENTRY.fullmatch(stream.read(_ENTRY_BYTES))
+            if entry is None or entry[1] <= previous:
+                raise ValueError('invalid or repeated index entry')
+            previous = entry[1]
+            if previous == wanted:
+                ticket = entry[2].decode('ascii')
+            if entry[3] == b'}':
+                if stream.read(1):
+                    raise ValueError('trailing index data')
+                return ticket
 
 
 def storage_key(run, first, label, at):
@@ -130,9 +169,9 @@ def read_file(root, run, first, label, at):
     """Read from a local trusted SIM directory using the separate run index."""
     try:
         key = storage_key(run, first, label, at)
-        index = json.loads(_read(root/'index.json'), object_pairs_hook=_unique)
-        if type(index) is not dict or key not in index:
+        ticket = _lookup(root/'index.json', key)
+        if ticket is None:
             return 'abstain', 'no_index_entry'
-        return restore(run, first, label, at, index[key], _read(root/'votes'/key))
+        return restore(run, first, label, at, ticket, _read(root/'votes'/key))
     except (OSError, ValueError, KeyError, TypeError, RecursionError):
         return 'abstain', 'unreadable'
