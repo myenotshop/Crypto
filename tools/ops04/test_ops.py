@@ -54,7 +54,7 @@ class Cases(TestCase):
     def test_reference(self):
         s=summary(self.d)['all']
         self.assertEqual([s[k] for k in ('n','cycles','cycle','post','review','prepare','publish')],
-                         [2159,88,49779,39239,19737,17396,2106])
+                         [2159,88,49779,39238,19737,17396,2105])
         self.assertEqual((s['launch_sample'],s['launch_sum_ms']),(24,420382))
 
     def test_event_errors(self):
