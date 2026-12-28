@@ -3020,7 +3020,7 @@ class Desktop(TestCase):
             old = self.store.reveal(name)
         self.assertEqual(modern.reveal(name), old)
         stamp = desktop.inventory(self.home.parent)
-        for first, second, a, b in ((self.store, modern, 1, 38), (modern, self.store, 38, 1)):
+        for first, second, a, b in ((self.store, modern, 1, 39), (modern, self.store, 39, 1)):
             w = self.controller()
             w.store = first
             w.picker.set(name)
