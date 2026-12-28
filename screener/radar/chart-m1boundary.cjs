@@ -95,8 +95,9 @@ async function refuse(name,h){
  h.ids.swAuto.onclick();await tick();
  check('ETH H1 после отказов',live(h)&&h.ids.swHeading.textContent==='ETHUSDT.P · 1 ч'&&/ETHUSDT/.test(h.ids.swPrice.textContent),h.ids.swHeading.textContent);
  h.offline(true);await h.ids.swRefresh.onclick();
- check('обрыв: цена убрана, график остался',/Нет свежих/.test(h.ids.swFeed.textContent)&&h.ids.swPrice.textContent===''&&h.timer()?.t===20000);
+ check('обрыв: цена убрана, график остался, непрозрачный отказ без авто retry',/Нет свежих.*остановлено/.test(h.ids.swFeed.textContent)&&h.ids.swPrice.textContent===''&&!h.timer());
  await refuse('отказ при обрыве связи',h);h.offline(false);
+ h.ids.swAuto.onclick();await tick(); // Explicit restart after unknown transport refusal.
  await h.button('1m').onclick();const good=h.ids.swMeta.textContent;
  h.clock(NOW+5*M,NOW-5*M);await h.ids.swRefresh.onclick();
  check('M1: устаревшее время отклонено',/Нет свежих/.test(h.ids.swFeed.textContent)&&h.ids.swPrice.textContent===''&&h.ids.swMeta.textContent===good&&!/data-open=/.test(h.ids.swCanvas.innerHTML));
