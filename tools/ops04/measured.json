@@ -1,0 +1,108 @@
+{
+  "all": {
+    "n": 2159,
+    "reply": 10540,
+    "review": 19737,
+    "prepare": 17396,
+    "publish": 2106,
+    "post": 39239,
+    "cycle": 49779,
+    "already_prepared": 0,
+    "cycles": 88,
+    "median_s": {
+      "reply": 117.0,
+      "review": 183.5,
+      "prepare": 88.5,
+      "publish": 18.0,
+      "post": 294.0
+    },
+    "launch_sample": 24,
+    "launch_sum_ms": 420382,
+    "launch_median_ms": 13699.5,
+    "sampled_post": 9205
+  },
+  "sensitivity_only_under_800s": {
+    "n": 2036,
+    "reply": 9995,
+    "review": 15378,
+    "prepare": 7301,
+    "publish": 1887,
+    "post": 24566,
+    "cycle": 34561,
+    "already_prepared": 0,
+    "cycles": 83,
+    "median_s": {
+      "reply": 118,
+      "review": 182,
+      "prepare": 86,
+      "publish": 17,
+      "post": 290
+    },
+    "launch_sample": 23,
+    "launch_sum_ms": 402856,
+    "launch_median_ms": 13578,
+    "sampled_post": 6787
+  },
+  "long_cycles": [
+    {
+      "id": "HM-V1-409",
+      "n": 33,
+      "reply": 133,
+      "review": 503,
+      "prepare": 779,
+      "publish": 10,
+      "already_prepared": 0,
+      "wait_ms": null,
+      "post": 1292,
+      "cycle": 1425
+    },
+    {
+      "id": "HM-V1-536",
+      "n": 23,
+      "reply": 89,
+      "review": 192,
+      "prepare": 3978,
+      "publish": 34,
+      "already_prepared": 0,
+      "wait_ms": null,
+      "post": 4204,
+      "cycle": 4293
+    },
+    {
+      "id": "HM-V1-1390",
+      "n": 19,
+      "reply": 105,
+      "review": 163,
+      "prepare": 3057,
+      "publish": 47,
+      "already_prepared": 0,
+      "wait_ms": null,
+      "post": 3267,
+      "cycle": 3372
+    },
+    {
+      "id": "HM-V1-1855",
+      "n": 13,
+      "reply": 98,
+      "review": 3288,
+      "prepare": 107,
+      "publish": 97,
+      "already_prepared": 0,
+      "wait_ms": null,
+      "post": 3492,
+      "cycle": 3590
+    },
+    {
+      "id": "HM-V1-2117",
+      "n": 35,
+      "reply": 120,
+      "review": 213,
+      "prepare": 2174,
+      "publish": 31,
+      "already_prepared": 0,
+      "wait_ms": 17526,
+      "post": 2418,
+      "cycle": 2538
+    }
+  ]
+}
