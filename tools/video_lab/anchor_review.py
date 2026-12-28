@@ -58,6 +58,8 @@ def failure(stage, exc=None):
                 "timeout": "timeout", "source_mismatch": "changed",
                 "source_changed": "changed", "size_limit": "size",
                 "Пилот до 60 с и 1800 кадров на файл": "limit"}.get(str(exc), stage)
+        if stage == "decode" and str(exc).startswith("Не проверено время MP4."):
+            code = "clock"
     return dict(state="unavailable", stage=stage, reason=code,
                 note=MESSAGES[code] + " Сравнение не выполнено. Откройте оригинал.")
 
