@@ -104,8 +104,44 @@ def tick(root, t):
         db.close()
 
 
+def check_event(event, t, row):
+    """Validate the complete public fixture, including evidence outside the first reply."""
+    if type(event) is not dict or set(event) != {'ep','t','first','delivery','actions','calls'}:
+        raise ValueError('event fields')
+    if (type(event['t']) is not int or event['t'] != t or event['first'] != a.digest(row)
+            or type(event['calls']) is not int):
+        raise ValueError('event binding')
+    actions = event['actions']
+    if type(actions) is not dict or set(actions) != {'off','bound/A','bound/B','bound/AB'}:
+        raise ValueError('incomplete or unexpected modes')
+
+    # This is the delivery schedule of the open experiment, not a general feed.
+    side, name = event['ep'].split('-')
+    due = {'saved5':(9,11), 'saved9':(9,11), 'near':(9,11),
+           'wrong':(9,11), 'crossed':(11,)}
+    source = event['delivery']
+    if t not in due.get(name, ()):
+        if source is not None:
+            raise ValueError('unexpected delivery')
+        return
+    origin = 'other' if name == 'wrong' else event['ep']
+    saved = 9 if name == 'saved9' else 5
+    # Only the original third bar is needed. Never consult the decision program.
+    bar = sample(side)[2]
+    if (type(source) is not list or len(source) != 3 or type(source[1]) is not int
+            or source != [origin, saved, c.encode(bar)]):
+        raise ValueError('missing or mismatched delivery')
+    delivered = [r for r in row['input']['rows'] if r['end'] == 3]
+    if origin == 'other':
+        if delivered:
+            raise ValueError('foreign bar')
+    elif delivered != [dict(bar, received=due[name][0])]:
+        raise ValueError('source and reader disagree')
+
+
 def read(root):
     from check_vote_replay import unavailable
+    from vote_receipt import _unique
     import sqlite3
     c.answer = journal.answer = a.enot.scan = a.ballot = c.exact = c.strict = unavailable
     db = sqlite3.connect((root/'reader.db').resolve().as_uri()+'?mode=ro', uri=True)
@@ -114,24 +150,27 @@ def read(root):
     finally:
         db.close()
     assert final == (root/'log-11').read_text()
-    items = [json.loads(s) for s in final.splitlines()]
+    items = [json.loads(s, object_pairs_hook=_unique) for s in final.splitlines()]
     by = {(r['ep'], r['input']['t']): r for r in items}
     assert len(items) == len(by) == 56
     totals = Counter()
+    report = []
+    expected_eps = {side+'-'+name for side in 'hl' for name in CASES}
     for t in range(8,12):
         prefix = (root/f'log-{t}').read_text()
         assert final.startswith(prefix) and len(prefix.splitlines()) == (t-7)*14
-        events = [json.loads(s) for s in (root/f'events-{t}').read_text().splitlines()]
-        assert len(events) == len({e['ep'] for e in events}) == 14
+        events = [json.loads(s, object_pairs_hook=_unique)
+                  for s in (root/f'events-{t}').read_text().splitlines()]
+        if (len(events) != len(expected_eps)
+                or any(type(e) is not dict or type(e.get('ep')) is not str for e in events)
+                or {e['ep'] for e in events} != expected_eps):
+            raise ValueError('incomplete or repeated episodes')
         for event in events:
             ep = event['ep']
             side, name = ep.split('-')
             row = by[ep,t]
-            assert event['t'] == t and a.digest(row) == event['first']
+            check_event(event, t, row)
             source = event['delivery']
-            if source is not None:
-                assert json.loads(source[2])['received'] == 3
-                assert source[1] == (9 if name == 'saved9' else 5)
             recovered = name in ('saved5','saved9','near')
             access = 9 if recovered else 11 if name == 'crossed' else None
             out = row['answer']
@@ -163,10 +202,11 @@ def read(root):
                 if lost:
                     totals[mode] += 1
             totals[expected] += 1
-            print(c.encode([ep,t,expected,event['actions'],row['previous_pair_t']]))
+            report.append(c.encode([ep,t,expected,event['actions'],row['previous_pair_t']]))
     assert totals == {'retained':6, 'recorded_before_cross':6, 'bound/A':4,
                       'bound/AB':4, 'abstain':36, 'mark':12, 'no_match':8}
-    print(c.encode(totals))
+    # Do not emit a partial report if a later episode fails.
+    print(*report, c.encode(totals), sep='\n')
 
 
 def faults(root):
