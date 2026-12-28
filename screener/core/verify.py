@@ -1,0 +1,218 @@
+"""Независимая сверка журнала пробной сделки. Код Енота не используется, правила взяты из PROTOCOL.md.
+
+python verify.py ЖУРНАЛ.json          журнал из кнопки «Журнал JSON» против свечей Binance
+python verify.py --selftest           контрольные суммы для сравнения с trade.js на искусственных рынках
+
+Это проверка арифметики и своевременности записей. Правила по этим данным не подбираются.
+Нужен только Python 3, без пакетов и ключей.
+"""
+import datetime as dt
+import hashlib
+import json
+import sys
+import urllib.parse
+import urllib.request
+
+API = 'https://fapi.binance.com/fapi/v1/'
+MS = {'5m': 300000, '15m': 900000, '1h': 3600000, '4h': 14400000}
+FEE, SLIP, RISK, TARGET, BUFFER, MAX_COST = .0005, .0002, .01, 2, .1, .25
+SIDE = FEE + SLIP
+BACK = 250
+
+
+class Points:
+    """Точки по теням одной стороны. Свечи подаются по одной, метка выходит вместе с подтверждающей свечой."""
+
+    def __init__(self, sign, width):
+        self.sign, self.w, self.shelves, self.values, self.last = sign, width, [], [], None
+
+    def feed(self, i, price):
+        v = self.sign * price                     # для минимумов sign=1, для максимумов −1: ищем всегда низ
+        if self.shelves and self.shelves[-1][2] == v:
+            self.shelves[-1][1] = i
+        else:
+            self.shelves.append([i, i, v])
+        self.values.append(v)
+        for a, b, p in self.shelves[-(self.w + 1):]:
+            if b + self.w != i or a < self.w:
+                continue
+            around = self.values[a - self.w:a] + self.values[b + 1:b + 1 + self.w]
+            if min(around) <= p:
+                continue
+            old, self.last = self.last, p
+            kind = 'first' if old is None else 'same' if p == old else 'inside' if p > old else 'beyond'
+            return b, self.sign * p, kind
+        return None
+
+
+def replay(rows, tf, cursor, funding=(), equity=1000., width=1):
+    size, out = MS[tf], []
+    lows, highs = Points(1, width), Points(-1, width)
+    # inside: HL или LH, beyond: LL или HH.
+    trend = {1: None, -1: None}
+    plan = pos = None
+    ranges = []
+
+    def leave(i, price, why):
+        nonlocal pos, equity
+        t = rows[i][0]
+        gross = pos['d'] * (price - pos['entry']) * pos['qty']
+        costs = SIDE * (pos['entry'] + price) * pos['qty']
+        paid = 0.
+        for when, rate in funding:
+            if pos['t'] + 30000 < when <= t + 30000:
+                bar = max((r for r in rows if r[0] <= when + 30000 and r[0] <= t), key=lambda r: r[0])
+                paid += pos['d'] * pos['qty'] * bar[1] * rate
+        net = gross - costs - paid
+        equity += net
+        out.append(dict(type='exit', t=t + size, d=pos['d'], entry=pos['entry'], stop=pos['stop'], target=pos['target'],
+                        price=price, why=why, qty=pos['qty'], funding=paid, net=net, equity=equity))
+        pos = None
+
+    for i, row in enumerate(rows):
+        t, o, h, l, c = row[:5]
+        live = t > cursor
+        before = rows[i - 1][4] if i else o
+        ranges.append(max(h, before) - min(l, before))
+        if live and plan:
+            d, stop = plan
+            plan = None
+            risk = d * (o - stop)
+            if risk <= 0:
+                out.append(dict(type='skip', t=t, d=d, why='gap'))
+            else:
+                qty = min(equity * RISK / (risk + SIDE * (o + stop)), equity / o)
+                pos = dict(d=d, t=t, entry=o, stop=stop, target=o + d * TARGET * risk, qty=qty)
+                out.append(dict(type='enter', **pos))
+        if live and pos:
+            d, stop, target = pos['d'], pos['stop'], pos['target']
+            touch = l <= stop if d > 0 else h >= stop
+            goal = h >= target if d > 0 else l <= target
+            if t > pos['t'] and d * (o - stop) <= 0:
+                leave(i, o, 'gap')
+            elif t > pos['t'] and d * (o - target) >= 0:
+                leave(i, target, 'target')
+            elif touch:
+                leave(i, stop, 'both' if goal else 'stop')
+            elif goal:
+                leave(i, target, 'target')
+        found = [(p[0], d, p[1], p[2]) for d, p in ((1, lows.feed(i, l)), (-1, highs.feed(i, h))) if p]
+        for _, d, _, kind in found:
+            trend[d] = kind
+        for _, d, price, kind in sorted(found, key=lambda x: x[0]):
+            if not live or kind != 'inside':
+                continue
+            skip = lambda why: out.append(dict(type='skip', t=t + size, d=d, why=why))
+            if trend[-d] != 'beyond':
+                skip('trend')
+            elif i < 14:
+                skip('short')
+            elif pos or plan:
+                skip('busy')
+            else:
+                stop = price - d * BUFFER * sum(ranges[-14:]) / 14
+                room = abs(c - stop)
+                if room == 0 or SIDE * 2 * c / room > MAX_COST:
+                    skip('cost')
+                elif equity <= 0:
+                    skip('money')
+                else:
+                    plan = d, stop
+                    out.append(dict(type='plan', t=t + size, d=d, stop=stop, price=c))
+    return out, equity, pos, plan
+
+
+FIELDS = ('stop', 'entry', 'target', 'price', 'qty', 'net', 'equity')
+
+
+def line(e):
+    return ' '.join([e['type'], str(e['t']), str(e['d']), e.get('why') or '-']
+                    + [f'{e[k]:.5f}' if e.get(k) is not None else '-' for k in FIELDS])
+
+
+def market(seed, n, tf, wild=False):
+    """Искусственный рынок на целых числах: одинаков в Python и в браузере. wild добавляет скачки и длинные тени."""
+    jump, body, wick = (3000, 300, 1500) if wild else (120, 200, 90)
+    x, price, rows, start = seed, 50000, [], 1700006400000
+    def rnd(k):
+        nonlocal x
+        x = x * 48271 % 2147483647
+        return x % k
+    for i in range(n):
+        o = price + (rnd(2 * jump + 1) - jump if rnd(20) == 0 else 0)
+        c = o + rnd(2 * body + 1) - body
+        h, l = max(o, c) + rnd(wick), min(o, c) - rnd(wick)
+        rows.append([start + i * MS[tf], o, h, l, c])
+        price = c if 20000 < c < 90000 else 50000
+    return rows
+
+
+def selftest():
+    total = 0
+    for tf in ('15m', '1h', '4h'):
+        for width in (1, 2, 3):
+            for seed, wild in ((7, False), (77, False), (777, False), (7, True), (77, True)):
+                rows = market(seed, 3000, tf, wild)
+                fund = [[t, ((t // 28800000) % 7 - 3) / 10000] for t in range(rows[0][0], rows[-1][0], 28800000)]
+                events, *_ = replay(rows, tf, rows[249][0], fund, width=width)
+                total += len(events)
+                print(tf, width, seed, 'скачки' if wild else 'обычный', len(events), hashlib.sha256('\n'.join(map(line, events)).encode()).hexdigest()[:16])
+    print('событий', total)
+
+
+def get(path, **query):
+    with urllib.request.urlopen(API + path + '?' + urllib.parse.urlencode(query), timeout=30) as r:
+        return json.load(r)
+
+
+def main(path):
+    with open(path, encoding='utf8') as f:
+        log = json.load(f)
+    symbol, tf = log['symbol'], log['tf']
+    size, end = MS[tf], log['state']['cursor']
+    # Свеча, закрытая перед включением: решения считаются только после неё.
+    cursor = (log['since'] // size - 1) * size
+    raw, at = [], cursor - BACK * size
+    while at <= end:
+        part = get('klines', symbol=symbol, interval=tf, startTime=at, endTime=end + size - 1, limit=1000)
+        if not part:
+            break
+        raw += part
+        at = part[-1][6] + 1
+    rows = [[r[0], *map(float, r[1:5])] for r in raw]
+    if not rows or rows[-1][0] != end or any(b[0] - a[0] != size for a, b in zip(rows, rows[1:])):
+        raise SystemExit('Binance отдал не все свечи, сверка не состоялась.')
+    fund = [[int(x['fundingTime']), float(x['fundingRate'])] for x in get('fundingRate', symbol=symbol, startTime=cursor, limit=1000)]
+    mine, equity, pos, plan = replay(rows, tf, cursor, fund)
+    theirs = log['events']
+    if log.get('forgotten'):
+        raise SystemExit('Журнал уже сокращал старые отказы, полная сверка невозможна.')
+    kyiv = lambda t: dt.datetime.fromtimestamp(t / 1000).strftime('%d.%m %H:%M')
+    print(f'{symbol} {tf}: свечей после включения {sum(r[0] > cursor for r in rows)}, последняя закрыта {kyiv(end + size)} по часам компьютера')
+    print(f'Событий: журнал {len(theirs)}, независимый расчёт {len(mine)}')
+    bad = 0
+    for i in range(max(len(theirs), len(mine))):
+        a, b = (line(x[i]) if i < len(x) else 'нет' for x in (theirs, mine))
+        if a != b:
+            bad += 1
+            print('РАСХОЖДЕНИЕ', i + 1, '\n  журнал:', a, '\n  расчёт:', b)
+    if abs(log['state']['equity'] - equity) > 1e-6:
+        bad += 1
+        print('РАСХОЖДЕНИЕ счёт: журнал', log['state']['equity'], 'расчёт', equity)
+    if bool(log['state']['pos']) != bool(pos) or bool(log['state']['plan']) != bool(plan):
+        bad += 1
+        print('РАСХОЖДЕНИЕ открытая позиция или план')
+    late = [e for e in theirs if not e['intime']]
+    print(f'Счёт {equity:.2f} USDT. Записано вовремя {len(theirs) - len(late)}, досчитано позже {len(late)}.')
+    print('ИТОГ:', 'расхождений нет' if not bad else f'расхождений {bad}')
+    return bad
+
+
+if __name__ == '__main__':
+    sys.stdout.reconfigure(encoding='utf8')
+    if sys.argv[1:] == ['--selftest']:
+        selftest()
+    elif len(sys.argv) == 2:
+        sys.exit(bool(main(sys.argv[1])))
+    else:
+        raise SystemExit(__doc__)
