@@ -23,6 +23,7 @@ class Own(unittest.TestCase):
         ui = Mock()
         ui.file.side_effect = [video, self.sub]
         ui.choice.side_effect = [mode, clock]
+        ui.reference.return_value = (None, None)
         ui.offset.return_value = 0
         ui.confirm.return_value = True
         return ui

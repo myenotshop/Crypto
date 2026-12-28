@@ -42,6 +42,7 @@ class Journal(unittest.TestCase):
         ui.file.side_effect = [src, self.sub]
         ui.choice.side_effect = ["sub", "video"]
         ui.offset.return_value = 100
+        ui.reference.return_value = (None, None)
         start = time.monotonic()
         page = run(ui, self.root, Mock())
         elapsed = time.monotonic()-start

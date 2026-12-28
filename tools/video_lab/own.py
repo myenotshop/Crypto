@@ -2,12 +2,13 @@
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import tempfile
 
 from media import IntakeError, fingerprint, inspect_media, local_path
 from review import build
-from speech import align, local
+from speech import align, local, srt_reference
 from verify import check_contents
 
 TITLE = "Енот · Своя запись"
@@ -51,6 +52,18 @@ def pick(ui, label, pattern, extensions=None):
     return check_drive(local(path, extensions) if extensions else local_path(path))
 
 
+def srt_status(ref):
+    if ref and ref["reference_sha256"]:
+        status = "SHA256 SRT совпал с заданным."
+        if ref["expected_count"] is not None:
+            status += f" Число реплик подтверждено ({ref['expected_count']})."
+    elif ref:
+        status = f"Совпало только число реплик ({ref['expected_count']}). Текст не проверен."
+    else:
+        status = "Эталона нет. Полнота SRT не подтверждена."
+    return status + " Полнота речи и соответствие звуку не проверены."
+
+
 def plan(ui):
     movie = pick(ui, "Выберите локальную запись вне облачной папки", "*.mp4 *.webm")
     print("Проверяю запись. Для длинного файла это может занять время.", flush=True)
@@ -92,7 +105,7 @@ def plan(ui):
             raise IntakeError("Пустой текст или метки за пределами видео. Проверьте файл и отсчёт.")
         opts.update(captions=sub, clock=clock, offset_ms=offset)
         expected["caption_sha256"] = cue["sha256"]
-        detail = (f"Текст — {sub}\n{cue['sha256'][:12]} · {len(cue['rows'])} реплик · "
+        detail = (f"Текст — {sub}\nНачало SHA256 выбранного файла — {cue['sha256'][:12]} · {len(cue['rows'])} реплик · "
                   f"{CLOCKS[clock]} {offset:+} мс\nДаже при совпадении времени текст может быть чужим.")
         if sub.suffix.lower() == ".tsv":
             digest, count = ui.reference()
@@ -103,6 +116,12 @@ def plan(ui):
                 raise IntakeError("Число строк TSV отличается от заданного.")
             detail += ("\nSHA256 совпал с заданным." if digest else
                        "\nНет внешней суммы. Полнота TSV не подтверждена.")
+        else:
+            digest, count = ui.reference("SRT")
+            ref = srt_reference(cue["sha256"], len(cue["rows"]), digest, count)
+            opts.update(srt_sha256=digest, srt_count=count)
+            expected["srt_reference"] = ref
+            detail += "\n" + srt_status(ref)
     elif mode == "asr":
         cli = pick(ui, "Только доверенный whisper-cli.exe", "whisper-cli.exe", (".exe",))
         if cli.name.lower() != "whisper-cli.exe":
@@ -193,12 +212,13 @@ def run(ui, home, open_file):
     page = ready / "A/index.html"
     print("Совпали обе копии. Видео", movie.name, expected["media"][:12], flush=True)
     print("Страница A —", page, flush=True)
+    note = srt_status(expected["srt_reference"]) + "\n" if "srt_reference" in expected else ""
     try:
         open_file(str(page))
     except OSError:
-        ui.info("Не удалось открыть браузер. Откройте вручную\n" + str(page))
+        ui.info(note + "Не удалось открыть браузер. Откройте вручную\n" + str(page))
     else:
-        ui.info(f"Обе копии сверены. {movie.name} · {expected['media'][:12]}\nЕсли вкладка не появилась, откройте\n{page}")
+        ui.info(note + f"Обе копии сверены. {movie.name} · {expected['media'][:12]}\nЕсли вкладка не появилась, откройте\n{page}")
     ui.show_stamp(stamp)
     return page
 
@@ -237,18 +257,29 @@ class Dialogs:
         return self.simple.askstring(TITLE, "Вставьте полный SHA256 квитанции от владельца.",
                                      parent=self.root)
 
-    def reference(self):
-        digest = self.simple.askstring(TITLE, "SHA256 эталонного TSV, полученный заранее. "
-                                       "Если неизвестен, оставьте пустым.", parent=self.root)
-        if digest is None:
-            raise Cancelled
-        count = self.simple.askstring(TITLE, "Известное число строк TSV или пустое поле.",
-                                      parent=self.root)
-        if count is None:
-            raise Cancelled
-        if count.strip() and not (count.strip().isascii() and count.strip().isdigit()):
-            raise IntakeError("Нужно целое число строк.")
-        return digest.strip() or None, int(count) if count.strip() else None
+    def reference(self, kind="TSV"):
+        unit = "реплик" if kind == "SRT" else "строк"
+        while True:
+            digest = self.simple.askstring(
+                TITLE, f"Заранее сохранённый SHA256 эталонного {kind}. "
+                "Если неизвестен, оставьте пустым.", parent=self.root)
+            if digest is None:
+                raise Cancelled
+            digest = digest.strip()
+            if not digest or re.fullmatch("[0-9a-fA-F]{64}", digest):
+                break
+            self.info("Нужны 64 знака SHA256 (0–9, A–F).")
+        while True:
+            count = self.simple.askstring(
+                TITLE, f"Известное число {unit} {kind} или пустое поле.", parent=self.root)
+            if count is None:
+                raise Cancelled
+            count = count.strip()
+            if not count:
+                return digest or None, None
+            if re.fullmatch("[0-9]{1,18}", count) and int(count) > 0:
+                return digest or None, int(count)
+            self.info(f"Введите положительное целое число {unit} (до 18 цифр).")
 
     def offset(self):
         return self.simple.askinteger(TITLE, "Поправка в мс. Плюс сдвигает текст позже.",
