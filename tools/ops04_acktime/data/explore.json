@@ -1,0 +1,27 @@
+{
+ "n_yes": 45,
+ "n_silent": 34,
+ "tail": {
+  "yes": 98,
+  "silent": 123.0,
+  "diff": -25.0,
+  "perm_p": 0.0
+ },
+ "accept": {
+  "yes": 191,
+  "silent": 176.5,
+  "diff": 14.5,
+  "perm_p": 0.02
+ },
+ "total": {
+  "yes": 284,
+  "silent": 294.5,
+  "diff": -10.5,
+  "perm_p": 0.483
+ },
+ "tail_parts_median": {
+  "itog_to_branch": 44.5,
+  "branch_to_do": 38.0,
+  "do_to_ask": 17.0
+ }
+}
