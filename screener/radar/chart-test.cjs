@@ -8,7 +8,7 @@ ids.swWidth.value='2';ids.swMode.value='low';ids.swLayer.checked=false;ids.swSym
 const other={};
 const doc={hidden:false,addEventListener(){},getElementById(id){return id==='enotSwing'?{querySelector:s=>ids[s.slice(1)]}:(other[id]??={...make(),value:'',checkValidity:()=>true,classList:{toggle(){},add(){},remove(){}},getContext:()=>new Proxy({},{get:()=>()=>{},set:()=>true})})},createElement:make};
 
-let calls=[],timer;
+let calls=[],timer,mono=0;
 const mock=async url=>{
  calls.push(url);
  // Readable temporary server error must retain bounded backoff; opaque failure is checked separately.
@@ -18,7 +18,7 @@ const mock=async url=>{
 };
 const later=(f,t)=>{if(t>=10000)timer={f,t};return timer};
 class FixtureClock extends Date { static now(){return 900000*50+3000;} }
-const env=vm.createContext({Date:FixtureClock,document:doc,AbortController,crypto:require('node:crypto'),setTimeout:later,clearTimeout:id=>{if(timer===id)timer=null},setInterval(){},requestAnimationFrame(){},performance,fetch:mock});
+const env=vm.createContext({Date:FixtureClock,document:doc,AbortController,crypto:require('node:crypto'),setTimeout:later,clearTimeout:id=>{if(timer===id)timer=null},setInterval(){},requestAnimationFrame(){},performance:{now:()=>mono},fetch:mock});
 for(const s of scripts)vm.runInContext(s,env);
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 (async()=>{
@@ -31,11 +31,11 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  A.doesNotMatch(ids.swMeta.textContent,/Архив/);
  A.match(ids.swPrice.textContent,/21 USDT/);
  A.match(ids.swCount.textContent,/50 . 50/);
- A.equal(timer.t,10000);await timer.f();
+ A.equal(timer.t,10000);mono+=timer.t;await timer.f();
  A.match(ids.swPrice.textContent,/22 USDT/);
- await timer.f();A.equal(timer.t,20000);
+ mono+=timer.t;await timer.f();A.equal(timer.t,20000);
  A.match(ids.swFeed.textContent,/Нет свежих/);A.equal(ids.swPrice.textContent,'');A.doesNotMatch(ids.swCanvas.innerHTML,/data-open=/);
- await timer.f();A.match(ids.swFeed.textContent,/остановлено/);A.equal(timer,null);
+ mono+=timer.t;await timer.f();A.match(ids.swFeed.textContent,/остановлено/);A.equal(timer,null);
  calls=[];ids.swSymbol.value='SOL';ids.swAuto.onclick();await tick();
  A.match(calls.at(-1),/symbol=SOLUSDT&/);
  A.match(ids.swPrice.textContent,/SOLUSDT/);
