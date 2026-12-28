@@ -2,7 +2,7 @@
 // Живая пробная сделка. Считает trade.js, здесь только данные, запись и показ. Запросы идут через get радара.
 (()=>{
 const el=id=>document.getElementById('tr'+id),KEY='enot-trial-v1',ENGINE='/* ENGINE_ID */',FRAMES=['5m','15m','1h','4h'],BACK=250,EVERY=15000;
-const {frames}=Market,{clock,stamp,money}=EnotChart;
+const {frames}=Market,{clock,stamp,money}=EnotChart,checked=EnotChart.fresh();
 let log=null,open=null,timer=0,job=null,writer=false,shift=0,bad='',view=null;
 const size=tf=>Market.next(0,tf),name=s=>s.slice(0,-4),num=(x,d=2)=>(x>0?'+':x<0?'−':'')+Math.abs(x).toFixed(d).replace('.',',');
 function read(){
@@ -28,7 +28,7 @@ const words={
 const outs={stop:'Стоп',target:'Цель',gap:'Открытие за стопом',both:'В одной свече и стоп, и цель, считаю стоп'};
 const way=d=>d>0?'Лонг':'Шорт';
 async function pull(symbol,tf,from,signal){
- const {serverTime}=await get('time',signal);let raw=[];
+ const {serverTime}=await get('time',signal);let raw=[];checked(serverTime,Date.now());
  for(let k=0;k<40;k++){
   const part=await get('klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf+'&startTime='+from+'&limit=1000',signal);
   raw=raw.concat(part);if(part.length<1000)break;

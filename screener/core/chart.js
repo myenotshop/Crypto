@@ -31,12 +31,22 @@ function stamp(t){
  if(big()){const [y,m,d]=new Date(t).toISOString().slice(0,10).split('-');return d+'.'+m+'.'+y}
  const p=parts(t);return p.day+'.'+p.month+' '+p.hour+':'+p.minute;
 }
+// Свежесть ответа. Свечи и время могут согласованно прийти из прошлого, поэтому сверяемся с часами компьютера
+// и не принимаем время раньше уже принятого. Граница 90 с та же, что в журнале радара.
+function fresh(){
+ let last=0;
+ return (server,local)=>{
+  if(!Number.isSafeInteger(server)||Math.abs(server-local)>90000)throw Error('Часы компьютера и Binance расходятся больше чем на 90 секунд. Проверь время на компьютере.');
+  if(server<last)throw Error('Пришёл устаревший ответ Binance.');
+  last=server;
+ };
+}
 const clock=t=>{const p=parts(t);return p.hour+':'+p.minute+':'+p.second};
 const money=(v,d)=>v.toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d});
 
 // shown — то, что сейчас на экране: пара, интервал, закрытые свечи, текущая свеча, источник.
 let shown=null,live=true,end=null,chosen=-1,current=[],digits=2;
-let job=null,timer=0,failures=0,shift=0,lastOk=0;
+let job=null,timer=0,failures=0,shift=0;const checked=fresh();
 
 const chart=L.createChart(el('Plot'),{autoSize:true,
  layout:{background:{type:L.ColorType.Solid,color:'#0d1420'},textColor:'#a2b0c7',attributionLogo:true},
@@ -132,16 +142,18 @@ async function poll(){
  const base=shown?.symbol===symbol&&shown.tf===tf&&shown.source==='live'?shown:null;
  const read=n=>get('klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf+'&limit='+n,signal);
  try{
-  const started=Date.now(),[{serverTime},raw]=await Promise.all([get('time',signal),read(base?TAIL:FULL)]);
+  const started=performance.now(),[{serverTime},raw]=await Promise.all([get('time',signal),read(base?TAIL:FULL)]);
+  if(job!==ctrl)return;
+  checked(serverTime,Date.now());
   let data=Market.parse(raw,tf,serverTime);
   let rows=base?Market.merge(base.rows,data.closed,tf):data.closed;
   if(!rows){data=Market.parse(await read(FULL),tf,serverTime);rows=data.closed}
   if(job!==ctrl)return;
-  if(Date.now()-started>10000)throw Error('Ответ шёл слишком долго.');
+  if(performance.now()-started>10000)throw Error('Ответ шёл слишком долго.');
   if(rows.length<5)throw Object.assign(Error('У этой пары слишком мало закрытых свечей. Выбери интервал меньше.'),{fatal:true});
   // Та же свеча с меньшим числом сделок — ответ с отставшего сервера.
   if(base?.open&&data.open?.[0]===base.open[0]&&data.trades<base.trades)data={open:base.open,trades:base.trades};
-  shift=serverTime-Date.now();failures=0;lastOk=Date.now();
+  shift=serverTime-Date.now();failures=0;
   show(symbol,tf,rows,data.open,'live');shown.trades=data.trades;
   feedText('live','● Живой рынок · Binance Futures · обновлено в '+clock(serverTime));
   timer=setTimeout(poll,POLL);
@@ -258,7 +270,7 @@ setInterval(()=>{
  el('Left').textContent=o?'до закрытия '+(s>=86400?Math.floor(s/86400)+' д ':'')+(s>=3600?String(Math.floor(s%86400/3600)).padStart(2,'0')+':':'')+String(Math.floor(s%3600/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'):'';
 },500);
 // Для пробной сделки: свечи на экране, рисование и общий формат чисел.
-window.EnotChart={candles,trades,clock,stamp:t=>{const p=parts(t);return p.day+'.'+p.month+' '+p.hour+':'+p.minute},money,
+window.EnotChart={candles,fresh,trades,clock,stamp:t=>{const p=parts(t);return p.day+'.'+p.month+' '+p.hour+':'+p.minute},money,
  onDraw(f){watchers.push(f);tell()},open(symbol,tf){live=true;screen('chart');open(symbol,tf)}};
 screen('chart');open(view.symbol,view.tf);
 })();

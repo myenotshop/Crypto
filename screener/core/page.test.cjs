@@ -23,7 +23,7 @@ function exchange(){
     for(let t=Math.ceil(+q.get('startTime')/size)*size;t<=m.now&&out.length<+q.get('limit');t+=size)out.push(m.bar(s,f,t,t+size>m.now));
     return out;
    }
-   const s=q.get('symbol'),f=q.get('interval'),n=+q.get('limit'),now=q.get('endTime')?+q.get('endTime'):m.now-m.late;
+   const s=q.get('symbol'),f=q.get('interval'),n=+q.get('limit'),now=q.get('endTime')?+q.get('endTime'):m.now-m.late-(m.stale||0);
    const size=next(0,f==='1M'||f==='1w'?'1d':f),out=[];
    let t=Math.floor(now/size)*size;
    if(f==='1w')t-=((t/864e5+3)%7)*864e5;
@@ -41,6 +41,7 @@ async function start(m,{size={width:1360,height:900},touch=false,context}={}){
  const page=await ctx.newPage(),errors=[],outside=[];
  page.on('pageerror',e=>errors.push(String(e)));
  page.on('request',r=>{if(!r.url().startsWith('file:')&&!r.url().startsWith('https://fapi.binance.com/fapi/v1/'))outside.push(r.url())});
+ await page.addInitScript(()=>{const now=Date.now.bind(Date);window.__skew=0;Date.now=()=>now()+window.__skew});
  await page.routeWebSocket(/.*/,ws=>ws.close());
  await page.route(/^https:/,async route=>{
   const u=new URL(route.request().url()),p=u.pathname.split('/').pop();m.calls.push(p+u.search);
@@ -48,7 +49,8 @@ async function start(m,{size={width:1360,height:900},touch=false,context}={}){
   if(m.fail==='offline')return route.abort('internetdisconnected');
   if(m.fail)return route.fulfill({status:m.fail,headers,json:{}});
   if(m.hold&&u.search.includes(m.hold.match)){const body=m.klines(u.searchParams);await m.hold.until;return json(body)}
-  if(p==='time')return json({serverTime:m.now});
+  // Часы компьютера идут вместе с биржей, кроме проверок старого и чужого времени (stale).
+  if(p==='time'){if(!m.stale)await page.evaluate(s=>{window.__skew=s},m.now-Date.now()).catch(()=>{});return json({serverTime:m.now-(m.stale||0)})}
   if(p==='fundingRate')return json([0,1,2].map(k=>({symbol:u.searchParams.get('symbol'),fundingTime:floor(m.now,8*36e5)-k*8*36e5+3,fundingRate:'0.00010000'})).reverse().filter(x=>x.fundingTime>=+u.searchParams.get('startTime')));
   if(p==='klines')return u.searchParams.get('symbol')==='NOPEUSDT'?route.fulfill({status:400,headers,json:{code:-1121}}):json(m.klines(u.searchParams));
   const list=['SOLUSDT','XRPUSDT','DOGEUSDT'];
@@ -93,6 +95,25 @@ test('обрыв, более старый ответ, восстановлени
  await s.page.waitForFunction(()=>/устарела|старый/.test(document.getElementById('chFeed').textContent));A.equal(await s.d('closed'),closed);
  m.late=0;await s.page.evaluate(()=>dispatchEvent(new Event('online')));
  await s.page.waitForFunction(()=>/Живой рынок/.test(document.getElementById('chFeed').textContent));A.notEqual(await s.d('price'),'');
+ await s.done();
+});
+test('старый ответ с согласованным старым временем, чужие часы, время назад, смена пары',async()=>{
+ const m=exchange();m.stale=1800000;const s=await start(m);
+ const says=(re)=>s.page.waitForFunction(x=>new RegExp(x).test(document.getElementById('chFeed').textContent),re.source,{timeout:9000});
+ const again=()=>s.page.evaluate(()=>dispatchEvent(new Event('online')));
+ // Холодный старт: ни цены, ни свечей из прошлого.
+ await says(/Часы/);A.equal(await s.page.locator('#chPrice').textContent(),'');A.notEqual(await s.d('source'),'live');
+ m.stale=0;await again();await s.until('source','live');const last=await s.d('last'),closed=await s.d('closed');
+ for(const [stale,re] of [[1800000,/Часы/],[-1800000,/Часы/],[5000,/устаревш/]]){
+  m.stale=stale;await again();await says(re);A.equal(await s.d('price'),'');A.equal(await s.d('open'),'');
+  A.equal(await s.d('last'),last);A.equal(await s.d('closed'),closed);m.stale=0;await again();await says(/Живой рынок/);A.notEqual(await s.d('price'),'');
+ }
+ // Время не идёт назад и при смене пары.
+ m.stale=20000;await s.page.fill('#chSymbol','sol');await s.page.press('#chSymbol','Enter');await says(/устаревш/);A.equal(await s.page.locator('#chPrice').textContent(),'');
+ m.stale=0;await again();await s.until('symbol','SOLUSDT');await says(/Живой рынок/);
+ // Пробная сделка на старом ответе не включается и ничего не записывает.
+ m.stale=1800000;await s.page.click('#trStart');await s.page.waitForFunction(()=>/Часы/.test(document.getElementById('trFeed').textContent));
+ A.equal(await s.page.evaluate(()=>localStorage.getItem('enot-trial-v1')),null);
  await s.done();
 });
 test('смена пары: опоздавший ответ прежней пары отбрасывается, неизвестная пара объяснена',async()=>{
