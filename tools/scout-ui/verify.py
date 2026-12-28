@@ -119,7 +119,15 @@ elif step=='catalog':
     plain=call(root/'history_catalog.py','--closed',str(profile),spec)
     run=call(launcher,'--closed',str(profile),spec)
     assert (run.returncode,run.stdout)==(plain.returncode,plain.stdout)==(0,plain.stdout), run.stderr
-    assert any(row['fit'] for row in json.loads(run.stdout.decode('utf-8'))['episodes'])
+    answer=json.loads(run.stdout.decode('utf-8'))
+    assert any(row['fit'] for row in answer['episodes'])
+    # The profile holds damaged and half-lost records plus two desktop.ini files.
+    counted=answer['accounting']
+    assert counted['status']=='учёт под вопросом' and counted['episodes']==len(answer['episodes'])
+    assert [counted['sections'][x]['system'] for x in ('sessions','receipts')]==[1,1]
+    assert not counted['other_in_root'] and not any(x['other'] for x in counted['sections'].values())
+    assert sum(counted['verification'].values())==len(answer['episodes'])
+    assert counted['verification']['unconfirmed']>0 and counted['verification']['plan']+counted['verification']['result']>0
     # A changed kit must be refused before its catalog runs (disposable copy).
     import shutil, tempfile
     with tempfile.TemporaryDirectory() as tmp:

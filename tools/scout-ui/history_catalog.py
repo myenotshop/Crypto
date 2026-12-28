@@ -348,6 +348,68 @@ def inspect_copy(home, specs, temp_root):
     return rows
 
 
+SECTIONS = ('sessions', 'receipts', 'disclosures')
+SYSTEM = {'desktop.ini', 'thumbs.db', '.ds_store'}
+LIMIT = ('Полнота не доказывается: запись, исчезнувшая из всех разделов, или полностью потерянное '
+         'раскрытие могут не оставить следа в этой папке')
+
+
+def verification_counts(rows):
+    """Partition visible IDs by reader evidence, not by folder or receipt counts."""
+    categories = {'совместимый план': 'plan', 'проверенный результат': 'result',
+                  'проверенный отказ': 'refusal'}
+    counts = dict(plan=0, result=0, refusal=0, ambiguous=0, unconfirmed=0)
+    for row in rows:
+        candidates = [k for k in row.get('kits', []) if k['state'] in categories]
+        if len(candidates) > 1:
+            counts['ambiguous'] += 1
+        elif len(candidates) == 1 and row.get('fit') == candidates[0]['sha']:
+            counts[categories[candidates[0]['state']]] += 1
+        else:
+            counts['unconfirmed'] += 1
+    return counts
+
+
+def accounting(home, rows):
+    """Count what the episode list leaves out. Never names, contents or attempts."""
+    def split(folder, known):
+        found = dict(ids=0, other=0, system=0)
+        for p in folder.iterdir():
+            kind = ('ids' if known(p.name) else
+                    'system' if p.name.lower() in SYSTEM and p.is_file() else 'other')
+            found[kind] += 1
+        return found
+
+    root = split(home, lambda name: os.path.normcase(name) in SECTIONS)
+    sections, reasons = {}, []
+    for name in SECTIONS:
+        p = home / name
+        state = 'есть' if p.is_dir() else 'не папка' if p.exists() else 'нет'
+        sections[name] = dict(state=state, **(split(p, EPISODE.fullmatch) if state == 'есть'
+                                              else dict(ids=0, other=0, system=0)))
+    states = {name: s['state'] for name, s in sections.items()}
+    if 'не папка' in states.values():
+        reasons.append('вместо раздела лежит файл')
+    # The app creates disclosures only at the first reveal: its absence alone is normal.
+    if root['ids'] and 'нет' in (states['sessions'], states['receipts']):
+        reasons.append('нет раздела sessions или receipts')
+    if 'есть' in states.values() and not rows:
+        reasons.append('разделы есть, записей в них нет')
+    # A reveal creates the section and its claim together, so an empty one lost something.
+    if states['disclosures'] == 'есть' and not sections['disclosures']['ids']:
+        reasons.append('раздел disclosures без записей: раскрытие начиналось, его след не найден')
+    if root['other'] or any(s['other'] for s in sections.values()):
+        reasons.append('есть посторонние объекты, они не проверялись и не считаются записями')
+    if any(r.get('record') not in ('целая', 'проверенный отказ') for r in rows):
+        reasons.append('часть записей неполна, повреждена или не распознана')
+    status = 'учёт под вопросом' if reasons else 'расхождений не видно'
+    if not reasons and not rows:
+        status = 'записей нет'
+        reasons.append('разделов нет: новая папка, не та папка или история не восстановлена')
+    return dict(status=status, reasons=reasons, episodes=len(rows), sections=sections,
+                other_in_root=root['other'], verification=verification_counts(rows), limit=LIMIT)
+
+
 ATTESTED = 'caller_attested_closed_or_immutable_snapshot'
 
 def main(home, specs, *, closed=False):
@@ -368,11 +430,12 @@ def main(home, specs, *, closed=False):
             copy = private / 'profile'
             before = snapshot_scan(home, copy)
             rows = inspect_copy(copy, specs, private)
+            counted = accounting(copy, rows)
             same = snapshot_scan(home) == before
         if not same:
             return emit(2, unchanged=False, observed_same=False, episodes=[],
                         precondition=ATTESTED, error='Два наблюдения источника различаются')
-        return emit(0, unchanged=True, observed_same=True, episodes=rows,
+        return emit(0, unchanged=True, observed_same=True, episodes=rows, accounting=counted,
                     precondition=ATTESTED, snapshot_kind='private_copy_not_atomic')
     except (OSError, ValueError, RecursionError):
         return emit(2, unchanged=False, observed_same=None, episodes=[],

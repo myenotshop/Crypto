@@ -127,6 +127,9 @@ class Catalog(unittest.TestCase):
         self.assertEqual(rc,0)
         self.assertTrue(o['unchanged'])
         self.assertEqual(len(o['episodes']),16)
+        counts=o['accounting']['verification']
+        self.assertEqual(counts, dict(plan=4, result=5, refusal=3, ambiguous=0, unconfirmed=4))
+        self.assertEqual(sum(counts.values()), len(o['episodes']))
         for e in o['episodes']:
             kit,op=self.labels[e['id']]
             with self.subTest(kit=kit[:4],op=op):
