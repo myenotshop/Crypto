@@ -90,10 +90,9 @@ def build(name, folder, *, budget=512*1024**2, threshold=1, before_publish=None,
     if fingerprint(movie) != digest:
         raise IntakeError("copy_changed")
     sub = options.get("captions")
-    tsv = local(sub, (".tsv", ".srt")) if sub else None
-    if tsv and tsv.suffix.lower() != ".tsv":
-        tsv = None
-    initial = fingerprint(tsv) if tsv else None
+    incoming = local(sub, (".tsv", ".srt")) if sub else None
+    tsv = incoming if incoming and incoming.suffix.lower() == ".tsv" else None
+    initial = fingerprint(incoming) if incoming else None
     sound_dir, speech = prepare(movie, a, **options)
     sound_dir.rename(a / "speech")
     image_dir, screen = analyse(movie, a, budget=budget, threshold=threshold)
@@ -110,6 +109,9 @@ def build(name, folder, *, budget=512*1024**2, threshold=1, before_publish=None,
     receipt = dict(source_sha256=digest, files=files, elapsed_s=round(time.monotonic()-started, 3),
                    bytes_both=2*sum(p.stat().st_size for p in a.rglob("*") if p.is_file()),
                    screen_checked=False, audio_checked=False, skill_assessed=False)
+    if incoming and not tsv:
+        receipt["srt"] = dict(sha256=initial, clock=options.get("clock"),
+                              offset_ms=options.get("offset_ms", 0))
     if tsv:
         receipt["tsv"] = dict(sha256=initial, clock=options.get("clock"),
                               offset_ms=options.get("offset_ms", 0),
