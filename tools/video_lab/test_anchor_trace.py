@@ -19,7 +19,7 @@ class TraceTests(unittest.TestCase):
 
     def test_single_and_tail(self):
         rows = self.run_trace([1,2,1,3])
-        self.assertEqual([r["state"] for r in rows], ["reference","visible","empty","visible"])
+        self.assertEqual([r["state"] for r in rows], ["reference","visible","changed","visible"])
         self.assertEqual(rows[-1]["end_s"],4)
 
     def test_reversal_and_overload(self):
@@ -39,3 +39,4 @@ class TraceTests(unittest.TestCase):
             self.run_trace([1]*8,gap=4,busy=[(1,6)])
         with self.assertRaises(ValueError):
             self.run_trace([1,2,3],short=2)
+
