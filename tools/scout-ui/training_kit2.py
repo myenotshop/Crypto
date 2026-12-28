@@ -7,7 +7,8 @@ py -3 -I -B training_kit2.py --check-unpacked KIT2.zip SHA256 FOLDER
 Kit 1 (training_kit.py, training.pyw, its ZIP) is kept as it was, as history: it is not the protected entry.
 Kit 2 holds the same pinned files as kit 1 (training_start.py, two helpers, 35 engine modules), plus training_bind.py
 unchanged, a new start (Тренировка с привязкой.cmd and training_bound.pyw), a guide, TRAINING.json and a copy of this
-file. There is no training.pyw in it, and the new start has no path without a binding:
+file. The pinned runtime is held as an inert nested ZIP rather than unpacked executable entrypoints.
+Only the bound launcher is the supported writer; intentionally extracting and executing the payload is outside this contract:
   - training_bound.pyw compares every file of its folder with digests written into it (integrity, not trust);
   - asks the delivery root R, the folder of the unpacked handoff, the handoff archive and its SHA-256 received
     separately (four dialogs, or --map R H A SHA on the command line, which only prints the map);
@@ -48,7 +49,8 @@ MODULES = tuple(f'tools/brain02/{x}.py' for x in ('fixture', 'focus_session', 'j
         'test_listing_radar', 'test_m1_turnover', 'test_trial', 'test_verified_radar', 'tick_horizon', 'trial', 'volume_scan'))
 LAUNCH, CMD, GUIDE, MANIFEST, CHECKS = 'training_bound.pyw', 'Тренировка с привязкой.cmd', 'Начните с этого файла.txt', 'TRAINING.json', 'Проверка'
 FIXED = ('training_start.py', 'training_bind.py', *HELPERS, *MODULES)
-NAMES = frozenset((*FIXED, LAUNCH, CMD, GUIDE, MANIFEST, f'{CHECKS}/{OWN}'))
+PAYLOAD = 'runtime.zip'
+NAMES = frozenset((PAYLOAD, LAUNCH, CMD, GUIDE, MANIFEST, f'{CHECKS}/{OWN}'))
 MAX_FILE, MAX_TOTAL = 1 << 20, 8 << 20
 USAGE = ('Формат команды: training_kit2.py --out НОВЫЙ.zip, или --check КОМПЛЕКТ.zip SHA256, '
          'или --check-unpacked КОМПЛЕКТ.zip SHA256 ПАПКА')
@@ -73,13 +75,14 @@ if __name__ == '__main__' and not sys.flags.isolated:
     sys.stderr and sys.stderr.write('Тренировка не открыта. Нужен запуск с ключами -I -B: откройте «Тренировка с привязкой.cmd»\n')
     raise SystemExit(2)
 
-import json, os, stat, types
+import io, json, os, stat, tempfile, types, zipfile
 from hashlib import sha256
 from pathlib import Path
 
 OWN = 'training_bound.pyw'
 FILES = __FILES__
 META = __META__
+RUNTIME = __RUNTIME__
 NAMES = frozenset((*FILES, OWN, 'TRAINING.json'))
 DIRS = frozenset(p.as_posix() for name in NAMES for p in Path(name).parents if str(p) != '.')
 NO_BINDING = ('Без привязки тренировка не открывается: нужны корень передачи, папка комплекта передачи, '
@@ -139,6 +142,40 @@ def scan(here):
     return found
 
 
+def runtime(raw):
+    # The archive is data: no extractall, only exact expected names and bounded bytes.
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        infos = z.infolist()
+        names = [x.filename for x in infos]
+        need(len(names) == len(RUNTIME) and set(names) == set(RUNTIME)
+             and all(x.compress_type == zipfile.ZIP_STORED and not x.is_dir()
+                     and stat.S_ISREG(x.external_attr >> 16) and x.file_size <= 1 << 20 for x in infos)
+             and sum(x.file_size for x in infos) <= 8 << 20, 'Состав служебного архива изменён')
+        found = {x.filename: z.read(x) for x in infos}
+    need(all(sha256(found[x]).hexdigest() == RUNTIME[x] for x in RUNTIME), 'Служебные файлы изменены')
+    return found
+
+
+def materialize(folder, payload):
+    for name, raw in sorted(payload.items()):
+        target = folder / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open('xb') as out:
+            out.write(raw)
+
+
+def runtime_home(binder, seen):
+    # Use a new private directory directly below the real home, not TMPDIR/TEMP.
+    # The binding already refuses a root at/above home. Reject a home that is a profile or part.
+    home = binder.direct(str(Path.home()), 'дом для временных служебных файлов')
+    need(home.is_dir() and Path(seen['root']) not in (home, *home.parents),
+         'Нельзя безопасно разместить временные служебные файлы')
+    for path in (home, *home.parents):
+        need(path.name.casefold() != 'enot-m1-v01' and not any(os.path.lexists(path / x) for x in binder.SIGNS),
+             'Дом для временных файлов пересекается с профилем или частью передачи')
+    return home
+
+
 def module(files, here, name):
     """Only bytes already compared by scan are executed, never a re-read file."""
     made = types.ModuleType(name[:-3])
@@ -178,8 +215,9 @@ def start(file, ask=None, say=None, only_map=None):
         sys.dont_write_bytecode = True
         here = place(file)
         files = scan(here)
-        binder = module(files, here, 'training_bind.py')
-        made = module(files, here, 'training_start.py')
+        payload = runtime(files['runtime.zip'])
+        binder = module(payload, here, 'training_bind.py')
+        made = module(payload, here, 'training_start.py')
         if only_map is None:
             ask = ask or asking(made)()
             given = ask.binding()
@@ -196,6 +234,7 @@ def start(file, ask=None, say=None, only_map=None):
             return 1
         if binder.bind(here, root, handoff, archive, number) != seen or scan(here) != files:
             raise Refused('Привязка изменилась после согласия с картой. Ничего не создано')
+        home = runtime_home(binder, seen)
     except Exception as error:
         text = f'Тренировка не открыта. {error if type(error).__name__ == "Refused" else "Прервано ошибкой " + type(error).__name__}'
         say(text)
@@ -217,7 +256,22 @@ def start(file, ask=None, say=None, only_map=None):
         if not same:
             raise made.Refused('Привязка изменилась после согласия. Ничего не создано')
     say(f'Файлы тренировки сверены: {len(files)}. Защищён корень передачи: {seen["root"]}')
-    return made.main(binder.Bound(ask, again), protect=[Path(seen['root'])])
+    try:
+        # Only now create a private disposable runtime; no executable engine files in the unpacked kit.
+        with tempfile.TemporaryDirectory(prefix='enot-training-runtime-', dir=home) as tmp:
+            folder = Path(tmp)
+            materialize(folder, payload)
+            made.HERE = folder
+            made.__file__ = str(folder / 'training_start.py')
+            return made.main(binder.Bound(ask, again), protect=[Path(seen['root'])])
+    except (Exception, KeyboardInterrupt) as error:
+        text = 'Тренировка не открыта. Служебная копия недоступна: ' + type(error).__name__
+        say(text)
+        try:
+            ask.refuse(text)
+        except Exception:
+            pass
+        return 2
 
 
 if __name__ == '__main__':
@@ -230,7 +284,7 @@ if __name__ == '__main__':
 '''
 
 CMD_TEXT = ('@echo off\nsetlocal\nset "NoDefaultCurrentDirectoryInExePath=1"\ncd /d "%SystemRoot%\\System32" || exit /b 2\nwhere py >nul 2>nul\nif not errorlevel 1 (\n  py -3 -I -B "%~dp0training_bound.pyw"\n) else (\n'
-            '  python -I -B "%~dp0training_bound.pyw"\n)\nif errorlevel 1 pause\n')
+            '  python -I -B "%~dp0training_bound.pyw"\n)\nset "RC=%errorlevel%"\nif not "%RC%"=="0" pause\nexit /b %RC%\n')
 
 TEXT = '''УЧЕБНАЯ ТРЕНИРОВКА «ЕНОТ v0.1», КОМПЛЕКТ 2 — С ПРИВЯЗКОЙ. Все цены придуманы. Не рынок, не сделки, не допуск к торговле.
 Ничего не устанавливает, интернет не нужен. Нужен Python 3.10 или новее с Tk.
@@ -263,7 +317,11 @@ py -3 -I -B C:\\Enot\\train2\\{checks}\\{own} --check-unpacked C:\\Enot\\train2.
   3) архив комплекта передачи: C:\\Enot\\kit.zip;  4) SHA-256 этого архива, полученный отдельно.
 Затем покажет карту: что защищено и что не доказано. Ничего ещё не записано. Только после согласия спросит,
 создать новую тренировку или открыть прежнюю. Новую создавайте вне C:\\Enot и вне своей Enot-M1-v01, например C:\\Training\\t1.
-Без привязки, при отмене или любом расхождении окно не появится и ничего не будет записано. Запасного пути нет.
+Без привязки, при отмене или любом расхождении окно тренировки не появится. Запасного пользовательского входа нет.
+Служебные исходники содержатся в runtime.zip, отдельно их не распаковывайте и не запускайте.
+После согласия с картой программа создаёт новую временную служебную копию в домашней папке, вне R и профилей;
+при обычном завершении удаляет только эту копию. При аварийном выключении она может остаться; не запускайте её.
+Это не песочница против намеренного извлечения исходников или параллельной враждебной подмены.
 
 Что защищено и что нет
 {unproven}
@@ -308,14 +366,14 @@ def judge(fixed):
 
 def contents(fixed, own):
     judge(fixed)
-    files = {**fixed, CMD: dos(CMD_TEXT, 'ascii'), f'{CHECKS}/{OWN}': own,
+    files = {PAYLOAD: pack(fixed), CMD: dos(CMD_TEXT, 'ascii'), f'{CHECKS}/{OWN}': own,
              GUIDE: dos(TEXT.format(cmd=CMD, checks=CHECKS, own=OWN, note=NOTE, manifest=MANIFEST, unproven=UNPROVEN))}
     header = dict(format=FORMAT, synthetic=True, market_data=False, training_start=START, training_bind=BIND, engine=ENGINE,
-                  start=[CMD, LAUNCH], binding='обязательна: корень, папка комплекта передачи, его архив и SHA-256',
+                  start=[CMD, LAUNCH], runtime=PAYLOAD, runtime_files={x: digest(fixed[x]) for x in sorted(fixed)}, binding='обязательна: корень, папка комплекта передачи, его архив и SHA-256',
                   protects='явно указанный и проверенный корень передачи', unproven=UNPROVEN, note=NOTE,
                   history='enot-scout-training-kit/1 сохраняется отдельно и защищённым входом не является')
     files[LAUNCH] = dos(LAUNCHER.replace('__FILES__', '{\n' + ''.join(
-        f'    {name!r}: {digest(raw)!r},\n' for name, raw in sorted(files.items())) + '}').replace('__META__', repr(header)), 'utf-8')
+        f'    {name!r}: {digest(raw)!r},\n' for name, raw in sorted(files.items())) + '}').replace('__META__', repr(header)).replace('__RUNTIME__', repr(header['runtime_files'])), 'utf-8')
     info = dict(header, files={name: digest(raw) for name, raw in sorted(files.items())})
     files[MANIFEST] = (json.dumps(info, ensure_ascii=False, indent=1) + '\n').encode()
     need(set(files) == NAMES, 'Состав комплекта тренировки не соответствует штатному')
@@ -334,17 +392,17 @@ def pack(files):
     return out.getvalue()
 
 
-def unpack(raw):
+def unpack(raw, expected=NAMES):
     reason = 'Архив тренировки повреждён или записан не штатным сборщиком'
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as z:
             infos = z.infolist()
-            need(len(infos) <= 2 * len(NAMES) and all(x.compress_type == zipfile.ZIP_STORED and not x.is_dir() for x in infos)
+            need(len(infos) <= 2 * len(expected) and all(x.compress_type == zipfile.ZIP_STORED and not x.is_dir() for x in infos)
                  and all(x.file_size <= MAX_FILE for x in infos) and sum(x.file_size for x in infos) <= MAX_TOTAL, reason)
             files = {x.filename: z.read(x) for x in infos}
     except (zipfile.BadZipFile, zipfile.LargeZipFile, EOFError, ValueError, NotImplementedError, RuntimeError, OSError):
         raise Refused(reason) from None
-    need(len(files) == len(infos) and set(files) == NAMES, 'Состав комплекта тренировки не соответствует штатному')
+    need(len(files) == len(infos) and set(files) == set(expected), 'Состав комплекта тренировки не соответствует штатному')
     return files
 
 
@@ -361,7 +419,8 @@ def accept(raw):
     files = unpack(raw)
     own = own_bytes()
     need(files[f'{CHECKS}/{OWN}'] == own, 'Программа проверки в архиве отличается от запущенной')
-    need(pack(contents({x: files[x] for x in FIXED}, own)) == raw, 'Комплект отличается от того, что пишет этот сборщик')
+    fixed = unpack(files[PAYLOAD], FIXED)
+    need(pack(contents(fixed, own)) == raw, 'Комплект отличается от того, что пишет этот сборщик')
     return files
 
 

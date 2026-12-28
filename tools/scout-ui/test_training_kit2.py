@@ -76,6 +76,23 @@ print(json.dumps([code, out, asked]))
 '''
 
 
+DIRECT=r'''
+import sys, types, runpy
+class Root:
+    def withdraw(self): pass
+    def deiconify(self): pass
+    def title(self, text): print('DIRECT_WINDOW',text)
+tk=types.ModuleType('tkinter')
+tk.Tk=Root
+tk.messagebox=types.SimpleNamespace(askyesnocancel=lambda *a,**kw:True,askokcancel=lambda *a,**kw:True,showerror=lambda *a,**kw:None)
+tk.filedialog=types.SimpleNamespace(askdirectory=lambda *a,**kw:sys.argv[2])
+tk.simpledialog=types.SimpleNamespace(askstring=lambda *a,**kw:'escaped')
+tk.ttk=types.SimpleNamespace()
+sys.modules['tkinter']=tk
+sys.path.insert(0,str(__import__('pathlib').Path(sys.argv[1]).parent))
+runpy.run_path(sys.argv[1],run_name='__main__')
+'''
+
 def tool(*args, script='training_kit2.py'):
     done = subprocess.run([sys.executable, '-I', '-B', str(HERE / script), *map(str, args)], capture_output=True, text=True)
     return done.returncode, done.stdout + done.stderr
@@ -119,6 +136,7 @@ class Kit2(unittest.TestCase):
         self.before = tree(self.usual)
 
     def tearDown(self):
+        self.assertFalse(list(self.home.glob('enot-training-runtime-*')), 'runtime left behind')
         self.assertEqual(tree(self.usual), self.before, 'usual profile changed')
 
     def delivery(self, name='Enot', handoff='k'):
@@ -155,7 +173,11 @@ class Kit2(unittest.TestCase):
         files = k.unpack(self.zip.read_bytes())
         self.assertEqual(set(files), k.NAMES)
         self.assertNotIn(k1.LAUNCH, files, 'kit 2 must not carry the old unbound launcher')
-        self.assertEqual(sha256(files['training_bind.py']).hexdigest(), k.BIND)
+        payload = k.unpack(files[k.PAYLOAD], k.FIXED)
+        self.assertEqual(sha256(payload['training_bind.py']).hexdigest(), k.BIND)
+        self.assertEqual(sha256(payload['training_start.py']).hexdigest(), k.START)
+        self.assertEqual(k.engine_digest(payload), k.ENGINE)
+        self.assertTrue(set(k.FIXED).isdisjoint(files))
         self.assertEqual(json.loads(files[k.MANIFEST])['files'], {x: sha256(v).hexdigest() for x, v in files.items() if x != k.MANIFEST})
         self.assertEqual(tool('--check', self.zip, self.sha)[0], 0)
         code, text = tool('--check-unpacked', self.zip, self.sha, self.kit)
@@ -171,6 +193,13 @@ class Kit2(unittest.TestCase):
                 shutil.copytree(self.kit, copy)
                 (copy / name).write_bytes(files[name] + b'\n')
                 self.assertEqual(tool('--check-unpacked', self.zip, self.sha, copy)[0], 2)
+        for name in sorted(k.FIXED):
+            with self.subTest(payload=name):
+                bad_payload = dict(payload, **{name: payload[name] + b'\n'})
+                bad = dict(files, **{k.PAYLOAD: k.pack(bad_payload)})
+                path = self.work / ('runtime-' + sha256(name.encode()).hexdigest() + '.zip')
+                path.write_bytes(k.pack(bad))
+                self.assertEqual(tool('--check', path, sha256(path.read_bytes()).hexdigest())[0], 2)
         extra = self.work / 'extra'
         shutil.copytree(self.kit, extra)
         (extra / k1.LAUNCH).write_bytes(b'# old launcher dropped in\n')
@@ -194,6 +223,12 @@ class Kit2(unittest.TestCase):
 
     # (2) no binding, wrong data or a substituted start: refused before the first write, no fallback
 
+    def alter_runtime(self, root, name, raw):
+        path = root / 'train2' / k.PAYLOAD
+        fixed = k.unpack(path.read_bytes(), k.FIXED)
+        fixed[name] = raw
+        path.write_bytes(k.pack(fixed))
+
     def test_refusals_before_writing(self):
         other = handoff_zip('b')
         cases = {
@@ -208,7 +243,9 @@ class Kit2(unittest.TestCase):
             'kit_elsewhere': dict(kit='{work}/train2', prep=lambda r: shutil.copytree(r / 'train2', r.parent / 'train2'), asked=['binding']),
             'second_handoff': dict(prep=lambda r: shutil.copytree(r / 'k', r / 'k2'), asked=['binding']),
             'changed_start': dict(prep=lambda r: (r / 'train2' / 'training_start.py').write_bytes(
-                (r / 'train2' / 'training_start.py').read_bytes() + b'\nopen(' + repr(str(r.parent / 'marker')).encode() + b', "w").close()\n')),
+                (HERE / 'training_start.py').read_bytes() + b'\nopen(' + repr(str(r.parent / 'marker')).encode() + b', "w").close()\n')),
+            'changed_runtime': dict(prep=lambda r: self.alter_runtime(r, 'training_start.py',
+                (HERE / 'training_start.py').read_bytes() + b'\nopen(' + repr(str(r.parent / 'marker')).encode() + b', "w").close()\n')),
             'changed_bind': dict(prep=lambda r: (r / 'train2' / 'training_bind.py').write_bytes(b'def bind(*a): return {}\n')),
             'old_launcher_added': dict(prep=lambda r: shutil.copy(r / 'train2' / k.LAUNCH, r / 'train2' / k1.LAUNCH)),
             'launcher_edited': dict(prep=lambda r: (r / 'train2' / k.LAUNCH).write_bytes((r / 'train2' / k.LAUNCH).read_bytes() + b'# edit\n')),
@@ -324,6 +361,37 @@ class Kit2(unittest.TestCase):
                 self.assertEqual((code, asked), (2, ['binding', 'agree', 'action', 'agree']), text)
                 self.assertIn('Привязка', text)
                 self.assertFalse(target.exists())
+
+
+    def test_no_direct_unbound_start(self):
+        root = self.delivery()
+        path = root / 'train2/training_start.py'
+        dest = root / 'out'
+        done = subprocess.run([sys.executable, '-I', '-B', '-c', DIRECT, str(path), str(dest)],
+                              cwd=self.work, capture_output=True, text=True)
+        self.assertNotEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertFalse((dest / 'escaped' / 'ENOT-TRAINING.json').exists(), 'direct unbound entry wrote in handoff root')
+        self.assertFalse(path.exists(), 'exposed direct writer')
+
+    def test_no_direct_ordinary_desktop(self):
+        root = self.delivery()
+        path = root / 'train2/tools/enot-eval/case_desktop.py'
+        done = subprocess.run([sys.executable, '-I', '-B', '-c', DIRECT, str(path), str(root / 'out')],
+                              cwd=self.work, capture_output=True, text=True)
+        self.assertNotIn('DIRECT_WINDOW', done.stdout, 'ordinary-profile UI attempted directly')
+        self.assertFalse(path.exists(), 'exposed ordinary desktop')
+
+    def test_runtime_ignores_protected_temp_and_cleans(self):
+        root = self.delivery()
+        before = tree(root)
+        home = {x.name: tree(x) for x in self.home.iterdir()}
+        target = self.work / 'valid-profile'
+        with patch.dict(os.environ, TMPDIR=str(root / 'out'), TMP=str(root / 'out'), TEMP=str(root / 'out')):
+            (code, out, asked), text = self.run_kit(root, 'create', target)
+        self.assertEqual((code, out, asked), (0, [], ['binding', 'agree', 'action', 'agree', 'show']), text)
+        self.assertTrue((target / t.MARK).exists())
+        self.assertEqual(tree(root), before)
+        self.assertEqual({x.name: tree(x) for x in self.home.iterdir()}, home)
 
 
 if __name__ == '__main__':
