@@ -130,10 +130,13 @@ def clock_review(info, decoded):
     return dict(intake=intake,
                 mp4=dict(video_s=[float(first), float(last)],
                          audio_s=[float(audio), float(audio_end)],
+                         audio_edit=decoded.audio_edit,
                          audio_minus_video_s=float(audio - first),
                          audio_end_minus_video_s=float(audio_end - last)),
                 stretch_threshold_s=float(short), hold_threshold_s=float(long), holds=holds,
-                note="Приём и шкала MP4 показаны отдельно. null — неизвестно. "
+                note=("Из сравнения исключён хвост звука за монтажной границей. "
+                      if decoded.audio_edit["packet_overrun_samples"] else "") +
+                     "Приём и шкала MP4 показаны отдельно. null — неизвестно. "
                      "Разности в секундах, звук минус видео. Проверьте начало и конец "
                      "обеих дорожек, включая звук вне картинки. Отметки долгого показа "
                      "не доказывают потери. Отсутствие отметок не подтверждает полноту.")

@@ -51,36 +51,47 @@ def decode(path, info):
         tick = Fraction(s["time_base"])
         tracks[s["index"]] = SimpleNamespace(audio=s["kind"] == "audio", tick=tick,
                                              info=dict(s, sample_rate=1/tick))
-    video_edit = {}
-    table = media._clock_tables(path, tracks, require_video_bounds=True, video_edit=video_edit)
+    video_edit, audio_edit = {}, {}
+    table = media._clock_tables(path, tracks, require_video_bounds=True,
+                                video_edit=video_edit, audio_edit=audio_edit)
     v, a = streams["video"], streams["audio"]
     vr, ar = table[v["index"]], table[a["index"]]
     vt, at = tracks[v["index"]].tick, tracks[a["index"]].tick
     require(all(x[2]+x[3] == y[2] for x, y in zip(vr, vr[1:])),
             media.VIDEO_BOUNDS_ERROR)
     require(all(x[2]+x[3] == y[2] for x, y in zip(ar, ar[1:])), "Разрыв звука")
-    duration = sum(x[3] for x in ar)*at
+    packet_samples = sum(x[3] for x in ar)
+    samples = packet_samples-audio_edit["packet_overrun_samples"]
+    padding = 2048 if a["codec"] == "aac" else 0
+    observed = a["decoded_samples"]
+    require(samples > 0 and observed is not None and samples <= observed <= packet_samples+padding,
+            "Не проверена граница звука")
+    audio_edit.update(decoded_samples=observed, excluded_decoded_samples=observed-samples,
+                      sample_rate=int(1/at))
+    duration = samples*at
     times = np.array([float(x[2]*vt) for x in vr])
-    end = max(float((ar[-1][2]+ar[-1][3])*at), times[-1]+float(vr[-1][3]*vt))
+    end = max(float(ar[0][2]*at+duration), times[-1]+float(vr[-1][3]*vt))
     require(end <= LIMIT and len(vr) <= 1800, "Пилот до 60 с и 1800 кадров на файл")
     video = raw(path, ["-map", "0:v:0", "-vf", "scale=32:18:flags=area,format=gray",
                        "-fps_mode", "passthrough", "-frames:v", str(len(vr)+1),
                        "-f", "rawvideo"], PIXELS*len(vr))
     require(len(video) == len(vr)*PIXELS, "Число кадров изменилось")
     frames = np.frombuffer(video, np.uint8).reshape(-1, PIXELS).astype(np.float32)
-    audio = raw(path, ["-map", "0:a:0", "-ar", str(RATE), "-t", str(LIMIT+1),
+    # Trim BEFORE rate conversion. Otherwise the filter can mix excluded
+    # samples into the last audible milliseconds of the comparison.
+    audio = raw(path, ["-map", "0:a:0", "-af", f"atrim=end_sample={samples}",
+                       "-ar", str(RATE), "-t", str(LIMIT+1),
                        "-f", "s16le"], 2*a["channels"]*RATE*(LIMIT+1))
     pcm = np.frombuffer(audio, "<i2").astype(float).reshape(-1, a["channels"])/32768
     count = int(duration*RATE)
-    pad = 1 + (int(2048*at*RATE) if a["codec"] == "aac" else 0)
-    require(count <= len(pcm) <= count+pad, "Число отсчётов изменилось")
+    require(0 < count <= len(pcm) <= count+1, "Число отсчётов изменилось")
     # MP4 samples in presentation order. Never fill a gap with a hold
     # inferred from the next timestamp or the audio duration.
     bounds = [(pts*vt, (pts+length)*vt) for _, _, pts, length in vr]
     return SimpleNamespace(frames=frames, times=times, pcm=pcm[:count],
                            video_bounds=bounds, video_edit=video_edit, audio_begin=ar[0][2]*at,
-                           rate=int(1/at), samples=int(duration/at),
-                           padding=2048 if a["codec"] == "aac" else 0,
+                           rate=int(1/at), samples=samples, audio_edit=audio_edit,
+                           padding=padding,
                            start=float(ar[0][2]*at), end=end)
 
 

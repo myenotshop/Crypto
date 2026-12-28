@@ -262,6 +262,8 @@ class Track:
                     channels=i.get('channels'), hold_threshold_s=sec(threshold), index=i["index"], rotation=rotation, max_sample_skew_s=sec(self.max_skew), kind=i["codec_type"], codec=i.get("codec_name"),
                     time_base=i["time_base"], declared_start_s=sec(start),
                     declared_duration_s=sec(duration), frames=self.count,
+                    decoded_samples=(int(self.samples_duration*int(i["sample_rate"]))
+                                     if self.audio and i.get("sample_rate") else None),
                     declared_frames=(int(declared) if declared and declared > 0
                                      and declared.denominator == 1 else None),
                     first_pts_s=sec(self.first), last_pts_s=sec(self.last),
@@ -331,7 +333,7 @@ def _check_video_steps(durations, offsets):
         raise IntakeError(VIDEO_BOUNDS_ERROR)
 
 
-def _clock_tables(path, tracks, *, require_video_bounds=False, video_edit=None):
+def _clock_tables(path, tracks, *, require_video_bounds=False, video_edit=None, audio_edit=None):
     """Expected samples in presentation order, identified by local byte ranges."""
     with _mp4_reader(path) as (bounds, read, boxes, single):
         movie = single(bounds, b"moov")
@@ -438,6 +440,16 @@ def _clock_tables(path, tracks, *, require_video_bounds=False, video_edit=None):
                 # First audio packet may be trimmed, not silently discarded.
                 visible.append((pos, size, lead+max(pts, 0), duration+min(pts, 0)))
             _require_clock(visible)
+            if audio and audio_edit is not None:
+                # Keep packet lengths intact for EditClock.observe. Clip only
+                # the comparison interval, in whole native sample periods.
+                packet_end = visible[-1][2]+visible[-1][3]
+                stop = packet_end if limit is None else min(packet_end, lead+limit)
+                audio_edit.update(
+                    edit_end_s=None if limit is None else float((lead+limit)*track.tick),
+                    packet_end_s=float(packet_end*track.tick),
+                    packet_overrun_samples=packet_end-int(stop),
+                    partial_sample_excluded=stop.denominator != 1)
             if require_video_bounds and not audio:
                 # A terminal zero sample strictly outside the visible interval
                 # at the edit boundary contributes no displayed frame.
