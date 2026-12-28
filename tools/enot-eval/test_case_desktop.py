@@ -444,6 +444,91 @@ class Desktop(TestCase):
                 with self.assertRaisesRegex(ValueError, "Disputed leader release"):
                     desktop._leader_reserve(report)
 
+    def _entry_clock_plan(self, leader_a, stop, mark, *, mark_first=False):
+        c = desktop.case
+        encode, prepare = c.as_bytes, c.prepare
+        from contextlib import nullcontext
+        edits = []
+        def move(rows):
+            if isinstance(rows, list) and rows and isinstance(rows[0], dict) and rows[0].get("kind") == "stop":
+                first, coverage, last = rows
+                self.assertEqual((first["effective_ms"], coverage["through_ms"]), (c.D, c.D))
+                altered = [dict(first, got_ms=c.D+stop), dict(coverage, got_ms=c.D+mark)]
+                if mark_first:
+                    altered.reverse()
+                rows = sorted(altered + [last], key=lambda r: r["got_ms"])
+                edits.append(1)
+            return encode(rows)
+        with (self.minute_total(c.A, 288, 230) if leader_a else nullcontext()), \
+             patch.object(c, "_world", side_effect=AssertionError), \
+             patch.object(c, "prepare", lambda root: prepare(root, "late-entry")), \
+             patch.object(c, "as_bytes", move):
+            name = self.store.new()
+        self.assertEqual(edits, [1])
+        return name
+
+    def test_same_ms_reserves_keep_both_paths_and_retro_separate(self):
+        c = desktop.case
+        for leader in (True, False):
+            for stop, mark, mark_first in ((0,0,False), (0,0,True), (0,1,False), (1,0,True), (1,1,False), (100,100,False)):
+                with self.subTest(leader=leader, stop=stop, mark=mark, mark_first=mark_first):
+                    name = self._entry_clock_plan(leader, stop, mark, mark_first=mark_first)
+                    folder, _ = self.store.paths(name)
+                    plan = desktop.inventory(folder / "plan")
+                    code = self.store.reveal(name)
+                    stamp = desktop.inventory(self.home)
+                    with patch.object(c, "_world", side_effect=AssertionError):
+                        fresh = desktop.Episodes(self.home)
+                        pin, actual, _, report = fresh.read(name)
+                        status, label = desktop._episode_status(fresh, name)
+                        with self.assertRaises(ValueError):
+                            fresh.reveal(name)
+                    self.assertEqual(code, actual)
+                    self.assertEqual(plan, desktop.inventory(folder / "plan"))
+                    variants = report["entry_round"]["variants"]
+                    tied = stop == mark == 0
+                    self.assertEqual([(v["accounts"]["local"]["settled"]["cash"],
+                                       v["accounts"]["local"]["settled"]["fees"]) for v in variants],
+                                     [(101,0),(94,2)] if tied else [(101,0)])
+                    screens = folder / "outcome" / "screen"
+                    views = ["\n".join(self.rendered(name))]
+                    views.extend((screens / ("after."+e)).read_text("utf8") for e in ("html","svg"))
+                    for ext in ("html","svg"):
+                        before = (screens / ("before."+ext)).read_text("utf8")
+                        self.assertNotIn(desktop._TIED_ENTRY, before)
+                    for page in views:
+                        self.assertIn("Енот задним числом", page)
+                        if tied:
+                            for line in (desktop._TIED_ENTRY,
+                                         "Порядок 1 · Енот с резервом · остаток 101 · комиссии 0 · покупок нет",
+                                         "Порядок 2 · Енот с резервом · остаток 94 · комиссии 2",
+                                         "Порядок 1 · Енот с резервом − Лидер оборота = " + ("+0" if leader else "+7"),
+                                         "Порядок 2 · Енот с резервом − Лидер оборота = " + ("-7" if leader else "+0")):
+                                self.assertIn(line, page)
+                            self.assertNotIn(desktop._SHARED_TRADE, page)
+                        else:
+                            self.assertNotIn(desktop._TIED_ENTRY, page)
+                            self.assertIn("Енот с резервом · один раунд", page)
+                    self.assertEqual(status, "unknown" if tied else "closed")
+                    self.assertIn("Порядок входа неизвестен" if tied else "в пересчёте", label)
+                    self.assertEqual(stamp, desktop.inventory(self.home))
+
+    def test_same_ms_missing_price_does_not_turn_unknown_into_zero(self):
+        c = desktop.case
+        for leader in (True, False):
+            name = self._entry_clock_plan(leader, 0, 0)
+            with patch.object(c, "_world", return_value=c._world("gap-b")):
+                self.store.reveal(name)
+            folder, _ = self.store.paths(name)
+            stamp = desktop.inventory(self.home)
+            views = ["\n".join(self.rendered(name))]
+            views.extend((folder/"outcome"/"screen"/("after."+e)).read_text("utf8") for e in ("html","svg"))
+            for view in views:
+                self.assertIn("Порядок 1 · Енот с резервом · остаток 101 · комиссии 0 · покупок нет", view)
+                self.assertIn("Порядок 2 · Енот с резервом · окончательный остаток и чистый итог не подтверждены", view)
+                self.assertNotIn("Порядок 2 · Енот с резервом · чистый итог 0", view)
+            self.assertEqual(stamp, desktop.inventory(self.home))
+
     def test_late_leader_copy_conflict_preserves_the_reserve(self):
         c = desktop.case
         name = self._late_leader()
@@ -572,7 +657,7 @@ class Desktop(TestCase):
             self.assertIn(f"Свободно {certain} · комиссии 1", lines)
             folder = self.store.paths(name)[0]
             screen = folder / "outcome" / "screen"
-            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 38)
+            self.assertEqual(json.loads((screen / "receipts.json").read_bytes())["version"], 39)
             for ext in ("html", "svg"):
                 raw = (screen / ("after." + ext)).read_text(encoding="utf-8")
                 self.assertEqual(raw.count("Комиссия за вход 1, за выход — ?"), 1)
@@ -3625,7 +3710,7 @@ class Desktop(TestCase):
         for step in ("plan", "outcome"):
             screen = self.folder / step / "screen"
             receipt = json.loads((screen / "receipts.json").read_bytes())
-            self.assertEqual(receipt["version"], 38)
+            self.assertEqual(receipt["version"], 39)
             self.assertEqual(receipt["decision"], pin)
             self.assertEqual(receipt["outcome"], result if step == "outcome" else None)
             for ext in ("html", "svg"):
@@ -3665,7 +3750,7 @@ class Desktop(TestCase):
         pin = self.store.read(self.name)[0]
         manifest = screen / "receipts.json"
         raw = manifest.read_bytes()
-        for version in (*range(1, 38), 39):
+        for version in (*range(1, 38), 40):
             manifest.write_text(json.dumps(dict(json.loads(raw), version=version)), encoding="utf-8")
             with self.assertRaises(ValueError):
                 desktop._desktop_export(journal, pin, None, check=screen)

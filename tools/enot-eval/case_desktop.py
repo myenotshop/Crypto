@@ -1306,6 +1306,64 @@ def _leader_reserve(report):
             f"Через {lag} мс запрет подтверждён · резерв снят · свободно {settled['cash']} · покупок нет"]
 
 
+_TIED_ENTRY = "Запрет и решение в одну миллисекунду · порядок неизвестен."
+_TIED_CONTEXT = "В пересчёте одна сделка на двух счетах. При неизвестном порядке возможен пропуск."
+
+
+def _entry_alternatives(report):
+    """Display the journal's causal branches, not a second retrospective calculation."""
+    variants = report["entry_round"]["variants"]
+    if not variants or len(variants) < 2:
+        return []
+    lines = [_TIED_ENTRY, "Ни один из вариантов не подтверждён как единственный."]
+    names = dict(case.NAMES, local="Енот с резервом")
+    for i, variant in enumerate(variants, 1):
+        known = ", ".join(key[1] for key in variant["known_denials"])
+        order = f"до решения известен запрет {known}" if known else "решение до подтверждения запрета"
+        lines.append(f"Порядок {i} · {order}")
+        for role in case.ROLES:
+            account = variant["accounts"][role]
+            prefix = f"Порядок {i} · {names[role]}"
+            for row in account["decisions"]:
+                symbol = row["key"][1]
+                if row["action"] == "reserve":
+                    lines.append(f"{prefix} · {symbol} · резерв {row['amount']} · свободно {row['free']}")
+                elif row["action"] == "skip":
+                    lines.append(f"{prefix} · {symbol} · пропуск · свободно {row['free']}")
+                else:
+                    raise ValueError("Unknown reserve decision")
+            for row in account["released"]:
+                lines.append(f"{prefix} · {row['key'][1]} · резерв снят +{row['at_ms']-case.D} мс")
+            result = account["settled"]
+            if result is None:
+                lines.append(f"{prefix} · окончательный остаток и чистый итог не подтверждены")
+                continue
+            for row in result["ledger"]:
+                if row["action"] in ("enter", "exit"):
+                    action = "покупка" if row["action"] == "enter" else "продажа"
+                    lines.append(f"{prefix} · {row['key'][1]} · {action} · свободно {row['before']} → {row['after']}")
+            net = result["net"]
+            value = "неизвестен" if net is None else f"{net:+d}" if net else "0"
+            no_buy = " · покупок нет" if not any(r["action"]=="enter" for r in result["ledger"]) else ""
+            lines.append(f"{prefix} · остаток {result['cash']} · комиссии {result['fees']}{no_buy}")
+            lines.append(f"{prefix} · чистый итог {value}")
+            if result["open_keys"]:
+                lines.append(f"{prefix} · открыты: " + ", ".join(k[1] for k in result["open_keys"]))
+        local = variant["accounts"]["local"]["settled"]
+        for role in ("A", "B"):
+            peer = variant["accounts"][role]["settled"]
+            if local is None or peer is None or local["net"] is None or peer["net"] is None:
+                lines.append(f"Порядок {i} · сравнение Енота и {names[role]}: чистый итог неизвестен")
+            else:
+                diff = local["net"] - peer["net"]
+                lines.append(f"Порядок {i} · Енот с резервом − {names[role]} = {diff:+d}")
+    return lines
+
+
+def _retrospective(report):
+    return bool(report.get("entry_alternatives") or case._reserve_lines(report))
+
+
 def _net_title(account, title):
     if account["net"] != 0:
         return title
@@ -1346,7 +1404,7 @@ def _scenario_export(text, report):
     """Only edit generated outcome labels. Before pages and older versions stay independent."""
     cards, note = case._accounts(report)
     reserve = case._reserve_lines(report)
-    if reserve:
+    if _retrospective(report):
         local = cards[0][0]
         require(local == case.NAMES["local"] and text.count(">"+local+"<") == 1,
                 "Unexpected reconstructed card")
@@ -1362,8 +1420,9 @@ def _scenario_export(text, report):
             # Partial results have a single native row including conditional pairs.
             require(text.count(">"+escape(note)+"<") == 1, "Missing conditional comparison")
             text = text.replace(">"+escape(note)+"<", ">"+escape(note.replace(local, _RETRO))+"<")
-        require(text.count(">"+reserve[0]+"<") == 1, "Missing reserve")
-        text = text.replace(">"+reserve[0]+"<", ">"+reserve[0]+" · покупок не было<")
+        if reserve:
+            require(text.count(">"+reserve[0]+"<") == 1, "Missing reserve")
+            text = text.replace(">"+reserve[0]+"<", ">"+reserve[0]+" · покупок не было<")
         text = text.replace(">"+case._entry_note(report)+"<",
                             ">Карточки и пары рассчитаны задним числом, без варианта с резервом.<")
         cards[0] = (_RETRO, *cards[0][1:])
@@ -1396,8 +1455,9 @@ def _shared_purchase(report):
     entry, sale = trade
     price = sale["after"] - sale["before"] + sale["fee"]
     reserve = case._reserve_lines(report)
-    who = _RETRO if reserve else "Енот"
-    context = ("Одно наблюдение в пересчёте. В варианте с резервом Енот не входил."
+    who = _RETRO if _retrospective(report) else "Енот"
+    context = (_TIED_CONTEXT if report.get("entry_alternatives") else
+               "Одно наблюдение в пересчёте. В варианте с резервом Енот не входил."
                if reserve else _SHARED_TRADE)
     return [f"{who} и Лидер оборота · {entry['key'][1]} · вход {entry['locked']} · выход {price}",
             context, "Разница 0 из-за совпадения сделок. Комиссии учтены на каждом счёте."]
@@ -1466,9 +1526,12 @@ def _unused_quotes(journal, result, report):
 
 def _outcome_context(report):
     lines = _unfinished_pair(report)
+    if report.get("entry_alternatives"):
+        lines = ["В пересчёте · " + line for line in lines]
     if "unused_quotes" not in report:  # Saved screens through version 35
         return lines
     lines.extend(report.get("leader_reserve", ()))
+    lines.extend(report.get("entry_alternatives", ()))
     lines.extend(report.get("permission_notes", ()))
     if report.get("unused_permission"):
         lines.extend(report["exit_reason"]["lines"])
@@ -1733,11 +1796,11 @@ def _desktop_export(journal, pin, result, *, check=None):
         if metadata.get("version") == 1:
             return case.export(journal, pin, result, check=check)
         version = metadata.get("version")
-        require(version in range(2, 39), "Unknown desktop screen")
+        require(version in range(2, 40), "Unknown desktop screen")
 
     before, report = case.view(journal, pin, result)
     if version is None:
-        version = 38
+        version = 39
     if version >= 37 and result is not None:
         report = _desktop_settlements(journal, result, report)
     summary = report and report["single_case"]
@@ -1755,6 +1818,8 @@ def _desktop_export(journal, pin, result, *, check=None):
         if version >= 32:
             report["mixed_exit"] = _mixed_exit_lines(journal, result, report)
     if version >= 14 and result is not None and summary:
+        if version >= 39:
+            report["entry_alternatives"] = _entry_alternatives(report)
         if version >= 38:
             report["leader_reserve"] = _leader_reserve(report)
         if version >= 37:
@@ -2109,6 +2174,7 @@ class Episodes:
             report = _desktop_settlements(stage / "journal", result, report)
         if result is not None and report["single_case"] is not None:
             report["leader_reserve"] = _leader_reserve(report)
+            report["entry_alternatives"] = _entry_alternatives(report)
             report["permission_notes"] = _unused_permissions(report)
             report["entry_proofs"] = _entry_proofs(report)
             report["unused_quotes"] = _unused_quotes(stage / "journal", result, report)
@@ -3097,7 +3163,7 @@ def content(before, report):
     if results:
         protection = _protection(report)
         balances = _open_balances(report)
-        reserve = case._reserve_lines(report)
+        reserve = _retrospective(report)
         for i, (role, card) in enumerate(zip(case.ROLES, results, strict=True)):
             account = report["single_case"]["values"][role]
             valuation = account["valuation"]
@@ -3442,6 +3508,8 @@ def _episode_status(store, name):
                     return "open", "Открыто · " + ", ".join(held) + " | " + reason
                 return "unknown", reason
             return "unknown", "Неизвестно · исход не подтверждён"
+        if report.get("entry_alternatives"):
+            return "unknown", "Порядок входа неизвестен · карточки задним числом · несколько вариантов с резервом"
         reserve = case._reserve_lines(report)
         opened, missing, skipped = [], [], []
         for role in case.ROLES:
@@ -3474,6 +3542,8 @@ def _episode_status(store, name):
             return "none", "Без входа"
         if report.get("unused_permission"):
             return "closed", "Закрыто · " + report["permission_notes"][0]
+        if reserve:
+            return "closed", "Закрыто в пересчёте · Енот с резервом без покупки"
         return "closed", "Закрыто · открытых позиций нет"
     except TapeConflict as exc:
         return "failed", f"Лента · конфликт цен {exc.symbol} №{exc.seq} · остаток возможен"
@@ -3938,7 +4008,7 @@ class Window:
             return
         line("02    Итог по журналу   /   после комиссий     ·     " + result[:12],14,NAVY,True)
         reserve = case._reserve_lines(report)
-        if reserve:
+        if _retrospective(report):
             line("Карточки восстановлены с учётом позднего запрета. "
                  "Отдельно ниже показано, что было доступно в момент решения.", 10, NAVY, True)
         for panel,(role,title,detail,net) in zip(grid(),results,strict=True):
@@ -3949,8 +4019,9 @@ class Window:
         if report.get("position_notes"):
             line("Время от входа по журналу. Между сделками цены неизвестны. "
                  "Наблюдения выше цели или ниже отмены не запускают виртуальный выход.",10)
-        line(case._entry_note(report),10)
-        line(_PAIRS if reserve else "Разница чистых итогов по карточкам · без общего рейтинга",
+        line("Карточки и пары рассчитаны задним числом, без варианта с резервом."
+             if report.get("entry_alternatives") else case._entry_note(report),10)
+        line(_PAIRS if _retrospective(report) else "Разница чистых итогов по карточкам · без общего рейтинга",
              11, NAVY, True)
         for comparison in _comparison_lines(report, results):
             line(comparison, 10)
