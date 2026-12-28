@@ -813,21 +813,65 @@ def detail_scores(a, b, size):
     return scores[0], max(scores[1:])
 
 
+def line_strength(a, b, size):
+    """Weakest signed local contrast across four consecutive 16-pixel blocks."""
+    w, h = size
+    diff = np.subtract(np.frombuffer(a, 'u1', w*h), np.frombuffer(b, 'u1', w*h),
+                       dtype=np.int16).reshape(h, w)
+    best = 0
+    for plane in (diff, diff.T):
+        length = plane.shape[1] // 16 * 16
+        if length < 64:
+            continue
+        # A solid 100px segment covers >=5 whole blocks at any grid phase.
+        blocks = plane[:, :length].reshape(len(plane), -1, 16).sum(2, dtype=np.int16)
+        for signed in (blocks, -blocks):
+            contrast = signed.copy()
+            np.minimum(contrast[3:], signed[3:] - signed[:-3], out=contrast[3:])
+            np.minimum(contrast[:-3], signed[:-3] - signed[3:], out=contrast[:-3])
+            adjacent = np.minimum(contrast[:, 1:], contrast[:, :-1])
+            best = max(best, int(np.minimum(adjacent[:, 2:], adjacent[:, :-2]).max()))
+    return best / 16
+
+
 def picture_detail(paths, pair, matches):
-    todo = sorted(set(matches))
-    report = dict(state="no_alignment", pairs=len(todo), checked=0, changes=[],
-                  unchecked_pairs=todo, high_background=None,
+    report = dict(state="no_alignment", checked=0, changes=[],
+                  high_background=None,
                   note="Только пары из принятых окон. Индексы с нуля, вырезка и оригинал. "
                        "Остальные кадры не проверены. Сверить changes с увеличением по clip_s "
                        "и original_s. При high_background много отличий, сжатие может пометить "
                        "всё. y и uv — пиковые средние со знаком по модулю на 9 и 5 отсчётах "
                        "YUV420p, порог >24. Бледные линии, мелкие штрихи и цвет могут исчезнуть "
                        "без отметки. Это не доказательство монтажа. Смотреть весь оригинал.")
+    return scan_pairs(paths, pair, matches, report, faint=False)
+
+
+def faint_lines(paths, pair, matches, detail):
+    total = len(pair[1].video_bounds)
+    report = dict(state="no_alignment", checked=0, changes=[], high_background=None,
+                  original_frames=total, unchecked_original_frames=total,
+                  detail_high_background=detail.get("high_background"),
+                  note="Отдельный проход по опорным парам. changes — секунды вырезки и оригинала "
+                       "(clip_s, original_s). Ищем горизонтали и вертикали по яркости, 4 блока "
+                       "по 16 пикселей одного знака, отличие от нуля и соседей через 3 пикселя >10. "
+                       "При high_background или detail_high_background отметки ненадёжны. "
+                       "Наклон, пунктир, соседние линии, заливки, цвет и короткие штрихи можно "
+                       "пропустить. Кадры без проверенной пары не оценены, в том числе паузы. "
+                       "Пустой список не доказывает сохранность. Смотреть оригинал полностью.")
+    scan_pairs(paths, pair, matches, report, faint=True)
+    return report
+
+
+def scan_pairs(paths, pair, matches, report, *, faint):
+    # Independent decoder lifetimes: an optional slow pass cannot erase earlier hits.
+    todo = sorted(set(matches))
+    report.update(pairs=len(todo), unchecked_pairs=todo)
     if not todo:
         return report
     try:
         size, other = map(detail_size, paths)
         require(size == other, "different_sizes")
+        require(not faint or max(size) >= 64, "short_axes")
         changes = []
         start = 0
         for _ in range(2):
@@ -838,15 +882,23 @@ def picture_detail(paths, pair, matches):
                     i, j = todo[start]
                     if j < previous:
                         break
-                    y, uv = detail_scores(left(i), right(j), size)
-                    if max(y, uv) > 24:
-                        changes.append(dict(clip_frame=i, original_frame=j, y=round(y, 2),
-                                            uv=round(uv, 2), clip_s=float(pair[0].video_bounds[i][0]),
+                    a, b = left(i), right(j)
+                    if faint:
+                        score = line_strength(a, b, size)
+                        hit = dict(strength=score) if score > 10 else None
+                    else:
+                        y, uv = detail_scores(a, b, size)
+                        hit = dict(y=round(y, 2), uv=round(uv, 2)) if max(y, uv) > 24 else None
+                    if hit:
+                        changes.append(dict(clip_frame=i, original_frame=j, **hit,
+                                            clip_s=float(pair[0].video_bounds[i][0]),
                                             original_s=float(pair[1].video_bounds[j][0])))
                     start += 1
                     previous = j
             if start == len(todo):
                 break
+        if faint:
+            report["unchecked_original_frames"] = report["original_frames"] - len({j for _, j in todo[:start]})
         report.update(state="partial" if start < len(todo) else "local_only",
                       changes=changes, checked=start, unchecked_pairs=todo[start:],
                       high_background=4*len(changes) >= start)
@@ -907,7 +959,8 @@ def original_picture(clip, original, anchors, results, matches=None):
 
 
 def compare(clip, original):
-    out = dict(picture_detail=dict(state="unavailable"), original_picture=dict(state="unavailable"),
+    out = dict(faint_lines=dict(state="unavailable"),
+               picture_detail=dict(state="unavailable"), original_picture=dict(state="unavailable"),
                method="V49", original_coverage=dict(state="unavailable"),
                upper_bands=dict(state="unavailable"), state="unknown", windows=[], review_credit=False,
                note="Только совпадения в отдельных окнах. Плюс означает, что картинка позже "
@@ -949,6 +1002,7 @@ def compare(clip, original):
             matches = []
             picture = original_picture(*pair, anchors, results, matches)
             detail = picture_detail(paths, pair, matches)
+            lines = faint_lines(paths, pair, matches, detail)
         finally:
             if before != [media.fingerprint(p) for p in paths]:
                 out.pop("inputs", None)
@@ -956,6 +1010,7 @@ def compare(clip, original):
         out["original_coverage"] = original_coverage(pair[1], results)
         out["original_picture"] = picture
         out["picture_detail"] = detail
+        out["faint_lines"] = lines
         out["upper_bands"] = upper
         if len(results) == 1:
             rows, gaps = results[0]
