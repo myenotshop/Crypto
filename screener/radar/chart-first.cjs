@@ -16,7 +16,45 @@ change('id="swNote" aria-live', 'id="swNote" hidden aria-live');
 change('<div class="swRule">Нажми на метку','<details style="padding:8px 18px;color:#b2c9df"><summary style="cursor:pointer">Как читать график и разметку</summary><div class="swRule">Нажми на метку');
 change('Время на графике — UTC.</div>', 'Время на графике — UTC. Пунктиром отмечена открытая свеча, если доступны её данные. При просмотре истории и выборе метки обновление приостанавливается.</div></details>');
 change("let active=false,timer,failures=0,requested=f;", "let active=false,timer,failures=0,requested=f,draft=null,history=false,lastMarketTime=null;");
-change("function info(){", "function info(){el('Note').hidden=!el('Layer').checked;");
+// Label context. Reads the rows already on screen and what marks() returned; adds no point and changes no tag.
+change("function info(){", `// Equal extremes closer than the width: marks() rightly leaves them without a point. Find the latest such place to say so.
+function equalExtremes(v,w,low,from,to){
+ const field=low?3:2;let found=null;
+ for(let i=0;i<v.length;i++){
+  const first=i,p=v[i][field];
+  while(i+1<v.length&&v[i+1][field]===p)i++;
+  if(first<w||i+w>=v.length||i<=from||i>=to)continue;
+  let a=first,b=i,near=0,worse=false;
+  for(let n=1;n<=w;n++)for(const j of [first-n,i+n]){
+   const d=low?v[j][field]-p:p-v[j][field];
+   if(d<0)worse=true;
+   if(d===0){near=near||n;a=Math.min(a,j);b=Math.max(b,j)}
+  }
+  if(worse||!near)continue;
+  const joined=found&&found.p===p&&found.b>=a;
+  found={a:joined?found.a:a,b,p,near:joined?Math.min(near,found.near):near}
+ }
+ return found
+}
+function info(open=false){el('Note').hidden=!el('Layer').checked;
+ const v=rows.slice(0,end),w=Number(el('Width').value),at=t=>stamp(t,true).slice(0,16),bar=i=>at(rows[i][0]);
+ const context=(low,from,to)=>{
+  const same=equalExtremes(v,w,low,from,to);
+  return '\\nОкно расчёта '+symbol+'.P · '+frames[f]+': '+bar(0)+' — '+at(next(v.at(-1)[0],f))+' UTC, закрытых свечей '+end+'. Что было левее, расчёт не видит: при другой границе метка может смениться.'+
+   (end<rows.length?' Более поздние свечи скрыты и не использованы.':'')+(open?' Открытая свеча '+at(next(v.at(-1)[0],f))+' не участвует.':'')+
+   (same?'\\nРавные '+(low?'минимумы ':'максимумы ')+value(same.p)+' · '+bar(same.a)+' и '+bar(same.b)+' UTC. При ширине '+w+' точка не выбрана, метки нет. При ширине '+(same.near-1)+' точка здесь есть.':'')
+ };`);
+change("Пока нет подтверждённых точек на этом участке.'", "Пока нет подтверждённых точек на этом участке.'+context(el('Mode').value!=='high',end-43,end)");
+change("L:'Опорный минимум',H:'Опорный максимум'", "L:'Первый подтверждённый минимум окна',H:'Первый подтверждённый максимум окна'");
+change(" const when=i=>stamp(rows[i][0],true).slice(5,f.endsWith(\"s\")?19:16);\n", ` const known=i=>at(next(rows[i][0],f)),before=q.prev,kind=q.low?'минимум':'максимум';
+ const latest=!current.some((m,k)=>k>chosen&&m.low===q.low);
+`);
+change("+'   '+(q.prev?value(q.prev.p)+' ('+when(q.prev.i)+') → ':'')+value(q.p)+' ('+when(q.i)+')'+(q.start!==q.i?' · равные свечи подряд':'')+'   ·   подтверждение '+stamp(next(rows[q.confirm][0],f),true)+' UTC'", `+' · '+value(q.p)+' · свеча '+bar(q.i)+' UTC'+(q.start!==q.i?' · равные свечи подряд':'')+
+  '\\nМетка доступна с '+known(q.confirm)+' UTC, после закрытия свечей справа: '+(q.confirm-q.i)+'.\\n'+
+  (before?'Сравнение только с предыдущей точкой: '+kind+' '+value(before.p)+' · свеча '+bar(before.i)+' UTC, доступен с '+known(before.i+q.confirm-q.i)+' UTC'+(before.i<end-42?', левее экрана':'')+'. Это не вывод о тренде.':'Сравнить не с чем: более раннего подтверждённого '+kind+'а в загруженном окне нет. Это не значит, что здесь начался тренд.')+
+  context(q.low,before?before.i:-1,latest?end:q.i)`);
+change("\n info()\n}", "\n info(showDraft)\n}");
+change('L и H — первые опоры, EQL', 'L и H — первые точки загруженного окна, а не начало тренда, EQL');
 change("el('Canvas').innerHTML=chart(v,f,current,chosen,42,pending);",`
  const showDraft=!!(active&&draft&&end===rows.length&&draft[0]===next(v.at(-1)[0],f));
  el('Canvas').innerHTML=chart(showDraft?v.concat([draft]):v,f,current,chosen,showDraft?43:42,pending,showDraft);
