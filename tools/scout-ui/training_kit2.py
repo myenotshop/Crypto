@@ -1,0 +1,495 @@
+"""Developer tool, candidate: a NEW separate training kit (format 2) that opens only through an explicit, checked binding.
+
+py -3 -I -B training_kit2.py --out NEW.zip
+py -3 -I -B training_kit2.py --check KIT2.zip SHA256
+py -3 -I -B training_kit2.py --check-unpacked KIT2.zip SHA256 FOLDER
+
+Kit 1 (training_kit.py, training.pyw, its ZIP) is kept as it was, as history: it is not the protected entry.
+Kit 2 holds the same pinned files as kit 1 (training_start.py, two helpers, 35 engine modules), plus training_bind.py
+unchanged, a new start (Тренировка с привязкой.cmd and training_bound.pyw), a guide, TRAINING.json and a copy of this
+file. There is no training.pyw in it, and the new start has no path without a binding:
+  - training_bound.pyw compares every file of its folder with digests written into it (integrity, not trust);
+  - asks the delivery root R, the folder of the unpacked handoff, the handoff archive and its SHA-256 received
+    separately (four dialogs, or --map R H A SHA on the command line, which only prints the map);
+  - training_bind.bind turns that into a map or refuses; any cancel or refusal ends before the first write;
+  - shows the map (what is protected: R with all inside and above it; what is unknown: parts placed outside R)
+    and asks for agreement; then training_start.main with protect=[R], the binding checked again after the profile
+    agreement and right before the first folder is made.
+Trust boundary, named here and in the guide: SHA-256 of the kit-2 ZIP, SHA-256 of Проверка/training_kit2.py and
+SHA-256 of the handoff ZIP, all three received separately from the files. Inside them nothing is a trust root:
+the launcher pins the other files, TRAINING.json is derived, this checker rebuilds the archive byte for byte;
+no file pins the launcher and no circular digest exists.
+Exit code 0: archive written, or the check passed. 2: refused. 3: writing failed or was not confirmed.
+Linux imitation only: Windows, Tk, NTFS, junction and 8.3 names were not tested.
+"""
+import sys
+
+if __name__ == '__main__' and not sys.flags.isolated:
+    sys.stderr and sys.stderr.write('Учебный комплект 2 не создан и не проверен. Нужен запуск с ключами -I -B\n')
+    raise SystemExit(2)
+
+import io, json, os, re, stat, zipfile
+from hashlib import sha256
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+OWN = 'training_kit2.py'
+FORMAT = 'enot-scout-training-kit/2'
+START = 'e544308169e812017f12ba764610679790e861d86009d008b57bca0b75d28d32'     # training_start.py, blob d9e5ee5c
+BIND = 'bea0cf93cccabbcf5f6d9ac008bb9c3ae112532d367b291593bf2e9c0c6f3f70'      # training_bind.py, blob f2b85438
+HELPERS = {'manifest_check.py': '13f5782a11b823c83363f3ffbeb32d51305118584d69042cc82089da11f7f5d5',
+           'history_catalog.py': '0a6207d19f1cf72ab62b40d08952ec59dda0037bf38dbd1eeebe6faa1336c30e'}
+ENGINE = 'c0d2e925d0c8dfe9ea95052560dd6fc4c431e5ac3116b0c0b700f8b87f34ffde'    # the same pin as in training_start.py
+MODULES = tuple(f'tools/brain02/{x}.py' for x in ('fixture', 'focus_session', 'journal', 'link_m1', 'review')) + tuple(
+    f'tools/enot-eval/{x}.py' for x in (
+        'audit_schedule', 'capital', 'case_desktop', 'case_export', 'case_pairs', 'case_screen', 'costs', 'efficiency',
+        'entry_eligibility', 'equity_grid', 'exit_eligibility', 'filter_evidence', 'linked', 'listing_radar', 'm1_horizon',
+        'm1_turnover', 'memory', 'minute_chart', 'paired_order', 'panel', 'partial_results', 'radar_rehearsal', 'test_intent',
+        'test_listing_radar', 'test_m1_turnover', 'test_trial', 'test_verified_radar', 'tick_horizon', 'trial', 'volume_scan'))
+LAUNCH, CMD, GUIDE, MANIFEST, CHECKS = 'training_bound.pyw', 'Тренировка с привязкой.cmd', 'Начните с этого файла.txt', 'TRAINING.json', 'Проверка'
+FIXED = ('training_start.py', 'training_bind.py', *HELPERS, *MODULES)
+NAMES = frozenset((*FIXED, LAUNCH, CMD, GUIDE, MANIFEST, f'{CHECKS}/{OWN}'))
+MAX_FILE, MAX_TOTAL = 1 << 20, 8 << 20
+USAGE = ('Формат команды: training_kit2.py --out НОВЫЙ.zip, или --check КОМПЛЕКТ.zip SHA256, '
+         'или --check-unpacked КОМПЛЕКТ.zip SHA256 ПАПКА')
+NOTE = ('Сверка байтов, не подпись. Самопроверка папки при запуске — тоже только сверка: подменённый целиком комплект '
+        'вместе с программой проверки изнутри не отличить. Граница доверия — три SHA-256, полученные отдельно от файлов: '
+        'архива этого комплекта, программы Проверка/training_kit2.py и архива комплекта передачи.')
+UNPROVEN = ('Защищается только явно указанный и проверенный корень передачи R со всем, что внутри, и папки выше него. '
+            'Части передачи, вынесенные за пределы R, этой проверке неизвестны и не защищены.')
+
+LAUNCHER = r'''"""Учебная тренировка «Енот», комплект 2. Открывается только с явной проверенной привязкой к корню передачи.
+
+Запуск: «Тренировка с привязкой.cmd» или py -3 -I -B training_bound.pyw. Без -I ничего не запускается.
+Спросит четыре вещи: корень передачи R, папку распакованного комплекта передачи, его архив и SHA-256 архива,
+полученный отдельно. Покажет карту до первой записи. Без привязки, при отмене или любом расхождении окно не появится
+и ничего не будет записано; обычного старта, обычного профиля и запасного пути нет.
+py -3 -I -B training_bound.pyw --map R ПАПКА_КОМПЛЕКТА КОМПЛЕКТ.zip SHA256 — только показать карту, ничего не записывая.
+Код выхода: 0 окно или карта показаны, 1 отменено, 2 отказ.
+"""
+import sys
+
+if __name__ == '__main__' and not sys.flags.isolated:
+    sys.stderr and sys.stderr.write('Тренировка не открыта. Нужен запуск с ключами -I -B: откройте «Тренировка с привязкой.cmd»\n')
+    raise SystemExit(2)
+
+import json, os, stat, types
+from hashlib import sha256
+from pathlib import Path
+
+OWN = 'training_bound.pyw'
+FILES = __FILES__
+META = __META__
+NAMES = frozenset((*FILES, OWN, 'TRAINING.json'))
+DIRS = frozenset(p.as_posix() for name in NAMES for p in Path(name).parents if str(p) != '.')
+NO_BINDING = ('Без привязки тренировка не открывается: нужны корень передачи, папка комплекта передачи, '
+              'его архив и SHA-256 архива, полученный отдельно')
+
+
+class Refused(Exception):
+    pass
+
+
+def need(ok, reason):
+    if not ok:
+        raise Refused(reason)
+
+
+def linked(st):
+    return stat.S_ISLNK(st.st_mode) or bool(getattr(st, 'st_file_attributes', 0) & 0x400)
+
+
+def place(file):
+    named = Path(os.path.abspath(file)).parent
+    real = Path(os.path.realpath(named))
+    need(os.path.normcase(str(named)) == os.path.normcase(str(real)), 'Папка тренировки открыта через ссылку или сокращённое имя')
+    return real
+
+
+def scan(here):
+    """Every name below here without following links. Returns {relative name: bytes}. Integrity only."""
+    root_stat = here.lstat()
+    need(not linked(root_stat) and stat.S_ISDIR(root_stat.st_mode) and not os.path.ismount(here),
+         'Папка тренировки не является обычной папкой')
+    found, pending = {}, [here]
+    while pending:
+        folder = pending.pop()
+        for item in sorted(folder.iterdir()):
+            st = item.lstat()
+            name = item.relative_to(here).as_posix()
+            need(not linked(st) and st.st_dev == root_stat.st_dev, f'В папке тренировки ссылка или другой том: {name}')
+            if stat.S_ISDIR(st.st_mode):
+                need(name in DIRS and not os.path.ismount(item), f'Лишняя папка или точка монтирования: {name}')
+                pending.append(item)
+            elif stat.S_ISREG(st.st_mode):
+                need(name in NAMES, f'Лишний файл в папке тренировки: {name}')
+                need(st.st_nlink == 1, f'Файл тренировки связан с другим: {name}')
+                need(st.st_size <= 1 << 20, f'Файл тренировки слишком велик: {name}')
+                found[name] = item.read_bytes()
+            else:
+                raise Refused(f'В папке тренировки особый файл: {name}')
+    need(sum(map(len, found.values())) <= 8 << 20, 'Папка тренировки слишком велика')
+    need('TRAINING.json' in found and OWN in found, 'В папке тренировки нет TRAINING.json или training_bound.pyw')
+    for name in sorted(FILES):
+        need(name in found, f'В папке тренировки нет файла: {name}')
+        need(sha256(found[name]).hexdigest() == FILES[name], f'Файл тренировки изменён: {name}')
+    hashes = {name: sha256(found[name]).hexdigest() for name in sorted(NAMES - {'TRAINING.json'})}
+    expected = (json.dumps(dict(META, files=hashes), ensure_ascii=False, indent=1) + '\n').encode()
+    need(found['TRAINING.json'] == expected, 'Список TRAINING.json или training_bound.pyw изменён')
+    return found
+
+
+def module(files, here, name):
+    """Only bytes already compared by scan are executed, never a re-read file."""
+    made = types.ModuleType(name[:-3])
+    made.__file__ = str(here / name)
+    exec(compile(files[name], made.__file__, 'exec'), made.__dict__)
+    return made
+
+
+def plan(seen):
+    return (f"ПРИВЯЗКА ПРОВЕРЕНА. ЕЩЁ НИЧЕГО НЕ ЗАПИСАНО.\n\n"
+            f"Корень передачи R: {seen['root']}\nКомплект передачи: {seen['handoff']}\nАрхив: {seen['archive']}\n"
+            f"SHA-256 архива: {seen['archive_sha256']}\nВ корне R: {', '.join(x[0] for x in seen['children'])}\n\n"
+            f"Запрещено для тренировки: {'; '.join(seen['forbidden'])}.\n"
+            f"Не доказано: {META['unproven']}\n{META['note']}\n\nПродолжить?")
+
+
+def asking(made):
+    class Ask(made.Ask):
+        def binding(self):
+            from tkinter import filedialog, simpledialog
+            root = filedialog.askdirectory(title='1/4 Корень передачи R: папка со всеми распакованными частями', mustexist=True, parent=self.root)
+            handoff = root and filedialog.askdirectory(title='2/4 Папка распакованного комплекта передачи (с HANDOFF.json)',
+                                                        initialdir=root, mustexist=True, parent=self.root)
+            archive = handoff and filedialog.askopenfilename(title='3/4 Архив комплекта передачи', initialdir=root,
+                                                              filetypes=[('ZIP', '*.zip')], parent=self.root)
+            number = archive and simpledialog.askstring('Енот · тренировка', '4/4 SHA-256 архива комплекта, полученный отдельно',
+                                                        parent=self.root)
+            if not number:
+                return None
+            return [os.path.normpath(x) for x in (root, handoff, archive)] + [number.replace(' ', '').strip().lower()]
+    return Ask
+
+
+def start(file, ask=None, say=None, only_map=None):
+    say = say or (lambda text: sys.stderr and sys.stderr.write(text + '\n'))
+    try:
+        sys.dont_write_bytecode = True
+        here = place(file)
+        files = scan(here)
+        binder = module(files, here, 'training_bind.py')
+        made = module(files, here, 'training_start.py')
+        if only_map is None:
+            ask = ask or asking(made)()
+            given = ask.binding()
+        else:
+            given = only_map
+        need(isinstance(given, (list, tuple)) and len(given) == 4 and all(isinstance(x, str) and x.strip() for x in given), NO_BINDING)
+        root, handoff, archive, number = given
+        seen = binder.bind(here, root, handoff, archive, number)
+        say(json.dumps(seen, ensure_ascii=False, indent=1))
+        if only_map is not None:
+            return 0
+        if ask.agree(plan(seen)) is not True:
+            say('Отменено. Ничего не создано и не открыто.')
+            return 1
+        if binder.bind(here, root, handoff, archive, number) != seen or scan(here) != files:
+            raise Refused('Привязка изменилась после согласия с картой. Ничего не создано')
+    except Exception as error:
+        text = f'Тренировка не открыта. {error if type(error).__name__ == "Refused" else "Прервано ошибкой " + type(error).__name__}'
+        say(text)
+        try:
+            if ask:
+                ask.refuse(text)
+            elif sys.platform == 'win32':
+                import ctypes
+                ctypes.windll.user32.MessageBoxW(0, text, 'Енот · тренировка', 16)
+        except Exception:
+            pass
+        return 2
+
+    def again():
+        try:
+            same = binder.bind(here, root, handoff, archive, number) == seen and scan(here) == files
+        except Exception as error:
+            raise made.Refused(str(error) if type(error).__name__ == 'Refused' else 'Привязка недоступна') from None
+        if not same:
+            raise made.Refused('Привязка изменилась после согласия. Ничего не создано')
+    say(f'Файлы тренировки сверены: {len(files)}. Защищён корень передачи: {seen["root"]}')
+    return made.main(binder.Bound(ask, again), protect=[Path(seen['root'])])
+
+
+if __name__ == '__main__':
+    if len(sys.argv) == 6 and sys.argv[1] == '--map':
+        raise SystemExit(start(__file__, only_map=sys.argv[2:]))
+    if len(sys.argv) != 1:
+        sys.stderr and sys.stderr.write('Формат: training_bound.pyw, или --map КОРЕНЬ ПАПКА_КОМПЛЕКТА КОМПЛЕКТ.zip SHA256\n')
+        raise SystemExit(2)
+    raise SystemExit(start(__file__))
+'''
+
+CMD_TEXT = ('@echo off\nsetlocal\nset "NoDefaultCurrentDirectoryInExePath=1"\ncd /d "%SystemRoot%\\System32" || exit /b 2\nwhere py >nul 2>nul\nif not errorlevel 1 (\n  py -3 -I -B "%~dp0training_bound.pyw"\n) else (\n'
+            '  python -I -B "%~dp0training_bound.pyw"\n)\nif errorlevel 1 pause\n')
+
+TEXT = '''УЧЕБНАЯ ТРЕНИРОВКА «ЕНОТ v0.1», КОМПЛЕКТ 2 — С ПРИВЯЗКОЙ. Все цены придуманы. Не рынок, не сделки, не допуск к торговле.
+Ничего не устанавливает, интернет не нужен. Нужен Python 3.10 или новее с Tk.
+Настоящая Windows, окно Tk, NTFS, junction и короткие имена 8.3 не проверялись.
+
+Это новая отдельная поставка. Прежний учебный комплект (training.pyw) сохраняется как история и защищённым входом не является.
+Набор версии 2 и комплект передачи с образцом не меняются и проверяются прежними программами.
+
+ШАГ 1. Проверить архив
+Положите архив в корень передачи, туда же, где лежат архив и распакованная папка комплекта передачи, например C:\\Enot\\train2.zip.
+certutil -hashfile C:\\Enot\\train2.zip SHA256
+Сравните с числом, присланным отдельно. Не совпало или сравнить не с чем — остановитесь.
+
+ШАГ 2. Распаковать в новую папку прямо в корне передачи
+  C:\\Enot\\train2
+{cmd} должен лежать непосредственно в C:\\Enot\\train2. Распакованный комплект передачи тоже должен лежать прямо в C:\\Enot,
+например C:\\Enot\\Архив, а его архив — например C:\\Enot\\kit.zip.
+
+ШАГ 3. Проверить распакованное до первого запуска
+Сначала отдельно сверьте SHA-256 программы проверки с числом, присланным отдельно, и не запускайте её до совпадения:
+certutil -hashfile C:\\Enot\\train2\\{checks}\\{own} SHA256
+Из командной строки вне распакованных папок, с доверенным установленным Python:
+py -3 -I -B C:\\Enot\\train2\\{checks}\\{own} --check C:\\Enot\\train2.zip SHA256
+py -3 -I -B C:\\Enot\\train2\\{checks}\\{own} --check-unpacked C:\\Enot\\train2.zip SHA256 C:\\Enot\\train2
+Обе команды должны ответить «принят»; иначе не запускайте комплект.
+
+ШАГ 4. Тренировка с привязкой
+Откройте {cmd}. Он сверит файлы своей папки и спросит четыре вещи:
+  1) корень передачи: C:\\Enot;  2) папку распакованного комплекта передачи: C:\\Enot\\Архив;
+  3) архив комплекта передачи: C:\\Enot\\kit.zip;  4) SHA-256 этого архива, полученный отдельно.
+Затем покажет карту: что защищено и что не доказано. Ничего ещё не записано. Только после согласия спросит,
+создать новую тренировку или открыть прежнюю. Новую создавайте вне C:\\Enot и вне своей Enot-M1-v01, например C:\\Training\\t1.
+Без привязки, при отмене или любом расхождении окно не появится и ничего не будет записано. Запасного пути нет.
+
+Что защищено и что нет
+{unproven}
+Не переносите части передачи за пределы корня: перенесённая часть станет неизвестной.
+Между проверкой и записью папки сверяются заново, но не блокируются: одновременную подмену другой программой это не исключает.
+
+Чему доверять
+{note}
+SHA-256 файлов перечислены в {manifest}.
+'''
+
+
+class Refused(Exception):
+    pass
+
+
+def need(ok, reason):
+    if not ok:
+        raise Refused(reason)
+
+
+def digest(raw):
+    return sha256(raw).hexdigest()
+
+
+def engine_digest(files):
+    return digest(json.dumps([[x, digest(files[x])] for x in sorted(MODULES)]).encode())
+
+
+def dos(text, encoding='utf-8-sig'):
+    return text.replace('\r\n', '\n').replace('\n', '\r\n').encode(encoding)
+
+
+def judge(fixed):
+    need(set(fixed) == set(FIXED), 'Состав программ тренировки не соответствует штатному')
+    need(digest(fixed['training_start.py']) == START, 'Файл программы отсутствует или изменён: training_start.py')
+    need(digest(fixed['training_bind.py']) == BIND, 'Файл программы отсутствует или изменён: training_bind.py')
+    for name, pin in HELPERS.items():
+        need(digest(fixed[name]) == pin, f'Файл программы отсутствует или изменён: {name}')
+    need(engine_digest(fixed) == ENGINE, 'Файлы «Разведчика» отсутствуют или другой версии')
+
+
+def contents(fixed, own):
+    judge(fixed)
+    files = {**fixed, CMD: dos(CMD_TEXT, 'ascii'), f'{CHECKS}/{OWN}': own,
+             GUIDE: dos(TEXT.format(cmd=CMD, checks=CHECKS, own=OWN, note=NOTE, manifest=MANIFEST, unproven=UNPROVEN))}
+    header = dict(format=FORMAT, synthetic=True, market_data=False, training_start=START, training_bind=BIND, engine=ENGINE,
+                  start=[CMD, LAUNCH], binding='обязательна: корень, папка комплекта передачи, его архив и SHA-256',
+                  protects='явно указанный и проверенный корень передачи', unproven=UNPROVEN, note=NOTE,
+                  history='enot-scout-training-kit/1 сохраняется отдельно и защищённым входом не является')
+    files[LAUNCH] = dos(LAUNCHER.replace('__FILES__', '{\n' + ''.join(
+        f'    {name!r}: {digest(raw)!r},\n' for name, raw in sorted(files.items())) + '}').replace('__META__', repr(header)), 'utf-8')
+    info = dict(header, files={name: digest(raw) for name, raw in sorted(files.items())})
+    files[MANIFEST] = (json.dumps(info, ensure_ascii=False, indent=1) + '\n').encode()
+    need(set(files) == NAMES, 'Состав комплекта тренировки не соответствует штатному')
+    return files
+
+
+def pack(files):
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, 'w', zipfile.ZIP_STORED) as z:
+        for name in sorted(files):
+            info = zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0))
+            info.create_system = 3
+            info.external_attr = (stat.S_IFREG | 0o644) << 16
+            info.flag_bits |= 0x800
+            z.writestr(info, files[name])
+    return out.getvalue()
+
+
+def unpack(raw):
+    reason = 'Архив тренировки повреждён или записан не штатным сборщиком'
+    try:
+        with zipfile.ZipFile(io.BytesIO(raw)) as z:
+            infos = z.infolist()
+            need(len(infos) <= 2 * len(NAMES) and all(x.compress_type == zipfile.ZIP_STORED and not x.is_dir() for x in infos)
+                 and all(x.file_size <= MAX_FILE for x in infos) and sum(x.file_size for x in infos) <= MAX_TOTAL, reason)
+            files = {x.filename: z.read(x) for x in infos}
+    except (zipfile.BadZipFile, zipfile.LargeZipFile, EOFError, ValueError, NotImplementedError, RuntimeError, OSError):
+        raise Refused(reason) from None
+    need(len(files) == len(infos) and set(files) == NAMES, 'Состав комплекта тренировки не соответствует штатному')
+    return files
+
+
+def own_bytes():
+    path = HERE / OWN
+    try:
+        need(not path.is_symlink() and path.is_file(), 'Не удалось прочитать программу проверки')
+        return path.read_bytes()
+    except OSError:
+        raise Refused('Не удалось прочитать программу проверки') from None
+
+
+def accept(raw):
+    files = unpack(raw)
+    own = own_bytes()
+    need(files[f'{CHECKS}/{OWN}'] == own, 'Программа проверки в архиве отличается от запущенной')
+    need(pack(contents({x: files[x] for x in FIXED}, own)) == raw, 'Комплект отличается от того, что пишет этот сборщик')
+    return files
+
+
+def linked(st):
+    return stat.S_ISLNK(st.st_mode) or bool(getattr(st, 'st_file_attributes', 0) & 0x400)
+
+
+def observe(name, number):
+    need(re.fullmatch('[0-9a-f]{64}', number or ''), 'SHA-256 нужен целиком: 64 знака 0-9 a-f')
+    path = Path(name)
+    try:
+        st = path.lstat()
+        need(not linked(st) and stat.S_ISREG(st.st_mode) and st.st_size <= MAX_TOTAL + (1 << 20), 'Архив недоступен, это ссылка или не файл')
+        raw = path.read_bytes()
+    except OSError:
+        raise Refused('Архив недоступен') from None
+    need(digest(raw) == number, 'Заявленный SHA-256 не совпал с фактическим')
+    return raw
+
+
+def tree(folder):
+    root = Path(folder)
+    allowed_dirs = {p.as_posix() for name in NAMES for p in Path(name).parents if str(p) != '.'}
+    try:
+        st = root.lstat()
+        need(root.is_absolute() and not linked(st) and stat.S_ISDIR(st.st_mode)
+             and os.path.normcase(os.path.realpath(root)) == os.path.normcase(str(root)),
+             'Нужен прямой полный путь к распакованной папке, без ссылок и сокращённых имён')
+        need(not os.path.ismount(root), 'Распакованная папка — точка монтирования')
+        device = st.st_dev
+        found, pending = {}, [root]
+        while pending:
+            here = pending.pop()
+            for item in sorted(here.iterdir()):
+                st, name = item.lstat(), item.relative_to(root).as_posix()
+                need(not linked(st) and st.st_dev == device, f'В распакованной папке ссылка или другой том: {name}')
+                if stat.S_ISDIR(st.st_mode):
+                    need(name in allowed_dirs and not os.path.ismount(item), f'Лишняя папка или точка монтирования: {name}')
+                    pending.append(item)
+                elif stat.S_ISREG(st.st_mode):
+                    need(name in NAMES, f'Лишний файл в распакованной папке: {name}')
+                    need(st.st_nlink == 1, f'Файл распакованной папки связан с другим: {name}')
+                    need(st.st_size <= MAX_FILE, f'Распакованный файл слишком велик: {name}')
+                    found[name] = item.read_bytes()
+                else:
+                    raise Refused(f'В распакованной папке особый файл: {name}')
+    except OSError:
+        raise Refused('Распакованная папка недоступна или изменилась во время чтения') from None
+    need(sum(map(len, found.values())) <= MAX_TOTAL, 'Распакованная папка слишком велика')
+    return found
+
+
+def check(archive, number, folder=None):
+    raw = observe(archive, number)
+    files = accept(raw)
+    if folder is not None:
+        found = tree(folder)
+        for name in sorted(NAMES):
+            need(name in found, f'В распакованной папке отсутствует: {name}')
+            need(found[name] == files[name], f'Распакованный файл изменён: {name}')
+        need(tree(folder) == found, 'Распакованная папка изменилась во время проверки')
+    need(observe(archive, number) == raw, 'Архив изменился во время проверки')
+
+
+def build(out):
+    target = Path(out)
+    need(target.is_absolute() and target.suffix.lower() == '.zip', 'Нужен полный путь к новому файлу .zip')
+    need(not os.path.lexists(target), 'По этому пути уже что-то есть. Нужен новый файл')
+    try:
+        parent = target.parent
+        need(parent.is_dir() and os.path.normcase(os.path.realpath(parent)) == os.path.normcase(str(parent)),
+             'Папка назначения недоступна или путь к ней проходит через ссылку')
+        repo = HERE.parent.parent
+        fixed = {}
+        for name in FIXED:
+            path = HERE / name if '/' not in name else repo / name
+            need(not path.is_symlink() and path.is_file(), f'Файл программы отсутствует: {name}')
+            fixed[name] = path.read_bytes()
+    except OSError:
+        raise Refused('Файлы программы недоступны') from None
+    need(not (target.parent == HERE or HERE in target.parents or repo in target.parents),
+         'Комплект нельзя сохранять внутри программы')
+    archive = pack(contents(fixed, own_bytes()))
+    accept(archive)
+    return target, archive
+
+
+def publish(target, archive):
+    with open(target, 'xb') as f:
+        f.write(archive)
+        f.flush()
+        os.fsync(f.fileno())
+    return target.read_bytes() == archive
+
+
+def main(args):
+    say = lambda stream, text: getattr(sys, stream) and getattr(sys, stream).write(text + '\n')
+    mode = args[0] if args else ''
+    making = mode == '--out'
+    no = 'Комплект тренировки 2 не создан.' if making else 'Комплект тренировки 2 не принят.'
+    try:
+        need((len(args), mode) in ((2, '--out'), (3, '--check'), (4, '--check-unpacked'))
+             and all(x.strip() and not x.startswith('-') for x in args[1:]), USAGE)
+        if making:
+            target, archive = build(args[1])
+        else:
+            check(*args[1:])
+    except Refused as error:
+        say('stderr', f'{no} {error}')
+        return 2
+    except (Exception, KeyboardInterrupt) as error:
+        say('stderr', f'{no} Прервано ошибкой {type(error).__name__}')
+        return 2
+    if not making:
+        say('stdout', 'Комплект тренировки 2 принят' + ('; распакованная папка сверена' if mode == '--check-unpacked' else '')
+            + f': {FORMAT}\nSHA-256: {args[2]}')
+        return 0
+    try:
+        ok = publish(target, archive)
+    except (Exception, KeyboardInterrupt) as error:
+        say('stderr', f'Комплект тренировки 2 не записан: {type(error).__name__}')
+        return 3
+    if not ok:
+        say('stderr', f'Комплект тренировки 2 не подтверждён: по этому пути другие байты. Не используйте его: {target}')
+        return 3
+    say('stdout', f'Комплект тренировки 2 создан: {target}\nSHA-256: {digest(archive)}\n{OWN}: {digest(own_bytes())}')
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main(sys.argv[1:]))

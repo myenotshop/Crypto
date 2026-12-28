@@ -1,0 +1,330 @@
+"""python3 -B -m unittest -v test_training_kit2
+
+Synthetic data only, HOME is a temporary folder. Kit 2 is the output of training_kit2.py unpacked by unzip; the handoff is
+the synthetic enot-scout-handoff/1 archive of test_training_bind. Every start runs in its own isolated process.
+Linux imitation: no Windows, Tk, NTFS, junction or 8.3.
+"""
+import json, os, shutil, subprocess, sys, tempfile, unittest, zipfile
+from hashlib import sha1, sha256
+from pathlib import Path
+from unittest.mock import patch
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import training_kit as k1
+import training_kit2 as k
+import training_start as t
+from test_training_kit import tree
+from test_training_bind import handoff_zip
+
+app = t.engine()
+UNZIP = shutil.which('unzip')
+
+DRIVER = r'''
+import sys, json, types, os, shutil
+from unittest.mock import patch
+launcher, root, handoff, archive, number, step, folder, name, swap = sys.argv[1:]
+m = types.ModuleType('training_launch'); m.__file__ = launcher
+exec(compile(open(launcher, 'rb').read(), launcher, 'exec'), m.__dict__)
+asked = []
+class P:
+    def binding(self):
+        asked.append('binding')
+        if step == 'nobind':
+            return None
+        if step == 'partial':
+            return [root, handoff, archive]
+        return [root, handoff, archive, number]
+    def action(self):
+        asked.append('action')
+        return 'new' if step == 'create' else 'open'
+    def folder(self, a): return folder
+    def agree(self, text):
+        asked.append('agree')
+        if asked.count('agree') == 1:
+            if step == 'cancelmap':
+                return False
+            assert 'ЕЩЁ НИЧЕГО НЕ ЗАПИСАНО' in text and 'неизвестны' in text and root in text, text
+            if swap == 'aftermap':
+                os.mkdir(os.path.join(root, 'second')); open(os.path.join(root, 'second', 'HANDOFF.json'), 'wb').close()
+            return True
+        if swap == 'root':
+            os.rename(root, root + '.old'); os.mkdir(root); shutil.copytree(root + '.old/' + os.path.basename(handoff), handoff)
+        elif swap == 'part':
+            os.mkdir(os.path.join(root, 'second')); open(os.path.join(root, 'second', 'HANDOFF.json'), 'wb').close()
+        return True
+    def refuse(self, text): print('REFUSE', text)
+    def show(self, app, s, path):
+        global out
+        asked.append('show')
+        future = AssertionError('future touched')
+        if step == 'create':
+            out = s.names()
+        elif step == 'plan':
+            with patch.object(app.case, 'reveal', side_effect=future), patch.object(app.case, '_world', side_effect=future):
+                n = s.new(); pin, result, _, report = s.read(n)
+            out = [n, pin, result, report, s.names()]
+        elif step == 'again':
+            with patch.object(app.case, 'reveal', side_effect=future):
+                pin, result, _, report = s.read(name)
+            out = [name, pin, result, [report['single_case']['values'][r]['net'] for r in ('local', 'A', 'B')] if report else None, s.names()]
+        elif step == 'reveal':
+            pin = s.read(name)[0]; out = s.reveal(name, expected_pin=pin)
+out = None
+code = m.start(launcher, P())
+print(json.dumps([code, out, asked]))
+'''
+
+
+def tool(*args, script='training_kit2.py'):
+    done = subprocess.run([sys.executable, '-I', '-B', str(HERE / script), *map(str, args)], capture_output=True, text=True)
+    return done.returncode, done.stdout + done.stderr
+
+
+def blob(raw):
+    return sha1(b'blob %d\0' % len(raw) + raw).hexdigest()
+
+
+@unittest.skipUnless(UNZIP, 'no unzip program')
+class Kit2(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.top = Path(cls.tmp.name).resolve()
+        cls.home = cls.top / 'user'
+        cls.usual = cls.home / 'Enot-M1-v01'
+        cls.home.mkdir()
+        cls.env = patch.dict(os.environ, HOME=str(cls.home), USERPROFILE=str(cls.home))
+        cls.env.start()
+        own = app.Episodes(cls.usual)
+        own.reveal(own.new())
+        (cls.top / 'build').mkdir()
+        cls.zip = cls.top / 'build' / 'train2.zip'
+        code, text = tool('--out', cls.zip)
+        assert code == 0, text
+        cls.sha = sha256(cls.zip.read_bytes()).hexdigest()
+        cls.kit = cls.top / 'build' / 'train2'
+        done = subprocess.run([UNZIP, '-q', str(cls.zip), '-d', str(cls.kit)], capture_output=True, text=True)
+        assert done.returncode == 0, done.stderr
+        cls.handoff = handoff_zip('a')
+        cls.handoff_sha = sha256(cls.handoff).hexdigest()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.env.stop()
+        cls.tmp.cleanup()
+
+    def setUp(self):
+        self.work = Path(tempfile.mkdtemp(dir=self.top))
+        self.before = tree(self.usual)
+
+    def tearDown(self):
+        self.assertEqual(tree(self.usual), self.before, 'usual profile changed')
+
+    def delivery(self, name='Enot', handoff='k'):
+        """The guide's layout: kit.zip, the unpacked handoff, other parts and train2, all directly in one root."""
+        root = self.work / name
+        root.mkdir()
+        (root / 'kit.zip').write_bytes(self.handoff)
+        done = subprocess.run([UNZIP, '-q', str(root / 'kit.zip'), '-d', str(root / handoff)], capture_output=True, text=True)
+        assert done.returncode == 0, done.stderr
+        (root / 'b').mkdir(); (root / 'b' / 'BUNDLE.json').write_bytes(b'{"synthetic": true}\n')
+        for part in ('main', 'old'):
+            (root / part / 'tools' / 'enot-eval').mkdir(parents=True)
+            (root / part / 'tools' / 'enot-eval' / 'note.txt').write_bytes(b'synthetic\n')
+        (root / 'sample').mkdir(); (root / 'sample' / 'SAMPLE.json').write_bytes(b'{"synthetic": true}\n')
+        (root / 'out').mkdir()
+        shutil.copytree(self.kit, root / 'train2')
+        shutil.copy(self.zip, root / 'train2.zip')
+        return root
+
+    def run_kit(self, root, step, folder, name='-', swap='-', kit=None, handoff=None, archive=None, number=None):
+        args = [(kit or root / 'train2') / k.LAUNCH, root, handoff or root / 'k', archive or root / 'kit.zip',
+                number or self.handoff_sha, step, folder, name, swap]
+        done = subprocess.run([sys.executable, '-I', '-B', '-c', DRIVER, *map(str, args)], capture_output=True, text=True, cwd=self.work)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return json.loads(done.stdout.splitlines()[-1]), done.stdout + done.stderr
+
+    # (1) deterministic build, every file checked in the archive and in the unpacked folder
+
+    def test_build_is_deterministic_and_checked(self):
+        again = self.top / 'build' / 'again.zip'
+        self.assertEqual(tool('--out', again)[0], 0)
+        self.assertEqual(again.read_bytes(), self.zip.read_bytes())
+        again.unlink()
+        files = k.unpack(self.zip.read_bytes())
+        self.assertEqual(set(files), k.NAMES)
+        self.assertNotIn(k1.LAUNCH, files, 'kit 2 must not carry the old unbound launcher')
+        self.assertEqual(sha256(files['training_bind.py']).hexdigest(), k.BIND)
+        self.assertEqual(json.loads(files[k.MANIFEST])['files'], {x: sha256(v).hexdigest() for x, v in files.items() if x != k.MANIFEST})
+        self.assertEqual(tool('--check', self.zip, self.sha)[0], 0)
+        code, text = tool('--check-unpacked', self.zip, self.sha, self.kit)
+        self.assertEqual(code, 0, text)
+        # every single file: changed in the archive (re-packed by the standard packer) and in the unpacked copy
+        for name in sorted(k.NAMES):
+            with self.subTest(name):
+                bad = dict(files, **{name: files[name] + b'\n'})
+                path = self.work / f'{sha256(name.encode()).hexdigest()}.zip'
+                path.write_bytes(k.pack(bad))
+                self.assertEqual(tool('--check', path, sha256(path.read_bytes()).hexdigest())[0], 2)
+                copy = self.work / 'u' / sha256(name.encode()).hexdigest()
+                shutil.copytree(self.kit, copy)
+                (copy / name).write_bytes(files[name] + b'\n')
+                self.assertEqual(tool('--check-unpacked', self.zip, self.sha, copy)[0], 2)
+        extra = self.work / 'extra'
+        shutil.copytree(self.kit, extra)
+        (extra / k1.LAUNCH).write_bytes(b'# old launcher dropped in\n')
+        self.assertEqual(tool('--check-unpacked', self.zip, self.sha, extra)[0], 2)
+        self.assertEqual(tool('--check', self.zip, '0' * 64)[0], 2)
+
+    def test_old_kit_is_kept_and_distinct(self):
+        old = self.work / 'train.zip'
+        self.assertEqual(tool('--out', old, script='training_kit.py')[0], 0)
+        old_sha = sha256(old.read_bytes()).hexdigest()
+        self.assertEqual(tool('--check', old, old_sha, script='training_kit.py')[0], 0)
+        self.assertNotEqual(old_sha, self.sha)
+        self.assertEqual(tool('--check', old, old_sha)[0], 2, 'the kit-2 checker must not accept the old kit')
+        self.assertEqual(tool('--check', self.zip, self.sha, script='training_kit.py')[0], 2)
+        pins = {'training_kit.py': '80970861d6bc4199370752b9f18c11d6052b8eb9', 'training_start.py': 'd9e5ee5ca6eae727d87d363e577d73a08105cd2b',
+                'training_bind.py': 'f2b8543888d89d84cff0daba9879fc7e1150fcae', 'test_training_bind.py': '0d39cf95424491327a942ce24f529ec71838c964',
+                'test_training_kit.py': '41c09064e03beac77d7a40253515103cf02c46de', 'handoff_kit.py': '119dae144020dbd69bfcf4f44e699bfb49b29018',
+                'selector_bundle.py': 'fe0716b60b9a3af1faf028e29b759efc79070049', 'bundle_kit.py': 'bd8272d5a2bde8f69e5984de3bb9977d0711da30'}
+        for name, pin in pins.items():
+            self.assertEqual(blob((HERE / name).read_bytes()), pin, name)
+
+    # (2) no binding, wrong data or a substituted start: refused before the first write, no fallback
+
+    def test_refusals_before_writing(self):
+        other = handoff_zip('b')
+        cases = {
+            'nobind': dict(step='nobind', asked=['binding']),
+            'partial': dict(step='partial', asked=['binding']),
+            'cancelmap': dict(step='cancelmap', asked=['binding', 'agree'], code=1),
+            'short_sha': dict(number='abc', asked=['binding']),
+            'wrong_sha': dict(number='0' * 64, asked=['binding']),
+            'other_archive': dict(prep=lambda r: (r / 'kit2.zip').write_bytes(other), archive='{root}/kit2.zip',
+                                  number=sha256(other).hexdigest(), asked=['binding']),
+            'handoff_elsewhere': dict(handoff='{work}/k-moved', prep=lambda r: shutil.copytree(r / 'k', r.parent / 'k-moved'), asked=['binding']),
+            'kit_elsewhere': dict(kit='{work}/train2', prep=lambda r: shutil.copytree(r / 'train2', r.parent / 'train2'), asked=['binding']),
+            'second_handoff': dict(prep=lambda r: shutil.copytree(r / 'k', r / 'k2'), asked=['binding']),
+            'changed_start': dict(prep=lambda r: (r / 'train2' / 'training_start.py').write_bytes(
+                (r / 'train2' / 'training_start.py').read_bytes() + b'\nopen(' + repr(str(r.parent / 'marker')).encode() + b', "w").close()\n')),
+            'changed_bind': dict(prep=lambda r: (r / 'train2' / 'training_bind.py').write_bytes(b'def bind(*a): return {}\n')),
+            'old_launcher_added': dict(prep=lambda r: shutil.copy(r / 'train2' / k.LAUNCH, r / 'train2' / k1.LAUNCH)),
+            'launcher_edited': dict(prep=lambda r: (r / 'train2' / k.LAUNCH).write_bytes((r / 'train2' / k.LAUNCH).read_bytes() + b'# edit\n')),
+            'after_map': dict(swap='aftermap', asked=['binding', 'agree']),
+        }
+        for name, case in cases.items():
+            with self.subTest(name):
+                shell = self.work / name
+                shell.mkdir()
+                with patch.object(self, 'work', shell):
+                    root = self.delivery()
+                (case.get('prep') or (lambda r: None))(root)
+                fill = lambda x: Path(x.format(root=root, work=shell)) if x else None
+                before, target = tree(shell), self.top / 'Training' / name
+                (code, out, asked), text = self.run_kit(root, case.get('step', 'create'), target, swap=case.get('swap', '-'),
+                                                        kit=fill(case.get('kit')), handoff=fill(case.get('handoff')),
+                                                        archive=fill(case.get('archive')), number=case.get('number'))
+                self.assertEqual((code, asked), (case.get('code', 2), case.get('asked', [])), text)
+                self.assertIn('Тренировка не открыта' if code == 2 else 'Отменено', text)
+                self.assertFalse(target.exists())
+                self.assertFalse((shell / 'marker').exists(), 'substituted code ran')
+                if case.get('swap') is None:
+                    self.assertEqual(tree(shell), before)
+
+    def test_plain_command_line_without_binding_is_refused(self):
+        root = self.delivery()
+        before = tree(root)
+        for args in (['--map'], ['--map', str(root)], [str(root), str(root / 'k'), str(root / 'kit.zip'), self.handoff_sha]):
+            done = subprocess.run([sys.executable, '-I', '-B', str(root / 'train2' / k.LAUNCH), *args], capture_output=True, text=True,
+                                  cwd=self.work, env=dict(os.environ, DISPLAY=''))
+            self.assertEqual(done.returncode, 2, done.stderr)
+        done = subprocess.run([sys.executable, '-B', str(root / 'train2' / k.LAUNCH)], capture_output=True, text=True, cwd=self.work)
+        self.assertEqual(done.returncode, 2)
+        self.assertIn('-I -B', done.stderr)
+        self.assertEqual(tree(root), before)
+
+    # (3) the lawful path: map before writing, a new profile outside R, plan before outcome, reveal, restart, second reading
+
+    def test_lawful_new_profile(self):
+        root = self.delivery()
+        before = tree(root)
+        folder = self.top / 'Training' / 'Моя тренировка'
+        folder.parent.mkdir(exist_ok=True)
+        done = subprocess.run([sys.executable, '-I', '-B', str(root / 'train2' / k.LAUNCH), '--map', str(root), str(root / 'k'),
+                               str(root / 'kit.zip'), self.handoff_sha], capture_output=True, text=True, cwd=self.work)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        seen = json.loads(done.stderr[:done.stderr.rindex('}') + 1])
+        self.assertEqual((seen['root'], seen['kit'], seen['handoff'], seen['archive_sha256']),
+                         (str(root), str(root / 'train2'), str(root / 'k'), self.handoff_sha))
+        self.assertEqual(sorted(x[0] for x in seen['children']), sorted(os.listdir(root)))
+        self.assertIn('не защищены', seen['unproven'])
+        self.assertEqual(tree(root), before)
+        self.assertFalse(folder.exists())
+        def go(step, name='-'):
+            (code, out, asked), text = self.run_kit(root, step, folder, name)
+            self.assertEqual(code, 0, text)
+            self.assertEqual(asked, ['binding', 'agree', 'action', 'agree', 'show'])
+            self.assertIn(f'Защищён корень передачи: {root}', text)
+            return out
+        self.assertEqual(go('create'), [])
+        self.assertTrue((folder / t.MARK).is_file())
+        name, pin, result, report, names = go('plan')
+        self.assertEqual((result, report, names), (None, None, [name]))
+        self.assertFalse((folder / t.HISTORY / 'disclosures').exists())
+        self.assertEqual(go('again', name), [name, pin, None, None, [name]])
+        got = go('reveal', name)
+        still = tree(folder)
+        self.assertEqual(go('again', name), [name, pin, got, [6, -7, 0], [name]])
+        self.assertEqual(tree(folder), still, 'a second reading wrote something')
+        self.assertEqual(tree(root), before, 'the delivery changed')
+        self.assertEqual(tool('--check-unpacked', root / 'train2.zip', self.sha, root / 'train2')[0], 0)
+        print(f'\nID {name} pin {pin} result {got}', file=sys.stderr)
+
+    def test_verified_archiv_layout(self):
+        root = self.delivery(handoff='Архив')
+        target = self.top / 'Training' / 'archiv'
+        target.parent.mkdir(exist_ok=True)
+        before = tree(root)
+        (code, out, asked), text = self.run_kit(root, 'create', target, handoff=root / 'Архив')
+        self.assertEqual((code, asked), (0, ['binding', 'agree', 'action', 'agree', 'show']), text)
+        self.assertTrue((target / t.MARK).is_file())
+        self.assertEqual(tree(root), before)
+
+    # (4) a valid binding, but a profile inside R or a change after the profile agreement
+
+    def test_refusal_inside_the_root(self):
+        root = self.delivery()
+        (self.work / 'via').symlink_to(root)
+        news = [root / x / 'mine' for x in ('k', 'b', 'main', 'old', 'sample', 'out', 'train2')]
+        news += [root / 'mine', root / 'k' / 'Проверка' / 'mine', root / 'out' / 'deep' / 'mine', self.work / 'via' / 'out' / 'mine']
+        before = tree(root)
+        for place in news:
+            with self.subTest(str(place)):
+                (code, out, asked), text = self.run_kit(root, 'create', place)
+                self.assertEqual(code, 2, text)
+                self.assertNotIn('show', asked)
+                self.assertFalse(os.path.lexists(place))
+        for place in (root, root.parent, root / 'k', root / 'out'):
+            with self.subTest(f'open {place}'):
+                (code, out, asked), text = self.run_kit(root, 'open', place)
+                self.assertEqual(code, 2, text)
+                self.assertNotIn('show', asked)
+        self.assertEqual(tree(root), before)
+        for swap in ('root', 'part'):
+            with self.subTest(swap):
+                shell = self.work / f'swap-{swap}'
+                shell.mkdir()
+                with patch.object(self, 'work', shell):
+                    root = self.delivery()
+                target = self.top / 'Training' / f'swap-{swap}'
+                target.parent.mkdir(exist_ok=True)
+                (code, out, asked), text = self.run_kit(root, 'create', target, swap=swap)
+                self.assertEqual((code, asked), (2, ['binding', 'agree', 'action', 'agree']), text)
+                self.assertIn('Привязка', text)
+                self.assertFalse(target.exists())
+
+
+if __name__ == '__main__':
+    unittest.main()
