@@ -13,3 +13,7 @@ python3 -B mutate.py /tmp/pins
 python3 -B lab07a.py /tmp/pins | cmp - results.json
 python3 -B compare.py /tmp/pins | cmp - compare.json
 ```
+Полный `lab07a.py` идёт около 13 минут на 4 ядрах, `compare.py` — 2 минуты. Быстрая сверка части строк (около 2 минут):
+```
+python3 -B repeat.py /tmp/pins results.json .
+```
