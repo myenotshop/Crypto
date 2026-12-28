@@ -12,9 +12,11 @@ from html import escape
 from pathlib import Path
 
 # Only pure rules and constants are used: state, EPISODE, TRUSTED, SECTIONS, LIMIT, ATTESTED.
-_spec = importlib.util.spec_from_file_location('history_catalog', Path(__file__).with_name('history_catalog.py'))
-c = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(c)
+# A caller that already holds checked catalog bytes sets c itself: the import could reopen the file or use a .pyc.
+if 'c' not in globals():
+    _spec = importlib.util.spec_from_file_location('history_catalog', Path(__file__).with_name('history_catalog.py'))
+    c = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(c)
 
 MAX_JSON = 32 * 1024 * 1024
 FITS = {'совместимый план': 'plan', 'проверенный результат': 'result', 'проверенный отказ': 'refusal'}

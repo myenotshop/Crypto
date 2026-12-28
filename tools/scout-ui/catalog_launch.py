@@ -39,13 +39,19 @@ def checked(root, name, entries):
     return raw
 
 
-def verified_catalog(root):
+def verified_catalog(root, expected=None):
     manifest = root / 'manifest.json'
     if manifest.is_symlink() or not manifest.is_file():
         raise ValueError('Missing or linked manifest')
     entries = json.loads(manifest.read_bytes().decode('utf-8'), object_pairs_hook=unique)
     if not isinstance(entries, dict):
         raise ValueError('Invalid manifest')
+    # Optional trusted pins come from the in-process caller, not the package.
+    # The same manifest parsed here must agree before *any* package code runs.
+    if expected is not None:
+        for name in ('manifest_check.py', 'history_catalog.py'):
+            if entries.get(name) != expected.get(name) or not expected.get(name):
+                raise ValueError('Package differs from trusted pin: ' + name)
     # The checker is package code too: hash it before running it, do not import it.
     checker = {'__name__': 'manifest_check', '__file__': str(root / 'manifest_check.py')}
     exec(compile(checked(root, 'manifest_check.py', entries), checker['__file__'], 'exec'), checker)
@@ -69,7 +75,7 @@ if __name__ == '__main__':
         refuse('not_attested', 'Требуется --closed: все писатели остановлены или источник неизменяем')
     folder = Path(__file__).resolve().parent
     try:
-        source = verified_catalog(folder)
+        source = verified_catalog(folder, globals().get("ENOT_EXPECTED_PINS"))
     except (OSError, ValueError, RecursionError) as error:
         refuse('kit_not_verified', f'Комплект не прошёл сверку, каталог не запускался. {type(error).__name__}: {error}')
     script = str(folder / 'history_catalog.py')
