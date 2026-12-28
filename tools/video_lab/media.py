@@ -1,5 +1,6 @@
 """Read-only local MP4/WebM intake. Python 3.9+, installed FFmpeg and ffprobe."""
 import argparse
+from contextlib import contextmanager
 import struct
 from collections import Counter
 import hashlib
@@ -266,8 +267,8 @@ class Track:
                     padding_tolerance_s=sec(self.padding), flags=sorted(self.flags))
 
 
-def mp4_description(path, *, display=False):
-    """Read only bounded headers. Ambiguous video tracks/descriptions fail closed."""
+@contextmanager
+def _mp4_reader(path):
     with Path(path).open("rb") as src:
         remaining = 32768
 
@@ -304,7 +305,189 @@ def mp4_description(path, *, display=False):
             item, = boxes(bounds, (name,))
             return item
 
-        movie = single((0, src.seek(0, 2)), b"moov")
+        yield (0, src.seek(0, 2)), read, boxes, single
+
+
+# A read-only comparison with the MP4 presentation clock. No seek, second
+# decode, media copy or timestamp correction. Limit the extra sample index.
+CLOCK_LIMIT = 131072
+
+
+def _require_clock(ok):
+    if not ok:
+        raise ValueError("unsupported or ambiguous MP4 clock")
+
+
+def _clock_tables(path, tracks):
+    """Expected samples in presentation order, identified by local byte ranges."""
+    with _mp4_reader(path) as (bounds, read, boxes, single):
+        movie = single(bounds, b"moov")
+        low, high = single(bounds, b"mdat")
+        _require_clock(not any(boxes(bounds, (b"moof",))) and
+                       not any(boxes(movie, (b"mvex",))))
+
+        def scale(parent, tag):
+            pos, end = single(parent, tag)
+            version = read(pos, end, 1)[0]
+            _require_clock(version in (0, 1))
+            tick, = struct.unpack(">I", read(pos + (12, 20)[version], end, 4))
+            _require_clock(tick)
+            return tick
+
+        def rows(parent, tag, fmt, limit=CLOCK_LIMIT):
+            pos, end = single(parent, tag)
+            header, n = struct.unpack(">II", read(pos, end, 8))
+            size = n * struct.calcsize(fmt)
+            _require_clock(not header and 0 < n <= limit and pos+8+size == end)
+            return struct.iter_unpack(fmt, read(pos+8, end, size))
+
+        def runs(table, tag):
+            values = []
+            for count, value in rows(table, tag, ">II"):
+                _require_clock(0 < count <= CLOCK_LIMIT-len(values))
+                _require_clock(value < 2**31)
+                values.extend([value]*count)
+            return values
+
+        movie_rate = scale(movie, b"mvhd")
+        result, ranges = {}, []
+        by_kind = {t.audio: t for t in tracks.values()}
+        parts = list(boxes(movie, (b"trak",)))
+        _require_clock(len(parts) == len(tracks) == len(by_kind))
+        for part in parts:
+            mdia = single(part, b"mdia")
+            pos, end = single(mdia, b"hdlr")
+            kind = read(pos+8, end, 4)
+            _require_clock(kind in (b"vide", b"soun"))
+            audio = kind == b"soun"
+            track = by_kind.pop(audio)
+            rate = scale(mdia, b"mdhd")
+            _require_clock(track.tick == Fraction(1, rate))
+            if audio:
+                _require_clock(rate == int(track.info["sample_rate"]))
+            lead = origin = 0
+            limit = None
+            if any(boxes(part, (b"edts",))):
+                edits = list(rows(single(part, b"edts"), b"elst", ">IiI", 2))
+                _require_clock(all(n and speed == 65536 for n, _, speed in edits))
+                if len(edits) == 2:
+                    _require_clock(edits[0][1] == -1)
+                    lead, remainder = divmod(edits[0][0]*rate, movie_rate)
+                    _require_clock(not remainder)
+                length, origin, _ = edits[-1]
+                _require_clock(origin >= 0)
+                limit = Fraction(length*rate, movie_rate)
+            table = single(single(mdia, b"minf"), b"stbl")
+            pos, end = single(table, b"stsd")
+            _require_clock(read(pos, end, 8) == struct.pack(">II", 0, 1))
+            durations = runs(table, b"stts")
+            # A zero duration on the final picture does not change any PTS.
+            # The separate duration check still owns the unknown tail.
+            _require_clock(all(durations if audio else durations[:-1]))
+            n = len(durations)
+            offsets = runs(table, b"ctts") if any(boxes(table, (b"ctts",))) else [0]*n
+            _require_clock(len(offsets) == n and not (audio and any(offsets)))
+            pos, end = single(table, b"stsz")
+            header, fixed, count = struct.unpack(">III", read(pos, end, 12))
+            _require_clock(not header and count == n and end-pos == 12+(0 if fixed else n*4))
+            sizes = [fixed]*n if fixed else struct.unpack(">%dI" % n, read(pos+12, end, 4*n))
+            _require_clock(all(sizes) and not any(boxes(table, (b"stz2",))))
+            mapping = list(rows(table, b"stsc", ">III"))
+            _require_clock(mapping[0][0] == 1 and all(k and desc == 1 for _, k, desc in mapping))
+            _require_clock(all(a[0] < b[0] for a, b in zip(mapping, mapping[1:])))
+            use64 = any(boxes(table, (b"co64",)))
+            _require_clock(not use64 or not any(boxes(table, (b"stco",))))
+            chunks = rows(table, b"co64" if use64 else b"stco", ">Q" if use64 else ">I")
+            index = dts = group = 0
+            samples = []
+            for j, (pos,) in enumerate(chunks, 1):
+                if group+1 < len(mapping) and mapping[group+1][0] == j:
+                    group += 1
+                amount = mapping[group][1]
+                _require_clock(index+amount <= n)
+                first = pos
+                for i in range(index, index+amount):
+                    samples.append((dts+offsets[i]-origin, pos, sizes[i], durations[i]))
+                    pos += sizes[i]
+                    dts += durations[i]
+                _require_clock(low <= first < pos <= high)
+                ranges.append((first, pos))
+                index += amount
+            _require_clock(index == n and group == len(mapping)-1)
+            samples.sort()
+            _require_clock(all(a[0] < b[0] for a, b in zip(samples, samples[1:])))
+            visible = []
+            for pts, pos, size, duration in samples:
+                if limit is not None and pts >= limit:
+                    break
+                if pts < 0 and (not audio or pts+duration <= 0):
+                    continue
+                # First audio packet may be trimmed, not silently discarded.
+                visible.append((pos, size, lead+max(pts, 0), duration+min(pts, 0)))
+            _require_clock(visible)
+            result[track.info["index"]] = visible
+        ranges.sort()
+        _require_clock(all(a[1] <= b[0] for a, b in zip(ranges, ranges[1:])))
+        return result
+
+
+class EditClock:
+    """Never infer a relative offset from matching starts or a partial sample."""
+    def __init__(self, path, tracks):
+        self.tables = {}
+        self.delta = {}
+        try:
+            self.tables = _clock_tables(path, tracks)
+        except (KeyError, ValueError, TypeError, OSError, struct.error, OverflowError):
+            pass
+
+    def observe(self, track, frame):
+        if not self.tables:
+            return
+        try:
+            key = track.info["index"]
+            expected = self.tables[key]
+            pos, size, pts, duration = expected[track.count-1]
+            _require_clock(int(frame["pkt_pos"]) == pos and int(frame["pkt_size"]) == size)
+            if track.audio:
+                actual = int(frame["nb_samples"])
+                # AAC padding at the tail does not move this packet's start.
+                _require_clock(actual == duration or
+                               (track.info["codec_name"] == "aac" and track.count == len(expected)
+                                and duration < actual <= 2048 and track.count > 1))
+            delta = int(frame["pts"])-pts
+            _require_clock(self.delta.setdefault(key, delta) == delta)
+        except (ValueError, KeyError, IndexError, TypeError):
+            self.tables.clear()
+
+    def report(self, tracks):
+        unknown = dict(state="unknown", note="Не удалось сверить время кадров со шкалой MP4. "
+                       "Возможен сдвиг. Сверьте с исходной записью.")
+        if not self.tables or any(t.count != len(self.tables[k]) for k, t in tracks.items()):
+            return unknown
+        shifts = {t.audio: self.delta[k]*t.tick for k, t in tracks.items()}
+        # Do not cancel a common translation or claim a good audio reference
+        # when the decoder moved audio too.
+        if shifts.get(True):
+            return unknown
+        delta = shifts[False]
+        if delta:
+            amount = format(abs(float(delta))*1000, ".9g").replace(".", ",")
+            when = "раньше" if delta < 0 else "позже"
+            note = (f"Кадры в разборе идут на {amount} мс {when}, чем указано в MP4. "
+                    + ("Метки звука совпали со шкалой файла. " if True in shifts else "")
+                    + "В начале мог пропасть кадр. Сверьте с исходной записью.")
+        else:
+            note = ("Метки совпали со шкалой MP4. Это не подтверждает "
+                    "правильность монтажа и воспроизведения.")
+        return dict(state="shift" if delta else "aligned", video_delta_s=str(delta), note=note,
+                    matched={str(k): t.count for k, t in tracks.items()})
+
+
+def mp4_description(path, *, display=False):
+    """Read only bounded headers. Ambiguous video tracks/descriptions fail closed."""
+    with _mp4_reader(path) as (bounds, read, boxes, single):
+        movie = single(bounds, b"moov")
         video = None
         for track in boxes(movie, (b"trak",)):
             media = single(track, b"mdia")
@@ -499,7 +682,7 @@ def inspect_media(name, *, timeout=7200, expected_sha256=None):
         raise IntakeError("source_mismatch")
     probe = ["ffprobe", "-v", "warning", *LIMITS]
     diagnostics = set()
-    versions = {"module": "V02.1"}
+    versions = {"module": "V02.1", "edit_clock": 1}
     for program in ("ffmpeg", "ffprobe"):
         lines = []
         run([program, "-version"], "version", lines.append, timeout)
@@ -537,6 +720,7 @@ def inspect_media(name, *, timeout=7200, expected_sha256=None):
          *[arg for i in tracks for arg in ("-map", f"0:{i}")], "-fps_mode", "passthrough", "-enc_time_base:v", "demux", "-f", "null", "-"], "decode", decode, timeout)
 
     current = None
+    clock = EditClock(path, tracks) if wanted == "mp4" else None
 
     def consume(line):
         nonlocal current
@@ -552,6 +736,8 @@ def inspect_media(name, *, timeout=7200, expected_sha256=None):
             current = tracks.get(int(row["stream_index"]))
             if current:
                 current.add(row)
+                if clock:
+                    clock.observe(current, row)
         elif not line.startswith(b"side_data|"):
             raise IntakeError("frames")
         if current and not current.audio:
@@ -560,7 +746,7 @@ def inspect_media(name, *, timeout=7200, expected_sha256=None):
                     current.note_matrix(value)
 
     run([*probe, "-show_frames", "-show_entries",
-         "frame=stream_index,pts,duration,pkt_duration,nb_samples,width,height,sample_aspect_ratio:frame_side_data=displaymatrix", "-of", "compact", str(path)],
+         "frame=stream_index,pts,pkt_pos,pkt_size,duration,pkt_duration,nb_samples,width,height,sample_aspect_ratio:frame_side_data=displaymatrix", "-of", "compact", str(path)],
         "frames", consume, timeout, diagnostics)
     if wanted == "mp4":
         for t in video:
@@ -584,6 +770,9 @@ def inspect_media(name, *, timeout=7200, expected_sha256=None):
     reports = [t.report() for t in tracks.values()]
     flags = {flag for t in tracks.values() for flag in t.flags}
     flags.update(diagnostics)
+    edit_clock = clock.report(tracks) if clock else None
+    if edit_clock and edit_clock["state"] != "aligned":
+        flags.add("mp4_clock_" + edit_clock["state"])
     if extras:
         flags.add("unprocessed_streams")
     padding = max(t.padding for t in tracks.values())
@@ -606,10 +795,10 @@ def inspect_media(name, *, timeout=7200, expected_sha256=None):
         if abs(max(t.end for t in tracks.values()) - (start + duration)) > max(padding, Fraction(1, 1000)):
             flags.add("container_end_discrepancy")
     return dict(status="review" if flags else "decoded", sha256=digest,
-                readable=True, end_confirmed=None, versions=versions, unprocessed=extras,
+                readable=True, edit_clock=edit_clock, end_confirmed=None, versions=versions, unprocessed=extras,
                 reference_match=True if expected_sha256 is not None else None,
                 timestamps="discontinuous" if any(t.intervals for t in tracks.values())
-                else "unknown" if flags.intersection({"missing_pts", "unknown_frame_duration",
+                else "unknown" if flags.intersection({"mp4_clock_unknown", "mp4_clock_shift", "missing_pts", "unknown_frame_duration",
                                                        "non_increasing_pts", "possible_video_hold", "possible_short_hold"}) else "no_gap_detected",
                 container_family=fmt["format_name"], start_s=sec(start), duration_s=sec(duration),
                 audio="present" if audio else "absent", audio_minus_video_s=sec(offset),

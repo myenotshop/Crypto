@@ -28,6 +28,12 @@ def plan(source, media, start, stop):
     if len(tracks) != len(media["streams"]) or "choose_streams" in media["flags"]:
         raise IntakeError("choose_streams")
     video, audio = tracks["video"], tracks.get("audio")
+    geometry_issue = any(video.get("geometry", {}).get(k)
+                         for k in ("avc_aspect", "track_display", "sample_size"))
+    clock = media.get("edit_clock")
+    if clock and clock["state"] != "aligned":
+        also = " · pixel_aspect" if geometry_issue else ""
+        raise IntakeError("mp4_clock_" + clock["state"] + also + " · " + clock["note"])
     # Lossy audio can carry information from *after* T into earlier samples.
     # No fixed guard is sufficient. Leave it in the full review only.
     if audio and audio["codec"] not in ("alac", "flac"):
@@ -35,7 +41,7 @@ def plan(source, media, start, stop):
         audio = None
     if video["rotation"] or video["display_transform"] not in (None, "identity"):
         raise IntakeError("display_transform")
-    if any(video.get("geometry", {}).get(key) for key in ("avc_aspect", "track_display", "sample_size")):
+    if geometry_issue:
         raise IntakeError("pixel_aspect")
     if any(t["gaps"] or t["overlaps"] or
             set(t["flags"]) & {"non_increasing_pts", "missing_pts", "frame_count_mismatch"}
@@ -120,7 +126,7 @@ def plan(source, media, start, stop):
 @contextmanager
 def raw(source, track, args, expected):
     cmd = ["ffmpeg", "-nostdin", "-v", "error", "-xerror", *LIMITS,
-           "-noautorotate", "-i", str(source), "-map", "0:"+str(track["index"]),
+           "-noautorotate", "-threads:a", "1", "-i", str(source), "-map", "0:"+str(track["index"]),
            *args, "pipe:1"]
     with tempfile.TemporaryFile() as buf:
         subprocess.run(cmd, stdout=buf, check=True, timeout=7200)

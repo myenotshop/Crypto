@@ -179,6 +179,10 @@ if(typeof location!=="undefined" && !/\/(?:ready|single)\/[AB]\/index\.html$/.te
 put("gate","Перед просмотром выполните Verify.cmd. Страница не проверяет целостность файлов.");
 const d=JSON.parse(el("data").textContent), f=d.frames, s=d.speech, m=s.media;
 const originalStreams=m.streams||[];
+const clockNote=m.edit_clock?.note||"";
+const clockBlocked=!!m.edit_clock&&m.edit_clock.state!=="aligned";
+const clockMessage=clockNote+(clockBlocked?" Совместная сверка закрыта. Заметки и отдельные проходы доступны.":"");
+if(clockMessage)el("gate").textContent+=" "+clockMessage;
 const audioRisks=t=>[
  t.flags?.includes("opus_unverified")?"Opus · целость не подтверждена внешней суммой. Декодер может пропустить повреждение.":"",
  t.flags?.includes("sample_clock_drift")?"Расхождение меток и отсчётов до "+Number((1000*t.max_sample_skew_s).toFixed(3))+" мс. Возможны вставки тишины. Сверьте с оригиналом.":""
@@ -632,7 +636,7 @@ const person=side==="B"?"Светочка":"Людочка";
 let pass=1,book={},sample=null;
 el("who").value=person;
 function page(){return book[pass]??blank()}
-function jointly(p){return minus(p.heard,minus(domain,screenTime(p.screen)))}
+function jointly(p){return clockBlocked?[]:minus(p.heard,minus(domain,screenTime(p.screen)))}
 function bothPlayed(p){return minus(p.left,minus(domain,p.right))}
 function audibleProof(p){
  return separate.length?union([...minus(p.played,separate),...bothPlayed(p)]):p.played;
@@ -689,6 +693,7 @@ function report(){
   "Вне дорожки экрана · "+outside(videoTrack)+" · вне звуковой дорожки · "+outside(audioTrack),
   "Экран · "+state(videoTrack)+" · вне данных или сбой "+rangesText(minus(domain,availableScreen)),
   "Звук · "+state(audioTrack)+" · вне данных или сбой "+rangesText(minus(domain,audioBase))];
+ if(clockMessage)warnings.push(clockMessage);
  if(displayWarning)warnings.push(displayWarning);
  if(stretches.length)warnings.push(caution);
  if(risks)warnings.unshift(risks);
@@ -841,6 +846,7 @@ action("readCue",()=>{
  record("read",i,i+1);
 });
 action("cross",()=>{
+ if(clockBlocked)return clockMessage;
  const l=el("begin").valueAsNumber,r=el("finish").valueAsNumber;
  if(!finite(l)||!finite(r)||l>=r||minus([[l,r]],jointly(page())).length)
   return "Нужен интервал с подтверждением обоих каналов.";
@@ -986,7 +992,7 @@ el("addPoint").onclick=()=>addNote(false);
 el("addRange").onclick=()=>addNote(true);
 function snapshot(rows=notes){
  if(!validResume(target)&&!chosenCue)throw Error("Выберите точку записи или исходную реплику.");
- return seal({format:4,binding,savedAt,pts:target,cue:chosenCue?.number??null,marks,
+ return seal({format:4,...(clockBlocked?{editClock:m.edit_clock}:{}),binding,savedAt,pts:target,cue:chosenCue?.number??null,marks,
   log:{version:3,person,pass,book},scale,notes:rows});
 }
 function checkFormat(item,raw){
@@ -996,6 +1002,10 @@ function checkFormat(item,raw){
  if(!exactKeys(item.log,["version","person","pass","book"])||!validBook(item.log))
   throw Error("Другая участница или повреждён журнал охвата.");
  if(item.format===3&&exactKeys(item,keys))return;
+ if(clockBlocked){
+  keys.push("editClock");
+  if(JSON.stringify(item.editClock)!==JSON.stringify(m.edit_clock))throw Error("Изменились данные о времени MP4.");
+ }
  const {crc32,...data}=item;
  if(item.format!==4||!exactKeys(item,[...keys,"scale","notes","crc32"])||
     JSON.stringify(item.scale)!==JSON.stringify(scale)||seal(data)!==raw||!validateNotes(item.notes))

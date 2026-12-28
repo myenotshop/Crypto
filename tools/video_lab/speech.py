@@ -180,7 +180,8 @@ def stereo_check(source, audio, path, duration, frames):
 
 def render(source, audio, path, duration, pan=""):
     execute(["ffmpeg", "-nostdin", "-n", "-v", "error", "-xerror", "-copyts", *LIMITS,
-             "-i", str(source), "-map", "0:" + str(audio["index"]), "-map_metadata", "-1",
+             # Frame-threaded lossless audio can lose samples after an MP4 edit.
+             "-threads:a", "1", "-i", str(source), "-map", "0:" + str(audio["index"]), "-map_metadata", "-1",
              "-af", pan+"asetpts=PTS-STARTPTS,aresample=16000:async=1:min_hard_comp=0.002:first_pts=0",
              "-ac", "1", "-c:a", "pcm_s16le", "-t", str(duration + .1), str(path)], "extract_failed")
 
