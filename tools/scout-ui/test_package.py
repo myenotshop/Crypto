@@ -56,9 +56,9 @@ class ReleaseGuard(unittest.TestCase):
         self.target.write_bytes(b'prior')
         self.pack_without_smoke()
         dest = self.unpack()
-        self.assertEqual(len(verify_manifest(dest)), 43)
+        self.assertEqual(len(verify_manifest(dest)), 44)
         (dest / 'unrelated-profile-file').write_text('not a package dependency')
-        self.assertEqual(len(verify_manifest(dest)), 43)
+        self.assertEqual(len(verify_manifest(dest)), 44)
         self.assertIn(self.html.name, (dest / 'Как открыть.txt').read_text(encoding='utf-8-sig'))
 
     def test_missing_modified_and_untrusted_paths(self):
@@ -68,7 +68,7 @@ class ReleaseGuard(unittest.TestCase):
         original = manifest.read_text(encoding='utf-8')
         base = json.loads(original)
         for name in ('tools/enot-eval/costs.py', 'start.py', self.html.name,
-                     'history_catalog.py', 'Каталог истории.txt'):
+                     'history_catalog.py', 'catalog_launch.py', 'Каталог истории.txt'):
             with self.subTest(name=name):
                 file = dest / name
                 raw = file.read_bytes()
@@ -145,7 +145,7 @@ class ReleaseGuard(unittest.TestCase):
         def check():
             return subprocess.run([sys.executable, '-I', '-B', '-X', 'utf8', str(dest / 'manifest_check.py')],
                                   capture_output=True, encoding='utf-8')
-        self.assertEqual((check().returncode, check().stdout), (0, 'OK 43\n'))
+        self.assertEqual((check().returncode, check().stdout), (0, 'OK 44\n'))
         with (dest / 'history_catalog.py').open('ab') as file:
             file.write(b'#')
         self.assertNotEqual(check().returncode, 0)

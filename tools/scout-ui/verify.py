@@ -87,7 +87,7 @@ elif step=='restart':
 elif step=='catalog':
     import json, subprocess
     # Starting the app must not load the manual tool.
-    assert 'history_catalog' not in sys.modules
+    assert not {'history_catalog','catalog_launch'} & set(sys.modules)
     profile=root/'Профиль'
     snapshot=app.inventory(profile)
     for args in ([],[str(profile)],[str(profile),'--closed']):
@@ -106,7 +106,31 @@ elif step=='catalog':
     # The shipped catalog must recognize the engine shipped beside it.
     sys.path.insert(0,str(root))
     import history_catalog as c
-    assert any(c.load_kit(f'{sha}={root}')[1] for sha in c.TRUSTED), 'catalog does not know this engine'
+    known=[sha for sha in c.TRUSTED if c.load_kit(f'{sha}={root}')[1]]
+    assert known, 'catalog does not know this engine'
+    # One-command launcher: refuse by default, otherwise answer as the catalog does.
+    def call(script,*args):
+        return subprocess.run([sys.executable,'-I','-B',str(script),*args],capture_output=True)
+    launcher, spec = root/'catalog_launch.py', f'{known[-1]}={root}'
+    for args in ([],['--closed'],[str(profile)],[str(profile),spec],['--closed',str(profile)],
+                 [str(profile),spec,'--closed']):
+        run=call(launcher,*args)
+        assert run.returncode==2 and json.loads(run.stdout.decode('utf-8'))['episodes']==[], (args,run.stderr)
+    plain=call(root/'history_catalog.py','--closed',str(profile),spec)
+    run=call(launcher,'--closed',str(profile),spec)
+    assert (run.returncode,run.stdout)==(plain.returncode,plain.stdout)==(0,plain.stdout), run.stderr
+    assert any(row['fit'] for row in json.loads(run.stdout.decode('utf-8'))['episodes'])
+    # A changed kit must be refused before its catalog runs (disposable copy).
+    import shutil, tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        bad=Path(tmp)/'kit'
+        shutil.copytree(root,bad,ignore=shutil.ignore_patterns('Профиль'))
+        marker=Path(tmp)/'executed'
+        (bad/'history_catalog.py').write_text(f'open({str(marker)!r},"w").close()\n',encoding='utf-8')
+        run=call(bad/'catalog_launch.py','--closed',str(profile),spec)
+        assert run.returncode==2 and not marker.exists(), 'unverified catalog executed'
+        assert json.loads(run.stdout.decode('utf-8'))['precondition']=='kit_not_verified'
+    assert app.inventory(profile)==snapshot
 else:
     raise ValueError(step)
 print(step,'OK')

@@ -23,8 +23,9 @@ def pack(path, html, rev):
     files['Запуск.cmd'] = ('@echo off\ncd /d "%~dp0"\nwhere py >nul 2>nul\nif not errorlevel 1 (\n  py -3 -I -B "start.py"\n) else (\n  python -I -B "start.py"\n)\nif errorlevel 1 pause\n').replace('\n', '\r\n').encode('ascii')
     files['start.py'] = files['Разведчик.pyw']
     files['manifest_check.py'] = (here / 'manifest_check.py').read_bytes()
-    # Manual standalone tool; neither entry point imports or starts it.
+    # Manual standalone tools; neither entry point imports or starts them.
     files['history_catalog.py'] = (here / 'history_catalog.py').read_bytes()
+    files['catalog_launch.py'] = (here / 'catalog_launch.py').read_bytes()
     files['Каталог истории.txt'] = (here / 'Каталог истории.txt').read_text(encoding='utf8').replace(
         '\r\n', '\n').replace('\n', '\r\n').encode('utf-8-sig')
     files[html.name] = html.read_bytes()
