@@ -42,11 +42,13 @@ def unique_cards(cards):
 def known_before(indexed,observations,as_of):
     seen={}
     for o in observations:
-        if o.id not in indexed: raise ValueError('orphan outcome')
-        if type(o.received) is not int or o.received<indexed[o.id].due or type(o.y) is not int or o.y not in (0,1):
-            raise ValueError('invalid outcome')
-        # An as-of reconstruction must not use an outcome at or after the cut.
+        # The timestamp must be interpretable, but no later payload can
+        # invalidate or alter an earlier as-of audit.
+        if type(o.received) is not int: raise ValueError('invalid arrival clock')
         if o.received>=as_of: continue
+        if o.id not in indexed: raise ValueError('orphan outcome')
+        if o.received<indexed[o.id].due or type(o.y) is not int or o.y not in (0,1):
+            raise ValueError('invalid outcome')
         if o.id in seen and seen[o.id]!=o: raise ValueError('conflicting outcome')
         seen[o.id]=o
     return seen
