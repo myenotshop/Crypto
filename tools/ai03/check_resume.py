@@ -16,13 +16,6 @@ def snapshot(root):
     return {p.name:p.read_bytes() for p in root.iterdir()}
 
 
-def history(source, root):
-    keys.prior(source, root)
-    for t in range(8,11):
-        for stem in ('events','log'):
-            shutil.copyfile(source/f'{stem}-{t}', root/f'{stem}-{t}')
-
-
 def event(root, t, ep, change):
     path = root/f'events-{t}'
     events = [json.loads(line) for line in path.read_text().splitlines()]
@@ -78,7 +71,7 @@ def inspect(source, before):
 
         for case in ('missing_mode','old_last'):
             root = base/case
-            history(source,root)
+            keys.prior(source,root)
             if case == 'missing_mode':
                 event(root,9,'l-saved5',lambda e: e['actions'].pop('bound/B'))
             else:
@@ -97,6 +90,41 @@ def inspect(source, before):
                               else 'incompatible decision version')
                 assert n == 0 and snapshot(root) == saved
             print(case, 'new decisions', n)
+        if not before:
+            for case, reason in [('early', 'incompatible decision version'),
+                                 ('lost_file', 'missing cut evidence'),
+                                 ('stale_cut', 'invalid cut prefix'),
+                                 ('leftover_log', 'cut output already exists'),
+                                 ('leftover_events', 'cut output already exists'),
+                                 ('changed_delivery', 'missing or mismatched delivery')]:
+                root = base/case
+                keys.prior(source, root)
+                if case == 'early':
+                    stale(root,8)
+                elif case == 'lost_file':
+                    (root/'events-8').unlink()
+                elif case == 'stale_cut':
+                    shutil.copyfile(source/'log-8',root/'log-9')
+                elif case == 'changed_delivery':
+                    event(root,9,'h-near',lambda e: e.update(delivery=None))
+                else:
+                    name = 'log-11' if case == 'leftover_log' else 'events-11'
+                    (root/name).write_text('interrupted')
+                saved = snapshot(root)
+                keys.rejected(keys.run(root,True), reason)
+                assert snapshot(root) == saved
+                print(case, 'unchanged')
+            # Restore only the missing evidence from a known-good copy.
+            root = base/'missing_mode'
+            shutil.copyfile(source/'events-9', root/'events-9')
+            resumed = keys.run(root,True)
+            assert resumed.returncode == 0, resumed.stderr
+            assert count_new(root) == 14
+            for name in ('log-11','events-11'):
+                assert (root/name).read_bytes() == (source/name).read_bytes()
+            check = keys.run(root)
+            assert check.returncode == 0 and check.stdout == clean.stdout
+            print('restored evidence, original 14 decisions and full report reproduced')
     assert snapshot(source) == baseline
 
 
