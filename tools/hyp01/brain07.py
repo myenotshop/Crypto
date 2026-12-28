@@ -9,12 +9,14 @@ def decision_side(p):
 
 class Monitor:
     """Advance only on resolved, non-overlapping events in original decision order."""
+    threshold = 3
+
     def __init__(self, reset=True):
         self.reset = reset
         self.epoch = 0
         self.anchor = None
         self.window = deque(maxlen=16)
-        self.conflicts = deque(maxlen=4)
+        self.conflicts = deque(maxlen=self.threshold+1)
         self.checks = [deque(maxlen=12), deque(maxlen=12)]
         self.locked_at = None
         self.alarm = None
@@ -49,7 +51,7 @@ class Monitor:
         return dict(epoch=self.epoch, n=n, resolved=self.count, anchor=self.anchor,
                     locked_at=self.locked_at, alarm=self.alarm, warning=warning,
                     evidence=list(self.conflicts), raw_p=p,
-                    corrected_p=adjusted if side else 1-adjusted,
+                    corrected_p=adjusted if side else max(p,1-adjusted),
                     checked=audit, gap=gap, hits=hits, excessive=excessive,
                     reason=reason, answer=(CONTINUE if side else STOP) if reason=='ready' else PASS)
 
@@ -76,7 +78,7 @@ class Monitor:
                 return 'locked'
             return 'learning'
         self.conflicts.append((at,int(y != self.anchor)))
-        if self.reset and sum(b for _,b in self.conflicts)>=3:
+        if self.reset and sum(b for _,b in self.conflicts)>=self.threshold:
             self.alarm = dict(at=at, old=self.anchor, locked_at=self.locked_at,
                               evidence=list(self.conflicts), epoch=self.epoch)
             self.epoch += 1
@@ -92,6 +94,7 @@ class Monitor:
 class AwareBrain(Brain):
     """BRAIN-06 journal with a replayable per-context monitor, offline SIM only."""
     version = 'brain07/1'
+    monitor_type = Monitor
 
     def before_save(self, card):
         card['baseline'] = {key:card[key] for key in ('answer','why','peers')}
@@ -101,7 +104,7 @@ class AwareBrain(Brain):
         if card['group'] is None:
             return
         at = card['radar']['at']
-        state = Monitor()
+        state = self.monitor_type()
         last = pending = None
         for t,raw,y in self.db.execute("""
             SELECT e.at,e.card,o.continued FROM episodes e LEFT JOIN outcomes o
@@ -131,7 +134,7 @@ def explain07(card):
         return 'Радар не подтвердил повторное ускорение. Причина — '+card['radar']['reason']+'.'
     why = dict(cold='Пока мало согласованных исходов',
                relearning='Прежняя закономерность снята. Жду новую серию',
-               warning='Два из последних трёх исходов против прежнего правила',
+               warning='Уже два противоречия в пределах трёх последних проверок',
                overconfident='Уверенность завышена по прошлым проверкам',
                weak='Поддержка исходного направления слишком слаба',
                awaiting='Нет исхода более раннего эпизода',
@@ -141,7 +144,9 @@ def explain07(card):
     lines = [answer[card['answer']]+'. '+why[r['reason']]+'.']
     if r['alarm']:
         a = r['alarm']
-        lines.append(f"Последняя тревога по эпизоду {a['at']}. Противоречий — 3 из {len(a['evidence'])}.")
+        lines.append(f"Последняя тревога по эпизоду {a['at']}. Противоречий — {sum(b for _,b in a['evidence'])} из {len(a['evidence'])}.")
+    if r.get('long_count',0) >= 8:
+        lines.append(f"По длительной истории из {r['long_count']} оценок разрыв {r['long_gap']*100:+.1f} п.п.")
     if r['checked']:
         m = len(r['checked'])
         lines.append(f"Сильные гипотезы этой стороны проверены {m} раз, верны {r['hits']}.")
