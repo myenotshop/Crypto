@@ -35,6 +35,11 @@ def raw(path, args, bound):
     return result.stdout
 
 
+# Keep one output tick per input tick in both raw passes. Nominal FPS
+# can round distinct presentation timestamps to the same output DTS.
+_VIDEO_CLOCK = ("-fps_mode", "passthrough", "-enc_time_base:v", "demux")
+
+
 def decode(path, info):
     clock = info["edit_clock"]
     if not clock or clock["state"] not in ("aligned", "shift"):
@@ -43,7 +48,7 @@ def decode(path, info):
     require(not set(info["flags"]).difference({
         "av_offset", "av_end_difference", "mp4_clock_shift", "possible_video_hold",
         "frame_count_mismatch", "unknown_bounds", "unknown_frame_duration",
-        "possible_short_hold", "start_mismatch", "duration_mismatch", "container_end_discrepancy"
+        "variable_frame_duration", "possible_short_hold", "start_mismatch", "duration_mismatch", "container_end_discrepancy"
     }), "Есть дополнительные предупреждения при чтении")
     streams = {s["kind"]: s for s in info["streams"]}
     require(len(info["streams"]) == 2 and set(streams) == {"audio", "video"}
@@ -75,7 +80,7 @@ def decode(path, info):
     end = max(float(ar[0][2]*at+duration), times[-1]+float(vr[-1][3]*vt))
     require(end <= LIMIT and len(vr) <= 1800, "Пилот до 60 с и 1800 кадров на файл")
     video = raw(path, ["-map", "0:v:0", "-vf", "scale=32:18:flags=area,format=gray",
-                       "-fps_mode", "passthrough", "-frames:v", str(len(vr)+1),
+                       *_VIDEO_CLOCK, "-frames:v", str(len(vr)+1),
                        "-f", "rawvideo"], PIXELS*len(vr))
     require(len(video) == len(vr)*PIXELS, "Число кадров изменилось")
     frames = np.frombuffer(video, np.uint8).reshape(-1, PIXELS).astype(np.float32)
@@ -775,7 +780,7 @@ def detail_reader(path, size, count):
     # Drain to EOF and check total even if the last requested pair was early.
     cmd = ["ffmpeg", "-nostdin", "-v", "error", "-xerror", *media.LIMITS,
            "-threads", "1", "-noautorotate", "-i", str(path), "-map", "0:v:0",
-           "-fps_mode", "passthrough", "-pix_fmt", "yuv420p", "-frames:v", str(count+1),
+           *_VIDEO_CLOCK, "-pix_fmt", "yuv420p", "-frames:v", str(count+1),
            "-threads", "1", "-f", "rawvideo", "-"]
     n = size[0]*size[1]*3//2
     with tempfile.TemporaryFile() as err, subprocess.Popen(
