@@ -1230,6 +1230,10 @@ def compare(clip, original):
                    for p, h in zip(paths, before)]
         out["inputs"] = {key: {k: r[k] for k in ("sha256", "edit_clock", "flags", "versions", "duration_s")}
                          for key, r in zip(("clip", "original"), reports)}
+        if any("variable_frame_duration" in r["flags"] for r in reports):
+            out["note"] = ("Длительность кадров меняется. Даже внутри совпавшего окна "
+                           "может отсутствовать кадр. Проверьте original_picture.unmatched_s "
+                           "и весь оригинал, включая мелкие отметки. " + out["note"])
         try:
             pair = [decode(p, r) for p, r in zip(paths, reports)]
             for key, track in zip(("clip", "original"), pair):
