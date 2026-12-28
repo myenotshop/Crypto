@@ -11,7 +11,7 @@ import tempfile
 import sys
 
 LIMITS = ["-protocol_whitelist", "file", "-format_whitelist", "mov,matroska,webm"]
-META = ("stream=index,codec_type,codec_name,time_base,sample_rate,channels,start_time,duration,nb_frames"
+META = ("stream=index,codec_type,codec_name,time_base,sample_rate,channels,start_time,duration,nb_frames,sample_aspect_ratio"
         ":stream_side_data=rotation,displaymatrix,side_data_type:stream_disposition=attached_pic,default:stream_tags=title,language,handler_name:format=format_name,start_time,duration")
 
 
@@ -107,6 +107,27 @@ def display_transform(stream):
     return None
 
 
+def aspect(value):
+    if value in (None, "N/A", "0:1"):
+        return None
+    try:
+        a, b = map(int, value.split(":"))
+        if min(a, b) > 0:
+            ratio = Fraction(a, b)
+            return f"{ratio.numerator}:{ratio.denominator}"
+    except ValueError:
+        pass
+    return "?"
+
+
+def matrix_key(value):
+    return tuple(" ".join(row.partition(":")[2].split())
+                 for row in value.replace(r"\n", "\n").splitlines() if row.strip())
+
+
+IDENTITY = ("65536 0 0", "0 65536 0", "0 0 1073741824")
+
+
 class Track:
     def __init__(self, info):
         self.info = info
@@ -121,10 +142,40 @@ class Track:
         self.intervals = []
         self.video_ticks = Counter()
         self.padding = Fraction(0)
+        self.geometry = {}
+        self.previous_sar = None
+        self.container_matrices = {matrix_key(i["displaymatrix"])
+                                   for i in info.get("side_data_list", []) if "displaymatrix" in i}
+        if not self.audio:
+            self.note_aspect(aspect(info.get("sample_aspect_ratio")))
+
+    def note_aspect(self, sar):
+        if sar not in (None, "1:1"):
+            values = self.geometry.setdefault("pixel_ratios", [])
+            if sar not in values:
+                if len(values) < 8:
+                    values.append(sar)
+                else:
+                    self.geometry["more_ratios"] = True
+
+    def note_matrix(self, value):
+        matrix = matrix_key(value)
+        if matrix != IDENTITY and matrix not in self.container_matrices:
+            self.geometry.setdefault("matrix_frame", self.count - 1)
+
 
     def add(self, frame):
         self.count += 1
         pts = num(frame.get("pts"))
+        if not self.audio:
+            sar = aspect(frame.get("sample_aspect_ratio"))
+            self.note_aspect(sar)
+            if (self.count > 1 and sar != self.previous_sar and
+                    (sar not in (None, "1:1") or self.previous_sar not in (None, "1:1"))):
+                self.geometry.setdefault("change_frame", self.count - 1)
+                if self.count - 1 == self.geometry["change_frame"] and pts is not None:
+                    self.geometry["change_pts_s"] = sec(pts * self.tick)
+            self.previous_sar = sar
         if pts is None:
             self.flags.add("missing_pts")
             self.end = None
@@ -194,7 +245,7 @@ class Track:
         if self.audio and self.max_skew > self.tick:
             self.flags.add("sample_clock_drift")
         tags = i.get("tags", {})
-        return dict(title=tags.get("title") or tags.get("handler_name"),
+        return dict(geometry=self.geometry, title=tags.get("title") or tags.get("handler_name"),
                     language=tags.get("language"), default=bool(i.get("disposition", {}).get("default")),
                     stretch_threshold_s=sec(advisory), display_transform=display_transform(i),
                     channels=i.get('channels'), hold_threshold_s=sec(threshold), index=i["index"], rotation=rotation, max_sample_skew_s=sec(self.max_skew), kind=i["codec_type"], codec=i.get("codec_name"),
@@ -250,21 +301,31 @@ def inspect_media(name, *, timeout=7200, expected_sha256=None):
     run(["ffmpeg", "-nostdin", "-v", "error", "-xerror", *LIMITS, "-i", str(path),
          *[arg for i in tracks for arg in ("-map", f"0:{i}")], "-fps_mode", "passthrough", "-enc_time_base:v", "demux", "-f", "null", "-"], "decode", decode, timeout)
 
+    current = None
+
     def consume(line):
+        nonlocal current
         if line.startswith(b"subtitle|"):
+            current = None
             return
-        if not line.startswith(b"frame|"):
-            if line.strip() and not line.startswith(b"side_data|"):
-                raise IntakeError("frames")
+        if not line.strip():
             return
-        fields = dict(part.split("=", 1) for part in line.decode("ascii").strip().split("|")
-                      if "=" in part)
-        track = tracks.get(int(fields["stream_index"]))
-        if track:
-            track.add(fields)
+        fields = [part.split("=", 1) for part in line.decode("ascii").strip().split("|")
+                  if "=" in part]
+        if line.startswith(b"frame|"):
+            row = dict(fields)
+            current = tracks.get(int(row["stream_index"]))
+            if current:
+                current.add(row)
+        elif not line.startswith(b"side_data|"):
+            raise IntakeError("frames")
+        if current and not current.audio:
+            for key, value in fields:
+                if key.split(":")[-1] == "displaymatrix":
+                    current.note_matrix(value)
 
     run([*probe, "-show_frames", "-show_entries",
-         "frame=stream_index,pts,duration,pkt_duration,nb_samples", "-of", "compact", str(path)],
+         "frame=stream_index,pts,duration,pkt_duration,nb_samples,sample_aspect_ratio:frame_side_data=displaymatrix", "-of", "compact", str(path)],
         "frames", consume, timeout, diagnostics)
     if fingerprint(path) != digest:
         raise IntakeError("source_changed")
