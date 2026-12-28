@@ -154,6 +154,64 @@ def image_offset(clip, original, begin, stop):
     return float(np.median(shifts)), len(shifts)
 
 
+def listening_hints(rows, clip, original, channel):
+    """Rank local discrepancies, never infer content or alter timing evidence."""
+    groups = {}
+    for row in rows:
+        label = row["source_channel"]
+        k = round((row["start_s"]-clip.start)*RATE)
+        point = (row["original_audio_s"]-original.start)*RATE
+        j = round(point)
+        row["listen"] = "unmeasured"
+        # Timestamps rounded to microseconds. Do not round fractional
+        # alignment into an artificial discrepancy in broadband sound.
+        if abs(point-j) > .01 or min(k, j) < 0:
+            continue
+        a = original.pcm[j:j+STEP, int(label == "R")]
+        b = clip.pcm[k:k+STEP, channel]
+        if min(len(a), len(b)) != STEP:
+            continue
+        a, b = a-a.mean(), b-b.mean()
+        if min(a@a, b@b) < STEP*1e-6:
+            continue
+        error = b-a*((a@b)/(a@a))
+        ratio = float(np.sqrt((error@error)/(b@b)))
+        row["residual_ratio"] = round(ratio, 6)
+        groups.setdefault(label, []).append((row, ratio))
+
+    for group in groups.values():
+        values = np.array([v for _, v in group])
+        baseline = np.median(values)
+        spread = np.median(np.abs(values-baseline))
+        # Pilot heuristics for navigation only. A common difference can
+        # be an encoder, filtering, or a change throughout the recording.
+        threshold = baseline+max(.015, 6*spread)
+        for row, value in group:
+            if len(group) < 5:
+                row["listen"] = "few_samples"
+            elif baseline >= .12:
+                row["listen"] = "high_background"
+            elif value > threshold:
+                row["listen"] = "first"
+            else:
+                row["listen"] = "full"
+
+
+def listen_first(rows, end):
+    """Merge padded playback intervals on the clip clock, not review spans."""
+    intervals = []
+    for row in rows:
+        if row["listen"] != "first":
+            continue
+        start = max(0, round(row["start_s"]-STEP/RATE, 6))
+        stop = round(min(end, row["end_s"]+STEP/RATE), 6)
+        if intervals and intervals[-1][1] >= start:
+            intervals[-1][1] = stop
+        else:
+            intervals.append([start, stop])
+    return intervals
+
+
 def evidence(clip, original):
     count = clip.pcm.shape[1]
     require(count == original.pcm.shape[1], "Разное число каналов")
@@ -172,7 +230,10 @@ def evidence(clip, original):
             source, at = match
             da = start-(original.start+at/RATE)
             windows.append((start, stop, dv, da, hits, source))
-    return [supported(windows, clip.end, count) for windows in channels]
+    results = [supported(windows, clip.end, count) for windows in channels]
+    for index, (rows, _) in enumerate(results):
+        listening_hints(rows, clip, original, index)
+    return results
 
 
 def supported(windows, end, count):
@@ -204,10 +265,14 @@ def supported(windows, end, count):
 
 
 def compare(clip, original):
-    out = dict(method="V44", state="unknown", windows=[], review_credit=False,
+    out = dict(method="V45", state="unknown", windows=[], review_credit=False,
                note="Только совпадения в отдельных окнах. Плюс означает, что картинка позже "
                     "относительно звука, чем в оригинале. Оценён только основной звук. Даже при нуле "
-                    "тихие голоса могут быть сдвинуты. Прослушать каждый канал полностью.")
+                    "тихие голоса могут исчезнуть или сдвинуться. Прослушать каждый канал полностью. "
+                    "listen_first_s — секунды вырезки с запасом по 0,48 с. listen=first — переслушать сначала, full — в общем порядке. "
+                    "high_background — большие общие различия, few_samples — мало окон, "
+                    "unmeasured — остаток не измерен. В этих случаях порядок не определён. "
+                    "Остаток при 8 кГц не доказывает монтаж или сохранность реплик.")
     try:
         require(np is not None, "Для сравнения нужен NumPy")
         paths = [media.local_path(x) for x in (clip, original)]
@@ -226,12 +291,13 @@ def compare(clip, original):
                 raise media.IntakeError("Файлы изменились")
         if len(results) == 1:
             rows, gaps = results[0]
-            out.update(windows=rows, unverified_s=gaps)
+            out.update(windows=rows, unverified_s=gaps, listen_first_s=listen_first(rows, pair[0].end))
             if rows:
                 out["state"] = "local_estimates"
         else:
             out["channels"] = {
                 label: dict(windows=rows, unverified_s=gaps,
+                            listen_first_s=listen_first(rows, pair[0].end),
                             state="local_estimates" if rows else "unknown")
                 for label, (rows, gaps) in zip("LR", results)}
             seen = {r["source_channel"] for rows, _ in results for r in rows}
