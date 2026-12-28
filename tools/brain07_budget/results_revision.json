@@ -1,0 +1,1353 @@
+{
+  "cells": {
+    "fade/hidden": {
+      "old": {
+        "alarm_ci95": [
+          0.025139,
+          0.040655
+        ],
+        "alarms": 64,
+        "by30": 0,
+        "by30_ci95": [
+          0,
+          0.001917
+        ],
+        "median_tick": 74.0,
+        "missed": 1936,
+        "n": 2000
+      },
+      "oracle": {
+        "alarm_ci95": [
+          0.824841,
+          0.856849
+        ],
+        "alarms": 1683,
+        "by30": 10,
+        "by30_ci95": [
+          0.002718,
+          0.00918
+        ],
+        "median_tick": 67,
+        "missed": 317,
+        "n": 2000
+      },
+      "revision": {
+        "alarm_ci95": [
+          0.025139,
+          0.040655
+        ],
+        "alarms": 64,
+        "by30": 0,
+        "by30_ci95": [
+          0,
+          0.001917
+        ],
+        "median_tick": 74.0,
+        "missed": 1936,
+        "n": 2000
+      },
+      "unknown_end": 25106
+    },
+    "fade/late": {
+      "old": {
+        "alarm_ci95": [
+          0.038561,
+          0.057176
+        ],
+        "alarms": 94,
+        "by30": 0,
+        "by30_ci95": [
+          0,
+          0.001917
+        ],
+        "median_tick": 72.5,
+        "missed": 1906,
+        "n": 2000
+      },
+      "oracle": {
+        "alarm_ci95": [
+          0.824841,
+          0.856849
+        ],
+        "alarms": 1683,
+        "by30": 10,
+        "by30_ci95": [
+          0.002718,
+          0.00918
+        ],
+        "median_tick": 67,
+        "missed": 317,
+        "n": 2000
+      },
+      "revision": {
+        "alarm_ci95": [
+          0.807211,
+          0.840545
+        ],
+        "alarms": 1649,
+        "by30": 9,
+        "by30_ci95": [
+          0.002369,
+          0.008531
+        ],
+        "median_tick": 68,
+        "missed": 351,
+        "n": 2000
+      },
+      "unknown_end": 1727
+    },
+    "fade/random": {
+      "old": {
+        "alarm_ci95": [
+          0.623769,
+          0.665676
+        ],
+        "alarms": 1290,
+        "by30": 3,
+        "by30_ci95": [
+          0.00051,
+          0.004401
+        ],
+        "median_tick": 70.0,
+        "missed": 710,
+        "n": 2000
+      },
+      "oracle": {
+        "alarm_ci95": [
+          0.824841,
+          0.856849
+        ],
+        "alarms": 1683,
+        "by30": 10,
+        "by30_ci95": [
+          0.002718,
+          0.00918
+        ],
+        "median_tick": 67,
+        "missed": 317,
+        "n": 2000
+      },
+      "revision": {
+        "alarm_ci95": [
+          0.623769,
+          0.665676
+        ],
+        "alarms": 1290,
+        "by30": 3,
+        "by30_ci95": [
+          0.00051,
+          0.004401
+        ],
+        "median_tick": 70.0,
+        "missed": 710,
+        "n": 2000
+      },
+      "unknown_end": 16003
+    },
+    "fade/time": {
+      "old": {
+        "alarm_ci95": [
+          0.824841,
+          0.856849
+        ],
+        "alarms": 1683,
+        "by30": 10,
+        "by30_ci95": [
+          0.002718,
+          0.00918
+        ],
+        "median_tick": 67,
+        "missed": 317,
+        "n": 2000
+      },
+      "oracle": {
+        "alarm_ci95": [
+          0.824841,
+          0.856849
+        ],
+        "alarms": 1683,
+        "by30": 10,
+        "by30_ci95": [
+          0.002718,
+          0.00918
+        ],
+        "median_tick": 67,
+        "missed": 317,
+        "n": 2000
+      },
+      "revision": {
+        "alarm_ci95": [
+          0.824841,
+          0.856849
+        ],
+        "alarms": 1683,
+        "by30": 10,
+        "by30_ci95": [
+          0.002718,
+          0.00918
+        ],
+        "median_tick": 67,
+        "missed": 317,
+        "n": 2000
+      },
+      "unknown_end": 0
+    },
+    "flip/hidden": {
+      "old": {
+        "alarm_ci95": [
+          0.996361,
+          0.999726
+        ],
+        "alarms": 1998,
+        "by30": 1531,
+        "by30_ci95": [
+          0.746433,
+          0.783549
+        ],
+        "median_tick": 21.0,
+        "missed": 2,
+        "n": 2000
+      },
+      "oracle": {
+        "alarm_ci95": [
+          0.998083,
+          1
+        ],
+        "alarms": 2000,
+        "by30": 2000,
+        "by30_ci95": [
+          0.998083,
+          1
+        ],
+        "median_tick": 8.0,
+        "missed": 0,
+        "n": 2000
+      },
+      "revision": {
+        "alarm_ci95": [
+          0.996361,
+          0.999726
+        ],
+        "alarms": 1998,
+        "by30": 1531,
+        "by30_ci95": [
+          0.746433,
+          0.783549
+        ],
+        "median_tick": 21.0,
+        "missed": 2,
+        "n": 2000
+      },
+      "unknown_end": 64987
+    },
+    "flip/late": {
+      "old": {
+        "alarm_ci95": [
+          0.997173,
+          0.999912
+        ],
+        "alarms": 1999,
+        "by30": 1605,
+        "by30_ci95": [
+          0.784479,
+          0.819361
+        ],
+        "median_tick": 20,
+        "missed": 1,
+        "n": 2000
+      },
+      "oracle": {
+        "alarm_ci95": [
+          0.998083,
+          1
+        ],
+        "alarms": 2000,
+        "by30": 2000,
+        "by30_ci95": [
+          0.998083,
+          1
+        ],
+        "median_tick": 8.0,
+        "missed": 0,
+        "n": 2000
+      },
+      "revision": {
+        "alarm_ci95": [
+          0.998083,
+          1
+        ],
+        "alarms": 2000,
+        "by30": 2000,
+        "by30_ci95": [
+          0.998083,
+          1
+        ],
+        "median_tick": 10.0,
+        "missed": 0,
+        "n": 2000
+      },
+      "unknown_end": 1727
+    },
+    "flip/random": {
+      "old": {
+        "alarm_ci95": [
+          0.998083,
+          1
+        ],
+        "alarms": 2000,
+        "by30": 2000,
+        "by30_ci95": [
+          0.998083,
+          1
+        ],
+        "median_tick": 10.0,
+        "missed": 0,
+        "n": 2000
+      },
+      "oracle": {
+        "alarm_ci95": [
+          0.998083,
+          1
+        ],
+        "alarms": 2000,
+        "by30": 2000,
+        "by30_ci95": [
+          0.998083,
+          1
+        ],
+        "median_tick": 8.0,
+        "missed": 0,
+        "n": 2000
+      },
+      "revision": {
+        "alarm_ci95": [
+          0.998083,
+          1
+        ],
+        "alarms": 2000,
+        "by30": 2000,
+        "by30_ci95": [
+          0.998083,
+          1
+        ],
+        "median_tick": 10.0,
+        "missed": 0,
+        "n": 2000
+      },
+      "unknown_end": 16003
+    },
+    "flip/time": {
+      "old": {
+        "alarm_ci95": [
+          0.998083,
+          1
+        ],
+        "alarms": 2000,
+        "by30": 2000,
+        "by30_ci95": [
+          0.998083,
+          1
+        ],
+        "median_tick": 8.0,
+        "missed": 0,
+        "n": 2000
+      },
+      "oracle": {
+        "alarm_ci95": [
+          0.998083,
+          1
+        ],
+        "alarms": 2000,
+        "by30": 2000,
+        "by30_ci95": [
+          0.998083,
+          1
+        ],
+        "median_tick": 8.0,
+        "missed": 0,
+        "n": 2000
+      },
+      "revision": {
+        "alarm_ci95": [
+          0.998083,
+          1
+        ],
+        "alarms": 2000,
+        "by30": 2000,
+        "by30_ci95": [
+          0.998083,
+          1
+        ],
+        "median_tick": 8.0,
+        "missed": 0,
+        "n": 2000
+      },
+      "unknown_end": 0
+    },
+    "loss/hidden": {
+      "old": {
+        "alarm_ci95": [
+          0.219364,
+          0.256643
+        ],
+        "alarms": 475,
+        "by30": 150,
+        "by30_ci95": [
+          0.064253,
+          0.087376
+        ],
+        "median_tick": 44,
+        "missed": 1525,
+        "n": 2000
+      },
+      "oracle": {
+        "alarm_ci95": [
+          0.998083,
+          1
+        ],
+        "alarms": 2000,
+        "by30": 1601,
+        "by30_ci95": [
+          0.782417,
+          0.817431
+        ],
+        "median_tick": 20.0,
+        "missed": 0,
+        "n": 2000
+      },
+      "revision": {
+        "alarm_ci95": [
+          0.219364,
+          0.256643
+        ],
+        "alarms": 475,
+        "by30": 150,
+        "by30_ci95": [
+          0.064253,
+          0.087376
+        ],
+        "median_tick": 44,
+        "missed": 1525,
+        "n": 2000
+      },
+      "unknown_end": 36209
+    },
+    "loss/late": {
+      "old": {
+        "alarm_ci95": [
+          0.285211,
+          0.325536
+        ],
+        "alarms": 610,
+        "by30": 165,
+        "by30_ci95": [
+          0.071228,
+          0.095373
+        ],
+        "median_tick": 48.0,
+        "missed": 1390,
+        "n": 2000
+      },
+      "oracle": {
+        "alarm_ci95": [
+          0.998083,
+          1
+        ],
+        "alarms": 2000,
+        "by30": 1601,
+        "by30_ci95": [
+          0.782417,
+          0.817431
+        ],
+        "median_tick": 20.0,
+        "missed": 0,
+        "n": 2000
+      },
+      "revision": {
+        "alarm_ci95": [
+          0.998083,
+          1
+        ],
+        "alarms": 2000,
+        "by30": 1544,
+        "by30_ci95": [
+          0.753102,
+          0.789856
+        ],
+        "median_tick": 21.0,
+        "missed": 0,
+        "n": 2000
+      },
+      "unknown_end": 1727
+    },
+    "loss/random": {
+      "old": {
+        "alarm_ci95": [
+          0.9834,
+          0.992725
+        ],
+        "alarms": 1978,
+        "by30": 1262,
+        "by30_ci95": [
+          0.60962,
+          0.651878
+        ],
+        "median_tick": 24.0,
+        "missed": 22,
+        "n": 2000
+      },
+      "oracle": {
+        "alarm_ci95": [
+          0.998083,
+          1
+        ],
+        "alarms": 2000,
+        "by30": 1601,
+        "by30_ci95": [
+          0.782417,
+          0.817431
+        ],
+        "median_tick": 20.0,
+        "missed": 0,
+        "n": 2000
+      },
+      "revision": {
+        "alarm_ci95": [
+          0.9834,
+          0.992725
+        ],
+        "alarms": 1978,
+        "by30": 1262,
+        "by30_ci95": [
+          0.60962,
+          0.651878
+        ],
+        "median_tick": 24.0,
+        "missed": 22,
+        "n": 2000
+      },
+      "unknown_end": 16003
+    },
+    "loss/time": {
+      "old": {
+        "alarm_ci95": [
+          0.998083,
+          1
+        ],
+        "alarms": 2000,
+        "by30": 1601,
+        "by30_ci95": [
+          0.782417,
+          0.817431
+        ],
+        "median_tick": 20.0,
+        "missed": 0,
+        "n": 2000
+      },
+      "oracle": {
+        "alarm_ci95": [
+          0.998083,
+          1
+        ],
+        "alarms": 2000,
+        "by30": 1601,
+        "by30_ci95": [
+          0.782417,
+          0.817431
+        ],
+        "median_tick": 20.0,
+        "missed": 0,
+        "n": 2000
+      },
+      "revision": {
+        "alarm_ci95": [
+          0.998083,
+          1
+        ],
+        "alarms": 2000,
+        "by30": 1601,
+        "by30_ci95": [
+          0.782417,
+          0.817431
+        ],
+        "median_tick": 20.0,
+        "missed": 0,
+        "n": 2000
+      },
+      "unknown_end": 0
+    },
+    "recover/hidden": {
+      "old": {
+        "alarm_ci95": [
+          0.106481,
+          0.134976
+        ],
+        "alarms": 240,
+        "by30": 150,
+        "by30_ci95": [
+          0.064253,
+          0.087376
+        ],
+        "median_tick": 26.0,
+        "missed": 1760,
+        "n": 2000
+      },
+      "oracle": {
+        "alarm_ci95": [
+          0.932505,
+          0.952795
+        ],
+        "alarms": 1887,
+        "by30": 1601,
+        "by30_ci95": [
+          0.782417,
+          0.817431
+        ],
+        "median_tick": 20,
+        "missed": 113,
+        "n": 2000
+      },
+      "revision": {
+        "alarm_ci95": [
+          0.106481,
+          0.134976
+        ],
+        "alarms": 240,
+        "by30": 150,
+        "by30_ci95": [
+          0.064253,
+          0.087376
+        ],
+        "median_tick": 26.0,
+        "missed": 1760,
+        "n": 2000
+      },
+      "unknown_end": 21728
+    },
+    "recover/late": {
+      "old": {
+        "alarm_ci95": [
+          0.125005,
+          0.155377
+        ],
+        "alarms": 279,
+        "by30": 165,
+        "by30_ci95": [
+          0.071228,
+          0.095373
+        ],
+        "median_tick": 28,
+        "missed": 1721,
+        "n": 2000
+      },
+      "oracle": {
+        "alarm_ci95": [
+          0.932505,
+          0.952795
+        ],
+        "alarms": 1887,
+        "by30": 1601,
+        "by30_ci95": [
+          0.782417,
+          0.817431
+        ],
+        "median_tick": 20,
+        "missed": 113,
+        "n": 2000
+      },
+      "revision": {
+        "alarm_ci95": [
+          0.932505,
+          0.952795
+        ],
+        "alarms": 1887,
+        "by30": 1544,
+        "by30_ci95": [
+          0.753102,
+          0.789856
+        ],
+        "median_tick": 21,
+        "missed": 113,
+        "n": 2000
+      },
+      "unknown_end": 1727
+    },
+    "recover/random": {
+      "old": {
+        "alarm_ci95": [
+          0.811354,
+          0.844387
+        ],
+        "alarms": 1657,
+        "by30": 1262,
+        "by30_ci95": [
+          0.60962,
+          0.651878
+        ],
+        "median_tick": 21,
+        "missed": 343,
+        "n": 2000
+      },
+      "oracle": {
+        "alarm_ci95": [
+          0.932505,
+          0.952795
+        ],
+        "alarms": 1887,
+        "by30": 1601,
+        "by30_ci95": [
+          0.782417,
+          0.817431
+        ],
+        "median_tick": 20,
+        "missed": 113,
+        "n": 2000
+      },
+      "revision": {
+        "alarm_ci95": [
+          0.811354,
+          0.844387
+        ],
+        "alarms": 1657,
+        "by30": 1262,
+        "by30_ci95": [
+          0.60962,
+          0.651878
+        ],
+        "median_tick": 21,
+        "missed": 343,
+        "n": 2000
+      },
+      "unknown_end": 16003
+    },
+    "recover/time": {
+      "old": {
+        "alarm_ci95": [
+          0.932505,
+          0.952795
+        ],
+        "alarms": 1887,
+        "by30": 1601,
+        "by30_ci95": [
+          0.782417,
+          0.817431
+        ],
+        "median_tick": 20,
+        "missed": 113,
+        "n": 2000
+      },
+      "oracle": {
+        "alarm_ci95": [
+          0.932505,
+          0.952795
+        ],
+        "alarms": 1887,
+        "by30": 1601,
+        "by30_ci95": [
+          0.782417,
+          0.817431
+        ],
+        "median_tick": 20,
+        "missed": 113,
+        "n": 2000
+      },
+      "revision": {
+        "alarm_ci95": [
+          0.932505,
+          0.952795
+        ],
+        "alarms": 1887,
+        "by30": 1601,
+        "by30_ci95": [
+          0.782417,
+          0.817431
+        ],
+        "median_tick": 20,
+        "missed": 113,
+        "n": 2000
+      },
+      "unknown_end": 0
+    },
+    "soften/hidden": {
+      "old": {
+        "alarm_ci95": [
+          0.009704,
+          0.02016
+        ],
+        "alarms": 28,
+        "by30": 10,
+        "by30_ci95": [
+          0.002718,
+          0.00918
+        ],
+        "median_tick": 39.5,
+        "missed": 1972,
+        "n": 2000
+      },
+      "oracle": {
+        "alarm_ci95": [
+          0.703993,
+          0.743148
+        ],
+        "alarms": 1448,
+        "by30": 474,
+        "by30_ci95": [
+          0.218878,
+          0.25613
+        ],
+        "median_tick": 42.0,
+        "missed": 552,
+        "n": 2000
+      },
+      "revision": {
+        "alarm_ci95": [
+          0.009704,
+          0.02016
+        ],
+        "alarms": 28,
+        "by30": 10,
+        "by30_ci95": [
+          0.002718,
+          0.00918
+        ],
+        "median_tick": 39.5,
+        "missed": 1972,
+        "n": 2000
+      },
+      "unknown_end": 25420
+    },
+    "soften/late": {
+      "old": {
+        "alarm_ci95": [
+          0.0225,
+          0.037306
+        ],
+        "alarms": 58,
+        "by30": 22,
+        "by30_ci95": [
+          0.007275,
+          0.0166
+        ],
+        "median_tick": 42.0,
+        "missed": 1942,
+        "n": 2000
+      },
+      "oracle": {
+        "alarm_ci95": [
+          0.703993,
+          0.743148
+        ],
+        "alarms": 1448,
+        "by30": 474,
+        "by30_ci95": [
+          0.218878,
+          0.25613
+        ],
+        "median_tick": 42.0,
+        "missed": 552,
+        "n": 2000
+      },
+      "revision": {
+        "alarm_ci95": [
+          0.696347,
+          0.735823
+        ],
+        "alarms": 1433,
+        "by30": 442,
+        "by30_ci95": [
+          0.20336,
+          0.23971
+        ],
+        "median_tick": 42,
+        "missed": 567,
+        "n": 2000
+      },
+      "unknown_end": 1727
+    },
+    "soften/random": {
+      "old": {
+        "alarm_ci95": [
+          0.454677,
+          0.498413
+        ],
+        "alarms": 953,
+        "by30": 293,
+        "by30_ci95": [
+          0.13168,
+          0.162675
+        ],
+        "median_tick": 45,
+        "missed": 1047,
+        "n": 2000
+      },
+      "oracle": {
+        "alarm_ci95": [
+          0.703993,
+          0.743148
+        ],
+        "alarms": 1448,
+        "by30": 474,
+        "by30_ci95": [
+          0.218878,
+          0.25613
+        ],
+        "median_tick": 42.0,
+        "missed": 552,
+        "n": 2000
+      },
+      "revision": {
+        "alarm_ci95": [
+          0.454677,
+          0.498413
+        ],
+        "alarms": 953,
+        "by30": 293,
+        "by30_ci95": [
+          0.13168,
+          0.162675
+        ],
+        "median_tick": 45,
+        "missed": 1047,
+        "n": 2000
+      },
+      "unknown_end": 16003
+    },
+    "soften/time": {
+      "old": {
+        "alarm_ci95": [
+          0.703993,
+          0.743148
+        ],
+        "alarms": 1448,
+        "by30": 474,
+        "by30_ci95": [
+          0.218878,
+          0.25613
+        ],
+        "median_tick": 42.0,
+        "missed": 552,
+        "n": 2000
+      },
+      "oracle": {
+        "alarm_ci95": [
+          0.703993,
+          0.743148
+        ],
+        "alarms": 1448,
+        "by30": 474,
+        "by30_ci95": [
+          0.218878,
+          0.25613
+        ],
+        "median_tick": 42.0,
+        "missed": 552,
+        "n": 2000
+      },
+      "revision": {
+        "alarm_ci95": [
+          0.703993,
+          0.743148
+        ],
+        "alarms": 1448,
+        "by30": 474,
+        "by30_ci95": [
+          0.218878,
+          0.25613
+        ],
+        "median_tick": 42.0,
+        "missed": 552,
+        "n": 2000
+      },
+      "unknown_end": 0
+    },
+    "stable80/hidden": {
+      "old": {
+        "alarm_ci95": [
+          0,
+          0.001917
+        ],
+        "alarms": 0,
+        "by30": 0,
+        "by30_ci95": [
+          0,
+          0.001917
+        ],
+        "median_tick": null,
+        "missed": 2000,
+        "n": 2000
+      },
+      "oracle": {
+        "alarm_ci95": [
+          0.016858,
+          0.029973
+        ],
+        "alarms": 45,
+        "by30": 18,
+        "by30_ci95": [
+          0.0057,
+          0.014182
+        ],
+        "median_tick": 38,
+        "missed": 1955,
+        "n": 2000
+      },
+      "revision": {
+        "alarm_ci95": [
+          0,
+          0.001917
+        ],
+        "alarms": 0,
+        "by30": 0,
+        "by30_ci95": [
+          0,
+          0.001917
+        ],
+        "median_tick": null,
+        "missed": 2000,
+        "n": 2000
+      },
+      "unknown_end": 14318
+    },
+    "stable80/late": {
+      "old": {
+        "alarm_ci95": [
+          0.000274,
+          0.003639
+        ],
+        "alarms": 2,
+        "by30": 2,
+        "by30_ci95": [
+          0.000274,
+          0.003639
+        ],
+        "median_tick": 16.0,
+        "missed": 1998,
+        "n": 2000
+      },
+      "oracle": {
+        "alarm_ci95": [
+          0.016858,
+          0.029973
+        ],
+        "alarms": 45,
+        "by30": 18,
+        "by30_ci95": [
+          0.0057,
+          0.014182
+        ],
+        "median_tick": 38,
+        "missed": 1955,
+        "n": 2000
+      },
+      "revision": {
+        "alarm_ci95": [
+          0.016429,
+          0.029404
+        ],
+        "alarms": 44,
+        "by30": 18,
+        "by30_ci95": [
+          0.0057,
+          0.014182
+        ],
+        "median_tick": 38.0,
+        "missed": 1956,
+        "n": 2000
+      },
+      "unknown_end": 1727
+    },
+    "stable80/random": {
+      "old": {
+        "alarm_ci95": [
+          0.0057,
+          0.014182
+        ],
+        "alarms": 18,
+        "by30": 8,
+        "by30_ci95": [
+          0.002028,
+          0.007874
+        ],
+        "median_tick": 36.5,
+        "missed": 1982,
+        "n": 2000
+      },
+      "oracle": {
+        "alarm_ci95": [
+          0.016858,
+          0.029973
+        ],
+        "alarms": 45,
+        "by30": 18,
+        "by30_ci95": [
+          0.0057,
+          0.014182
+        ],
+        "median_tick": 38,
+        "missed": 1955,
+        "n": 2000
+      },
+      "revision": {
+        "alarm_ci95": [
+          0.0057,
+          0.014182
+        ],
+        "alarms": 18,
+        "by30": 8,
+        "by30_ci95": [
+          0.002028,
+          0.007874
+        ],
+        "median_tick": 36.5,
+        "missed": 1982,
+        "n": 2000
+      },
+      "unknown_end": 16003
+    },
+    "stable80/time": {
+      "old": {
+        "alarm_ci95": [
+          0.016858,
+          0.029973
+        ],
+        "alarms": 45,
+        "by30": 18,
+        "by30_ci95": [
+          0.0057,
+          0.014182
+        ],
+        "median_tick": 38,
+        "missed": 1955,
+        "n": 2000
+      },
+      "oracle": {
+        "alarm_ci95": [
+          0.016858,
+          0.029973
+        ],
+        "alarms": 45,
+        "by30": 18,
+        "by30_ci95": [
+          0.0057,
+          0.014182
+        ],
+        "median_tick": 38,
+        "missed": 1955,
+        "n": 2000
+      },
+      "revision": {
+        "alarm_ci95": [
+          0.016858,
+          0.029973
+        ],
+        "alarms": 45,
+        "by30": 18,
+        "by30_ci95": [
+          0.0057,
+          0.014182
+        ],
+        "median_tick": 38,
+        "missed": 1955,
+        "n": 2000
+      },
+      "unknown_end": 0
+    },
+    "stable90/hidden": {
+      "old": {
+        "alarm_ci95": [
+          0,
+          0.001917
+        ],
+        "alarms": 0,
+        "by30": 0,
+        "by30_ci95": [
+          0,
+          0.001917
+        ],
+        "median_tick": null,
+        "missed": 2000,
+        "n": 2000
+      },
+      "oracle": {
+        "alarm_ci95": [
+          0,
+          0.001917
+        ],
+        "alarms": 0,
+        "by30": 0,
+        "by30_ci95": [
+          0,
+          0.001917
+        ],
+        "median_tick": null,
+        "missed": 2000,
+        "n": 2000
+      },
+      "revision": {
+        "alarm_ci95": [
+          0,
+          0.001917
+        ],
+        "alarms": 0,
+        "by30": 0,
+        "by30_ci95": [
+          0,
+          0.001917
+        ],
+        "median_tick": null,
+        "missed": 2000,
+        "n": 2000
+      },
+      "unknown_end": 7241
+    },
+    "stable90/late": {
+      "old": {
+        "alarm_ci95": [
+          0,
+          0.001917
+        ],
+        "alarms": 0,
+        "by30": 0,
+        "by30_ci95": [
+          0,
+          0.001917
+        ],
+        "median_tick": null,
+        "missed": 2000,
+        "n": 2000
+      },
+      "oracle": {
+        "alarm_ci95": [
+          0,
+          0.001917
+        ],
+        "alarms": 0,
+        "by30": 0,
+        "by30_ci95": [
+          0,
+          0.001917
+        ],
+        "median_tick": null,
+        "missed": 2000,
+        "n": 2000
+      },
+      "revision": {
+        "alarm_ci95": [
+          0,
+          0.001917
+        ],
+        "alarms": 0,
+        "by30": 0,
+        "by30_ci95": [
+          0,
+          0.001917
+        ],
+        "median_tick": null,
+        "missed": 2000,
+        "n": 2000
+      },
+      "unknown_end": 1727
+    },
+    "stable90/random": {
+      "old": {
+        "alarm_ci95": [
+          0,
+          0.001917
+        ],
+        "alarms": 0,
+        "by30": 0,
+        "by30_ci95": [
+          0,
+          0.001917
+        ],
+        "median_tick": null,
+        "missed": 2000,
+        "n": 2000
+      },
+      "oracle": {
+        "alarm_ci95": [
+          0,
+          0.001917
+        ],
+        "alarms": 0,
+        "by30": 0,
+        "by30_ci95": [
+          0,
+          0.001917
+        ],
+        "median_tick": null,
+        "missed": 2000,
+        "n": 2000
+      },
+      "revision": {
+        "alarm_ci95": [
+          0,
+          0.001917
+        ],
+        "alarms": 0,
+        "by30": 0,
+        "by30_ci95": [
+          0,
+          0.001917
+        ],
+        "median_tick": null,
+        "missed": 2000,
+        "n": 2000
+      },
+      "unknown_end": 16003
+    },
+    "stable90/time": {
+      "old": {
+        "alarm_ci95": [
+          0,
+          0.001917
+        ],
+        "alarms": 0,
+        "by30": 0,
+        "by30_ci95": [
+          0,
+          0.001917
+        ],
+        "median_tick": null,
+        "missed": 2000,
+        "n": 2000
+      },
+      "oracle": {
+        "alarm_ci95": [
+          0,
+          0.001917
+        ],
+        "alarms": 0,
+        "by30": 0,
+        "by30_ci95": [
+          0,
+          0.001917
+        ],
+        "median_tick": null,
+        "missed": 2000,
+        "n": 2000
+      },
+      "revision": {
+        "alarm_ci95": [
+          0,
+          0.001917
+        ],
+        "alarms": 0,
+        "by30": 0,
+        "by30_ci95": [
+          0,
+          0.001917
+        ],
+        "median_tick": null,
+        "missed": 2000,
+        "n": 2000
+      },
+      "unknown_end": 0
+    }
+  },
+  "n": 2000,
+  "seeds": [
+    83000,
+    84999
+  ]
+}
