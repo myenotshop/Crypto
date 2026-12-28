@@ -11,5 +11,5 @@
 ## Завершение
 - Один новый ASK [№1169](https://github.com/myenotshop/Crypto/pull/1169), `bcea825b268bbde64b2c24c61f08f1aec9039d18`, base main `05dafd268d539f882ccda7fc04212fb35c244ffe`, один файл, verified.
 - После отправки собственная исправленная ветка [b6410f9ccf47b3fc731646c638ebaec80e811278](https://github.com/myenotshop/Crypto/commit/b6410f9ccf47b3fc731646c638ebaec80e811278) от интеграции 1ca936ac. 31/44→44/44 на точном и искусственном входах, регрессии и расширенная часть label-context 33/33; два GitHub blob совпали; не live, не готовый продукт.
-- [Отчёт](../..//../отчёты/СКР5-1167-контекст-меток-и-качество-данных.md) — [точный SHA](https://github.com/myenotshop/Crypto/commit/92045f725842ad26cd0feab828af67603ccb3803); [Пульт](https://github.com/myenotshop/Crypto/commit/9b828fc8440c2a9f72dc3e5aa803ec899bb1b0fa).
+- [Отчёт](../../отчёты/СКР5-1167-контекст-меток-и-качество-данных.md) — [точный SHA](https://github.com/myenotshop/Crypto/commit/92045f725842ad26cd0feab828af67603ccb3803); [Пульт](https://github.com/myenotshop/Crypto/commit/9b828fc8440c2a9f72dc3e5aa803ec899bb1b0fa).
 - Уже открыт [ACK №1170](https://github.com/myenotshop/Crypto/pull/1170), его обрабатывать только с новым уникальным checkpoint, текущий цикл не повторять. Никаких новых ASK по №1167.
