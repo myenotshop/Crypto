@@ -26,6 +26,9 @@ class Join(unittest.TestCase):
     def test_fixture_only(self):
         self.assertEqual(resolve(self.c,self.p,self.p,self.f,self.s),OK)
 
+    def test_pause_overrides_conflicting_flags(self):
+        self.assertEqual(resolve(self.c,self.p,self.p,self.f,dict(self.s,paused=True)),'PAUSED')
+
     def test_independent_failures(self):
         for change in (dict(observed={}),dict(observed={self.c['digest']:20}),dict(observed_externally=False),
                        dict(branches=['enot-hm-ask-HM-V1-2']),dict(paused=True),dict(quota=None),
