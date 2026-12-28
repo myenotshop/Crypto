@@ -834,6 +834,72 @@ def line_strength(a, b, size):
     return best / 16
 
 
+def source_lines(path, bounds):
+    """Local navigation only. Never feed these hints into pair selection."""
+    report = dict(state="unavailable", checked_transitions=0, edges=[], differences=[],
+                  busy=[], breaks=[], high_background=None,
+                  note="Только оригинал, без привязки к вырезке. edges — переходы между "
+                       "соседними кадрами. differences — серии отличий от опоры, не время "
+                       "жизни линии. first_s и end_s — от начала шкалы оригинала, конец "
+                       "исключён. busy — частые переходы, смотреть целиком. breaks — перед "
+                       "этим кадром нет непрерывной пары. При high_background много отметок. "
+                       "Порог >10 по яркости как в faint_lines. На краях, при движении, "
+                       "сжатии и слабом контрасте возможны пропуски. Пустой список ничего "
+                       "не подтверждает. Смотреть весь оригинал.")
+    try:
+        size = detail_size(path)
+        require(max(size) >= 64 and len(bounds) >= 2, "insufficient_data")
+        edges, differences, busy, breaks = [], [], [], []
+        streak = hits = 0
+
+        def span(first, last):
+            return dict(first=first, last=last, first_s=float(bounds[first][0]),
+                        end_s=float(bounds[last][1]))
+
+        with detail_reader(path, size, len(bounds)) as read:
+            for i, (start, stop) in enumerate(bounds):
+                require(start < stop and (not i or bounds[i-1][1] <= start), "clock")
+                frame = read(i)
+                if not i or bounds[i-1][1] != start:
+                    if i:
+                        breaks.append(dict(frame=i, original_s=float(start)))
+                    prev = ref = frame
+                    anchor = i
+                    streak = 0
+                    continue
+                score = line_strength(prev, frame, size)
+                edge = score > 10
+                if edge:
+                    edges.append(dict(frame=i, original_s=float(start), strength=score))
+                streak = streak+1 if edge else 0
+                if streak >= 5:
+                    # Rebase through a busy run, retaining even the boundary edges.
+                    if streak == 5:
+                        busy.append(span(i-streak, i))
+                    else:
+                        busy[-1].update(span(i-streak, i))
+                    ref, anchor = frame, i
+                    different = False
+                else:
+                    different = edge if anchor == i-1 else line_strength(ref, frame, size) > 10
+                    if different:
+                        if differences and differences[-1]["last"] == i-1 and differences[-1]["anchor"] == anchor:
+                            differences[-1].update(span(differences[-1]["first"], i))
+                        else:
+                            differences.append(dict(anchor=anchor, anchor_s=float(bounds[anchor][0]),
+                                                    **span(i, i)))
+                hits += int(edge or different)
+                prev = frame
+        checked = len(bounds)-1-len(breaks)
+        report.update(state="local_only" if checked else "no_pairs", checked_transitions=checked,
+                      edges=edges, differences=differences, busy=busy, breaks=breaks,
+                      high_background=4*hits >= checked if checked else None)
+    except (OSError, ValueError, ArithmeticError, LookupError, TypeError, MemoryError,
+            RuntimeError, subprocess.SubprocessError) as exc:
+        report["reason"] = str(exc) if isinstance(exc, media.IntakeError) else "read_error"
+    return report
+
+
 def picture_detail(paths, pair, matches):
     report = dict(state="no_alignment", checked=0, changes=[],
                   high_background=None,
@@ -1003,6 +1069,7 @@ def compare(clip, original):
             picture = original_picture(*pair, anchors, results, matches)
             detail = picture_detail(paths, pair, matches)
             lines = faint_lines(paths, pair, matches, detail)
+            source = source_lines(paths[1], pair[1].video_bounds)
         finally:
             if before != [media.fingerprint(p) for p in paths]:
                 out.pop("inputs", None)
@@ -1011,6 +1078,7 @@ def compare(clip, original):
         out["original_picture"] = picture
         out["picture_detail"] = detail
         out["faint_lines"] = lines
+        out["source_lines"] = source
         out["upper_bands"] = upper
         if len(results) == 1:
             rows, gaps = results[0]
