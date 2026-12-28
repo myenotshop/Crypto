@@ -37,7 +37,7 @@ a{color:#95e4d8}figure{margin:0}img{display:block}figcaption{color:#b5cbdc}[hidd
 Сверяйте пропуски каждого прохода ниже. Для отдельного задания используйте только изолированное окно single.</small></p>
 <p id="viewState" role="status">Для учёта кадров держите плеер целиком в окне на скорости ×1.</p>
 <video controls preload="auto" id="movie"></video>
-<p id="orientation"></p><p id="problem" role="alert"></p>
+<p id="orientation"></p><p id="paddingNote"></p><p id="problem" role="alert"></p>
 <label>Время PTS, с <input id="time" type="number" step="any" required></label>
 <button id="jump">Перейти</button> <button class="primary" id="clip">▶ Реплика с запасом</button>
 <p id="position" aria-live="polite"></p>
@@ -313,6 +313,15 @@ const streamWarning=transform==="mirror"?"Зеркальное отражени�
 const geometry=displayStream?.geometry??{};
 const geometryNotes=[];
 if(streamWarning)geometryNotes.push(streamWarning);
+if(geometry.sample_size==="stream_mismatch")
+ geometryNotes.push("Неполная проверка экрана. Кадр №"+geometry.stream_size_frame+" (с нуля) в потоке H.264 "+
+  geometry.stream_dimensions.join("×")+", через MP4 "+geometry.decoded_dimensions.join("×")+
+  ". И плеер, и PNG могут скрыть край графика. Сохраните оригинал для повторного разбора");
+if(geometry.sample_size==="conflict")
+ geometryNotes.push("Размер кадра в описании MP4 "+geometry.sample_dimensions.join("×")+
+  " отличается от полученного "+geometry.decoded_dimensions.join("×")+". Видимая область не подтверждена");
+if(geometry.sample_size==="unverified")
+ geometryNotes.push("Не удалось сверить размер кадра MP4. Края графика не проверены");
 if(geometry.track_display==="conflict")
  geometryNotes.push("Размер показа MP4 не согласуется с пропорциями кадров. В разных плеерах наклон линий может отличаться");
 if(geometry.track_display==="aperture")
@@ -336,6 +345,8 @@ const displayWarning=geometryNotes.length?geometryNotes.join(". ")+
  ". Номера относятся к исходной сетке PNG. Просмотр не подтверждает совпадение геометрии.":"";
 const cellOrientation=displayWarning?" (исходная сетка PNG, плеер может показывать иначе)":"";
 if(displayWarning)put("orientation",displayWarning);
+else if(geometry.possible_padding)put("paddingNote","Размер в описании MP4 "+geometry.sample_dimensions.join("×")+
+ " совместим с выравниванием. Видимый кадр H.264 "+geometry.decoded_dimensions.join("×"));
 if(d.grid){
  const [cols,rows]=d.grid;
  put("gridHint","Сетка "+cols+"×"+rows+" слева направо, сверху вниз по исходному кадру. Ряды "+

@@ -171,7 +171,8 @@ class Track:
         self.count += 1
         pts = num(frame.get("pts"))
         if not self.audio:
-            size = num(frame.get("width")), num(frame.get("height"))
+            size = tuple(int(frame[k]) if frame.get(k) not in (None, "N/A") else None
+                         for k in ("width", "height"))
             if self.frame_size is None:
                 self.frame_size = size
             elif self.frame_size != size:
@@ -333,22 +334,23 @@ def mp4_description(path, *, display=False):
         start, entry_end = entry
         if entry_end != end or start - stsd not in (16, 24):
             raise ValueError
-        read(start, end, 78)
+        header = read(start, end, 78)
+        sample = struct.unpack_from(">HH", header, 24)
         children = start + 78, end
         if display:
             if any(boxes(children, (b"clap",))):
-                return dimensions, "aperture"
+                return dimensions, "aperture", sample
         else:
             single(children, b"avcC")
         ratios = list(boxes(children, (b"pasp",)))
         if not ratios:
-            return (dimensions, None) if display else None
+            return (dimensions, None, sample) if display else None
         (p, end), = ratios
         a, b = struct.unpack(">II", read(p, end, 8))
         if not a or not b or end != p + 8:
             raise ValueError
         ratio = Fraction(a, b)
-        return (dimensions, ratio) if display else ratio
+        return (dimensions, ratio, sample) if display else ratio
 
 
 def avc_description(path):
@@ -375,7 +377,18 @@ def track_display(path, track):
             display_transform(track.info) not in (None, "identity")):
         return "unverified"
     try:
-        dimensions, ratio = mp4_description(path, display=True)
+        dimensions, ratio, sample = mp4_description(path, display=True)
+        if sample != track.frame_size:
+            # Only allow exact macroblock padding for AVC. The separate
+            # elementary-stream pass must still confirm every visible frame.
+            padded = track.info.get("codec_name") == "h264" and all(
+                d in (f, (f + 15) // 16 * 16) for d, f in zip(sample, track.frame_size))
+            track.geometry["sample_dimensions"] = sample
+            track.geometry["decoded_dimensions"] = track.frame_size
+            if padded:
+                track.geometry["possible_padding"] = True
+            else:
+                track.geometry["sample_size"] = "conflict" if all(sample) else "unverified"
         if ratio == "aperture":
             return "aperture"
         if ratio is None:
@@ -388,7 +401,7 @@ def track_display(path, track):
     return None
 
 
-def compare_stream(source, probe, expected, ratio, timeout):
+def compare_stream(source, probe, expected, ratio, timeout, size=None, geometry=None):
     """Drain both diagnostic streams concurrently, retaining no message bodies."""
     issue = threading.Event()
     expired = threading.Event()
@@ -431,12 +444,23 @@ def compare_stream(source, probe, expected, ratio, timeout):
                         raise ValueError
                     if not line.strip() or line.startswith(b"side_data|"):
                         continue
-                    prefix, _, tail = line.partition(b"=")
-                    if prefix != b"frame|sample_aspect_ratio":
+                    kind, *fields = line.strip().split(b"|")
+                    if kind != b"frame":
                         raise ValueError
+                    row = dict(item.split(b"=", 1) for item in fields if b"=" in item)
+                    if b"sample_aspect_ratio" not in row:
+                        raise ValueError
+                    if size is not None:
+                        raw = int(row.get(b"width", 0)), int(row.get(b"height", 0))
+                        if min(raw) <= 0 or geometry is None:
+                            raise ValueError
+                        if raw != size and "stream_size_frame" not in geometry:
+                            geometry.pop("possible_padding", None)
+                            geometry.update(sample_size="stream_mismatch", stream_size_frame=count,
+                                            stream_dimensions=raw, decoded_dimensions=size)
                     count += 1
-                    value = tail.split(b"|", 1)[0].strip()
-                    if value not in (b"N/A", b"0:1"):
+                    value = row[b"sample_aspect_ratio"]
+                    if ratio is not None and value not in (b"N/A", b"0:1"):
                         a, b = map(int, value.split(b":"))
                         if min(a, b) <= 0:
                             raise ValueError
@@ -454,19 +478,16 @@ def compare_stream(source, probe, expected, ratio, timeout):
             return "conflict" if conflict else None
 
 
-def check_avc(path, index, count, limits, timeout):
+def check_avc(path, index, count, limits, timeout, size=None, geometry=None):
     try:
         ratio = avc_description(path)
-        if ratio is None:
-            # No explicit pasp to override the normal per-frame check.
-            return None
         source = ["ffmpeg", "-nostdin", "-v", "error", "-xerror", *limits,
                   "-i", str(path), "-map", f"0:{index}", "-c:v", "copy",
                   "-bsf:v", "h264_mp4toannexb", "-f", "h264", "pipe:1"]
         probe = ["ffprobe", "-v", "error", "-protocol_whitelist", "pipe",
-                 "-f", "h264", "-show_entries", "frame=sample_aspect_ratio",
+                 "-f", "h264", "-show_entries", "frame=width,height,sample_aspect_ratio",
                  "-of", "compact", "pipe:0"]
-        return compare_stream(source, probe, count, ratio, timeout)
+        return compare_stream(source, probe, count, ratio, timeout, size, geometry)
     except (OSError, ValueError, struct.error):
         return "unverified"
 
@@ -547,7 +568,11 @@ def inspect_media(name, *, timeout=7200, expected_sha256=None):
             if result:
                 t.geometry["track_display"] = result
             if t.info.get("codec_name") == "h264":
-                result = check_avc(path, t.info["index"], t.count, LIMITS, timeout)
+                result = check_avc(path, t.info["index"], t.count, LIMITS, timeout,
+                                   t.frame_size, t.geometry)
+                if result == "unverified":
+                    t.geometry.pop("possible_padding", None)
+                    t.geometry.setdefault("sample_size", "unverified")
                 if result:
                     t.geometry["avc_aspect"] = result
     if fingerprint(path) != digest:
