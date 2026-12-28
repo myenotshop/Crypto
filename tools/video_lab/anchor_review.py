@@ -139,6 +139,35 @@ def clock_review(info, decoded):
                      "не доказывают потери. Отсутствие отметок не подтверждает полноту.")
 
 
+def frame_coverage(info, decoded, clock):
+    video = next(t for t in info["streams"] if t["kind"] == "video")
+    declared = video["declared_frames"]
+    count = len(decoded.frames)
+    edit = decoded.video_edit
+    notes = []
+    if declared is None:
+        notes.append("Заявленное число кадров неизвестно.")
+    elif declared != count:
+        notes.append(f"Кадров по данным файла — {declared}, декодировано — {count}.")
+    if edit["stored_samples"] != count:
+        notes.append(f'За пределами разбора осталось кадров в начале {edit["excluded_start"]}, '
+                     f'в конце {edit["excluded_end"]}.')
+    if edit["excluded_start_overlap_s"]:
+        notes.append("Пропущенный кадр пересекает начало монтажа "
+                     f'на {1000*edit["excluded_start_overlap_s"]:.9g} мс. Сверьте начало оригинала.')
+    if edit["last_overrun_s"]:
+        notes.append("Последний интервал выходит за границу монтажа. Сверьте конец оригинала.")
+    if "mp4_clock_shift" in info["flags"]:
+        notes.append("Временные метки при чтении сдвинуты относительно MP4.")
+    probe_hold = bool({"possible_short_hold", "possible_video_hold"}.intersection(video["flags"]))
+    if probe_hold != bool(clock["holds"]):
+        notes.append("Приём и таблица MP4 расходятся в оценке долгого показа.")
+    return dict(declared_frames=declared, decoded_frames=count, **edit,
+                state="review" if notes else "counts_match",
+                note=" ".join(notes + ["Сверены только декодированные кадры. "
+                                      "Совпадение чисел не доказывает полноту урока."]))
+
+
 def review(name):
     stage = "input"
     try:
@@ -172,6 +201,7 @@ def review(name):
                 raise
             bounds = decoded.video_bounds
             clock = clock_review(info, decoded)
+            coverage = frame_coverage(info, decoded, clock)
             del decoded
             stage = "size"
             size = timing.detail_size(snapshot)
@@ -183,6 +213,11 @@ def review(name):
             with timing.detail_reader(snapshot, size, len(bounds)) as read:
                 result = trace(bounds, source, read, size, timing.segment_hints,
                                holds=clock["holds"])
+            rows = result["rows"]
+            if (len(rows) != coverage["decoded_frames"]
+                    or any(row["frame"] != i for i, row in enumerate(rows))):
+                raise ValueError("frame rows")
+            coverage["rows"] = len(rows)
             stage = "changed"
             if media.fingerprint(snapshot) != digest:
                 raise ValueError("copy changed")
@@ -192,7 +227,8 @@ def review(name):
             raise ValueError("source changed")
         return dict(state="local_only", sha256=digest, size=size,
                     source_lines=source, anchor_trace=result, timing=clock,
-                    note="Отрезки по яркости, изменения по YUV420p. Номера кадров от нуля. "
+                    coverage=coverage,
+                    note=coverage["note"] + " Отрезки по яркости, изменения по YUV420p. Номера кадров от нуля. "
                          "Координаты даны до поворота. Звук не оценён. "
                          "Список отличий не заменяет просмотр и прослушивание.")
     except (OSError, ValueError, ArithmeticError, LookupError, TypeError, RuntimeError,

@@ -230,7 +230,8 @@ class Track:
         start, duration = num(i.get("start_time")), num(i.get("duration"))
         if not self.count:
             raise IntakeError("empty_stream")
-        if not self.audio and num(i.get("nb_frames")) not in (None, self.count):
+        declared = None if self.audio else num(i.get("nb_frames"))
+        if declared not in (None, self.count):
             self.flags.add("frame_count_mismatch")
         if start is not None and self.first is not None and abs(start-self.first) > max(self.tick, self.padding):
             self.flags.add("start_mismatch")
@@ -261,6 +262,8 @@ class Track:
                     channels=i.get('channels'), hold_threshold_s=sec(threshold), index=i["index"], rotation=rotation, max_sample_skew_s=sec(self.max_skew), kind=i["codec_type"], codec=i.get("codec_name"),
                     time_base=i["time_base"], declared_start_s=sec(start),
                     declared_duration_s=sec(duration), frames=self.count,
+                    declared_frames=(int(declared) if declared and declared > 0
+                                     and declared.denominator == 1 else None),
                     first_pts_s=sec(self.first), last_pts_s=sec(self.last),
                     last_end_s=sec(self.end), gaps=self.gaps, max_gap_s=sec(self.max_gap),
                     overlaps=self.overlaps, intervals=self.intervals,
@@ -328,7 +331,7 @@ def _check_video_steps(durations, offsets):
         raise IntakeError(VIDEO_BOUNDS_ERROR)
 
 
-def _clock_tables(path, tracks, *, require_video_bounds=False):
+def _clock_tables(path, tracks, *, require_video_bounds=False, video_edit=None):
     """Expected samples in presentation order, identified by local byte ranges."""
     with _mp4_reader(path) as (bounds, read, boxes, single):
         movie = single(bounds, b"moov")
@@ -442,6 +445,22 @@ def _clock_tables(path, tracks, *, require_video_bounds=False):
                         and samples[-1][0] == limit and samples[-1][3] == 0):
                     durations = durations[:-1]
                 _check_video_steps(durations, offsets)
+                if video_edit is not None:
+                    # Metadata only. Never decode excluded samples or rebase frame 0.
+                    before = sum(pts < 0 for pts, *_ in samples)
+                    overlap = 0
+                    if before:
+                        pts, _, _, step = samples[before-1]
+                        overlap = max(0, pts+step)
+                    video_edit.update(
+                        stored_samples=n, excluded_start=before,
+                        excluded_end=n-before-len(visible),
+                        edit_start_s=float(lead*track.tick),
+                        edit_end_s=None if limit is None else float((lead+limit)*track.tick),
+                        excluded_start_overlap_s=float(overlap*track.tick),
+                        last_overrun_s=(0.0 if limit is None else
+                                        float(max(0, visible[-1][2]+visible[-1][3]-lead-limit)
+                                              * track.tick)))
             result[track.info["index"]] = visible
         ranges.sort()
         _require_clock(all(a[1] <= b[0] for a, b in zip(ranges, ranges[1:])))

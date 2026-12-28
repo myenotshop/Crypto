@@ -51,7 +51,8 @@ def decode(path, info):
         tick = Fraction(s["time_base"])
         tracks[s["index"]] = SimpleNamespace(audio=s["kind"] == "audio", tick=tick,
                                              info=dict(s, sample_rate=1/tick))
-    table = media._clock_tables(path, tracks, require_video_bounds=True)
+    video_edit = {}
+    table = media._clock_tables(path, tracks, require_video_bounds=True, video_edit=video_edit)
     v, a = streams["video"], streams["audio"]
     vr, ar = table[v["index"]], table[a["index"]]
     vt, at = tracks[v["index"]].tick, tracks[a["index"]].tick
@@ -77,7 +78,7 @@ def decode(path, info):
     # inferred from the next timestamp or the audio duration.
     bounds = [(pts*vt, (pts+length)*vt) for _, _, pts, length in vr]
     return SimpleNamespace(frames=frames, times=times, pcm=pcm[:count],
-                           video_bounds=bounds, audio_begin=ar[0][2]*at,
+                           video_bounds=bounds, video_edit=video_edit, audio_begin=ar[0][2]*at,
                            rate=int(1/at), samples=int(duration/at),
                            padding=2048 if a["codec"] == "aac" else 0,
                            start=float(ar[0][2]*at), end=end)
