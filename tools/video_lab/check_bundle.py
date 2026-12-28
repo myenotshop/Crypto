@@ -2,9 +2,9 @@
 from hashlib import sha256
 from pathlib import Path
 
-NAME = "Enot-Video-0.4-rc3"
+NAME = "Enot-Video-0.4-rc3-link1"
 FILES = """check_bundle.py START.txt README.md Own.cmd Pilot.cmd Verify.cmd Recover.cmd
-own.py pilot.py reopen.py recover.py review.py review.html compare.html
+own.py url_import.py pilot.py reopen.py recover.py review.py review.html compare.html
 verify.py timeline.py media.py screen.py regions.py speech.py action.py action.html""".split()
 
 
