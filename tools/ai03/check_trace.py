@@ -39,6 +39,40 @@ def changes(original):
     yield 'extra_field', encode(dict(row, obsolete=True))
 
 
+def timing(source):
+    """Keep valid counts where possible. Test cases outside the initial matrix."""
+    clean = run(source)
+    assert clean.returncode == 0
+    with TemporaryDirectory() as tmp:
+        root = Path(tmp)/'copy'
+        shutil.copytree(source, root)
+        def check(t, ep, change):
+            path = root/f'events-{t}'
+            original = path.read_bytes()
+            rows = [json.loads(s) for s in original.decode().splitlines()]
+            target, = [r for r in rows if r['ep'] == ep]
+            change(target)
+            path.write_text(''.join(encode(r)+'\n' for r in rows))
+            bad = run(root)
+            assert bad.returncode != 0 and not bad.stdout, (t, ep, bad.stderr)
+            assert bad.stderr.splitlines()[-1].startswith('ValueError:'), bad.stderr
+            path.write_bytes(original)
+            print(encode([t, ep, 'blocked']))
+
+        bar = encode(experiment.sample('l')[2])
+        check(8, 'l-saved9', lambda e: e.update(delivery=['l-saved9',5,bar]))
+        check(8, 'h-off', lambda e: e.update(calls=False))
+        check(9, 'h-saved9', lambda e: e.update(delivery=[e['ep'],5,e['delivery'][2]]))
+        check(9, 'l-wrong', lambda e: e.update(delivery=['l-wrong',5,bar]))
+        check(10, 'l-near', lambda e: e.update(delivery=['l-near',5,bar]))
+        check(10, 'h-wrong', lambda e: e.update(ep='h-off'))
+        check(11, 'l-crossed', lambda e: e.update(delivery=None))
+        check(11, 'h-near', lambda e: e['actions'].update({'bound/BA':e['actions'].pop('bound/AB')}))
+        restored = run(root)
+        assert restored.returncode == 0 and restored.stdout == clean.stdout
+        print('recovered')
+
+
 def inspect(source, before):
     clean = run(source)
     assert clean.returncode == 0 and len(clean.stdout.splitlines()) == 57
@@ -77,5 +111,8 @@ if __name__ == '__main__':
         raise RuntimeError('assertions required')
     sys.addaudithook(experiment.a.offline)
     version, folder = sys.argv[1:]
-    assert version in ('before','after')
-    inspect(Path(folder), version == 'before')
+    if version == 'timing':
+        timing(Path(folder))
+    else:
+        assert version in ('before','after')
+        inspect(Path(folder), version == 'before')
