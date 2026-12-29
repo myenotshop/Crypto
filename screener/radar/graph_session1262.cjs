@@ -207,7 +207,16 @@ class GraphSession {
    catch(_){this.#fault=true;this.#view=empty('receipt_fault')}
   }
  }
- async refresh(){
+ async refresh(request=null){
+  // A direct graph consumer has no browser request identity. At the private
+  // browser binding only, commit the validated doc/rev into the same snapshot
+  // as its context, before durable candidate readback. No new receipt schema.
+  const binding=request===null?null:(()=>{
+   if(!request||Array.isArray(request)||typeof request!=='object'||Object.keys(request).sort().join('|')!=='doc|rev'||
+      typeof request.doc!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(request.doc)||
+      !Number.isSafeInteger(request.rev)||request.rev<2)throw Error('candidate-request');
+   return Object.freeze({doc:request.doc,rev:request.rev});
+  })();
   if(this.#closed||this.#fault||!this.#context)throw Error('session-unavailable');
   if(this.#busy)throw Error('graph-busy'); // rejected command, not queued or counted as dispatch
   this.#lastDenial=null;
@@ -231,7 +240,7 @@ class GraphSession {
    const rows=await this.#market(c.symbol,'1m',read,null);
    if(this.#context!==c||this.#closed)throw Error('superseded');
    const frozenRows=Object.freeze(Array.from(rows,row=>Object.freeze(Array.from(row))));
-   const snapshot=Object.freeze({attempt:a.id,source:'synthetic_loopback',serverTime,rows:frozenRows,readEvidence:Object.freeze(evidence.slice())});
+   const snapshot=Object.freeze({attempt:a.id,source:'synthetic_loopback',context,request:binding,serverTime,rows:frozenRows,readEvidence:Object.freeze(evidence.slice())});
    return c.handle.publish(snapshot,value=>{
     // "validated candidate" is not a claim that a GUI painted it.
     // Only an in-memory current view can hold it; no replay after restart.

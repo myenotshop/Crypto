@@ -8,7 +8,7 @@ function bindPilot(session,url){
  // Other exceptions retain the original fail-closed binding behavior.
  const establish=sym=>{try{session.setContext(++gen,sym);current.bound=true}catch(e){if(session.view?.state!=='receipt_fault')throw e}};
  return async function(source,m){
-  if(source.frame!==source.page.mainFrame()||source.frame.url()!==url||!m||Object.keys(m).sort().join('|')!=='doc|op|rev|sym'||!['SYNUSDT','ALTUSDT'].includes(m.sym)||typeof m.doc!=='string'||!/^[0-9a-f-]{36}$/.test(m.doc)||!Number.isSafeInteger(m.rev)||m.rev<1)deny();
+  if(source.frame!==source.page.mainFrame()||source.frame.url()!==url||!m||Object.keys(m).sort().join('|')!=='doc|op|rev|sym'||!['SYNUSDT','ALTUSDT'].includes(m.sym)||typeof m.doc!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(m.doc)||!Number.isSafeInteger(m.rev)||m.rev<1)deny();
   const {doc,rev,op,sym}=m;
   let retainedSymbol;
   if(op==='open'){
@@ -34,7 +34,7 @@ function bindPilot(session,url){
    if(session.view?.state==='receipt_fault'){/* sticky; never dispatch or acknowledge */}
    else if(op==='refresh'){
     if(busy)return {doc,rev,view:{state:'busy_current',source:'synthetic_loopback',context:null,snapshot:null}};busy=true;
-    try{await session.refresh()}catch(_){/* expose only guarded session state */}
+    try{await session.refresh({doc,rev})}catch(_){/* expose only guarded session state */}
     finally{busy=false}
    }else if(op==='ack'){
     if(busy)return {doc,rev,view:{state:'busy_current',source:'synthetic_loopback',context:null,snapshot:null}};

@@ -106,15 +106,19 @@ function buildPilot(html,{replyDeadlineMs=10000}={}){
  // Verify exact serialized candidate against the digest written by R before
  // publication. This is corruption detection, NOT authentication of the
  // host/market or a new journal read. A coordinated substitute can still
- // replace both values. Use a detached copy, so no object can change while
+ // replace both values plus context/request. Unchanged prior candidate pairs
+ // cannot be relabeled as a new explicit command. Use a detached copy, so no object can change while
  // WebCrypto is awaiting. The accepted schema has only ASCII JSON values.
  async function checkedReply(request,reply){
    if(reply?.doc!==request.doc||reply.rev!==request.rev)throw Error('bridge-context');
    const v=reply.view;if(v?.state!=='current_synthetic')return reply;
    const s=v.snapshot,c=v.context,h=v.candidateSha256;
    if(request.op!=='refresh'||v.source!=='synthetic_loopback'||!c||c.symbol!==request.sym||c.interval!=='1m'||
-      !Number.isSafeInteger(c.generation)||c.generation<0||!s||Object.keys(s).sort().join('|')!=='attempt|readEvidence|rows|serverTime|source'||
-      s.source!=='synthetic_loopback'||!evidenceShape(s.readEvidence)||!closedSnapshot(s)||
+      !Number.isSafeInteger(c.generation)||c.generation<0||!s||Object.keys(s).sort().join('|')!=='attempt|context|readEvidence|request|rows|serverTime|source'||
+      s.source!=='synthetic_loopback'||!s.context||Object.keys(s.context).sort().join('|')!=='generation|interval|symbol'||
+      s.context.symbol!==request.sym||s.context.interval!=='1m'||s.context.generation!==c.generation||
+      !s.request||Object.keys(s.request).sort().join('|')!=='doc|rev'||s.request.doc!==request.doc||s.request.rev!==request.rev||
+      !evidenceShape(s.readEvidence)||!closedSnapshot(s)||
       !s.rows.every(r=>r.slice(1).every(Number.isFinite))||typeof h!=='string'||!/^[0-9a-f]{64}$/.test(h))throw Error('candidate-envelope');
    const encoded=JSON.stringify(s);
    if(/[^\\x00-\\x7f]/.test(encoded))throw Error('candidate-encoding');
