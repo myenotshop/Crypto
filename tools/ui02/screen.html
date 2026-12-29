@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Енот · Разведчик · Учебный проход</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c121b;color:#edf3fa;font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1100px;margin:auto;padding:20px 27px 36px}header,.line,nav,.brand{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #283548;padding-bottom:18px}.brand{font-size:20px;letter-spacing:-.6px;font-weight:700}.brand svg{width:40px;height:36px}
+small,.sub,footer{color:#a3b4c9;font-size:13px}em{font-style:normal;color:#ffd289;background:#312a22;border:1px solid #554532;padding:5px 10px;font-size:13px;border-radius:7px}
+h1,h2,p{margin:0}h1{font-size:clamp(22px,3.6vw,34px);letter-spacing:-.8px}h2{font-size:17px;margin:0 0 10px;letter-spacing:-.3px}
+.hero{padding:22px 0 15px}.green{color:#66e2c0}.red{color:#ff9a8a}.blue{color:#8bbcff}
+article,details{background:#131e2c;border:1px solid #28394c;border-radius:14px;padding:19px;min-width:0}
+.grid{display:grid;grid-template-columns:minmax(0,1.78fr) minmax(275px,1fr);gap:14px}
+.price{font-size:29px;font-weight:650;letter-spacing:-.6px}
+#chart{display:block;width:100%;margin-top:6px}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;border-top:1px solid #2d3b4b;padding-top:13px}
+.metrics b{display:block;font-size:20px}.stat{font-size:29px;font-weight:650;letter-spacing:-.6px}button{cursor:pointer;background:#1b2b3e;border:1px solid #35495f;color:inherit;border-radius:8px;padding:9px 14px;font:inherit;font-weight:550}
+button:focus-visible,summary:focus-visible{outline:2px solid #68e6c5}button:hover{background:#2b3b50}button.primary{background:#70e3c6;color:#0b2825;border-color:transparent}
+.row{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #25374a;padding:9px 0}.row:last-child{border:0}
+.track{display:flex;gap:6px;margin:0 0 16px}.track i{height:4px;border-radius:5px;background:#2b3b51;flex:1}.track .on{background:#64dab9}
+nav{margin-top:17px;justify-content:flex-start;gap:7px}.note{color:#bdd0e4;font-size:14px;margin:10px 0 3px}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:14px}td,th{padding:9px 3px;border-bottom:1px solid #263649}th{color:#9fb4cb;font-weight:500}td:last-child,th:last-child{text-align:right}tr:last-child td{border-bottom:none}
+details{margin-top:14px}summary{cursor:pointer;font-weight:600}footer{margin-top:14px;overflow-wrap:anywhere}#report{margin-top:14px}#report[hidden]{display:none}#report p{margin:8px 0}#history{padding-left:20px}#history li{margin:6px 0}code{overflow-wrap:anywhere}button[hidden]{display:none}
+@media(max-width:760px){main{padding:15px 12px}.grid{grid-template-columns:1fr;gap:10px}article,details{padding:14px}.hero{padding-top:14px}.brand{font-size:18px}table{font-size:13px}button{padding:8px 10px}.row{padding:6px 0}header{gap:7px}.brand svg{width:32px}.metrics b{font-size:18px}.stat{font-size:25px}}
+</style>
+<main>
+<header><div class="brand"><svg viewBox="0 0 50 44" aria-hidden="true"><path d="M4 20 4 3 18 8Q25 5 32 8L46 3 46 20 49 26 34 38 25 42 16 38 1 26Z" fill="#a7bcd5"/><path d="M1 25 12 16 25 21 38 16 49 25 35 33 25 28 15 33Z" fill="#263c52"/><circle cx="14" cy="24" r="3" fill="#77eacc"/><circle cx="36" cy="24" r="3" fill="#77eacc"/><path d="M20 34H30L25 39Z" fill="#132333"/></svg>Енот <small>Разведчик · v0.1</small></div><em>Имитация · без заявок</em></header>
+<div class="hero line"><div><small id="phase"></small><h1 id="title"></h1></div><span id="subtitle" class="sub"></span></div>
+<div class="track" id="track"></div>
+<div class="grid">
+<article><div class="line"><h2 id="symbol"></h2><small id="clock"></small></div>
+<svg id="chart" viewBox="0 0 560 250" role="img" aria-label="Наблюдаемая цена и уровни плана"></svg>
+<div class="metrics" id="metrics"></div></article>
+<article><h2 id="right"></h2><div id="account"></div><p class="note" id="why"></p>
+<nav><button id="pause" class="primary">Пауза</button><button id="next">Дальше</button><button id="restart">Сначала</button></nav></article>
+<article><div class="line"><h2>Отбор за минуту</h2><small>3 проверено · 2 кандидата</small></div>
+<table><thead><tr><th>Пара</th><th>Оборот</th><th>OI</th><th>Решение</th></tr></thead><tbody id="list"></tbody></table>
+<p class="note">Порог оборота 150. Из прошедших фильтр первой рассматриваем пару с большим открытым интересом (OI).</p></article>
+<article><h2>План до входа</h2><div id="rules"></div><p class="note">Уровни условные. Выход в основном примере через 60 секунд. Все суммы в учебных единицах.</p></article>
+</div>
+<article id="report" hidden><h2>Проверка решения</h2><div id="analysis"></div></article>
+<details><summary>Журнал эпизода</summary><ol id="history"></ol><p id="times" class="sub"></p></details>
+<footer id="foot"></footer></main>
+<script>
+const data=/*EPISODE*/null;
+const $=id=>document.getElementById(id),p=data.plan,r=data.result;
+const key='ui02/'+p.episode+'/'+p.pin;
+const money=n=>n>0?'+'+n:String(n).replace('-','−');
+const item=(a,b)=>'<div class="row"><span>'+a+'</span><b>'+b+'</b></div>';
+const metric=(a,b)=>'<div><small>'+a+'</small><b>'+b+'</b></div>';
+const last=7;
+let pos=0,paused=false,timer,storage=true;
+try{const s=JSON.parse(localStorage.getItem(key));if(s&&Number.isInteger(s.pos)&&s.pos>=0&&s.pos<=last){pos=s.pos;paused=s.paused===true}}catch{storage=false}
+function draw(){
+const done=pos===last,active=pos>0,seen=active?r.marks.slice(0,pos):[];
+const price=done?r.exit:active?seen.at(-1).price:p.entry;
+const seconds=done?60:active?seen.at(-1).seconds:0;
+try{localStorage.setItem(key,JSON.stringify({pos,paused}))}catch{storage=false}
+$('phase').textContent=done?'Итог · учебная сделка закрыта':active?'Сопровождение · лонг':'Отбор завершён · план сохранён';
+$('title').textContent=done?'Итог после комиссий  '+money(r.net):active?'Открыта 1 учебная позиция':'План входа в лонг';
+$('subtitle').textContent=done?'Запись завершена':paused?'Пауза воспроизведения':'Ускоренный повтор · 1 минута';
+$('track').innerHTML=Array.from({length:last+1},(_,i)=>'<i class="'+(i<=pos?'on':'')+'"></i>').join('');
+$('symbol').textContent=p.symbol+'   /   '+price;
+$('clock').textContent=active?'После входа · '+seconds+' с':'M1 · до исполнения';
+const x=t=>18+(t+60)*3.65,y=v=>215-(v-40)*4.6;
+const a=p.first.map((v,i)=>[15*i-60,v]).concat(seen.map(m=>[m.seconds,m.price]));
+if(done)a.push([60,price]);
+const label=(u,v,t,c)=>'<text x="'+u+'" y="'+v+'" fill="'+c+'" font-size="16">'+t+'</text>';
+let g='';
+for(const [v,t,c] of [[p.target,'Цель','#65dfbc'],[p.entry,'Вход','#91baff'],[p.stop,'Стоп','#ff9c91']]){
+g+='<path d="M12 '+y(v)+'H462" stroke="'+c+'" opacity=".58" stroke-dasharray="5 5"/>'+label(470,y(v)+5,t+' '+v,c)}
+g+='<path d="M237 16V221" stroke="#476078" stroke-dasharray="3 5"/>';
+g+='<polyline fill="none" stroke="#72dfc3" stroke-linejoin="round" stroke-width="3.2" points="'+a.map(([t,v])=>x(t)+','+y(v)).join(' ')+'"/>';
+for(const [t,v] of a)g+='<circle cx="'+x(t)+'" cy="'+y(v)+'" r="4" fill="#7ce3c7"/>';
+g+=label(12,241,'−60 с','#a7bdd1')+label(225,241,'0 с','#a7bdd1')+label(412,241,'+60 с','#a7bdd1');
+if(active)g+=label(x(seconds)-10,y(price)-13,price,'#fff');
+$('chart').innerHTML=g;
+$('metrics').innerHTML=metric('Вход',p.entry)+metric('Стоп',p.stop)+metric('Цель',p.target);
+$('right').textContent=done?'Итог счёта':active?'Учебный счёт':'Расчёт риска';
+$('account').innerHTML=done?'<div class="stat green">'+r.cash+' <small>из '+p.initial+' в начале</small></div>'+item('Выход',r.exit)+item('До расходов',money(r.exit-p.entry))+item('Комиссии','−'+r.fees)+item('Просадка',r.dd):
+active?'<div class="stat">'+(r.entries[0].after+price)+' <small>стоимость счёта</small></div>'+item('Свободно',r.entries[0].after)+item('Цена сейчас',price)+item('Уплачено',p.fee)+item('Изменение',money(r.entries[0].after+price-p.initial)):
+item('Начальный баланс',p.initial)+item('Резерв на вход',p.entry+p.fee)+item('До стопа',p.entry-p.stop)+item('С учётом комиссий',p.risk);
+$('why').textContent=done?'Цена выхода подтверждена. Остаток позиции равен нулю.':active?'Оцениваем по последней цене. Комиссия выхода ещё не списана.':'Риск при выходе по 40 равен 22. Это предел этого примера.';
+$('rules').innerHTML=item('Объём','1 ед.')+item('Условие входа','Точно по '+p.entry)+item('Срок','60 сек.')+item('Отмена','Нет цены или допуска');
+$('list').innerHTML=p.universe.map(u=>'<tr><td>'+u.symbol+'</td><td>'+u.volume+'</td><td>'+(u.oi??'—')+'</td><td>'+({selected:'Первая по OI',capital:active?'Мало средств':'Вторая по OI',filter:'Ниже порога'})[u.reason]+'</td></tr>').join('');
+$('report').hidden=!done;
+$('analysis').textContent='';
+if(done)$('analysis').innerHTML='<p>Выход по времени дал <b class="green">'+money(r.net)+'</b>. Если через 20 секунд при падении на 8 единиц выйти по наблюдаемой цене 52, получилось бы <b class="red">'+money(r.alternative)+'</b> с комиссиями. Такой цены исполнения никто не гарантирует.</p><p>Выбор лидера оборота TEST-B#1 дал бы '+money(r.other)+'. Пропуск дал бы 0. Один пример не доказывает преимущества правила.</p><p>Контроль ошибки. В отдельной копии без цены выхода итог остался <b>неизвестным</b>.</p>';
+const events=['Состав сохранён до отбора.','TEST-C#1 исключена по обороту.','Зафиксирован план TEST-A#1.','Вход по 60. После комиссии осталось 40. Для TEST-B#1 нужно 71.','Сопровождение позиции.','Выход и обе комиссии сверены.','Отдельный контроль без подтверждения выхода.'];
+$('history').innerHTML=data.events.slice(0,done?7:active?5:3).map(e=>'<li>'+events[e.seq-1]+'</li>').join('');
+$('times').textContent='На момент решения возраст цены '+(p.decision-p.priceTime)+' мс. Получена за '+(p.decision-p.received)+' мс, проверена за '+(p.decision-p.verified)+' мс до решения.';
+$('foot').textContent='Эпизод '+p.episode+' · '+p.source+' · запись учебного движка'+(storage?'':' · сохранение шага недоступно');
+$('next').hidden=$('pause').hidden=done;$('pause').textContent=paused?'Продолжить':'Пауза';
+clearTimeout(timer);if(!done&&!paused)timer=setTimeout(()=>{pos++;draw()},pos?1750:3500)
+}
+$('pause').onclick=()=>{paused=!paused;draw()};
+$('next').onclick=()=>{pos=Math.min(last,pos+1);paused=true;draw()};
+$('restart').onclick=()=>{pos=0;paused=false;draw()};draw();
+</script></html>
