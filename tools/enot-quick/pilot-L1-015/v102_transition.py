@@ -82,8 +82,8 @@ class Check(unittest.TestCase):
         self.assertIn(b'app-' + digest[:16], header)
         ref = ast.parse(Path(__file__).read_bytes())
         with zipfile.ZipFile(io.BytesIO(payload)) as z:
-            self.assertEqual(len(set(z.namelist())), 19)
-            self.assertEqual(len(z.namelist()), 19)
+            self.assertEqual(len(set(z.namelist())), 20)
+            self.assertEqual(len(z.namelist()), 20)
             self.assertLess(sum(i.file_size for i in z.infolist()), 3000000)
             self.assertIsNone(z.testzip())
             for n in z.namelist():
@@ -97,7 +97,7 @@ class Check(unittest.TestCase):
                     self.assertEqual(len(body(ref)), 1)
                     self.assertEqual(body(ref), body(ast.parse(src)))
                 if file == 'quick.py':
-                    self.assertLess(src.index(b'if delivery_action('), src.index(b'=review('))
+                    self.assertLess(src.index(b'delivery_action(pending,False)'), src.index(b'=review('))
                     self.assertIn(b'if retry_only or row.get', src)
                 if file == 'readers.py':
                     self.assertIn(b'path=alternate', src)

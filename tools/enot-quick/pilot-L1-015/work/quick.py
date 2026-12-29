@@ -103,7 +103,8 @@ def confirmed(row,key,head,legacy=False):
     kb,report=video_memory.paths(key) if legacy else hq_paths(key)
     row.update(url=root+quote(report),kb=root+quote(kb))
     row['state']+=' · Оба разбора прочитаны из main · кандидат · '+head[:10]
-    print(row['state'],flush=True)
+    try:print(row['state'],flush=True)
+    except OSError:pass
 
 
 def prepare_next(p,home,base,catalog=None):
@@ -136,8 +137,40 @@ def delivery_action(pending, retry_only):
     return 'deliver'
 
 
+def retry_lesson(base, path, report, entries, limit):
+    from media import fingerprint, local_path
+    from l1_retry import resend, PacketError
+    row=entries[0]
+    with locked(base):
+        watch.focus(1)
+        watch.stage('Сверка выбранного видео и прежнего пакета')
+        src=local_path(local_file(path))
+        before=src.stat()
+        digest=fingerprint(src)
+        after=src.stat()
+        if (before.st_ino,before.st_size,before.st_mtime_ns)!=(after.st_ino,after.st_size,after.st_mtime_ns):
+            raise IntakeError('Видео изменилось во время проверки.')
+        def close(key):
+            resume_queue.Book(base).delivered(key)
+        try:
+            key,head,obj,note,known=resend(base,digest,hq.GitHub(),hq,directory,linked,dump,close)
+        except (PacketError,IntakeError) as exc:
+            msg=str(exc)
+            if msg.startswith('Нужен вход GitHub'):
+                msg='Не удалось подтвердить доступ. Проверьте связь и права GitHub, затем повторите досылку.'
+            row['state']=msg+' · Новый разбор не начат. При конфликте сохраните обе версии для сверки.'
+        except Exception:
+            row['state']='Нет подтверждения передачи. Проверьте связь, права и диск, затем повторите «Дослать».'
+        else:
+            row.update(already=known,packet_key=key,verified_head=head,**{k:obj[k] for k in ('frames','pictures','cues')})
+            row['state']=note+f" · В записи Штаба {obj['frames']} кадров, {obj['pictures']} иллюстраций, {obj['cues']} реплик"
+            confirmed(row,key,head)
+        watch.emit('row','url' in row,row['state'])
+    return report,entries,limit
+
+
 def execute(home,paths,dual=False,cap=None,send=False,whole=False,mode='study',ticket=None,*,retry_only=False):
-    if retry_only and (not send or ticket or len(paths)!=1 or os.environ.get('ENOT_FIRST_TEST')!='1'):
+    if retry_only and (mode!="study" or whole or not send or ticket or len(paths)!=1 or os.environ.get('ENOT_FIRST_TEST')!='1'):
         raise IntakeError('Досылка доступна только для одного урока.')
     home=home.resolve()
     base=directory(home,'EnotQuick')
@@ -146,11 +179,13 @@ def execute(home,paths,dual=False,cap=None,send=False,whole=False,mode='study',t
     if mode not in MODES or (cap is None and (whole or (dual and len(paths)>1))) or (
             cap is not None and (type(cap)!=int or not 1<=cap<=budget.MAX)):
         raise IntakeError('Неверный лимит.')
-    for exe in (('ffmpeg','ffprobe') if paths else ()):
-        if not shutil.which(exe):raise IntakeError('Не найден '+exe+'. Проверьте PATH.')
     limit=Limit(cap)
     entries=[dict(name=p.name,state='В очереди') for p in paths]
     report=base/('queue-'+time.strftime('%Y%m%d-%H%M%S')+'-'+uuid.uuid4().hex[:5]+'.html')
+    if retry_only:
+        return retry_lesson(base,paths[0],report,entries,limit)
+    for exe in (('ffmpeg','ffprobe') if paths else ()):
+        if not shutil.which(exe):raise IntakeError('Не найден '+exe+'. Проверьте PATH.')
     with locked(base), ThreadPoolExecutor(max_workers=1,thread_name_prefix="EnotPrep") as prep:
         book=resume_queue.Book(base)
         book.begin(paths,(dual,cap,send,whole,mode),ticket)
@@ -239,15 +274,7 @@ def execute(home,paths,dual=False,cap=None,send=False,whole=False,mode='study',t
                 try:
                     key,captions=hq.source_id(folder,m)
                     pending=directory(base,'to-hq-v2')/(key+'.json')
-                    if delivery_action(pending,retry_only)=='deliver':
-                        watch.stage('Передача сохранённого пакета')
-                        head=hq.deliver(connection(),pending)
-                        e['state']='Передан прежний пакет. Текущая подборка не проверялась'
-                        confirmed(e,key,head)
-                        book.delivered(key)
-                        watch.emit('row',True,e['state'])
-                        dashboard(report,entries,limit,dual)
-                        continue
+                    delivery_action(pending,False)
                     watch.stage('Сверка с базой Штаба')
                     head,known=hq.retry(lambda:hq.existing(connection(),key))
                     if known is not None:
@@ -427,20 +454,31 @@ def benchmark(home,*args,send_metrics=False,retry_only=False):
         if args[1] and not retry_only:
             from readers import check
             for side in ('A','B'):check(side)
-        if args[3]:hq.retry(lambda:hq.snapshot(hq.GitHub()))
+        if args[3] and not retry_only:hq.retry(lambda:hq.snapshot(hq.GitHub()))
         report,rows,limit=execute(home,*args,retry_only=retry_only)
         row=rows[0]
         sent='url' in row
         if retry_only or row.get('already') or 'folder' not in row and sent:run.raw['cached']=True
         run.raw.update({k:row[k] for k in ('frames','pictures','cues','audit','review_time','send_time','send_attempt_s') if k in row})
+        if retry_only:
+            run.raw.update(action='retry_only',counts_source='verified_remote' if sent else 'none')
+            if sent:run.raw.update(packet_key=row['packet_key'],verified_head=row['verified_head'])
         run.raw.update(status='already_present' if row.get('already') else 'candidate_read_back' if sent else 'incomplete',
                        fresh=bool(sent and not run.raw['cached'] and 'review_time' in row and 'send_time' in row),
                        semantic_quality='unverified')
-        run.flush()
-        seconds=run.raw['seconds']
-        watch.emit('log','От запуска до результата · '+watch.clock(seconds)+' · '+run.path.name)
-        dashboard(report,rows,limit,args[1])
-        if send_metrics and args[3]:
+        try:
+            run.flush()
+            watch.emit('log','От запуска до результата · '+watch.clock(run.raw['seconds'])+' · '+run.path.name)
+        except OSError:
+            if not retry_only:raise
+            watch.emit('log','Не удалось сохранить местный замер. Проверьте диск.')
+        try:
+            dashboard(report,rows,limit,args[1])
+        except OSError:
+            if not retry_only:raise
+            report=None
+            watch.emit('log','Местный отчёт не записан. После проверки диска повторите «Дослать».')
+        if send_metrics and args[3] and not retry_only:
             try:
                 hq.retry(lambda:publish_stats(hq.GitHub(),run.raw,run_id))
                 watch.emit('log','Замер проверен в закрытом GitHub.')
@@ -496,7 +534,7 @@ def ui(home,ready=None):
         except Exception as exc:
             messagebox.showerror('Видео',str(exc),parent=root)
             return
-        if retry_only and not messagebox.askyesno('Дослать', 'Передать в закрытый Штаб прежний пакет выбранного урока без нового разбора? Новые кадры не добавятся.',parent=root):return
+        if retry_only and not messagebox.askyesno('Дослать', 'Передать в закрытый Штаб прежний пакет выбранного урока без нового разбора? Новые кадры не добавятся. Если пакета нет, только проверить запись в Штабе.',parent=root):return
         send_metrics=publish.get() and not retry_only
         panel.pack_forget()
         progress=ttk.Frame(root,padding=12)
