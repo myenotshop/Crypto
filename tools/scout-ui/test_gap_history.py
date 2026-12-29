@@ -186,3 +186,20 @@ class Gaps(unittest.TestCase):
         text = self.check()
         self.assertEqual(text.count("не удалось записать"), 3)
         self.assertNotIn("pass", text)
+
+    def test_changed_capture_even_with_rebuilt_inventory(self):
+        self.make({700: None}, {})
+        capture, = (self.stage / "journal").glob("*.capture")
+        capture.write_bytes(b"{}")
+        self.reseal()
+        self.check(2)
+
+    def test_other_snapshot_capture_under_correct_name(self):
+        self.make({}, {70: None})
+        earlier, = (self.stage / "journal").glob("*.capture")
+        self.make({700: None}, {})
+        now, = (self.stage / "journal").glob("*.capture")
+        self.assertNotEqual(earlier.read_bytes(), now.read_bytes())
+        now.write_bytes(earlier.read_bytes())
+        self.reseal()
+        self.check(2)

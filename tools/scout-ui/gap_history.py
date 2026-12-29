@@ -73,6 +73,41 @@ def _calls(trial, pin, candidates, cards):
     return lines or ["Оба инструмента без пригодных данных. Вызовов ролей не было."]
 
 
+def _input_lines(name, plan, problems):
+    # The sealed audit source may contain later observations. A missing
+    # observation and a delivery after the snapshot must look identical.
+    at = plan["input"]["at_ms"]
+    source = {c["symbol"]: c["inputs"] for c in plan["source"][1]["candidates"]}
+    for problem in problems:
+        symbol, field, reason, _, _ = problem
+        if reason not in {"missing", "unavailable"}:
+            yield from app.InputRefused(name, [problem]).lines
+            continue
+        tick = source[symbol].get(field)
+        label = {"oi": "OI", "price": "Цена среза"}[field]
+        detail = "нет наблюдения к срезу"
+        if tick and tick["available_ms"] is not None and tick["available_ms"] <= at:
+            verified = tick["verified_ms"]
+            require(verified is None or verified > at, "Unexpected unavailable input")
+            detail = "получено, но не подтверждено к срезу"
+        yield f"{symbol} · {label} · {detail}"
+
+
+def _capture(journal, plan):
+    # case1 registers an empty listing prefix at the snapshot. Do not infer
+    # that prefix from later permissions or merely trust a matching filename.
+    registration = case.lr.pin(case.PLAN)
+    names, prefix = case.lr.before(case.PLAN, registration, case.SID, [])
+    roster = plan["source"][0]
+    require(roster["kind"] == "roster" and roster["at_ms"] == case.M.at_ms
+            and roster["source"] == case.SOURCE and roster["symbols"] == list(names),
+            "Wrong roster")
+    seal = case.lr._seal(registration, case.SID, prefix, journal / "source", plan["head"])
+    capture = app.digest(app.as_bytes([registration, case.SID])) + ".capture"
+    require((journal / capture).read_bytes() == app.as_bytes(dict(prefix=prefix, seal=seal)),
+            "Wrong snapshot capture")
+
+
 def _read(root, name, prior):
     require(root.is_absolute() and not str(root).startswith(("//", chr(92) * 2)), "Local path")
     store = app.Episodes(root)
@@ -101,6 +136,7 @@ def _read(root, name, prior):
             and len(cards) == 2 * len(case.ROLES), "Incomplete attempt")
     # The native receipt prioritizes missing inputs. Independently replay
     # confirmation evidence also for the OTHER symbol on this same inventory.
+    _capture(journal, plan)
     inputs = app._input_problems(journal, plan, cards)
     quotes = app._quote_gaps(journal, plan, cards)
     primary = inputs if inputs else quotes
@@ -109,7 +145,7 @@ def _read(root, name, prior):
             "Disagreement with native receipt")
     lines = [HEADER, f"Эпизод {name} · общий план не создан"]
     if inputs:
-        lines.extend(["Обязательные данные на срезе", *app.InputRefused(name, inputs).lines])
+        lines.extend(["Обязательные данные на срезе", *_input_lines(name, plan, inputs)])
     if quotes:
         lines.extend(["Подтверждение цены к решению", *app.QuoteUnconfirmed(name, quotes).lines])
     lines.append("По указанным выше инструментам решения нет. Это не отказ участника.")
