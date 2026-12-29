@@ -112,12 +112,29 @@ def _preflight(port, deadline_s):
     if type(deadline_s) not in (int,float) or not math.isfinite(deadline_s) or not 0<deadline_s<=5:
         raise ValueError("deadline")
 
-def capture(port, *, deadline_s=.5):
+def _bound_request(intent):
+    """Only a closed synthetic route set; never caller URL/headers/host.
+
+    A request target proves what was asked for, not the identity or truth of
+    the returned candles. The time request is global; klines names the symbol.
+    """
+    if not isinstance(intent,Intent) or intent.symbol not in ("SYNUSDT","ALTUSDT"):
+        raise ValueError("unsupported-bound-fixture-intent")
+    if intent.endpoint=="time":
+        target=b"/fixture/time"
+    elif intent.endpoint=="klines":
+        target=(f"/fixture/klines?symbol={intent.symbol}&interval=1m&limit=151").encode("ascii")
+    else:
+        raise ValueError("unsupported-bound-fixture-endpoint")
+    return b"GET "+target+b" HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
+
+def capture(port, *, deadline_s=.5, bound_intent=None):
     """Return observation, complete raw body or None. The deadline includes EOF.
     Non-200: preserve exact U header observation; body intentionally ignored.
     200 with unknown framing/read error: raise BodyFault, T stays sticky unknown.
     """
     _preflight(port,deadline_s)
+    request=U._REQUEST if bound_intent is None else _bound_request(bound_intent)
     deadline=time.monotonic()+deadline_s
     def left():
         n=deadline-time.monotonic()
@@ -127,7 +144,7 @@ def capture(port, *, deadline_s=.5):
     try:
         with socket.socket(socket.AF_INET,socket.SOCK_STREAM) as s:
             s.settimeout(left()); s.connect(("127.0.0.1",port))
-            s.settimeout(left()); s.sendall(U._REQUEST)
+            s.settimeout(left()); s.sendall(request)
             buf=bytearray()
             while True:
                 left()
@@ -159,7 +176,7 @@ def capture(port, *, deadline_s=.5):
             raise BodyFault(obs,"body-timeout-or-io") from e
         raise
 
-def acquire_fixture(authority, intent, port, *, deadline_s=.5, cancelled=lambda:False):
+def acquire_fixture(authority, intent, port, *, deadline_s=.5, cancelled=lambda:False, bound_route=False):
     """One explicit synthetic attempt. Never returns a packet before outcome commit.
     If status/framing not trustworthy, T denies after opaque transport. Fully
     received but bad JSON is known HTTP 200 + no data, not automatic retry.
@@ -167,11 +184,13 @@ def acquire_fixture(authority, intent, port, *, deadline_s=.5, cancelled=lambda:
     if not isinstance(authority,T.Authority) or not isinstance(intent,Intent):
         raise ValueError("invalid-fixture-authority-or-intent")
     _preflight(port,deadline_s)
+    if type(bound_route) is not bool: raise ValueError("bound-route-mode")
+    if bound_route: _bound_request(intent) # before authority claim or socket
     observed=None; candidate=None; issue="not-dispatched"
     def callback():
         nonlocal observed,candidate,issue
         try:
-            observed,body=capture(port,deadline_s=deadline_s)
+            observed,body=capture(port,deadline_s=deadline_s,bound_intent=intent if bound_route else None)
         except BodyFault as e:
             observed=e.observation; issue=e.reason
             raise
