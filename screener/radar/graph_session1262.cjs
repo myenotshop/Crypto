@@ -1,0 +1,145 @@
+'use strict';
+// X: one synthetic M1 snapshot per explicit request. One local graph owner,
+// one existing T/V/W child, separate receipt journal. No GUI, live data,
+// scheduler, restart/retry, recovery of current view, or trading.
+const fs=require('node:fs'),crypto=require('node:crypto'),vm=require('node:vm'),path=require('node:path');
+const {DatabaseSync}=require('node:sqlite');
+const {PipeOwner}=require('./pipe_client1260.cjs');
+const GRAPH_SHA='ca1cd119eaa4d6fc0e86e8afdf44c5f7d78907c09803297cfa3eb7348fe43bea';
+const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
+function graphMath(htmlFile){
+ const html=fs.readFileSync(htmlFile);
+ if(sha(html)!==GRAPH_SHA)throw Error('graph-pin');
+ const text=html.toString('utf8');
+ if(!text.includes('СИНТЕТИКА · ТЕСТОВЫЙ ФАЙЛ · НЕ РЫНОК'))throw Error('graph-source');
+ function slice(a,b){if(text.split(a).length!==2)throw Error('graph-marker');const i=text.indexOf(a),j=text.indexOf(b,i+a.length);if(j<=i)throw Error('graph-marker');return text.slice(i,j)}
+ return vm.runInNewContext(slice("const frames={'1m':'1 м'","// AI02's equal adjacent bars")+'\n'+slice('function decodeKlines(raw,f){','const stamp=')+'\nmarket',{}, {timeout:1000});
+}
+const config=db=>{
+ db.exec('PRAGMA journal_mode=DELETE; PRAGMA synchronous=EXTRA; PRAGMA busy_timeout=0');
+ if(db.prepare('PRAGMA synchronous').get().synchronous!==3||db.prepare('PRAGMA journal_mode').get().journal_mode!=='delete')throw Error('receipt-config');
+};
+const SCHEMA=`CREATE TABLE receipts(seq INTEGER PRIMARY KEY, attempt TEXT NOT NULL, generation INTEGER NOT NULL, symbol TEXT NOT NULL, event TEXT NOT NULL, detail TEXT NOT NULL);
+PRAGMA user_version=1;`;
+function provisionReceipt(file){
+ // Only explicit synthetic setup, no implicit recreation in GraphSession.
+ const fd=fs.openSync(file,'wx',0o600);fs.closeSync(fd);
+ const db=new DatabaseSync(file);
+ try{config(db);db.exec(SCHEMA)}finally{db.close()}
+ const d=fs.openSync(path.dirname(file),'r');try{fs.fsyncSync(d)}finally{fs.closeSync(d)}
+}
+const terminal=new Set(['validated_candidate','failed_unknown_delivery','failed_no_candidate','superseded','unresolved_on_restart']);
+function histories(db){
+ const rows=db.prepare('SELECT seq,attempt,generation,symbol,event,detail FROM receipts ORDER BY seq').all();
+ const attempts=new Map();let seq=0;
+ for(const r of rows){
+  if(r.seq!==++seq||!/^[0-9a-f-]{36}$/.test(r.attempt)||!Number.isSafeInteger(r.generation)||r.generation<0||!/^[A-Z0-9]{1,24}USDT$/.test(r.symbol)||typeof r.detail!=='string')throw Error('receipt-invalid');
+  let a=attempts.get(r.attempt);
+  if(r.event==='started'){
+   if(a||r.detail!=='synthetic_loopback')throw Error('receipt-start');
+   a={id:r.attempt,generation:r.generation,symbol:r.symbol,events:[],done:false,phase:0};attempts.set(r.attempt,a);
+  }else{
+   if(!a||a.done||a.generation!==r.generation||a.symbol!==r.symbol)throw Error('receipt-context');
+   if(r.event==='read_intent'&&r.detail==='time'&&a.phase===0)a.phase=1;
+   else if(r.event==='read_delivered'&&r.detail==='time'&&a.phase===1)a.phase=2;
+   else if(r.event==='read_intent'&&r.detail==='klines'&&a.phase===2)a.phase=3;
+   else if(r.event==='read_delivered'&&r.detail==='klines'&&a.phase===3)a.phase=4;
+   else if(terminal.has(r.event)){
+     if(r.event==='validated_candidate'&&(a.phase!==4||!/^[0-9a-f]{64}$/.test(r.detail)))throw Error('receipt-candidate');
+     a.done=true;
+   }else throw Error('receipt-transition');
+  }
+  a.events.push(Object.freeze({...r}));
+ }
+ return [...attempts.values()].map(a=>Object.freeze({...a,events:Object.freeze(a.events)}));
+}
+class Receipt {
+ #db; #file; #identity; #failed=false;
+ constructor(file){
+   this.#file=path.resolve(file);
+   const st=fs.lstatSync(this.#file);if(!st.isFile()||st.isSymbolicLink())throw Error('receipt-file');
+   this.#identity=[st.dev,st.ino];this.#db=new DatabaseSync(this.#file);
+   try{config(this.#db);if(this.#db.prepare('PRAGMA user_version').get().user_version!==1||this.#db.prepare('PRAGMA integrity_check').get().integrity_check!=='ok')throw Error('receipt-schema');this.read()}
+   catch(e){this.#db.close();throw e}
+ }
+ #check(){if(this.#failed)throw Error('receipt-sticky');const s=fs.lstatSync(this.#file);if(!s.isFile()||s.dev!==this.#identity[0]||s.ino!==this.#identity[1]){this.#failed=true;throw Error('receipt-replaced')}}
+ read(){this.#check();return histories(this.#db)}
+ add(a,event,detail){
+   this.#check();
+   try{
+    this.#db.exec('BEGIN IMMEDIATE');
+    if(event==='started'&&histories(this.#db).some(a=>!a.done))throw Error('historical-delivery-unresolved');
+    const v=this.#db.prepare('INSERT INTO receipts(attempt,generation,symbol,event,detail) VALUES(?,?,?,?,?)').run(a.id,a.generation,a.symbol,event,detail);
+    const before=histories(this.#db);const last=before.find(t=>t.id===a.id).events.at(-1);
+    if(last.seq!==Number(v.lastInsertRowid)||last.event!==event||last.detail!==detail)throw Error('receipt-before-commit');
+    this.#db.exec('COMMIT');this.#check();
+    const after=histories(this.#db).find(t=>t.id===a.id).events.at(-1);
+    if(JSON.stringify(last)!==JSON.stringify(after))throw Error('receipt-readback');
+   }catch(e){try{if(this.#db.isTransaction)this.#db.exec('ROLLBACK')}catch(_){}this.#failed=true;throw e}
+ }
+ close(){this.#db.close()}
+}
+const empty=(state,context=null)=>Object.freeze({state,source:'synthetic_loopback',context,snapshot:null});
+class GraphSession {
+ #receipt; #owner; #market; #context=null; #busy=false; #fault=false; #closed=false; #view=empty('no_current_snapshot');
+ constructor({receipt,gate,port,html}){
+  this.#market=graphMath(html);this.#receipt=new Receipt(receipt);
+  try{this.#owner=new PipeOwner(gate,port)}catch(e){this.#receipt.close();throw e}
+ }
+ get view(){return this.#view}
+ history(){return this.#receipt.read()}
+ // Explicit historical closure; says NOTHING about whether an actual GET occurred.
+ // It cannot clear the T authority. No automatic retry and no recovered snapshot.
+ acknowledgeUnknowns(){
+  if(this.#busy||this.#closed||this.#fault)throw Error('session-unavailable');
+  try{for(const a of this.history().filter(x=>!x.done))this.#receipt.add(a,'unresolved_on_restart','delivery_unknown_not_no_get')}
+  catch(e){this.#fault=true;this.#view=empty('receipt_fault');throw e}
+ }
+ setContext(generation,symbol){
+  if(this.#closed||this.#fault)throw Error('session-unavailable');
+  const handle=this.#owner.setContext(generation,symbol,'1m');
+  this.#context={generation,symbol,handle};this.#view=empty('no_current_snapshot',Object.freeze({generation,symbol,interval:'1m'}));
+ }
+ async refresh(){
+  if(this.#closed||this.#fault||!this.#context)throw Error('session-unavailable');
+  if(this.#busy)throw Error('graph-busy'); // rejected command, not queued or counted as dispatch
+  let outstanding;try{outstanding=this.history().some(a=>!a.done)}catch(e){this.#fault=true;this.#view=empty('receipt_fault');throw e}
+  if(outstanding){this.#view=empty('historical_delivery_unresolved');throw Error('historical-delivery-unresolved')}
+  const c=this.#context, context=Object.freeze({generation:c.generation,symbol:c.symbol,interval:'1m'});const a={id:crypto.randomUUID(),...context};
+  this.#view=empty('loading',context);this.#busy=true;let phase='no_candidate', serverTime=null;
+  const add=(event,detail)=>{try{this.#receipt.add(a,event,detail)}catch(e){this.#fault=true;this.#view=empty('receipt_fault');throw e}};
+  try{
+   add('started','synthetic_loopback');
+   const read=async endpoint=>{
+    if(this.#context!==c||this.#closed)throw Error('superseded');
+    const kind=endpoint==='time'?'time':'klines';
+    add('read_intent',kind);phase='delivery_unknown';
+    const v=await c.handle.read(endpoint);
+    add('read_delivered',kind);phase='no_candidate';
+    if(kind==='time')serverTime=v?.serverTime;
+    return v;
+   };
+   const rows=await this.#market(c.symbol,'1m',read,null);
+   if(this.#context!==c||this.#closed)throw Error('superseded');
+   const frozenRows=Object.freeze(Array.from(rows,row=>Object.freeze(Array.from(row))));
+   const snapshot=Object.freeze({attempt:a.id,source:'synthetic_loopback',serverTime,rows:frozenRows});
+   return c.handle.publish(snapshot,value=>{
+    // "validated candidate" is not a claim that a GUI painted it.
+    // Only an in-memory current view can hold it; no replay after restart.
+    add('validated_candidate',sha(Buffer.from(JSON.stringify(value))));
+    this.#view=Object.freeze({state:'current_synthetic',source:'synthetic_loopback',context,snapshot:value});return this.#view;
+   });
+  }catch(e){
+   if(!this.#fault){
+    const superseded=this.#context!==c||this.#closed;
+    const status=superseded?'superseded':phase==='delivery_unknown'?'failed_unknown_delivery':'failed_no_candidate';
+    const detail=phase==='delivery_unknown'?'delivery_unknown_not_no_get':'no_complete_candidate';
+    add(status,detail);
+    if(!superseded)this.#view=empty(status,context);
+   }
+   throw e;
+  }finally{this.#busy=false}
+ }
+ close(){if(this.#busy)throw Error('graph-busy');if(!this.#closed){this.#closed=true;this.#view=empty('closed');this.#owner.close();this.#receipt.close()}}
+}
+module.exports={GraphSession,provisionReceipt};
