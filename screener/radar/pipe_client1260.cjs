@@ -33,7 +33,9 @@ class PipeOwner {
     this.#context=ticket;
     const check=()=>{if(this.#context!==ticket||this.#closed)throw Error('stale-context')};
     return Object.freeze({
-       read:async endpoint=>{check();return this.#request(ticket,endpoint)},
+       read:async endpoint=>{check();return this.#request(ticket,endpoint,false)},
+       // Same verified packet; expose byte identity without treating it as authentication.
+       readWithEvidence:async endpoint=>{check();return this.#request(ticket,endpoint,true)},
        // Clients must call publish at the synchronous consumption boundary.
        // A previously awaited value does not become current by itself.
        publish:(value,consume)=>{check();return consume(value)}
@@ -47,7 +49,7 @@ class PipeOwner {
     if(pending){clearTimeout(pending.timer);pending.reject(Error(reason))}
     this.#child.stdin.destroy();this.#child.kill();
  }
- #request(context,request){
+ #request(context,request,withEvidence){
     let endpoint;
     if(request==='time')endpoint='time';
     else if(request===`klines?symbol=${context.symbol}&interval=1m&limit=151`)endpoint='klines';
@@ -58,7 +60,7 @@ class PipeOwner {
     const intent={...context,endpoint};
     return new Promise((resolve,reject)=>{
       const timer=setTimeout(()=>this.#fail('worker-timeout'),WAIT_MS);
-      this.#pending={context,seq,intent,resolve,reject,timer};
+      this.#pending={context,seq,intent,resolve,reject,timer,withEvidence};
       this.#child.stdin.write(JSON.stringify({seq,...intent})+'\n');
     });
  }
@@ -70,7 +72,7 @@ class PipeOwner {
     if(end<0)return;
     // No other bytes may follow a reply; this protocol has one outstanding request.
     if(end!==this.#buf.length-1){this.#fail('extra-frame-bytes');return}
-    let frame, value;
+    let frame, value, evidence;
     const p=this.#pending;
     try{
       frame=JSON.parse(strictUtf8.decode(this.#buf.subarray(0,end)));
@@ -87,12 +89,13 @@ class PipeOwner {
          const b=Buffer.from(frame.packet.body64,'base64');
          if(b.length>MAX_BODY||b.toString('base64')!==frame.packet.body64||sha(b)!==frame.packet.sha256)throw Error('packet-digest');
          value=JSON.parse(strictUtf8.decode(b)); // V already verified strict JSON
+         evidence=Object.freeze({endpoint:p.intent.endpoint,sha256:frame.packet.sha256,bytes:b.length,source:'synthetic_loopback',routeMode:this.#boundRoute?'bound_fixture':'legacy_fixture'});
       }
     }catch(_){this.#fail('invalid-worker-frame');return}
     this.#pending=null;this.#buf=Buffer.alloc(0);clearTimeout(p.timer);
     if(this.#context!==p.context){p.reject(Error('stale-context'));return}
     if(frame.packet===null){p.reject(Error('no-packet:'+frame.reason));return}
-    p.resolve(value);
+    p.resolve(p.withEvidence?Object.freeze({value,evidence}):value);
  }
 }
 module.exports={PipeOwner};
