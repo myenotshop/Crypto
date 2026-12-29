@@ -174,6 +174,22 @@ def check_event(event, t, row):
     side, name = event['ep'].split('-')
     due = {'saved5':(9,11), 'saved9':(9,11), 'near':(9,11),
            'wrong':(9,11), 'crossed':(11,)}
+    # Bind all available rows and settings to the open SIM/M1 source. A matching
+    # first-record reference alone cannot establish which input was visible.
+    # Do not recompute an answer, call an advisor or expose any later bar.
+    prefix = sample(side, 1 if name == 'near' else 0)[:t]
+    visible = [bar for bar in prefix if bar['end'] != 3]
+    first_seen = {'saved5':9, 'saved9':9, 'near':9, 'crossed':11}.get(name)
+    if first_seen is not None and t >= first_seen:
+        visible.append(dict(prefix[2], received=first_seen))
+    expected_input = c.packet(visible, t, 11)
+    if c.encode(row['input']) != c.encode(expected_input):
+        raise ValueError('input does not match visible source')
+    expected_prior = []
+    if t == 11 and first_seen is not None:
+        expected_prior = [[side, 2, 7, 9 if first_seen == 9 else None]]
+    if c.encode(row['previous_pair_t']) != c.encode(expected_prior):
+        raise ValueError('inconsistent prior decision time')
     source = event['delivery']
     if t not in due.get(name, ()):
         if source is not None:
