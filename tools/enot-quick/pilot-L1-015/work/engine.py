@@ -456,20 +456,65 @@ by('search').oninput=e=>buttons.forEach(b=>b.hidden=!b.textContent.toLowerCase()
 document.onkeydown=e=>{if(e.target===by('search'))return;if(e.key==='ArrowLeft')show(pos-1);if(e.key==='ArrowRight')show(pos+1)};show(0)</script></html>'''
     write(out/'index.html',page.encode())
 
+def _cache_digest(path,buf):
+    # Separate reusable buffers for the two readers. Hash every byte, including ZIP.
+    digest=hashlib.sha256()
+    view=memoryview(buf)
+    with path.open('rb',buffering=0) as src:
+        i=0
+        while True:
+            if i==16:
+                watch.checkpoint()
+                i=0
+            i+=1
+            n=src.readinto(view)
+            if n==0:break
+            digest.update(view[:n])
+    return digest.hexdigest()
+
 def get_ready(root,key):
     if not root.is_dir() or linked(root):return None
+    start=time.monotonic()
+    checked=0
+    result='miss'
     try:
-        receipt=json.loads((root/'receipt.json').read_bytes())
+        watch.checkpoint()
+        receipt_path=root/'receipt.json'
+        if linked(receipt_path):return None
+        receipt=json.loads(receipt_path.read_bytes())
         if receipt['key']!=key:return None
         wanted=receipt['hashes']
-        if not {'index.html','lesson.json','timeline.csv','lesson.zip'}.issubset(wanted):return None
-        for i,(n,h) in enumerate(wanted.items()):
-            if i%32==0:watch.checkpoint()
-            if Path(n).name!=n or linked(root/n) or fingerprint(root/n)!=h:return None
+        if not isinstance(wanted,dict) or not {'index.html','lesson.json','timeline.csv','lesson.zip'}.issubset(wanted):return None
+        archive=root/'lesson.zip'
+        if linked(archive):return None
+        small=bytearray(256*1024)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            z=watch.same_job(pool,_cache_digest,archive,bytearray(1024*1024))
+            for i,(n,h) in enumerate(wanted.items()):
+                if i%32==0:watch.checkpoint()
+                if n=='lesson.zip':continue
+                if n in ('','.', '..') or '/' in n or '\\' in n or ':' in n:return None
+                path=root/n
+                if linked(path) or _cache_digest(path,small)!=h:return None
+                checked+=1
+            if z.result()!=wanted['lesson.zip']:return None
+            checked+=1
         meta=json.loads((root/'lesson.json').read_bytes())
         if any(pic(x['i']) not in wanted for x in meta['picks']):return None
+        watch.checkpoint()
+        result='hit'
         return meta
+    except IntakeError:
+        # IntakeError subclasses ValueError. A stop must never turn into a rebuild.
+        result='stopped'
+        raise
     except (OSError,ValueError,TypeError,KeyError):return None
+    finally:
+        journal=watch.audit.get()
+        if journal is not None:
+            with journal.lock:
+                journal.raw['cache_verify']=dict(result=result,files=checked,seconds=round(time.monotonic()-start,3))
+                journal.flush()
 
 def prepare(src,home,base,catalog=None):
     src=local_path(src)

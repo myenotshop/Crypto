@@ -1,5 +1,5 @@
 @echo off & setlocal DisableDelayedExpansion & chcp 65001 >nul & python.exe -I -B -X utf8 -x "%~f0" & if errorlevel 1 (pause & exit /b 1) else (exit /b 0)
-# Енот • 0.5.15 L1 R2 • Отдельная проверка. Не меняет основной канал обновлений.
+# Енот • 0.5.15 L1 R3 • Отдельная проверка. Не меняет основной канал обновлений.
 import sys, os, io, re, zipfile, base64, hashlib, subprocess, tempfile
 from pathlib import Path
 
@@ -29,7 +29,7 @@ def main():
     args=[sys.executable,'-I','-B','-X','utf8']
     subprocess.run(args+['-c','import runpy;runpy.run_path("quick.py")'],cwd=dest,check=True)
     if check:
-        print("OK 0.5.15 L1 R2")
+        print("OK 0.5.15 L1 R3")
         return
     subprocess.run(args+['quick.py'],cwd=dest,check=True)
 

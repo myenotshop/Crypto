@@ -316,7 +316,7 @@ def show(root,frame,home,execute,choice,on_back,costs=()):
         if paused:tag=text
         elif waiting:tag='Пауза · лимит ИИ'
         elif not state.result and pct is not None:tag+=f' · {pct}%'
-        root.title('Енот · Видео 0.5.15 L1 R2 · '+tag)
+        root.title('Енот · Видео 0.5.15 L1 R3 · '+tag)
         if state.result:
             back.configure(state='normal')
             minimize.configure(text='Закрыть',command=root.destroy)
@@ -333,7 +333,7 @@ class Run:
         self.path=path
         self.t=time.monotonic()
         self.last=None
-        self.raw=dict(version='0.5.15-L1-r2',status='running',stages=[],cached=False,
+        self.raw=dict(version='0.5.15-L1-r3',status='running',stages=[],cached=False,
                       started_utc=time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime()),calls=0)
         self.flush()
     def flush(self):
@@ -341,7 +341,7 @@ class Run:
         gate=budget.current.get()
         if gate is not None:
             paused,_,duration,count,*_=gate.pause_state()
-            self.raw.update(manual_pause_s=round(duration,3),manual_pauses=count,manual_pause_active=paused)
+            self.raw.update(defer_requested=gate.snapshot()[3],manual_pause_s=round(duration,3),manual_pauses=count,manual_pause_active=paused)
         self.raw['seconds']=round(time.monotonic()-self.t,3)
         dump(self.path,self.raw)
     def record(self,kind,args):

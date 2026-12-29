@@ -35,8 +35,13 @@ def dashboard(file,entries,limit,dual):
     result=doc('Материалы уроков')
     run=watch.audit.get()
     if run:
-        result+='<h2>Контрольный прогон · 0.5.15 L1 R2</h2><p>От старта · '+watch.clock(time.monotonic()-run.t)+' · '+('с использованием сохранённых этапов' if run.raw['cached'] else 'без обнаруженного кэша')+'</p>'
+        result+='<h2>Контрольный прогон · 0.5.15 L1 R3</h2><p>От старта · '+watch.clock(time.monotonic()-run.t)+' · '+('с использованием сохранённых этапов' if run.raw['cached'] else 'без обнаруженного кэша')+'</p>'
         result+='<p>Привязки — гипотезы. Совпадение номеров и времени не подтверждает правильность трактовки. Урок не зачтён.</p>'
+        if run.raw.get('defer_requested'):
+            result+='<p>Пользователь выбрал «Завершить позже».</p>'
+        verified=run.raw.get('cache_verify')
+        if verified:
+            result+=f'<p>Проверка комплекта · {verified["seconds"]:.2f} с · сверено файлов {verified["files"]}</p>'
         if run.raw.get('manual_pauses'):
             result+=f'<p>Ручные паузы · {run.raw["manual_pauses"]} · {run.raw["manual_pause_s"]:.1f} с. Включены в общее время.</p>'
         marks=list(run.raw['stages'])
@@ -505,7 +510,7 @@ def ui(home,ready=None):
     import tkinter as tk
     from tkinter import ttk,filedialog,messagebox
     root=tk.Tk()
-    title='Енот · Видео 0.5.15 L1 R2 · контрольный прогон'
+    title='Енот · Видео 0.5.15 L1 R3 · контрольный прогон'
     root.title(title)
     root.geometry('740x'+str(min(785,root.winfo_screenheight()-95)))
     root.minsize(540,450)
