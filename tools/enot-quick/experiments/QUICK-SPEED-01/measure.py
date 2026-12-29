@@ -2,7 +2,9 @@
 
 python measure.py make ПАПКА            — синтетический фрагмент: 192 кадра, 240 с, 93 реплики. Материалов курса нет.
 python measure.py run КОД ПАПКА ПРЕДЕЛ  — первое чтение частей настоящим клиентом, не больше ПРЕДЕЛ запусков.
-python measure.py show ПАПКА            — сравнение. Увеличение, сверка связей и сводка подменены, модель для них не вызывается.
+                                          Увеличение, сверка связей и сводка подменены, модель для них не вызывается.
+python measure.py full КОД ПАПКА ПРЕДЕЛ — вся цепочка правки без подмен, ответы остаются в ПАПКА-full.
+python measure.py show ПАПКА            — сравнение.
 """
 import json,random,re,subprocess,sys,time
 from pathlib import Path
@@ -52,19 +54,20 @@ def cues():
         a=int(k*SEC*1000/CUES);b=int((k+.9)*SEC*1000/CUES)
         out.append(dict(number=k+1,start_ms=a,end_ms=b,text=text,stamp=f'{ts(a)} --> {ts(b)}'))
     return out
-def run(code,root,cap):
+def run(code,root,cap,full=False):
     import shutil,tempfile
     sys.path.insert(0,str(Path(code).resolve()))
     import engine,readers,sequence
     new=hasattr(readers,'Reader');log=[];real=readers.request;spawn=subprocess.run
     def request(side,exe,prompt,pics,tmp):
         body=json.loads(prompt.rsplit('\n',1)[1]);F=('observations','rules','gaps')
-        if isinstance(body,list):return dict({k:'x' for k in F},first=body[0]['first'],last=body[-1]['last'])
-        if 'pairs' in body:
+        if full:pass
+        elif isinstance(body,list):return dict({k:'x' for k in F},first=body[0]['first'],last=body[-1]['last'])
+        elif 'pairs' in body:
             return dict(seen=[dict(frame=s[0],symbol='',tf='',labels=[]) for s in body['shots']],checks=[[c,v,'unclear',[],'',''] for c,v,_ in body['pairs']])
-        if 'previous' in body:
+        elif 'previous' in body:
             p=body['previous'];return dict({k:p[k] for k in F},first=p['first'],last=p['last'],anchors=[s[0] for s in body['shots']])
-        if 'parts' in body and 'previous' in body['parts'][0]:
+        elif 'parts' in body and 'previous' in body['parts'][0]:
             return dict(parts=[dict(first=p['first'],last=p['last'],anchors=[p['shots'][0][0]],**{k:None for k in (*F,'claims','plain','views','idle')}) for p in body['parts']])
         if len(log)>=cap:raise readers.IntakeError('Достигнут предел замера.')
         raw=[]
@@ -72,7 +75,8 @@ def run(code,root,cap):
             p=spawn(*a,**k)
             if 'stream-json' in a[0]:raw.append(p)
             return p
-        row=dict(знаков_запроса=len(prompt),картинок=len(pics),МБ_картинок=round(sum(p.stat().st_size for p in pics)/1e6,2))
+        kind='сводка' if isinstance(body,list) else 'связи' if 'pairs' in body else 'увеличение' if 'previous' in body or 'previous' in body.get('parts',[{}])[0] else 'разбор'
+        row=dict(этап=kind,знаков_запроса=len(prompt),картинок=len(pics),МБ_картинок=round(sum(p.stat().st_size for p in pics)/1e6,2))
         began=time.monotonic()
         try:
             with mock.patch.object(readers.subprocess,'run',keep):reply=real(side,exe,prompt,pics,tmp)
@@ -92,7 +96,8 @@ def run(code,root,cap):
             except Exception:pass
             log.append(row);print({k:v for k,v in row.items() if k not in ('ответ','хвост')},flush=True)
     with tempfile.TemporaryDirectory() as d:
-        folder=Path(d)/'c'/'lesson';shutil.copytree(root,folder,ignore=shutil.ignore_patterns('*.json'))
+        folder=(Path(str(root)+'-full') if full else Path(d))/'c'/'lesson'
+        if not folder.exists():shutil.copytree(root,folder,ignore=shutil.ignore_patterns('*.json'))
         rows=cues()
         if new:
             import links
@@ -100,14 +105,14 @@ def run(code,root,cap):
         (folder/'subtitles.srt').write_text('x')
         meta=dict(title='x',key='k',source_sha256='a'*64,count=N,cues=rows,mode='study',picks=[dict(i=i,t=t,change=0.) for i,t in enumerate(times())])
         blocks=sequence.plan(folder,meta);print('частей',len(blocks),[(b['first'],b['last'],len(b['lines'])) for b in blocks],flush=True)
-        limit=readers.Limit();exe=readers.program('B');error=''
+        limit=readers.Limit();exe=readers.program('B');error='';found=None;began=time.monotonic()
         progress=dict(parts=0,pictures=0,cues=0,total=len(blocks))
         with mock.patch.object(readers,'request',request),mock.patch.object(readers.Limit,'_client',lambda s,side:exe):
             try:
-                if new:out=readers.Reader(folder,meta,'B',limit,blocks,None,progress).run()[0]
+                if new:out,found=readers.Reader(folder,meta,'B',limit,blocks,None,progress).run()
                 else:out=readers.review_one(folder,meta,'B',limit,blocks,None,progress)
             except Exception as exc:out,error=None,type(exc).__name__+' · '+str(exc)
-    (root/f"result-{'new' if new else 'old'}.json").write_text(json.dumps(dict(обращения=log,принято=out['parts'] if out else None,ошибка=error),ensure_ascii=False,indent=1),encoding='utf8')
+    (root/f"result-{'full' if full else 'new' if new else 'old'}.json").write_text(json.dumps(dict(обращения=log,связи=found,сводка=out['summary'] if out else None,всего_секунд=round(time.monotonic()-began,1),принято=out['parts'] if out else None,ошибка=error),ensure_ascii=False,indent=1),encoding='utf8')
     print('итог','принято' if out else error)
 def facts(first,last):
     """Что было на кадрах части: инструмент, ТФ и уровень каждого графика."""
@@ -117,7 +122,7 @@ def facts(first,last):
         if t%40>8:out.add(level)
     return out
 def show(root):
-    for kind in ('old','new'):
+    for kind in ('old','new','full'):
         p=root/f'result-{kind}.json'
         if not p.is_file():continue
         r=json.loads(p.read_text(encoding='utf8'));L=r['обращения']
@@ -129,5 +134,5 @@ def show(root):
 if __name__=='__main__':
     a=sys.argv
     if a[1]=='make':make(Path(a[2]))
-    elif a[1]=='run':run(a[2],Path(a[3]),int(a[4]))
+    elif a[1] in ('run','full'):run(a[2],Path(a[3]),int(a[4]),a[1]=='full')
     else:show(Path(a[2]))
