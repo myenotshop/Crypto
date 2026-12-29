@@ -33,7 +33,16 @@ function buildPilot(html,{replyDeadlineMs=10000}={}){
  const selected=()=>el('Symbol').value;
  const status={no_current_snapshot:'Нет текущего снимка. Нужен явный запрос.',loading:'Загрузка синтетики…',current_synthetic:'Синтетический снимок · закрытые свечи · кандидат подтверждён до передачи; журнал после передачи не проверен',historical_delivery_unresolved:'Историческая доставка неизвестна. Нужна явная отметка.',failed_unknown_delivery:'Доставка неизвестна · снимка нет',failed_no_candidate:'Нет допустимого снимка',receipt_fault:'Ошибка журнала · снимка нет',closed:'Сессия закрыта',busy_current:'Предыдущая попытка ещё завершается. Повтори явно после завершения.',bridge_timeout:'Ответ не получен в срок · доставка неизвестна · снимка нет. Повтор только явно.',bridge_fault:'Локальная связь не подтверждена · снимка нет. Повтор только явно.'};
  function clear(state){rows=[];end=0;chosen=-1;current=[];draft=null;el('Canvas').replaceChildren();el('Heading').textContent='Нет текущего снимка · '+selected()+' · M1';for(const id of ['Meta','Count','Wait','Note'])el(id).textContent='';el('Status').textContent=status[state]||status.bridge_fault;el('Status').dataset.state=state;el('Ack').disabled=state!=='historical_delivery_unresolved'}
- function apply(view){if(view?.state==='current_synthetic'&&view.source==='synthetic_loopback'&&view.snapshot?.source==='synthetic_loopback'&&view.context?.symbol===selected()&&view.context.interval==='1m'){
+ // AD host already verified the packet bytes. At the renderer boundary
+ // reject absent or malformed evidence, not claim re-verification of raw data.
+ function evidenceShape(pair){
+   return Array.isArray(pair)&&pair.length===2&&pair.every((e,i)=>e!==null&&typeof e==='object'&&!Array.isArray(e)&&
+     Object.keys(e).sort().join('|')==='bytes|endpoint|routeMode|sha256|source'&&
+     e.endpoint===(i===0?'time':'klines')&&typeof e.sha256==='string'&&/^[0-9a-f]{64}$/.test(e.sha256)&&
+     Number.isSafeInteger(e.bytes)&&e.bytes>=1&&e.bytes<=262144&&e.source==='synthetic_loopback'&&
+     ['bound_fixture','legacy_fixture'].includes(e.routeMode))&&pair[0].routeMode===pair[1].routeMode;
+ }
+ function apply(view){if(view?.state==='current_synthetic'&&view.source==='synthetic_loopback'&&view.snapshot?.source==='synthetic_loopback'&&view.context?.symbol===selected()&&view.context.interval==='1m'&&evidenceShape(view.snapshot.readEvidence)){
     setView(selected(),'1m',view.snapshot.rows,'СИНТЕТИКА · НЕ РЫНОК');el('Status').textContent=status.current_synthetic;el('Status').dataset.state='current_synthetic';el('Ack').disabled=true;
   }else clear(view?.snapshot===null&&Object.hasOwn(status,view.state)&&view.state!=='current_synthetic'?view.state:'bridge_fault')}
  // UI deadline is a consumption boundary, not cancellation or no-GET proof.
@@ -63,9 +72,9 @@ function buildPilot(html,{replyDeadlineMs=10000}={}){
  function markIndex(e){const m=e.target?.closest?.('[data-mark]'),raw=m?.dataset?.mark;
    if(!rows.length||!el('Layer').checked||typeof raw!=='string'||!/^\\d+$/.test(raw))return -1;
    const i=Number(raw);return Number.isSafeInteger(i)&&current[i]?i:-1}
- function activateMark(i){chosen=i;render(false);el('Canvas').querySelector?.('[data-mark="'+i+'"]')?.focus()}
- el('Canvas').onclick=e=>{const i=markIndex(e);if(i>=0)activateMark(i)};
- el('Canvas').onkeydown=e=>{if(e.key!=='Enter'&&e.key!==' ')return;const i=markIndex(e);if(i<0)return;e.preventDefault();if(!e.repeat)activateMark(i)};
+ function activateMark(i,mouse){chosen=i;render(false);const mark=el('Canvas').querySelector?.('[data-mark="'+i+'"]');if(mouse)mark?.focus({preventScroll:true});else mark?.focus()}
+ el('Canvas').onclick=e=>{const i=markIndex(e);if(i>=0)activateMark(i,true)};
+ el('Canvas').onkeydown=e=>{if(e.key!=='Enter'&&e.key!==' ')return;const i=markIndex(e);if(i<0)return;e.preventDefault();if(!e.repeat)activateMark(i,false)};
  send('open');
  })();</script></html>`
 }
