@@ -1,4 +1,5 @@
 import watch
+import uuid
 import tempfile
 import base64
 import hashlib
@@ -489,19 +490,35 @@ def review_one(folder,meta,side,limit,blocks,frames,progress,cost=None):
         digest=hashlib.sha256((side+key+prompt).encode()).hexdigest()
         # Retain old responses on disk if the input changed after adding
         # a scale transition. The old name remains readable by the pilot.
-        for candidate in (path,root/(label+'-'+digest+'.json')):
-            if not candidate.is_file() or linked(candidate):continue
-            obj=json.loads(candidate.read_bytes())
-            if obj['input'] in (digest,legacy) and obj['side']==side and obj['images']==ids:
+        alternate=root/(label+'-'+digest[:20]+'.json')
+        for candidate in (path,alternate):
+            if linked(candidate):raise IntakeError('Проверьте папку сохранённых ответов.')
+            if not candidate.is_file():continue
+            raw=candidate.read_bytes()
+            try:
+                obj=json.loads(raw)
+                if not isinstance(obj,dict):raise ValueError()
+                if obj['input'] not in (digest,legacy) or obj['side']!=side or obj['images']!=ids:
+                    continue
                 if hashlib.sha256(flatten(obj['reply']).encode()).hexdigest()!=obj['output']:
-                    raise IntakeError('Повреждена сохранённая часть разбора.')
+                    raise ValueError()
                 checked=verified(obj['reply'])
-                if cost is not None:cost.hits+=1
-                else:
-                    with lock:progress['reused']=progress.get('reused',0)+1
-                return checked
-        if path.exists() or linked(path):
-            path=root/(label+'-'+digest+'.json')
+            except (IntakeError,ValueError,TypeError,KeyError,AttributeError,RecursionError):
+                # Forecast is read-only. Retain invalid bytes outside the lookup
+                # filenames, and never treat them as a hit or a verified result.
+                if cost is None:
+                    if linked(candidate) or candidate.read_bytes()!=raw:
+                        raise IntakeError('Сохранённый ответ изменился при проверке.')
+                    candidate.rename(root/(label+'-'+uuid.uuid4().hex+'.invalid'))
+                    with lock:progress['isolated']=progress.get('isolated',0)+1
+                    watch.emit('log',NAMES[side]+' · '+label+' · повреждённый ответ отложен отдельно.')
+                continue
+            if cost is not None:cost.hits+=1
+            else:
+                with lock:progress['reused']=progress.get('reused',0)+1
+            return checked
+        if path.exists():
+            path=alternate
             if path.exists() or linked(path):raise IntakeError('Конфликт сохранённых ответов.')
         if cost is not None:
             cost.miss(stage)
@@ -686,7 +703,8 @@ def review(folder,meta,limit):
                 why+=' Повтор не помог. Непроверенная часть не сохранена.'
             if limit.pair.first['side']==NAMES[side]:
                 why+=f" Этап {limit.pair.first['stage']}, {limit.pair.first['unit']}, код {limit.pair.first['code']}."
-            if side not in limit.ready or any(x in why.lower() for x in ('лимит','обновите клиент','ошибка клиента')):
+            if (limit.pair.first['side']==NAMES[side] and
+                    (side not in limit.ready or limit.pair.first['code'] in ('provider_limit','client_version','client_exit'))):
                 limit.failed[side]=why
             watch.emit('side',NAMES[side],'Остановлено',progress['parts'],len(blocks),True)
             watch.emit('log',NAMES[side]+' · '+why)
@@ -700,6 +718,9 @@ def review(folder,meta,limit):
             run.raw['requests']={NAMES[s]:v for s,v in limit.pair.stats.items()}
             run.raw['calls']=limit.used
             run.raw['client_processes']={NAMES[s]:v for s,v in limit.pair.launched.items()}
+            if limit.pair.first is not None:
+                run.raw['starts_after_failure']=sum(limit.pair.launched.values())-limit.pair.first['started_processes']
+            run.raw['isolated_answers']={k:v['progress'].get('isolated',0) for k,v in answers.items()}
             run.raw['overview_sets']=dict(created=limit.sheets.created,reused=limit.sheets.reused)
             run.raw['concurrency_per_client']=limit.width
             run.raw['pause_s']=round(limit.pair.pause_seconds,3)

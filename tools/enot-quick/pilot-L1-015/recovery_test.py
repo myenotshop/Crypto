@@ -46,5 +46,17 @@ def test(root):
     assert all(f.read_bytes()==data for f,data in originals.items())
     assert run('old')==run('changed')==[]
     assert len(list(root.rglob('*.json')))==8
+    original=next(f for f in originals if f.name=='part-0.json' and f.parent.name=='A')
+    broken=json.loads(original.read_bytes())
+    broken['reply']['links']=[[99999999,0]]
+    import hashlib
+    broken['output']=hashlib.sha256(r.flatten(broken['reply']).encode()).hexdigest()
+    for payload in [b'{',b'null',json.dumps(broken).encode()]:
+        original.write_bytes(payload)
+        assert run('old')==[('A','board')]
+        assert original.read_bytes()==originals[original]
+        assert any(f.read_bytes()==payload for f in original.parent.glob('*.invalid'))
+        assert not run('old')
+    print('OK malformed or invalid evidence retained, one miss only')
     print('OK bounded retry on zoom, changed input, both cache generations intact')
 with tempfile.TemporaryDirectory() as tmp:test(Path(tmp))
