@@ -9,6 +9,7 @@ if __name__ == "__main__":
         raise SystemExit("Нужен запуск python -I -B gap_history.py")
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import plan_history as ph
 import refusal_history as history
 
 app, case, require = history.app, history.case, history.require
@@ -39,11 +40,11 @@ def _call_state(trial, pin, role, body, eligible):
             "invalid": "ответ не удалось записать в формате JSON"}[failure]
 
 
-def _calls(trial, pin, candidates, cards):
+def _calls(trial, pin, candidates, cards, leader):
     # trial.run calls a callback once for the entire packet if ANY row is usable.
     # case_screen may prepare answers even for rows that cannot have a decision.
     eligible = {x["symbol"] for x in candidates if not x["gap"]}
-    lines = []
+    lines = [ph.SCOPE] if eligible else []
     for role in case.ROLES:
         body = json.loads((trial / (role + ".json")).read_bytes())["body"]
         state = _call_state(trial, pin, role, body, eligible)
@@ -70,6 +71,13 @@ def _calls(trial, pin, candidates, cards):
                 lines.append(f"{symbol} · роль {label} · нет решения ({detail})")
             else:
                 require(status in {"idea", "wait"}, "Unexpected response")
+                action = "план входа" if status == "idea" else "ожидание"
+                lines.append(f"{symbol} · роль {label} · {action} в карточке, общего плана нет")
+            if role == "A" and symbol in eligible and status in {"idea", "pass", "wait"}:
+                matches = ((status == "idea" and row.get("entry") == "now") if symbol == leader
+                           else status == "pass")
+                detail = "совпадает" if matches else "расходится"
+                lines.append(f"Действие роли A по {symbol} {detail} с правилом M1.")
     return lines or ["Оба инструмента без пригодных данных. Вызовов ролей не было."]
 
 
@@ -91,21 +99,6 @@ def _input_lines(name, plan, problems):
             require(verified is None or verified > at, "Unexpected unavailable input")
             detail = "получено, но не подтверждено к срезу"
         yield f"{symbol} · {label} · {detail}"
-
-
-def _capture(journal, plan):
-    # case1 registers an empty listing prefix at the snapshot. Do not infer
-    # that prefix from later permissions or merely trust a matching filename.
-    registration = case.lr.pin(case.PLAN)
-    names, prefix = case.lr.before(case.PLAN, registration, case.SID, [])
-    roster = plan["source"][0]
-    require(roster["kind"] == "roster" and roster["at_ms"] == case.M.at_ms
-            and roster["source"] == case.SOURCE and roster["symbols"] == list(names),
-            "Wrong roster")
-    seal = case.lr._seal(registration, case.SID, prefix, journal / "source", plan["head"])
-    capture = app.digest(app.as_bytes([registration, case.SID])) + ".capture"
-    require((journal / capture).read_bytes() == app.as_bytes(dict(prefix=prefix, seal=seal)),
-            "Wrong snapshot capture")
 
 
 def _read(root, name, prior):
@@ -136,7 +129,6 @@ def _read(root, name, prior):
             and len(cards) == 2 * len(case.ROLES), "Incomplete attempt")
     # The native receipt prioritizes missing inputs. Independently replay
     # confirmation evidence also for the OTHER symbol on this same inventory.
-    _capture(journal, plan)
     inputs = app._input_problems(journal, plan, cards)
     quotes = app._quote_gaps(journal, plan, cards)
     primary = inputs if inputs else quotes
@@ -149,7 +141,8 @@ def _read(root, name, prior):
     if quotes:
         lines.extend(["Подтверждение цены к решению", *app.QuoteUnconfirmed(name, quotes).lines])
     lines.append("По указанным выше инструментам решения нет. Это не отказ участника.")
-    lines.extend(_calls(trial, pin, candidates, cards))
+    _, leader = ph._scope(journal, plan)
+    lines.extend(_calls(trial, pin, candidates, cards, leader))
     require(history._layout(store, name, kinds=KINDS) == layout
             and app.inventory(stage) == stamp and (anchors / kind).read_bytes() == raw,
             "Attempt changed")
