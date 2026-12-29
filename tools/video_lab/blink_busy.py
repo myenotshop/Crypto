@@ -1,4 +1,4 @@
-"""V100. Optional candidate overlay on blink_panel for labelled YUV420p clips.
+"""V104. Optional candidate overlay on blink_panel for labelled YUV420p clips.
 
 Based on the absolute-colour search and partition proposed in #1207.
 Interior chroma check adapted from #1211, only on identical controls.
@@ -147,7 +147,7 @@ def _compressed(src, trial, box, colour):
     return target, core, live, before & ~live
 
 
-def _isolation(rank, mask, core, h, w):
+def _isolation(rank, mask, core, h, w, sparse=None):
     """Rerank every surviving window in place, using one visible colour ring.
 
     Inspired by #1217. No peak sampling or second mask. A tie still resolves
@@ -169,10 +169,14 @@ def _isolation(rank, mask, core, h, w):
         a, b = left[col], right[col]
         total = table[end, b]-table[end, a]-table[top, b]+table[top, a]
         outside = (end-top)*(b-a)-h*w
-        block[y, col] += 1 - (total-core[i, col])/np.maximum(1, outside)
+        density = (total-core[i, col])/np.maximum(1, outside)
+        block[y, col] += 1 - density
+        if sparse is not None:
+            # Reuse the proposal mask. Suppressed positions stay negative in rank.
+            sparse[i, col] = density <= .02
 
 
-def _search(src, trial, ref, box, reasons):
+def _search(src, trial, ref, box, reasons, *, prefer_sparse=False):
     x, y, r, b = box
     h, w = b-y, r-x
     g = MARGIN
@@ -215,7 +219,7 @@ def _search(src, trial, ref, box, reasons):
     score = core.astype('f4') / (h*w) - .5*ring / ((h+2*g)*(w+2*g)-h*w)
     contrast = _contrast(src, box, colour)
 
-    def pick(rank, taken):
+    def pick(rank, taken, limit=LIMIT, density=None):
         found = []
 
         def suppress(j, i):
@@ -223,8 +227,10 @@ def _search(src, trial, ref, box, reasons):
 
         for item in taken:
             suppress(*item['box'][:2])
-        while len(found) < LIMIT and rank.max() >= 0:
+        while len(found) < limit and rank.max() >= 0:
             i, j = divmod(int(rank.argmax()), rank.shape[1])
+            if density is not None:
+                density.append(1.0 - (rank[i, j] - score[i, j]))
             area = (j, i, j+w, i+h)
             edge = min(j, i, target.shape[1]-j-w, target.shape[0]-i-h) < g
             found.append(dict(box=area, clipped_ring=edge, fraction=float(core[i, j])/(h*w),
@@ -237,8 +243,20 @@ def _search(src, trial, ref, box, reasons):
     extra, overflow = pick(np.where(extensions, score, -1), places) if has_extra else ([], False)
     separate, hidden = [], False
     if more:
-        _isolation(remaining, target, core, h, w)
-        separate, hidden = pick(remaining, extra)
+        # #1231. Keep the standard list available: a crowded icon may be real.
+        density = [] if prefer_sparse else None
+        _isolation(remaining, target, core, h, w, live if prefer_sparse else None)
+        separate, hidden = pick(remaining, extra, density=density)
+        if hidden and prefer_sparse:
+            slots = sorted((k for k, value in enumerate(density) if value >= .04 - 1e-12),
+                           key=density.__getitem__, reverse=True)[:2]
+            if slots:
+                # All original boxes, even displaced ones, are suppressed.
+                # Any displaced box therefore witnesses hidden=True.
+                remaining[~live] = -1
+                replacements, _ = pick(remaining, (), limit=len(slots))
+                for k, item in zip(slots, replacements):
+                    separate[k] = item
     return places, more, sorted(flags), extra, overflow, separate, hidden
 
 
@@ -256,7 +274,7 @@ def _partition(trial, ref, box, places, skipped):
     return parts
 
 
-def inspect(source, copy, control, size, count, marks):
+def inspect(source, copy, control, size, count, marks, *, prefer_sparse=False):
     """Same contract as blink_panel. busy is absent on unavailable/unlabelled rows.
 
     Counts are copy vs control, in priority order site, near, candidate, then
@@ -268,8 +286,11 @@ def inspect(source, copy, control, size, count, marks):
     (up to LIMIT additional locations favouring sparse surroundings) and
     separate_more (live proposals still disjoint from all three lists).
     Overlapping proposals can be hidden even with every flag false.
+    With prefer_sparse=True, exchange up to two crowded extras for
+    isolated alternatives. This may hide a true mark in a cluster.
     Neither supplementary list changes changed_parts or earns credit.
     """
+    panel.loss._require(type(prefer_sparse) is bool)
     inputs = (source, copy, control)
     panel.loss._require(all(type(seq) in (list, tuple) for _, seq in inputs))
     frozen = [(times, tuple(seq)) for times, seq in inputs]
@@ -282,7 +303,8 @@ def inspect(source, copy, control, size, count, marks):
         n = row['frame']
         box = path[n-start]
         src, trial, ref = [tuple(panel.loss._planes(seq[n], size)) for _, seq in frozen]
-        places, more, why, extra, overflow, other, hidden = _search(src, trial, ref, box, row['reasons'])
+        places, more, why, extra, overflow, other, hidden = _search(
+            src, trial, ref, box, row['reasons'], prefer_sparse=prefer_sparse)
         searched = not why or 'interior_search' in why
         parts = _partition(trial, ref, box, places, not searched)
         panel.loss._require(sum(parts.values()) == row['changed_samples'])
