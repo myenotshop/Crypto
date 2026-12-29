@@ -714,4 +714,9 @@ change("     const key=prefix+until,raw=JSON.stringify({at,until,http:response.s
 
 change(" showGraphLocal(graphRetryNotice(remaining),true);\n note('Нет свежих данных · поздний временный отказ '+source", " if(mayPreserveOwn&&held)showGraphSharedPause();\n else showGraphLocal(graphRetryNotice(remaining),true);\n note('Нет свежих данных · поздний временный отказ '+source");
 
+// O: a late known temporary response invalidates any still-owned pause
+// notice immediately, including a completed shared notice and a pending
+// shared status just issued by RA0. Do not wait for the next UI tick.
+change("if(ownsGraphStatus()&&graphLocalNotice!==null&&!unresolvedGraphAccess){","if(ownsGraphStatus()&&!unresolvedGraphAccess){");
+
 fs.writeFileSync(process.argv[3],html,{flag:'wx'});
