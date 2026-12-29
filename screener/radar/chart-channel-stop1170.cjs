@@ -14,7 +14,7 @@ function sim(start='good'){
  class Clock extends Date{static now(){return clock}}
  const fetch=async url=>{const u=new URL(url),p=u.pathname.split('/').at(-1);calls.push([p,clock,mode]);
   if(mode==='opaque'||mode==='opaque-klines'&&p==='klines')throw new TypeError('browser rejected fetch');
-  if(typeof mode==='number')return {status:mode,ok:false,headers:{get:k=>k==='Retry-After'?'180':null}};
+  if(typeof mode==='number')return {status:mode,ok:false,headers:{get:k=>k==='Retry-After'&&[418,429].includes(mode)?'180':null}};
   const end=Math.floor(clock/STEP)*STEP;
   const data=p==='time'?{serverTime:clock}:Array.from({length:51},(_,i)=>{const t=end-(50-i)*STEP;return [t,'100','105','99','102','1',t+STEP-1]});
   return {status:200,ok:true,json:async()=>data};
