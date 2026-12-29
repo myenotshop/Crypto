@@ -15,6 +15,7 @@ if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import first_reply as first
+import reply_context
 
 app, require = first.app, first.require
 PEERS = {r + s for r in ("A", "B") for s in (".started", ".json", ".receipt")}
@@ -142,13 +143,11 @@ def inspect(root, archive, name, trusted, *, linked=False):
         root, archive = local(root), local(archive)
         require(not root.samefile(archive) and root not in archive.parents
                 and archive not in root.parents, "Independent copies required")
-        code, text = first.inspect(archive, name, trusted)
-        require(code == 0, "No trusted early answer")
-        files = first._snapshot(archive, name, True)
-        require(first._digest(name, files) == trusted, "Archive changed")
+        files, text = reply_context.describe(archive, name, trusted)
         observed = _observe(root, name, files, linked)
-        require(first.inspect(archive, name, trusted) == (code, text)
+        require(reply_context.describe(archive, name, trusted) == (files, text)
                 and _observe(root, name, files, linked) == observed, "Unstable evidence")
+        text += "\nОбщий план и исполнение не подтверждены."
         if linked:
             return 0, text + ("\nУ файла квитанции две ссылки. Источник второй неизвестен. "
                               "Сверен только первый ответ. Квитанция и экран не проверены.")
