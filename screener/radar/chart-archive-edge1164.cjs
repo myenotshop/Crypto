@@ -17,7 +17,7 @@ const fetch=async url=>{const u=new URL(url),p=u.pathname.split('/').at(-1);call
  const data=p==='time'?{serverTime:NOW}:Array.from({length:51},(_,i)=>{const t=end-(50-i)*STEP;return [t,100,105,99,102,1,t+STEP-1]});
  return {status:200,ok:true,json:async()=>data};
 };
-const ctx=vm.createContext({document:doc,Date:Clock,AbortController,crypto:require('node:crypto'),setTimeout(){},clearTimeout(){},setInterval(){},requestAnimationFrame(){},performance,fetch});
+const ctx=vm.createContext({localStorage:require('./chart-pause-test-storage.cjs').memoryStorage(),document:doc,Date:Clock,AbortController,crypto:require('node:crypto'),setTimeout(){},clearTimeout(){},setInterval(){},requestAnimationFrame(){},performance,fetch});
 for(const s of scripts)vm.runInContext(s,ctx);
 let passed=0,failed=0;const check=(name,v)=>{console.log(v?'PASS':'FAIL',name);v?passed++:failed++};
 (async()=>{
