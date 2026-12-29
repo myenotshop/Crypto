@@ -30,7 +30,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   }
   let e=model();const state=async(s)=>{for(let i=0;i<200&&e.Status.dataset.state!==s;i++)await sleep(10);A.equal(e.Status.dataset.state,s)};
   const empty=()=>{A.equal(e.Canvas.innerHTML,'');for(const x of ['Meta','Count','Wait','Note'])A.equal(e[x].textContent,'')};
-  await sleep(20);await state('no_current_snapshot');empty();A.equal(hits,0);
+  await sleep(20);await state('historical_delivery_unresolved');empty();A.equal(hits,0);A.equal(e.Ack.disabled,false);
   await e.Refresh.onclick();await state('historical_delivery_unresolved');empty();A.equal(hits,0);
   await e.Ack.onclick();await state('no_current_snapshot');empty();A.equal(hits,0);A.equal(session.history()[0].events.at(-1).event,'unresolved_on_restart');console.log('PASS ack clears stale historical status, zero GET');
   async function rendered(n,sym){
