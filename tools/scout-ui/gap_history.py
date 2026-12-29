@@ -16,6 +16,29 @@ KINDS = {app.INPUT_REFUSAL: app.InputRefused, app.QUOTE_GAP: app.QuoteUnconfirme
 HEADER = "ИМИТАЦИЯ · M1 · проверка исходных данных"
 
 
+def _call_state(trial, pin, role, body, eligible):
+    marker = trial / (role + ".started")
+    failure, interrupted = body["failure"], body["interrupted"]
+    require(type(interrupted) is bool and type(body["began_ns"]) is int
+            and (not interrupted or failure == "unavailable"), "Invalid call record")
+    if not eligible:
+        require(not marker.exists() and not interrupted and failure in (None, "unavailable")
+                and body["response_json"] == app.as_bytes({}).decode(), "Unexpected call")
+        return None
+    if failure == "unavailable" and not interrupted:
+        require(not marker.exists(), "Unexpected prior call")
+        return "роль недоступна, вызова не было"
+    raw = marker.read_bytes()
+    started = json.loads(raw)["began_ns"]
+    require(type(started) is int and raw == app.as_bytes(dict(pin=pin, role=role, began_ns=started))
+            and (interrupted or started == body["began_ns"]), "Unconfirmed start")
+    if interrupted:
+        return "есть отметка начала, неизвестно, состоялся ли вызов"
+    return {None: "вызов подтверждён", "timeout": "время ответа истекло",
+            "error": "вызов завершился ошибкой",
+            "invalid": "ответ не удалось записать в формате JSON"}[failure]
+
+
 def _calls(trial, pin, candidates, cards):
     # trial.run calls a callback once for the entire packet if ANY row is usable.
     # case_screen may prepare answers even for rows that cannot have a decision.
@@ -23,26 +46,31 @@ def _calls(trial, pin, candidates, cards):
     lines = []
     for role in case.ROLES:
         body = json.loads((trial / (role + ".json")).read_bytes())["body"]
-        start = trial / (role + ".started")
-        require(body["failure"] is None and body["interrupted"] is False
-                and type(body["began_ns"]) is int, "Unsupported role state")
-        if eligible:
-            require(start.read_bytes() == app.as_bytes(dict(
-                pin=pin, role=role, began_ns=body["began_ns"])), "Unconfirmed start")
-        else:
-            require(not start.exists() and body["response_json"] == app.as_bytes({}).decode(), "Unexpected call")
-    if not eligible:
-        return ["Оба инструмента без пригодных данных. Вызовов ролей не было."]
-    lines.append("По пакету подтверждены вызовы трёх тестовых ролей.")
-    for card in cards:
-        row = card["row"]
-        if row["symbol"] not in eligible:
-            require(card["status"] == "insufficient", "Unexpected decision")
-            continue
-        require(card["status"] in {"pass", "idea", "wait"}, "Incomplete decision")
-        if card["status"] == "pass":
-            lines.append(f'{row["symbol"]} · роль {history.LABELS[row["actor"]]} · явный отказ (pass)')
-    return lines
+        state = _call_state(trial, pin, role, body, eligible)
+        label = history.LABELS[role]
+        if state:
+            lines.append(f"Роль {label} · {state}")
+        for card in cards:
+            row, status = card["row"], card["status"]
+            if row["actor"] != role:
+                continue
+            symbol = row["symbol"]
+            if symbol not in eligible:
+                require(status == "insufficient", "Unexpected decision")
+            elif body["failure"] is not None:
+                require(status == body["failure"] and row["action"] == "unknown",
+                        "Inconsistent failure")
+            elif status == "pass":
+                lines.append(f"{symbol} · роль {label} · явный отказ (pass)")
+            elif status == "invalid":
+                response = json.loads(body["response_json"])
+                require(isinstance(response, dict) and response.get(symbol) is None,
+                        "Unclassified reply")
+                detail = "пустое значение" if symbol in response else "нет ключа"
+                lines.append(f"{symbol} · роль {label} · нет решения ({detail})")
+            else:
+                require(status in {"idea", "wait"}, "Unexpected response")
+    return lines or ["Оба инструмента без пригодных данных. Вызовов ролей не было."]
 
 
 def _read(root, name, prior):

@@ -137,3 +137,52 @@ class Gaps(unittest.TestCase):
 
         with patch.object(view, "_calls", change):
             self.assertEqual(view.inspect(self.root, self.name, self.prior)[0], 2)
+
+    def test_call_failures_are_separate_from_input_gaps(self):
+        for mode, message, called in (
+                ("timeout", "время ответа истекло", True),
+                ("error", "вызов завершился ошибкой", True),
+                ("unavailable", "роль недоступна, вызова не было", False),
+                ("interrupted", "есть отметка начала, неизвестно, состоялся ли вызов", False)):
+            calls = []
+            with self.subTest(mode=mode), fixture.fail_calls({"B": mode}, calls):
+                self.make({700: None}, {})
+                self.assertEqual("B" in calls, called)
+                self.assertNotIn(message, self.native)
+                text = self.check()
+                self.assertIn("Роль B · " + message, text)
+                self.assertIn(case.B + " · OI · нет наблюдения", text)
+                self.assertNotIn("роль B · явный отказ", text)
+                self.assertNotIn("private", text)
+
+    def test_missing_answer_on_usable_symbol(self):
+        original = case._policy
+        for empty in (False, True):
+            def partial(role, *args):
+                reply = original(role, *args)
+                if role == "B":
+                    if empty:
+                        reply[case.A] = None
+                    else:
+                        del reply[case.A]
+                return reply
+            with patch.object(case, "_policy", partial):
+                self.make({}, {70: 1})
+            text = self.check()
+            self.assertIn(case.A + " · роль B · нет решения", text)
+            self.assertIn("пустое значение" if empty else "нет ключа", text)
+            self.assertNotIn("роль B · явный отказ", text)
+
+    def test_failure_without_required_marker(self):
+        with fixture.fail_calls({"local": "timeout"}, []):
+            self.make({}, {70: 1})
+        (self.trial / "local.started").unlink()
+        self.reseal()
+        self.check(2)
+
+    def test_failed_encoding_does_not_become_pass(self):
+        with patch.object(case, "_policy", return_value=object()):
+            self.make({}, {70: "missing"})
+        text = self.check()
+        self.assertEqual(text.count("не удалось записать"), 3)
+        self.assertNotIn("pass", text)
