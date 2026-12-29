@@ -433,4 +433,37 @@ change("const radarEntry={signal};\n if(graph)graphReads++;else {radarReads++;ra
 change("catch(e){if(!graph)radarHeaders.delete(radarEntry);if(signal.aborted)", "catch(e){if(graph)graphHeaders.delete(graphEntry);else radarHeaders.delete(radarEntry);if(signal.aborted)");
 change("if(!graph)radarHeaders.delete(radarEntry);\n   // Once headers", "if(graph)graphHeaders.delete(graphEntry);else radarHeaders.delete(radarEntry);\n   // Once headers");
 change("}finally{if(graph)graphReads--;else {radarReads--;radarHeaders.delete(radarEntry)}", "}finally{if(graph){graphReads--;graphHeaders.delete(graphEntry)}else {radarReads--;radarHeaders.delete(radarEntry)}");
+
+// K9: only update a status that still belongs to a shared-pause display.
+// An explicit archive/cache or other local reason must not be overwritten.
+change("queuedLoad=false,unresolvedGraphAccess=false;", "queuedLoad=false,unresolvedGraphAccess=false,graphSharedNotice=null;");
+change("// Same-document notification does not depend on persistence or storage-event delivery.", `function showGraphSharedPause(){
+ graphSharedNotice=requestPause.notice();
+ el('Status').textContent=graphSharedNotice
+}
+function receiveGraphSharedPause(originSignal){
+ // Only the current originating job retains its own error/backoff handling.
+ if(originSignal&&job?.signal===originSignal)return;
+ if(!active&&!job&&!queuedLoad){
+  if(graphSharedNotice!==null&&el('Status').textContent===graphSharedNotice)showGraphSharedPause();
+  return
+ }
+ stopFeed(rows.length?'Нет свежих данных · общая пауза · на экране сохранённый график':'Нет свежих данных · общая пауза');
+ showGraphSharedPause()
+}
+// Same-document notification does not depend on persistence or storage-event delivery.`);
+change(`requestPause.onGraphPause(originSignal=>{
+ // Only the current originating job retains its own error/backoff handling.
+ if(originSignal&&job?.signal===originSignal)return;
+ if(!active&&!job&&!queuedLoad)return;
+ stopFeed(rows.length?'Нет свежих данных · общая пауза · на экране сохранённый график':'Нет свежих данных · общая пауза');
+ el('Status').textContent=requestPause.notice()
+});`, "requestPause.onGraphPause(receiveGraphSharedPause);");
+change(` if(!active&&!job&&!queuedLoad)return;
+ stopFeed(rows.length?'Нет свежих данных · общая пауза · на экране сохранённый график':'Нет свежих данных · общая пауза');
+ el('Status').textContent=requestPause.notice()
+});`, " receiveGraphSharedPause(null)\n});");
+change("   el('Status').textContent=requestPause.notice();return", "   showGraphSharedPause();return");
+change(" el('Status').textContent='';\n try{\n  if(!history", " el('Status').textContent='';graphSharedNotice=null;\n try{\n  if(!history");
+change("  if(job===ctrl&&Number.isInteger(e.http)", "  if(job===ctrl&&(e.issue==='cooldown'||[418,429].includes(e.http))&&requestPause.refresh())showGraphSharedPause();\n  if(job===ctrl&&Number.isInteger(e.http)");
 fs.writeFileSync(process.argv[3],html,{flag:'wx'});
