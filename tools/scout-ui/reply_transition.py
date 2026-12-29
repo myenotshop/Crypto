@@ -39,20 +39,26 @@ def _later(root, name):
     return json.loads(raw)[2], text
 
 
+def _first_files(stage):
+    """Hash the seven original paths only after validating the stage layout."""
+    journal = stage / "journal"
+    capture = app.digest(app.as_bytes([case.lr.pin(case.PLAN), case.SID])) + ".capture"
+    paths = ("source", "minute", capture, "trial/plan.json", "trial/local.started",
+             "trial/local.json", "trial/local.receipt")
+    files = {path: app.digest((journal / path).read_bytes()) for path in paths}
+    return files
+
+
 def inspect(root, name, trusted):
     try:
         root = Path(root)
         require(root.is_absolute() and not str(root).startswith(("//", "\\\\")), "Local path")
         stamp, text = _later(root, name)
         stage = root / "sessions" / name / "plan"
-        journal = stage / "journal"
-        capture = app.digest(app.as_bytes([case.lr.pin(case.PLAN), case.SID])) + ".capture"
-        paths = ("source", "minute", capture, "trial/plan.json", "trial/local.started",
-                 "trial/local.json", "trial/local.receipt")
-        files = {path: app.digest((journal / path).read_bytes()) for path in paths}
+        files = _first_files(stage)
         require(first._digest(name, files) == trusted and app.inventory(stage) == stamp
                 and _later(root, name) == (stamp, text), "Unconfirmed transition")
-        return 0, "Первый ответ и исходные данные совпали с ранней записью.\n" + text
+        return 0, "Семь файлов совпали с переданным отпечатком первого ответа. Ранний архив и прежняя регистрация здесь не проверяются.\n" + text
     except Exception:
         return 2, "ИМИТАЦИЯ · Связь с первым ответом не подтверждена. Причины скрыты."
 
