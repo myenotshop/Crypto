@@ -1,0 +1,41 @@
+'use strict';
+// Y: strictly local synthetic browser pilot; no product launch, live source,
+// automatic refresh, archive, radar, external bridge, or trading.
+const fs=require('node:fs'),crypto=require('node:crypto');
+const PIN='ca1cd119eaa4d6fc0e86e8afdf44c5f7d78907c09803297cfa3eb7348fe43bea';
+function buildPilot(html){
+ const raw=fs.readFileSync(html);
+ if(crypto.createHash('sha256').update(raw).digest('hex')!==PIN)throw Error('graph-pin');
+ const text=raw.toString('utf8'),start=text.indexOf("const frames={'1m':'1 м'");
+ if(start<0)throw Error('graph-start');
+ const graph=text.slice(start);
+ function take(a,b){if(graph.split(a).length!==2||graph.split(b).length!==2)throw Error('graph-marker:'+a);const i=graph.indexOf(a),j=graph.indexOf(b,i+1);if(j<=i)throw Error('graph-order');return graph.slice(i,j)}
+ // Reuse exact audited SVG rendering + structure calculation, not legacy
+ // archive payload, market(), radar, scheduler, fetch, UI network handlers.
+ const code=take("const frames={'1m':'1 м'","function tradeBars(")+take('const stamp=','if(typeof module')+take('function equalExtremes(','// Single logical intent');
+ if(/<\/script/i.test(code))throw Error('unexpected-script-end');
+ return `<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'"><title>Енот · локальный стенд M1</title><style>
+ :root{color-scheme:dark;font:16px system-ui;color:#eef3fb;background:#0b1018}body{margin:32px auto;padding:0 20px;max-width:1140px}h1{margin:12px 0}button,select{font:inherit;background:#172538;color:inherit;border:1px solid #35465c;border-radius:6px;padding:9px}button:disabled{opacity:.5}#swCanvas{overflow:auto;min-height:414px;background:#101b29;border:1px solid #293c53;border-radius:6px}#swNote{white-space:pre-line;color:#b6c7db}#swStatus{min-height:28px;color:#f4c775}.controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.source{color:#62e1bc;font-weight:700}
+ </style><main id="enotSwing"><div class="source">СИНТЕТИКА · НЕ РЫНОК · M1</div><h1 id="swHeading">Нет текущего снимка</h1><div class="controls"><label>Монета <select id="swSymbol"><option>SYNUSDT</option><option>ALTUSDT</option></select></label><button id="swRefresh" disabled>Обновить снимок</button><button id="swAck" disabled>Закрыть неизвестную доставку</button><label><input id="swLayer" type="checkbox" checked> Разметка</label><label>Ширина <select id="swWidth"><option>1</option><option>2</option><option>3</option></select></label><label>Точки <select id="swMode"><option value="all">Все</option><option value="low">Минимумы</option><option value="high">Максимумы</option></select></label></div><p id="swStatus" role="status">Подключение локального стенда</p><p id="swMeta"></p><div id="swCanvas"></div><p id="swCount"></p><p id="swWait"></p><p id="swNote"></p><input id="swRange" type="range" hidden><span id="swPeriods" hidden></span><span id="swTv" hidden></span></main><script>
+ 'use strict';(()=>{const root=document.getElementById('enotSwing'),el=id=>root.querySelector('#sw'+id);
+ let f='1m',symbol='SYNUSDT',source='',rows=[],end=0,chosen=-1,current=[],active=false,draft=null;
+ ${code}
+ const doc=crypto.randomUUID();let rev=0,enabled=false;
+ const selected=()=>el('Symbol').value;
+ const status={no_current_snapshot:'Нет текущего снимка. Нужен явный запрос.',loading:'Загрузка синтетики…',current_synthetic:'Синтетический снимок · только закрытые свечи',historical_delivery_unresolved:'Историческая доставка неизвестна. Нужна явная отметка.',failed_unknown_delivery:'Доставка неизвестна · снимка нет',failed_no_candidate:'Нет допустимого снимка',receipt_fault:'Ошибка журнала · снимка нет',closed:'Сессия закрыта',busy_current:'Предыдущая попытка ещё завершается. Повтори явно после завершения.',bridge_fault:'Локальная связь не подтверждена · снимка нет'};
+ function clear(state){rows=[];end=0;chosen=-1;current=[];draft=null;el('Canvas').replaceChildren();el('Heading').textContent='Нет текущего снимка · '+selected()+' · M1';for(const id of ['Meta','Count','Wait','Note'])el(id).textContent='';el('Status').textContent=status[state]||status.bridge_fault;el('Status').dataset.state=state;el('Ack').disabled=state!=='historical_delivery_unresolved'}
+ function apply(view){if(view?.state==='current_synthetic'&&view.source==='synthetic_loopback'&&view.snapshot?.source==='synthetic_loopback'&&view.context?.symbol===selected()&&view.context.interval==='1m'){
+    setView(selected(),'1m',view.snapshot.rows,'СИНТЕТИКА · НЕ РЫНОК');el('Status').textContent=status.current_synthetic;el('Status').dataset.state='current_synthetic';el('Ack').disabled=true;
+  }else clear(view?.snapshot===null&&Object.hasOwn(status,view.state)&&view.state!=='current_synthetic'?view.state:'bridge_fault')}
+ async function send(op){const n=++rev,sym=selected();clear(op==='refresh'?'loading':'no_current_snapshot');el('Refresh').disabled=true;
+   try{const reply=await window.enotPilot({doc,rev:n,op,sym});if(n!==rev||sym!==selected())return;if(reply?.doc!==doc||reply.rev!==n)throw Error('bridge-context');apply(reply.view);enabled=true}
+   catch(_){if(n===rev){clear('bridge_fault');enabled=false}}
+   finally{if(n===rev)el('Refresh').disabled=!enabled}
+ }
+ el('Symbol').onchange=()=>send('select');el('Refresh').onclick=()=>send('refresh');el('Ack').onclick=()=>send('ack');
+ for(const id of ['Layer','Width','Mode'])el(id).onchange=()=>{if(rows.length)render()};
+ el('Canvas').onclick=e=>{const m=e.target.closest('[data-mark]');if(m&&rows.length){chosen=Number(m.dataset.mark);render(false)}};
+ send('open');
+ })();</script></html>`
+}
+module.exports={buildPilot,PIN};
