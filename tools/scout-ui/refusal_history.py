@@ -128,11 +128,11 @@ def _read(root, name, prior, *, facts_only=False):
     if kind is None and prior is None:
         return 2, "Нет квитанции попытки. Обрыв записи и утрата неразличимы. Мотив неизвестен."
     stamp = app.inventory(stage)
-    cards = _cards(stage, check_origin=kind in (app.REFUSAL, app.EXPIRED))
     if kind is None:
         # Match only a digest previously taken from a verified original receipt.
         actual, details = app._admission_problem(stage)
         require(actual in KINDS and details, "No matching refusal")
+        _cards(stage, check_origin=actual in (app.REFUSAL, app.EXPIRED))
         raw = app.as_bytes([actual, name, stamp, details])
         require(app.digest(raw) == prior, "Unknown archive")
         require(_layout(store, name) == (stage, anchors, None, set())
@@ -142,6 +142,7 @@ def _read(root, name, prior, *, facts_only=False):
     raw = (anchors / kind).read_bytes()
     digest = app.digest(raw)
     require(prior is None or prior == digest, "Different receipt")
+    cards = _cards(stage, check_origin=kind in (app.REFUSAL, app.EXPIRED))
     try:
         store.read(name)
     except KINDS[kind] as exc:
