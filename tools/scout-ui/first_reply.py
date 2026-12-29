@@ -132,7 +132,7 @@ def _archive_note(packet, provenance):
     # Keep derived facts outside both the participant packet and its answer.
     require(provenance and packet["decision_ms"] == case.D, "Missing M1 evidence")
     limit = packet["limits"]["price"]
-    before, origins = provenance
+    before, origins, counts = provenance
     lines = ["Вне пакета роли · время сделки по архиву case1.",
              "Для сравнения указаны возраст и предел записи цены из пакета. "
              "К сделке этот предел не применяем."]
@@ -144,6 +144,13 @@ def _archive_note(packet, provenance):
                 and available == origin.available and event <= available <= verified <= packet["at_ms"],
                 "Different snapshot clock")
         lines.append(f"{origin.symbol} · запись цены {case.D-event}/{limit} мс")
+        points = before["minutes"][origin.symbol]
+        if len(points) > 1 and points[-2][0] == points[-1][0]:
+            timing.append(f"{origin.symbol} · одинаковое время у сделок №{points[-2][1]} и №{origin.seq}. "
+                          f"Последняя по порядку ленты — №{origin.seq}.")
+        if counts[origin.symbol] > 1:
+            timing.append(f"{origin.symbol} · доставок сделки №{origin.seq} в срезе {counts[origin.symbol]}. "
+                          "Учтена одна сделка, время получения взято по первой доставке.")
         if origin.received > event:
             timing.append(f"{origin.symbol} · сделка получена на {origin.received-event} мс позже метки записи, "
                           f"до доступности записи оставалось {available-origin.received} мс.")

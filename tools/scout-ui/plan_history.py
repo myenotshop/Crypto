@@ -103,13 +103,16 @@ def _scope_details(journal, plan, *, first_reply):
         # Only case1 copies the last trade. A rejected episode may lack
         # price data, so never impose this check on a gap explanation.
         minutes = case.chart.series(case.M.rule, case.M.at_ms, selection["measured"], messages)
-        row = dict(at_ms=case.M.at_ms, m1_end_ms=case.M.rule.end_ms)
-        row["decision_ms"] = case.D
+        row = dict(at_ms=case.M.at_ms, m1_end_ms=case.M.rule.end_ms, decision_ms=case.D)
         before = dict(snapshot=snap, minutes=minutes, row=row)
         origins = app._origins(journal, before)
         require(all(not x.problem() for x in origins), "Unverified first price")
         require([x.symbol for x in origins] == [case.A, case.B], "Missing price origin")
-        provenance = (before, origins)
+        # series has already rejected conflicting re-deliveries and checked
+        # the exact prefix. Count messages only within that same evidence.
+        counts = {x.symbol: sum(m["kind"] == "trade" and m["symbol"] == x.symbol
+                                and m["seq"] == x.seq for m in messages) for x in origins}
+        provenance = (before, origins, counts)
         # case_screen.prepare uses fx.obs for both decision quotes. The role
         # sees a masked source, so check original evidence outside its packet.
         # _quote_gaps separately replays projection, timing and multiplicity.
