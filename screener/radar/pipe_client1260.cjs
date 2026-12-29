@@ -1,0 +1,96 @@
+'use strict';
+// W: Node owner of a private child pipe. Synthetic harness only, not browser
+// renderer, native bridge, real market authority or transport authentication.
+const {spawn}=require('node:child_process');
+const path=require('node:path');
+const crypto=require('node:crypto');
+const {TextDecoder}=require('node:util');
+const MAX_FRAME=352000, MAX_BODY=262144, WAIT_MS=4500;
+const strictUtf8=new TextDecoder('utf-8',{fatal:true});
+const keys=(x,expect)=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).sort().join('|')===expect;
+const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
+class PipeOwner {
+ #child; #context=null; #pending=null; #seq=0; #buf=Buffer.alloc(0); #closed=false;
+ constructor(gate,port){
+    if(!path.isAbsolute(gate)||!Number.isInteger(port)||port<1||port>65535)throw Error('fixture-preflight');
+    // No shell, no caller commands or dynamically chosen script.
+    this.#child=spawn('python3',['-B','-u',path.join(__dirname,'pipe_worker1260.py'),gate,String(port)],{stdio:['pipe','pipe','pipe']});
+    this.#child.stderr.resume();
+    this.#child.on('error',()=>this.#fail('worker-error'));
+    this.#child.stdin.on('error',()=>this.#fail('worker-input-error'));
+    this.#child.stdout.on('error',()=>this.#fail('worker-output-error'));
+    this.#child.on('close',()=>this.#fail('worker-closed'));
+    this.#child.stdout.on('data',chunk=>this.#receive(chunk));
+ }
+ setContext(generation,symbol,interval='1m'){
+    if(this.#closed||!Number.isSafeInteger(generation)||generation<0||typeof symbol!=='string'||!/^[A-Z0-9]{1,24}USDT$/.test(symbol)||interval!=='1m')
+      throw Error('invalid-context');
+    // Identity, not just generation equality; even identical values replace
+    // the capability. A read closure can never migrate to another context.
+    const ticket=Object.freeze({generation,symbol,interval});
+    this.#context=ticket;
+    const check=()=>{if(this.#context!==ticket||this.#closed)throw Error('stale-context')};
+    return Object.freeze({
+       read:async endpoint=>{check();return this.#request(ticket,endpoint)},
+       // Clients must call publish at the synchronous consumption boundary.
+       // A previously awaited value does not become current by itself.
+       publish:(value,consume)=>{check();return consume(value)}
+    });
+ }
+ close(){this.#fail('owner-closed')}
+ #fail(reason){
+    if(this.#closed)return;
+    this.#closed=true; this.#context=null; this.#buf=Buffer.alloc(0);
+    const pending=this.#pending; this.#pending=null;
+    if(pending){clearTimeout(pending.timer);pending.reject(Error(reason))}
+    this.#child.stdin.destroy();this.#child.kill();
+ }
+ #request(context,request){
+    let endpoint;
+    if(request==='time')endpoint='time';
+    else if(request===`klines?symbol=${context.symbol}&interval=1m&limit=151`)endpoint='klines';
+    else throw Error('unsupported-fixture-path');
+    if(this.#pending)throw Error('owner-busy'); // no queue, no auto retry
+    const seq=++this.#seq;
+    if(!Number.isSafeInteger(seq)){this.#fail('sequence-exhausted');throw Error('sequence-exhausted')}
+    const intent={...context,endpoint};
+    return new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>this.#fail('worker-timeout'),WAIT_MS);
+      this.#pending={context,seq,intent,resolve,reject,timer};
+      this.#child.stdin.write(JSON.stringify({seq,...intent})+'\n');
+    });
+ }
+ #receive(chunk){
+    if(this.#closed)return; // events from a retired private pipe cannot reach new owner
+    if(!this.#pending||this.#buf.length+chunk.length>MAX_FRAME){this.#fail('unexpected-or-oversize-frame');return}
+    this.#buf=Buffer.concat([this.#buf,chunk]);
+    const end=this.#buf.indexOf(10);
+    if(end<0)return;
+    // No other bytes may follow a reply; this protocol has one outstanding request.
+    if(end!==this.#buf.length-1){this.#fail('extra-frame-bytes');return}
+    let frame, value;
+    const p=this.#pending;
+    try{
+      frame=JSON.parse(strictUtf8.decode(this.#buf.subarray(0,end)));
+      if(!keys(frame,'intent|observed_status|outcome_committed|packet|reason|seq')||
+         frame.seq!==p.seq||typeof frame.outcome_committed!=='boolean'||
+         !(frame.observed_status===null||(Number.isInteger(frame.observed_status)&&frame.observed_status>=100&&frame.observed_status<=599))||
+         typeof frame.reason!=='string'||frame.reason.length>256||
+         !keys(frame.intent,'endpoint|generation|interval|symbol')||
+         Object.keys(p.intent).some(k=>frame.intent[k]!==p.intent[k]))throw Error('frame-schema');
+      if(frame.packet!==null){
+         if(!frame.outcome_committed||frame.observed_status!==200||
+            !keys(frame.packet,'body64|sha256|source')||frame.packet.source!=='synthetic_loopback'||
+            typeof frame.packet.body64!=='string'||typeof frame.packet.sha256!=='string')throw Error('packet-schema');
+         const b=Buffer.from(frame.packet.body64,'base64');
+         if(b.length>MAX_BODY||b.toString('base64')!==frame.packet.body64||sha(b)!==frame.packet.sha256)throw Error('packet-digest');
+         value=JSON.parse(strictUtf8.decode(b)); // V already verified strict JSON
+      }
+    }catch(_){this.#fail('invalid-worker-frame');return}
+    this.#pending=null;this.#buf=Buffer.alloc(0);clearTimeout(p.timer);
+    if(this.#context!==p.context){p.reject(Error('stale-context'));return}
+    if(frame.packet===null){p.reject(Error('no-packet:'+frame.reason));return}
+    p.resolve(value);
+ }
+}
+module.exports={PipeOwner};
