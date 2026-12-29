@@ -19,6 +19,7 @@ import time
 import budget
 from sequence import plan, Frames
 from contextlib import closing
+from contextvars import ContextVar
 from video_memory import FIELDS, clean
 FMT={"first":0,"last":0,"observations":"факты с временем и номером кадра",
      "rules":"условия, отмена и исключения","gaps":"что не видно или не доказано"}
@@ -80,6 +81,28 @@ def validate(reply,a,b):
     return {k:reply[k] for k in FMT}
 
 
+active_pair=ContextVar('active_pair',default=None)
+
+def run_client(side,args,data,folder,timeout=900):
+    # A reservation can precede serialization or the PNG challenge. Serialize
+    # only process creation with abort, never the actual reading of an answer.
+    pair=active_pair.get()
+    options=dict(env=env(),cwd=folder)
+    if pair is None:
+        return subprocess.run(args,input=data,capture_output=True,timeout=timeout,**options)
+    with pair.gate.cv:
+        if pair.stop.is_set():raise PairStopped('Остановка до запуска клиента.')
+        proc=subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE,**options)
+        pair.launched[side]+=1
+    with proc:
+        try:out,err=proc.communicate(data,timeout=timeout)
+        except BaseException:
+            proc.kill()
+            proc.communicate()
+            raise
+        return subprocess.CompletedProcess(args,proc.returncode,out,err)
+
 def request(side,exe,prompt,images,folder):
     if side=="A":
         args=[exe,"exec","--skip-git-repo-check","--ephemeral","--sandbox","read-only",
@@ -97,7 +120,7 @@ def request(side,exe,prompt,images,folder):
         content.append(dict(type="text",text=prompt))
         msg=dict(type="user",session_id="",parent_tool_use_id=None,message=dict(role="user",content=content))
         data=(json.dumps(msg,ensure_ascii=False)+"\n").encode()
-    p=subprocess.run(args,input=data,capture_output=True,env=env(),timeout=900,cwd=folder)
+    p=run_client(side,args,data,folder)
     if p.returncode:
         out=(p.stderr+p.stdout).lower()
         if any(k in out for k in [b"rate_limit",b"usage limit",b"rate limit",b"quota",b"429 too many"]):
@@ -155,7 +178,7 @@ def boards(folder,shots,tmp):
         for shot in shots:
             with (folder/pic(shot['i'])).open('rb') as src:shutil.copyfileobj(src,f)
         f.seek(0)
-        subprocess.run(['ffmpeg','-nostdin','-v','error','-f','image2pipe','-c:v','png','-i','pipe:0',
+        subprocess.run(['ffmpeg','-nostdin','-v','error','-threads','4','-filter_threads','3','-f','image2pipe','-c:v','png','-i','pipe:0',
             '-vf','scale=768:432:force_original_aspect_ratio=decrease,pad=768:432:(ow-iw)/2:(oh-ih)/2,setsar=1,tile=2x2',
             '-fps_mode','passthrough','-threads','2','-compression_level','2','sheet%03d.png'],stdin=f,cwd=tmp,timeout=150,capture_output=True,check=True)
     files=sorted(tmp.glob('sheet*.png'))
@@ -253,11 +276,72 @@ def ordered(items,func,width,stop,gate):
             gate.wake()
             for f in active:f.cancel()
             raise
+    if stop.is_set() or any(r is None for r in results):
+        raise PairStopped('Остановлено после ошибки пары.')
     return results
+
+class PairStopped(IntakeError):
+    pass
+
+def failure_code(error):
+    # Never include raw client output, paths, prompts or exceptions in telemetry.
+    if isinstance(error, (TimeoutError,subprocess.TimeoutExpired)):return 'timeout'
+    if isinstance(error,PairStopped):return 'peer_cancelled'
+    if isinstance(error,subprocess.CalledProcessError):return 'process_exit'
+    if isinstance(error,OSError):return 'local_io'
+    if isinstance(error,json.JSONDecodeError) or isinstance(error.__cause__,json.JSONDecodeError):return 'json'
+    if isinstance(error,IntakeError):
+        for prefix,code in (
+            ('Клиент сообщил о лимите','provider_limit'),('Объём PNG','image_size'),
+            ('Новые запросы отменены','cancelled'),('Достигнут предел','budget'),
+            ('Номер для увеличения','zoom_id'),('Нет проверяемой','anchor'),
+            ('Связь вне','link_id'),('Ожидаются пары','links'),('Диапазон','bounds'),
+            ('Ошибка клиента','client_exit'),('Claude Code не подтвердил','claude_result'),
+            ('Обновите клиент','client_version'),('Повреждена сохранённая','cache'),
+            ('Слишком большой фрагмент','prompt_size'),('Слишком длинный ответ','reply_size'),
+            ('Ответ без','schema'),('Не пройдена проверка изображения','probe')):
+            if str(error).startswith(prefix):return code
+        return 'input_or_client'
+    if isinstance(error,ValueError):return 'validation'
+    return 'internal'
+
+class Pair:
+    """One admission boundary per lesson. Already admitted work may finish and cache."""
+    def __init__(self,gate):
+        self.gate=gate
+        self.stop=threading.Event()
+        self.first=None
+        self.started=time.monotonic()
+        self.pause_seconds=0.
+        self.waiters=0
+        self.stats={s:{} for s in NAMES}
+        self.launched={s:0 for s in NAMES}
+    def abort(self,side,error,unit='review',stage='review',attempt=0):
+        with self.gate.cv:
+            if self.first is not None:return
+            self.stop.set()
+            self.first=dict(side=NAMES[side],code=failure_code(error),unit=unit,stage=stage,
+                            attempt=attempt,at_review_s=round(time.monotonic()-self.started,3),
+                            admitted=self.gate.used,started_processes=sum(self.launched.values()))
+            self.gate.cv.notify_all()
+        run=watch.audit.get()
+        if run is not None:
+            with run.lock:
+                run.raw['failure']=self.first
+                run.flush()
+        watch.emit('log',f"{NAMES[side]} · {unit} · {self.first['code']}. Оба разбора приостановлены. Сохраняю уже начатые ответы.")
+    def measure(self,side,stage,elapsed,retry):
+        with self.gate.cv:
+            row=self.stats[side].setdefault(stage,dict(calls=0,retries=0,worker_s=0.,longest_s=0.))
+            row['calls']+=1
+            row['retries']+=int(retry)
+            row['worker_s']=round(row['worker_s']+elapsed,3)
+            row['longest_s']=round(max(row['longest_s'],elapsed),3)
 
 class Limit:
     def __init__(self,cap=None):
         self.gate=budget.current.get() or budget.Allowance(cap)
+        self.pair=Pair(self.gate)
         self.width=1
         self.ready={}
         self.guards={side:threading.Lock() for side in NAMES}
@@ -272,14 +356,25 @@ class Limit:
     def used(self):return self.gate.snapshot()[0]
 
     def take(self,side=None,retry=False,cancel=None):
-        used,cap=self.gate.take(NAMES.get(side,'ИИ'),retry,cancel)
+        # Same reentrant condition as Allowance.take. Count the union of cap waits.
+        with self.gate.cv:
+            waiting=self.gate.live and self.gate.cap is not None and self.gate.used>=self.gate.cap
+            if waiting:
+                if self.pair.waiters==0:self.pair.wait_start=time.monotonic()
+                self.pair.waiters+=1
+            try:used,cap=self.gate.take(NAMES.get(side,'ИИ'),retry,cancel)
+            finally:
+                if waiting:
+                    self.pair.waiters-=1
+                    if self.pair.waiters==0:self.pair.pause_seconds+=time.monotonic()-self.pair.wait_start
         watch.emit('used',used)
         print(f'Запуск ИИ {used}'+(f'/{cap}' if cap is not None else ''),flush=True)
 
     def client(self,side):
         with self.guards[side]:
             try:return self._client(side)
-            except Exception:
+            except Exception as exc:
+                self.pair.abort(side,exc,'client','probe')
                 self.failed.setdefault(side,'Не пройдена проверка клиента.')
                 raise
 
@@ -287,8 +382,10 @@ class Limit:
         if side in self.failed:raise IntakeError(self.failed[side])
         if side not in self.ready:
             exe=check(side)
-            self.take(side)
-            probe(side,exe)
+            self.take(side,cancel=self.pair.stop)
+            started=time.monotonic()
+            try:probe(side,exe)
+            finally:self.pair.measure(side,'probe',time.monotonic()-started,False)
             self.ready[side]=exe
         return self.ready[side]
 
@@ -337,12 +434,20 @@ def review_one(folder,meta,side,limit,blocks,frames,progress,cost=None):
             cost.possible=len(blocks) if mode=='study' else 0
             return
     lock=threading.Lock()
-    stopped=threading.Event()
+    stopped=limit.pair.stop if cost is None else threading.Event()
     width=1 if cost is not None else limit.width
     def signal(action):
         if cost is None:
             with lock:watch.emit('side',NAMES[side],action,progress['parts'],len(blocks),False)
     def ask(label,lo,hi,task,data,images,stage):
+        live.attempt=0
+        live.phase=stage
+        if stopped.is_set():raise PairStopped('Остановлено после ошибки пары.')
+        try:return perform(label,lo,hi,task,data,images,stage)
+        except Exception as exc:
+            if cost is None:limit.pair.abort(side,exc,label,live.phase,live.attempt)
+            raise
+    def perform(label,lo,hi,task,data,images,stage):
         action={'board':'Обзор','native':'Чтение','zoom':'Увеличение','merge':'Сводка'}[stage]
         signal(action if width==1 or stage=='merge' else 'Разбор частей')
         path=root/(label+'.json')
@@ -382,20 +487,30 @@ def review_one(folder,meta,side,limit,blocks,frames,progress,cost=None):
                 'В anchors указывай только номера из переданных shots. Если нельзя подтвердить границы, сообщи об этом в gaps.\n')
         prompt=bounds+prompt
         digest=hashlib.sha256((side+key+prompt).encode()).hexdigest()
-        if path.is_file() and not linked(path):
-            obj=json.loads(path.read_bytes())
+        # Retain old responses on disk if the input changed after adding
+        # a scale transition. The old name remains readable by the pilot.
+        for candidate in (path,root/(label+'-'+digest+'.json')):
+            if not candidate.is_file() or linked(candidate):continue
+            obj=json.loads(candidate.read_bytes())
             if obj['input'] in (digest,legacy) and obj['side']==side and obj['images']==ids:
                 if hashlib.sha256(flatten(obj['reply']).encode()).hexdigest()!=obj['output']:
                     raise IntakeError('Повреждена сохранённая часть разбора.')
                 checked=verified(obj['reply'])
                 if cost is not None:cost.hits+=1
+                else:
+                    with lock:progress['reused']=progress.get('reused',0)+1
                 return checked
+        if path.exists() or linked(path):
+            path=root/(label+'-'+digest+'.json')
+            if path.exists() or linked(path):raise IntakeError('Конфликт сохранённых ответов.')
         if cost is not None:
             cost.miss(stage)
             return None
         if len(prompt)>64000:raise IntakeError('Слишком большой фрагмент. Все исходные материалы сохранены.')
         if stopped.is_set():raise IntakeError('Остановлено.')
+        live.phase='client'
         exe=limit.client(side)
+        live.phase='prepare_'+stage
         if stage in ('native','board','zoom'):live.seen=True
         with tempfile.TemporaryDirectory() as temp:
             tmp=Path(temp)
@@ -417,20 +532,35 @@ def review_one(folder,meta,side,limit,blocks,frames,progress,cost=None):
                     output=tmp/'answer.txt'
                     if output.is_file() and not linked(output):output.unlink()
                 if stopped.is_set():raise IntakeError('Остановлено.')
+                live.phase=stage
                 limit.take(side,retry=bool(attempt),cancel=stopped)
+                live.attempt=attempt+1
+                started=time.monotonic()
                 try:
                     try:reply=verified(request(side,exe,extra+prompt,pics,tmp))
                     except json.JSONDecodeError as exc:raise RangeError('Некорректный JSON.') from exc
                     break
                 except RangeError as exc:
-                    if attempt:raise
+                    if attempt:
+                        limit.pair.abort(side,exc,label,stage,live.attempt)
+                        raise
                     watch.emit('log',NAMES[side]+' · '+str(exc)+' Один повтор в пределах лимита.')
                     signal('Повтор проверки границ')
+                except Exception as exc:
+                    limit.pair.abort(side,exc,label,stage,live.attempt)
+                    raise
+                finally:limit.pair.measure(side,stage,time.monotonic()-started,attempt)
+            live.phase='save_'+stage
             dump(path,dict(input=digest,side=side,images=ids,reply=reply,
                            output=hashlib.sha256(flatten(reply).encode()).hexdigest()))
             return reply
     live=threading.local()
     def read_part(item):
+        try:return process_part(item)
+        except Exception as exc:
+            if cost is None:limit.pair.abort(side,exc,'part-'+str(item[0]),'prepare')
+            raise
+    def process_part(item):
         live.seen=False
         n,b=item
         lo,hi,shots=b['first'],b['last'],b['shots']
@@ -474,6 +604,8 @@ def review_one(folder,meta,side,limit,blocks,frames,progress,cost=None):
                           anchors=sorted(anchors),zoom=zoom,lines=[c['number'] for c in b['lines']],
                           **{k:result[k] for k in FIELDS})
         with lock:
+            progress.setdefault('completed',[]).append(n+1)
+            progress.setdefault('by_part',{})[n+1]=pairs
             progress['parts']+=1
             progress['pictures']+=len(shots)
             progress['cues']+=len(b['lines'])
@@ -520,6 +652,7 @@ def forecast(folder,meta,limit,blocks):
 
 def review(folder,meta,limit):
     # Independent pools. Only one provider's own notes enter its summary.
+    limit.pair=Pair(limit.gate)
     blocks=plan(folder,meta)
     limit.sheets=SheetPool(limit.drawing)
     limit.width=lanes(meta.get('mode','study'),len(blocks))
@@ -530,6 +663,10 @@ def review(folder,meta,limit):
     print(f"Частей на каждого · {len(blocks)}. Исходных реплик · {len(meta['cues'])}.",flush=True)
     print(budget.summary(limit.forecast),flush=True)
     def worker(side):
+        token=active_pair.set(limit.pair)
+        try:return run_worker(side)
+        finally:active_pair.reset(token)
+    def run_worker(side):
         started=time.monotonic()
         progress=dict(parts=0,pictures=0,cues=0,total=len(blocks))
         watch.emit('side',NAMES[side],'Проверка',0,len(blocks),False)
@@ -541,9 +678,14 @@ def review(folder,meta,limit):
             watch.emit('side',NAMES[side],'Готово',len(blocks),len(blocks),True)
             return dict(ok=True,review=record,progress=progress,text=result['observations']+'\n\nУсловия\n'+result['rules']+'\n\nПробелы\n'+result['gaps'])
         except Exception as exc:
+            limit.pair.abort(side,exc)
             why=str(exc) if isinstance(exc,IntakeError) else 'Ответ не подтверждён. Проверьте входы, версии и лимиты.'
+            if limit.pair.first['side']!=NAMES[side]:
+                why='Остановка пары. Готовые ответы сохранены.'
             if isinstance(exc,RangeError):
                 why+=' Повтор не помог. Непроверенная часть не сохранена.'
+            if limit.pair.first['side']==NAMES[side]:
+                why+=f" Этап {limit.pair.first['stage']}, {limit.pair.first['unit']}, код {limit.pair.first['code']}."
             if side not in limit.ready or any(x in why.lower() for x in ('лимит','обновите клиент','ошибка клиента')):
                 limit.failed[side]=why
             watch.emit('side',NAMES[side],'Остановлено',progress['parts'],len(blocks),True)
@@ -552,6 +694,21 @@ def review(folder,meta,limit):
     with ThreadPoolExecutor(max_workers=2,thread_name_prefix='EnotAI') as pool:
         jobs={name:watch.same_job(pool,worker,s) for s,name in NAMES.items()}
         answers={name:job.result() for name,job in jobs.items()}
+    run=watch.audit.get()
+    if run is not None:
+        with run.lock:
+            run.raw['requests']={NAMES[s]:v for s,v in limit.pair.stats.items()}
+            run.raw['calls']=limit.used
+            run.raw['client_processes']={NAMES[s]:v for s,v in limit.pair.launched.items()}
+            run.raw['overview_sets']=dict(created=limit.sheets.created,reused=limit.sheets.reused)
+            run.raw['concurrency_per_client']=limit.width
+            run.raw['pause_s']=round(limit.pair.pause_seconds,3)
+            hits={k:v['progress'].get('reused',0) for k,v in answers.items()}
+            run.raw['reused_answers']=hits
+            if any(hits.values()):run.raw['cached']=True
+            run.raw['finished']={k:v['ok'] for k,v in answers.items()}
+            run.raw['completed_parts']={k:sorted(v['progress'].get('completed',())) for k,v in answers.items()}
+            run.flush()
     sheets=limit.sheets
     limit.sheets=SheetPool(limit.drawing)
     if sheets.created:

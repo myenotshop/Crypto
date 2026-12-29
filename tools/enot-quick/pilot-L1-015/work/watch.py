@@ -290,7 +290,7 @@ def show(root,frame,home,execute,choice,on_back,costs=()):
         tag=state.result or (f'Урок {state.index}/{len(state.names)}' if state.index else 'Очередь')
         if waiting:tag='Пауза · лимит ИИ'
         elif not state.result and pct is not None:tag+=f' · {pct}%'
-        root.title('Енот · Видео 0.5.15 L1 · '+tag)
+        root.title('Енот · Видео 0.5.15 L1 R1 · '+tag)
         if state.result:
             back.configure(state='normal')
             minimize.configure(text='Закрыть',command=root.destroy)
@@ -307,7 +307,7 @@ class Run:
         self.path=path
         self.t=time.monotonic()
         self.last=None
-        self.raw=dict(version='0.5.15-L1',status='running',stages=[],cached=False,
+        self.raw=dict(version='0.5.15-L1-r1',status='running',stages=[],cached=False,
                       started_utc=time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime()),calls=0)
         self.flush()
     def flush(self):
@@ -322,7 +322,7 @@ class Run:
                 self.last=args[0]
                 self.raw['stages'].append([args[0],round(time.monotonic()-self.t,3)])
             elif kind=='used':
-                self.raw['calls']=args[0]
+                self.raw['calls']=max(self.raw['calls'],args[0])
             elif kind=='side':
                 name,action,n,total,done=args
                 if not done and action not in ('Из кэша','Прочитано'):return

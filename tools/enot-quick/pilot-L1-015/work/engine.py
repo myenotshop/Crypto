@@ -11,7 +11,7 @@ import course_srt
 
 EXT={".mkv",".mp4",".webm"}
 VERSION="L1us1"
-LAYOUT="L1-15pulse"
+LAYOUT="L1-15pulse-r1"
 def linked(p):return p.is_symlink() or p.is_junction()
 
 def directory(home, name):
@@ -350,6 +350,11 @@ def choose(rows,cues):
                     and min(depth,change)>=.8*max(depth,change)):
                 selected.update((last-1,last,i-1,i))
         last=i
+    # A single change of chart scale need not be followed by a matching
+    # inverse pulse. Preserve the previous frame as well on a quiet chart.
+    for i in range(1,len(rows)-1):
+        if rows[i][1]>=.15 and rows[i-1][1]<.01 and rows[i+1][1]<.01:
+            selected.update((i-1,i))
     result=sorted(selected)
     for cue in cues:
         target=nearest((cue["start_ms"]+cue["end_ms"])/2000)

@@ -6,7 +6,7 @@ import watch
 import resume_queue
 import folder_plan
 from engine import stamp,EXT,linked,doc,directory,locked,prepare,dump,write,IntakeError
-from readers import Limit,review
+from readers import Limit,review,NAMES
 import delivery as hq
 import course_srt
 from url_import import VideoLink, sources, download
@@ -14,6 +14,9 @@ from video_memory_v2 import paths as hq_paths, MODES
 from concurrent.futures import ThreadPoolExecutor
 import legacy_delivery
 import video_memory
+
+def complete_pair(answers):
+    return set(answers)==set(NAMES.values()) and all(a.get('ok') is True for a in answers.values())
 
 def local_file(p):
     if os.name=='nt':
@@ -32,11 +35,11 @@ def dashboard(file,entries,limit,dual):
     result=doc('Материалы уроков')
     run=watch.audit.get()
     if run:
-        result+='<h2>Контрольный прогон · 0.5.15 L1</h2><p>От старта · '+watch.clock(time.monotonic()-run.t)+' · '+('с использованием сохранённых этапов' if run.raw['cached'] else 'без обнаруженного кэша')+'</p>'
+        result+='<h2>Контрольный прогон · 0.5.15 L1 R1</h2><p>От старта · '+watch.clock(time.monotonic()-run.t)+' · '+('с использованием сохранённых этапов' if run.raw['cached'] else 'без обнаруженного кэша')+'</p>'
         result+='<p>Привязки — гипотезы. Совпадение номеров и времени не подтверждает правильность трактовки. Урок не зачтён.</p>'
         marks=list(run.raw['stages'])
         result+='<details open><summary>Время этапов</summary>'
-        for (label,at),(_,end) in zip(marks,marks[1:]+[['',time.monotonic()-run.t]]):
+        for (label,at),(_,end) in zip(marks,marks[1:]+[['',run.raw['seconds'] if run.raw['status']!='running' else time.monotonic()-run.t]]):
             result+=f'<div>{esc(label)} · {end-at:.2f} с</div>'
         result+='</details>'
     ok=sum('folder' in row or 'url' in row for row in entries)
@@ -51,7 +54,7 @@ def dashboard(file,entries,limit,dual):
             result+='<p>'+esc(budget.summary(entry['estimate'])+' · '+budget.details(entry['estimate']))+'</p>'
         if 'review_time' in entry:result+=f'<p>Два разбора со сводками и паузами · {entry["review_time"]:.1f} с</p>'
         if 'send_time' in entry:result+=f'<p>Передача и проверка · {entry["send_time"]:.1f} с</p>'
-        if 'used' in entry:result+=f'<p>Фактически запущено ИИ за этот проход · {entry["used"]}</p>'
+        if 'used' in entry:result+=f'<p>Допущено запросов за этот проход · {entry["used"]}</p>'
         if entry.get('url'):
             result+='<nav><a href="'+esc(entry['url'])+'">Отчёт Штаба</a><a href="'+esc(entry['kb'])+'">Запись Енота</a></nav>'
         if 'folder' in entry:
@@ -235,14 +238,15 @@ def execute(home,paths,dual=False,cap=None,send=False,whole=False,mode='study',t
                 start_used=limit.used
                 limit.forecast=None
                 try:
-                    watch.stage('Разбор урока')
                     reading=time.monotonic()
+                    watch.stage('Разбор урока')
                     e['answers']=review(folder,m,limit)
                     e['review_time']=time.monotonic()-reading
                     compare_links(e,m,folder)
                     watch.emit('log',f"Два разбора со сводками и паузами · {e['review_time']:.1f} с")
                     e.update(estimate=limit.forecast,used=limit.used-start_used)
                 except Exception as exc:
+                    e['review_time']=time.monotonic()-reading
                     e['state']+=' · Не удалось собрать части. '+hq.message(exc)
                     print(e['state'],flush=True)
                     watch.emit('row',False,e['state'])
@@ -251,7 +255,7 @@ def execute(home,paths,dual=False,cap=None,send=False,whole=False,mode='study',t
                 for name,r in e['answers'].items():
                     print(name,'·','ответ получен' if r['ok'] else r['text'],flush=True)
                 if send:
-                    if all(r['ok'] for r in e['answers'].values()):
+                    if complete_pair(e['answers']):
                         book.update(i,'send')
                         try:
                             sending=time.monotonic()
@@ -263,11 +267,12 @@ def execute(home,paths,dual=False,cap=None,send=False,whole=False,mode='study',t
                             watch.emit('log',f"Передача и проверка · {e['send_time']:.1f} с")
                             confirmed(e,key,head)
                         except Exception as exc:
+                            e['send_attempt_s']=time.monotonic()-sending
                             e['state']+=' · Нет подтверждения Штаба. '+hq.message(exc)
                             print(e['state'],flush=True)
                     else:
                         e['state']+=' · Нет двух полных ответов. Успешные этапы сохранены. В Штаб не отправлено.'
-                if ('url' in e if send else all(r['ok'] for r in e['answers'].values())):
+                if ('url' in e if send else complete_pair(e['answers'])):
                     book.finish(i)
             watch.emit('row',('url' if send else 'folder') in e,e['state'])
             dashboard(report,entries,limit,dual)
@@ -332,15 +337,26 @@ def compare_links(entry,meta,folder):
     from engine import pic
     frames={p['i']:p['t'] for p in meta['picks']}
     by_name={k:set(map(tuple,r['progress'].get('links',()))) for k,r in entry['answers'].items()}
+    if not set(NAMES.values()).issuperset(by_name):raise IntakeError('Неизвестная сторона разбора.')
+    per_side=[]
+    for name in NAMES.values():
+        by_name.setdefault(name,set())
+        per_side.append(entry['answers'].get(name,{}).get('progress',{}).get('by_part',{}))
+    mutual=set.intersection(*(set(by_part) for by_part in per_side))
+    matched=[{pair for part in mutual for pair in source[part]} for source in per_side]
+    comparable=set.union(*matched)
     common=set.intersection(*by_name.values())
     union=set.union(*by_name.values())
     used={n for n,i in union}
     missed=[c for c in meta['cues'] if c['number'] not in used]
     entry['audit']=dict(common=len(common),different=len(union-common),unlinked=len(missed),
                        no_links={k:sorted(r['progress'].get('empty_parts',[])) for k,r in entry['answers'].items()})
+    entry['audit'].update(shared_parts=len(mutual),only_in_shared_parts=len(comparable-common),
+                          without_peer=len(union-comparable))
     text=[f'<h3>Проверка привязок</h3><p>Одинаковых пар у двух моделей · {len(common)}. У одной модели · {len(union-common)}. Реплик без пары · {len(missed)}. Часть речи может не относиться к графику.</p>']
-    if not all(r['ok'] for r in entry['answers'].values()):text.append('<p>Разбор неполный. Сравнение предварительное.</p>')
-    for matches,title in ((union-common,'Только у одной модели'),(common,'Совпали номера реплики и кадра')):
+    text.append(f'<p>Частей, готовых у обоих · {len(mutual)}. Разные пары на общих частях · {len(comparable-common)}. Вне общего охвата · {len(union-comparable)}.</p>')
+    if not complete_pair(entry['answers']):text.append('<p>Разбор неполный. Сравнение предварительное.</p>')
+    for matches,title in ((comparable-common,'Разные привязки на общих участках'),(union-comparable,'Вторая сторона не завершила участок'),(common,'Совпали номера реплики и кадра')):
         text.append(f'<details><summary>{title} · {len(matches)}</summary>')
         for n,i in sorted(matches):
             cue=meta['cues'][n-1]
@@ -386,7 +402,7 @@ def benchmark(home,*args,send_metrics=False):
         row=rows[0]
         sent='url' in row
         if row.get('already') or 'folder' not in row and sent:run.raw['cached']=True
-        run.raw.update({k:row[k] for k in ('frames','pictures','cues','audit','review_time','send_time') if k in row})
+        run.raw.update({k:row[k] for k in ('frames','pictures','cues','audit','review_time','send_time','send_attempt_s') if k in row})
         run.raw.update(status='already_present' if row.get('already') else 'candidate_read_back' if sent else 'incomplete',
                        fresh=bool(sent and not run.raw['cached'] and 'review_time' in row and 'send_time' in row),
                        semantic_quality='unverified')
@@ -413,7 +429,7 @@ def ui(home,ready=None):
     import tkinter as tk
     from tkinter import ttk,filedialog,messagebox
     root=tk.Tk()
-    title='Енот · Видео 0.5.15 L1 · контрольный прогон'
+    title='Енот · Видео 0.5.15 L1 R1 · контрольный прогон'
     root.title(title)
     root.geometry('740x'+str(min(785,root.winfo_screenheight()-95)))
     root.minsize(540,450)
@@ -474,7 +490,7 @@ def ui(home,ready=None):
     line.pack(fill='x',pady=8)
     ttk.Button(line,text='Выбрать видео',command=pick).pack(side='right',padx=4)
     ttk.Entry(line,textvariable=chosen,state='readonly').pack(fill='x',expand=True,side='left')
-    label('Время считаем после нажатия «Начать». При повторе укажем, какие этапы уже были готовы. Старая очередь останется отдельно.')
+    label('Время считаем после нажатия «Начать». R1 заново соберёт PNG и архив. Ответы L1 подойдут только для совпадающих частей. Возможен повтор запросов.')
     label('Кадры и текст получат Codex и Claude Code. Оба разбора отправятся в закрытый myenotshop/Crypto как кандидат. Действуют квоты сервисов, возможны расходы. Внутреннего лимита на один урок нет.','#81501c')
     ttk.Checkbutton(panel,text='Сохранить также время и счётчики в закрытом GitHub',variable=publish).pack(anchor='w',pady=8)
     ttk.Button(panel,text='Начать разбор и передать в Штаб',command=start).pack(fill='x',pady=8,ipady=6)
