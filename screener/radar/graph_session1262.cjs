@@ -63,6 +63,15 @@ function histories(db){
    }
    else if(terminal.has(r.event)){
      if(r.event==='validated_candidate'&&(a.phase!==4||!/^[0-9a-f]{64}$/.test(r.detail)))throw Error('receipt-candidate');
+     // Match the writer's phase/detail contract before treating a row as
+     // terminal. A valid-shaped but contradictory failure cannot silently
+     // turn a delivered-unknown prefix into a closed attempt.
+     const deliveryUnknown=a.phase===1||a.phase===3;
+     const unknown='delivery_unknown_not_no_get',none='no_complete_candidate';
+     if((r.event==='failed_unknown_delivery'&&(!deliveryUnknown||r.detail!==unknown))||
+        (r.event==='failed_no_candidate'&&(deliveryUnknown||r.detail!==none))||
+        (r.event==='superseded'&&r.detail!==(deliveryUnknown?unknown:none))||
+        (r.event==='unresolved_on_restart'&&r.detail!==unknown))throw Error('receipt-terminal');
      a.done=true;
    }else throw Error('receipt-transition');
   }
