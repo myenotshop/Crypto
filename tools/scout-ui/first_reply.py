@@ -1,0 +1,129 @@
+"""UI01. A single-writer fixture checkpoint before the other participants.
+
+run_first is called INSTEAD of trial.run for the first synthetic participant.
+Pass the returned digest to an independent store before continuing. No
+backfill API. Only an interrupted snapshot ending exactly here is readable.
+The digest does not authenticate the writer or rule out rollback.
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+if __name__ == "__main__":
+    if not sys.flags.isolated:
+        raise SystemExit("Нужен запуск python -I -B first_reply.py")
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from refusal_history import app, case, require, _regular, _names
+
+
+def _snapshot(root, name, answered):
+    require(root.is_absolute() and not str(root).startswith(("//", "\\\\")), "Local path")
+    store = app.Episodes(root)
+    folder, anchors = store.paths(name)
+    stage = folder / "plan"
+    journal = stage / "journal"
+    trial = journal / "trial"
+    for directory in (root, store.sessions, store.receipts):
+        app._directory(directory)
+    require(_names(folder) == {"plan"} and not _names(anchors)
+            and store._claim(name) is None and _names(stage) == {"journal"}, "Other stage")
+    registration = case.lr.pin(case.PLAN)
+    capture = app.digest(app.as_bytes([registration, case.SID])) + ".capture"
+    require(_names(journal) == {"source", "minute", capture, "trial"}, "Wrong prefix")
+    files = {"plan.json"}
+    if answered:
+        files.update(("local.started", "local.json", "local.receipt"))
+    require(_names(trial) == files, "Wrong participant boundary")
+    paths = [journal / x for x in ("source", "minute", capture)] + [trial / x for x in files]
+    for path in paths:
+        _regular(path)
+    return {str(p.relative_to(journal).as_posix()): app.digest(p.read_bytes()) for p in paths}
+
+
+def _check(root, name, answered):
+    before = _snapshot(root, name, answered)
+    journal = root / "sessions" / name / "plan" / "journal"
+    trial = journal / "trial"
+    pin = before["trial/plan.json"]
+    plan = case.trial._plan(trial, pin)
+    require(plan["versions"] == dict.fromkeys(case.ROLES, "case1")
+            and [x["symbol"] for x in plan["input"]["candidates"]] == [case.A, case.B]
+            and all(not x["gap"] for x in plan["input"]["candidates"]), "Unexpected input")
+    registration = case.lr.pin(case.PLAN)
+    _, prefix = case.lr.before(case.PLAN, registration, case.SID, [])
+    seal = case.lr._seal(registration, case.SID, prefix, journal / "source", plan["head"])
+    capture = app.digest(app.as_bytes([registration, case.SID])) + ".capture"
+    require((journal / capture).read_bytes() == app.as_bytes(dict(prefix=prefix, seal=seal)),
+            "Changed capture")
+    cards = case.trial._read(trial, pin, plan)
+    require(not app._quote_gaps(journal, plan, cards), "Unconfirmed inputs")
+    if answered:
+        body = json.loads((trial / "local.json").read_bytes())["body"]
+        require(body["failure"] is None and body["interrupted"] is False
+                and type(body["began_ns"]) is int and (trial / "local.started").read_bytes()
+                == app.as_bytes(dict(pin=pin, role="local", began_ns=body["began_ns"])),
+                "Unconfirmed call")
+        require(len(cards) == 2 and all(c["row"]["actor"] == "local"
+                and c["status"] in ("idea", "pass") for c in cards), "Incomplete answers")
+    require(_snapshot(root, name, answered) == before, "Unstable inputs")
+    return before, cards
+
+
+def _digest(name, files):
+    return app.digest(app.as_bytes(["first-reply-v1", name, sorted(files.items())]))
+
+
+def _snapshot_started(trial, before):
+    # trial.run publishes the call marker before delivering participant bytes.
+    return (_names(trial) == {"plan.json", "local.started"}
+            and all(app.digest((trial.parent / path).read_bytes()) == stamp
+                    for path, stamp in before.items()))
+
+
+def run_first(root, name, pin, callback):
+    """One attempt. Never retry the call or issue a token for existing results."""
+    root = Path(root)
+    before, _ = _check(root, name, False)
+    require(before["trial/plan.json"] == pin, "Wrong trial")
+    trial = root / "sessions" / name / "plan" / "journal" / "trial"
+    plan = case.trial._plan(trial, pin)
+    expected = plan["input_sha256"]
+
+    def deliver(raw):
+        require(app.digest(raw) == expected and _snapshot_started(trial, before),
+                "Unexpected participant input")
+        return callback(raw)
+
+    case.trial.run(trial, pin, "local", deliver)
+    after, _ = _check(root, name, True)
+    require(before.items() <= after.items(), "Inputs changed during callback")
+    return _digest(name, after)
+
+
+def inspect(root, name, trusted):
+    try:
+        files, cards = _check(Path(root), name, True)
+        require(_digest(name, files) == trusted, "No prior evidence")
+        lines = ["ИМИТАЦИЯ · M1 · первая роль · case1", f"Эпизод {name}",
+                 "Только ответ Енота. Общий план, исполнение и причина обрыва неизвестны."]
+        for card in cards:
+            row = card["row"]
+            action = "отказ" if card["status"] == "pass" else "идея входа"
+            require(row["reason"].isprintable(), "Unsafe reason")
+            lines.append(f'{row["symbol"]} · {action} · ' + json.dumps(row["reason"], ensure_ascii=False))
+        return 0, "\n".join(lines)
+    except Exception:
+        return 2, "ИМИТАЦИЯ · Первый ответ не подтверждён. Мотив неизвестен."
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("episode")
+    parser.add_argument("root")
+    parser.add_argument("digest")
+    args = parser.parse_args()
+    code, text = inspect(args.root, args.episode, args.digest)
+    print(text)
+    raise SystemExit(code)
