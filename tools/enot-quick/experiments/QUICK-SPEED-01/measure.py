@@ -36,12 +36,12 @@ def make(root):
         im=Image.new('RGB',(1280,720),(19,23,34));d=ImageDraw.Draw(im)
         for y in range(60,700,64):d.line((0,y,1180,y),fill=(38,43,56))
         d.text((16,14),f'{s}  {tf}  BINANCE',font=big,fill=(220,224,232))
-        shown=40+int((t%40)*1.4);y=380.
+        shown=40+int((t%40)*1.4);y=560.        # цена ниже зоны и до неё не доходит
         for c in range(shown):
-            o=y;y=max(120,min(640,y+rnd.gauss(0,22)));hi,lo=min(o,y)-rnd.random()*14,max(o,y)+rnd.random()*14;x=20+c*11.6
+            o=y;y=max(470,min(660,y+rnd.gauss(0,18)));hi,lo=min(o,y)-rnd.random()*14,max(o,y)+rnd.random()*14;x=20+c*11.6
             color=(38,166,154) if y<o else (239,83,80)
             d.line((x+4,hi,x+4,lo),fill=color);d.rectangle((x,min(o,y),x+8,max(o,y)+1),fill=color)
-        z=170+k*40
+        z=379                                           # середина зоны ровно на отметке уровня (y=402)
         if t%40>8:                                      # зона появляется через 8 с
             d.rectangle((560,z,1180,z+46),outline=(120,144,220),fill=(35,45,80));d.text((900,z+12),f'{name} {level}',font=mid,fill=(200,210,255))
         for n in range(8):d.text((1188,90+n*76),f'{float(level)*(1.02-n*.005):.5g}',font=small,fill=(150,156,170))

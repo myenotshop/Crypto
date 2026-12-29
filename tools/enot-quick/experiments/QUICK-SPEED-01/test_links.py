@@ -174,6 +174,21 @@ class Verdict(unittest.TestCase):
         self.assertEqual(links.reading(rows,[5]),dict(symbol='ETHUSDT',tf='M15',labels=[]))
         self.assertEqual(links.reading(rows,[4,5])['symbol'],'')      # кадры спорят, инструмент не подтверждён
 
+class Evidence(unittest.TestCase):
+    def test_frame_near_the_words_is_checked(self):
+        view=dict(frames=list(range(7,32)))
+        self.assertEqual(links.sample(dict(frames=[]),view,20),[20,31])
+        self.assertEqual(links.sample(dict(frames=[9,10,11]),view,20),[9,20])
+        self.assertEqual(links.sample(dict(frames=[9,10]),view,9),[9,10])
+    def test_other_instrument_refutes_without_cited_frame(self):
+        # Настоящий ответ: про DOGEUSDT модель сказала unclear и не назвала кадр, хотя прочитала EURUSD.
+        claim=dict(id='3.7',lines=[1],text='т',symbols=['DOGEUSDT'],tf='',labels=['0.1234'],change='',frames=[])
+        raw=dict(seen=[dict(frame=96,symbol='EURUSD',tf='H4',labels=[])],checks=[['3.7','3.1','unclear',[],'','']])
+        r=readers.Reader.judged(None,('x',claim,[('3.1',[96])]),raw)['3.7','3.1']
+        self.assertEqual((r['status'],r['frames']),('refuted',[]))
+        raw=dict(seen=[dict(frame=96,symbol='DOGEUSDT',tf='H4',labels=['0.1234'])],checks=[['3.7','3.1','confirmed',[],'','']])
+        self.assertEqual(readers.Reader.judged(None,('x',claim,[('3.1',[96])]),raw)['3.7','3.1']['status'],'unclear')
+
 class RealReply(unittest.TestCase):
     """real_window.json — настоящий ответ Claude Code на синтетический фрагмент из measure.py.
     Чтение кадров при сверке здесь имитировано по известной истине."""

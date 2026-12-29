@@ -42,7 +42,7 @@ import engine,readers,sequence
 NEW=hasattr(readers,'Reader')
 PICS,CUES,SECONDS=4822,2324,6000
 TEXT,EXTRA,PATCH,PAIR,SEEN=3000,1200,1000,60,120     # знаков в ответе: разбор части, опись, правка после увеличения, вердикт пары, прочитанное на кадре
-if REAL:TEXT,EXTRA,PATCH,PAIR,SEEN=4001,-379,1300,40,60      # токены. Измерены только первые два, остальные — допущения
+if REAL:TEXT,EXTRA,PATCH,PAIR,SEEN=4001,-379,1640,150,100    # токены из двух замеров. Увеличение 0.5.14 не измерено, принято равным чтению части
 rnd=random.Random(7)
 def ts(ms):return f'{ms//3600000:02}:{ms//60000%60:02}:{ms//1000%60:02},{ms%1000:03}'
 times=sorted({0.,float(SECONDS),*(round(rnd.uniform(0,SECONDS),2) for _ in range(PICS*2))})

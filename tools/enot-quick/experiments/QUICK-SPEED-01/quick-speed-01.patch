@@ -423,10 +423,10 @@ index 0000000..d4e055d
 +    return dest,meta
 diff --git a/links.py b/links.py
 new file mode 100644
-index 0000000..361a4c8
+index 0000000..6b892a6
 --- /dev/null
 +++ b/links.py
-@@ -0,0 +1,404 @@
+@@ -0,0 +1,405 @@
 +"""Связь слов и изображения. Факт показа по PTS и смысл хранятся раздельно.
 +
 +sync     — что было на экране, пока звучала реплика. Только часы видео.
@@ -681,9 +681,10 @@ index 0000000..361a4c8
 +        result[c['id']]=waves+[rest]
 +    return result
 +
-+def sample(claim,view,limit=2):
-+    """До двух кадров на пару. Края отрезка показывают изменение, предложенные читателем важнее."""
-+    order=[f for f in claim['frames'] if f in view['frames']]+[view['frames'][-1],view['frames'][0]]
++def sample(claim,view,near=None,limit=2):
++    """До двух кадров на пару: предложенный читателем, ближайший к словам, затем края показа.
++    «Цена ещё не дошла» верно лишь в свой момент, поэтому одних краёв мало."""
++    order=[f for f in claim['frames'] if f in view['frames']][:1]+([] if near is None else [near])+[f for f in claim['frames'] if f in view['frames']]+[view['frames'][-1],view['frames'][0]]
 +    return sorted(list(dict.fromkeys(order))[:limit])
 +
 +
@@ -1009,7 +1010,7 @@ index 271acf6..b924570 100644
      for key,label in [('files','Выбрать видео'),('folder','Взять папку'),('resume','Последний список')]:
          if key!='resume' or (home/'EnotQuick/last.json').is_file():
 diff --git a/readers.py b/readers.py
-index 2ce1d5e..adade38 100644
+index 2ce1d5e..3b1f3cd 100644
 --- a/readers.py
 +++ b/readers.py
 @@ -11,7 +11,7 @@ import shutil
@@ -1153,7 +1154,7 @@ index 2ce1d5e..adade38 100644
  
  def boards(folder,shots,tmp):
      # Stream JPEGs through a temporary binary file, never build a giant command line.
-@@ -311,176 +390,433 @@ def group_notes(notes):
+@@ -311,176 +390,438 @@ def group_notes(notes):
      if batch:yield batch
  
  
@@ -1546,12 +1547,16 @@ index 2ce1d5e..adade38 100644
 +    def turn(self,claims,views,queue,answers,number):
 +        """Очередной проход. После первого проверяются только высказывания без подтверждения."""
 +        where={v['id']:v for v in views}
++        start={c['number']:c['start_ms']/1000 for c in self.meta['cues']}
++        def frames(c,view):
++            at=min(start[n] for n in c['lines'])
++            return links.sample(c,view,min(view['frames'],key=lambda f:abs(self.times[f]-at)))
 +        items=[]
 +        for c in claims:
 +            if number and any(answers[c['id'],v]['status']=='confirmed' for w in queue[c['id']] for v in w if (c['id'],v) in answers):continue
 +            wave=queue[c['id']][number]
 +            for k in range(0,len(wave),4):
-+                items.append((f"{c['id']}-{number}-{k//4}",c,[(v,links.sample(c,where[v])) for v in wave[k:k+4]]))
++                items.append((f"{c['id']}-{number}-{k//4}",c,[(v,frames(c,where[v])) for v in wave[k:k+4]]))
 +        return items
 +
 +    def claim_data(self,c):
@@ -1572,7 +1577,8 @@ index 2ce1d5e..adade38 100644
 +            if len(hits)!=1:raise Rejected(f"Нет единственного вердикта для {c['id']} и {view}.")
 +            _,_,verdict,proof,change,against=hits[0]
 +            if not isinstance(proof,list):raise Rejected('Неверный список кадров доказательства.')
-+            answer=dict(links.reading(seen,proof),verdict=verdict,frames=proof,change=change,against=against)
++            # Без названного доказательства подтверждения не будет, но чужой инструмент всё равно опровергает.
++            answer=dict(links.reading(seen,proof or frames),verdict=verdict,frames=proof,change=change,against=against)
 +            result[c['id'],view]=links.judge(c,frames,answer,clean)
 +        return result
 +
@@ -1745,7 +1751,7 @@ index 2ce1d5e..adade38 100644
              watch.emit('log',NAMES[side]+' · не удалось проверить кэш для прогноза.')
      used,_,_,_,_,retries=limit.gate.snapshot()
      return budget.estimate(sides,limit.ready,len(blocks),used,retries)
-@@ -503,14 +839,14 @@ def review(folder,meta,limit):
+@@ -503,14 +844,14 @@ def review(folder,meta,limit):
          watch.emit('side',NAMES[side],'Проверка',0,len(blocks),False)
          try:
              with closing(Frames(meta)) as frames:
