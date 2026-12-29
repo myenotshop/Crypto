@@ -38,11 +38,9 @@ def _state(root, name):
     return stage, raw, app.inventory(stage)
 
 
-def _verify(root, archive, name, trusted, prior):
-    require(not root.samefile(archive) and root not in archive.parents
-            and archive not in root.parents, "Separate copies required")
-    files, text = reply_context.describe(archive, name, trusted)
-    stage, raw, stamp = _state(root, name)
+def _registration(root, name, files, stage, raw, stamp, prior):
+    """Verify only the original stage, never a copy in outcome."""
+    plan = None
     journal = stage / "journal"
     for path, digest in files.items():
         require(app.digest((journal / path).read_bytes()) == digest, "Different early evidence")
@@ -61,6 +59,15 @@ def _verify(root, archive, name, trusted, prior):
         for role in app.case.ROLES:
             body = json.loads((journal / "trial" / (role + ".json")).read_bytes())["body"]
             require(body["failure"] is None, "Failed participant")
+    return plan, receipt
+
+
+def _verify(root, archive, name, trusted, prior):
+    require(not root.samefile(archive) and root not in archive.parents
+            and archive not in root.parents, "Separate copies required")
+    files, text = reply_context.describe(archive, name, trusted)
+    stage, raw, stamp = _state(root, name)
+    plan, receipt = _registration(root, name, files, stage, raw, stamp, prior)
     require(reply_context.describe(archive, name, trusted) == (files, text)
             and _state(root, name) == (stage, raw, stamp), "Unstable copy")
     if raw is None:
