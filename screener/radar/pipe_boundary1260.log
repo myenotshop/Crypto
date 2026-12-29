@@ -1,0 +1,4 @@
+PASS exact V body cap 262144, max safe generation/max symbol, real pipe partial chunks assembled, one GET
+PASS cap+1 refuses body and unknown sticky, one GET
+PASS 6 path and 6 context preflight denials, zero GET; previously valid capability still works
+PASS 3/3 boundary families
