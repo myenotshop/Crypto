@@ -1,6 +1,7 @@
-"""V97. Optional candidate overlay on blink_panel for labelled YUV420p clips.
+"""V98. Optional candidate overlay on blink_panel for labelled YUV420p clips.
 
 Based on the absolute-colour search and partition proposed in #1207.
+Interior chroma check adapted from #1211, only on identical controls.
 All candidates are ambiguous. No claim about identity, absence or timing.
 Both recordings, including every audio track, still require full review.
 """
@@ -24,6 +25,53 @@ def _counts(mask, h, w):
     return (table[h:, w:] - table[:-h, w:]) - (table[h:, :-w] - table[:-h, :-w])
 
 
+def _compressed(src, trial, box, colour):
+    """Conservative fallback for ringing near a strong rectangular mark.
+
+    Require a quiet source surround and an almost solid interior. One luma
+    pixel inset excludes partially mixed 4:2:0 cells on odd edges. Do not
+    promote the result or silently drop the original background warning.
+    """
+    x, y, r, b = box
+    h, w = b-y, r-x
+    if min(h, w) < 8:
+        return None
+    contrast = []
+    for plane, scale, level in zip(src, SCALES, colour):
+        around = plane[panel._cut(panel._pad(box, 10), scale)]
+        ring = np.ones(around.shape, bool)
+        i, j = min(y, 10)//scale, min(x, 10)//scale
+        height, width = plane[panel._cut(box, scale)].shape
+        ring[i:i+height, j:j+width] = False
+        values = around[ring]
+        if values.size < 32:
+            return None
+        base = float(np.median(values))
+        error = abs(values-base)
+        if error.max() > 28 or (error > 6).mean() > .12:
+            return None
+        contrast.append(abs(level-base))
+    if max(contrast) < 40:
+        return None
+    old = _mask(src, colour)
+    if old[y+1:b-1, x+1:r-1].mean() < .90:
+        return None
+    target = _mask(trial, colour)
+    core = _counts(target, h, w)
+    inside = _counts(target[1:-1, 1:-1], h-2, w-2)
+    live = (inside >= .90*(h-2)*(w-2)) & (core >= .70*h*w)
+    live &= _counts(old, h, w) < .10*h*w
+    # A larger solid icon can fill the interior. Reject extensions even
+    # if just one side continues. Keep a one-pixel allowance for chroma.
+    padded = np.pad(target, 3)
+    rows, cols = live.shape
+    for dy in (0, h+4):
+        live &= _counts(padded[dy:dy+rows+1, 3:-3], 2, w) < .65*w
+    for dx in (0, w+4):
+        live &= _counts(padded[3:-3, dx:dx+cols+1], h, 2) < .65*h
+    return target, core, live
+
+
 def _search(src, trial, ref, box, reasons):
     x, y, r, b = box
     h, w = b-y, r-x
@@ -32,22 +80,31 @@ def _search(src, trial, ref, box, reasons):
     # Check every plane, including partial tiles at the bottom and right.
     if any(abs(np.subtract(a, k, dtype='i2')).max() > 9 for a, k in zip(src, ref)):
         flags.add('control_frame')
-    if flags:
+    fallback = flags == {'background'} and all(
+        np.array_equal(a, k) for a, k in zip(src, ref))
+    if flags and not fallback:
         return [], False, sorted(flags)
 
     colour = [float(np.median(p[panel._cut(box, z)])) for p, z in zip(src, SCALES)]
-    target = _mask(trial, colour)
-    core = _counts(target, h, w)
-    live = core >= .60*h*w
-    for frame in (src, ref):
-        old = _mask(frame, colour)
-        if old[y:b, x:r].mean() < .75:
-            return [], False, ['template']
-        live &= _counts(old, h, w) < .5*h*w
+    if fallback:
+        proposal = _compressed(src, trial, box, colour)
+        if proposal is None:
+            return [], False, sorted(flags)
+        target, core, live = proposal
+        flags.add('interior_search')
+    else:
+        target = _mask(trial, colour)
+        core = _counts(target, h, w)
+        live = core >= .60*h*w
+        for frame in (src, ref):
+            old = _mask(frame, colour)
+            if old[y:b, x:r].mean() < .75:
+                return [], False, ['template']
+            live &= _counts(old, h, w) < .5*h*w
     # Only non-overlapping locations. Changes at/near the label remain accounted.
     live[max(0, y-h+1):max(0, b), max(0, x-w+1):max(0, r)] = False
     if not live.any():
-        return [], False, []
+        return [], False, sorted(flags)
     ring = _counts(np.pad(target, g), h+2*g, w+2*g) - core
     # Rank, never certify. A visible fragment of a larger icon can score perfectly.
     score = core.astype('f4') / (h*w) - .5*ring / ((h+2*g)*(w+2*g)-h*w)
@@ -59,7 +116,7 @@ def _search(src, trial, ref, box, reasons):
         edge = min(j, i, target.shape[1]-j-w, target.shape[0]-i-h) < g
         places.append(dict(box=area, clipped_ring=edge, fraction=float(core[i, j])/(h*w)))
         score[max(0, i-h+1):i+h, max(0, j-w+1):j+w] = -1
-    return places, bool(score.max() >= 0), []
+    return places, bool(score.max() >= 0), sorted(flags)
 
 
 def _partition(trial, ref, box, places, skipped):
@@ -96,9 +153,10 @@ def inspect(source, copy, control, size, count, marks):
         box = path[n-start]
         src, trial, ref = [tuple(panel.loss._planes(seq[n], size)) for _, seq in frozen]
         places, more, why = _search(src, trial, ref, box, row['reasons'])
-        parts = _partition(trial, ref, box, places, bool(why))
+        searched = not why or 'interior_search' in why
+        parts = _partition(trial, ref, box, places, not searched)
         panel.loss._require(sum(parts.values()) == row['changed_samples'])
         row['busy'] = dict(hint='uncertain' if why or not places else 'possible_locations',
-                           places=places, more=more, reasons=why, changed_parts=parts,
+                           searched=searched, places=places, more=more, reasons=why, changed_parts=parts,
                            full_review_required=True)
     return result
