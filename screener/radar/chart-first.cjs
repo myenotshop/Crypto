@@ -719,4 +719,30 @@ change(" showGraphLocal(graphRetryNotice(remaining),true);\n note('Нет све
 // shared status just issued by RA0. Do not wait for the next UI tick.
 change("if(ownsGraphStatus()&&graphLocalNotice!==null&&!unresolvedGraphAccess){","if(ownsGraphStatus()&&!unresolvedGraphAccess){");
 
+// P: when an own-503 automatic wake misses its deadline materially, the
+// page may see an old storage view before queued cross-document events.
+// Do not infer fresh provenance from that read: stop the existing auto
+// intent and require a new explicit action. This mitigation is not an
+// atomic cross-document lock or a guarantee for on-time/manual requests.
+change("const graphOpaqueNotice=", `function scheduleGraphWake(delay){
+ const expected=performance.now()+delay;
+ return setTimeout(()=>{
+  if(active&&ownGraphHold&&performance.now()>=retryAt&&performance.now()-expected>=250){
+   const held=requestPause.refresh();
+   stopFeed('Нет свежих данных · таймер восстановления опоздал · нужен явный запуск');
+   if(held)showGraphSharedPause();
+   else showGraphLocal('Таймер восстановления опоздал · состояние соседних вкладок не подтверждено · график требует явного запуска.',true);
+   return
+  }
+  return load(requested,true)
+ },delay)
+}
+const graphOpaqueNotice=`);
+change("timer=setTimeout(()=>load(requested,true),Math.ceil(remaining));","timer=scheduleGraphWake(Math.ceil(remaining));");
+change("timer=setTimeout(()=>load(requested,true),Math.max(100,Math.ceil(retryAt-performance.now())));","timer=scheduleGraphWake(Math.max(100,Math.ceil(retryAt-performance.now())));");
+change("timer=setTimeout(()=>load(requested,true),remaining>0?Math.min(2147483647,Math.ceil(remaining)):10000*2**failures)","timer=scheduleGraphWake(remaining>0?Math.min(2147483647,Math.ceil(remaining)):10000*2**failures)");
+// Keep the completed local owner on the stopped notice's regular tick:
+ // a peer storage record can become visible without a storage event.
+change("else showGraphLocal('Локальная пауза завершена · график требует явного запуска.');","else showGraphLocal('Локальная пауза завершена · график требует явного запуска.',true);");
+
 fs.writeFileSync(process.argv[3],html,{flag:'wx'});
