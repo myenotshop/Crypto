@@ -15,7 +15,13 @@ function buildPilot(html,{replyDeadlineMs=10000}={}){
  function take(a,b){if(graph.split(a).length!==2||graph.split(b).length!==2)throw Error('graph-marker:'+a);const i=graph.indexOf(a),j=graph.indexOf(b,i+1);if(j<=i)throw Error('graph-order');return graph.slice(i,j)}
  // Reuse exact audited SVG rendering + structure calculation, not legacy
  // archive payload, market(), radar, scheduler, fetch, UI network handlers.
- const code=take("const frames={'1m':'1 м'","function tradeBars(")+take('const stamp=','if(typeof module')+take('function equalExtremes(','// Single logical intent');
+ let code=take("const frames={'1m':'1 м'","function tradeBars(")+take('const stamp=','if(typeof module')+take('function equalExtremes(','// Single logical intent');
+ // Reuse the pinned graph renderer, adding only explicit selected semantics.
+ // Fail closed if its exact template marker is missing or duplicated.
+ const markAttr="role=\"button\" aria-label=\"'+m.tag";
+ const selectedAttr="role=\"button\" aria-pressed=\"'+(k===selected?'true':'false')+'\" aria-label=\"'+m.tag";
+ if(code.split(markAttr).length!==2)throw Error('pilot-mark-attribute-marker');
+ code=code.replace(markAttr,selectedAttr);
  if(/<\/script/i.test(code))throw Error('unexpected-script-end');
  return `<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'"><title>Енот · локальный стенд M1</title><style>
  :root{color-scheme:dark;font:16px system-ui;color:#eef3fb;background:#0b1018}body{margin:32px auto;padding:0 20px;max-width:1140px}h1{margin:12px 0}button,select{font:inherit;background:#172538;color:inherit;border:1px solid #35465c;border-radius:6px;padding:9px}button:disabled{opacity:.5}#swCanvas{overflow:auto;min-height:414px;background:#101b29;border:1px solid #293c53;border-radius:6px}#swCanvas g[data-mark]:focus rect{stroke:white;stroke-width:2.5}#swNote{white-space:pre-line;color:#b6c7db}#swStatus{min-height:28px;color:#f4c775}.controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.source{color:#62e1bc;font-weight:700}
@@ -53,13 +59,13 @@ function buildPilot(html,{replyDeadlineMs=10000}={}){
  el('Symbol').onchange=()=>send('select');el('Refresh').onclick=()=>send('refresh');el('Ack').onclick=()=>send('ack');
  for(const id of ['Layer','Width','Mode'])el(id).onchange=()=>{if(rows.length)render()};
  // The SVG is replaced on render; restore focus to the new equivalent mark
- // for keyboard activation. This changes only local explanation, never GET.
+ // for both mouse and keyboard activation. Only local explanation, never GET.
  function markIndex(e){const m=e.target?.closest?.('[data-mark]'),raw=m?.dataset?.mark;
    if(!rows.length||!el('Layer').checked||typeof raw!=='string'||!/^\\d+$/.test(raw))return -1;
    const i=Number(raw);return Number.isSafeInteger(i)&&current[i]?i:-1}
- function activateMark(i,focus){chosen=i;render(false);if(focus)el('Canvas').querySelector('[data-mark="'+i+'"]')?.focus()}
- el('Canvas').onclick=e=>{const i=markIndex(e);if(i>=0)activateMark(i,false)};
- el('Canvas').onkeydown=e=>{if(e.key!=='Enter'&&e.key!==' ')return;const i=markIndex(e);if(i<0)return;e.preventDefault();if(!e.repeat)activateMark(i,true)};
+ function activateMark(i){chosen=i;render(false);el('Canvas').querySelector?.('[data-mark="'+i+'"]')?.focus()}
+ el('Canvas').onclick=e=>{const i=markIndex(e);if(i>=0)activateMark(i)};
+ el('Canvas').onkeydown=e=>{if(e.key!=='Enter'&&e.key!==' ')return;const i=markIndex(e);if(i<0)return;e.preventDefault();if(!e.repeat)activateMark(i)};
  send('open');
  })();</script></html>`
 }
