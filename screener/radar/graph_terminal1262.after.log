@@ -1,0 +1,4 @@
+PASS actual SQLite trigger ABORT validated_candidate, both read deliveries preserved, no view and no repeat
+PASS replace of receipt path after current view: fail closed on first observation, no further GET
+PASS missing of receipt path after current view: fail closed on first observation, no further GET
+PASS 3/3 terminal/identity cases
