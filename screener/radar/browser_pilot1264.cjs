@@ -18,8 +18,8 @@ function buildPilot(html,{replyDeadlineMs=10000}={}){
  const code=take("const frames={'1m':'1 м'","function tradeBars(")+take('const stamp=','if(typeof module')+take('function equalExtremes(','// Single logical intent');
  if(/<\/script/i.test(code))throw Error('unexpected-script-end');
  return `<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'"><title>Енот · локальный стенд M1</title><style>
- :root{color-scheme:dark;font:16px system-ui;color:#eef3fb;background:#0b1018}body{margin:32px auto;padding:0 20px;max-width:1140px}h1{margin:12px 0}button,select{font:inherit;background:#172538;color:inherit;border:1px solid #35465c;border-radius:6px;padding:9px}button:disabled{opacity:.5}#swCanvas{overflow:auto;min-height:414px;background:#101b29;border:1px solid #293c53;border-radius:6px}#swNote{white-space:pre-line;color:#b6c7db}#swStatus{min-height:28px;color:#f4c775}.controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.source{color:#62e1bc;font-weight:700}
- </style><main id="enotSwing"><div class="source">СИНТЕТИКА · НЕ РЫНОК · M1</div><h1 id="swHeading">Нет текущего снимка</h1><div class="controls"><label>Монета <select id="swSymbol"><option>SYNUSDT</option><option>ALTUSDT</option></select></label><button id="swRefresh" disabled>Обновить снимок</button><button id="swAck" disabled>Закрыть неизвестную доставку</button><label><input id="swLayer" type="checkbox" checked> Разметка</label><label>Ширина <select id="swWidth"><option>1</option><option>2</option><option>3</option></select></label><label>Точки <select id="swMode"><option value="all">Все</option><option value="low">Минимумы</option><option value="high">Максимумы</option></select></label></div><p id="swStatus" role="status">Подключение локального стенда</p><p id="swMeta"></p><div id="swCanvas"></div><p id="swCount"></p><p id="swWait"></p><p id="swNote"></p><input id="swRange" type="range" hidden><span id="swPeriods" hidden></span><span id="swTv" hidden></span></main><script>
+ :root{color-scheme:dark;font:16px system-ui;color:#eef3fb;background:#0b1018}body{margin:32px auto;padding:0 20px;max-width:1140px}h1{margin:12px 0}button,select{font:inherit;background:#172538;color:inherit;border:1px solid #35465c;border-radius:6px;padding:9px}button:disabled{opacity:.5}#swCanvas{overflow:auto;min-height:414px;background:#101b29;border:1px solid #293c53;border-radius:6px}#swCanvas g[data-mark]:focus rect{stroke:white;stroke-width:2.5}#swNote{white-space:pre-line;color:#b6c7db}#swStatus{min-height:28px;color:#f4c775}.controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.source{color:#62e1bc;font-weight:700}
+ </style><main id="enotSwing"><div class="source">СИНТЕТИКА · НЕ РЫНОК · M1</div><h1 id="swHeading">Нет текущего снимка</h1><div class="controls"><label>Монета <select id="swSymbol"><option>SYNUSDT</option><option>ALTUSDT</option></select></label><button id="swRefresh" disabled>Обновить снимок</button><button id="swAck" disabled>Закрыть неизвестную доставку</button><label><input id="swLayer" type="checkbox" checked> Разметка</label><label>Ширина <select id="swWidth"><option>1</option><option>2</option><option>3</option></select></label><label>Точки <select id="swMode"><option value="all">Все</option><option value="low">Минимумы</option><option value="high">Максимумы</option></select></label></div><p id="swStatus" role="status">Подключение локального стенда</p><p id="swMeta"></p><div id="swCanvas"></div><p id="swCount"></p><p id="swWait"></p><p id="swNote" aria-live="polite"></p><input id="swRange" type="range" hidden><span id="swPeriods" hidden></span><span id="swTv" hidden></span></main><script>
  'use strict';(()=>{const root=document.getElementById('enotSwing'),el=id=>root.querySelector('#sw'+id);
  let f='1m',symbol='SYNUSDT',source='',rows=[],end=0,chosen=-1,current=[],active=false,draft=null;
  ${code}
@@ -52,7 +52,14 @@ function buildPilot(html,{replyDeadlineMs=10000}={}){
  }
  el('Symbol').onchange=()=>send('select');el('Refresh').onclick=()=>send('refresh');el('Ack').onclick=()=>send('ack');
  for(const id of ['Layer','Width','Mode'])el(id).onchange=()=>{if(rows.length)render()};
- el('Canvas').onclick=e=>{const m=e.target.closest('[data-mark]');if(m&&rows.length){chosen=Number(m.dataset.mark);render(false)}};
+ // The SVG is replaced on render; restore focus to the new equivalent mark
+ // for keyboard activation. This changes only local explanation, never GET.
+ function markIndex(e){const m=e.target?.closest?.('[data-mark]'),raw=m?.dataset?.mark;
+   if(!rows.length||!el('Layer').checked||typeof raw!=='string'||!/^\\d+$/.test(raw))return -1;
+   const i=Number(raw);return Number.isSafeInteger(i)&&current[i]?i:-1}
+ function activateMark(i,focus){chosen=i;render(false);if(focus)el('Canvas').querySelector('[data-mark="'+i+'"]')?.focus()}
+ el('Canvas').onclick=e=>{const i=markIndex(e);if(i>=0)activateMark(i,false)};
+ el('Canvas').onkeydown=e=>{if(e.key!=='Enter'&&e.key!==' ')return;const i=markIndex(e);if(i<0)return;e.preventDefault();if(!e.repeat)activateMark(i,true)};
  send('open');
  })();</script></html>`
 }
