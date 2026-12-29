@@ -9,6 +9,7 @@ python verify.py --selftest           контрольные суммы для �
 import datetime as dt
 import hashlib
 import json
+import math
 import sys
 import urllib.parse
 import urllib.request
@@ -165,6 +166,63 @@ def get(path, **query):
         return json.load(r)
 
 
+def checked_history(symbol, tf, cursor, end):
+    """Use a complete, bounded interval. Missing data cannot certify a journal."""
+    size = MS[tf]
+    start = cursor - BACK * size
+    if end < cursor or end % size:
+        raise SystemExit('Неверная граница журнала.')
+    rows, at = [], start
+    while at <= end:
+        batch = get('klines', symbol=symbol, interval=tf, startTime=at,
+                    endTime=end + size - 1, limit=1000)
+        if not isinstance(batch, list) or not batch or len(batch) > 1000:
+            raise SystemExit('Нет полной страницы свечей.')
+        for bar in batch:
+            if (not isinstance(bar, list) or len(bar) < 7 or bar[0] != at
+                    or bar[6] != at + size - 1 or at > end):
+                raise SystemExit('Нет непрерывной истории от начала прогрева. Сверка не состоялась.')
+            try:
+                o, h, l, c = map(float, bar[1:5])
+            except (TypeError, ValueError, OverflowError):
+                raise SystemExit('Нечитаемые цены.')
+            if not (all(math.isfinite(x) for x in (o,h,l,c))
+                    and 0 < l <= min(o,c) <= max(o,c) <= h):
+                raise SystemExit('Ошибка цен свечи.')
+            rows.append([at, o, h, l, c])
+            at += size
+    return rows
+
+
+def checked_rates(symbol, cursor, end):
+    """Reject unverified coverage, including a missing tail after a full page."""
+    hour = 3600000
+    gap = 8 * hour
+    rates = []
+    at, until = cursor - gap - 60000, end + 30000
+    while at <= until:
+        part = get('fundingRate', symbol=symbol, startTime=at, endTime=until, limit=1000)
+        if not isinstance(part, list) or len(part) > 1000:
+            raise SystemExit('Ошибка страницы финансирования.')
+        for item in part:
+            try:
+                t, rate = item['fundingTime'], float(item['fundingRate'])
+            except (KeyError, TypeError, ValueError, OverflowError):
+                raise SystemExit('Нечитаемая ставка финансирования.')
+            if (item.get('symbol') != symbol or type(t) is not int or not at <= t <= until
+                    or not math.isfinite(rate)):
+                raise SystemExit('Ошибка порядка или данных финансирования.')
+            rates.append((t, rate))
+            at = t + 1
+        if len(part) < 1000:
+            break
+    slots = [(t + hour // 2) // hour * hour for t, _ in rates]
+    if (not slots or slots[0] > cursor or end - slots[-1] >= gap
+            or any(not 0 < b - a <= gap for a, b in zip(slots, slots[1:]))):
+        raise SystemExit('Полнота финансирования не подтверждена.')
+    return rates
+
+
 def main(path):
     with open(path, encoding='utf8') as f:
         log = json.load(f)
@@ -172,17 +230,8 @@ def main(path):
     size, end = MS[tf], log['state']['cursor']
     # Свеча, закрытая перед включением: решения считаются только после неё.
     cursor = (log['since'] // size - 1) * size
-    raw, at = [], cursor - BACK * size
-    while at <= end:
-        part = get('klines', symbol=symbol, interval=tf, startTime=at, endTime=end + size - 1, limit=1000)
-        if not part:
-            break
-        raw += part
-        at = part[-1][6] + 1
-    rows = [[r[0], *map(float, r[1:5])] for r in raw]
-    if not rows or rows[-1][0] != end or any(b[0] - a[0] != size for a, b in zip(rows, rows[1:])):
-        raise SystemExit('Binance отдал не все свечи, сверка не состоялась.')
-    fund = [[int(x['fundingTime']), float(x['fundingRate'])] for x in get('fundingRate', symbol=symbol, startTime=cursor, limit=1000)]
+    rows = checked_history(symbol, tf, cursor, end)
+    fund = checked_rates(symbol, cursor, end)
     mine, equity, pos, plan = replay(rows, tf, cursor, fund)
     theirs = log['events']
     if log.get('forgotten'):
