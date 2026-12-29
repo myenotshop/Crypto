@@ -184,27 +184,27 @@ class GraphSession {
  }
  setContext(generation,symbol){
   if(this.#closed||this.#fault)throw Error('session-unavailable');
+  // Validate R identity and the durable prefix even when a prior read
+  // is in flight. An unfinished live prefix is valid, not historical
+  // recovery. Do not confirm a new context if this preflight fails.
+  let past;
+  try{past=this.history()}
+  catch(_){this.#fault=true;this.#lastDenial=null;this.#view=empty('receipt_fault');return}
   const handle=this.#owner.setContext(generation,symbol,'1m');
   this.#context={generation,symbol,handle};const context=Object.freeze({generation,symbol,interval:'1m'});
   this.#view=empty('no_current_snapshot',context);
-  // An idle, reopened session must expose existing unfinished history before
-  // any refresh. A live in-flight attempt is not historical recovery.
   if(!this.#busy){
-   try{
-    const past=this.history();
-    if(past.some(a=>!a.done)){this.#lastDenial=null;this.#view=historicalView(context,past)}
-    else if(this.#lastDenial){
-     // Only remember this session's verified refusal; do not infer current T
-     // admission from history, and never restore a hint on a new session.
-     const {attempt,generation,symbol,endpoint,reason,source,routeMode}=this.#lastDenial;
-     const a=past.find(x=>x.id===attempt&&x.generation===generation&&x.symbol===symbol);
-     const tail=a?.events.at(-1);
-     if(tail?.event==='failed_not_dispatched'&&tail.detail===JSON.stringify({endpoint,reason,source,routeMode}))
-      this.#view=Object.freeze({...empty('no_current_snapshot',context),lastDispatchDenial:this.#lastDenial});
-     else this.#lastDenial=null;
-    }
+   if(past.some(a=>!a.done)){this.#lastDenial=null;this.#view=historicalView(context,past)}
+   else if(this.#lastDenial){
+    // Only remember this session's verified refusal; do not infer current T
+    // admission from history, and never restore a hint on a new session.
+    const {attempt,generation,symbol,endpoint,reason,source,routeMode}=this.#lastDenial;
+    const a=past.find(x=>x.id===attempt&&x.generation===generation&&x.symbol===symbol);
+    const tail=a?.events.at(-1);
+    if(tail?.event==='failed_not_dispatched'&&tail.detail===JSON.stringify({endpoint,reason,source,routeMode}))
+     this.#view=Object.freeze({...empty('no_current_snapshot',context),lastDispatchDenial:this.#lastDenial});
+    else this.#lastDenial=null;
    }
-   catch(_){this.#fault=true;this.#view=empty('receipt_fault')}
   }
  }
  async refresh(request=null){
@@ -224,7 +224,13 @@ class GraphSession {
   if(past.some(a=>!a.done)){const {generation,symbol}=this.#context;this.#view=historicalView(Object.freeze({generation,symbol,interval:'1m'}),past);throw Error('historical-delivery-unresolved')}
   const c=this.#context, context=Object.freeze({generation:c.generation,symbol:c.symbol,interval:'1m'});const a={id:crypto.randomUUID(),...context};
   this.#view=empty('loading',context);this.#busy=true;let phase='no_candidate', serverTime=null;const evidence=[];
-  const add=(event,detail)=>{try{this.#receipt.add(a,event,detail)}catch(e){this.#fault=true;this.#view=empty('receipt_fault');throw e}};
+  const add=(event,detail)=>{
+   // An already admitted T read may finish after a different command
+   // detects a receipt fault. Never resume R writes or the next read
+   // even if the original path/bytes reappear before that reply.
+   if(this.#fault)throw Error('receipt-sticky');
+   try{this.#receipt.add(a,event,detail)}catch(e){this.#fault=true;this.#view=empty('receipt_fault');throw e}
+  };
   try{
    add('started','synthetic_loopback');
    const read=async endpoint=>{
