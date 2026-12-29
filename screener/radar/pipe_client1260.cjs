@@ -9,6 +9,12 @@ const MAX_FRAME=352000, MAX_BODY=262144, WAIT_MS=4500;
 const strictUtf8=new TextDecoder('utf-8',{fatal:true});
 const keys=(x,expect)=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).sort().join('|')===expect;
 const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
+// This metadata comes from the trusted local worker, not independently
+// rehashed here and not proof of historical authenticity. No invalid bytes
+// are ever passed to graph math.
+class InvalidPayloadError extends Error {
+ constructor(evidence){super('no-packet:invalid-json');this.evidence=Object.freeze(evidence)}
+}
 class PipeOwner {
  #child; #context=null; #pending=null; #seq=0; #buf=Buffer.alloc(0); #closed=false; #boundRoute;
  constructor(gate,port,{boundRoute=false}={}){
@@ -72,16 +78,23 @@ class PipeOwner {
     if(end<0)return;
     // No other bytes may follow a reply; this protocol has one outstanding request.
     if(end!==this.#buf.length-1){this.#fail('extra-frame-bytes');return}
-    let frame, value, evidence;
+    let frame, value, evidence, rejection;
     const p=this.#pending;
     try{
       frame=JSON.parse(strictUtf8.decode(this.#buf.subarray(0,end)));
-      if(!keys(frame,'intent|observed_status|outcome_committed|packet|reason|seq')||
+      if(!keys(frame,'intent|observed_status|outcome_committed|packet|reason|rejection|seq')||
          frame.seq!==p.seq||typeof frame.outcome_committed!=='boolean'||
          !(frame.observed_status===null||(Number.isInteger(frame.observed_status)&&frame.observed_status>=100&&frame.observed_status<=599))||
          typeof frame.reason!=='string'||frame.reason.length>256||
          !keys(frame.intent,'endpoint|generation|interval|symbol')||
          Object.keys(p.intent).some(k=>frame.intent[k]!==p.intent[k]))throw Error('frame-schema');
+      if(frame.rejection!==null){
+         const r=frame.rejection;
+         if(frame.packet!==null||!frame.outcome_committed||frame.observed_status!==200||frame.reason!=='invalid-json'||
+            !keys(r,'bytes|sha256')||typeof r.sha256!=='string'||r.sha256.length!==64||!/^[0-9a-f]{64}$/.test(r.sha256)||
+            !Number.isSafeInteger(r.bytes)||r.bytes<0||r.bytes>MAX_BODY||(r.bytes===0&&r.sha256!==sha(Buffer.alloc(0))))throw Error('rejection-schema');
+         rejection={endpoint:p.intent.endpoint,reason:'invalid-json',sha256:r.sha256,bytes:r.bytes,source:'synthetic_loopback',routeMode:this.#boundRoute?'bound_fixture':'legacy_fixture'};
+      }else if(frame.reason==='invalid-json')throw Error('missing-rejection');
       if(frame.packet!==null){
          if(!frame.outcome_committed||frame.observed_status!==200||
             !keys(frame.packet,'body64|sha256|source')||frame.packet.source!=='synthetic_loopback'||
@@ -94,8 +107,8 @@ class PipeOwner {
     }catch(_){this.#fail('invalid-worker-frame');return}
     this.#pending=null;this.#buf=Buffer.alloc(0);clearTimeout(p.timer);
     if(this.#context!==p.context){p.reject(Error('stale-context'));return}
-    if(frame.packet===null){p.reject(Error('no-packet:'+frame.reason));return}
+    if(frame.packet===null){p.reject(rejection?new InvalidPayloadError(rejection):Error('no-packet:'+frame.reason));return}
     p.resolve(p.withEvidence?Object.freeze({value,evidence}):value);
  }
 }
-module.exports={PipeOwner};
+module.exports={PipeOwner,InvalidPayloadError};

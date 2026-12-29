@@ -4,7 +4,7 @@
 // scheduler, restart/retry, recovery of current view, or trading.
 const fs=require('node:fs'),crypto=require('node:crypto'),vm=require('node:vm'),path=require('node:path');
 const {DatabaseSync}=require('node:sqlite');
-const {PipeOwner}=require('./pipe_client1260.cjs');
+const {PipeOwner,InvalidPayloadError}=require('./pipe_client1260.cjs');
 const GRAPH_SHA='ca1cd119eaa4d6fc0e86e8afdf44c5f7d78907c09803297cfa3eb7348fe43bea';
 const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
 function graphMath(htmlFile){
@@ -41,7 +41,18 @@ function readEvidence(detail,endpoint){
     !['bound_fixture','legacy_fixture'].includes(e.routeMode)||JSON.stringify(e)!==detail)throw Error('receipt-read-evidence');
  return Object.freeze(e);
 }
-const terminal=new Set(['validated_candidate','failed_unknown_delivery','failed_no_candidate','superseded','unresolved_on_restart']);
+// Rejected payload is a complete committed bounded HTTP 200 with no valid
+// JSON packet. The worker reports its byte identity; old rows are not rewritten.
+function rejectedEvidence(detail,endpoint){
+ let e;
+ try{e=JSON.parse(detail)}catch(_){throw Error('receipt-invalid-payload')}
+ if(!e||typeof e!=='object'||Array.isArray(e)||Object.keys(e).join('|')!=='endpoint|reason|sha256|bytes|source|routeMode'||
+    e.endpoint!==endpoint||e.reason!=='invalid-json'||typeof e.sha256!=='string'||e.sha256.length!==64||!/^[0-9a-f]{64}$/.test(e.sha256)||
+    !Number.isSafeInteger(e.bytes)||e.bytes<0||e.bytes>262144||(e.bytes===0&&e.sha256!==sha(Buffer.alloc(0)))||e.source!=='synthetic_loopback'||
+    !['bound_fixture','legacy_fixture'].includes(e.routeMode)||JSON.stringify(e)!==detail)throw Error('receipt-invalid-payload');
+ return Object.freeze(e);
+}
+const terminal=new Set(['validated_candidate','failed_invalid_payload','failed_unknown_delivery','failed_no_candidate','superseded','unresolved_on_restart']);
 function histories(db){
  const rows=db.prepare('SELECT seq,attempt,generation,symbol,event,detail FROM receipts ORDER BY seq').all();
  const attempts=new Map();let seq=0;
@@ -72,6 +83,14 @@ function histories(db){
         (r.event==='failed_no_candidate'&&(deliveryUnknown||r.detail!==none))||
         (r.event==='superseded'&&r.detail!==(deliveryUnknown?unknown:none))||
         (r.event==='unresolved_on_restart'&&r.detail!==unknown))throw Error('receipt-terminal');
+     if(r.event==='failed_invalid_payload'){
+       if(!deliveryUnknown)throw Error('receipt-terminal');
+       const rejected=rejectedEvidence(r.detail,a.phase===1?'time':'klines');
+       if(a.phase===3){
+         const time=readEvidence(a.events.find(e=>e.event==='read_delivered').detail,'time');
+         if(!time||time.routeMode!==rejected.routeMode)throw Error('receipt-invalid-payload');
+       }
+     }
      a.done=true;
    }else throw Error('receipt-transition');
   }
@@ -189,8 +208,9 @@ class GraphSession {
   }catch(e){
    if(!this.#fault){
     const superseded=this.#context!==c||this.#closed;
-    const status=superseded?'superseded':phase==='delivery_unknown'?'failed_unknown_delivery':'failed_no_candidate';
-    const detail=phase==='delivery_unknown'?'delivery_unknown_not_no_get':'no_complete_candidate';
+    const rejected=!superseded&&phase==='delivery_unknown'&&e instanceof InvalidPayloadError;
+    const status=superseded?'superseded':rejected?'failed_invalid_payload':phase==='delivery_unknown'?'failed_unknown_delivery':'failed_no_candidate';
+    const detail=rejected?JSON.stringify(e.evidence):phase==='delivery_unknown'?'delivery_unknown_not_no_get':'no_complete_candidate';
     add(status,detail);
     if(!superseded)this.#view=empty(status,context);
    }

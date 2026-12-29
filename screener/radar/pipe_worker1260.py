@@ -41,7 +41,8 @@ def main():
             packet={"source":result.packet.source,"sha256":result.packet.sha256,
                     "body64":base64.b64encode(raw).decode("ascii")}
         frame={"seq":seq,"intent":dataclasses.asdict(intent),"outcome_committed":result.outcome_committed,
-               "observed_status":result.observed_status,"reason":result.reason,"packet":packet}
+               "observed_status":result.observed_status,"reason":result.reason,"packet":packet,
+               "rejection":dataclasses.asdict(result.rejection) if result.rejection else None}
         print(json.dumps(frame,separators=(",",":"),ensure_ascii=True),flush=True)
 if __name__=="__main__":
     sys.exit(main())

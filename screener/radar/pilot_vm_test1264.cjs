@@ -51,7 +51,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   await e.Refresh.onclick();await rendered(0,'SYNUSDT');A.equal(hits,2);
   e.Symbol.value='ALTUSDT';await e.Symbol.onchange();await state('no_current_snapshot');empty();A.equal(hits,2);
   const pending=e.Refresh.onclick();await state('loading');empty();for(let i=0;i<100&&!hold;i++)await sleep(10);A.ok(hold);A.equal(hits,3);hold();await pending;await rendered(20,'ALTUSDT');A.equal(hits,4);
-  await e.Refresh.onclick();await state('failed_unknown_delivery');empty();A.equal(hits,6);console.log('PASS invalid payload clears SVG and labels, no retry');
+  await e.Refresh.onclick();await state('failed_invalid_payload');empty();A.equal(hits,6);console.log('PASS invalid payload clears SVG and labels, no retry');
   e=model();await sleep(30);await state('no_current_snapshot');empty();A.equal(hits,6);A.deepEqual(errors,[]);A.equal(session.history().length,4);console.log('PASS new VM document empty, six total loopback GET, no auto GET; browser still untested');
  }finally{try{session?.close()}catch{};socketSet.forEach(s=>s.destroy());await new Promise(r=>server.close(r));fs.rmSync(dir,{recursive:true,force:true})}
 })().catch(e=>{console.error(e);process.exitCode=1});

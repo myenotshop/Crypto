@@ -40,11 +40,18 @@ class Packet:
     source: str = SOURCE
 
 @dataclasses.dataclass(frozen=True)
+class RejectedBody:
+    # Identity reported by bounded capture; never forwarded to graph math.
+    sha256: str
+    bytes: int
+
+@dataclasses.dataclass(frozen=True)
 class Attempt:
     observed_status: int | None
     outcome_committed: bool
     packet: Packet | None
     reason: str
+    rejection: RejectedBody | None = None
 
 class BodyFault(RuntimeError):
     def __init__(self, observation, reason):
@@ -186,9 +193,9 @@ def acquire_fixture(authority, intent, port, *, deadline_s=.5, cancelled=lambda:
     _preflight(port,deadline_s)
     if type(bound_route) is not bool: raise ValueError("bound-route-mode")
     if bound_route: _bound_request(intent) # before authority claim or socket
-    observed=None; candidate=None; issue="not-dispatched"
+    observed=None; candidate=None; rejection=None; issue="not-dispatched"
     def callback():
-        nonlocal observed,candidate,issue
+        nonlocal observed,candidate,rejection,issue
         try:
             observed,body=capture(port,deadline_s=deadline_s,bound_intent=intent if bound_route else None)
         except BodyFault as e:
@@ -202,6 +209,7 @@ def acquire_fixture(authority, intent, port, *, deadline_s=.5, cancelled=lambda:
             try: _strict_json(body)
             except (ValueError, UnicodeError, RecursionError):
                 issue="invalid-json"
+                rejection=RejectedBody(hashlib.sha256(body).hexdigest(),len(body))
             else:
                 candidate=Packet(intent,body,hashlib.sha256(body).hexdigest())
                 issue="synthetic-json-for-existing-guard"
@@ -213,7 +221,7 @@ def acquire_fixture(authority, intent, port, *, deadline_s=.5, cancelled=lambda:
                        e.reason+":"+issue)
     if cancelled():
         return Attempt(observed.status,True,None,"cancelled-after-dispatch")
-    return Attempt(observed.status,True,candidate,issue)
+    return Attempt(observed.status,True,candidate,issue,rejection)
 
 def for_current_guard(packet, current_intent):
     """Only a verified synthetic input to existing math. Not market freshness.

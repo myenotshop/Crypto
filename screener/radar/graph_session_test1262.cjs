@@ -28,9 +28,9 @@ async function test(replies,run){
  });
  await test([http(time),http(data(0)),http(time),http('[1')],async f=>{
   const s=f.open();s.setContext(1,'SYNUSDT');await s.refresh();const pending=s.refresh();A.equal(s.view.state,'loading');A.equal(s.view.snapshot,null);await A.rejects(pending,/no-packet:invalid-json/);
-  A.equal(s.view.state,'failed_unknown_delivery');A.equal(s.view.snapshot,null);A.equal(f.hits(),4);
-  const last=s.history().at(-1);A.equal(last.events.at(-1).detail,'delivery_unknown_not_no_get');A.equal(last.phase,3);
-  console.log('PASS failed second payload: previous current erased, receipt explicitly unknown delivery, no repeat');
+  A.equal(s.view.state,'failed_invalid_payload');A.equal(s.view.snapshot,null);A.equal(f.hits(),4);
+  const last=s.history().at(-1);A.equal(last.events.at(-1).event,'failed_invalid_payload');A.deepEqual(JSON.parse(last.events.at(-1).detail),{endpoint:'klines',reason:'invalid-json',sha256:require('node:crypto').createHash('sha256').update('[1').digest('hex'),bytes:2,source:'synthetic_loopback',routeMode:'legacy_fixture'});A.equal(last.phase,3);
+  console.log('PASS failed second payload: previous current erased, receipt identifies complete invalid payload, no repeat');
  });
  await test([http(time),http(JSON.stringify(rows(0).slice(0,3)))],async f=>{
   const s=f.open();s.setContext(1,'SYNUSDT');await A.rejects(s.refresh());A.equal(s.view.state,'failed_no_candidate');A.equal(s.view.snapshot,null);

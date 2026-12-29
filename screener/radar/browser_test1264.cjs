@@ -41,7 +41,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   await refresh.click();await painted(0,'SYNUSDT');A.equal(hits,2);
   await symbol.selectOption('ALTUSDT');await enabled();await state('no_current_snapshot');await empty();A.equal(hits,2);
   await refresh.click();await state('loading');await empty();for(let i=0;i<100&&!hold;i++)await sleep(10);A.ok(hold);A.equal(hits,3);hold();await painted(20,'ALTUSDT');A.equal(hits,4);
-  await refresh.click();await state('failed_unknown_delivery');await empty();A.equal(hits,6);console.log('PASS invalid second payload removes actual SVG, labels, metadata and count; no retry');
+  await refresh.click();await state('failed_invalid_payload');await empty();A.equal(hits,6);console.log('PASS invalid second payload removes actual SVG, labels, metadata and count; no retry');
   await page.reload();await enabled();await state('no_current_snapshot');await empty();await sleep(250);A.equal(hits,6);A.equal(session.history().length,4);
   A.deepEqual(attempts,[]);A.deepEqual(pageErrors,[]);A.deepEqual(errors,[]);console.log('PASS fresh document empty; zero automatic GET; zero browser external HTTP/WebSocket attempts; six fixture GET total');
  }finally{await browser?.close();try{session?.close()}catch{};socketSet.forEach(s=>s.destroy());await new Promise(r=>server.close(r));fs.rmSync(dir,{recursive:true,force:true})}
