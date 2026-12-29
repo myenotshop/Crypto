@@ -11,7 +11,7 @@ import course_srt
 
 EXT={".mkv",".mp4",".webm"}
 VERSION="L1us1"
-LAYOUT="L1-15pulse-r1"
+LAYOUT="L1-15edges-v102"
 def linked(p):return p.is_symlink() or p.is_junction()
 
 def directory(home, name):
@@ -310,6 +310,24 @@ def scan(src,v,duration,work):
                 with contextlib.suppress(OSError):part.unlink()
     return rows
 
+def transition_edges(rows):
+    # Keep both ends of each run above light pointer noise, including EOF.
+    start = None
+    peak = 0.0
+    for i in range(1, len(rows) + 1):
+        value = rows[i][1] if i < len(rows) else 0
+        if value >= .05:
+            if start is None:
+                start = i
+            peak = max(peak, value)
+        elif start is not None:
+            if peak >= .15:
+                yield start - 1
+                yield i - 1
+            start = None
+            peak = 0.0
+
+
 def choose(rows,cues):
     times=[t for t,x in rows]
     duration=max(0,times[-1])
@@ -355,6 +373,7 @@ def choose(rows,cues):
     for i in range(1,len(rows)-1):
         if rows[i][1]>=.15 and rows[i-1][1]<.01 and rows[i+1][1]<.01:
             selected.update((i-1,i))
+    selected.update(transition_edges(rows))
     result=sorted(selected)
     for cue in cues:
         target=nearest((cue["start_ms"]+cue["end_ms"])/2000)

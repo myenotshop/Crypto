@@ -445,6 +445,18 @@ def evidence(pairs,data,ids):
         if pair not in out:out.append(pair)
     return out
 
+def cache_match(obj, digest, legacy, side, ids, dedicated):
+    if obj['input'] in ((digest,) if dedicated else (digest, legacy)) and obj['side'] == side and obj['images'] == ids:
+        return True
+    if dedicated:
+        raise ValueError('Ответ не соответствует контрольной сумме имени')
+    return False
+
+
+def response_path(root, label, digest):
+    return root / (label + '-' + digest[:20] + '.json')
+
+
 def review_one(folder,meta,side,limit,blocks,frames,progress,cost=None):
     from delivery import source_id
     mode=meta.get('mode','study')
@@ -514,17 +526,15 @@ def review_one(folder,meta,side,limit,blocks,frames,progress,cost=None):
         digest=hashlib.sha256((side+key+prompt).encode()).hexdigest()
         # Retain old responses on disk if the input changed after adding
         # a scale transition. The old name remains readable by the pilot.
-        alternate=root/(label+'-'+digest[:20]+'.json')
-        for candidate in (path,alternate):
+        alternate=response_path(root,label,digest)
+        for candidate in (alternate,path):
             if linked(candidate):raise IntakeError('Проверьте папку сохранённых ответов.')
             if not candidate.is_file():continue
             raw=candidate.read_bytes()
             try:
                 obj=json.loads(raw)
                 if not isinstance(obj,dict):raise ValueError()
-                if obj['input'] not in (digest,legacy) or obj['side']!=side:
-                    continue
-                if obj['images']!=ids:
+                if not cache_match(obj,digest,legacy,side,ids,candidate==alternate):
                     continue
                 if not same_images(obj['images'],ids):
                     raise ValueError()
@@ -545,9 +555,10 @@ def review_one(folder,meta,side,limit,blocks,frames,progress,cost=None):
             else:
                 with lock:progress['reused']=progress.get('reused',0)+1
             return checked
-        if path.exists():
-            path=alternate
-            if path.exists() or linked(path):raise IntakeError('Конфликт сохранённых ответов.')
+        # Older editors overwrite the plain name on a miss. Never write it.
+        path=alternate
+        if linked(path) or (cost is None and path.exists()):
+            raise IntakeError('Конфликт сохранённых ответов.')
         if cost is not None:
             cost.miss(stage)
             return None

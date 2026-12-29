@@ -120,7 +120,25 @@ def prepare_next(p,home,base,catalog=None):
     return folder,meta,round(time.monotonic()-begin,1)
 
 
-def execute(home,paths,dual=False,cap=None,send=False,whole=False,mode='study',ticket=None):
+def delivery_action(pending, retry_only):
+    if linked(pending):
+        raise IntakeError('Проверьте папку передачи. Ссылка недопустима.')
+    try:
+        pending.lstat()
+    except FileNotFoundError:
+        if retry_only:
+            raise IntakeError('Для этого урока нет пакета. Новый разбор не запускался.')
+        return 'review'
+    if not pending.is_file():
+        raise IntakeError('Вместо пакета найден другой объект. Разбор остановлен.')
+    if not retry_only:
+        raise IntakeError('Есть готовый пакет. Не удаляйте его. Для передачи прежнего разбора выберите «Дослать». Новые кадры туда не войдут.')
+    return 'deliver'
+
+
+def execute(home,paths,dual=False,cap=None,send=False,whole=False,mode='study',ticket=None,*,retry_only=False):
+    if retry_only and (not send or ticket or len(paths)!=1 or os.environ.get('ENOT_FIRST_TEST')!='1'):
+        raise IntakeError('Досылка доступна только для одного урока.')
     home=home.resolve()
     base=directory(home,'EnotQuick')
     if send and not dual:raise IntakeError('Для Штаба нужны два разбора.')
@@ -220,19 +238,31 @@ def execute(home,paths,dual=False,cap=None,send=False,whole=False,mode='study',t
             if send and e.get('folder'):
                 try:
                     key,captions=hq.source_id(folder,m)
+                    pending=directory(base,'to-hq-v2')/(key+'.json')
+                    if delivery_action(pending,retry_only)=='deliver':
+                        watch.stage('Передача сохранённого пакета')
+                        head=hq.deliver(connection(),pending)
+                        e['state']='Передан прежний пакет. Текущая подборка не проверялась'
+                        confirmed(e,key,head)
+                        book.delivered(key)
+                        watch.emit('row',True,e['state'])
+                        dashboard(report,entries,limit,dual)
+                        continue
                     watch.stage('Сверка с базой Штаба')
                     head,known=hq.retry(lambda:hq.existing(connection(),key))
                     if known is not None:
                         e['already']=True
-                        e['state']+=' · Уже изучали, пропускаю повтор'
+                        e['state']+=' · В Штабе уже есть пакет. Новая подборка не отправлена'
                         confirmed(e,key,head)
                         book.finish(i)
-                        watch.emit('row',True,'Урок уже есть в Штабе')
+                        watch.emit('row',True,'Прежняя запись в Штабе. Новые кадры не проверены')
                         dashboard(report,entries,limit,dual)
                         continue
                 except Exception as exc:
-                    print('Сверка с Штабом ·',hq.message(exc),flush=True)
-                    watch.emit('log','Сверка с Штабом · '+hq.message(exc))
+                    e['state']+=' · '+(str(exc) if isinstance(exc,IntakeError) else 'Не удалось проверить передачу. Новый разбор не начат.')
+                    watch.emit('row',False,e['state'])
+                    dashboard(report,entries,limit,dual)
+                    continue
             if dual and e.get('folder'):
                 book.update(i,'read')
                 start_used=limit.used
@@ -382,7 +412,7 @@ def publish_stats(api,record,run_id):
     _,fetch=hq.snapshot(api)
     if fetch(name)!=raw:raise IntakeError('Замер записан только локально.')
 
-def benchmark(home,*args,send_metrics=False):
+def benchmark(home,*args,send_metrics=False,retry_only=False):
     run_id=uuid.uuid4().hex
     base=directory(home,'EnotQuick')
     run=watch.Run(base/('L1-'+run_id+'.json'))
@@ -394,14 +424,14 @@ def benchmark(home,*args,send_metrics=False):
         power(0x80000001)
     try:
         watch.stage('Проверка входа')
-        if args[1]:
+        if args[1] and not retry_only:
             from readers import check
             for side in ('A','B'):check(side)
         if args[3]:hq.retry(lambda:hq.snapshot(hq.GitHub()))
-        report,rows,limit=execute(home,*args)
+        report,rows,limit=execute(home,*args,retry_only=retry_only)
         row=rows[0]
         sent='url' in row
-        if row.get('already') or 'folder' not in row and sent:run.raw['cached']=True
+        if retry_only or row.get('already') or 'folder' not in row and sent:run.raw['cached']=True
         run.raw.update({k:row[k] for k in ('frames','pictures','cues','audit','review_time','send_time','send_attempt_s') if k in row})
         run.raw.update(status='already_present' if row.get('already') else 'candidate_read_back' if sent else 'incomplete',
                        fresh=bool(sent and not run.raw['cached'] and 'review_time' in row and 'send_time' in row),
@@ -457,7 +487,7 @@ def ui(home,ready=None):
         last=max(report_dir.glob('queue-*.html'),key=lambda p:p.stat().st_mtime,default=None)
         if last:os.startfile(str(last))
         else:os.startfile(str(report_dir))
-    def start():
+    def start(retry_only=False):
         if not chosen.get():pick()
         if not chosen.get():return
         try:
@@ -466,7 +496,8 @@ def ui(home,ready=None):
         except Exception as exc:
             messagebox.showerror('Видео',str(exc),parent=root)
             return
-        send_metrics=publish.get()
+        if retry_only and not messagebox.askyesno('Дослать', 'Передать в закрытый Штаб прежний пакет выбранного урока без нового разбора? Новые кадры не добавятся.',parent=root):return
+        send_metrics=publish.get() and not retry_only
         panel.pack_forget()
         progress=ttk.Frame(root,padding=12)
         progress.pack(fill='both',expand=True)
@@ -476,7 +507,7 @@ def ui(home,ready=None):
             root.title(title)
             panel.pack(fill='both',expand=True)
         def measured(*args):
-            try:return benchmark(*args,send_metrics=send_metrics)
+            try:return benchmark(*args,send_metrics=send_metrics,retry_only=retry_only)
             except Exception as exc:
                 if isinstance(exc,(OSError,IntakeError)):raise
                 raise IntakeError('Проверка прервана. Проверьте Подключения и повторите запуск. '+type(exc).__name__) from exc
@@ -494,6 +525,7 @@ def ui(home,ready=None):
     label('Кадры и текст получат Codex и Claude Code. Оба разбора отправятся в закрытый myenotshop/Crypto как кандидат. Действуют квоты сервисов, возможны расходы. Внутреннего лимита на один урок нет.','#81501c')
     ttk.Checkbutton(panel,text='Сохранить также время и счётчики в закрытом GitHub',variable=publish).pack(anchor='w',pady=8)
     ttk.Button(panel,text='Начать разбор и передать в Штаб',command=start).pack(fill='x',pady=8,ipady=6)
+    ttk.Button(panel,text='Дослать',command=lambda:start(True)).pack(side='left',padx=4)
     ttk.Button(panel,text='Открыть отчёт',command=last_report).pack(side='left')
     ttk.Button(panel,text='Папка замеров',command=lambda:os.startfile(str(report_dir))).pack(side='left',padx=8)
     ttk.Button(panel,text='Подключения',command=lambda:accounts(root)).pack(side='right')
