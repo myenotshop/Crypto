@@ -1,0 +1,8 @@
+PASS 2 concurrent-free explicit snapshots: durable read intents before actual GET, 7 closed rows, distinct attempts, no historical current after reopen
+PASS failed second payload: previous current erased, receipt explicitly unknown delivery, no repeat
+PASS complete receipts but semantic guard invalid: no snapshot
+PASS same-generation switch while read, old attempt superseded, no stale kline/publish, new explicit complete pair
+PASS historical incomplete receipt blocked until explicit unknown acknowledgement; no automatic GET or recovered view (seeded valid history, not process crash)
+PASS real SQLite busy before start: zero GET, sticky receipt fault
+PASS real SQLite busy after delivered time: no second GET or snapshot; unfinished receipt available for explicit recovery
+PASS 7/7 actual synthetic graph session scenarios, no GUI/live claim
