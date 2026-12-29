@@ -466,4 +466,45 @@ change(` if(!active&&!job&&!queuedLoad)return;
 change("   el('Status').textContent=requestPause.notice();return", "   showGraphSharedPause();return");
 change(" el('Status').textContent='';\n try{\n  if(!history", " el('Status').textContent='';graphSharedNotice=null;\n try{\n  if(!history");
 change("  if(job===ctrl&&Number.isInteger(e.http)", "  if(job===ctrl&&(e.issue==='cooldown'||[418,429].includes(e.http))&&requestPause.refresh())showGraphSharedPause();\n  if(job===ctrl&&Number.isInteger(e.http)");
+
+// I: a normally cancelled radar transport is unresolved, NOT yet a refusal.
+// Keep the graph's intent only while ALL cancelled radar header waits are
+// independent of any observed shared hold. An actual hold remains fatal;
+// never convert a short expired server hold into automatic resumption.
+change("if(held)for(const entry of graphHeaders)entry.boundToPause=true;", `if(held){
+  for(const entry of graphHeaders)entry.boundToPause=true;
+  for(const entry of radarHeaders)entry.boundToPause=true;
+ }`);
+change("function remember(response,parsed=readRetryAfter(response)){", `function waitingRadarOnly(){
+  const pending=[...radarHeaders].filter(entry=>entry.signal.aborted);
+  return pending.length>0&&pending.every(entry=>!entry.boundToPause)&&
+   !graphHeadersPending()&&!storageFault&&!radarUnknown&&!unknown&&
+   Date.now()>=cooldown&&performance.now()>=monoUntil;
+ }
+ function remember(response,parsed=readRetryAfter(response)){`);
+change("return {refresh,remember,notice,show,expire,notify,unresolvedRadar,onGraphPause(fn){graphPause=fn}};", "return {refresh,remember,notice,show,expire,notify,unresolvedRadar,waitingRadarOnly,onGraphPause(fn){graphPause=fn}};");
+change("const radarEntry={signal},graphEntry={signal,boundToPause:false};", "const radarEntry={signal,boundToPause:false},graphEntry={signal,boundToPause:false};");
+change("function receiveGraphSharedPause(originSignal){", `function deferGraphForRadar(){
+ if(!active||!requestPause.waitingRadarOnly())return false;
+ clearTimeout(timer);cancelGraphJob();clearDraft();
+ el('Price').textContent='';
+ showGraphSharedPause();
+ note('Нет свежих данных · жду статусы радара, автообновление не выключено','#ffc36c');
+ queuedLoad=true;
+ if(!document.hidden)timer=setTimeout(()=>load(requested,true),100);
+ return true;
+}
+function receiveGraphSharedPause(originSignal){`);
+change("if(originSignal&&job?.signal===originSignal)return;", "if(originSignal&&job?.signal===originSignal)return;\n if(deferGraphForRadar())return;");
+change("if(requestPause.refresh())throw Object.assign(Error(requestPause.notice()),{fatal:true,issue:'cooldown'});", `if(requestPause.refresh()){
+   if(deferGraphForRadar())return;
+   throw Object.assign(Error(requestPause.notice()),{fatal:true,issue:'cooldown'});
+  }`);
+change("if(requestPause.refresh()){\n   stopFeed(rows.length?", "if(requestPause.refresh()){\n   if(deferGraphForRadar())return;\n   stopFeed(rows.length?");
+change("if(job===ctrl)clearDraft();if(job===ctrl)el('Status')", "if(job===ctrl&&e.issue==='cooldown'&&requestPause.refresh()&&deferGraphForRadar())return;\n  if(job===ctrl)clearDraft();if(job===ctrl)el('Status')");
+
+
+change("if(graph&&signal.aborted&&!requestPause.refresh())graphLateFailure(503);", "if(graph&&signal.aborted&&!requestPause.refresh())graphLateFailure(503);\n     if(!graph&&signal.aborted&&parsed.target!==null&&parsed.target<=parsed.at)graphLateFailure(503);");
+change("else if(r.status<500||r.status>=600)requestPause.unresolvedRadar()", "else if(r.status>=500&&r.status<=599)graphLateFailure(r.status);else requestPause.unresolvedRadar()");
+
 fs.writeFileSync(process.argv[3],html,{flag:'wx'});
