@@ -1,4 +1,4 @@
-"""V108. Optional candidate overlay on blink_panel for labelled YUV420p clips.
+"""V109. Optional candidate overlay on blink_panel for labelled YUV420p clips.
 
 Based on the absolute-colour search and partition proposed in #1207.
 Interior chroma check adapted from #1211, only on identical controls.
@@ -436,6 +436,90 @@ def _cover_warning(trial, box, places, colour):
     return False
 
 
+def _copy_warning(trial, box, places, colour):
+    """V109, adapted from #1249. Local luma repeat with discontinuous context.
+
+    Bounded shortlist, never evidence of an edit. Genuine repeated icons
+    can have exactly the same bytes. Compression can destroy a real match.
+    """
+    x, y, right, bottom = box
+    w, h = right-x, bottom-y
+    if min(w, h) < 12 or max(w, h) > 128:
+        return False
+    radius = 2*max(w, h)
+    left, top, r, b = panel._pad(box, radius+8)
+    left, top = left & ~1, top & ~1
+    r, b = (r+1) & ~1, (b+1) & ~1
+    patch = [p[panel._cut((left, top, r, b), scale)]
+             for p, scale in zip(trial, SCALES)]
+    light = patch[0].astype(np.int16)
+    rows, cols = light.shape
+    valid = ~_mask(patch, colour, (22, 13, 13))
+    for place in places:
+        a, c, d, e = panel._pad(place['box'], 2)
+        valid[max(c-top, 0):max(e-top, 0), max(a-left, 0):max(d-left, 0)] = False
+
+    x, y = x-left, y-top
+    core = (x+2, y+2, w-4, h-4)
+    def distance(rect, dx, dy):
+        u, v, width, height = rect
+        i, j = u+dx, v+dy
+        if (min(u, v, i, j) < 0 or max(u, i)+width > cols or max(v, j)+height > rows):
+            return None
+        first = np.s_[v:v+height, u:u+width]
+        second = np.s_[j:j+height, i:i+width]
+        take = valid[first] & valid[second]
+        n = np.count_nonzero(take)
+        if 4*n < 3*take.size:
+            return None
+        return np.abs(light[first]-light[second]).sum(where=take)/n
+
+    # Sample at most 64 points per possible donor. Only whole non-overlapping
+    # rectangles within the stated radius compete for the 12 full checks.
+    iy, ix = np.nonzero(valid[y+2:y+h-2, x+2:x+w-2])
+    if 4*iy.size < 3*(w-4)*(h-4):
+        return False
+    score = np.zeros((rows-h+1, cols-w+1), dtype=np.int16)
+    rh, rw = score.shape
+    values = np.where(valid, light, np.int16(512))
+    for k in np.linspace(0, iy.size-1, min(64, iy.size), dtype=int):
+        i, j = int(iy[k])+2, int(ix[k])+2
+        score += np.minimum(64, np.abs(values[i:i+rh, j:j+rw]-light[y+i, x+j]))
+    reject = 32767
+    score[np.abs(np.arange(rh)-y) > radius, :] = reject
+    score[:, np.abs(np.arange(rw)-x) > radius] = reject
+    score[max(0, y-h+1):y+h, max(0, x-w+1):x+w] = reject
+    choices = []
+    for _ in range(12):
+        i, j = divmod(int(score.argmin()), rw)
+        if score[i, j] == reject:
+            break
+        score[max(0, i-1):i+2, max(0, j-1):j+2] = reject
+        dx, dy = j-x, i-y
+        gap = distance(core, dx, dy)
+        if gap is not None and gap <= 8:
+            choices.append((gap, dx, dy))
+
+    sides = [(x-8, y, 6, h), (x+w+2, y, 6, h),
+             (x, y-8, w, 6), (x, y+h+2, w, 6)]
+    found = False
+    for gap, dx, dy in sorted(choices):
+        if gap > 1.5*min(choices)[0]+.5:
+            break
+        bands = [distance(side, dx, dy) for side in sides]
+        bands = [d for d in bands if d is not None]
+        if sum(d <= 2*gap+1 for d in bands) >= 2:
+            return False  # a comparable match continues outside the site
+        if len(bands) < 3 or min(bands) < 1.6*gap+1:
+            continue
+        offsets = [distance(core, dx+i, dy+j)
+                   for i in (-2, 0, 2) for j in (-2, 0, 2) if i or j]
+        neighbours = [d for d in offsets if d is not None]
+        if len(neighbours) >= 5 and min(neighbours) >= 1.4*gap+1:
+            found = True
+    return found
+
+
 def _partition(trial, ref, box, places, skipped):
     parts = dict(site=0, near=0, candidate=0, unsearched=0, rest=0)
     areas = [('site', box), ('near', panel._pad(box, 10))]
@@ -471,6 +555,7 @@ def inspect(source, copy, control, size, count, marks, *, prefer_sparse=False,
     original_visible vetoes the textured suggestion when the old site
     still matches almost completely. original_partial, original_unclear
     and source_twin warn of residue, near-colour or a second source match.
+    origin_copy_risk flags a local repeat, including possible real icons.
     origin_cover_risk flags an unusual old site, not a proven edit. A
     missing warning never rules out replacement.
     A single similar extent is still uncertain. Multiple disjoint matches or
@@ -496,6 +581,8 @@ def inspect(source, copy, control, size, count, marks, *, prefer_sparse=False,
             colour = [float(np.median(p[panel._cut(box, z)])) for p, z in zip(src, SCALES)]
             if _cover_warning(trial, box, places, colour):
                 why = sorted(why + ['origin_cover_risk'])
+            if _copy_warning(trial, box, places, colour):
+                why = sorted(why + ['origin_copy_risk'])
         searched = not why or 'interior_search' in why
         parts = _partition(trial, ref, box, places, not searched)
         panel.loss._require(sum(parts.values()) == row['changed_samples'])
