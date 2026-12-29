@@ -77,6 +77,19 @@ function buildPilot(html,{replyDeadlineMs=10000}={}){
     el('Status').textContent+=' История (монета и число попыток): '+view.unknownHistory.map(v=>v.symbol+' ('+v.count+')').join(', ')+'. Отметка относится ко всем незавершённым попыткам, а не только к выбранной монете.';
     return;
   }
+  // This is a historical readback in the same session, not a live T query.
+  if(view?.state==='no_current_snapshot'&&Object.hasOwn(view,'lastDispatchDenial')){
+   const e=view.lastDispatchDenial,c=view.context;
+   if(view.source!=='synthetic_loopback'||view.snapshot!==null||c?.symbol!==selected()||c.interval!=='1m'||!Number.isSafeInteger(c.generation)||c.generation<0||
+      !e||typeof e!=='object'||Array.isArray(e)||Object.keys(e).sort().join('|')!=='attempt|endpoint|generation|reason|routeMode|source|symbol'||
+      typeof e.attempt!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(e.attempt)||
+      !Number.isSafeInteger(e.generation)||e.generation<0||e.generation>=c.generation||!['SYNUSDT','ALTUSDT'].includes(e.symbol)||
+      !['time','klines'].includes(e.endpoint)||!['authority-unknown','authority-hold'].includes(e.reason)||e.source!=='synthetic_loopback'||!['bound_fixture','legacy_fixture'].includes(e.routeMode)){
+     clear('bridge_fault');return;
+   }
+   clear(view.state);el('Status').textContent+=' Последний проверенный отказ T в этой сессии: '+e.symbol+', '+(e.endpoint==='time'?'время':'свечи')+' — '+(e.reason==='authority-hold'?'ограничение T.':'предыдущая доставка T была неизвестна.')+' Текущий допуск не проверен. Новый явный запрос проверит его отдельно.';
+   return;
+  }
   if(view?.state==='failed_not_dispatched'){
    const e=view.dispatchDenial,c=view.context;
    if(view.source!=='synthetic_loopback'||view.snapshot!==null||c?.symbol!==selected()||c.interval!=='1m'||!Number.isSafeInteger(c.generation)||c.generation<0||

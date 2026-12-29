@@ -153,7 +153,7 @@ function historicalView(context, attempts){
  return Object.freeze({...empty('historical_delivery_unresolved',context),unknownHistory});
 }
 class GraphSession {
- #receipt; #owner; #market; #context=null; #busy=false; #fault=false; #closed=false; #view=empty('no_current_snapshot');
+ #receipt; #owner; #market; #context=null; #busy=false; #fault=false; #closed=false; #view=empty('no_current_snapshot'); #lastDenial=null;
  constructor({receipt,gate,port,html,boundRoute=false}){
   this.#market=graphMath(html);this.#receipt=new Receipt(receipt);
   try{this.#owner=new PipeOwner(gate,port,{boundRoute})}catch(e){this.#receipt.close();throw e}
@@ -161,8 +161,8 @@ class GraphSession {
  get view(){
   // Re-observe receipt path identity at the final memory-view boundary; an
   // already returned object is historical, not a capability to publish.
-  if(!this.#closed&&!this.#fault&&this.#view.snapshot!==null){
-   try{this.#receipt.checkIdentity()}catch(_){this.#fault=true;this.#view=empty('receipt_fault')}
+  if(!this.#closed&&!this.#fault&&(this.#view.snapshot!==null||this.#view.lastDispatchDenial)){
+   try{this.#receipt.checkIdentity()}catch(_){this.#fault=true;this.#lastDenial=null;this.#view=empty('receipt_fault')}
   }
   return this.#view;
  }
@@ -175,6 +175,7 @@ class GraphSession {
   try{
     for(const a of this.history().filter(x=>!x.done)){markAttempted=true;this.#receipt.add(a,'unresolved_on_restart','delivery_unknown_not_no_get')}
     if(this.#view.state==='historical_delivery_unresolved'){
+     this.#lastDenial=null;
      const c=this.#context;
      this.#view=empty('no_current_snapshot',c?Object.freeze({generation:c.generation,symbol:c.symbol,interval:'1m'}):null);
     }
@@ -189,13 +190,27 @@ class GraphSession {
   // An idle, reopened session must expose existing unfinished history before
   // any refresh. A live in-flight attempt is not historical recovery.
   if(!this.#busy){
-   try{const past=this.history();if(past.some(a=>!a.done))this.#view=historicalView(context,past)}
+   try{
+    const past=this.history();
+    if(past.some(a=>!a.done)){this.#lastDenial=null;this.#view=historicalView(context,past)}
+    else if(this.#lastDenial){
+     // Only remember this session's verified refusal; do not infer current T
+     // admission from history, and never restore a hint on a new session.
+     const {attempt,generation,symbol,endpoint,reason,source,routeMode}=this.#lastDenial;
+     const a=past.find(x=>x.id===attempt&&x.generation===generation&&x.symbol===symbol);
+     const tail=a?.events.at(-1);
+     if(tail?.event==='failed_not_dispatched'&&tail.detail===JSON.stringify({endpoint,reason,source,routeMode}))
+      this.#view=Object.freeze({...empty('no_current_snapshot',context),lastDispatchDenial:this.#lastDenial});
+     else this.#lastDenial=null;
+    }
+   }
    catch(_){this.#fault=true;this.#view=empty('receipt_fault')}
   }
  }
  async refresh(){
   if(this.#closed||this.#fault||!this.#context)throw Error('session-unavailable');
   if(this.#busy)throw Error('graph-busy'); // rejected command, not queued or counted as dispatch
+  this.#lastDenial=null;
   let past;try{past=this.history()}catch(e){this.#fault=true;this.#view=empty('receipt_fault');throw e}
   if(past.some(a=>!a.done)){const {generation,symbol}=this.#context;this.#view=historicalView(Object.freeze({generation,symbol,interval:'1m'}),past);throw Error('historical-delivery-unresolved')}
   const c=this.#context, context=Object.freeze({generation:c.generation,symbol:c.symbol,interval:'1m'});const a={id:crypto.randomUUID(),...context};
@@ -231,7 +246,10 @@ class GraphSession {
     const status=superseded?'superseded':blocked?'failed_not_dispatched':rejected?'failed_invalid_payload':phase==='delivery_unknown'?'failed_unknown_delivery':'failed_no_candidate';
     const detail=blocked||rejected?JSON.stringify(e.evidence):phase==='delivery_unknown'?'delivery_unknown_not_no_get':'no_complete_candidate';
     add(status,detail);
-    if(!superseded)this.#view=blocked?Object.freeze({...empty(status,context),dispatchDenial:e.evidence}):empty(status,context);
+    if(!superseded){
+     if(blocked)this.#lastDenial=Object.freeze({attempt:a.id,generation:c.generation,symbol:c.symbol,...e.evidence});
+     this.#view=blocked?Object.freeze({...empty(status,context),dispatchDenial:e.evidence}):empty(status,context);
+    }
    }
    throw e;
   }finally{this.#busy=false}
