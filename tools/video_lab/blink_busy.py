@@ -1,4 +1,4 @@
-"""V98. Optional candidate overlay on blink_panel for labelled YUV420p clips.
+"""V99. Optional candidate overlay on blink_panel for labelled YUV420p clips.
 
 Based on the absolute-colour search and partition proposed in #1207.
 Interior chroma check adapted from #1211, only on identical controls.
@@ -23,6 +23,76 @@ def _counts(mask, h, w):
     # At most 1920*1080 samples, including in intermediate sums.
     table = np.pad(mask, ((1, 0), (1, 0))).cumsum(0, dtype='i4').cumsum(1, dtype='i4')
     return (table[h:, w:] - table[:-h, w:]) - (table[h:, :-w] - table[:-h, :-w])
+
+
+def _run(strip, lo, hi):
+    """Longest overlap with the proposal among majority-colour runs."""
+    hits = strip.sum(axis=0)*2 >= len(strip)
+    cuts = np.flatnonzero(np.diff(hits, prepend=False, append=False))
+    best, length = None, 0
+    for a, b in cuts.reshape(-1, 2).tolist():
+        overlap = min(b, hi) - max(a, lo)
+        if overlap > length:
+            best, length = (a, b), overlap
+        elif overlap == length:
+            best = None
+    return best
+
+
+def _contrast(src, box, colour):
+    levels = []
+    x, y, _, _ = box
+    for plane, z, level in zip(src, SCALES, colour):
+        border = plane[panel._cut(panel._pad(box, 6), z)]
+        h, w = plane[panel._cut(box, z)].shape
+        i, j = min(y, 6)//z, min(x, 6)//z
+        ring = np.ones(border.shape, bool)
+        ring[i:i+h, j:j+w] = False
+        levels.append(abs(float(np.median(border[ring]))-level) if ring.any() else 0)
+    return levels
+
+
+def _size(mask, area, contrast):
+    """Local extent, adapted from #1214. A touching strip may be another mark."""
+    x, y, r, b = area
+    w, h = r-x, b-y
+    pad = min(64, max(w, h))+4
+    u, v = max(0, x-pad), max(0, y-pad)
+    crop = mask[v:b+pad, u:r+pad]
+    result = dict(state='unclear', extent=None, open=False, why=[])
+    chroma = max(contrast[1:])
+    if contrast[0] < 21 and chroma < 14:
+        return dict(result, why=['weak'])
+    rows = (y-v, b-v)
+    for _ in range(2):
+        cols = _run(crop[slice(*rows)], x-u, r-u)
+        if not cols:
+            return dict(result, why=['texture'])
+        rows = _run(crop[:, slice(*cols)].T, y-v, b-v)
+        if not rows:
+            return dict(result, why=['texture'])
+    a, c = cols
+    t, d = rows
+    height, width = crop.shape
+    result.update(extent=(u+a, v+t, u+c, v+d),
+                  open=min(a, t, width-c, height-d) == 0)
+    dw, dh = c-a-w, d-t-h
+    if min(u+a, v+t, mask.shape[1]-u-c, mask.shape[0]-v-d) <= 1:
+        return dict(result, why=['edge'])
+    if max(dw, dh) > (2 if chroma > 9 else 1):
+        return dict(result, state='larger_or_touching')
+    if result['open']:
+        return dict(result, why=['window'])
+    sides = (crop[t:d, max(0, a-3):a-1], crop[t:d, c+1:c+3],
+             crop[max(0, t-3):t-1, a:c], crop[d+1:d+3, a:c])
+    if any(side.size and side.mean() > .25 for side in sides):
+        return dict(result, why=['contact'])
+    # Do not turn a partially visible or mixed chroma cell into a verdict.
+    if min(dw, dh) < -2:
+        return dict(result, why=['partial'])
+    if chroma > 9 and max(dw, dh) > 0:
+        return dict(result, why=['chroma'])
+    return dict(result, state='close')
 
 
 def _compressed(src, trial, box, colour):
@@ -63,13 +133,14 @@ def _compressed(src, trial, box, colour):
     live &= _counts(old, h, w) < .10*h*w
     # A larger solid icon can fill the interior. Reject extensions even
     # if just one side continues. Keep a one-pixel allowance for chroma.
+    before = live.copy()
     padded = np.pad(target, 3)
     rows, cols = live.shape
     for dy in (0, h+4):
         live &= _counts(padded[dy:dy+rows+1, 3:-3], 2, w) < .65*w
     for dx in (0, w+4):
         live &= _counts(padded[3:-3, dx:dx+cols+1], h, 2) < .65*h
-    return target, core, live
+    return target, core, live, before & ~live
 
 
 def _search(src, trial, ref, box, reasons):
@@ -83,14 +154,15 @@ def _search(src, trial, ref, box, reasons):
     fallback = flags == {'background'} and all(
         np.array_equal(a, k) for a, k in zip(src, ref))
     if flags and not fallback:
-        return [], False, sorted(flags)
+        return [], False, sorted(flags), [], False
 
     colour = [float(np.median(p[panel._cut(box, z)])) for p, z in zip(src, SCALES)]
+    extensions = None
     if fallback:
         proposal = _compressed(src, trial, box, colour)
         if proposal is None:
-            return [], False, sorted(flags)
-        target, core, live = proposal
+            return [], False, sorted(flags), [], False
+        target, core, live, extensions = proposal
         flags.add('interior_search')
     else:
         target = _mask(trial, colour)
@@ -99,24 +171,42 @@ def _search(src, trial, ref, box, reasons):
         for frame in (src, ref):
             old = _mask(frame, colour)
             if old[y:b, x:r].mean() < .75:
-                return [], False, ['template']
+                return [], False, ['template'], [], False
             live &= _counts(old, h, w) < .5*h*w
     # Only non-overlapping locations. Changes at/near the label remain accounted.
-    live[max(0, y-h+1):max(0, b), max(0, x-w+1):max(0, r)] = False
-    if not live.any():
-        return [], False, sorted(flags)
+    site = np.s_[max(0, y-h+1):b, max(0, x-w+1):r]
+    live[site] = False
+    if extensions is not None:
+        extensions[site] = False
+    has_extra = extensions is not None and extensions.any()
+    if not has_extra and not live.any():
+        return [], False, sorted(flags), [], False
     ring = _counts(np.pad(target, g), h+2*g, w+2*g) - core
     # Rank, never certify. A visible fragment of a larger icon can score perfectly.
     score = core.astype('f4') / (h*w) - .5*ring / ((h+2*g)*(w+2*g)-h*w)
-    score[~live] = -1
-    places = []
-    while len(places) < LIMIT and score.max() >= 0:
-        i, j = divmod(int(score.argmax()), score.shape[1])
-        area = (j, i, j+w, i+h)
-        edge = min(j, i, target.shape[1]-j-w, target.shape[0]-i-h) < g
-        places.append(dict(box=area, clipped_ring=edge, fraction=float(core[i, j])/(h*w)))
-        score[max(0, i-h+1):i+h, max(0, j-w+1):j+w] = -1
-    return places, bool(score.max() >= 0), sorted(flags)
+    contrast = _contrast(src, box, colour)
+
+    def pick(allowed, taken):
+        rank = np.where(allowed, score, -1)
+        found = []
+
+        def suppress(j, i):
+            rank[max(0, i-h+1):i+h, max(0, j-w+1):j+w] = -1
+
+        for item in taken:
+            suppress(*item['box'][:2])
+        while len(found) < LIMIT and rank.max() >= 0:
+            i, j = divmod(int(rank.argmax()), rank.shape[1])
+            area = (j, i, j+w, i+h)
+            edge = min(j, i, target.shape[1]-j-w, target.shape[0]-i-h) < g
+            found.append(dict(box=area, clipped_ring=edge, fraction=float(core[i, j])/(h*w),
+                              size=_size(target, area, contrast)))
+            suppress(j, i)
+        return found, bool(rank.max() >= 0)
+
+    places, more = pick(live, ())
+    extra, overflow = pick(extensions, places) if has_extra else ([], False)
+    return places, more, sorted(flags), extra, overflow
 
 
 def _partition(trial, ref, box, places, skipped):
@@ -138,6 +228,9 @@ def inspect(source, copy, control, size, count, marks):
 
     Counts are copy vs control, in priority order site, near, candidate, then
     unsearched if skipped, rest otherwise. They never count coverage.
+    size.close means similar observed extent only. set_aside lists additional
+    disjoint extended regions rejected by the interior search. Show both lists.
+    These extras do not change the original accounting or imply coverage.
     more refers to unsuppressed disjoint proposals only.
     """
     inputs = (source, copy, control)
@@ -152,11 +245,11 @@ def inspect(source, copy, control, size, count, marks):
         n = row['frame']
         box = path[n-start]
         src, trial, ref = [tuple(panel.loss._planes(seq[n], size)) for _, seq in frozen]
-        places, more, why = _search(src, trial, ref, box, row['reasons'])
+        places, more, why, extra, overflow = _search(src, trial, ref, box, row['reasons'])
         searched = not why or 'interior_search' in why
         parts = _partition(trial, ref, box, places, not searched)
         panel.loss._require(sum(parts.values()) == row['changed_samples'])
         row['busy'] = dict(hint='uncertain' if why or not places else 'possible_locations',
                            searched=searched, places=places, more=more, reasons=why, changed_parts=parts,
-                           full_review_required=True)
+                           set_aside=extra, set_aside_more=overflow, full_review_required=True)
     return result
