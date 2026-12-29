@@ -17,6 +17,14 @@ class ResumeCheck(unittest.TestCase):
         def get(path, **q):
             t = q['startTime']
             if path == 'klines':
+                if case in ('young','false-birth','tiny'):
+                    born=T-(98 if case=='tiny' else 149)*H
+                    if t==0:
+                        b=born-H if case=='false-birth' else born
+                        return [[b,100,101,99,100,1,b+H-1]]
+                    t=max(t,born)
+                if case=='boundary' and t==start-H:
+                    raise AssertionError('wrong initial cursor')
                 if case == 'front':
                     t = T + 2 * H
                 if case == 'hole' and t == start:
@@ -31,6 +39,9 @@ class ResumeCheck(unittest.TestCase):
                     for i in range(T-8*H,end+H,H) if i>=t][:1000]
         doc = dict(symbol='BTCUSDT',tf='1h',since=T+H,events=[],
                    state=dict(cursor=end, equity=1000, plan=None, pos=None))
+        if case in ('boundary','invalid'):
+            doc['since']=T+H-10
+            doc['initialCursor']=T+H if case=='invalid' else T
         with tempfile.TemporaryDirectory() as d, patch.object(verify,'get',get),redirect_stdout(StringIO()):
             p=Path(d)/'journal.json'
             p.write_text(json.dumps(doc), encoding='utf-8')
@@ -51,3 +62,17 @@ class ResumeCheck(unittest.TestCase):
         calls=self.probe('second-page')
         self.assertEqual(len(calls),2)
         self.assertGreater(calls[1],calls[0])
+
+    def test_young(self):
+        self.probe('young')
+    def test_false_birth(self):
+        with self.assertRaises(SystemExit):
+            self.probe('false-birth')
+    def test_tiny(self):
+        with self.assertRaises(SystemExit):
+            self.probe('tiny')
+    def test_boundary(self):
+        self.probe('boundary')
+    def test_invalid_cursor(self):
+        with self.assertRaises(SystemExit):
+            self.probe('invalid')
