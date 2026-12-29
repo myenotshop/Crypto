@@ -10,11 +10,12 @@ const strictUtf8=new TextDecoder('utf-8',{fatal:true});
 const keys=(x,expect)=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).sort().join('|')===expect;
 const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
 class PipeOwner {
- #child; #context=null; #pending=null; #seq=0; #buf=Buffer.alloc(0); #closed=false;
- constructor(gate,port){
-    if(!path.isAbsolute(gate)||!Number.isInteger(port)||port<1||port>65535)throw Error('fixture-preflight');
+ #child; #context=null; #pending=null; #seq=0; #buf=Buffer.alloc(0); #closed=false; #boundRoute;
+ constructor(gate,port,{boundRoute=false}={}){
+    if(!path.isAbsolute(gate)||!Number.isInteger(port)||port<1||port>65535||typeof boundRoute!=='boolean')throw Error('fixture-preflight');
+    this.#boundRoute=boundRoute;
     // No shell, no caller commands or dynamically chosen script.
-    this.#child=spawn('python3',['-B','-u',path.join(__dirname,'pipe_worker1260.py'),gate,String(port)],{stdio:['pipe','pipe','pipe']});
+    this.#child=spawn('python3',['-B','-u',path.join(__dirname,'pipe_worker1260.py'),gate,String(port),...(boundRoute?['bound']:[])],{stdio:['pipe','pipe','pipe']});
     this.#child.stderr.resume();
     this.#child.on('error',()=>this.#fail('worker-error'));
     this.#child.stdin.on('error',()=>this.#fail('worker-input-error'));
@@ -25,6 +26,7 @@ class PipeOwner {
  setContext(generation,symbol,interval='1m'){
     if(this.#closed||!Number.isSafeInteger(generation)||generation<0||typeof symbol!=='string'||!/^[A-Z0-9]{1,24}USDT$/.test(symbol)||interval!=='1m')
       throw Error('invalid-context');
+    if(this.#boundRoute&&!['SYNUSDT','ALTUSDT'].includes(symbol))throw Error('invalid-bound-fixture-context');
     // Identity, not just generation equality; even identical values replace
     // the capability. A read closure can never migrate to another context.
     const ticket=Object.freeze({generation,symbol,interval});
