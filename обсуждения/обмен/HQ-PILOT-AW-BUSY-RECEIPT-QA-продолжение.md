@@ -1,6 +1,6 @@
 # HQ-PILOT-AW-BUSY-RECEIPT-QA · единственная точка продолжения
 
-status: in_progress
+status: completed_waiting_ack
 
 29.12.2026, Киев. ACK [№1334](https://github.com/myenotshop/Crypto/pull/1334) `2350c351d364ddb9d9d4959773ada1a6db582e05`; ASK [№1332](https://github.com/myenotshop/Crypto/pull/1332) `530bdccc4523539834f45c36dc0446145e2b0a2b`; исходный main `c8d2f0f021357a6e7de197aa797ab6d6edb0d482`.
 
@@ -14,3 +14,7 @@ status: in_progress
 - Приёмка closed [5c41d97e](https://github.com/myenotshop/Crypto/commit/5c41d97efd50867011d0ccf1c814c5d621102127). 383/383 native AW и AV, cross52, 46 corrupt; независимая сверка 28 quiet на каждую, 54/54 blobs, 8/8 собственных прежних групп.
 - Свободный приоритет **HQ-OBS-29**: поиск ID PR all/branch/file/answer/итог пуст; диалог не содержал ответа; последние 19 предыдущих ASK имеют итоги, последний №1332 принят. Usage Refresh 22:08 Kyiv: 2% текущей сессии, 4% недели, Fable 0%, кредиты off/$0, Auto-reload off, 2x. Единственный ASK [№1336](https://github.com/myenotshop/Crypto/pull/1336), head `866ee3c776c939553f143d5d4cd48c734f554ea6`, ветка enot-ask-HQ-OBS-29 от `5c41d97efd50867011d0ccf1c814c5d621102127`. Прямой приказ Стаса, полные реплики без подсказки до отдельного первого коммита; затем сверка в том же ответе. GitHub подтвердил open/owner/base/head. Не повторять.
 - После отправки собственный [тестовый коммит 6611f1f1](https://github.com/myenotshop/Crypto/commit/6611f1f1590e8dd22306ea91e0c34c347570a23c), ветка enot-pilot-busy-recovery-1334, blob `8d84eb8e025d7ec059641b682066cdc75d59a5ca` совпал с локальным Git. 4/4 новых групп (held time/klines × T ready/unknown). Close busy отказан, восстановлен исходный inode, старый T сохраняет факт; новый GraphSession показывает старую SYN историю до ACK, ACK R+1 без GET/T; explicit ALT после ready +2GET/+6R/+4T с digest-bound candidate, после unknown +0GET/+3R/+0T без снимка. Код AW неизменен; не native or product. Серийная регрессия ещё идёт.
+
+## Завершение
+
+29.12.2026, около 22:14 Киев. Серийная регрессия **46/46 PASS**, включая новый recovery 4/4; дополнительная независимая проверка T raw 84 наблюдённых строк/18 уникальных chain digests на каждую native версию. [Полный отчёт](../../отчёты/СКР5-1334-восстановление-после-ошибки-журнала.md) `5708507dd5a7369eb9990646f501d648021da3a7`, [задачи](../../задачи.md) `4f5a2add603e9d6789543e4899caeb2521a50975`. Тестовый коммит и ASK проверены по GitHub. Native restart и Windows/рынок/поставка не доказаны. Независимая работа закончена; в очереди теперь только допустимый ответ по HQ-OBS-29 №1336. После него провести сверку всех идей, контрпример или пробел и пример Енота в пределах подтверждённого навыка, затем единственный согласованный итог Стасу по правилам брифинга. Не повторять исходный ASK и этот цикл. Без нового ACK новый запуск не гарантируется.
