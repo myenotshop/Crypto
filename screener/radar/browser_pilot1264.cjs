@@ -25,7 +25,7 @@ function buildPilot(html,{replyDeadlineMs=10000}={}){
  if(/<\/script/i.test(code))throw Error('unexpected-script-end');
  return `<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'"><title>Енот · локальный стенд M1</title><style>
  :root{color-scheme:dark;font:16px system-ui;color:#eef3fb;background:#0b1018}body{margin:32px auto;padding:0 20px;max-width:1140px}h1{margin:12px 0}button,select{font:inherit;background:#172538;color:inherit;border:1px solid #35465c;border-radius:6px;padding:9px}button:disabled{opacity:.5}#swCanvas{overflow:auto;min-height:414px;background:#101b29;border:1px solid #293c53;border-radius:6px}#swCanvas g[data-mark]:focus rect{stroke:white;stroke-width:2.5}#swNote{white-space:pre-line;color:#b6c7db}#swStatus{min-height:28px;color:#f4c775}.controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.source{color:#62e1bc;font-weight:700}
- </style><main id="enotSwing"><div class="source">СИНТЕТИКА · НЕ РЫНОК · M1</div><h1 id="swHeading">Нет текущего снимка</h1><div class="controls"><label>Монета <select id="swSymbol"><option>SYNUSDT</option><option>ALTUSDT</option></select></label><button id="swRefresh" disabled>Обновить снимок</button><button id="swAck" disabled>Отметить неизвестный исход</button><label><input id="swLayer" type="checkbox" checked> Разметка</label><label>Ширина <select id="swWidth"><option>1</option><option>2</option><option>3</option></select></label><label>Точки <select id="swMode"><option value="all">Все</option><option value="low">Минимумы</option><option value="high">Максимумы</option></select></label></div><p id="swStatus" role="status">Подключение локального стенда</p><p id="swMeta"></p><div id="swCanvas"></div><p id="swCount"></p><p id="swWait"></p><p id="swNote" aria-live="polite"></p><input id="swRange" type="range" hidden><span id="swPeriods" hidden></span><span id="swTv" hidden></span></main><script>
+ </style><main id="enotSwing"><div class="source">СИНТЕТИКА · НЕ РЫНОК · M1</div><h1 id="swHeading">Нет текущего снимка</h1><div class="controls"><label>Монета <select id="swSymbol"><option>SYNUSDT</option><option>ALTUSDT</option></select></label><button id="swRefresh" disabled>Обновить снимок</button><button id="swAck" disabled>Отметить все неизвестные исходы</button><label><input id="swLayer" type="checkbox" checked> Разметка</label><label>Ширина <select id="swWidth"><option>1</option><option>2</option><option>3</option></select></label><label>Точки <select id="swMode"><option value="all">Все</option><option value="low">Минимумы</option><option value="high">Максимумы</option></select></label></div><p id="swStatus" role="status">Подключение локального стенда</p><p id="swMeta"></p><div id="swCanvas"></div><p id="swCount"></p><p id="swWait"></p><p id="swNote" aria-live="polite"></p><input id="swRange" type="range" hidden><span id="swPeriods" hidden></span><span id="swTv" hidden></span></main><script>
  'use strict';(()=>{const root=document.getElementById('enotSwing'),el=id=>root.querySelector('#sw'+id);
  let f='1m',symbol='SYNUSDT',source='',rows=[],end=0,chosen=-1,current=[],active=false,draft=null;
  ${code}
@@ -54,7 +54,23 @@ function buildPilot(html,{replyDeadlineMs=10000}={}){
    if(!s.rows.every(r=>Array.isArray(r)&&r.length===5&&Number.isSafeInteger(r[0])&&r[0]>=0&&r[0]+period<=now))return false;
    return s.rows.at(-1)[0]+2*period>now;
  }
- function apply(view){if(view?.state==='current_synthetic'&&view.source==='synthetic_loopback'&&view.snapshot?.source==='synthetic_loopback'&&view.context?.symbol===selected()&&view.context.interval==='1m'&&evidenceShape(view.snapshot.readEvidence)&&closedSnapshot(view.snapshot)){
+ // Historical symbol counts are a host projection at reply time, not
+ // authority over transport. Treat an invalid projection as a bridge fault.
+ function historyShape(view){
+   const h=view.unknownHistory;
+   return view.snapshot===null&&view.source==='synthetic_loopback'&&view.context?.symbol===selected()&&view.context.interval==='1m'&&
+     Array.isArray(h)&&h.length>0&&h.every((v,i)=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&
+       Object.keys(v).sort().join('|')==='count|symbol'&&typeof v.symbol==='string'&&/^[A-Z0-9]{1,24}USDT$/.test(v.symbol)&&
+       Number.isSafeInteger(v.count)&&v.count>0&&(i===0||h[i-1].symbol<v.symbol));
+ }
+ function apply(view){
+  if(view?.state==='historical_delivery_unresolved'){
+    if(!historyShape(view)){clear('bridge_fault');return}
+    clear(view.state);
+    el('Status').textContent+=' История (монета и число попыток): '+view.unknownHistory.map(v=>v.symbol+' ('+v.count+')').join(', ')+'. Отметка относится ко всем незавершённым попыткам, а не только к выбранной монете.';
+    return;
+  }
+  if(view?.state==='current_synthetic'&&view.source==='synthetic_loopback'&&view.snapshot?.source==='synthetic_loopback'&&view.context?.symbol===selected()&&view.context.interval==='1m'&&evidenceShape(view.snapshot.readEvidence)&&closedSnapshot(view.snapshot)){
     setView(selected(),'1m',view.snapshot.rows,'СИНТЕТИКА · НЕ РЫНОК');el('Status').textContent=status.current_synthetic;el('Status').dataset.state='current_synthetic';el('Ack').disabled=true;
   }else clear(view?.snapshot===null&&Object.hasOwn(status,view.state)&&view.state!=='current_synthetic'?view.state:'bridge_fault')}
  // UI deadline is a consumption boundary, not cancellation or no-GET proof.
@@ -73,9 +89,9 @@ function buildPilot(html,{replyDeadlineMs=10000}={}){
    }finally{clearTimeout(timer)}
  }
  async function send(op){const n=++rev,sym=selected();clear(op==='refresh'?'loading':'no_current_snapshot');el('Refresh').disabled=true;
-   try{const {result:reply,end}=await bounded({doc,rev:n,op,sym});if(n!==rev||sym!==selected())return;if(performance.now()>=end)throw timeoutTag;if(reply?.doc!==doc||reply.rev!==n)throw Error('bridge-context');apply(reply.view);if(op==='ack'&&el('Status').dataset.state==='no_current_snapshot')el('Status').textContent='Неизвестный исход отмечен. Это не разрешает новый запрос: допуск проверяется отдельно.';enabled=true}
+   try{const {result:reply,end}=await bounded({doc,rev:n,op,sym});if(n!==rev||sym!==selected())return;if(performance.now()>=end)throw timeoutTag;if(reply?.doc!==doc||reply.rev!==n)throw Error('bridge-context');apply(reply.view);if(op==='ack'&&el('Status').dataset.state==='no_current_snapshot')el('Status').textContent='Неизвестные исходы отмечены. Это не разрешает новый запрос: допуск проверяется отдельно.';enabled=true}
    catch(error){if(n===rev){clear(error===timeoutTag?'bridge_timeout':'bridge_fault');if(!enabled)el('Status').textContent+=' Если связь не открылась, перезагрузи стенд.'}}
-   finally{if(n===rev)el('Refresh').disabled=!enabled}
+   finally{if(n===rev)el('Refresh').disabled=!enabled||el('Status').dataset.state==='historical_delivery_unresolved'}
  }
  el('Symbol').onchange=()=>send('select');el('Refresh').onclick=()=>send('refresh');el('Ack').onclick=()=>send('ack');
  for(const id of ['Layer','Width','Mode'])el(id).onchange=()=>{if(rows.length)render()};

@@ -98,6 +98,14 @@ class Receipt {
  close(){this.#db.close()}
 }
 const empty=(state,context=null)=>Object.freeze({state,source:'synthetic_loopback',context,snapshot:null});
+// A global historical gate is distinct from the selected chart. Summarize
+// only unfinished durable attempts, never infer their symbol from context.
+function historicalView(context, attempts){
+ const counts=new Map();
+ for(const a of attempts)if(!a.done)counts.set(a.symbol,(counts.get(a.symbol)||0)+1);
+ const unknownHistory=Object.freeze([...counts.keys()].sort().map(symbol=>Object.freeze({symbol,count:counts.get(symbol)})));
+ return Object.freeze({...empty('historical_delivery_unresolved',context),unknownHistory});
+}
 class GraphSession {
  #receipt; #owner; #market; #context=null; #busy=false; #fault=false; #closed=false; #view=empty('no_current_snapshot');
  constructor({receipt,gate,port,html,boundRoute=false}){
@@ -134,15 +142,15 @@ class GraphSession {
   // An idle, reopened session must expose existing unfinished history before
   // any refresh. A live in-flight attempt is not historical recovery.
   if(!this.#busy){
-   try{if(this.history().some(a=>!a.done))this.#view=empty('historical_delivery_unresolved',context)}
+   try{const past=this.history();if(past.some(a=>!a.done))this.#view=historicalView(context,past)}
    catch(_){this.#fault=true;this.#view=empty('receipt_fault')}
   }
  }
  async refresh(){
   if(this.#closed||this.#fault||!this.#context)throw Error('session-unavailable');
   if(this.#busy)throw Error('graph-busy'); // rejected command, not queued or counted as dispatch
-  let outstanding;try{outstanding=this.history().some(a=>!a.done)}catch(e){this.#fault=true;this.#view=empty('receipt_fault');throw e}
-  if(outstanding){this.#view=empty('historical_delivery_unresolved');throw Error('historical-delivery-unresolved')}
+  let past;try{past=this.history()}catch(e){this.#fault=true;this.#view=empty('receipt_fault');throw e}
+  if(past.some(a=>!a.done)){const {generation,symbol}=this.#context;this.#view=historicalView(Object.freeze({generation,symbol,interval:'1m'}),past);throw Error('historical-delivery-unresolved')}
   const c=this.#context, context=Object.freeze({generation:c.generation,symbol:c.symbol,interval:'1m'});const a={id:crypto.randomUUID(),...context};
   this.#view=empty('loading',context);this.#busy=true;let phase='no_candidate', serverTime=null;const evidence=[];
   const add=(event,detail)=>{try{this.#receipt.add(a,event,detail)}catch(e){this.#fault=true;this.#view=empty('receipt_fault');throw e}};

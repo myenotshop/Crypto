@@ -37,15 +37,15 @@ if(mode==='child'){
    const el={};for(const m of text.matchAll(/id="sw(\w+)"/g))el[m[1]]={textContent:'',innerHTML:'',dataset:{},children:[],replaceChildren(){this.innerHTML=''}};
    Object.assign(el.Symbol,{value:'SYNUSDT'});Object.assign(el.Width,{value:'1'});Object.assign(el.Mode,{value:'all'});Object.assign(el.Layer,{checked:true});
    vm.runInNewContext(script,{document:{getElementById:()=>({querySelector:s=>el[s.slice(3)]})},crypto,performance,setTimeout,clearTimeout,window:{enotPilot:m=>binding({frame,page},m)}},{timeout:2000});
-   await poll(()=>!el.Refresh.disabled);const state=()=>el.Status.dataset.state;
+   await poll(()=>mode==='old'?!el.Refresh.disabled:el.Status.dataset.state==='historical_delivery_unresolved');const state=()=>el.Status.dataset.state;
    A.equal(hits,2);A.deepEqual(rec(),prior);A.deepEqual(T(),gateBefore);A.equal(el.Canvas.innerHTML,'');
    if(mode==='old'){
     A.equal(state(),'no_current_snapshot');A.equal(el.Ack.disabled,true);
     console.log('REPRO AE',known?'settled':'unknown','after actual child SIGKILL: first open hides incomplete history until Refresh; zero GET');
     await el.Refresh.onclick();
    }else{
-    A.equal(state(),'historical_delivery_unresolved');A.equal(el.Ack.disabled,false);
-    el.Symbol.value='ALTUSDT';await el.Symbol.onchange();A.equal(state(),'historical_delivery_unresolved');A.equal(el.Ack.disabled,false);
+    A.equal(state(),'historical_delivery_unresolved');A.equal(el.Ack.disabled,false);A.equal(el.Refresh.disabled,true);A.match(el.Status.textContent,/SYNUSDT/);
+    el.Symbol.value='ALTUSDT';await el.Symbol.onchange();A.equal(state(),'historical_delivery_unresolved');A.equal(el.Ack.disabled,false);A.equal(el.Refresh.disabled,true);A.match(el.Status.textContent,/SYNUSDT/);
     A.deepEqual(rec(),prior);A.deepEqual(T(),gateBefore);A.equal(hits,2);A.equal(el.Canvas.innerHTML,'');
    }
    A.equal(state(),'historical_delivery_unresolved');await el.Ack.onclick();A.equal(state(),'no_current_snapshot');A.equal(el.Ack.disabled,true);A.equal(hits,2);A.deepEqual(T(),gateBefore);A.deepEqual(rec().slice(0,4),prior);A.deepEqual({...rec().at(-1)},{event:'unresolved_on_restart',detail:'delivery_unknown_not_no_get'});

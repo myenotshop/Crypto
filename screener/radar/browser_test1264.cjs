@@ -27,8 +27,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   const state=async(s)=>{await page.waitForFunction(s=>document.querySelector('#swStatus').dataset.state===s,s);};
   const enabled=async()=>{await page.waitForFunction(()=>!document.querySelector('#swRefresh').disabled)};
   const empty=async()=>{A.equal(await svg.count(),0);for(const id of ['Meta','Count','Wait','Note'])A.equal(await page.locator('#sw'+id).textContent(),'')};
-  await enabled();await state('no_current_snapshot');await empty();A.equal(hits,0);
-  await refresh.click();await state('historical_delivery_unresolved');await empty();A.equal(hits,0);
+  await state('historical_delivery_unresolved');await empty();A.equal(hits,0);A.ok(await refresh.isDisabled());A.match(await status.textContent(),/SYNUSDT/);
   await ack.click();await enabled();await state('no_current_snapshot');await empty();A.equal(hits,0);A.equal(session.history()[0].events.at(-1).event,'unresolved_on_restart');console.log('PASS explicit historical ack clears stale view label, no GET');
   const painted=async(n,sym)=>{
    await state('current_synthetic');A.equal(await svg.count(),1);A.ok(await svg.isVisible());
