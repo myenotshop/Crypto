@@ -86,3 +86,39 @@ class Review(unittest.TestCase):
         result=answer(stream(scaled),180000,levels=(97*7.3,104*7.3),upper=102.6*7.3)
         self.assertFalse(result['exam_eligible'])
         self.assertEqual(result['reason'],'upper_touch')
+
+    def test_no_signal_preserves_obligation(self):
+        b=Book()
+        for proposal in [None,{},dict(EXAMPLE,symbol='ZZZ')]:
+            self.assertEqual(b.card(None,proposal,refs=None,snapshot=None)['state'],'manage')
+        b.close('pc','p2',1,'x')
+        self.assertEqual(b.restart('p2').card(None,None,refs=None,snapshot=None)['state'],'unknown')
+
+    def test_second_request_key_bound_to_first_position(self):
+        from hand import Position
+        b=Book()
+        b.close('pc','p2',1,'x')
+        b.close('phone','p2',1,'y')
+        b.pos['p3']=Position('B','p3','enot')
+        self.assertEqual(b.close('phone','p3',1,'y'),'conflict')
+        self.assertFalse(b.add('p3','y',expected_version=1))
+        self.assertEqual(len(b.commands),1)
+        self.assertEqual(b.pos['p3'].state,'open')
+
+    def test_repeat_policy(self):
+        b=Book()
+        b.close('pc','p2',1,'request')
+        b.fill('p2','e','1',order='request')
+        self.assertTrue(b.reconcile('p2',account='B',version=2,qty=0,trades=True,
+                                    orders=True,protection=False))
+        for t in (None,True,2000,2001,60200,60201):
+            kwargs=dict(new_fact=t,risk=True,permission=True)
+            allowed=b.can_enter(b.pos['p2'],decided_ms=60200,**kwargs)
+            display=b.card(ROWS,dict(EXAMPLE,anchor='rename'),refs=mapping(),
+                           snapshot=Snapshot(anchor='rename'),**kwargs)
+            self.assertEqual(allowed,t in (2001,60200))
+            self.assertEqual(display['state']=='entry',allowed)
+
+    def test_same_price(self):
+        for value in ('100.0','100.00','100'):
+            self.assertEqual(screen(ROWS,EXAMPLE,refs=mapping(),snapshot=Snapshot(price=value))['state'],'entry')

@@ -157,7 +157,8 @@ class Hand(unittest.TestCase):
         for d in ('phone','pc'):
             self.assertEqual(self.b.view(d,'p2',2200)[4],'closed')
         self.assertFalse(self.b.can_enter(self.p,permission=True,risk=True))
-        self.assertTrue(self.b.can_enter(self.p,new_fact=True,permission=True,risk=True))
+        self.assertFalse(self.b.can_enter(self.p,new_fact=True,decided_ms=60200,permission=True,risk=True))
+        self.assertTrue(self.b.can_enter(self.p,new_fact=60100,decided_ms=60200,permission=True,risk=True))
         self.b.pos['p3']=Position('B','p3','enot')
         self.assertEqual(self.b.close('pc','p3',1,'x'),'conflict')
         self.assertEqual(self.b.close('pc','p2',1,'x'),'closed')

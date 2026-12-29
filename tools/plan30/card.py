@@ -36,7 +36,7 @@ class Snapshot:
     def matches(self,p):
         return (type(self.received)==int and type(self.occurred)==int
                 and self.received==p['received_ms'] and self.occurred==p['occurred_ms']
-                and self.sid==p['snapshot_id'] and self.price==p['entry']
+                and self.sid==p['snapshot_id'] and type(self.price)==str and D(self.price)==D(p['entry'])
                 and self.symbol==p['symbol'] and self.source==p['source']
                 and self.side==p['side'] and self.anchor==p['anchor']
                 and self.trigger==p['trigger'])

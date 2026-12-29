@@ -52,3 +52,22 @@ class Boundaries(unittest.TestCase):
         b.close('pc','p2',1,'close')
         self.assertEqual(b.fill('p2','fill','0.4',order='old'),'conflict')
         self.assertEqual(b.pos['p2'].qty,1)
+
+    def test_1188_orders_of_reports(self):
+        import itertools
+        count=0
+        for device,other in itertools.permutations(('pc','phone')):
+            for i in range(1,100):
+                for seq in sorted(set(itertools.permutations('sscc'))):
+                    b=Book()
+                    b.close(device,'p2',1,'x')
+                    b.close(other,'p2',1,'y')
+                    for a in seq:
+                        if a=='s':
+                            b.fill('p2','s',str(D(i)/100),'stop')
+                        else:
+                            b.fill('p2','c',str(D(100-i)/100),order='x')
+                    self.assertEqual((b.pos['p2'].qty,len(b.commands),b.pos['p2'].state),
+                                     (0,1,'zero_check'))
+                    count+=1
+        self.assertEqual(count,1188)

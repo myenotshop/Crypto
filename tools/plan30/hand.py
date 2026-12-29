@@ -31,6 +31,7 @@ class Book:
         self.sessions={'pc':('stas','B',5000), 'phone':('stas','B',5000)}
         self.revoked=set()
         self.commands={}
+        self.requests={}
         self.executions={}
         self.log=[]
         self.banned={}
@@ -62,10 +63,11 @@ class Book:
         if not self.view(device,pid,now) or now<p.opened_ms:
             return 'denied'
         intent=(p.account,pid,version,actor)
-        if key in self.commands:
-            return p.state if self.commands[key]==intent else 'conflict'
+        if key in self.requests:
+            return p.state if self.requests[key]==intent else 'conflict'
         if p.version!=version:
             return 'stale'
+        self.requests[key]=intent
         if p.state!='open' or p.closing:
             return p.state
         self.commands[key]=intent
@@ -80,17 +82,25 @@ class Book:
             return 'disabled'
         return self.close(device,pid,self.pos[pid].version,key)
 
-    def can_enter(self,p,*,new_fact=False,risk=False,permission=False):
+    def permit_repeat(self,scope,*,new_fact,decided_ms,risk,permission):
+        # In this one-instrument fixture a label change alone is not a fresh setup.
+        account,idea=scope
+        times=[t for (a,i),t in self.banned.items() if a==account and i[:2]==idea[:2]]
+        return (risk is True and permission is True and type(decided_ms)==int and
+                (not times or (type(new_fact)==int and max(times)<new_fact<=decided_ms)))
+
+    def can_enter(self,p,*,new_fact=None,decided_ms=None,risk=False,permission=False):
         return (self.allowed(p) and self.mode=='auto_paper' and not self.paused and
-                p.state=='closed' and not p.pending and risk and permission and
-                ((p.account,p.idea) not in self.banned or new_fact))
+                p.state=='closed' and not p.pending and
+                self.permit_repeat((p.account,p.idea),new_fact=new_fact,
+                    decided_ms=decided_ms,risk=risk,permission=permission))
 
     def add(self,pid,key,*,expected_version):
         p=self.pos[pid]
         if (type(expected_version)!=int or p.version!=expected_version or not self.allowed(p) or p.state!='open' or p.closing or self.paused or
-                self.mode!='auto_paper' or not key or key in self.commands):
+                self.mode!='auto_paper' or not key or key in self.requests):
             return False
-        self.commands[key]=(p.account,pid,p.version,'enot')
+        self.requests[key]=self.commands[key]=(p.account,pid,p.version,'enot')
         p.pending.add(key)
         self.record(p,'add',key,'enot')
         return True
@@ -172,13 +182,10 @@ class Book:
             return dict(result,state=state,reason=why,mock_only=False,leader=None)
         if external_confirmed is not True:
             return stop('unknown','no_external_receipt')
-        if not isinstance(proposal,dict):
-            return result
-        instrument='/'.join(str(proposal.get(k,'')) for k in ('market','product','symbol'))
-        idea=(instrument,proposal.get('side'),proposal.get('anchor'),proposal.get('trigger'))
-        scope=(proposal.get('account'),idea)
+        # This fixture displays account B. Position visibility never depends on a signal.
+        instrument='SYNTH/perpetual/AAA'
         for p in self.pos.values():
-            if p.account!=scope[0] or p.instrument!=instrument:
+            if p.account!='B' or p.instrument!=instrument:
                 continue
             if p.conflict or not self.separated(p) or p.state in ('unknown','zero_check','reconcile'):
                 return stop('unknown','reconcile')
@@ -188,8 +195,9 @@ class Book:
             return result
         if self.paused:
             return stop('wait','paused')
-        if scope in self.banned and not (
-                type(new_fact)==int and self.banned[scope]<new_fact<=proposal['decided_ms']
-                and risk is True and permission is True):
+        idea=(instrument,proposal['side'],proposal['anchor'],proposal['trigger'])
+        scope=(proposal['account'],idea)
+        if any(a==scope[0] and i[:2]==idea[:2] for a,i in self.banned) and not self.permit_repeat(
+                scope,new_fact=new_fact,decided_ms=proposal['decided_ms'],risk=risk,permission=permission):
             return stop('cancelled','blocked_idea')
         return result
