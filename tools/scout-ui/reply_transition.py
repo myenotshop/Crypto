@@ -13,6 +13,8 @@ if __name__ == "__main__":
 
 import first_reply as first
 import refusal_history as refusal
+import reply_context
+from publishing_reply import local
 
 app, case, require = first.app, first.case, first.require
 
@@ -63,12 +65,37 @@ def inspect(root, name, trusted):
         return 2, "ИМИТАЦИЯ · Связь с первым ответом не подтверждена. Причины скрыты."
 
 
+def pair(root, name, trusted, archive, prior):
+    """Check the early copy and the actual refusal separately. No peer prose."""
+    try:
+        root, archive = local(root), local(archive)
+        require(not root.samefile(archive) and root not in archive.parents
+                and archive not in root.parents, "Separate archives required")
+        files, early = reply_context.describe(archive, name, trusted)
+        status, facts = refusal._read(root, name, prior, facts_only=True)
+        require(status == 0, "Missing refusal")
+        stage = root / "sessions" / name / "plan"
+        require(_first_files(stage) == files, "Unrelated attempts")
+        require(reply_context.describe(archive, name, trusted) == (files, early)
+                and refusal._read(root, name, prior, facts_only=True) == (status, facts),
+                "Changed evidence")
+        return 0, "\n".join([early, "После ответов трёх ролей · сверена квитанция отказа.",
+                              facts, "Исполнение не проверялось."])
+    except Exception:
+        return 2, "ИМИТАЦИЯ · Связь ранней копии с отказом не подтверждена. Причины скрыты."
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("episode")
     parser.add_argument("root")
     parser.add_argument("digest")
+    parser.add_argument("--archive", help="early copy for quote or expiry refusal")
+    parser.add_argument("--prior", help="independently retained refusal receipt SHA256")
     args = parser.parse_args()
-    code, message = inspect(args.root, args.episode, args.digest)
+    if args.archive is not None or args.prior is not None:
+        code, message = pair(args.root, args.episode, args.digest, args.archive, args.prior)
+    else:
+        code, message = inspect(args.root, args.episode, args.digest)
     print(message)
     raise SystemExit(code)
