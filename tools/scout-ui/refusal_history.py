@@ -34,7 +34,7 @@ def _regular(path):
             "Expected one regular file")
 
 
-def _layout(store, name):
+def _layout(store, name, *, kinds=KINDS):
     folder, anchors = store.paths(name)
     stage = folder / "plan"
     journal = stage / "journal"
@@ -43,7 +43,7 @@ def _layout(store, name):
         app._directory(path)
     require(_names(folder) == {"plan"} and store._claim(name) is None, "Other stage")
     seals = _names(anchors)
-    require(len(seals) <= 1 and seals <= KINDS.keys(), "Wrong receipt type")
+    require(len(seals) <= 1 and seals <= kinds.keys(), "Wrong receipt type")
     for seal in seals:
         _regular(anchors / seal)
     require(_names(stage) == {"journal"}, "Not a pre-plan attempt")
