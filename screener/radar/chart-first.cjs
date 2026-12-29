@@ -317,4 +317,55 @@ requestPause.onGraphPause(originSignal=>{
  el('Status').textContent=requestPause.notice()
 });
 // Shared pause events are delivered only to sibling documents, not the writer.`);
+change("// Single in-flight request. Every manual selection invalidates the previous job.", "// Single logical intent; up to two dispatched graph transports until headers/settlement.");
+// A graph selection invalidates its data immediately, but not the transport before
+// headers. An already dispatched GET may have been counted by the server.
+// Limit graph transports to two; keep only the latest intent. Radar unchanged.
+change("async function get(path,signal,consumer='radar'){", `let graphReads=0,graphLateFailure=()=>{};
+async function get(path,signal,consumer='radar'){`);
+change(" const req=new AbortController(), abort=()=>req.abort(), t=setTimeout(abort,7000);\n signal.addEventListener('abort',abort,{once:true});\n try{\n   const r=await fetch('https://fapi.binance.com/fapi/v1/'+path,{cache:'no-store',credentials:'omit',signal:req.signal});", ` const graph=consumer==='graph';
+ if(graph&&graphReads>=2)throw Error('График: два незавершённых запроса');
+ const req=new AbortController(), abort=()=>req.abort(), t=setTimeout(abort,7000);
+ if(graph)graphReads++;else signal.addEventListener('abort',abort,{once:true});
+ try{
+   let r;
+   try{r=await fetch('https://fapi.binance.com/fapi/v1/'+path,{cache:'no-store',credentials:'omit',signal:req.signal})}
+   catch(e){if(graph&&signal.aborted)graphLateFailure(null);throw e}
+   // Once headers arrive, no obsolete body is needed. On HTTP refusal,
+   // inspect the status before considering logical cancellation.
+   if(graph&&(!r.ok||signal.aborted)){try{r.body?.cancel()?.catch(()=>{})}catch{}}
+`);
+change("     requestPause.remember(r,parsed);requestPause.notify(consumer,signal);\n     if(parsed.target===null)", "     requestPause.remember(r,parsed);requestPause.notify(consumer,signal);\n     if(graph&&signal.aborted&&!requestPause.refresh())graphLateFailure(503);\n     if(parsed.target===null)");
+change("   if(!r.ok)throw Object.assign(Error('Binance · HTTP '+r.status),{fatal:[401,403,451].includes(r.status),http:r.status});\n   return await r.json();\n }finally{clearTimeout(t);signal.removeEventListener('abort',abort)}", `   if(!r.ok){
+    if(graph&&signal.aborted)graphLateFailure(r.status);
+    throw Object.assign(Error('Binance · HTTP '+r.status),{fatal:[401,403,451].includes(r.status),http:r.status})
+   }
+   if(graph){
+    signal.throwIfAborted();
+    signal.addEventListener('abort',abort,{once:true})
+   }
+   return await r.json();
+ }finally{if(graph)graphReads--;clearTimeout(t);signal.removeEventListener('abort',abort)}`);
+change("quietUntil=0,queuedLoad=false;", "quietUntil=0,queuedLoad=false,unresolvedGraphAccess=false;");
+change("// Same-document notification does not depend on persistence or storage-event delivery.", `// Late unexposed 5xx is local backoff; an unknown/forbidden status
+// is not permission to retry. The latter gate is sticky in this document.
+graphLateFailure=http=>{
+ const temporary=Number.isInteger(http)&&http>=500&&http<=599;
+ if(temporary)retryAt=Math.max(retryAt,performance.now()+20000);
+ else unresolvedGraphAccess=true;
+ if(!active&&!job&&!queuedLoad)return; // archive/explicit pause stay intact
+ stopFeed(rows.length?'Нет свежих данных · автообновление остановлено · сохранённый график':'Нет свежих данных · автообновление остановлено');
+ el('Status').textContent=temporary?'Поздний отказ сервера · пауза не менее 20 с.':'Статус отменённого запроса неизвестен или доступ отклонён · повтор в этом документе остановлен.';
+};
+// Same-document notification does not depend on persistence or storage-event delivery.`);
+change("  if(!history&&!refresh&&cache.has(id))return setView(sym,period,cache.get(id),'Снимок Binance');", `  if(!history&&!refresh&&cache.has(id)){
+   setView(sym,period,cache.get(id),'Снимок Binance');
+   note('Сохранённый снимок Binance · автообновление выключено');
+   return
+  }`);
+change("  const remaining=retryAt-performance.now();\n  if(remaining>0)", `  if(unresolvedGraphAccess)throw Object.assign(Error('Статус отменённого запроса неизвестен или доступ отклонён. Запросы в этом документе остановлены. Проверь разрешённый доступ.'),{fatal:true,issue:'opaque'});
+  const remaining=retryAt-performance.now();
+  if(remaining>0)`);
+change("  const quiet=quietUntil-performance.now();", "  const quiet=Math.max(quietUntil-performance.now(),graphReads>=2?100:0);");
+change("el('Status').textContent='Частая смена запроса · жду последний выбор.';", "el('Status').textContent=graphReads>=2?'Жду завершения уже отправленных запросов · последний выбор.':'Частая смена запроса · жду последний выбор.';");
 fs.writeFileSync(process.argv[3],html,{flag:'wx'});
