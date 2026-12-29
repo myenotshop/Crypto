@@ -8,19 +8,21 @@ function sim(start,store=new Map(),startTime=NOW){
  const ids={},make=()=>({children:[],dataset:{},appendChild(b){this.children.push(b)},setAttribute(k,v){this[k]=v}});
  for(const m of raw.matchAll(/id="(sw\w+)"/g))ids[m[1]]=make();
  ids.swWidth.value='2';ids.swMode.value='low';ids.swLayer.checked=false;ids.swSymbol.value='BTC';
- let clock=startTime,mode=start,seq=0,wallDelta=0;const other={},calls=[],timers=new Map(),listeners=[];
+ let clock=startTime,mode=start,seq=0,wallDelta=0;const other={},calls=[],timers=new Map(),listeners=[],storageListeners=[];let pending=null,releasePending=null;
  const localStorage={get length(){return store.size},key:i=>[...store.keys()][i],getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
  const doc={hidden:false,addEventListener(n,f){if(n==='visibilitychange')listeners.push(f)},createElement:make,getElementById:id=>id==='enotSwing'?{querySelector:s=>ids[s.slice(1)]}:(other[id]??={...make(),value:'',checkValidity:()=>true,classList:{toggle(){},add(){},remove(){}},getContext:()=>new Proxy({},{get:()=>()=>{},set:()=>true})})};
  class Clock extends Date{static now(){return clock+wallDelta}}
  const fetch=async url=>{const u=new URL(url),p=u.pathname.split('/').at(-1);if(u.origin!=='https://fapi.binance.com'||!['time','klines'].includes(p))throw Error('Unexpected URL');
   calls.push({p,t:clock-NOW,sym:u.searchParams.get('symbol')});
+  if(pending===p){pending=null;await new Promise(r=>{releasePending=r})}
   if(mode&&(!mode.at||mode.at===p))return {status:mode.code,ok:false,headers:{get:k=>k==='Retry-After'?(mode.ra??null):null}};
   const end=Math.floor(clock/STEP)*STEP,rows=Array.from({length:51},(_,i)=>{const t=end-(50-i)*STEP;return [t,'100','105','99','102','1',t+STEP-1]});
   return {status:200,ok:true,json:async()=>p==='time'?{serverTime:clock}:rows};
  };
- const ctx=vm.createContext({document:doc,Date:Clock,AbortController,localStorage,crypto:require('node:crypto'),setTimeout(f,t){const id=++seq;timers.set(id,{f,at:clock+t});return id},clearTimeout(id){timers.delete(id)},setInterval(){},requestAnimationFrame(){},performance:{now:()=>clock-startTime},fetch});
+ const window={__ENOT_TEST_FIXTURE__:true,addEventListener(n,f){if(n==='storage')storageListeners.push(f)}};
+ const ctx=vm.createContext({window,document:doc,Date:Clock,AbortController,localStorage,crypto:require('node:crypto'),setTimeout(f,t){const id=++seq;timers.set(id,{f,at:clock+t});return id},clearTimeout(id){timers.delete(id)},setInterval(){},requestAnimationFrame(){},performance:{now:()=>clock-startTime},fetch});
  for(const s of scripts)vm.runInContext(s,ctx);
- return {ids,calls,store,mode(v){mode=v},time:()=>clock,timers,jumpWall(n){wallDelta+=n},async advance(n){const end=clock+n;for(let i=0;i<1000;i++){const next=[...timers].sort((a,b)=>a[1].at-b[1].at)[0];if(!next||next[1].at>end){clock=end;await tick();return}clock=next[1].at;timers.delete(next[0]);await next[1].f();await tick()}throw Error('timer loop')},async hide(v){doc.hidden=v;for(const f of listeners)f();await tick()},async click(k){await ids['sw'+k].onclick();await tick()},async period(p){await ids.swPeriods.children.find(b=>b.dataset.frame===p).onclick();await tick()}};
+ return {ids,calls,store,defer(p){pending=p},release(){if(!releasePending)throw Error('no pending fetch');releasePending();releasePending=null},async storage(key,newValue){for(const f of storageListeners)f({key,newValue,storageArea:localStorage});await tick()},mode(v){mode=v},time:()=>clock,timers,jumpWall(n){wallDelta+=n},async advance(n){const end=clock+n;for(let i=0;i<1000;i++){const next=[...timers].sort((a,b)=>a[1].at-b[1].at)[0];if(!next||next[1].at>end){clock=end;await tick();return}clock=next[1].at;timers.delete(next[0]);await next[1].f();await tick()}throw Error('timer loop')},async hide(v){doc.hidden=v;for(const f of listeners)f();await tick()},async click(k){await ids['sw'+k].onclick();await tick()},async period(p){await ids.swPeriods.children.find(b=>b.dataset.frame===p).onclick();await tick()}};
 }
 const noPrice=h=>!h.ids.swPrice.textContent&&!/data-open=/.test(h.ids.swCanvas.innerHTML||'');
 const stop=h=>h.ids.swAuto.textContent==='Включить рынок';
