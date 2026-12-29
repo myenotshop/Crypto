@@ -4,13 +4,16 @@
 function bindPilot(session,url){
  let current=null,gen=0,busy=false,retired=new Set();
  const deny=()=>{throw Error('pilot-binding-context')};
+ // Only a receipt fault confirmed by the session may be exposed as such.
+ // Other exceptions retain the original fail-closed binding behavior.
+ const establish=sym=>{try{session.setContext(++gen,sym);current.bound=true}catch(e){if(session.view?.state!=='receipt_fault')throw e}};
  return async function(source,m){
   if(source.frame!==source.page.mainFrame()||source.frame.url()!==url||!m||Object.keys(m).sort().join('|')!=='doc|op|rev|sym'||!['SYNUSDT','ALTUSDT'].includes(m.sym)||typeof m.doc!=='string'||!/^[0-9a-f-]{36}$/.test(m.doc)||!Number.isSafeInteger(m.rev)||m.rev<1)deny();
   const {doc,rev,op,sym}=m;
   if(op==='open'){
    if(rev!==1||retired.has(doc)||current?.doc===doc)deny();
    if(current)retired.add(current.doc);current={doc,rev,sym,bound:false};
-   session.setContext(++gen,sym);current.bound=true;
+   establish(sym);
   }else{
    if(!current||doc!==current.doc||rev<=current.rev||!['select','refresh','ack'].includes(op))deny();
    // A select can be lost before reaching the host. The next explicit refresh
@@ -21,14 +24,15 @@ function bindPilot(session,url){
    current={doc,rev,sym,bound:!rebind};
    // Establish the new context before any read, even when a previous read is
    // busy. If setContext throws, retain the revision but never read on it.
-   if(rebind){session.setContext(++gen,sym);current.bound=true}
-   if(op==='refresh'){
+   if(rebind)establish(sym);
+   if(session.view?.state==='receipt_fault'){/* sticky; never dispatch or acknowledge */}
+   else if(op==='refresh'){
     if(busy)return {doc,rev,view:{state:'busy_current',source:'synthetic_loopback',context:null,snapshot:null}};busy=true;
     try{await session.refresh()}catch(_){/* expose only guarded session state */}
     finally{busy=false}
    }else if(op==='ack'){
     if(busy)return {doc,rev,view:{state:'busy_current',source:'synthetic_loopback',context:null,snapshot:null}};
-    session.acknowledgeUnknowns();
+    try{session.acknowledgeUnknowns()}catch(e){if(session.view?.state!=='receipt_fault')throw e}
    }
   }
   // At host consumption boundary stale async completions have no payload.
