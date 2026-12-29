@@ -1,0 +1,22 @@
+{
+ "purpose": "known_fixture",
+ "eligible_for_exam": false,
+ "family": "HQ13-triangle",
+ "members": [
+  "a",
+  "b",
+  "c",
+  "d",
+  "b2",
+  "c2",
+  "mirror",
+  "substitutions",
+  "prefix"
+ ],
+ "source": "5a51692d1448f48501802ae218dd8b8b0d2181c1",
+ "cutoff_ms": 180000,
+ "levels": [
+  97,
+  104
+ ]
+}
