@@ -23,6 +23,8 @@ class Context(unittest.TestCase):
         with patch.object(view.case, "_policy", side_effect=AssertionError), \
                 patch.object(view.case, "_world", side_effect=AssertionError):
             _, text = view.describe(x.root, x.name, self.token)
+        text, archive = text.split("\nВне пакета роли · ")
+        self.assertIn("сделка №4", archive)
         self.assertEqual(text, view._describe(x.name, self.packet, self.cards))
         self.assertEqual(text.count("проверена за 100 мс"), 2)
         self.assertIn("OI 900", text)

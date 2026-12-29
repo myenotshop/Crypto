@@ -65,11 +65,11 @@ class Age(unittest.TestCase):
 
     def test_actual_call_and_masked_packet(self):
         text = self.show(self.packet, self.cards)
-        self.assertEqual(text.count("цена 1400/2000 · OI 1400/15000 · котировка 400/2000"), 2)
+        self.assertEqual(text.count("запись цены 1400/2000 · OI 1400/15000 · котировка 400/2000"), 2)
         self.assertEqual(text.count("проверена за 100 мс"), 2)
         self.assertEqual(len(self.x.calls), 1)
         with patch.object(view.case, "_world") as world, patch.object(view.case, "_policy") as policy:
-            self.assertEqual(view.describe(self.x.root, self.x.name, self.token)[1], text)
+            self.assertEqual(view.describe(self.x.root, self.x.name, self.token)[1].split("\nВне пакета роли · ")[0], text)
             world.assert_not_called()
             policy.assert_not_called()
 

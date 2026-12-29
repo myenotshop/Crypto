@@ -62,7 +62,7 @@ def _describe(name, packet, cards):
         quote_age, verified = _age(times, decision, decision, limits["price"])
         lines.append(f'{symbol} · цена на снимке {values["price"]["value"]} · OI {values["oi"]["value"]}'
                      f' · котировка {tick["value"]} проверена за {decision - verified} мс до решения')
-        lines.append(f'Возраст к решению и предел, мс · цена {ages["price"]}/{limits["price"]}'
+        lines.append(f'Возраст к решению и предел, мс · запись цены {ages["price"]}/{limits["price"]}'
                      f' · OI {ages["oi"]}/{limits["oi"]} · котировка {quote_age}/{limits["price"]}')
         reason = _words(row["reason"])
         if card["status"] == "pass":
@@ -85,8 +85,8 @@ def _describe(name, packet, cards):
 
 
 def describe(archive, name, trusted):
-    files, cards, packet = first._verified(archive, name, True)
+    files, cards, packet, provenance = first._evidence(archive, name, True)
     require(first._digest(name, files) == trusted, "Wrong early digest")
-    text = _describe(name, packet, cards)
+    text = _describe(name, packet, cards) + "\n" + first._archive_note(packet, provenance)
     require(first._snapshot(archive, name, True) == files, "Archive changed")
     return files, text
