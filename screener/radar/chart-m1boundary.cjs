@@ -40,7 +40,7 @@ function start(){
   }
   return {status:200,ok:true,json:async()=>body};
  };
- const ctx=vm.createContext({document,AbortController,crypto:require('node:crypto'),Date:Clock,setTimeout:(f,t)=>{if(t>=10000)timer={f,t};return timer},clearTimeout:id=>{if(id===timer)timer=null},setInterval(){},requestAnimationFrame(){},performance,fetch});
+ const ctx=vm.createContext({localStorage:require('./chart-pause-test-storage.cjs').memoryStorage(),document,AbortController,crypto:require('node:crypto'),Date:Clock,setTimeout:(f,t)=>{if(t>=10000)timer={f,t};return timer},clearTimeout:id=>{if(id===timer)timer=null},setInterval(){},requestAnimationFrame(){},performance,fetch});
  for(const s of scripts)vm.runInContext(s,ctx);
  const h={ids,calls,probe:ctx.probe,timer:()=>timer,buttons:()=>ids.swPeriods.children,
   button:f=>ids.swPeriods.children.find(b=>b.dataset.frame===f),
