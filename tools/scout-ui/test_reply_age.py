@@ -19,22 +19,26 @@ class Age(unittest.TestCase):
     def show(self, packet, cards):
         return view._describe(self.x.name, packet, cards)
 
+    def set_age(self, packet, cards, i, field, excess):
+        limit = packet["limits"]["price" if field == "quote" else field]
+        event = packet["decision_ms"] - limit - excess
+        item = packet["candidates"][i]
+        if field == "quote":
+            for target in (item, cards[i]["row"]):
+                target["confirmation"]["event_ms"] = event
+        else:
+            item["inputs"][field]["times"][0] = event
+            # Even the stale counterexample was fresh at the snapshot.
+            self.assertLess(packet["at_ms"] - event, limit)
+        return limit
+
     def test_equal_and_one_ms_over(self):
         for i in range(2):
             for field in ("price", "oi", "quote"):
                 for excess in (0, 1):
                     with self.subTest(i=i, field=field, excess=excess):
                         p, c = deepcopy(self.packet), deepcopy(self.cards)
-                        limit = p["limits"]["price" if field == "quote" else field]
-                        event = p["decision_ms"] - limit - excess
-                        item = p["candidates"][i]
-                        if field == "quote":
-                            for target in (item, c[i]["row"]):
-                                target["confirmation"]["event_ms"] = event
-                        else:
-                            item["inputs"][field]["times"][0] = event
-                            # Even the stale counterexample was fresh at the snapshot.
-                            self.assertLess(p["at_ms"] - event, limit)
+                        limit = self.set_age(p, c, i, field, excess)
                         if excess:
                             with self.assertRaisesRegex(ValueError, "Stale"):
                                 self.show(p, c)
@@ -68,3 +72,23 @@ class Age(unittest.TestCase):
             self.assertEqual(view.describe(self.x.root, self.x.name, self.token)[1], text)
             world.assert_not_called()
             policy.assert_not_called()
+
+    def test_upstream_projection_is_independent(self):
+        # Exercise both layers on the same six in-memory changes. A weak
+        # formatter alone does not imply an invalid journal was accepted.
+        journal = self.x.root / "sessions" / self.x.name / "plan/journal"
+        before = view.app.inventory(self.x.root)
+        files, cards = view.first._check(self.x.root, self.x.name, True)
+        original = view.case.trial._plan(journal / "trial", files["trial/plan.json"])
+        self.assertFalse(view.app._quote_gaps(journal, original, cards))
+        for i in range(2):
+            for field in ("price", "oi", "quote"):
+                with self.subTest(i=i, field=field):
+                    plan, answers = deepcopy(original), deepcopy(cards)
+                    packet = plan["input"]
+                    self.set_age(packet, answers, i, field, 1)
+                    with self.assertRaisesRegex(ValueError, "Changed quote projection"):
+                        view.app._quote_gaps(journal, plan, answers)
+                    with self.assertRaisesRegex(ValueError, "Stale"):
+                        self.show(view.case.trial._role_input(packet), answers)
+        self.assertEqual(before, view.app.inventory(self.x.root))
