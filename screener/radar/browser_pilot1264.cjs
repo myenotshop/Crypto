@@ -29,15 +29,17 @@ function buildPilot(html,{replyDeadlineMs=10000}={}){
  'use strict';(()=>{const root=document.getElementById('enotSwing'),el=id=>root.querySelector('#sw'+id);
  let f='1m',symbol='SYNUSDT',source='',rows=[],end=0,chosen=-1,current=[],active=false,draft=null;
  ${code}
- const doc=crypto.randomUUID();let rev=0,enabled=false,confirmedReceiptFault=null;
+ const doc=crypto.randomUUID();let rev=0,enabled=false,confirmedReceiptFault=null,confirmedClosed=false;
  const selected=()=>el('Symbol').value;
- const status={checking_context:'Проверяется состояние локальной сессии…',marking_history:'Проверяется запись отметки…',no_current_snapshot:'Нет текущего снимка. Нужен явный запрос.',loading:'Загрузка синтетики…',current_synthetic:'Синтетический снимок · закрытые свечи · кандидат подтверждён до передачи; журнал после передачи не проверен',historical_delivery_unresolved:'Историческая доставка неизвестна. Обновление закрыто до явной отметки; отметка не разрешает новый запрос.',failed_unknown_delivery:'Доставка неизвестна · снимка нет. Не подтверждена возможность нового запроса.',failed_not_dispatched:'Последний GET не отправлен · допуск закрыт · снимка нет. Новый запрос только явно; допуск проверяется отдельно.',failed_invalid_payload:'Ответ получен, JSON непригоден · снимка нет. Только явный новый запрос; допуск проверяется отдельно.',failed_no_candidate:'Нет допустимого снимка',receipt_fault:'Ошибка журнала · снимка нет. Повтор недоступен; необходим проверенный перезапуск сессии.',closed:'Сессия закрыта',busy_current:'Предыдущая попытка ещё завершается. Повтори явно после завершения.',bridge_timeout:'Ответ не получен в срок · доставка неизвестна · снимка нет. Повтор только явно.',bridge_fault:'Локальная связь не подтверждена · снимка нет. Повтор только явно.'};
+ const status={checking_context:'Проверяется состояние локальной сессии…',marking_history:'Проверяется запись отметки…',no_current_snapshot:'Нет текущего снимка. Нужен явный запрос.',loading:'Загрузка синтетики…',current_synthetic:'Синтетический снимок · закрытые свечи · кандидат подтверждён до передачи; журнал после передачи не проверен',historical_delivery_unresolved:'Историческая доставка неизвестна. Обновление закрыто до явной отметки; отметка не разрешает новый запрос.',failed_unknown_delivery:'Доставка неизвестна · снимка нет. Не подтверждена возможность нового запроса.',failed_not_dispatched:'Последний GET не отправлен · допуск закрыт · снимка нет. Новый запрос только явно; допуск проверяется отдельно.',failed_invalid_payload:'Ответ получен, JSON непригоден · снимка нет. Только явный новый запрос; допуск проверяется отдельно.',failed_no_candidate:'Нет допустимого снимка',receipt_fault:'Ошибка журнала · снимка нет. Повтор недоступен; необходим проверенный перезапуск сессии.',closed:'Локальная сессия закрыта · снимка нет. Для продолжения нужен новый явно открытый стенд с рабочей сессией.',busy_current:'Предыдущая попытка ещё завершается. Повтори явно после завершения.',bridge_timeout:'Ответ не получен в срок · доставка неизвестна · снимка нет. Повтор только явно.',bridge_fault:'Локальная связь не подтверждена · снимка нет. Повтор только явно.'};
  function clear(state){rows=[];end=0;chosen=-1;current=[];draft=null;el('Canvas').replaceChildren();el('Heading').textContent='Нет текущего снимка · '+selected()+' · M1';for(const id of ['Meta','Count','Wait','Note'])el(id).textContent='';el('Status').textContent=status[state]||status.bridge_fault;el('Status').dataset.state=state;delete el('Status').dataset.reason;el('Ack').disabled=state!=='historical_delivery_unresolved'}
  // A confirmed journal fault is sticky for this document, even if the next
  // select response is lost or stale. Only a fresh document can re-observe
  // an explicitly restarted session. The optional mark evidence is specific
  // to attempted historical writes, never inferred from a non-ACK failure.
  function showReceiptFault(){clear('receipt_fault');if(confirmedReceiptFault?.markMayBePartial)el('Status').textContent+=' Отметка могла сохраниться частично.'}
+ // This document never implicitly reconnects an explicitly closed session.
+ function showClosed(){clear('closed');el('Symbol').disabled=true;el('Refresh').disabled=true}
  // AD host already verified the packet bytes. At the renderer boundary
  // reject absent or malformed evidence, not claim re-verification of raw data.
  function evidenceShape(pair){
@@ -71,6 +73,7 @@ function buildPilot(html,{replyDeadlineMs=10000}={}){
  function apply(view){
   if(confirmedReceiptFault){showReceiptFault();return}
   if(view?.state==='receipt_fault'&&view.source==='synthetic_loopback'&&view.context===null&&view.snapshot===null){confirmedReceiptFault={markMayBePartial:view.markMayBePartial===true};showReceiptFault();return}
+  if(confirmedClosed||view?.state==='closed'){confirmedClosed=true;showClosed();return}
   if(view?.state==='historical_delivery_unresolved'){
     if(!historyShape(view)){clear('bridge_fault');return}
     clear(view.state);
@@ -133,7 +136,8 @@ function buildPilot(html,{replyDeadlineMs=10000}={}){
    const op=request.op, state=v.state, keys=Object.keys(v).sort().join('|'), base='context|snapshot|source|state';
    if(state==='receipt_fault')return v.context===null&&
      (keys===base||keys==='context|markMayBePartial|snapshot|source|state'&&v.markMayBePartial===true);
-   if(state==='busy_current'||state==='closed')return ['refresh','ack'].includes(op)&&v.context===null&&keys===base;
+   if(state==='closed')return v.context===null&&keys===base;
+   if(state==='busy_current')return ['refresh','ack'].includes(op)&&v.context===null&&keys===base;
    const c=v.context,choice=op==='open'&&Object.hasOwn(reply,'retainedSymbol')?reply.retainedSymbol:request.sym;
    if(!c||typeof c!=='object'||Array.isArray(c)||Object.keys(c).sort().join('|')!=='generation|interval|symbol'||
       !['SYNUSDT','ALTUSDT'].includes(choice)||c.symbol!==choice||c.interval!=='1m'||!Number.isSafeInteger(c.generation)||c.generation<0)return false;
@@ -186,7 +190,7 @@ function buildPilot(html,{replyDeadlineMs=10000}={}){
    }catch(error){if(performance.now()>=end)throw timeoutTag;throw error}
    finally{clearTimeout(timer)}
  }
- async function send(op){const n=++rev,sym=selected();if(confirmedReceiptFault)showReceiptFault();else clear(op==='refresh'?'loading':op==='ack'?'marking_history':'checking_context');el('Refresh').disabled=true;
+ async function send(op){if(confirmedClosed){showClosed();return}const n=++rev,sym=selected();if(confirmedReceiptFault)showReceiptFault();else clear(op==='refresh'?'loading':op==='ack'?'marking_history':'checking_context');el('Refresh').disabled=true;
    try{const {result:reply,end}=await bounded({doc,rev:n,op,sym});if(n!==rev||sym!==selected())return;if(performance.now()>=end)throw timeoutTag;if(reply?.doc!==doc||reply.rev!==n)throw Error('bridge-context');
     // Only the matching open reply may reproject a previous bound symbol.
     // Verify the entire context before changing selection; never accept a
@@ -194,15 +198,15 @@ function buildPilot(html,{replyDeadlineMs=10000}={}){
     if(op==='open'){
      const has=Object.hasOwn(reply,'retainedSymbol'),choice=has?reply.retainedSymbol:sym,v=reply.view,c=v?.context;
      if(!['SYNUSDT','ALTUSDT'].includes(choice)||(has&&choice===sym)||!v||v.source!=='synthetic_loopback'||v.snapshot!==null||
-        !['no_current_snapshot','historical_delivery_unresolved','receipt_fault'].includes(v.state)||
-        (v.state==='receipt_fault'?c!==null:(!c||c.symbol!==choice||c.interval!=='1m'||!Number.isSafeInteger(c.generation)||c.generation<0)))throw Error('open-context');
+        !['no_current_snapshot','historical_delivery_unresolved','receipt_fault','closed'].includes(v.state)||
+        (['receipt_fault','closed'].includes(v.state)?c!==null:(!c||c.symbol!==choice||c.interval!=='1m'||!Number.isSafeInteger(c.generation)||c.generation<0)))throw Error('open-context');
      el('Symbol').value=choice;
     }else if(Object.hasOwn(reply,'retainedSymbol'))throw Error('unexpected-retained-symbol');
     apply(reply.view);
     if(op==='open'&&el('Status').dataset.state==='bridge_fault'){el('Symbol').value=sym;throw Error('open-projection')}
     if(op==='ack'&&el('Status').dataset.state==='no_current_snapshot')el('Status').textContent='Неизвестные исходы отмечены. Это не разрешает новый запрос: допуск проверяется отдельно.';enabled=true}
    catch(error){if(n===rev){if(confirmedReceiptFault)showReceiptFault();else{showBridgeFailure(error);if(!enabled)el('Status').textContent+=' Если связь не открылась, перезагрузи стенд.'}}}
-   finally{if(n===rev)el('Refresh').disabled=!enabled||['historical_delivery_unresolved','receipt_fault'].includes(el('Status').dataset.state)}
+   finally{if(n===rev)el('Refresh').disabled=!enabled||['historical_delivery_unresolved','receipt_fault','closed'].includes(el('Status').dataset.state)}
  }
  el('Symbol').onchange=()=>send('select');el('Refresh').onclick=()=>{if(enabled&&el('Status').dataset.state!=='receipt_fault')return send('refresh')};el('Ack').onclick=()=>{if(enabled&&el('Status').dataset.state!=='receipt_fault')return send('ack')};
  for(const id of ['Layer','Width','Mode'])el(id).onchange=()=>{if(rows.length)render()};
