@@ -12,7 +12,8 @@ import transport_authority1254 as T
 MAX_REQUEST=512
 FIELDS={"seq","generation","symbol","interval","endpoint"}
 def main():
-    if len(sys.argv)!=3: return 2
+    if len(sys.argv) not in (3,4) or (len(sys.argv)==4 and sys.argv[3]!="bound"): return 2
+    bound_route=len(sys.argv)==4
     # Owner supplies an isolated existing gate directory and fixed loopback port.
     gate=Path(sys.argv[1]).absolute()
     port=int(sys.argv[2]); V._preflight(port,2)
@@ -30,7 +31,10 @@ def main():
             seq=req.pop("seq")
             intent=V.Intent(**req)
         except (ValueError,TypeError,UnicodeError,RecursionError): return 2
-        result=V.acquire_fixture(authority,intent,port,deadline_s=2)
+        try:
+            result=V.acquire_fixture(authority,intent,port,deadline_s=2,bound_route=bound_route)
+        except ValueError:
+            return 2  # fail closed before socket for unsupported bound intent
         packet=None
         if result.outcome_committed and result.observed_status==200 and result.packet:
             raw=V.for_current_guard(result.packet,intent)
