@@ -53,7 +53,7 @@ async function rendererCases(){
  Object.assign(el.Symbol,{value:'SYNUSDT'});Object.assign(el.Width,{value:'1'});Object.assign(el.Mode,{value:'all'});Object.assign(el.Layer,{checked:true});
  let ops=[],change=v=>v;
  const view=()=>({state:'failed_not_dispatched',source:'synthetic_loopback',context:{generation:1,symbol:'SYNUSDT',interval:'1m'},snapshot:null,dispatchDenial:{endpoint:'time',reason:'authority-hold',source:'synthetic_loopback',routeMode:'bound_fixture'}});
- vm.runInNewContext(script,{document:{getElementById:()=>({querySelector:s=>el[s.slice(3)]})},crypto,performance,setTimeout,clearTimeout,window:{enotPilot:async m=>{ops.push(m.op);let v=view();return {doc:m.doc,rev:m.rev,view:m.op==='open'?{...v,state:'no_current_snapshot'}:change(v)}}}},{timeout:1000});
+ vm.runInNewContext(script,{document:{getElementById:()=>({querySelector:s=>el[s.slice(3)]})},crypto,performance,setTimeout,clearTimeout,window:{enotPilot:async m=>{ops.push(m.op);let v=view();return {doc:m.doc,rev:m.rev,view:m.op==='open'?{state:'no_current_snapshot',source:v.source,context:v.context,snapshot:null}:change(v)}}}},{timeout:1000});
  for(let i=0;i<100&&el.Status.dataset.state!=='no_current_snapshot';i++)await new Promise(r=>setTimeout(r,10));
  A.equal(el.Status.dataset.state,'no_current_snapshot');A.deepEqual(ops,['open']);
  const invalid=[v=>{delete v.dispatchDenial;return v},v=>({...v,source:'market'}),v=>({...v,context:{...v.context,symbol:'ALTUSDT'}}),
