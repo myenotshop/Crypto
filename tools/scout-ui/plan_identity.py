@@ -30,6 +30,7 @@ class Identity:
     version: int
     pin: str
     journal: str
+    pages: tuple
     stamp: str
     traces: tuple
 
@@ -47,7 +48,7 @@ def _verify(root, name, trusted, prior):
     plan, _ = checkpoint._registration(root, name, files, stage, raw, stamp, prior)
     journal = app.inventory(stage / "journal")
     require(read(root, name) == state and traces._trace(root, name) == flags, "Changed copy")
-    return Identity(plan.version, plan.pin, journal, stamp, flags)
+    return Identity(plan.version, plan.pin, journal, plan.pages, stamp, flags)
 
 
 def inspect(root, name, trusted, prior):
