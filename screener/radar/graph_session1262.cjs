@@ -129,7 +129,14 @@ class GraphSession {
  setContext(generation,symbol){
   if(this.#closed||this.#fault)throw Error('session-unavailable');
   const handle=this.#owner.setContext(generation,symbol,'1m');
-  this.#context={generation,symbol,handle};this.#view=empty('no_current_snapshot',Object.freeze({generation,symbol,interval:'1m'}));
+  this.#context={generation,symbol,handle};const context=Object.freeze({generation,symbol,interval:'1m'});
+  this.#view=empty('no_current_snapshot',context);
+  // An idle, reopened session must expose existing unfinished history before
+  // any refresh. A live in-flight attempt is not historical recovery.
+  if(!this.#busy){
+   try{if(this.history().some(a=>!a.done))this.#view=empty('historical_delivery_unresolved',context)}
+   catch(_){this.#fault=true;this.#view=empty('receipt_fault')}
+  }
  }
  async refresh(){
   if(this.#closed||this.#fault||!this.#context)throw Error('session-unavailable');
