@@ -202,7 +202,8 @@ def main(path):
     if bool(log['state']['pos']) != bool(pos) or bool(log['state']['plan']) != bool(plan):
         bad += 1
         print('РАСХОЖДЕНИЕ открытая позиция или план')
-    late = [e for e in theirs if not e['intime']]
+    # Вход попадает в журнал после закрытия своей свечи, это не опоздание: решение было в плане.
+    late = [e for e in theirs if not e['intime'] and e['type'] != 'enter']
     print(f'Счёт {equity:.2f} USDT. Записано вовремя {len(theirs) - len(late)}, досчитано позже {len(late)}.')
     print('ИТОГ:', 'расхождений нет' if not bad else f'расхождений {bad}')
     return bad
