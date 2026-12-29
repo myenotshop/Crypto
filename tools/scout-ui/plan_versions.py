@@ -63,7 +63,11 @@ def compare(left, right, name, trusted, left_prior, right_prior):
     if not same:
         verdict = "Регистрации расходятся по журналу. Общий план не подтверждён."
     elif a.stamp != b.stamp:
-        verdict = "Журнал плана совпал. Файлы экрана различаются. Квитанции не взаимозаменяемы."
+        verdict = "Журнал плана совпал. Квитанции не взаимозаменяемы."
+        for fmt, x, y in zip(("HTML", "SVG"), a.pages, b.pages, strict=True):
+            details.append(fmt + (" плана совпадает." if x == y else " плана различается."))
+        if a.pages == b.pages:
+            details.append("В папке экрана различается только receipts.json.")
     else:
         verdict = "Журнал плана, экран и квитанция плана совпали."
     attempts = ("Видимые признаки раскрытия совпали." if a.traces == b.traces
