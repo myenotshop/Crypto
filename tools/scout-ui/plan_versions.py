@@ -5,6 +5,7 @@ copy. An old screen can be valid without matching the other registration.
 Never combine evidence across copies. No inference about the order of saves.
 """
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -18,6 +19,30 @@ import plan_identity as identity
 require = identity.require
 
 
+def _peer_fields(root, name, role):
+    """Compare selected fields, never interpret or print the participant text."""
+    stage = identity.app.Episodes(root).paths(name)[0] / "plan"
+    path = stage / "journal" / "trial" / (role + ".json")
+    body = json.loads(path.read_bytes())["body"]
+    times = body["began_ns"], body["ended_ns"]
+    wording = []
+    for card in body["cards"]:
+        row = card["row"]
+        wording.append((row["symbol"], row.pop("reason")))
+    return tuple(map(identity.app.as_bytes, (times, wording, body["cards"])))
+
+
+def _differences(left, right, name):
+    labels = ("время вызова", "текст причины", "другие поля карточек")
+    rows = []
+    for role in ("A", "B"):
+        a, b = (_peer_fields(root, name, role) for root in (left, right))
+        fields = [label for label, x, y in zip(labels, a, b, strict=True) if x != y]
+        if fields:
+            rows.append(f"Роль {role} · различаются поля · " + ", ".join(fields))
+    return rows or ["Время вызовов и карточки A и B совпали. Причина расхождения не установлена."]
+
+
 def compare(left, right, name, trusted, left_prior, right_prior):
     try:
         left, right = map(identity.history.local, (left, right))
@@ -29,11 +54,12 @@ def compare(left, right, name, trusted, left_prior, right_prior):
                     identity._verify(right, name, trusted, right_prior))
 
         a, b = pair()
+        same = (a.pin, a.journal) == (b.pin, b.journal)
+        details = [] if same else _differences(left, right, name)
         require(pair() == (a, b), "Unstable copies")
     except Exception:
         return 2, "ИМИТАЦИЯ · Сопоставление регистраций не подтверждено. " + identity.WARNING
 
-    same = (a.pin, a.journal) == (b.pin, b.journal)
     if not same:
         verdict = "Регистрации расходятся по журналу. Общий план не подтверждён."
     elif a.stamp != b.stamp:
@@ -46,7 +72,7 @@ def compare(left, right, name, trusted, left_prior, right_prior):
         f"ИМИТАЦИЯ · {name} · общий отпечаток семи файлов подтверждён.",
         f"Копия 1 · экран v{a.version} · " + identity.traces._label(a.traces),
         f"Копия 2 · экран v{b.version} · " + identity.traces._label(b.traces),
-        verdict, attempts, "Старшинство копий и содержимое раскрытия не проверялись.",
+        verdict, *details, attempts, "Старшинство копий и содержимое раскрытия не проверялись.",
         identity.WARNING,
     ])
 
