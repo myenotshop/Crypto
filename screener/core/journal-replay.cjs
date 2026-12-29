@@ -23,10 +23,12 @@ async function scenario(dir,kind){
    if(path.startsWith('fundingRate?')){
     fund++;
     const q=new URLSearchParams(path.split('?')[1]),list=[];
-    for(let k=1;k<=age;k++){
-     if(kind==='fund-old'&&k!==3)continue;
+    if(mode==='no-rates')return [];
+    // Complete coverage, with pre-entry anchor and zero charges outside the test case.
+    for(let k=0;k<=age+last;k++){
+     const rate=k>0&&k<=age&&(kind==='fund-pages'||k===3)?'0.0001':'0';
      const when=pos.t+k*H;
-     if(when>=+q.get('startTime')&&(!q.has('endTime')||when<=+q.get('endTime')))list.push({symbol:'BTCUSDT',fundingTime:when,fundingRate:'0.0001'});
+     if(when>=+q.get('startTime')&&(!q.has('endTime')||when<=+q.get('endTime')))list.push({symbol:'BTCUSDT',fundingTime:when,fundingRate:rate});
     }
     return list.slice(0,1000);
    }
@@ -35,6 +37,7 @@ async function scenario(dir,kind){
    const q=new URLSearchParams(path.split('?')[1]);
    let j=(Number(q.get('startTime'))-T)/H;
    starts.push(j);
+   if(+q.get('startTime')===0)return [[T-2000*H,100,101,99,100,1,T-1999*H-1,1,10]];
    if(mode==='head')j=Math.max(j,2);
    if(mode==='page-gap'&&j>0)j++;
    if(mode==='short')j=Math.max(j,0);
@@ -57,11 +60,11 @@ async function scenario(dir,kind){
  }
  const rejected=!funded&&!['full','page'].includes(kind);
  const first=await reload(kind),initialResult=JSON.parse(raw).events.at(-1)?.why||'unchanged';
- const intact=raw===initial&&writes===0&&fund===0;
+ const intact=raw===initial&&writes===0&&(kind==='no-rates'?fund===1:fund===0);
  const second=await reload('full'),recovered=raw,w=writes,third=await reload('full');
  const log=JSON.parse(raw),xs=log.events.filter(e=>e.type==='exit');
  const paid=dir*.0001*(kind==='fund-old'?102:kind==='fund-pages'?100*age+2:0);
  const ok=(rejected?first.status==='lost'&&intact:first.status==='live'&&initialResult==='stop')&&second.status==='live'&&third.status==='live'&&raw===recovered&&w===1&&writes===1&&xs.length===1&&xs[0].why==='stop'&&log.state.cursor===T+last*H&&Math.abs(log.state.equity-(995-.0007*(100+pos.stop)-paid))<1e-7;
  console.log(JSON.stringify({dir,kind,first,initialResult,intact,exits:xs.map(e=>e.why),equity:log.state.equity,paid,funding:xs[0]?.funding,writes,ok}));return ok;
 }
-(async()=>{let n=0;for(const k of ['full','head','inside','offline','page','page-gap','short','fund-old','fund-pages'])for(const d of [1,-1])n+=Number(await scenario(d,k));console.log(n+'/18');assert.equal(n,18)})()
+(async()=>{let n=0;for(const k of ['full','head','inside','offline','page','page-gap','short','fund-old','fund-pages','no-rates'])for(const d of [1,-1])n+=Number(await scenario(d,k));console.log(n+'/20');assert.equal(n,20)})()
