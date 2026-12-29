@@ -235,8 +235,11 @@ class GraphSession {
    return c.handle.publish(snapshot,value=>{
     // "validated candidate" is not a claim that a GUI painted it.
     // Only an in-memory current view can hold it; no replay after restart.
-    add('validated_candidate',sha(Buffer.from(JSON.stringify(value))));
-    this.#view=Object.freeze({state:'current_synthetic',source:'synthetic_loopback',context,snapshot:value});return this.#view;
+    const candidateSha256=sha(Buffer.from(JSON.stringify(value)));
+    add('validated_candidate',candidateSha256);
+    // Carry the exact readback-confirmed candidate digest, not a new hash
+    // calculated at the host-to-page boundary. No post-delivery R claim.
+    this.#view=Object.freeze({state:'current_synthetic',source:'synthetic_loopback',context,snapshot:value,candidateSha256});return this.#view;
    });
   }catch(e){
    if(!this.#fault){

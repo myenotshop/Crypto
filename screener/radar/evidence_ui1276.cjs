@@ -90,10 +90,10 @@ const T='GET /fixture/time HTTP/1.1',S='GET /fixture/klines?symbol=SYNUSDT&inter
   let count=f.wire.length;await f.choose('ALTUSDT');f.empty();A.equal(f.wire.length,count);await e.Refresh.onclick();f.rendered('ALTUSDT',123);A.deepEqual(f.wire.slice(count),[T,ALT]);
   click(1);A.equal(f.focused,1);A.deepEqual(f.focusOptions,{preventScroll:true});key(2,' ');A.equal(f.focused,2);A.equal(f.focusOptions,null);
   A.equal(f.wire.length,count+2);console.log('PASS explicit new context and intact evidence restore candidate; no automatic traffic from marks');
-  // A syntactically valid false hash is not distinguishable here; no raw bytes
-  // or independent authenticated receipt are available to the renderer.
-  f.mutate=s=>s.readEvidence[1].sha256='0'.repeat(64);await e.Refresh.onclick();f.rendered('ALTUSDT',123);
+  // AP detects one-field corruption of evidence against the R candidate
+  // digest; still no raw bytes or authenticated receipt at the renderer.
+  f.mutate=s=>s.readEvidence[1].sha256='0'.repeat(64);await e.Refresh.onclick();A.equal(f.state(),'bridge_fault');f.empty();
   A.notEqual(f.session.view.snapshot.readEvidence[1].sha256,'0'.repeat(64));A.deepEqual(f.wire.slice(count+2),[T,ALT]);
-  console.log('BOUNDARY valid-shaped false digest still paints: renderer checks shape, not byte identity or authenticity');
+  console.log('PASS valid-shaped false evidence digest refused against candidate digest (not raw authentication)');
  });
 })().catch(e=>{console.error(e);process.exitCode=1});

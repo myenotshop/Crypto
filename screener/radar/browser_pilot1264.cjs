@@ -103,6 +103,28 @@ function buildPilot(html,{replyDeadlineMs=10000}={}){
   if(view?.state==='current_synthetic'&&view.source==='synthetic_loopback'&&view.snapshot?.source==='synthetic_loopback'&&view.context?.symbol===selected()&&view.context.interval==='1m'&&evidenceShape(view.snapshot.readEvidence)&&closedSnapshot(view.snapshot)){
     setView(selected(),'1m',view.snapshot.rows,'СИНТЕТИКА · НЕ РЫНОК');el('Status').textContent=status.current_synthetic;el('Status').dataset.state='current_synthetic';el('Ack').disabled=true;
   }else clear(view?.snapshot===null&&Object.hasOwn(status,view.state)&&view.state!=='current_synthetic'?view.state:'bridge_fault')}
+ // Verify exact serialized candidate against the digest written by R before
+ // publication. This is corruption detection, NOT authentication of the
+ // host/market or a new journal read. A coordinated substitute can still
+ // replace both values. Use a detached copy, so no object can change while
+ // WebCrypto is awaiting. The accepted schema has only ASCII JSON values.
+ async function checkedReply(request,reply){
+   if(reply?.doc!==request.doc||reply.rev!==request.rev)throw Error('bridge-context');
+   const v=reply.view;if(v?.state!=='current_synthetic')return reply;
+   const s=v.snapshot,c=v.context,h=v.candidateSha256;
+   if(request.op!=='refresh'||v.source!=='synthetic_loopback'||!c||c.symbol!==request.sym||c.interval!=='1m'||
+      !Number.isSafeInteger(c.generation)||c.generation<0||!s||Object.keys(s).sort().join('|')!=='attempt|readEvidence|rows|serverTime|source'||
+      s.source!=='synthetic_loopback'||!evidenceShape(s.readEvidence)||!closedSnapshot(s)||
+      !s.rows.every(r=>r.slice(1).every(Number.isFinite))||typeof h!=='string'||!/^[0-9a-f]{64}$/.test(h))throw Error('candidate-envelope');
+   const encoded=JSON.stringify(s);
+   if(/[^\\x00-\\x7f]/.test(encoded))throw Error('candidate-encoding');
+   const copy={doc:reply.doc,rev:reply.rev,view:{state:v.state,source:v.source,context:{generation:c.generation,symbol:c.symbol,interval:c.interval},snapshot:JSON.parse(encoded),candidateSha256:h},
+    ...(Object.hasOwn(reply,'retainedSymbol')?{retainedSymbol:reply.retainedSymbol}:{})};
+   const digest=await crypto.subtle.digest('SHA-256',Uint8Array.from(encoded,ch=>ch.charCodeAt(0)));
+   const hex=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+   if(hex!==h)throw Error('candidate-digest');
+   return copy;
+ }
  // UI deadline is a consumption boundary, not cancellation or no-GET proof.
  // A rejected/late bridge promise is never used again, and no new command
  // is scheduled by the timer. The host may still be settling the attempt.
@@ -112,7 +134,7 @@ function buildPilot(html,{replyDeadlineMs=10000}={}){
    const end=performance.now()+replyBudget;let timer;
    try{
      const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>reject(timeoutTag),replyBudget)});
-     const result=await Promise.race([Promise.resolve().then(()=>{if(performance.now()>=end)throw timeoutTag;return window.enotPilot(request)}),deadline]);
+     const result=await Promise.race([Promise.resolve().then(()=>{if(performance.now()>=end)throw timeoutTag;return window.enotPilot(request)}).then(reply=>checkedReply(request,reply)),deadline]);
      // Timer callbacks can be delayed by event-loop stalls; enforce at consume.
      if(performance.now()>=end)throw timeoutTag;
      return {result,end};

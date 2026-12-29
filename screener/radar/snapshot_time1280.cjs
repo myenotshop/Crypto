@@ -12,17 +12,17 @@ async function rig(run){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'enot-ab-')),receipt=path.join(dir,'receipt.sqlite'),gate=path.join(dir,'gate');
  const text=buildPilot(html,{replyDeadlineMs:budget}),script=text.match(/<script>([\s\S]+)<\/script>/)[1];
  const py=cp.spawnSync('python3',['-B','-c','import sys; import transport_authority1254 as T; T.provision_synthetic(sys.argv[1])',gate],{cwd:__dirname});A.equal(py.status,0);provisionReceipt(receipt);
- let hits=0,session,holdWire=false,wireRelease=null,wire=[],mislabel=false,denyTime=false;const sockets=new Set(),errors=[];
+ let clock=now,hits=0,session,holdWire=false,wireRelease=null,wire=[],mislabel=false,denyTime=false;const sockets=new Set(),errors=[];
  const server=net.createServer(s=>{sockets.add(s);s.on('close',()=>sockets.delete(s));s.on('error',()=>{});let b='';s.on('data',x=>{b+=x;if(!b.includes('\r\n\r\n'))return;s.removeAllListeners('data');const line=b.split('\r\n')[0];wire.push(line);
   const expected=new Set(['GET /fixture/time HTTP/1.1','GET /fixture/klines?symbol=SYNUSDT&interval=1m&limit=151 HTTP/1.1','GET /fixture/klines?symbol=ALTUSDT&interval=1m&limit=151 HTTP/1.1']);
   if(mode==='legacy'?line!=='GET /fixture HTTP/1.1':!expected.has(line)){errors.push(line);s.destroy();return}
   const i=hits++;
-  const response=denyTime&&line.includes('/fixture/time')?'HTTP/1.1 429 Fixture\r\nContent-Length: 0\r\nConnection: close\r\n\r\n':http(mode==='legacy'?(i%2?data(20*(i>>1)):time):line.includes('/fixture/time')?time:mislabel?data(0):line.includes('symbol=ALTUSDT')?data(20):data(0));if(holdWire){holdWire=false;wireRelease=()=>s.end(response);return}s.end(response)})});
+  const response=denyTime&&line.includes('/fixture/time')?'HTTP/1.1 429 Fixture\r\nContent-Length: 0\r\nConnection: close\r\n\r\n':http(mode==='legacy'?(i%2?data(20*(i>>1)):JSON.stringify({serverTime:clock})):line.includes('/fixture/time')?JSON.stringify({serverTime:clock}):mislabel?data(0):line.includes('symbol=ALTUSDT')?data(20):data(0));if(holdWire){holdWire=false;wireRelease=()=>s.end(response);return}s.end(response)})});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  try{
   session=new GraphSession({receipt,gate,port:server.address().port,html,boundRoute:mode!=='legacy'});
   const url='file:///isolated-synthetic.html',frame={url:()=>url},page={mainFrame:()=>frame},binding=bindPilot(session,url);
-  const f={mode:null,held:null,session,binding,source:{frame,page},requests:[],wire,mislabel:()=>{mislabel=true},denyTime:()=>{denyTime=true},gate,hits:()=>hits,receipt,errors,wireHold:()=>{holdWire=true},wireHeld:()=>!!wireRelease,wireRelease:()=>wireRelease()};
+  const f={clock:t=>{clock=t},mode:null,held:null,session,binding,source:{frame,page},requests:[],wire,mislabel:()=>{mislabel=true},denyTime:()=>{denyTime=true},gate,hits:()=>hits,receipt,errors,wireHold:()=>{holdWire=true},wireHeld:()=>!!wireRelease,wireRelease:()=>wireRelease()};
   function model(){
    const el={};for(const m of text.matchAll(/id="sw(\w+)"/g))el[m[1]]={textContent:'',innerHTML:'',dataset:{},children:[],replaceChildren(){this.innerHTML=''}};
    // Model actual node replacement: old focused SVG node disappears.
@@ -92,15 +92,14 @@ const sha=s=>crypto.createHash('sha256').update(JSON.stringify(s)).digest('hex')
   if(mode!=='old'){
     // Exactly at and one millisecond before the next close are valid.
     for(const t of [base,base+step-1]){
-      const k=f.wire.length;f.mutate=s=>s.serverTime=t;await e.Refresh.onclick();
+      const k=f.wire.length;f.clock(t);await e.Refresh.onclick();A.equal(f.session.view.snapshot.serverTime,t);
       f.rendered('ALTUSDT',123);A.deepEqual(f.wire.slice(k),[T,ALT]);
     }
     console.log('PASS latest closed M1 accepts exact close and 1 ms before next close');
-    // Boundary: matching plausible clock and prices with altered values are
-    // not authenticated by envelope validation.
+    // AP rejects a plausible price changed after R candidate readback.
     f.mutate=s=>{s.rows.at(-1)[4]+=1};await e.Refresh.onclick();
-    f.rendered('ALTUSDT',124);A.equal(f.session.view.snapshot.rows.at(-1)[4],123);
-    console.log('BOUNDARY plausible OHLC substitution still paints, not authentication');
+    A.equal(f.state(),'bridge_fault');f.empty();A.equal(f.session.view.snapshot.rows.at(-1)[4],123);
+    console.log('PASS plausible OHLC substitution rejected against candidate digest');
   }
  });
 })().catch(e=>{console.error(e);process.exitCode=1});
