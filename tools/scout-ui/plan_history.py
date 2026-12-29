@@ -76,7 +76,7 @@ SCOPE = ("Штатная имитация case1 готовит ответы до
          "Для проверки роли A нужен журнал отбора, в пакете роли нет оборота M1.")
 
 
-def _scope(journal, plan):
+def _scope(journal, plan, *, first_reply=False):
     """Confirm the separate pre-decision source. Never rerun the policy."""
     case = app.case
     _capture(journal, plan)
@@ -89,10 +89,18 @@ def _scope(journal, plan):
             "Different role packet")
     raw = (journal / "minute").read_bytes()
     snap = plan["source"][1]
-    selection = app._select_minute(json.loads(raw)["messages"])
+    messages = json.loads(raw)["messages"]
+    selection = app._select_minute(messages)
     require(app.digest(raw) == snap["filter_head"] and selection["proof"] == raw
             and not app._selection_failure(selection) and selection["rejected"] == snap["rejected"],
             "Unverified M1 selection")
+    if first_reply:
+        # Only case1 copies the last trade. A rejected episode may lack
+        # price data, so never impose this check on a gap explanation.
+        minutes = case.chart.series(case.M.rule, case.M.at_ms, selection["measured"], messages)
+        row = dict(at_ms=case.M.at_ms, m1_end_ms=case.M.rule.end_ms)
+        origins = app._origins(journal, dict(snapshot=snap, minutes=minutes, row=row))
+        require(all(not x.problem() for x in origins), "Unverified first price")
     scores = {s: selection["measured"][s]["value"] for s in selection["candidates"]}
     return scores, max(scores, key=scores.get)
 
