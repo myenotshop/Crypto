@@ -124,9 +124,28 @@ function buildPilot(html,{replyDeadlineMs=10000}={}){
    const reason=Object.keys(candidateTags).find(key=>error===candidateTags[key]);
    if(reason){el('Status').dataset.reason=reason;el('Status').textContent=candidateText[reason]}
  }
+ // Reject contradictory empty host projections before applying their status.
+ // Does not authenticate a coherently forged same-context result, or infer any
+ // additional transport outcome. UI-only states are never accepted from host.
+ function emptyProjectionShape(request,reply){
+   const v=reply.view;
+   if(!v||typeof v!=='object'||Array.isArray(v)||v.source!=='synthetic_loopback'||v.snapshot!==null)return false;
+   const op=request.op, state=v.state, keys=Object.keys(v).sort().join('|'), base='context|snapshot|source|state';
+   if(state==='receipt_fault')return v.context===null&&
+     (keys===base||keys==='context|markMayBePartial|snapshot|source|state'&&v.markMayBePartial===true);
+   if(state==='busy_current'||state==='closed')return ['refresh','ack'].includes(op)&&v.context===null&&keys===base;
+   const c=v.context,choice=op==='open'&&Object.hasOwn(reply,'retainedSymbol')?reply.retainedSymbol:request.sym;
+   if(!c||typeof c!=='object'||Array.isArray(c)||Object.keys(c).sort().join('|')!=='generation|interval|symbol'||
+      !['SYNUSDT','ALTUSDT'].includes(choice)||c.symbol!==choice||c.interval!=='1m'||!Number.isSafeInteger(c.generation)||c.generation<0)return false;
+   if(state==='no_current_snapshot')return ['open','select','ack'].includes(op)&&
+      (keys===base||['open','select'].includes(op)&&keys==='context|lastDispatchDenial|snapshot|source|state');
+   if(state==='historical_delivery_unresolved')return ['open','select','refresh'].includes(op)&&keys==='context|snapshot|source|state|unknownHistory';
+   if(state==='failed_not_dispatched')return op==='refresh'&&keys==='context|dispatchDenial|snapshot|source|state';
+   return op==='refresh'&&['failed_invalid_payload','failed_unknown_delivery','failed_no_candidate'].includes(state)&&keys===base;
+ }
  async function checkedReply(request,reply){
    if(reply?.doc!==request.doc||reply.rev!==request.rev)throw Error('bridge-context');
-   const v=reply.view;if(v?.state!=='current_synthetic')return reply;
+   const v=reply.view;if(v?.state!=='current_synthetic'){if(!emptyProjectionShape(request,reply))throw Error('bridge-projection');return reply}
    const s=v.snapshot,c=v.context,h=v.candidateSha256;
    if(v.source!=='synthetic_loopback'||!c||!Number.isSafeInteger(c.generation)||c.generation<0||
       !s||Object.keys(s).sort().join('|')!=='attempt|context|readEvidence|request|rows|serverTime|source'||
