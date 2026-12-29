@@ -1,4 +1,4 @@
-"""V106. Optional candidate overlay on blink_panel for labelled YUV420p clips.
+"""V107. Optional candidate overlay on blink_panel for labelled YUV420p clips.
 
 Based on the absolute-colour search and partition proposed in #1207.
 Interior chroma check adapted from #1211, only on identical controls.
@@ -149,7 +149,13 @@ def _compressed(src, trial, box, colour, *, textured=False):
     core = _counts(target, h, w)
     inside = _counts(target[1:-1, 1:-1], h-2, w-2)
     live = (inside >= .90*(h-2)*(w-2)) & (core >= .70*h*w)
-    live &= _counts(old, h, w) < .10*h*w
+    prior = _counts(old, h, w)
+    live &= prior < .10*h*w
+    if textured:
+        # Check disjoint source matches before discarding the count table.
+        prior[max(0, y-h+1):b, max(0, x-w+1):r] = 0
+    twin = textured and bool(prior.max() >= .60*h*w)
+    del prior
     # A larger solid icon can fill the interior. Reject extensions even
     # if just one side continues. Keep a one-pixel allowance for chroma.
     before = live.copy()
@@ -159,7 +165,7 @@ def _compressed(src, trial, box, colour, *, textured=False):
         live &= _counts(padded[dy:dy+rows+1, 3:-3], 2, w) < .65*w
     for dx in (0, w+4):
         live &= _counts(padded[3:-3, dx:dx+cols+1], h, 2) < .65*h
-    return target, core, live, before & ~live
+    return target, core, live, before & ~live, twin
 
 
 def _isolation(rank, mask, core, h, w, sparse=None):
@@ -262,7 +268,7 @@ def _search(src, trial, ref, box, reasons, *, prefer_sparse=False, busy_surround
                 flags.add('busy_surround')
         if proposal is None:
             return [], False, sorted(flags), [], False, [], False
-        target, core, live, extensions = proposal
+        target, core, live, extensions, twin = proposal
         flags.add('interior_search')
     else:
         target = _mask(trial, colour)
@@ -327,6 +333,23 @@ def _search(src, trial, ref, box, reasons, *, prefer_sparse=False, busy_surround
         rivals[max(0, i-h+1):i+h, max(0, j-w+1):j+w] = False
         if rivals.any():
             return [], False, sorted(flags | {'possible_rival'}), [], False, [], False
+        # V107 / #1242. Only veto a substantially intact origin. A small
+        # same-colour remnant also occurs after genuine moves. Keep the
+        # box in that case, but flag the ambiguity. Never infer identity.
+        if twin:
+            flags.add('source_twin')
+        if core[y, x] >= .90*h*w:
+            return [], False, sorted(flags | {'original_visible'}), [], False, [], False
+        if core[y, x] > .15*h*w:
+            flags.add('original_partial')
+        else:
+            # Align the small crop to chroma cells, including odd origins.
+            u, v = x % 2, y % 2
+            aligned = (x-u, y-v, r+r%2, b+b%2)
+            crop = [p[panel._cut(aligned, z)] for p, z in zip(trial, SCALES)]
+            nearby = _mask(crop, colour, (22, 13, 13))
+            if nearby[v:v+h, u:u+w].sum() > .15*h*w:
+                flags.add('original_unclear')
     separate, hidden = [], False
     if more:
         # #1231. Keep the standard list available: a crowded icon may be real.
@@ -378,6 +401,9 @@ def inspect(source, copy, control, size, count, marks, *, prefer_sparse=False,
     Neither supplementary list changes changed_parts or earns credit.
     busy_surround permits a secondary search on bit-identical controls only.
     change_search denotes a less complete match on newly coloured pixels.
+    original_visible vetoes the textured suggestion when the old site
+    still matches almost completely. original_partial, original_unclear
+    and source_twin warn of residue, near-colour or a second source match.
     A single similar extent is still uncertain. Multiple disjoint matches or
     extended areas veto this hint. An empty list never proves absence.
     """
