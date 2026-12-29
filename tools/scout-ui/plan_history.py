@@ -101,6 +101,15 @@ def _scope(journal, plan, *, first_reply=False):
         row = dict(at_ms=case.M.at_ms, m1_end_ms=case.M.rule.end_ms)
         origins = app._origins(journal, dict(snapshot=snap, minutes=minutes, row=row))
         require(all(not x.problem() for x in origins), "Unverified first price")
+        # case_screen.prepare uses fx.obs for both decision quotes. The role
+        # sees a masked source, so check original evidence outside its packet.
+        # _quote_gaps separately replays projection, timing and multiplicity.
+        for symbol in (case.A, case.B):
+            proof = plan["quote_evidence"][symbol]
+            require(proof is not None, "Missing case1 quote")
+            option, = proof["alternatives"]
+            require(option["quote"] and option["quote"]["source"] == "synthetic",
+                    "Different case1 quote source")
     scores = {s: selection["measured"][s]["value"] for s in selection["candidates"]}
     return scores, max(scores, key=scores.get)
 
