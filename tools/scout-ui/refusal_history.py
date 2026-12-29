@@ -19,7 +19,8 @@ import plan_history as ph
 
 app, require = ph.app, ph.require
 case = app.case
-KINDS = {app.DECISION_GAP: app.DecisionMissing, app.ROLE_FAILURE: app.RoleFailure}
+KINDS = {app.DECISION_GAP: app.DecisionMissing, app.ROLE_FAILURE: app.RoleFailure,
+         app.REFUSAL: app.QuoteMismatch, app.EXPIRED: app.ExpiredIdea}
 LABELS = {"local": "Енот", "A": "A", "B": "B"}
 HEADER = "ИМИТАЦИЯ · M1 · до регистрации общего плана"
 
@@ -61,12 +62,12 @@ def _layout(store, name, *, kinds=KINDS):
     return stage, anchors, next(iter(seals), None), required - entries
 
 
-def _cards(stage):
+def _cards(stage, *, check_origin=False):
     trial = stage / "journal" / "trial"
     pin = app.digest((trial / "plan.json").read_bytes())
     plan = case.trial._plan(trial, pin)
     require(plan["versions"] == dict.fromkeys(case.ROLES, "case1"), "Unknown roles")
-    ph._scope(trial.parent, plan)
+    ph._scope(trial.parent, plan, first_reply=check_origin)
     cards = case.trial._read(trial, pin, plan)
     require(len(cards) == 2 * len(case.ROLES), "Incomplete roles")
     require(not app._quote_gaps(stage / "journal", plan, cards), "Unconfirmed input")
@@ -84,10 +85,18 @@ def _cards(stage):
 def _lines(exc, cards):
     # Native role names describe a strategy even when a role did not answer.
     lines = []
-    for line in exc.lines:
-        for role, label in LABELS.items():
-            line = line.replace("«" + case.NAMES[role] + "»", "«" + label + "»")
-        lines.append(line)
+    if isinstance(exc, app.QuoteMismatch):
+        # Native verification requires both local triggers to match the snapshot.
+        require(all(c["status"] in ("idea", "pass") for c in cards), "Mixed evidence")
+        for symbol, price, quote in exc.differences:
+            lines.append(f"Енот · {symbol} · цены расходятся · срез {price} · уровень {price} · котировка {quote}")
+    elif isinstance(exc, app.ExpiredIdea):
+        # An invalid card alone would not establish expiry. Native read() has
+        # checked these offsets in the original responses against the receipt.
+        for symbol, role, offset in exc.differences:
+            lines.append(f"{LABELS[role]} · {symbol} · срок истёк к решению · запас {offset} мс")
+    else:
+        lines.extend(_role_lines(exc))
     for card in cards:
         if card["status"] != "pass":
             continue
@@ -99,6 +108,13 @@ def _lines(exc, cards):
     return lines
 
 
+def _role_lines(exc):
+    for line in exc.lines:
+        for role, label in LABELS.items():
+            line = line.replace("«" + case.NAMES[role] + "»", "«" + label + "»")
+        yield line
+
+
 def _read(root, name, prior):
     require(root.is_absolute() and not str(root).startswith(("//", "\\\\")), "Local path")
     store = app.Episodes(root)
@@ -108,7 +124,7 @@ def _read(root, name, prior):
     if kind is None and prior is None:
         return 2, "Нет квитанции попытки. Обрыв записи и утрата неразличимы. Мотив неизвестен."
     stamp = app.inventory(stage)
-    cards = _cards(stage)
+    cards = _cards(stage, check_origin=kind in (app.REFUSAL, app.EXPIRED))
     if kind is None:
         # Match only a digest previously taken from a verified original receipt.
         actual, details = app._admission_problem(stage)
