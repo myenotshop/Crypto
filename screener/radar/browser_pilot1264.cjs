@@ -119,11 +119,24 @@ function buildPilot(html,{replyDeadlineMs=10000}={}){
    }finally{clearTimeout(timer)}
  }
  async function send(op){const n=++rev,sym=selected();if(confirmedReceiptFault)showReceiptFault();else clear(op==='refresh'?'loading':op==='ack'?'marking_history':'checking_context');el('Refresh').disabled=true;
-   try{const {result:reply,end}=await bounded({doc,rev:n,op,sym});if(n!==rev||sym!==selected())return;if(performance.now()>=end)throw timeoutTag;if(reply?.doc!==doc||reply.rev!==n)throw Error('bridge-context');apply(reply.view);if(op==='ack'&&el('Status').dataset.state==='no_current_snapshot')el('Status').textContent='Неизвестные исходы отмечены. Это не разрешает новый запрос: допуск проверяется отдельно.';enabled=true}
+   try{const {result:reply,end}=await bounded({doc,rev:n,op,sym});if(n!==rev||sym!==selected())return;if(performance.now()>=end)throw timeoutTag;if(reply?.doc!==doc||reply.rev!==n)throw Error('bridge-context');
+    // Only the matching open reply may reproject a previous bound symbol.
+    // Verify the entire context before changing selection; never accept a
+    // snapshot on open. A racing explicit select wins by revision above.
+    if(op==='open'){
+     const has=Object.hasOwn(reply,'retainedSymbol'),choice=has?reply.retainedSymbol:sym,v=reply.view,c=v?.context;
+     if(!['SYNUSDT','ALTUSDT'].includes(choice)||(has&&choice===sym)||!v||v.source!=='synthetic_loopback'||v.snapshot!==null||
+        !['no_current_snapshot','historical_delivery_unresolved','receipt_fault'].includes(v.state)||
+        (v.state==='receipt_fault'?c!==null:(!c||c.symbol!==choice||c.interval!=='1m'||!Number.isSafeInteger(c.generation)||c.generation<0)))throw Error('open-context');
+     el('Symbol').value=choice;
+    }else if(Object.hasOwn(reply,'retainedSymbol'))throw Error('unexpected-retained-symbol');
+    apply(reply.view);
+    if(op==='open'&&el('Status').dataset.state==='bridge_fault'){el('Symbol').value=sym;throw Error('open-projection')}
+    if(op==='ack'&&el('Status').dataset.state==='no_current_snapshot')el('Status').textContent='Неизвестные исходы отмечены. Это не разрешает новый запрос: допуск проверяется отдельно.';enabled=true}
    catch(error){if(n===rev){if(confirmedReceiptFault)showReceiptFault();else{clear(error===timeoutTag?'bridge_timeout':'bridge_fault');if(!enabled)el('Status').textContent+=' Если связь не открылась, перезагрузи стенд.'}}}
    finally{if(n===rev)el('Refresh').disabled=!enabled||['historical_delivery_unresolved','receipt_fault'].includes(el('Status').dataset.state)}
  }
- el('Symbol').onchange=()=>send('select');el('Refresh').onclick=()=>{if(el('Status').dataset.state!=='receipt_fault')return send('refresh')};el('Ack').onclick=()=>{if(el('Status').dataset.state!=='receipt_fault')return send('ack')};
+ el('Symbol').onchange=()=>send('select');el('Refresh').onclick=()=>{if(enabled&&el('Status').dataset.state!=='receipt_fault')return send('refresh')};el('Ack').onclick=()=>{if(enabled&&el('Status').dataset.state!=='receipt_fault')return send('ack')};
  for(const id of ['Layer','Width','Mode'])el(id).onchange=()=>{if(rows.length)render()};
  // The SVG is replaced on render; restore focus to the new equivalent mark
  // for both mouse and keyboard activation. Only local explanation, never GET.

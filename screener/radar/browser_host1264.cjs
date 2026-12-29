@@ -10,10 +10,16 @@ function bindPilot(session,url){
  return async function(source,m){
   if(source.frame!==source.page.mainFrame()||source.frame.url()!==url||!m||Object.keys(m).sort().join('|')!=='doc|op|rev|sym'||!['SYNUSDT','ALTUSDT'].includes(m.sym)||typeof m.doc!=='string'||!/^[0-9a-f-]{36}$/.test(m.doc)||!Number.isSafeInteger(m.rev)||m.rev<1)deny();
   const {doc,rev,op,sym}=m;
+  let retainedSymbol;
   if(op==='open'){
    if(rev!==1||retired.has(doc)||current?.doc===doc)deny();
-   if(current)retired.add(current.doc);current={doc,rev,sym,bound:false};
-   establish(sym);
+   // A new document starts with an HTML default, not a confirmed new
+   // selection. Retain only the previous bound symbol in this binding.
+   // New binding/session has no inherited choice or recovered snapshot.
+   const selected=current?.bound?current.sym:sym;
+   if(selected!==sym)retainedSymbol=selected;
+   if(current)retired.add(current.doc);current={doc,rev,sym:selected,bound:false};
+   establish(selected);
   }else{
    if(!current||doc!==current.doc||rev<=current.rev||!['select','refresh','ack'].includes(op))deny();
    // A select can be lost before reaching the host. The next explicit refresh
@@ -37,7 +43,7 @@ function bindPilot(session,url){
   }
   // At host consumption boundary stale async completions have no payload.
   if(current.doc!==doc||current.rev!==rev)deny();
-  return {doc,rev,view:session.view};
+  return {doc,rev,view:session.view,...(retainedSymbol===undefined?{}:{retainedSymbol})};
  }
 }
 module.exports={bindPilot};
