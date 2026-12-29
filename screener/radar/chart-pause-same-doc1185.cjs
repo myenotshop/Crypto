@@ -40,7 +40,7 @@ let n=0,bad=0;const check=(name,ok)=>{n++;if(!ok)bad++;console.log(ok?'PASS':'FA
  for(const [code,ra] of [[429,'180'],[418,null],[503,'60'],[503,'bad']]){
   for(const blocked of [false,true]){
    const h=sim();await tick();check(code+' initial current chart',!noPrice(h)&&h.calls.length===2);
-   const meta=h.ids.swMeta.textContent;h.blocked(blocked);await h.refusal(code,ra);const k=h.calls.length;
+   const meta=h.ids.swMeta.textContent;if(blocked){h.defer('exchangeInfo');const pending=h.refusal(code,ra);await tick();h.blocked(true);h.release();await pending}else await h.refusal(code,ra);const k=h.calls.length;
    check(code+' radar get refusal, immediate graph stop (storage blocked='+blocked+')',stopped(h)&&noPrice(h)&&/общая пауза/.test(h.ids.swFeed.textContent));
    check(code+' retains closed graph metadata',meta===h.ids.swMeta.textContent&&!!h.ids.swCanvas.innerHTML);
    await h.advance(1000);check(code+' no GET before next normal poll',h.calls.length===k);
