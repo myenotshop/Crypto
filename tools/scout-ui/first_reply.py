@@ -80,7 +80,12 @@ def _price_note(item, row):
     level = row["trigger"]["level"]
     require(all(type(x) is int and x > 0 for x in (price, quote, level)), "Bad price")
     result = "цены совпали" if price == level == quote else "цены расходятся"
-    return f"{result} · срез {price} · уровень {level} · котировка {quote}"
+    require(row["entry"] == "now" and row["side"] in ("long", "short")
+            and type(row["expires_ms"]) is int and row["expires_ms"] > row["at_ms"],
+            "Unverified intent")
+    side = "лонг" if row["side"] == "long" else "шорт вне правил исполнения case1"
+    return (f"{result} · срез {price} · уровень {level} · котировка {quote}"
+            f' · {side} · до истечения {row["expires_ms"] - row["at_ms"]} мс на момент решения')
 
 
 def _digest(name, files):
