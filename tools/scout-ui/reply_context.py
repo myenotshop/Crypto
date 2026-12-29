@@ -13,8 +13,17 @@ app, case, require = first.app, first.case, first.require
 def _clock(times, limit):
     event, available, verified = times
     require(all(type(t) is int for t in (event, available, verified, limit))
-            and event <= available <= verified <= limit, "Unconfirmed chronology")
+            and 0 < event <= available <= verified <= limit, "Unconfirmed chronology")
     return verified
+
+
+def _age(times, cutoff, decision, limit):
+    # Availability ends at cutoff, but age runs until the decision.
+    verified = _clock(times, cutoff)
+    require(type(limit) is int and 0 < limit < 2**63, "Invalid age limit")
+    age = decision - times[0]
+    require(0 <= age <= limit, "Stale at decision")
+    return age, verified
 
 
 def _words(value):
@@ -36,16 +45,24 @@ def _describe(name, packet, cards):
                 and item["at"] == at and row["at_ms"] == decision
                 and item["confirmation_state"] == "ok" and item["gap"] is None,
                 "Different decision")
+        limits = packet["limits"]
+        require(set(limits) == {"price", "oi"} and packet["needs"] == ["oi"]
+                and row["needs"] == packet["needs"]
+                and app.as_bytes(limits) == app.as_bytes(row["limits"]), "Different age policy")
         values = item["inputs"]
+        ages = {}
         for key in ("price", "oi"):
-            _clock(values[key]["times"], at)
+            ages[key], _ = _age(values[key]["times"], at, decision, limits[key])
             require(type(values[key]["value"]) is int, "Bad input")
         tick = item["confirmation"]
         require(app.as_bytes(tick) == app.as_bytes(row["confirmation"])
                 and tick["symbol"] == symbol and type(tick["value"]) is int, "Different quote")
-        verified = _clock([tick[k] for k in ("event_ms", "available_ms", "verified_ms")], decision)
+        times = [tick[k] for k in ("event_ms", "available_ms", "verified_ms")]
+        quote_age, verified = _age(times, decision, decision, limits["price"])
         lines.append(f'{symbol} · цена на снимке {values["price"]["value"]} · OI {values["oi"]["value"]}'
                      f' · котировка {tick["value"]} проверена за {decision - verified} мс до решения')
+        lines.append(f'Возраст к решению и предел, мс · цена {ages["price"]}/{limits["price"]}'
+                     f' · OI {ages["oi"]}/{limits["oi"]} · котировка {quote_age}/{limits["price"]}')
         reason = _words(row["reason"])
         if card["status"] == "pass":
             lines.append(f"Записан отказ · {reason}")

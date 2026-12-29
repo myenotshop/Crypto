@@ -40,10 +40,16 @@ def _state(root, name):
 
 def _registration(root, name, files, stage, raw, stamp, prior):
     """Verify only the original stage, never a copy in outcome."""
-    plan = None
     journal = stage / "journal"
     for path, digest in files.items():
         require(app.digest((journal / path).read_bytes()) == digest, "Different early evidence")
+    return _plan(root, name, stage, raw, stamp, prior)
+
+
+def _plan(root, name, stage, raw, stamp, prior):
+    """Check the plan itself. This makes no claim about the early archive."""
+    plan = None
+    journal = stage / "journal"
     pin = app.digest((journal / "frozen").read_bytes())
     expected = app.as_bytes([pin, None, stamp, name])
     receipt = app.digest(expected)
