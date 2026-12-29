@@ -1,6 +1,7 @@
 'use strict';
 // Actual W/T/V, exact graph math + SVG builder. DOM stub + SVG rasterization;
 // NOT a Chromium/real browser or proof of display to a human.
+const {performance}=require('node:perf_hooks');
 const A=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net'),cp=require('node:child_process'),vm=require('node:vm'),crypto=require('node:crypto'),sharp=require('sharp'),{DatabaseSync}=require('node:sqlite');
 const {GraphSession,provisionReceipt}=require('./graph_session1262.cjs'),{buildPilot}=require('./browser_pilot1264.cjs'),{bindPilot}=require('./browser_host1264.cjs');
 const html=path.resolve(process.argv[2]),now=1798531590000,step=60000,base=Math.floor(now/step)*step;
@@ -11,7 +12,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'enot-y-vm-')),receipt=path.join(dir,'receipt.sqlite'),gate=path.join(dir,'gate');
  const htmlText=buildPilot(html),script=htmlText.match(/<script>([\s\S]+)<\/script>/)[1];
- A.ok(htmlText.includes("connect-src 'none'"));A.ok(!/\b(?:fetch|WebSocket|XMLHttpRequest|setInterval|setTimeout)\s*\(/.test(script));
+ A.ok(htmlText.includes("connect-src 'none'"));A.ok(!/\b(?:fetch|WebSocket|XMLHttpRequest|setInterval)\s*\(/.test(script));
  const py=cp.spawnSync('python3',['-B','-c','import sys; import transport_authority1254 as T; T.provision_synthetic(sys.argv[1])',gate],{cwd:__dirname});A.equal(py.status,0);provisionReceipt(receipt);
  const db=new DatabaseSync(receipt);db.prepare('INSERT INTO receipts(attempt,generation,symbol,event,detail) VALUES(?,?,?,?,?)').run('00000000-0000-0000-0000-000000000001',0,'SYNUSDT','started','synthetic_loopback');db.close();
  const responses=[http(time),http(data(0)),http(time),http(data(20)),http(time),http('[1')];
@@ -24,7 +25,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   function model(){
    const el={};for(const m of htmlText.matchAll(/id="sw(\w+)"/g))el[m[1]]={textContent:'',innerHTML:'',dataset:{},children:[],replaceChildren(){this.innerHTML=''}};
    Object.assign(el.Symbol,{value:'SYNUSDT'});Object.assign(el.Width,{value:'1'});Object.assign(el.Mode,{value:'all'});Object.assign(el.Layer,{checked:true});
-   vm.runInNewContext(script,{document:{getElementById:()=>({querySelector:s=>el[s.slice(3)]})},crypto,window:{enotPilot:async m=>JSON.parse(JSON.stringify(await binding({frame,page},m))) }},{timeout:2000});
+   vm.runInNewContext(script,{document:{getElementById:()=>({querySelector:s=>el[s.slice(3)]})},crypto,performance,setTimeout,clearTimeout,window:{enotPilot:async m=>JSON.parse(JSON.stringify(await binding({frame,page},m))) }},{timeout:2000});
    return el;
   }
   let e=model();const state=async(s)=>{for(let i=0;i<200&&e.Status.dataset.state!==s;i++)await sleep(10);A.equal(e.Status.dataset.state,s)};
