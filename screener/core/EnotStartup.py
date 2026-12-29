@@ -1,6 +1,7 @@
 """Енот, Windows. python EnotStartup.py --install PATH_TO_VERIFIED_EXPORT
 Only start a local copy of Enot, at the original address, in the current account.
 """
+from contextlib import contextmanager
 import datetime as dt
 import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -34,41 +35,147 @@ def check(value, error):
 def digest(data):
     return hashlib.sha256(data).hexdigest()
 
+def object_once(pairs):
+    result = dict(pairs)
+    check(len(result) == len(pairs), 'duplicate field')
+    return result
+
+def canonical(value):
+    return json.dumps(value, sort_keys=True, allow_nan=False, separators=(',', ':'))
+
 def parse(raw):
-    j = json.loads(raw)
-    check(j['v'] == 1 and j['engine'] == 'cd62582ebb12' and isinstance(j['events'], list)
+    j = json.loads(raw, object_pairs_hook=object_once)
+    canonical(j)  # Reject NaN, infinity and overflowing floats.
+    check(type(j['v']) is int and j['v'] == 1 and j['engine'] == 'cd62582ebb12'
+          and isinstance(j['events'], list)
+          and all(isinstance(e, dict) and e.get('type') in ('enter','exit','skip','plan')
+                  for e in j['events'])
           and type(j['state']['cursor']) is int and type(j['since']) is int
-          and j['symbol'] and j['tf'], 'unrecognized journal')
+          and type(j.get('forgotten',0)) is int and j.get('forgotten',0) >= 0
+          and isinstance(j['symbol'],str) and j['symbol']
+          and isinstance(j['tf'],str) and j['tf'], 'unrecognized journal')
     return j
 
 def signature(j):
     return tuple(j[k] for k in ('v', 'engine', 'symbol', 'tf', 'since'))
+
+def check_extension(old, new):
+    check(signature(new) == signature(old), 'different trial or profile')
+    before, after = old['state']['cursor'], new['state']['cursor']
+    check(after >= before, 'older copy')
+    if before == after:
+        check(canonical(new) == canonical(old), 'different journal at same time')
+        return
+    check(new.get('initialCursor') == old.get('initialCursor'), 'changed start')
+    # Only the oldest skips can disappear (trader.js keeps 300). Plans, entries
+    # and exits retain their exact order and contents, including across restarts.
+    drop = new.get('forgotten',0) - old.get('forgotten',0)
+    count = sum(e['type']=='skip' for e in new['events'])
+    check(drop >= 0 and count <= 300 and (not drop or count == 300), 'bad skip count')
+    kept = []
+    for e in old['events']:
+        if drop and e['type'] == 'skip':
+            drop -= 1
+        else:
+            kept.append(e)
+    check(canonical(new['events'][:len(kept)]) == canonical(kept), 'incomplete history')
+    prior = old['state']
+    latest = new['state']
+    extra = new['events'][len(kept):]
+    exits = [e for e in extra if e['type']=='exit']
+    if prior.get('pos') is not None and not exits:
+        check(latest.get('pos') == prior['pos'], 'position changed without exit')
+    if 'equity' in prior:
+        check(latest.get('equity') == (exits[-1]['equity'] if exits else prior['equity']),
+              'unexplained change in equity')
+
+@contextmanager
+def folder_lock(folder):
+    # A shared folder can also be checked by an updater or a second process.
+    with MUTEX, (folder/'.enot-copy.lock').open('a+b') as f:
+        f.seek(0)
+        if os.name == 'nt':
+            import msvcrt
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+        yield  # Closing the handle releases the lock even after an exception.
+
+def atomic_bytes(dest, data):
+    tmp = dest.with_name('.'+uuid.uuid4().hex+'.tmp')
+    try:
+        with tmp.open('xb') as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        check(tmp.read_bytes() == data, 'backup readback')
+        os.replace(tmp, dest)
+        check(dest.read_bytes() == data, 'published readback')
+    finally:
+        tmp.unlink(missing_ok=True)
+
+def read_export(path):
+    check(not path.is_symlink() and path.is_file() and path.stat().st_size <= LIMIT,
+          'missing or invalid export')
+    return path.read_bytes()
+
+def latest_copy(config):
+    """Called under folder_lock. Include pre-upgrade backups and crash orphans."""
+    folder = Path(config['folder'])
+    reference = read_export(Path(config['reference']))
+    check(digest(reference) == config['hash'], 'reference missing or changed')
+    anchor = parse(reference)
+    sig = signature(anchor)
+    head = folder/('.enot-head-'+digest(canonical(sig).encode())+'.receipt')
+    if head.exists():
+        receipt = json.loads(read_export(head),object_pairs_hook=object_once)
+        name = receipt['file']
+        check(Path(name).name == name and name.startswith(KEY+'-') and name.endswith('.json'),
+              'invalid receipt')
+        saved = read_export(folder/name)
+        check(digest(saved) == receipt['sha256'], 'latest copy changed')
+        item = parse(saved)
+        check_extension(anchor,item)
+        check(item['state']['cursor'] == receipt['cursor'], 'receipt cursor mismatch')
+    # Never trust the OS timestamp. A newer export may have been written just
+    # before a crash between publishing the immutable file and the receipt.
+    rows = []
+    for p in folder.iterdir():
+        if not (p.name.startswith(KEY+'-') and p.name.endswith('.json')):
+            continue
+        data = read_export(p)
+        obj = json.loads(data, object_pairs_hook=object_once)
+        if signature(obj) != sig:
+            continue
+        if obj['state']['cursor'] >= anchor['state']['cursor']:
+            rows.append((obj['state']['cursor'], p, digest(data)))
+    current = anchor
+    for _, p, expected in sorted(rows):
+        data = read_export(p)
+        check(digest(data) == expected, 'export changed during scan')
+        obj = parse(data)
+        check_extension(current,obj)
+        current = obj
+    if head.exists():
+        check_extension(item,current)
+    return current, head
 
 def local_copy(config, raw):
     data = raw.encode('utf8')
     check(0 < len(data) <= LIMIT, 'journal size')
     j = parse(raw)
     folder = Path(config['folder'])
-    with MUTEX:
-        reference = Path(config['reference']).read_bytes()
-        check(digest(reference) == config['hash'], 'reference missing or changed')
-        anchor = parse(reference)
-        check(signature(j) == signature(anchor), 'different trial or profile')
-        check(j['state']['cursor'] >= anchor['state']['cursor'], 'older copy')
-        # Enot may discard old skips after 300. Entries and exits must survive.
-        trades = lambda x: [e for e in x['events'] if e['type'] in ('enter', 'exit')]
-        prev = trades(anchor)
-        check(trades(j)[:len(prev)] == prev, 'incomplete history')
-        if j['state']['cursor'] == anchor['state']['cursor']:
-            check(j == anchor, 'different journal at same time')
-        name = KEY + '-' + dt.datetime.now().strftime('%Y-%m-%d-%H%M%S-%f') + '-' + uuid.uuid4().hex[:8] + '.json'
-        dest = folder / name
-        with dest.open('xb') as f:
-            f.write(data)
-            f.flush()
-            os.fsync(f.fileno())
-        check(dest.read_bytes() == data, 'backup readback')
-        return dict(file=name, bytes=len(data), sha256=digest(data), reread=True)
+    with folder_lock(folder):
+        anchor, head = latest_copy(config)
+        check_extension(anchor,j)
+        name = KEY + '-' + dt.datetime.now().strftime('%Y-%m-%d-%H%M%S-%f') + '-' + uuid.uuid4().hex + '.json'
+        dest = folder/name
+        check(not dest.exists(),'filename collision')
+        atomic_bytes(dest,data)
+        receipt = dict(file=name, bytes=len(data), sha256=digest(data), cursor=j['state']['cursor'])
+        atomic_bytes(head,canonical(receipt).encode())
+        return dict(receipt,reread=True)
 
 # No writes to browser storage. Start only in the profile containing the trial.
 PAGE = r"""<!doctype html><html lang="ru"><meta charset="utf-8"><title>Енот · запуск</title>
@@ -83,7 +190,7 @@ PAGE = r"""<!doctype html><html lang="ru"><meta charset="utf-8"><title>Енот 
   const locks=await navigator.locks.query();
   const live_writer=locks.held.filter(x=>x.name==='enot-trial').length;
   const r=await fetch('/backup',{method:'POST',headers:{'Content-Type':'application/json'},body:journal});
-  if(!r.ok)throw Error('Не удалось подтвердить копию журнала. Старые данные сохранены. Проверь профиль и папку резервов.');
+  if(!r.ok)throw Error('Не удалось подтвердить свежесть и целостность журнала. Запуск остановлен. Сохрани текущую вкладку и проверь копии. Не сбрасывай опыт.');
   const server={'enot-trial-v1':await r.json()};
   if(location.pathname==='/export'){out.textContent=JSON.stringify({live_writer,server,journal});return}
   if(live_writer){out.textContent='Енот уже работает в другой вкладке. Копия сохранена. Это окно можно закрыть.';return}
@@ -126,7 +233,7 @@ class View(BaseHTTPRequestHandler):
         if self.path=='/Enot.html':
             return self.send(200,self.server.content,'text/html')
         if self.path=='/health':
-            return self.send(200,b'Enot.Local.8747 v1')
+            return self.send(200,b'Enot.Local.8747 v2')
         if self.path=='/favicon.ico' and (ROOT/'Enot.ico').is_file():
             return self.send(200,(ROOT/'Enot.ico').read_bytes(),'image/x-icon')
         self.send(404)
