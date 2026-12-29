@@ -77,8 +77,13 @@ def _price_note(item, row):
             and item["confirmation"] == row["confirmation"], "Different quote")
     price = item["inputs"]["price"]["value"]
     quote = item["confirmation"]["value"]
+    require(all(type(x) is int and x > 0 for x in (price, quote)), "Bad price")
+    if row["action"] == "pass":
+        if price == quote:
+            return ""
+        return f"срез {price} · котировка {quote} · связь с отказом неизвестна"
     level = row["trigger"]["level"]
-    require(all(type(x) is int and x > 0 for x in (price, quote, level)), "Bad price")
+    require(type(level) is int and level > 0, "Bad level")
     result = "цены совпали" if price == level == quote else "цены расходятся"
     require(row["entry"] == "now" and row["side"] in ("long", "short")
             and type(row["expires_ms"]) is int and row["expires_ms"] > row["at_ms"],
@@ -131,8 +136,8 @@ def inspect(root, name, trusted):
             action = "отказ" if card["status"] == "pass" else "идея входа"
             require(row["reason"].isprintable(), "Unsafe reason")
             lines.append(f'{row["symbol"]} · {action} · ' + json.dumps(row["reason"], ensure_ascii=False))
-            if card["status"] == "idea":
-                lines.append(_price_note(item, row))
+            if note := _price_note(item, row):
+                lines.append(note)
         return 0, "\n".join(lines)
     except Exception:
         return 2, "ИМИТАЦИЯ · Первый ответ не подтверждён. Мотив неизвестен."
