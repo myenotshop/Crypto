@@ -82,7 +82,7 @@ async function rig(run){
  });
  // Failure-injection at the synchronous setContext boundary; no wire.
  const url='file:///fixture',frame={url:()=>url},page={mainFrame:()=>frame},source={frame,page},doc='12345678-1234-1234-1234-123456789abc';
- let reject=false,context=null,refreshes=0;const session={setContext(generation,symbol){if(reject)throw Error('context-injected');context={generation,symbol}},refresh(){refreshes++},acknowledgeUnknowns(){throw Error('unexpected ack')},get view(){return {context,snapshot:null}}};
+ let reject=false,context=null,refreshes=0;const session={setContext(generation,symbol){if(reject)throw Error('context-injected');context={generation,symbol,interval:'1m'}},refresh(){refreshes++},acknowledgeUnknowns(){throw Error('unexpected ack')},get view(){return {state:'no_current_snapshot',context,snapshot:null}}};
  const bound=bindPilot(session,url),m=(rev,op,sym)=>({doc,rev,op,sym});
  await bound(source,m(1,'open','SYNUSDT'));reject=true;
  await A.rejects(bound(source,m(2,'select','ALTUSDT')),/context-injected/);
