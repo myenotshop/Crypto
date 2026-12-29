@@ -4,20 +4,22 @@
 обращение длится T0·(F + P·картинки/средние + (1-F-P)·знаки_ответа/средние). Средние взяты у 0.5.14,
 T0 подобран так, чтобы 0.5.14 одним потоком дала исходный прогноз 9 часов на участника.
 Доли F и P неизвестны, поэтому печатается несколько вариантов. Расписание повторяет readers.ordered.
-Запуск: python bench.py КОД_0.5.14 КОД_ПРАВКИ [КИЛОБАЙТ_В_ЛИСТЕ]
+Запуск: python bench.py КОД_0.5.14 КОД_ПРАВКИ [КИЛОБАЙТ_В_ЛИСТЕ] [measured]
 """
 import json,random,sys,tempfile,threading
 from pathlib import Path
 from unittest import mock
 import heapq,subprocess
 KB=int(sys.argv[3]) if len(sys.argv)>3 else 400
+REAL=sys.argv[-1]=='measured'          # длины и время из measure.py: 37.8 с на часть, 114.7 с на окно
 if sys.argv[1]!='--one':
-    runs=[subprocess.Popen([sys.executable,'-B',__file__,'--one',c,str(KB)],stdout=subprocess.PIPE,text=True,encoding='utf8') for c in sys.argv[1:3]]
+    runs=[subprocess.Popen([sys.executable,'-B',__file__,'--one',c,str(KB),*(['measured'] if REAL else [])],stdout=subprocess.PIPE,text=True,encoding='utf8') for c in sys.argv[1:3]]
     old,new=[json.loads(r.communicate()[0].splitlines()[-1]) for r in runs]
     for r in (old,new):print(json.dumps({k:v for k,v in r.items() if k!='phases'},ensure_ascii=False))
     flat=[c for ph in old['phases']['A'] for item in ph for c in item]
     pics,out=sum(c[0] for c in flat)/len(flat),sum(c[1] for c in flat)/len(flat)
-    T0=9*3600/len(flat)
+    T0=37.8 if REAL else 9*3600/len(flat)
+    if REAL:out=4001;pics=1
     def plan(r,F,P,lanes):
         cost=lambda c:T0*(F+P*c[0]/pics+(1-F-P)*c[1]/out)
         ends=[]
@@ -31,7 +33,7 @@ if sys.argv[1]!='--one':
         return max(ends)/60
     print('РАСЧЁТ времени двух участников вместе, минут (0.5.14 → правка)')
     print('доля постоянная/картинки/ответ · потоков 1 · 4 · 8')
-    for F,P in ((.2,.2),(.5,.2),(.2,.5),(.7,.2),(0,0)):
+    for F,P in ((.2,0),) if REAL else ((.2,.2),(.5,.2),(.2,.5),(.7,.2),(0,0)):
         print(f'{F:.1f}/{P:.1f}/{1-F-P:.1f}',*(f'{plan(old,F,P,n):.0f} → {plan(new,F,P,n):.0f}' for n in (1,4,8)),sep=' · ')
     sys.exit()
 src=sys.argv[2]
@@ -40,6 +42,7 @@ import engine,readers,sequence
 NEW=hasattr(readers,'Reader')
 PICS,CUES,SECONDS=4822,2324,6000
 TEXT,EXTRA,PATCH,PAIR,SEEN=3000,1200,1000,60,120     # знаков в ответе: разбор части, опись, правка после увеличения, вердикт пары, прочитанное на кадре
+if REAL:TEXT,EXTRA,PATCH,PAIR,SEEN=4001,-379,1300,40,60      # токены. Измерены только первые два, остальные — допущения
 rnd=random.Random(7)
 def ts(ms):return f'{ms//3600000:02}:{ms//60000%60:02}:{ms//1000%60:02},{ms%1000:03}'
 times=sorted({0.,float(SECONDS),*(round(rnd.uniform(0,SECONDS),2) for _ in range(PICS*2))})

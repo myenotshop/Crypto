@@ -146,7 +146,16 @@ class Verdict(unittest.TestCase):
     def test_change_not_seen(self):self.check('unclear',change='')
     def test_contradiction_named_by_reader(self):self.check('unclear',against='на кадре другой уровень')
     def test_no_frame(self):self.check('unclear',frames=[])
-    def test_general_features_are_not_enough(self):self.check('unclear',dict(labels=[],change=''))
+    def test_general_features_prove_only_a_general_statement(self):
+        plain=dict(labels=[],change='')
+        self.check('confirmed',dict(plain,text='дивимося ETHUSDT на M15'))
+        self.check('refuted',dict(plain,text='дивимося ETHUSDT на M15'),symbol='BTCUSDT')
+        self.check('unclear',dict(plain,text='дивимося ETHUSDT на M15'),tf='')
+        self.check('unclear',dict(plain,text='ETHUSDT на M15 біля 3120'))         # сказано больше, чем прочитано
+        self.check('unclear',dict(plain,text='ціна не дійшла до зони',symbols=[],tf=''))
+    def test_same_name_other_number(self):
+        self.check('unclear',dict(labels=['FVG','3120'],change=''),labels=['FVG','0.5310'],change='')
+        self.check('unclear',dict(labels=['FVG','3120']),labels=['FVG 0.5310'])
     def test_foreign_frame_rejected(self):
         with self.assertRaises(ValueError):links.judge(self.base,[4,5],dict(self.good,frames=[6]),clean)
     def test_names(self):
@@ -164,6 +173,40 @@ class Verdict(unittest.TestCase):
         rows=[dict(frame=4,symbol='BTCUSDT',tf='M15',labels=['3120']),dict(frame=5,symbol='ETHUSDT',tf='M15',labels=[])]
         self.assertEqual(links.reading(rows,[5]),dict(symbol='ETHUSDT',tf='M15',labels=[]))
         self.assertEqual(links.reading(rows,[4,5])['symbol'],'')      # кадры спорят, инструмент не подтверждён
+
+class RealReply(unittest.TestCase):
+    """real_window.json — настоящий ответ Claude Code на синтетический фрагмент из measure.py.
+    Чтение кадров при сверке здесь имитировано по известной истине."""
+    def test_real_window_is_accounted_and_linked(self):
+        import json,measure as m
+        ts,cues=m.times(),m.cues()
+        for c in cues:c.update(links.sync(ts,c))
+        claims,views,heard=[],[],[]
+        for n,p in enumerate(json.loads((Path(__file__).parent/'real_window.json').read_text(encoding='utf8'))['parts'],1):
+            lines=[c['number'] for c in cues if ts[p['first']]*1000<c['end_ms'] and (p['last']==191 or c['start_ms']<ts[p['last']+1]*1000)]
+            v=links.inventory(p,lines,list(range(p['first'],p['last']+1)),clean)
+            heard+=lines
+            claims+=[dict(c,id=f'{n}.{k}') for k,c in enumerate(v['claims'])]
+            views+=[dict(x,id=f'{n}.{k}') for k,x in enumerate(v['views'])]
+        self.assertEqual(set(heard),set(range(1,94)))
+        queue=links.propose(claims,views,cues,ts)
+        where,answers={v['id']:v for v in views},{}
+        def seen(f):
+            s,tf,name,level=m.CHARTS[m.chart(ts[f])]
+            return dict(frame=f,symbol=s,tf=tf,labels=[f'{name} {level}'] if ts[f]%40>8 else [])
+        for c in claims:
+            for v in (v for w in queue[c['id']] for v in w):
+                fs=links.sample(c,where[v])
+                r=links.reading([seen(f) for f in fs],fs)
+                ok=all(x in ' '.join(r['labels']) for x in c['labels']) and (not c['symbols'] or r['symbol'] in c['symbols'])
+                answers[c['id'],v]=links.judge(c,fs,dict(r,verdict='confirmed' if ok else 'refuted',frames=fs,change=c['change'] if ok else '',against=''),clean)
+        for c in links.settle(claims,views,queue,answers,cues,ts):
+            named=c['symbols'] or c['tf'] or c['labels'] or c['change']
+            want='not_shown' if 'DOGEUSDT' in c['symbols'] else 'confirmed' if named else 'ambiguous'
+            self.assertEqual(c['status'],want,c)
+            for x in c['links']:
+                if x['status']=='confirmed' and c['labels']:
+                    self.assertTrue(all(any(l in y for y in seen(f)['labels']) for f,_ in x['frames'] for l in c['labels']),c)
 
 class Search(unittest.TestCase):
     def setup(self,n):
