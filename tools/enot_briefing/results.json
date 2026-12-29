@@ -1,0 +1,148 @@
+{
+  "seed": 29122026,
+  "series": 2000,
+  "episodes": 64,
+  "order": [
+    "negative",
+    "inconclusive",
+    "positive"
+  ],
+  "restart_permutations": 12,
+  "worlds": {
+    "drift": {
+      "vs_zero": [
+        0,
+        0,
+        2000
+      ],
+      "timing": [
+        1,
+        1995,
+        4
+      ],
+      "exit": [
+        2000,
+        0,
+        0
+      ],
+      "interaction": [
+        5,
+        1991,
+        4
+      ],
+      "direction": [
+        0,
+        4,
+        1996
+      ]
+    },
+    "timing": {
+      "vs_zero": [
+        0,
+        0,
+        2000
+      ],
+      "timing": [
+        0,
+        0,
+        2000
+      ],
+      "exit": [
+        2000,
+        0,
+        0
+      ],
+      "interaction": [
+        5,
+        1991,
+        4
+      ],
+      "direction": [
+        0,
+        0,
+        2000
+      ]
+    },
+    "adverse": {
+      "vs_zero": [
+        2000,
+        0,
+        0
+      ],
+      "timing": [
+        2000,
+        0,
+        0
+      ],
+      "exit": [
+        2000,
+        0,
+        0
+      ],
+      "interaction": [
+        5,
+        1991,
+        4
+      ],
+      "direction": [
+        374,
+        1626,
+        0
+      ]
+    },
+    "reversal": {
+      "vs_zero": [
+        0,
+        0,
+        2000
+      ],
+      "timing": [
+        0,
+        0,
+        2000
+      ],
+      "exit": [
+        0,
+        0,
+        2000
+      ],
+      "interaction": [
+        0,
+        0,
+        2000
+      ],
+      "direction": [
+        0,
+        4,
+        1996
+      ]
+    },
+    "noise": {
+      "vs_zero": [
+        1073,
+        927,
+        0
+      ],
+      "timing": [
+        1,
+        1995,
+        4
+      ],
+      "exit": [
+        1803,
+        197,
+        0
+      ],
+      "interaction": [
+        5,
+        1991,
+        4
+      ],
+      "direction": [
+        5,
+        1994,
+        1
+      ]
+    }
+  }
+}
