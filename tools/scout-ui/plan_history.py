@@ -56,6 +56,47 @@ def _layout(stage):
                     "Unexpected plan file")
 
 
+def _capture(journal, plan):
+    case = app.case
+    # case1 registers an empty listing prefix at the snapshot. Do not infer
+    # that prefix from later permissions or merely trust a matching filename.
+    registration = case.lr.pin(case.PLAN)
+    names, prefix = case.lr.before(case.PLAN, registration, case.SID, [])
+    roster = plan["source"][0]
+    require(roster["kind"] == "roster" and roster["at_ms"] == case.M.at_ms
+            and roster["source"] == case.SOURCE and roster["symbols"] == list(names),
+            "Wrong roster")
+    seal = case.lr._seal(registration, case.SID, prefix, journal / "source", plan["head"])
+    capture = app.digest(app.as_bytes([registration, case.SID])) + ".capture"
+    require((journal / capture).read_bytes() == app.as_bytes(dict(prefix=prefix, seal=seal)),
+            "Wrong snapshot capture")
+
+
+SCOPE = ("Штатная имитация case1 готовит ответы до вызова. "
+         "Для проверки роли A нужен журнал отбора, в пакете роли нет оборота M1.")
+
+
+def _scope(journal, plan):
+    """Confirm the separate pre-decision source. Never rerun the policy."""
+    case = app.case
+    _capture(journal, plan)
+    packet = case.trial._role_input(plan["input"])
+    require(plan["versions"] == dict.fromkeys(case.ROLES, "case1")
+            and set(packet) == {"at_ms", "decision_ms", "limits", "needs", "candidates"}
+            and [c["symbol"] for c in packet["candidates"]] == [case.A, case.B]
+            and all(set(c) == {"at", "symbol", "inputs", "confirmation", "confirmation_state", "gap"}
+                    and set(c["inputs"]) == {"price", "oi"} for c in packet["candidates"]),
+            "Different role packet")
+    raw = (journal / "minute").read_bytes()
+    snap = plan["source"][1]
+    selection = app._select_minute(json.loads(raw)["messages"])
+    require(app.digest(raw) == snap["filter_head"] and selection["proof"] == raw
+            and not app._selection_failure(selection) and selection["rejected"] == snap["rejected"],
+            "Unverified M1 selection")
+    scores = {s: selection["measured"][s]["value"] for s in selection["candidates"]}
+    return scores, max(scores, key=scores.get)
+
+
 def read_plan(root, episode):
     """Read from plan/journal even when the outcome has its own 'before' pages."""
     root = Path(root)
@@ -84,7 +125,11 @@ def read_plan(root, episode):
     before, _ = app.case.view(journal, pin)
     row = before["row"]
     labels = app._role_names(None, before)
-    reasons = []
+    plan = app.case.trial._plan(journal / "trial", row["plan_pin"])
+    scores, leader = _scope(journal, plan)
+    require(leader == app.case.case_pairs.validate_choices(row), "Different leader")
+    reasons = [SCOPE, "Оборот до решения · " + ", ".join(f"{s} = {v}" for s, v in scores.items()),
+               "Лидер по журналу · " + leader]
     for symbol in row["symbols"]:
         if symbol in row["rejected"]:
             reasons.append(f'{symbol} · отсев до решения · {row["rejected"][symbol]}')
