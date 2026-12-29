@@ -32,7 +32,7 @@ function buildPilot(html,{replyDeadlineMs=10000}={}){
  const doc=crypto.randomUUID();let rev=0,enabled=false,confirmedReceiptFault=null;
  const selected=()=>el('Symbol').value;
  const status={checking_context:'Проверяется состояние локальной сессии…',marking_history:'Проверяется запись отметки…',no_current_snapshot:'Нет текущего снимка. Нужен явный запрос.',loading:'Загрузка синтетики…',current_synthetic:'Синтетический снимок · закрытые свечи · кандидат подтверждён до передачи; журнал после передачи не проверен',historical_delivery_unresolved:'Историческая доставка неизвестна. Обновление закрыто до явной отметки; отметка не разрешает новый запрос.',failed_unknown_delivery:'Доставка неизвестна · снимка нет. Не подтверждена возможность нового запроса.',failed_not_dispatched:'Последний GET не отправлен · допуск закрыт · снимка нет. Новый запрос только явно; допуск проверяется отдельно.',failed_invalid_payload:'Ответ получен, JSON непригоден · снимка нет. Только явный новый запрос; допуск проверяется отдельно.',failed_no_candidate:'Нет допустимого снимка',receipt_fault:'Ошибка журнала · снимка нет. Повтор недоступен; необходим проверенный перезапуск сессии.',closed:'Сессия закрыта',busy_current:'Предыдущая попытка ещё завершается. Повтори явно после завершения.',bridge_timeout:'Ответ не получен в срок · доставка неизвестна · снимка нет. Повтор только явно.',bridge_fault:'Локальная связь не подтверждена · снимка нет. Повтор только явно.'};
- function clear(state){rows=[];end=0;chosen=-1;current=[];draft=null;el('Canvas').replaceChildren();el('Heading').textContent='Нет текущего снимка · '+selected()+' · M1';for(const id of ['Meta','Count','Wait','Note'])el(id).textContent='';el('Status').textContent=status[state]||status.bridge_fault;el('Status').dataset.state=state;el('Ack').disabled=state!=='historical_delivery_unresolved'}
+ function clear(state){rows=[];end=0;chosen=-1;current=[];draft=null;el('Canvas').replaceChildren();el('Heading').textContent='Нет текущего снимка · '+selected()+' · M1';for(const id of ['Meta','Count','Wait','Note'])el(id).textContent='';el('Status').textContent=status[state]||status.bridge_fault;el('Status').dataset.state=state;delete el('Status').dataset.reason;el('Ack').disabled=state!=='historical_delivery_unresolved'}
  // A confirmed journal fault is sticky for this document, even if the next
  // select response is lost or stale. Only a fresh document can re-observe
  // an explicitly restarted session. The optional mark evidence is specific
@@ -109,24 +109,46 @@ function buildPilot(html,{replyDeadlineMs=10000}={}){
  // replace both values plus context/request. Unchanged prior candidate pairs
  // cannot be relabeled as a new explicit command. Use a detached copy, so no object can change while
  // WebCrypto is awaiting. The accepted schema has only ASCII JSON values.
+ // Only locally created tag identities may specialize the generic bridge
+ // refusal. Exception messages from a transport (or host) do not establish
+ // candidate evidence. These are page observations, never R/T outcomes.
+ const candidateText=Object.freeze({
+  candidate_context:'Ответ со снимком не соответствует текущему запросу. График не показан. Обновление только явно.',
+  candidate_shape:'Полученный снимок или его контрольная сумма непригодны для проверки. График не показан. Обновление только явно.',
+  candidate_digest:'Контрольная сумма полученного снимка не совпала с переданной. График не показан. Обновление только явно.',
+  candidate_check_unavailable:'Локальная сверка контрольной суммы недоступна. График не показан. Обновление только явно.'
+ });
+ const candidateTags=Object.freeze(Object.fromEntries(Object.keys(candidateText).map(key=>[key,Object.freeze({})])));
+ function showBridgeFailure(error){
+   clear(error===timeoutTag?'bridge_timeout':'bridge_fault');
+   const reason=Object.keys(candidateTags).find(key=>error===candidateTags[key]);
+   if(reason){el('Status').dataset.reason=reason;el('Status').textContent=candidateText[reason]}
+ }
  async function checkedReply(request,reply){
    if(reply?.doc!==request.doc||reply.rev!==request.rev)throw Error('bridge-context');
    const v=reply.view;if(v?.state!=='current_synthetic')return reply;
    const s=v.snapshot,c=v.context,h=v.candidateSha256;
-   if(request.op!=='refresh'||v.source!=='synthetic_loopback'||!c||c.symbol!==request.sym||c.interval!=='1m'||
-      !Number.isSafeInteger(c.generation)||c.generation<0||!s||Object.keys(s).sort().join('|')!=='attempt|context|readEvidence|request|rows|serverTime|source'||
+   if(v.source!=='synthetic_loopback'||!c||!Number.isSafeInteger(c.generation)||c.generation<0||
+      !s||Object.keys(s).sort().join('|')!=='attempt|context|readEvidence|request|rows|serverTime|source'||
       s.source!=='synthetic_loopback'||!s.context||Object.keys(s.context).sort().join('|')!=='generation|interval|symbol'||
+      !s.request||Object.keys(s.request).sort().join('|')!=='doc|rev'||
+      !evidenceShape(s.readEvidence)||!closedSnapshot(s)||!s.rows.every(r=>r.slice(1).every(Number.isFinite))||
+      typeof h!=='string'||!/^[0-9a-f]{64}$/.test(h))throw candidateTags.candidate_shape;
+   if(request.op!=='refresh'||c.symbol!==request.sym||c.interval!=='1m'||
       s.context.symbol!==request.sym||s.context.interval!=='1m'||s.context.generation!==c.generation||
-      !s.request||Object.keys(s.request).sort().join('|')!=='doc|rev'||s.request.doc!==request.doc||s.request.rev!==request.rev||
-      !evidenceShape(s.readEvidence)||!closedSnapshot(s)||
-      !s.rows.every(r=>r.slice(1).every(Number.isFinite))||typeof h!=='string'||!/^[0-9a-f]{64}$/.test(h))throw Error('candidate-envelope');
+      s.request.doc!==request.doc||s.request.rev!==request.rev)throw candidateTags.candidate_context;
+   // Pinned renderer's own price, alignment and gap checks before WebCrypto.
+   try{validate(s.rows,'1m')}catch(_){throw candidateTags.candidate_shape}
    const encoded=JSON.stringify(s);
-   if(/[^\\x00-\\x7f]/.test(encoded))throw Error('candidate-encoding');
+   if(/[^\\x00-\\x7f]/.test(encoded))throw candidateTags.candidate_shape;
    const copy={doc:reply.doc,rev:reply.rev,view:{state:v.state,source:v.source,context:{generation:c.generation,symbol:c.symbol,interval:c.interval},snapshot:JSON.parse(encoded),candidateSha256:h},
     ...(Object.hasOwn(reply,'retainedSymbol')?{retainedSymbol:reply.retainedSymbol}:{})};
-   const digest=await crypto.subtle.digest('SHA-256',Uint8Array.from(encoded,ch=>ch.charCodeAt(0)));
+   let digest;
+   try{digest=await crypto.subtle.digest('SHA-256',Uint8Array.from(encoded,ch=>ch.charCodeAt(0)));
+    if(Object.prototype.toString.call(digest)!=='[object ArrayBuffer]'||digest.byteLength!==32)throw Error('digest-result');
+   }catch(_){throw candidateTags.candidate_check_unavailable}
    const hex=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
-   if(hex!==h)throw Error('candidate-digest');
+   if(hex!==h)throw candidateTags.candidate_digest;
    return copy;
  }
  // UI deadline is a consumption boundary, not cancellation or no-GET proof.
@@ -142,7 +164,8 @@ function buildPilot(html,{replyDeadlineMs=10000}={}){
      // Timer callbacks can be delayed by event-loop stalls; enforce at consume.
      if(performance.now()>=end)throw timeoutTag;
      return {result,end};
-   }finally{clearTimeout(timer)}
+   }catch(error){if(performance.now()>=end)throw timeoutTag;throw error}
+   finally{clearTimeout(timer)}
  }
  async function send(op){const n=++rev,sym=selected();if(confirmedReceiptFault)showReceiptFault();else clear(op==='refresh'?'loading':op==='ack'?'marking_history':'checking_context');el('Refresh').disabled=true;
    try{const {result:reply,end}=await bounded({doc,rev:n,op,sym});if(n!==rev||sym!==selected())return;if(performance.now()>=end)throw timeoutTag;if(reply?.doc!==doc||reply.rev!==n)throw Error('bridge-context');
@@ -159,7 +182,7 @@ function buildPilot(html,{replyDeadlineMs=10000}={}){
     apply(reply.view);
     if(op==='open'&&el('Status').dataset.state==='bridge_fault'){el('Symbol').value=sym;throw Error('open-projection')}
     if(op==='ack'&&el('Status').dataset.state==='no_current_snapshot')el('Status').textContent='Неизвестные исходы отмечены. Это не разрешает новый запрос: допуск проверяется отдельно.';enabled=true}
-   catch(error){if(n===rev){if(confirmedReceiptFault)showReceiptFault();else{clear(error===timeoutTag?'bridge_timeout':'bridge_fault');if(!enabled)el('Status').textContent+=' Если связь не открылась, перезагрузи стенд.'}}}
+   catch(error){if(n===rev){if(confirmedReceiptFault)showReceiptFault();else{showBridgeFailure(error);if(!enabled)el('Status').textContent+=' Если связь не открылась, перезагрузи стенд.'}}}
    finally{if(n===rev)el('Refresh').disabled=!enabled||['historical_delivery_unresolved','receipt_fault'].includes(el('Status').dataset.state)}
  }
  el('Symbol').onchange=()=>send('select');el('Refresh').onclick=()=>{if(enabled&&el('Status').dataset.state!=='receipt_fault')return send('refresh')};el('Ack').onclick=()=>{if(enabled&&el('Status').dataset.state!=='receipt_fault')return send('ack')};
