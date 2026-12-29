@@ -1,4 +1,4 @@
-"""V104. Optional candidate overlay on blink_panel for labelled YUV420p clips.
+"""V105. Optional candidate overlay on blink_panel for labelled YUV420p clips.
 
 Based on the absolute-colour search and partition proposed in #1207.
 Interior chroma check adapted from #1211, only on identical controls.
@@ -99,12 +99,22 @@ def _size(mask, area, contrast):
     return dict(result, state='close')
 
 
-def _compressed(src, trial, box, colour):
+def _rare(mask, box):
+    """Visible 2..10 px ring only, excluding the actual clipped inner box."""
+    def area(pad):
+        return mask[panel._cut(panel._pad(box, pad), 1)]
+    outer, inner = area(10), area(2)
+    samples = outer.size - inner.size
+    return samples >= 32 and 10 * (int(outer.sum()) - int(inner.sum())) <= samples
+
+
+def _compressed(src, trial, box, colour, *, textured=False):
     """Conservative fallback for ringing near a strong rectangular mark.
 
     Require a quiet source surround and an almost solid interior. One luma
     pixel inset excludes partially mixed 4:2:0 cells on odd edges. Do not
     promote the result or silently drop the original background warning.
+    Optional #1235 variant uses local rarity instead of quiet surroundings.
     """
     x, y, r, b = box
     h, w = b-y, r-x
@@ -122,12 +132,17 @@ def _compressed(src, trial, box, colour):
             return None
         base = float(np.median(values))
         error = abs(values-base)
-        if error.max() > 28 or (error > 6).mean() > .12:
+        if not textured and (error.max() > 28 or (error > 6).mean() > .12):
             return None
         contrast.append(abs(level-base))
-    if max(contrast) < 40:
+    if textured:
+        if contrast[0] < 21 and max(contrast[1:]) < 14:
+            return None
+    elif max(contrast) < 40:
         return None
     old = _mask(src, colour)
+    if textured and not _rare(old, box):
+        return None
     if old[y+1:b-1, x+1:r-1].mean() < .90:
         return None
     target = _mask(trial, colour)
@@ -176,7 +191,7 @@ def _isolation(rank, mask, core, h, w, sparse=None):
             sparse[i, col] = density <= .02
 
 
-def _search(src, trial, ref, box, reasons, *, prefer_sparse=False):
+def _search(src, trial, ref, box, reasons, *, prefer_sparse=False, busy_surround=False):
     x, y, r, b = box
     h, w = b-y, r-x
     g = MARGIN
@@ -193,6 +208,10 @@ def _search(src, trial, ref, box, reasons, *, prefer_sparse=False):
     extensions = None
     if fallback:
         proposal = _compressed(src, trial, box, colour)
+        if proposal is None and busy_surround:
+            proposal = _compressed(src, trial, box, colour, textured=True)
+            if proposal is not None:
+                flags.add('busy_surround')
         if proposal is None:
             return [], False, sorted(flags), [], False, [], False
         target, core, live, extensions = proposal
@@ -241,6 +260,21 @@ def _search(src, trial, ref, box, reasons, *, prefer_sparse=False):
     remaining = np.where(live, score, -1)
     places, more = pick(remaining, ())
     extra, overflow = pick(np.where(extensions, score, -1), places) if has_extra else ([], False)
+    # Ignore shifted windows overlapping the same object, but veto disjoint
+    # extensions and competing locations. Keep the warning for manual review.
+    if 'busy_surround' in flags:
+        if extra:
+            return [], False, sorted(flags | {'extension_veto'}), [], False, [], False
+        if len(places) != 1 or places[0]['size']['state'] != 'close':
+            return [], False, sorted(flags | {'ambiguous_extent'}), [], False, [], False
+        # Compression can erase just enough of a second icon to fail the
+        # strict interior test. A weaker disjoint match can veto, never win.
+        rivals = core >= .60*h*w
+        rivals[site] = False
+        j, i = places[0]['box'][:2]
+        rivals[max(0, i-h+1):i+h, max(0, j-w+1):j+w] = False
+        if rivals.any():
+            return [], False, sorted(flags | {'possible_rival'}), [], False, [], False
     separate, hidden = [], False
     if more:
         # #1231. Keep the standard list available: a crowded icon may be real.
@@ -274,7 +308,8 @@ def _partition(trial, ref, box, places, skipped):
     return parts
 
 
-def inspect(source, copy, control, size, count, marks, *, prefer_sparse=False):
+def inspect(source, copy, control, size, count, marks, *, prefer_sparse=False,
+            busy_surround=False):
     """Same contract as blink_panel. busy is absent on unavailable/unlabelled rows.
 
     Counts are copy vs control, in priority order site, near, candidate, then
@@ -289,8 +324,11 @@ def inspect(source, copy, control, size, count, marks, *, prefer_sparse=False):
     With prefer_sparse=True, exchange up to two crowded extras for
     isolated alternatives. This may hide a true mark in a cluster.
     Neither supplementary list changes changed_parts or earns credit.
+    busy_surround permits a secondary search on bit-identical controls only.
+    A single similar extent is still uncertain. Multiple disjoint matches or
+    extended areas veto this hint. An empty list never proves absence.
     """
-    panel.loss._require(type(prefer_sparse) is bool)
+    panel.loss._require(type(prefer_sparse) is bool and type(busy_surround) is bool)
     inputs = (source, copy, control)
     panel.loss._require(all(type(seq) in (list, tuple) for _, seq in inputs))
     frozen = [(times, tuple(seq)) for times, seq in inputs]
@@ -304,7 +342,8 @@ def inspect(source, copy, control, size, count, marks, *, prefer_sparse=False):
         box = path[n-start]
         src, trial, ref = [tuple(panel.loss._planes(seq[n], size)) for _, seq in frozen]
         places, more, why, extra, overflow, other, hidden = _search(
-            src, trial, ref, box, row['reasons'], prefer_sparse=prefer_sparse)
+            src, trial, ref, box, row['reasons'], prefer_sparse=prefer_sparse,
+            busy_surround=busy_surround)
         searched = not why or 'interior_search' in why
         parts = _partition(trial, ref, box, places, not searched)
         panel.loss._require(sum(parts.values()) == row['changed_samples'])
