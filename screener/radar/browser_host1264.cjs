@@ -2,11 +2,11 @@
 // A private Playwright binding for one harness-owned local file and main frame.
 // Not a general browser/native bridge. Only two synthetic symbols and four ops.
 function bindPilot(session,url){
- let current=null,gen=0,busy=false,retired=new Set();
+ let current=null,lastBoundSymbol=null,gen=0,busy=false,retired=new Set();
  const deny=()=>{throw Error('pilot-binding-context')};
  // Only a receipt fault or terminal close confirmed by the session may be exposed as such.
  // Other exceptions retain the original fail-closed binding behavior.
- const establish=sym=>{try{session.setContext(++gen,sym);current.bound=true}catch(e){if(!['receipt_fault','closed'].includes(session.view?.state))throw e}};
+ const establish=sym=>{try{session.setContext(++gen,sym);current.bound=true;if(session.view?.context?.symbol===sym)lastBoundSymbol=sym}catch(e){if(!['receipt_fault','closed'].includes(session.view?.state))throw e}};
  return async function(source,m){
   if(source.frame!==source.page.mainFrame()||source.frame.url()!==url||!m||Object.keys(m).sort().join('|')!=='doc|op|rev|sym'||!['SYNUSDT','ALTUSDT'].includes(m.sym)||typeof m.doc!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(m.doc)||!Number.isSafeInteger(m.rev)||m.rev<1)deny();
   const {doc,rev,op,sym}=m;
@@ -16,7 +16,10 @@ function bindPilot(session,url){
    // A new document starts with an HTML default, not a confirmed new
    // selection. Retain only the previous bound symbol in this binding.
    // New binding/session has no inherited choice or recovered snapshot.
-   const selected=current?.bound?current.sym:sym;
+   // A real terminal close cannot bind a context. Preserve only the last
+   // verified choice as display history across closed-document reloads.
+   // This does not authorize an ACK/GET, nor remember a refused select.
+   const selected=session.view?.state==='closed'?(lastBoundSymbol??sym):(current?.bound?current.sym:sym);
    if(selected!==sym)retainedSymbol=selected;
    if(current)retired.add(current.doc);current={doc,rev,sym:selected,bound:false};
    establish(selected);
