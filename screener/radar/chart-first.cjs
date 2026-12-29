@@ -196,4 +196,50 @@ change("   const until=Number.isSafeInteger(target)&&target<=8640000000000000?\n
     }
    }`);
 change("   lastNotice='Пауза до '+kyivExact(cooldown)+' по Киеву.';", `   lastNotice=unknown?'Срок ограничения Binance неизвестен: Retry-After недоступен или некорректен. Запросы остановлены до подтверждения разрешённого срока; локальный таймер не снимает запрет.':'Пауза до '+kyivExact(cooldown)+' по Киеву.';`);
+// Parse only complete, unambiguous Retry-After values. Date.parse alone accepts arbitrary
+// strings (e.g. "soon 5 GMT") and silently normalizes impossible dates and weekdays.
+change("const requestPause=(()=>{",String.raw`function readRetryAfter(response){
+ const at=Date.now(),raw=response.headers?.get('Retry-After');
+ if(raw===null||raw===undefined)return {at,present:false,target:null};
+ const value=typeof raw==='string'?raw.trim():'';
+ let target=NaN;
+ if(/^\d+$/.test(value)){
+  const seconds=Number(value);
+  if(Number.isSafeInteger(seconds)&&seconds>=0)target=at+seconds*1000
+ }else if(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4} \d{2}:\d{2}:\d{2} GMT$/.test(value)){
+  const date=Date.parse(value);
+  if(Number.isSafeInteger(date)&&new Date(date).toUTCString()===value)target=date
+ }
+ return {at,present:true,target:Number.isSafeInteger(target)&&target>=0&&target<=8640000000000000?target:null}
+}
+const requestPause=(()=>{`);
+change("fallback=false,unknown=false;const unknownKey", "fallback=false,unknown=false,monoUntil=0;const unknownKey");
+change("if(![418,429].includes(http)||!Number.isSafeInteger(at)||at<=0||\n          !Number.isSafeInteger(until)||until<at+minimum", "if(![418,429,503].includes(http)||!Number.isSafeInteger(at)||at<=0||\n          !Number.isSafeInteger(until)||until<at+(http===503?0:minimum)");
+change("return unknown||now<cooldown;", "return unknown||now<cooldown||performance.now()<monoUntil;");
+change(String.raw`function remember(response){
+   const at=Date.now(),value=response.headers?.get('Retry-After')?.trim()||'';
+   const target=/^\d+(?:\.\d+)?$/.test(value)?at+Math.ceil(Number(value)*1000):
+     value.endsWith('GMT')?Date.parse(value):NaN;
+   const known=Number.isSafeInteger(target)&&target<=8640000000000000;
+   const until=known?Math.max(at+minimum,target):at+minimum;`, `function remember(response,parsed=readRetryAfter(response)){
+   const {at,target}=parsed,known=target!==null,floor=response.status===503?0:minimum;
+   const until=known?Math.max(at+floor,target):at+floor;
+   monoUntil=Math.max(monoUntil,performance.now()+Math.max(0,until-at));`);
+change(":'Пауза до '+kyivExact(cooldown)+' по Киеву.';", ":Date.now()>=cooldown&&performance.now()<monoUntil?'Пауза по монотонным часам ещё '+Math.ceil((monoUntil-performance.now())/1000)+' с. Проверь часы устройства.':'Пауза до '+kyivExact(cooldown)+' по Киеву.';");
+// Explicit, readable 503 deadline is also an origin guard for other consumers using get().
+// An absent/unexposed 503 header cannot be distinguished; keep the bounded local policy.
+// A visible but invalid value is an unresolved condition, not permission to retry in 20s.
+change("   if(!r.ok)throw Object.assign(Error('Binance · HTTP '+r.status)",`   if(r.status===503){
+    const parsed=readRetryAfter(r);
+    if(parsed.present){
+     requestPause.remember(r,parsed);
+     if(parsed.target===null)throw Object.assign(Error(requestPause.notice()),{fatal:true,http:503,issue:'cooldown'});
+     const retryAfterMs=Math.max(0,parsed.target-parsed.at);
+     throw Object.assign(Error('Binance · HTTP 503 · видимый Retry-After '+Math.ceil(retryAfterMs/1000)+' с'),{http:503,retryAfterMs})
+    }
+   }
+   if(!r.ok)throw Object.assign(Error('Binance · HTTP '+r.status)`);
+change("retryAt=Math.max(retryAt,performance.now()+wait)", "retryAt=Math.max(retryAt,performance.now()+Math.max(wait,e.retryAfterMs??0))");
+change("else note('Нет свежих данных · повтор через '+(10*2**failures)+' с','#ffc36c')", "else note('Нет свежих данных · повтор через '+Math.max(10*2**failures,Math.ceil((retryAt-performance.now())/1000))+' с','#ffc36c')");
+change("remaining>0?Math.ceil(remaining):10000*2**failures", "remaining>0?Math.min(2147483647,Math.ceil(remaining)):10000*2**failures");
 fs.writeFileSync(process.argv[3],html,{flag:'wx'});
