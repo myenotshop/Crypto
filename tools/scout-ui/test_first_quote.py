@@ -49,8 +49,8 @@ class Quotes(unittest.TestCase):
 
         with patch.object(case.fx, "obs", tick), patch.object(case, "_policy", answer), \
                 patch.object(case.trial, "run", save), patch.object(case, "_world", side_effect=AssertionError):
-            if error is ValueError:
-                with self.assertRaisesRegex(ValueError, "Unverified quote refusal"):
+            if isinstance(error, str):
+                with self.assertRaisesRegex(ValueError, error):
                     store.new()
             elif error:
                 with self.assertRaises(error) as caught:
@@ -123,7 +123,7 @@ class Quotes(unittest.TestCase):
             def amend(role, reply):
                 if role == "local":
                     reply[A if mode == "pass" else B] = case.decision(mode, case.D, 71)
-            self.capture(quotes, change=amend, error=ValueError)
+            self.capture(quotes, change=amend, error="Unverified quote refusal")
             self.assertFalse(list(self.receipts.iterdir()))
             self.assertEqual(transition.inspect(self.root, self.name, self.token)[0], 2)
             code, text = publishing_reply.inspect(self.root, self.early, self.name, self.token)
@@ -136,6 +136,27 @@ class Quotes(unittest.TestCase):
                 self.assertNotIn("срез 60 · уровень", text)
             else:
                 self.assertIn("срез 70 · уровень 71 · котировка", text)
+
+    def test_unused_quote_with_frozen_journal_is_not_registration(self):
+        import publishing_reply
+
+        def decline(role, reply):
+            if role == "local":
+                reply[A] = case.decision("pass", case.D, 60, "Пропуск")
+
+        self.capture({60: 61}, change=decline, error="Unverified fixture budget")
+        self.assertTrue((self.folder / "plan" / "journal" / "frozen").is_file())
+        self.assertFalse(list(self.receipts.iterdir()))
+        self.assertEqual(transition.inspect(self.root, self.name, self.token)[0], 2)
+        code, text = publishing_reply.inspect(self.root, self.early, self.name, self.token)
+        self.assertEqual(code, 0, text)
+        self.assertIn("Общий план и исполнение не подтверждены", text)
+        self.assertNotIn(app.REFUSAL, text)
+        self.assertNotIn(app.BUDGET, text)
+        for view in (text, first.inspect(self.early, self.name, self.token)[1]):
+            self.assertIn("Пропуск", view)
+            self.assertIn("срез 60 · котировка 61 · связь с отказом неизвестна", view)
+            self.assertNotIn("уровень 60", view)
 
     def test_restart_and_lost_receipt(self):
         self.capture({60: 61}, error=app.QuoteMismatch)
