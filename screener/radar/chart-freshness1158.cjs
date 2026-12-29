@@ -21,7 +21,7 @@ function sandbox(local, server) {
   return {status:200,ok:true,json:async()=>path==='time'?{serverTime:server}:Array.from({length:gap?50:51},(_,i)=>[end-(50-i)*STEP,p+i,p+i+8,p+i-1,p+i+2,1,end-(50-i)*STEP+STEP-1]).filter((_,i)=>!gap||i!==48)};
  };
  const later=(f,t)=>{if(t>=10000)timer={f,t};return timer};
- const ctx=vm.createContext({document:doc,AbortController,crypto:require('node:crypto'),Date:Clock,setTimeout:later,clearTimeout:id=>{if(timer===id)timer=null},setInterval(){},requestAnimationFrame(){},performance,fetch:mock});
+ const ctx=vm.createContext({localStorage:require('./chart-pause-test-storage.cjs').memoryStorage(),document:doc,AbortController,crypto:require('node:crypto'),Date:Clock,setTimeout:later,clearTimeout:id=>{if(timer===id)timer=null},setInterval(){},requestAnimationFrame(){},performance,fetch:mock});
  for(const s of scripts)vm.runInContext(s,ctx);
  return {ids,calls,clock(l,s){local=l;server=s;},gap(v){gap=v},delay(){hold=new Promise(resolve=>{release=resolve;})},release(){release();release=null;},timer:()=>timer};
 }
