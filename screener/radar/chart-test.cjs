@@ -18,7 +18,7 @@ const mock=async url=>{
 };
 const later=(f,t)=>{if(t>=10000)timer={f,t};return timer};
 class FixtureClock extends Date { static now(){return 900000*50+3000;} }
-const env=vm.createContext({Date:FixtureClock,document:doc,AbortController,crypto:require('node:crypto'),setTimeout:later,clearTimeout:id=>{if(timer===id)timer=null},setInterval(){},requestAnimationFrame(){},performance:{now:()=>mono},fetch:mock});
+const env=vm.createContext({localStorage:require('./chart-pause-test-storage.cjs').memoryStorage(),Date:FixtureClock,document:doc,AbortController,crypto:require('node:crypto'),setTimeout:later,clearTimeout:id=>{if(timer===id)timer=null},setInterval(){},requestAnimationFrame(){},performance:{now:()=>mono},fetch:mock});
 for(const s of scripts)vm.runInContext(s,env);
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 (async()=>{
