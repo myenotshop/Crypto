@@ -608,4 +608,39 @@ change("   const own503=e.http===503&&Number.isFinite(e.retryAfterMs)&&e.retryAf
 change("   if(graphSharedNotice===null)showGraphLocal(el('Status').textContent);","   if(graphSharedNotice===null)showGraphLocal(graphRetryNotice(retryAt-performance.now()),true);");
 change("showGraphLocal(temporary?'Поздний отказ сервера · пауза не менее 20 с.':graphOpaqueNotice);","showGraphLocal(temporary?graphRetryNotice(retryAt-performance.now()):graphOpaqueNotice,temporary);");
 
+
+// M: a cancelled graph response with a known unbound 5xx has the same
+// minimum local recovery policy as a cancelled radar response. Keep the
+// latest *existing* intent, never revive stopped work or step past a guard.
+change("if(graph&&signal.aborted&&!requestPause.refresh())graphLateFailure(503);","if(graph&&signal.aborted&&parsed.target!==null&&parsed.target<=parsed.at)graphLateFailure(503,graphEntry.boundToPause);");
+change("if(signal.aborted){if(graph)graphLateFailure(r.status);","if(signal.aborted){if(graph)graphLateFailure(r.status,graphEntry.boundToPause);");
+change(`graphLateFailure=http=>{
+ const temporary=Number.isInteger(http)&&http>=500&&http<=599;
+ if(temporary)retryAt=Math.max(retryAt,performance.now()+20000);
+ else unresolvedGraphAccess=true;
+ if(!active&&!job&&!queuedLoad)return; // archive/explicit pause stay intact
+ stopFeed(rows.length?'Нет свежих данных · автообновление остановлено · сохранённый график':'Нет свежих данных · автообновление остановлено');
+ showGraphLocal(temporary?graphRetryNotice(retryAt-performance.now()):graphOpaqueNotice,temporary);
+};`,`graphLateFailure=(http,bound)=>{
+ if(Number.isInteger(http)&&http>=500&&http<=599){radarLateTemporary(bound,'графика');return}
+ unresolvedGraphAccess=true;
+ if(!active&&!job&&!queuedLoad)return; // archive/explicit pause stay intact
+ stopFeed(rows.length?'Нет свежих данных · автообновление остановлено · сохранённый график':'Нет свежих данных · автообновление остановлено');
+ showGraphLocal(graphOpaqueNotice);
+};`);
+change("radarLateTemporary=bound=>{\n retryAt=Math.max(retryAt,performance.now()+20000);\n if(!active&&!job&&!queuedLoad)return;\n const held=requestPause.refresh();",`radarLateTemporary=(bound,source='радара')=>{
+ retryAt=Math.max(retryAt,performance.now()+20000);
+ if(history)return;
+ const held=requestPause.refresh();
+ if(!active&&!job&&!queuedLoad){
+  // A previously completed *owned* local notice is no longer true. Do not
+  // overwrite independent views or create a new request/timer.
+  if(ownsGraphStatus()&&graphLocalNotice!==null&&!unresolvedGraphAccess){
+   if(held&&!requestPause.waitingRadarOnly())showGraphSharedPause();
+   else showGraphLocal(graphRetryNotice(retryAt-performance.now()),true)
+  }
+  return
+ }`);
+change("note('Нет свежих данных · поздний временный отказ радара · повтор не ранее '+Math.ceil(remaining/1000)+' с','#ffc36c');","note('Нет свежих данных · поздний временный отказ '+source+' · повтор не ранее '+Math.ceil(remaining/1000)+' с','#ffc36c');");
+
 fs.writeFileSync(process.argv[3],html,{flag:'wx'});
