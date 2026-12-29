@@ -9,10 +9,32 @@ from unittest.mock import patch
 import case_screen as case
 import listing_radar as listings
 from memory import as_bytes
+import test_verified_radar as fixtures
 
 
 def contents(root):
     return {f.relative_to(root): f.read_bytes() for f in root.rglob("*") if f.is_file()}
+
+
+class GroupRecovery(TestCase):
+    def test_missing_group_marker_before_first_disclosure(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            key, scans, assignments = fixtures.prepare(root)
+            args = fixtures.PLAN, key, scans
+            case.radar.freeze(*args, assignments)
+            original = contents(root)
+            status = [r["status"] for r in case.radar.inspect(*args)]
+            self.assertEqual(status, ["decided", "empty", "decided"])
+            marker = root / "trial-2" / "cohort.json"
+            marker.unlink()
+            previous = contents(root)
+            with self.assertRaisesRegex(ValueError, "Decision set changed"):
+                case.radar.inspect(*args)
+            self.assertEqual(contents(root), previous)
+            marker.write_bytes(original[marker.relative_to(root)])
+            self.assertEqual([r["status"] for r in case.radar.inspect(*args)], status)
+            self.assertEqual(contents(root), original)
 
 
 class Recovery(TestCase):
@@ -40,7 +62,7 @@ class Recovery(TestCase):
         folder = self.root / "all_pass"
         policy = case._policy
         with patch.object(case, "_policy", lambda _, xs, scores: policy("B", xs, scores)):
-            pin = case.prepare(folder)
+            case.prepare(folder)
         registration, head, key, listing, prefix, *_ = json.loads((folder/"frozen").read_bytes())
         self.assertEqual((folder/"trial/plan.json").read_bytes(),
                          (self.source/"trial/plan.json").read_bytes())
