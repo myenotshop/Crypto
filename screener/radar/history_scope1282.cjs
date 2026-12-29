@@ -4,6 +4,9 @@
 const A=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),net=require('node:net'),cp=require('node:child_process'),vm=require('node:vm'),crypto=require('node:crypto'),{performance}=require('node:perf_hooks'),{DatabaseSync}=require('node:sqlite');
 const {GraphSession,provisionReceipt}=require('./graph_session1262.cjs'),{buildPilot}=require('./browser_pilot1264.cjs'),{bindPilot}=require('./browser_host1264.cjs');
 const html=path.resolve(process.argv[2]),old=process.argv[3]==='old',now=1798531590000,step=60000,base=Math.floor(now/step)*step;
+const checked=process.argv[3]==='checked';
+const build=checked?require('./checked_view1281.cjs').buildChecked:buildPilot;
+const binder=checked?require('./checked_view1281.cjs').bindChecked:bindPilot;
 const time=JSON.stringify({serverTime:now}),data=JSON.stringify(Array.from({length:8},(_,i)=>[base-(7-i)*step,'100','105','99','103','1',base-(7-i)*step+step-1]));
 const http=d=>'HTTP/1.1 200 Fixture\r\nContent-Type: application/json\r\nContent-Length: '+Buffer.byteLength(d)+'\r\nConnection: close\r\n\r\n'+d;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -22,19 +25,45 @@ async function rig(seed,check){
  const srv=net.createServer(s=>{sockets.add(s);s.on('close',()=>sockets.delete(s));s.on('error',()=>{});let b='';s.on('data',x=>{b+=x;if(!b.includes('\r\n\r\n'))return;s.removeAllListeners('data');const line=b.split('\r\n')[0];wire.push(line);if(line==='GET /fixture/time HTTP/1.1')s.end(http(time));else if(/^GET \/fixture\/klines\?symbol=(SYNUSDT|ALTUSDT)&interval=1m&limit=151 HTTP\/1\.1$/.test(line))s.end(http(data));else{bad.push(line);s.destroy()}})});
  await new Promise(r=>srv.listen(0,'127.0.0.1',r));try{
   session=new GraphSession({receipt,gate,port:srv.address().port,html,boundRoute:true});
-  const text=buildPilot(html),script=text.match(/<script>([\s\S]+)<\/script>/)[1],url='file:///isolated-ah.html',frame={url:()=>url},page={mainFrame:()=>frame},bind=bindPilot(session,url);
+  const text=build(html),script=text.match(/<script>([\s\S]+)<\/script>/)[1],url='file:///isolated-ah.html',frame={url:()=>url},page={mainFrame:()=>frame},bind=binder(session,url);
   function model(){
    const el={};for(const m of text.matchAll(/id="sw(\w+)"/g))el[m[1]]={textContent:'',innerHTML:'',dataset:{},children:[],replaceChildren(){this.innerHTML=''}};
    Object.assign(el.Symbol,{value:'SYNUSDT'});Object.assign(el.Width,{value:'1'});Object.assign(el.Mode,{value:'all'});Object.assign(el.Layer,{checked:true});
-   vm.runInNewContext(script,{document:{getElementById:()=>({querySelector:s=>el[s.slice(3)]})},crypto,performance,setTimeout,clearTimeout,window:{enotPilot:async m=>{ops.push(m.op+':'+m.sym);let r=JSON.parse(JSON.stringify(await bind({frame,page},m)));return mutate?mutate(r):r}}},{timeout:2000});
+   vm.runInNewContext(script,{document:{getElementById:()=>({querySelector:s=>el[s.slice(3)]})},crypto,performance,setTimeout,clearTimeout,window:{enotPilot:async m=>{ops.push(m.op+':'+m.sym);let r=JSON.parse(JSON.stringify(await bind({frame,page},m)));return mutate&&m.op!=='confirm'?mutate(r):r}}},{timeout:2000});
    return el;
   }
   let e=model();await until(()=>!!e.Status.dataset.state&&e.Status.dataset.state!=='loading'&&e.Status.textContent!=='Подключение локального стенда');await sleep(20);
-  await check({get e(){return e},state:()=>e.Status.dataset.state,blind:()=>{A.deepEqual(rec(),historyBefore);A.deepEqual(T(),gateBefore);A.deepEqual(wire,[]);A.equal(e.Canvas.innerHTML,'')},rec,T,historyBefore,gateBefore,wire,ops,model:async()=>{e=model();await sleep(30)},mutate:f=>{mutate=f},session});
+  await check({get e(){return e},state:()=>e.Status.dataset.state,blind:()=>{A.deepEqual(rec(),historyBefore);A.deepEqual(T(),gateBefore);A.deepEqual(wire,[]);A.equal(e.Canvas.innerHTML,'')},rec,T,historyBefore,gateBefore,wire,ops,receipt,model:async()=>{e=model();await sleep(30)},mutate:f=>{mutate=f},session});
   A.deepEqual(bad,[]);
  }finally{try{session?.close()}catch{};sockets.forEach(s=>s.destroy());await new Promise(r=>srv.close(r));fs.rmSync(dir,{recursive:true,force:true})}
 }
 (async()=>{
+ if(checked||process.argv[3]==='baseline'){
+  await rig([['SYNUSDT',3]],async f=>{
+   for(const change of [h=>h[0].symbol='ALTUSDT',h=>h[0].count=2,h=>h.push({symbol:'ZZZUSDT',count:1})]){
+    f.mutate(r=>{change(r.view.unknownHistory);return r});
+    await f.model();f.blind();
+    A.equal(f.state(),checked?'bridge_fault':'historical_delivery_unresolved');
+    A.equal(f.e.Ack.disabled,checked);
+    if(checked){await f.e.Ack.onclick();f.blind();A.equal(f.e.Ack.disabled,true)}
+   }
+   f.mutate(null);await f.model();A.equal(f.state(),'historical_delivery_unresolved');A.equal(f.e.Ack.disabled,false);f.blind();
+   console.log(checked?'PASS changed symbol/count/extra group blocked, direct ACK refused, reload restores':'REPRO AH plausible wrong symbol/count/extra group enabled ACK');
+  });
+  if(!checked)return;
+  await rig([['SYNUSDT',3]],async f=>{
+   // Same symbol and count, different pending identity after the UI read.
+   const db=new DatabaseSync(f.receipt);
+   try{db.exec("BEGIN IMMEDIATE; INSERT INTO receipts(attempt,generation,symbol,event,detail) VALUES('00000000-0000-0000-0000-000000000001',0,'SYNUSDT','unresolved_on_restart','delivery_unknown_not_no_get'),('00000000-0000-0000-0000-000000000002',1,'SYNUSDT','started','synthetic_loopback'); COMMIT")}finally{db.close()}
+   const changed=f.rec();A.equal(f.session.history().filter(a=>!a.done).length,1);
+   await f.e.Ack.onclick();A.equal(f.state(),'bridge_fault');A.equal(f.e.Ack.disabled,true);
+   A.deepEqual(f.rec(),changed);A.deepEqual(f.T(),f.gateBefore);A.deepEqual(f.wire,[]);
+   await f.model();A.equal(f.state(),'historical_delivery_unresolved');
+   await f.e.Ack.onclick();A.equal(f.state(),'no_current_snapshot');A.equal(f.rec().length,changed.length+1);
+   A.equal(f.rec().at(-1).attempt,changed.at(-1).attempt);A.deepEqual(f.wire,[]);
+   console.log('PASS changed pending identity refused before ACK, intact reload permits only the new explicit ACK');
+  });
+ }
  await rig([['SYNUSDT',3]],async f=>{
   const e=f.e;A.equal(f.state(),'historical_delivery_unresolved');e.Symbol.value='ALTUSDT';await e.Symbol.onchange();f.blind();
   if(old){A.equal(e.Refresh.disabled,false);A.ok(!e.Status.textContent.includes('SYNUSDT'));console.log('REPRO AG: ALT heading, unlabelled SYN history, refresh enabled, actual receipt unchanged');return}
