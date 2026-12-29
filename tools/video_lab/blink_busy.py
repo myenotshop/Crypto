@@ -1,4 +1,4 @@
-"""V105. Optional candidate overlay on blink_panel for labelled YUV420p clips.
+"""V106. Optional candidate overlay on blink_panel for labelled YUV420p clips.
 
 Based on the absolute-colour search and partition proposed in #1207.
 Interior chroma check adapted from #1211, only on identical controls.
@@ -13,9 +13,9 @@ MARGIN = 3
 LIMIT = 8
 
 
-def _mask(frame, colour):
+def _mask(frame, colour, tolerances=(14, 9, 9)):
     planes = [abs(p.astype('i2') - value) <= tol
-              for p, value, tol in zip(frame, colour, (14, 9, 9))]
+              for p, value, tol in zip(frame, colour, tolerances)]
     return planes[0] & (planes[1] & planes[2]).repeat(2, 0).repeat(2, 1)
 
 
@@ -191,6 +191,54 @@ def _isolation(rank, mask, core, h, w, sparse=None):
             sparse[i, col] = density <= .02
 
 
+def _recover(src, trial, box, colour, target, core, site):
+    """V106. Only for an empty textured search with an exact control.
+
+    Adapted from the change test in #1238. Keep the strict colour mask,
+    extent contract and weak-plane veto. Check both frames for rivals.
+    """
+    x, y, r, b = box
+    h, w = b-y, r-x
+    area = h*w
+    if min(w, h) < 12 or core[y, x] > .15*area:
+        return None
+    # Wider tolerance only for vetoes and checking the visible extent.
+    wide = (22, 13, 13)
+    old = _mask(src, colour, wide)
+    previous = _counts(old, h, w)
+    previous[site] = 0
+    if previous.max() >= .25*area:
+        return None
+    gained = _counts(target & ~old, h, w)
+    gained[site] = 0
+    i, j = divmod(int(gained.argmax()), gained.shape[1])
+    if gained[i, j] < .62*area or previous[i, j] > .08*area:
+        return None
+    # No ties resolved by making a weak runner-up into a second hint.
+    broad = _mask(trial, colour, wide)
+    rivals = _counts(broad, h, w) >= .25*area
+    # A second icon may decode outside even the wide colour band.
+    # A large disjoint change only vetoes, never supplies a location.
+    jump = np.zeros_like(target)
+    for a, b_plane, scale in zip(src, trial, SCALES):
+        delta = abs(np.subtract(a, b_plane, dtype='i2')) >= 32
+        jump |= delta if scale == 1 else delta.repeat(2, 0).repeat(2, 1)
+    rivals |= _counts(jump, h, w) >= .25*area
+    rivals[site] = False
+    rivals[max(0, i-h+1):i+h, max(0, j-w+1):j+w] = False
+    if rivals.any():
+        return None
+    rect = (j, i, j+w, i+h)
+    for p, z, value, tol in zip(trial, SCALES, colour, (3, 3, 3)):
+        if abs(float(np.median(p[panel._cut(rect, z)]))-value) > tol:
+            return None
+    size = _size(broad, rect, _contrast(src, box, colour))
+    if size['state'] != 'close':
+        return None
+    return dict(box=rect, size=size, fraction=float(core[i, j])/area,
+                clipped_ring=min(j, i, target.shape[1]-j-w, target.shape[0]-i-h) < MARGIN)
+
+
 def _search(src, trial, ref, box, reasons, *, prefer_sparse=False, busy_surround=False):
     x, y, r, b = box
     h, w = b-y, r-x
@@ -232,6 +280,10 @@ def _search(src, trial, ref, box, reasons, *, prefer_sparse=False, busy_surround
         extensions[site] = False
     has_extra = extensions is not None and extensions.any()
     if not has_extra and not live.any():
+        if 'busy_surround' in flags:
+            hint = _recover(src, trial, box, colour, target, core, site)
+            if hint is not None:
+                return [hint], False, sorted(flags | {'change_search'}), [], False, [], False
         return [], False, sorted(flags), [], False, [], False
     ring = _counts(np.pad(target, g), h+2*g, w+2*g) - core
     # Rank, never certify. A visible fragment of a larger icon can score perfectly.
@@ -325,6 +377,7 @@ def inspect(source, copy, control, size, count, marks, *, prefer_sparse=False,
     isolated alternatives. This may hide a true mark in a cluster.
     Neither supplementary list changes changed_parts or earns credit.
     busy_surround permits a secondary search on bit-identical controls only.
+    change_search denotes a less complete match on newly coloured pixels.
     A single similar extent is still uncertain. Multiple disjoint matches or
     extended areas veto this hint. An empty list never proves absence.
     """
