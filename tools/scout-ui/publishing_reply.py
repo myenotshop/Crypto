@@ -89,7 +89,7 @@ def _export(stage, entries):
     return outer, partial, draft
 
 
-def _observe(root, name, files):
+def _observe(root, name, files, linked=False):
     store = app.Episodes(root)
     folder, anchors = store.paths(name)
     stage = folder / "plan"
@@ -97,8 +97,17 @@ def _observe(root, name, files):
     trial = journal / "trial"
     for path in (root, store.sessions, store.receipts):
         app._directory(path)
-    require(first._names(folder) == {"plan"} and not first._names(anchors)
-            and store._claim(name) is None, "Already registered or disclosed")
+    require(first._names(folder) == {"plan"} and store._claim(name) is None,
+            "Other stage")
+    require(first._names(anchors) == ({"plan"} if linked else set()), "Wrong receipt set")
+    identity = None
+    if linked:
+        # No search for a second name. A matching link count proves no origin.
+        seal = anchors / "plan"
+        require(not seal.is_symlink() and seal.is_file(), "Unexpected receipt")
+        info = seal.stat()
+        require(info.st_nlink == 2, "Not a paired receipt")
+        identity = info.st_dev, info.st_ino
     extra = first._names(stage) - {"journal"}
     top = first._names(journal)
     sub = first._names(trial)
@@ -113,11 +122,12 @@ def _observe(root, name, files):
     temp = journal / temps[0] if temps else None
     progress = _sequence(journal, pending - set(temps), BINDINGS, temp)
     require(pending and (not extra or progress == (len(BINDINGS), None)), "Wrong stage")
+    require(not linked or extra == {"screen"}, "No final view")
     screen = _export(stage, extra) if extra else None
     for path, stamp in files.items():
         first._regular(journal / path)
         require(app.digest((journal / path).read_bytes()) == stamp, "Changed reply")
-    return progress, screen
+    return progress, screen, identity
 
 
 def local(path):
@@ -127,7 +137,7 @@ def local(path):
     return path
 
 
-def inspect(root, archive, name, trusted):
+def inspect(root, archive, name, trusted, *, linked=False):
     try:
         root, archive = local(root), local(archive)
         require(not root.samefile(archive) and root not in archive.parents
@@ -136,9 +146,12 @@ def inspect(root, archive, name, trusted):
         require(code == 0, "No trusted early answer")
         files = first._snapshot(archive, name, True)
         require(first._digest(name, files) == trusted, "Archive changed")
-        observed = _observe(root, name, files)
+        observed = _observe(root, name, files, linked)
         require(first.inspect(archive, name, trusted) == (code, text)
-                and _observe(root, name, files) == observed, "Unstable evidence")
+                and _observe(root, name, files, linked) == observed, "Unstable evidence")
+        if linked:
+            return 0, text + ("\nУ файла квитанции две ссылки. Источник второй неизвестен. "
+                              "Сверен только первый ответ. Квитанция и экран не проверены.")
         return 0, text + ("\nПроверен только первый ответ. Внешней квитанции плана нет. "
                           "Обрыв и утрата квитанции неразличимы. Экран и другие роли не проверены.")
     except Exception:
@@ -151,7 +164,9 @@ if __name__ == "__main__":
     parser.add_argument("root")
     parser.add_argument("archive")
     parser.add_argument("digest")
+    parser.add_argument("--linked", action="store_true",
+                        help="только первый ответ при двух ссылках на квитанцию")
     args = parser.parse_args()
-    code, message = inspect(args.root, args.archive, args.episode, args.digest)
+    code, message = inspect(args.root, args.archive, args.episode, args.digest, linked=args.linked)
     print(message)
     raise SystemExit(code)
