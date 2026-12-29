@@ -28,6 +28,19 @@ function provisionReceipt(file){
  try{config(db);db.exec(SCHEMA)}finally{db.close()}
  const d=fs.openSync(path.dirname(file),'r');try{fs.fsyncSync(d)}finally{fs.closeSync(d)}
 }
+// Receipt version 1 historically stored only endpoint names. New rows store
+// canonical verified byte identity, not raw payload, response authentication,
+// actual socket observation or market provenance. Never invent old digests.
+function readEvidence(detail,endpoint){
+ if(detail===endpoint)return null;
+ let e;
+ try{e=JSON.parse(detail)}catch(_){throw Error('receipt-read-evidence')}
+ if(!e||typeof e!=='object'||Array.isArray(e)||Object.keys(e).join('|')!=='endpoint|sha256|bytes|source|routeMode'||
+    e.endpoint!==endpoint||typeof e.sha256!=='string'||!/^[0-9a-f]{64}$/.test(e.sha256)||
+    !Number.isSafeInteger(e.bytes)||e.bytes<1||e.bytes>262144||e.source!=='synthetic_loopback'||
+    !['bound_fixture','legacy_fixture'].includes(e.routeMode)||JSON.stringify(e)!==detail)throw Error('receipt-read-evidence');
+ return Object.freeze(e);
+}
 const terminal=new Set(['validated_candidate','failed_unknown_delivery','failed_no_candidate','superseded','unresolved_on_restart']);
 function histories(db){
  const rows=db.prepare('SELECT seq,attempt,generation,symbol,event,detail FROM receipts ORDER BY seq').all();
@@ -41,9 +54,13 @@ function histories(db){
   }else{
    if(!a||a.done||a.generation!==r.generation||a.symbol!==r.symbol)throw Error('receipt-context');
    if(r.event==='read_intent'&&r.detail==='time'&&a.phase===0)a.phase=1;
-   else if(r.event==='read_delivered'&&r.detail==='time'&&a.phase===1)a.phase=2;
+   else if(r.event==='read_delivered'&&a.phase===1){readEvidence(r.detail,'time');a.phase=2;}
    else if(r.event==='read_intent'&&r.detail==='klines'&&a.phase===2)a.phase=3;
-   else if(r.event==='read_delivered'&&r.detail==='klines'&&a.phase===3)a.phase=4;
+   else if(r.event==='read_delivered'&&a.phase===3){
+     const first=readEvidence(a.events.find(e=>e.event==='read_delivered').detail,'time'),second=readEvidence(r.detail,'klines');
+     if((first===null)!==(second===null)||(first&&first.routeMode!==second.routeMode))throw Error('receipt-read-evidence');
+     a.phase=4;
+   }
    else if(terminal.has(r.event)){
      if(r.event==='validated_candidate'&&(a.phase!==4||!/^[0-9a-f]{64}$/.test(r.detail)))throw Error('receipt-candidate');
      a.done=true;
@@ -120,7 +137,7 @@ class GraphSession {
   let outstanding;try{outstanding=this.history().some(a=>!a.done)}catch(e){this.#fault=true;this.#view=empty('receipt_fault');throw e}
   if(outstanding){this.#view=empty('historical_delivery_unresolved');throw Error('historical-delivery-unresolved')}
   const c=this.#context, context=Object.freeze({generation:c.generation,symbol:c.symbol,interval:'1m'});const a={id:crypto.randomUUID(),...context};
-  this.#view=empty('loading',context);this.#busy=true;let phase='no_candidate', serverTime=null;
+  this.#view=empty('loading',context);this.#busy=true;let phase='no_candidate', serverTime=null;const evidence=[];
   const add=(event,detail)=>{try{this.#receipt.add(a,event,detail)}catch(e){this.#fault=true;this.#view=empty('receipt_fault');throw e}};
   try{
    add('started','synthetic_loopback');
@@ -128,15 +145,16 @@ class GraphSession {
     if(this.#context!==c||this.#closed)throw Error('superseded');
     const kind=endpoint==='time'?'time':'klines';
     add('read_intent',kind);phase='delivery_unknown';
-    const v=await c.handle.read(endpoint);
-    add('read_delivered',kind);phase='no_candidate';
-    if(kind==='time')serverTime=v?.serverTime;
-    return v;
+    const {value,evidence:ev}=await c.handle.readWithEvidence(endpoint);
+    const detail=JSON.stringify(ev);readEvidence(detail,kind);
+    add('read_delivered',detail);evidence.push(ev);phase='no_candidate';
+    if(kind==='time')serverTime=value?.serverTime;
+    return value;
    };
    const rows=await this.#market(c.symbol,'1m',read,null);
    if(this.#context!==c||this.#closed)throw Error('superseded');
    const frozenRows=Object.freeze(Array.from(rows,row=>Object.freeze(Array.from(row))));
-   const snapshot=Object.freeze({attempt:a.id,source:'synthetic_loopback',serverTime,rows:frozenRows});
+   const snapshot=Object.freeze({attempt:a.id,source:'synthetic_loopback',serverTime,rows:frozenRows,readEvidence:Object.freeze(evidence.slice())});
    return c.handle.publish(snapshot,value=>{
     // "validated candidate" is not a claim that a GUI painted it.
     // Only an in-memory current view can hold it; no replay after restart.
