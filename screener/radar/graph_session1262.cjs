@@ -63,6 +63,7 @@ class Receipt {
    catch(e){this.#db.close();throw e}
  }
  #check(){if(this.#failed)throw Error('receipt-sticky');const s=fs.lstatSync(this.#file);if(!s.isFile()||s.dev!==this.#identity[0]||s.ino!==this.#identity[1]){this.#failed=true;throw Error('receipt-replaced')}}
+ checkIdentity(){this.#check()}
  read(){this.#check();return histories(this.#db)}
  add(a,event,detail){
    this.#check();
@@ -86,7 +87,14 @@ class GraphSession {
   this.#market=graphMath(html);this.#receipt=new Receipt(receipt);
   try{this.#owner=new PipeOwner(gate,port)}catch(e){this.#receipt.close();throw e}
  }
- get view(){return this.#view}
+ get view(){
+  // Re-observe receipt path identity at the final memory-view boundary; an
+  // already returned object is historical, not a capability to publish.
+  if(!this.#closed&&!this.#fault&&this.#view.snapshot!==null){
+   try{this.#receipt.checkIdentity()}catch(_){this.#fault=true;this.#view=empty('receipt_fault')}
+  }
+  return this.#view;
+ }
  history(){return this.#receipt.read()}
  // Explicit historical closure; says NOTHING about whether an actual GET occurred.
  // It cannot clear the T authority. No automatic retry and no recovered snapshot.
