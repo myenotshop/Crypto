@@ -17,7 +17,7 @@ function sim(){
   const data=p==='time'?{serverTime:clock}:mut(Array.from({length:51},(_,i)=>{const t=end-(50-i)*STEP;return [t,'100.000','105.00','99.0','102.00','1',t+STEP-1]}));
   return {status:200,ok:true,json:async()=>data};
  };
- const ctx=vm.createContext({document:doc,Date:Clock,AbortController,crypto:require('node:crypto'),setTimeout(){},clearTimeout(){},setInterval(){},requestAnimationFrame(){},performance,fetch});
+ const ctx=vm.createContext({localStorage:require('./chart-pause-test-storage.cjs').memoryStorage(),document:doc,Date:Clock,AbortController,crypto:require('node:crypto'),setTimeout(){},clearTimeout(){},setInterval(){},requestAnimationFrame(){},performance,fetch});
  for(const s of scripts)vm.runInContext(s,ctx);
  return {ids,calls,mutate(f){mut=f},advance(){clock+=STEP}};
 }
