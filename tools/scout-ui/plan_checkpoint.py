@@ -16,6 +16,7 @@ if __name__ == "__main__":
 
 from publishing_reply import app, first, local, require
 import refusal_history as refusal
+import reply_context
 
 
 def _state(root, name):
@@ -40,10 +41,7 @@ def _state(root, name):
 def _verify(root, archive, name, trusted, prior):
     require(not root.samefile(archive) and root not in archive.parents
             and archive not in root.parents, "Separate copies required")
-    code, text = first.inspect(archive, name, trusted)
-    require(code == 0, "Unverified first reply")
-    files = first._snapshot(archive, name, True)
-    require(first._digest(name, files) == trusted, "Archive changed")
+    files, text = reply_context.describe(archive, name, trusted)
     stage, raw, stamp = _state(root, name)
     journal = stage / "journal"
     for path, digest in files.items():
@@ -63,14 +61,13 @@ def _verify(root, archive, name, trusted, prior):
         for role in app.case.ROLES:
             body = json.loads((journal / "trial" / (role + ".json")).read_bytes())["body"]
             require(body["failure"] is None, "Failed participant")
-    require(first.inspect(archive, name, trusted) == (code, text)
+    require(reply_context.describe(archive, name, trusted) == (files, text)
             and _state(root, name) == (stage, raw, stamp), "Unstable copy")
     if raw is None:
         return 2, ("ИМИТАЦИЯ · Квитанции нет. Файлы совпадают с ранее сверенным планом. "
                    "Текущая регистрация не подтверждена. Причины скрыты.")
     # Display only the two independently verified first-role decisions.
-    header, episode, _, *answers = text.splitlines()
-    return 0, "\n".join([header, episode, *answers,
+    return 0, "\n".join([text,
                          f"Сверены план, экран v{plan.version} и следы вызовов трёх ролей.",
                          "Показан только первый ответ. Исполнение неизвестно.",
                          "SHA256 квитанции " + receipt])
