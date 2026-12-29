@@ -83,9 +83,9 @@ class Receipt {
 const empty=(state,context=null)=>Object.freeze({state,source:'synthetic_loopback',context,snapshot:null});
 class GraphSession {
  #receipt; #owner; #market; #context=null; #busy=false; #fault=false; #closed=false; #view=empty('no_current_snapshot');
- constructor({receipt,gate,port,html}){
+ constructor({receipt,gate,port,html,boundRoute=false}){
   this.#market=graphMath(html);this.#receipt=new Receipt(receipt);
-  try{this.#owner=new PipeOwner(gate,port)}catch(e){this.#receipt.close();throw e}
+  try{this.#owner=new PipeOwner(gate,port,{boundRoute})}catch(e){this.#receipt.close();throw e}
  }
  get view(){
   // Re-observe receipt path identity at the final memory-view boundary; an
