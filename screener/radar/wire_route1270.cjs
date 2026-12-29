@@ -82,7 +82,7 @@ const T='GET /fixture/time HTTP/1.1',S='GET /fixture/klines?symbol=SYNUSDT&inter
   f.denyTime();await f.e.Refresh.onclick();A.equal(f.state(),'failed_unknown_delivery');f.empty();A.deepEqual(f.wire,[T]);
   const gateState=cp.spawnSync('python3',['-B','-c','import sys; import transport_authority1254 as T; print(T.Authority(sys.argv[1]).inspect().kind)',f.gate],{cwd:__dirname,encoding:'utf8'});
   A.equal(gateState.status,0,gateState.stderr);A.equal(gateState.stdout.trim(),'unknown');
-  await f.choose('ALTUSDT');await f.e.Refresh.onclick();f.empty();A.equal(f.state(),'failed_unknown_delivery');A.deepEqual(f.wire,[T]);
+  await f.choose('ALTUSDT');await f.e.Refresh.onclick();f.empty();A.equal(f.state(),'failed_not_dispatched');A.deepEqual(f.wire,[T]);
   A.equal(f.rec().filter(r=>r.event==='validated_candidate').length,0);
   console.log('PASS actual route 429 without Retry-After: one time GET then T unknown; changing symbol and explicit refresh cannot bypass gate, no klines/candidate');
  });

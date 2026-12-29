@@ -4,7 +4,7 @@
 // scheduler, restart/retry, recovery of current view, or trading.
 const fs=require('node:fs'),crypto=require('node:crypto'),vm=require('node:vm'),path=require('node:path');
 const {DatabaseSync}=require('node:sqlite');
-const {PipeOwner,InvalidPayloadError}=require('./pipe_client1260.cjs');
+const {PipeOwner,InvalidPayloadError,NotDispatchedError}=require('./pipe_client1260.cjs');
 const GRAPH_SHA='ca1cd119eaa4d6fc0e86e8afdf44c5f7d78907c09803297cfa3eb7348fe43bea';
 const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
 function graphMath(htmlFile){
@@ -52,7 +52,17 @@ function rejectedEvidence(detail,endpoint){
     !['bound_fixture','legacy_fixture'].includes(e.routeMode)||JSON.stringify(e)!==detail)throw Error('receipt-invalid-payload');
  return Object.freeze(e);
 }
-const terminal=new Set(['validated_candidate','failed_invalid_payload','failed_unknown_delivery','failed_no_candidate','superseded','unresolved_on_restart']);
+// Explicit pre-callback block: the current read did not enter the only
+// transport callback; does not claim anything about older attempts.
+function blockedEvidence(detail,endpoint){
+ let e;
+ try{e=JSON.parse(detail)}catch(_){throw Error('receipt-not-dispatched')}
+ if(!e||typeof e!=='object'||Array.isArray(e)||Object.keys(e).join('|')!=='endpoint|reason|source|routeMode'||
+    e.endpoint!==endpoint||!['authority-unknown','authority-hold'].includes(e.reason)||e.source!=='synthetic_loopback'||
+    !['bound_fixture','legacy_fixture'].includes(e.routeMode)||JSON.stringify(e)!==detail)throw Error('receipt-not-dispatched');
+ return Object.freeze(e);
+}
+const terminal=new Set(['validated_candidate','failed_not_dispatched','failed_invalid_payload','failed_unknown_delivery','failed_no_candidate','superseded','unresolved_on_restart']);
 function histories(db){
  const rows=db.prepare('SELECT seq,attempt,generation,symbol,event,detail FROM receipts ORDER BY seq').all();
  const attempts=new Map();let seq=0;
@@ -89,6 +99,14 @@ function histories(db){
        if(a.phase===3){
          const time=readEvidence(a.events.find(e=>e.event==='read_delivered').detail,'time');
          if(!time||time.routeMode!==rejected.routeMode)throw Error('receipt-invalid-payload');
+       }
+     }
+     if(r.event==='failed_not_dispatched'){
+       if(!deliveryUnknown)throw Error('receipt-terminal');
+       const blocked=blockedEvidence(r.detail,a.phase===1?'time':'klines');
+       if(a.phase===3){
+         const time=readEvidence(a.events.find(e=>e.event==='read_delivered').detail,'time');
+         if(!time||time.routeMode!==blocked.routeMode)throw Error('receipt-not-dispatched');
        }
      }
      a.done=true;
@@ -209,10 +227,11 @@ class GraphSession {
    if(!this.#fault){
     const superseded=this.#context!==c||this.#closed;
     const rejected=!superseded&&phase==='delivery_unknown'&&e instanceof InvalidPayloadError;
-    const status=superseded?'superseded':rejected?'failed_invalid_payload':phase==='delivery_unknown'?'failed_unknown_delivery':'failed_no_candidate';
-    const detail=rejected?JSON.stringify(e.evidence):phase==='delivery_unknown'?'delivery_unknown_not_no_get':'no_complete_candidate';
+    const blocked=!superseded&&phase==='delivery_unknown'&&e instanceof NotDispatchedError;
+    const status=superseded?'superseded':blocked?'failed_not_dispatched':rejected?'failed_invalid_payload':phase==='delivery_unknown'?'failed_unknown_delivery':'failed_no_candidate';
+    const detail=blocked||rejected?JSON.stringify(e.evidence):phase==='delivery_unknown'?'delivery_unknown_not_no_get':'no_complete_candidate';
     add(status,detail);
-    if(!superseded)this.#view=empty(status,context);
+    if(!superseded)this.#view=blocked?Object.freeze({...empty(status,context),dispatchDenial:e.evidence}):empty(status,context);
    }
    throw e;
   }finally{this.#busy=false}

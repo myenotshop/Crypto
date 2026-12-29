@@ -53,7 +53,7 @@ if(mode==='child'){
    await el.Refresh.onclick();
    A.deepEqual(rec().slice(0,4),prior);A.deepEqual(errors,[]);
    if(known){A.equal(state(),'current_synthetic');A.equal(hits,4);A.ok(el.Canvas.innerHTML.includes('C 103'));A.equal(rec().at(-1).event,'validated_candidate')}
-   else{A.equal(state(),'failed_unknown_delivery');A.equal(hits,2);A.deepEqual(T(),gateBefore);A.equal(el.Canvas.innerHTML,'');if(mode!=='old')A.match(el.Status.textContent,/не подтверждена возможность/i)}
+   else{A.equal(state(),mode==='old'?'failed_unknown_delivery':'failed_not_dispatched');A.equal(hits,2);A.deepEqual(T(),gateBefore);A.equal(el.Canvas.innerHTML,'');if(mode!=='old')A.match(el.Status.textContent,/последний GET не отправлен/i)}
    if(mode!=='old')console.log('PASS',known?'settled T: explicit refresh +2 GET':'unknown T: explicit refresh +0 GET', 'open/select show history without GET; ack exact row, unchanged T, no old snapshot');
   }finally{if(child?.exitCode===null&&child?.signalCode===null)child.kill('SIGKILL');try{session?.close()}catch{};sockets.forEach(s=>s.destroy());await new Promise(r=>srv.close(r));fs.rmSync(dir,{recursive:true,force:true})}
  }

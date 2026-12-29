@@ -35,7 +35,7 @@ async function fixture(kind,run){
   A.equal(last.events.at(-1).event,expected);A.equal(last.events.at(-1).detail,expected==='failed_unknown_delivery'?'delivery_unknown_not_no_get':JSON.stringify(evidence(kind==='empty'?'':'[1',kind==='empty'?'time':'klines')));
   const count=kind==='empty'?1:2;A.equal(f.hits.length,count);A.equal(f.T().at(-1).kind,kind==='truncated'?'unknown':'ready');const beforeR=f.R(),beforeT=f.T();
   s.close();const fresh=f.open();fresh.setContext(2,'ALTUSDT');A.equal(fresh.view.state,'no_current_snapshot');A.deepEqual(f.R(),beforeR);A.deepEqual(f.T(),beforeT);A.equal(f.hits.length,count);
-  if(kind==='truncated'){await A.rejects(fresh.refresh(),/unknown/);A.equal(f.hits.length,count);A.deepEqual(f.T(),beforeT);A.equal(fresh.view.state,'failed_unknown_delivery')}
+  if(kind==='truncated'){await A.rejects(fresh.refresh(),/unknown/);A.equal(f.hits.length,count);A.deepEqual(f.T(),beforeT);A.equal(fresh.view.state,old?'failed_unknown_delivery':'failed_not_dispatched')}
   else{A.equal((await fresh.refresh()).state,'current_synthetic');A.equal(f.hits.length,count+2)}
   A.deepEqual(f.R().slice(0,beforeR.length),beforeR);
   console.log(old?'REPRO AK':'PASS AL',kind,expected,'T='+beforeT.at(-1).kind,'GET='+count,'reopen preserved previous rows, explicit next checked');

@@ -52,6 +52,7 @@ class Attempt:
     packet: Packet | None
     reason: str
     rejection: RejectedBody | None = None
+    blocked: str | None = None
 
 class BodyFault(RuntimeError):
     def __init__(self, observation, reason):
@@ -193,9 +194,10 @@ def acquire_fixture(authority, intent, port, *, deadline_s=.5, cancelled=lambda:
     _preflight(port,deadline_s)
     if type(bound_route) is not bool: raise ValueError("bound-route-mode")
     if bound_route: _bound_request(intent) # before authority claim or socket
-    observed=None; candidate=None; rejection=None; issue="not-dispatched"
+    observed=None; candidate=None; rejection=None; issue="not-dispatched"; entered=False
     def callback():
-        nonlocal observed,candidate,rejection,issue
+        nonlocal observed,candidate,rejection,issue,entered
+        entered=True
         try:
             observed,body=capture(port,deadline_s=deadline_s,bound_intent=intent if bound_route else None)
         except BodyFault as e:
@@ -217,8 +219,15 @@ def acquire_fixture(authority, intent, port, *, deadline_s=.5, cancelled=lambda:
     try:
         authority.run_synthetic(callback,cancelled=cancelled)
     except T.Denied as e:
+        # Only this read, only before entering the one callback that can
+        # open the socket. Prior pending/unknown delivery remains unknown.
+        # Other denials and interrupted IPC do not produce this proof.
+        blocked=None
+        if not entered:
+            if e.reason=="hold": blocked="hold"
+            elif re.fullmatch(r"unknown:[a-z0-9-]{1,100}",e.reason): blocked="unknown"
         return Attempt(observed.status if observed else None,False,None,
-                       e.reason+":"+issue)
+                       e.reason+":"+issue,blocked=blocked)
     if cancelled():
         return Attempt(observed.status,True,None,"cancelled-after-dispatch")
     return Attempt(observed.status,True,candidate,issue,rejection)

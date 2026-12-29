@@ -31,7 +31,7 @@ function buildPilot(html,{replyDeadlineMs=10000}={}){
  ${code}
  const doc=crypto.randomUUID();let rev=0,enabled=false,confirmedReceiptFault=null;
  const selected=()=>el('Symbol').value;
- const status={checking_context:'Проверяется состояние локальной сессии…',marking_history:'Проверяется запись отметки…',no_current_snapshot:'Нет текущего снимка. Нужен явный запрос.',loading:'Загрузка синтетики…',current_synthetic:'Синтетический снимок · закрытые свечи · кандидат подтверждён до передачи; журнал после передачи не проверен',historical_delivery_unresolved:'Историческая доставка неизвестна. Обновление закрыто до явной отметки; отметка не разрешает новый запрос.',failed_unknown_delivery:'Доставка неизвестна · снимка нет. Не подтверждена возможность нового запроса.',failed_invalid_payload:'Ответ получен, JSON непригоден · снимка нет. Только явный новый запрос; допуск проверяется отдельно.',failed_no_candidate:'Нет допустимого снимка',receipt_fault:'Ошибка журнала · снимка нет. Повтор недоступен; необходим проверенный перезапуск сессии.',closed:'Сессия закрыта',busy_current:'Предыдущая попытка ещё завершается. Повтори явно после завершения.',bridge_timeout:'Ответ не получен в срок · доставка неизвестна · снимка нет. Повтор только явно.',bridge_fault:'Локальная связь не подтверждена · снимка нет. Повтор только явно.'};
+ const status={checking_context:'Проверяется состояние локальной сессии…',marking_history:'Проверяется запись отметки…',no_current_snapshot:'Нет текущего снимка. Нужен явный запрос.',loading:'Загрузка синтетики…',current_synthetic:'Синтетический снимок · закрытые свечи · кандидат подтверждён до передачи; журнал после передачи не проверен',historical_delivery_unresolved:'Историческая доставка неизвестна. Обновление закрыто до явной отметки; отметка не разрешает новый запрос.',failed_unknown_delivery:'Доставка неизвестна · снимка нет. Не подтверждена возможность нового запроса.',failed_not_dispatched:'Последний GET не отправлен · допуск закрыт · снимка нет. Новый запрос только явно; допуск проверяется отдельно.',failed_invalid_payload:'Ответ получен, JSON непригоден · снимка нет. Только явный новый запрос; допуск проверяется отдельно.',failed_no_candidate:'Нет допустимого снимка',receipt_fault:'Ошибка журнала · снимка нет. Повтор недоступен; необходим проверенный перезапуск сессии.',closed:'Сессия закрыта',busy_current:'Предыдущая попытка ещё завершается. Повтори явно после завершения.',bridge_timeout:'Ответ не получен в срок · доставка неизвестна · снимка нет. Повтор только явно.',bridge_fault:'Локальная связь не подтверждена · снимка нет. Повтор только явно.'};
  function clear(state){rows=[];end=0;chosen=-1;current=[];draft=null;el('Canvas').replaceChildren();el('Heading').textContent='Нет текущего снимка · '+selected()+' · M1';for(const id of ['Meta','Count','Wait','Note'])el(id).textContent='';el('Status').textContent=status[state]||status.bridge_fault;el('Status').dataset.state=state;el('Ack').disabled=state!=='historical_delivery_unresolved'}
  // A confirmed journal fault is sticky for this document, even if the next
  // select response is lost or stale. Only a fresh document can re-observe
@@ -76,6 +76,16 @@ function buildPilot(html,{replyDeadlineMs=10000}={}){
     clear(view.state);
     el('Status').textContent+=' История (монета и число попыток): '+view.unknownHistory.map(v=>v.symbol+' ('+v.count+')').join(', ')+'. Отметка относится ко всем незавершённым попыткам, а не только к выбранной монете.';
     return;
+  }
+  if(view?.state==='failed_not_dispatched'){
+   const e=view.dispatchDenial,c=view.context;
+   if(view.source!=='synthetic_loopback'||view.snapshot!==null||c?.symbol!==selected()||c.interval!=='1m'||!Number.isSafeInteger(c.generation)||c.generation<0||
+      !e||typeof e!=='object'||Array.isArray(e)||Object.keys(e).sort().join('|')!=='endpoint|reason|routeMode|source'||
+      !['time','klines'].includes(e.endpoint)||!['authority-unknown','authority-hold'].includes(e.reason)||e.source!=='synthetic_loopback'||!['bound_fixture','legacy_fixture'].includes(e.routeMode)){
+     clear('bridge_fault');return;
+   }
+   clear(view.state);el('Status').textContent+=' Отказ: '+(e.endpoint==='time'?'время':'свечи')+'; '+(e.reason==='authority-hold'?'действует ограничение T.':'предыдущая доставка T неизвестна.');
+   return;
   }
   if(view?.state==='current_synthetic'&&view.source==='synthetic_loopback'&&view.snapshot?.source==='synthetic_loopback'&&view.context?.symbol===selected()&&view.context.interval==='1m'&&evidenceShape(view.snapshot.readEvidence)&&closedSnapshot(view.snapshot)){
     setView(selected(),'1m',view.snapshot.rows,'СИНТЕТИКА · НЕ РЫНОК');el('Status').textContent=status.current_synthetic;el('Status').dataset.state='current_synthetic';el('Ack').disabled=true;

@@ -15,6 +15,11 @@ const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
 class InvalidPayloadError extends Error {
  constructor(evidence){super('no-packet:invalid-json');this.evidence=Object.freeze(evidence)}
 }
+// Worker-observed non-entry into the current synthetic transport callback.
+// Not proof that any previous request never ran and not a new admission.
+class NotDispatchedError extends Error {
+ constructor(reason,evidence){super('no-packet:'+reason);this.evidence=Object.freeze(evidence)}
+}
 class PipeOwner {
  #child; #context=null; #pending=null; #seq=0; #buf=Buffer.alloc(0); #closed=false; #boundRoute;
  constructor(gate,port,{boundRoute=false}={}){
@@ -78,16 +83,22 @@ class PipeOwner {
     if(end<0)return;
     // No other bytes may follow a reply; this protocol has one outstanding request.
     if(end!==this.#buf.length-1){this.#fail('extra-frame-bytes');return}
-    let frame, value, evidence, rejection;
+    let frame, value, evidence, rejection, blocked;
     const p=this.#pending;
     try{
       frame=JSON.parse(strictUtf8.decode(this.#buf.subarray(0,end)));
-      if(!keys(frame,'intent|observed_status|outcome_committed|packet|reason|rejection|seq')||
+      if(!keys(frame,'blocked|intent|observed_status|outcome_committed|packet|reason|rejection|seq')||
          frame.seq!==p.seq||typeof frame.outcome_committed!=='boolean'||
          !(frame.observed_status===null||(Number.isInteger(frame.observed_status)&&frame.observed_status>=100&&frame.observed_status<=599))||
          typeof frame.reason!=='string'||frame.reason.length>256||
          !keys(frame.intent,'endpoint|generation|interval|symbol')||
          Object.keys(p.intent).some(k=>frame.intent[k]!==p.intent[k]))throw Error('frame-schema');
+      const knownBlock=frame.reason==='hold:not-dispatched'?'hold':
+        (/^unknown:[a-z0-9-]{1,100}:not-dispatched$/.test(frame.reason)&&frame.reason.endsWith(':not-dispatched')?'unknown':null);
+      if(frame.blocked!==null){
+         if(frame.blocked!==knownBlock||frame.packet!==null||frame.rejection!==null||frame.outcome_committed||frame.observed_status!==null)throw Error('block-schema');
+         blocked={endpoint:p.intent.endpoint,reason:'authority-'+frame.blocked,source:'synthetic_loopback',routeMode:this.#boundRoute?'bound_fixture':'legacy_fixture'};
+      }else if(knownBlock!==null)throw Error('missing-block');
       if(frame.rejection!==null){
          const r=frame.rejection;
          if(frame.packet!==null||!frame.outcome_committed||frame.observed_status!==200||frame.reason!=='invalid-json'||
@@ -107,8 +118,8 @@ class PipeOwner {
     }catch(_){this.#fail('invalid-worker-frame');return}
     this.#pending=null;this.#buf=Buffer.alloc(0);clearTimeout(p.timer);
     if(this.#context!==p.context){p.reject(Error('stale-context'));return}
-    if(frame.packet===null){p.reject(rejection?new InvalidPayloadError(rejection):Error('no-packet:'+frame.reason));return}
+    if(frame.packet===null){p.reject(blocked?new NotDispatchedError(frame.reason,blocked):rejection?new InvalidPayloadError(rejection):Error('no-packet:'+frame.reason));return}
     p.resolve(p.withEvidence?Object.freeze({value,evidence}):value);
  }
 }
-module.exports={PipeOwner,InvalidPayloadError};
+module.exports={PipeOwner,InvalidPayloadError,NotDispatchedError};
