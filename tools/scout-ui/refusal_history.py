@@ -82,7 +82,7 @@ def _cards(stage, *, check_origin=False):
     return cards
 
 
-def _lines(exc, cards):
+def _lines(exc, cards, *, facts_only=False):
     # Native role names describe a strategy even when a role did not answer.
     lines = []
     if isinstance(exc, app.QuoteMismatch):
@@ -97,6 +97,8 @@ def _lines(exc, cards):
             lines.append(f"{LABELS[role]} · {symbol} · срок истёк к решению · запас {offset} мс")
     else:
         lines.extend(_role_lines(exc))
+    if facts_only:
+        return lines
     for card in cards:
         if card["status"] != "pass":
             continue
@@ -115,10 +117,12 @@ def _role_lines(exc):
         yield line
 
 
-def _read(root, name, prior):
+def _read(root, name, prior, *, facts_only=False):
     require(root.is_absolute() and not str(root).startswith(("//", "\\\\")), "Local path")
     store = app.Episodes(root)
     stage, anchors, kind, missing = _layout(store, name)
+    if facts_only:
+        require(kind in (app.REFUSAL, app.EXPIRED) and prior is not None, "Wrong refusal")
     if missing:
         return 2, "Неполная запись участника. Ответ или его квитанция не подтверждены."
     if kind is None and prior is None:
@@ -141,7 +145,7 @@ def _read(root, name, prior):
     try:
         store.read(name)
     except KINDS[kind] as exc:
-        lines = _lines(exc, cards)
+        lines = _lines(exc, cards, facts_only=True) if facts_only else _lines(exc, cards)
     else:
         raise ValueError("Expected a verified refusal")
     require(_layout(store, name) == (stage, anchors, kind, set())
