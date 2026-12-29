@@ -43,7 +43,7 @@ def _snapshot(root, name, answered):
     return {str(p.relative_to(journal).as_posix()): app.digest(p.read_bytes()) for p in paths}
 
 
-def _check(root, name, answered):
+def _verified(root, name, answered):
     before = _snapshot(root, name, answered)
     journal = root / "sessions" / name / "plan" / "journal"
     trial = journal / "trial"
@@ -64,7 +64,23 @@ def _check(root, name, answered):
         require(len(cards) == 2 and all(c["row"]["actor"] == "local"
                 and c["status"] in ("idea", "pass") for c in cards), "Incomplete answers")
     require(_snapshot(root, name, answered) == before, "Unstable inputs")
-    return before, cards
+    return before, cards, case.trial._role_input(plan["input"])
+
+
+def _check(root, name, answered):
+    return _verified(root, name, answered)[:2]
+
+
+def _price_note(item, row):
+    """Describe only the three prices, not capacity, permissions or execution."""
+    require(item["symbol"] == row["symbol"] and item["confirmation_state"] == "ok"
+            and item["confirmation"] == row["confirmation"], "Different quote")
+    price = item["inputs"]["price"]["value"]
+    quote = item["confirmation"]["value"]
+    level = row["trigger"]["level"]
+    require(all(type(x) is int and x > 0 for x in (price, quote, level)), "Bad price")
+    result = "цены совпали" if price == level == quote else "цены расходятся"
+    return f"{result} · срез {price} · уровень {level} · котировка {quote}"
 
 
 def _digest(name, files):
@@ -100,15 +116,18 @@ def run_first(root, name, pin, callback):
 
 def inspect(root, name, trusted):
     try:
-        files, cards = _check(Path(root), name, True)
+        files, cards, packet = _verified(Path(root), name, True)
         require(_digest(name, files) == trusted, "No prior evidence")
         lines = ["ИМИТАЦИЯ · M1 · первая роль · case1", f"Эпизод {name}",
                  "Только ответ Енота. Общий план, исполнение и причина обрыва неизвестны."]
-        for card in cards:
+        lines.append("Ответ — не разрешение на вход.")
+        for item, card in zip(packet["candidates"], cards, strict=True):
             row = card["row"]
             action = "отказ" if card["status"] == "pass" else "идея входа"
             require(row["reason"].isprintable(), "Unsafe reason")
             lines.append(f'{row["symbol"]} · {action} · ' + json.dumps(row["reason"], ensure_ascii=False))
+            if card["status"] == "idea":
+                lines.append(_price_note(item, row))
         return 0, "\n".join(lines)
     except Exception:
         return 2, "ИМИТАЦИЯ · Первый ответ не подтверждён. Мотив неизвестен."
