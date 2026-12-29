@@ -131,6 +131,15 @@ def _one(slot, scan):
             and plan["input"]["decision_ms"] == slot.decision_ms, "Wrong decision binding")
     require(set(plan["versions"]) == {"local", "A", "B"}, "Need three roles")
     cards = trial._read(folder, key, plan)
+    # Incomplete roles stay visible as gaps. A complete set must agree
+    # with any journal already committed, without reading the outcome.
+    if len(cards) == 3 * len(names):
+        if (folder / "seal.json").exists():
+            trial._verify_seal(folder, key, cards)
+        else:
+            require(not any((folder / f).exists() for f in
+                            ("brain.jsonl", "outcome.started", "outcome.json")),
+                    "Missing decision seal")
     # _read has checked the saved response against every generated card.
     originals = {}
     for role in sorted({c["row"]["actor"] for c in cards}):
@@ -149,11 +158,26 @@ def _one(slot, scan):
     return dict(row, status=state, answers=answers, originals=originals, plan_pin=key)
 
 
+def _check_frozen_group(rows, scans):
+    """A complete bound group must match even before the first disclosure."""
+    if any(r["status"] not in ("empty", "no_signal", "decided") for r in rows):
+        return  # Partial coverage cannot reconstruct the original group.
+    refs = [scans[r["snapshot"]].ref for r in rows if r["status"] != "empty"]
+    bindings = [folder / "cohort.json" for folder, _ in refs]
+    if not any(path.exists() for path in bindings):
+        return  # Standalone or not yet frozen.
+    receipts = [linked._receipt(folder, key, trial._plan(folder, key)) for folder, key in refs]
+    expected = as_bytes(trial.digest(as_bytes(receipts)))
+    require(all(path.is_file() and path.read_bytes() == expected for path in bindings),
+            "Decision set changed")
+
+
 def inspect(plan, expected, scans):
     require(pin(plan) == expected, "Schedule changed")
     require(set(scans) <= {s.snapshot for s in plan.slots}, "Unscheduled scan")
     rows = [_one(s, scans.get(s.snapshot)) for s in plan.slots]
     evidence.m1.reconcile(rows)
+    _check_frozen_group(rows, scans)
     return rows
 
 
