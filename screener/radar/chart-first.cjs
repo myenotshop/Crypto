@@ -201,7 +201,9 @@ change("   lastNotice='Пауза до '+kyivExact(cooldown)+' по Киеву.'
 change("const requestPause=(()=>{",String.raw`function readRetryAfter(response){
  const at=Date.now(),raw=response.headers?.get('Retry-After');
  if(raw===null||raw===undefined)return {at,present:false,target:null};
- const value=typeof raw==='string'?raw.trim():'';
+ // HTTP field OWS is only SP / HTAB, not ECMAScript Unicode whitespace.
+ const value=typeof raw==='string'?raw.replace(/^[ \t]+|[ \t]+$/g,''):'';
+ if(/[^\x20-\x7E]/.test(value))return {at,present:true,target:null};
  let target=NaN;
  if(/^\d+$/.test(value)){
   const seconds=Number(value);
