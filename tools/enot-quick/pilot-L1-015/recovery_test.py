@@ -46,7 +46,7 @@ def test(root):
     assert all(f.read_bytes()==data for f,data in originals.items())
     assert run('old')==run('changed')==[]
     assert len(list(root.rglob('*.json')))==8
-    original=next(f for f in originals if f.name=='part-0.json' and f.parent.name=='A')
+    original=next(f for f in originals if f.name.startswith('part-0-') and f.parent.name=='A')
     broken=json.loads(original.read_bytes())
     broken['reply']['links']=[[99999999,0]]
     import hashlib

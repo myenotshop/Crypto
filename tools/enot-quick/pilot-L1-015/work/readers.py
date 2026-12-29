@@ -117,7 +117,18 @@ def run_client(side,args,data,folder,timeout=900,count=True):
     def spawn():
         return subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE,**options)
-    proc=start_guarded(pair,side,spawn,PairStopped,count)
+    gate=pair.gate
+    with gate.cv:
+        if hasattr(gate,'checkpoint') and not pair.stop.is_set():gate.checkpoint(pair.stop)
+        proc=start_guarded(pair,side,spawn,PairStopped,count)
+        if hasattr(gate,'processes'):gate.processes+=1
+    try:
+        return communicate_client(proc,args,data,timeout)
+    finally:
+        with gate.cv:
+            if hasattr(gate,'processes'):gate.processes-=1
+
+def communicate_client(proc,args,data,timeout):
     with proc:
         try:out,err=proc.communicate(data,timeout=timeout)
         except BaseException:
@@ -343,6 +354,7 @@ class Pair:
         with self.gate.cv:
             if self.first is not None:return
             self.stop.set()
+            if hasattr(self.gate,'finish_pause'):self.gate.finish_pause()
             self.first=dict(side=NAMES[side],code=failure_code(error),unit=unit,stage=stage,
                             attempt=attempt,at_review_s=round(time.monotonic()-self.started,3),
                             admitted=self.gate.used,started_processes=sum(self.launched.values()))
@@ -480,7 +492,9 @@ def review_one(folder,meta,side,limit,blocks,frames,progress,cost=None):
         live.attempt=0
         live.phase=stage
         if stopped.is_set():raise PairStopped('Остановлено после ошибки пары.')
-        try:return perform(label,lo,hi,task,data,images,stage)
+        try:
+            if hasattr(limit.gate,'checkpoint'):limit.gate.checkpoint(stopped)
+            return perform(label,lo,hi,task,data,images,stage)
         except Exception as exc:
             if cost is None:limit.pair.abort(side,exc,label,live.phase,live.attempt)
             raise

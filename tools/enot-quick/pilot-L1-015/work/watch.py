@@ -14,7 +14,14 @@ def emit(kind,*data):
     target=_sink.get()
     if target is not None:target.put((time.monotonic(),_index.get(),kind,data))
 
+def checkpoint(final=False):
+    gate=budget.current.get()
+    if gate is not None:gate.checkpoint(final=final)
+
 def stage(label,done=0,total=0,detail=''):
+    # Do not suspend the watchdog while an already started PNG export runs.
+    if label!='Сохранение иллюстраций' or not total:
+        checkpoint()
     emit('stage',label,done,total,detail)
 
 def same_job(pool,fn,*args):
@@ -72,6 +79,7 @@ class State:
         self.sides={}
         self.estimate=None
         self.paused=set()
+        self.manual=False
         self.queue_costs=()
         self.report=None
         self.result=None
@@ -140,6 +148,13 @@ class State:
                 t.start=t.last=now
                 t.origin=t.done
         self.paused=set(names)
+    def manual_state(self,paused,now):
+        if self.manual and not paused:
+            for meter in (*self.meters.values(),*self.sides.values()):
+                meter.start=meter.last=now
+                meter.origin=meter.done
+        self.manual=paused
+
     def display(self,now):
         t=self.stopped if self.stopped is not None else now
         n=len(self.names)
@@ -268,6 +283,9 @@ def show(root,frame,home,execute,choice,on_back,costs=()):
             if tail:log.see('end')
         now=time.monotonic()
         waiting=controls(state) if controls else ()
+        paused,span,total_pause,count,parked,running,sealed=gate.pause_state() if gate else (False,0,0,0,0,0,True)
+        paused=paused and not state.result
+        state.manual_state(paused,now)
         state.waiting(waiting,now)
         name,stats,text,more,pct,parallel,tracks=state.display(now)
         if waiting:
@@ -275,6 +293,13 @@ def show(root,frame,home,execute,choice,on_back,costs=()):
             for i,side in enumerate(('Codex','Claude Code')):
                 if side in waiting:
                     tracks[i]=(side+' · пауза по лимиту',tracks[i][1])
+        if paused:
+            text=('Пауза' if parked and not running else 'Пауза запрошена')+' · '+clock(span)
+            more=('Жду завершения запросов · '+str(running) if running else
+                  'Новые запросы приостановлены. Начатые операции могут завершиться.')
+            tracks=[(caption.split(' · на чтение')[0],q) for caption,q in tracks]
+            if pct is None:pct=0
+        if count:parallel='Ручные паузы · '+str(count)+' · всего '+clock(total_pause)
         for var,value in ((title,name),(summary,stats),(status,text),(detail,more),(next_lesson,parallel)):
             if var.get()!=value:var.set(value)
         for (var,w),(caption,q) in zip(sides,tracks):
@@ -288,9 +313,10 @@ def show(root,frame,home,execute,choice,on_back,costs=()):
         if pct is not None:main.configure(value=pct)
         if state.report:report.configure(state='normal')
         tag=state.result or (f'Урок {state.index}/{len(state.names)}' if state.index else 'Очередь')
-        if waiting:tag='Пауза · лимит ИИ'
+        if paused:tag=text
+        elif waiting:tag='Пауза · лимит ИИ'
         elif not state.result and pct is not None:tag+=f' · {pct}%'
-        root.title('Енот · Видео 0.5.15 L1 R1 · '+tag)
+        root.title('Енот · Видео 0.5.15 L1 R2 · '+tag)
         if state.result:
             back.configure(state='normal')
             minimize.configure(text='Закрыть',command=root.destroy)
@@ -307,11 +333,15 @@ class Run:
         self.path=path
         self.t=time.monotonic()
         self.last=None
-        self.raw=dict(version='0.5.15-L1-r1',status='running',stages=[],cached=False,
+        self.raw=dict(version='0.5.15-L1-r2',status='running',stages=[],cached=False,
                       started_utc=time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime()),calls=0)
         self.flush()
     def flush(self):
         from engine import dump
+        gate=budget.current.get()
+        if gate is not None:
+            paused,_,duration,count,*_=gate.pause_state()
+            self.raw.update(manual_pause_s=round(duration,3),manual_pauses=count,manual_pause_active=paused)
         self.raw['seconds']=round(time.monotonic()-self.t,3)
         dump(self.path,self.raw)
     def record(self,kind,args):

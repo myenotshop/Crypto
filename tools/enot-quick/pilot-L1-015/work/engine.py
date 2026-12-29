@@ -393,6 +393,7 @@ def extract(src,v,picks,out,rows):
         return f"if(lt(n,{picks[m]}),{choose_expr(lo,m)},{choose_expr(m,hi)})"
     expression="settb=AVTB,select='"+choose_expr(0,len(picks))+"',format=rgb24,metadata=mode=add:key=enot:value=1,metadata=mode=print:key=enot:file=pts.txt"
     watch.stage('Сохранение иллюстраций',0,len(picks))
+    watch.checkpoint()
     script=out/'select.txt'
     script.write_text(expression,encoding='ascii')
     try:
@@ -421,6 +422,7 @@ def extract(src,v,picks,out,rows):
     finally:script.unlink(missing_ok=True)
     verify_pts((out/'pts.txt').read_bytes(),picks,rows)
     (out/'pts.txt').unlink()
+    watch.checkpoint()
     for n,i in enumerate(picks,1):
         src_img=out/f'shot-{n:08}.png'
         if not src_img.is_file() or src_img.stat().st_size<40:raise IntakeError("Не хватает изображения.")
@@ -461,7 +463,9 @@ def get_ready(root,key):
         if receipt['key']!=key:return None
         wanted=receipt['hashes']
         if not {'index.html','lesson.json','timeline.csv','lesson.zip'}.issubset(wanted):return None
-        if any(Path(n).name!=n or linked(root/n) or fingerprint(root/n)!=h for n,h in wanted.items()):return None
+        for i,(n,h) in enumerate(wanted.items()):
+            if i%32==0:watch.checkpoint()
+            if Path(n).name!=n or linked(root/n) or fingerprint(root/n)!=h:return None
         meta=json.loads((root/'lesson.json').read_bytes())
         if any(pic(x['i']) not in wanted for x in meta['picks']):return None
         return meta
@@ -524,7 +528,8 @@ def prepare(src,home,base,catalog=None):
             written=0
             watch.stage('Сборка архива',0,size)
             last=time.monotonic()
-            for f in files:
+            for i,f in enumerate(files):
+                if i%32==0:watch.checkpoint()
                 z.write(f,f.name,compress_type=zipfile.ZIP_STORED if f.suffix=='.png' else zipfile.ZIP_DEFLATED)
                 written+=f.stat().st_size
                 if time.monotonic()-last>.5:

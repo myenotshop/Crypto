@@ -35,8 +35,10 @@ def dashboard(file,entries,limit,dual):
     result=doc('Материалы уроков')
     run=watch.audit.get()
     if run:
-        result+='<h2>Контрольный прогон · 0.5.15 L1 R1</h2><p>От старта · '+watch.clock(time.monotonic()-run.t)+' · '+('с использованием сохранённых этапов' if run.raw['cached'] else 'без обнаруженного кэша')+'</p>'
+        result+='<h2>Контрольный прогон · 0.5.15 L1 R2</h2><p>От старта · '+watch.clock(time.monotonic()-run.t)+' · '+('с использованием сохранённых этапов' if run.raw['cached'] else 'без обнаруженного кэша')+'</p>'
         result+='<p>Привязки — гипотезы. Совпадение номеров и времени не подтверждает правильность трактовки. Урок не зачтён.</p>'
+        if run.raw.get('manual_pauses'):
+            result+=f'<p>Ручные паузы · {run.raw["manual_pauses"]} · {run.raw["manual_pause_s"]:.1f} с. Включены в общее время.</p>'
         marks=list(run.raw['stages'])
         result+='<details open><summary>Время этапов</summary>'
         for (label,at),(_,end) in zip(marks,marks[1:]+[['',run.raw['seconds'] if run.raw['status']!='running' else time.monotonic()-run.t]]):
@@ -153,6 +155,7 @@ def retry_lesson(base, path, report, entries, limit):
         def close(key):
             resume_queue.Book(base).delivered(key)
         try:
+            watch.checkpoint(final=True)
             key,head,obj,note,known=resend(base,digest,hq.GitHub(),hq,directory,linked,dump,close)
         except (PacketError,IntakeError) as exc:
             msg=str(exc)
@@ -319,6 +322,7 @@ def execute(home,paths,dual=False,cap=None,send=False,whole=False,mode='study',t
                             watch.stage('Передача в Штаб и проверка записи')
                             key,captions=hq.source_id(folder,m)
                             pending=hq.queue(base,hq.compose(m,captions,e['answers']))
+                            watch.checkpoint(final=True)
                             head=hq.deliver(connection(),pending)
                             e['send_time']=time.monotonic()-sending
                             watch.emit('log',f"Передача и проверка · {e['send_time']:.1f} с")
@@ -456,6 +460,8 @@ def benchmark(home,*args,send_metrics=False,retry_only=False):
             for side in ('A','B'):check(side)
         if args[3] and not retry_only:hq.retry(lambda:hq.snapshot(hq.GitHub()))
         report,rows,limit=execute(home,*args,retry_only=retry_only)
+        gate=budget.current.get()
+        if gate is not None:gate.finish_pause()
         row=rows[0]
         sent='url' in row
         if retry_only or row.get('already') or 'folder' not in row and sent:run.raw['cached']=True
@@ -486,6 +492,8 @@ def benchmark(home,*args,send_metrics=False,retry_only=False):
                 watch.emit('log','Не подтверждена доставка замера. Локальный файл · '+run.path.name)
         return report,rows,limit
     finally:
+        gate=budget.current.get()
+        if gate is not None:gate.finish_pause()
         if power:power(0x80000000)
         watch.audit.reset(token)
         if run.raw['status']=='running':
@@ -497,7 +505,7 @@ def ui(home,ready=None):
     import tkinter as tk
     from tkinter import ttk,filedialog,messagebox
     root=tk.Tk()
-    title='Енот · Видео 0.5.15 L1 R1 · контрольный прогон'
+    title='Енот · Видео 0.5.15 L1 R2 · контрольный прогон'
     root.title(title)
     root.geometry('740x'+str(min(785,root.winfo_screenheight()-95)))
     root.minsize(540,450)
@@ -559,7 +567,7 @@ def ui(home,ready=None):
     line.pack(fill='x',pady=8)
     ttk.Button(line,text='Выбрать видео',command=pick).pack(side='right',padx=4)
     ttk.Entry(line,textvariable=chosen,state='readonly').pack(fill='x',expand=True,side='left')
-    label('Время считаем после нажатия «Начать». R1 заново соберёт PNG и архив. Ответы L1 подойдут только для совпадающих частей. Возможен повтор запросов.')
+    label('Время считаем после нажатия «Начать». После 0.5.15 L1 будут заново собраны PNG и архив. Ответы L1 подойдут только для совпадающих частей. Возможен повтор запросов.')
     label('Кадры и текст получат Codex и Claude Code. Оба разбора отправятся в закрытый myenotshop/Crypto как кандидат. Действуют квоты сервисов, возможны расходы. Внутреннего лимита на один урок нет.','#81501c')
     ttk.Checkbutton(panel,text='Сохранить также время и счётчики в закрытом GitHub',variable=publish).pack(anchor='w',pady=8)
     ttk.Button(panel,text='Начать разбор и передать в Штаб',command=start).pack(fill='x',pady=8,ipady=6)

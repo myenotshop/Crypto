@@ -54,7 +54,7 @@ def base_stubs():
     stub('budget',current=contextvars.ContextVar('gate',default=None),Allowance=Allowance,Cost=Cost,MAX=99,
          estimate=lambda *a:dict(hits=0),summary=lambda e:'',details=lambda e:'')
     def same(pool,fn,*a):return pool.submit(contextvars.copy_context().run,fn,*a)
-    stub('watch',emit=emit,same_job=same,clock=str,stage=lambda *a,**k:None,focus=lambda i:None,Run=Run,
+    stub('watch',checkpoint=lambda **kw:None,emit=emit,same_job=same,clock=str,stage=lambda *a,**k:None,focus=lambda i:None,Run=Run,
          submit=lambda pool,fn,i,*a:same(pool,fn,*a),audit=contextvars.ContextVar('L1',default=None))
     stub('sequence',plan=lambda folder,meta:meta['blocks'],Frames=Frames)
     stub('delivery',source_id=lambda folder,meta:(meta['key'],''))
@@ -107,6 +107,11 @@ class Lab:
         if not box:raise SystemExit('ЗАВИСАНИЕ ИЛИ ИСКЛЮЧЕНИЕ review')
         if t.late:raise SystemExit('НЕ НАСТУПИЛО '+str(t.late))
         return {k:box[0][v] for k,v in NAMES.items()},t
+    def part(self,side,n):
+        base=self.cache(side)
+        matches=list(base.glob(f'part-{n}-*.json'))
+        if len(matches)>1:raise AssertionError('ambiguous test input')
+        return matches[0] if matches else base/f'part-{n}.json'
     def cache(self,side):return next(self.root.glob('*-'+self.meta['key']))/side
 
 def units(t,side,kind='start'):return sorted(r[2:] for r in t.rows if r[0]==kind and r[1]==side)
@@ -148,7 +153,7 @@ def scenarios(mod):
         verdict('K1',name,not late,f'у {g} уже шло {flying}, начато после остановки {f} {len(late)} {[r[2:] for r in late]}')
         if width==2:
             own=t.after(('wake',),f)
-            verdict('K2',name,not own,f'новых у {f} {len(own)}, ответ соседа сохранён {(lab.cache(f)/f"part-{sib}.json").is_file()}')
+            verdict('K2',name,not own,f'новых у {f} {len(own)}, ответ соседа сохранён {lab.part(f,sib).is_file()}')
         verdict('K2',name+' · попыток',t.n('start',f,'board',bad)==(2 if kind=='границы' else 1),str(t.n('start',f,'board',bad)))
         if kind=='лимит':restart(lab,t,name,clean)
     for f in 'AB':
@@ -194,7 +199,7 @@ def scenarios(mod):
         lab.meta['blocks'][2]['lines'][0]['text']='другая реплика'
         _,t=lab.run()
         verdict('K6','изменена реплика · '+f,units(t,f)==[('board',2),('merge',0)],str(units(t,f)))
-        (lab.cache(f)/'part-4.json').write_bytes((lab.cache(g)/'part-4.json').read_bytes())
+        lab.part(f,4).write_bytes(lab.part(g,4).read_bytes())
         _,t=lab.run()
         verdict('K6','подложен ответ другой стороны · '+f,units(t,f)==[('board',4)] and not units(t,g),str(units(t,f)))
         lab.meta['key']='k2'
@@ -202,7 +207,7 @@ def scenarios(mod):
         verdict('K6','другой источник · '+f,units(t,f)==need(lab,f),f'запрошено {len(units(t,f))}')
         # повреждение, другая сторона без кэша
         lab=fresh();clean,_=lab.run()
-        p=lab.cache(f)/'part-3.json'
+        p=lab.part(f,3)
         d=json.loads(p.read_bytes());d['reply']['observations']+=' изменено';p.write_text(json.dumps(d,ensure_ascii=False),'utf8')
         for x in lab.cache(g).glob('*.json'):x.unlink()
         ans,t=lab.run(lambda t,side,stage,n:t.until('итог '+f,lambda:t.n('final',f)) if side==g else None)
@@ -255,4 +260,3 @@ if __name__=='__main__':
         if len(sys.argv)>2:transfer(sys.argv[2])
     print(f'ИТОГ {sum(RESULT)}/{len(RESULT)}')
     raise SystemExit(not all(RESULT))
-
