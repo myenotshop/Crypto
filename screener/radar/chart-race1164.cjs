@@ -18,7 +18,7 @@ function sim(){
   const s={'1m':60000,'15m':STEP,'5m':300000}[f]??STEP,end=Math.floor(ts/s)*s,p=sym==='ETHUSDT'?200:100;
   const data=kind==='time'?{serverTime:ts}:Array.from({length:51},(_,i)=>{const t=end-(50-i)*s;return [t,p+i,p+i+8,p+i-1,p+i+2,1,t+s-1]});
   let fail=false;
-  if(held&&held.kind===kind){const h=held;held=null;await h.wait;fail=h.fail;A.equal(opts.signal.aborted,true,'delayed response must be invalidated')}
+  if(held&&held.kind===kind){const h=held;held=null;await h.wait;fail=h.fail;A.equal(opts.signal.aborted,false,'superseded graph transport waits for headers, bounded by timeout')}
   if(fail)throw new TypeError('late transport error');
   return {status:200,ok:true,json:async()=>data};
  };
@@ -33,8 +33,15 @@ let pass=0,fail=0;const check=(name,v)=>{console.log(v?'PASS':'FAIL',name);v?pas
  for(const outcome of [false,true]){
   let h=sim();await tick();A.ok(live(h));
   h.delay('klines',outcome);const pending=h.ids.swRefresh.onclick();await tick();h.change('ETH');h.setClock(BASE+1000);h.ids.swAuto.onclick();await tick();A.ok(live(h));A.match(h.ids.swHeading.textContent,/ETH/);
-  const snap=h.shot(),timer=h.timer();h.release();await pending;check('late BTC '+(outcome?'error':'success')+' cannot repaint ETH or change its timer',snap===h.shot()&&timer===h.timer());
-  await h.timer().f();check('ETH timer continues',live(h)&&h.calls.at(-1)[1]==='ETHUSDT');
+  const snap=h.shot(),timer=h.timer(),meta=h.ids.swMeta.textContent;h.release();await pending;
+  if(outcome){
+   check('late unknown BTC error stops new stream but cannot repaint ETH closed snapshot',h.ids.swMeta.textContent===meta&&/ETH/.test(h.ids.swHeading.textContent)&&h.ids.swPrice.textContent===''&&h.ids.swAuto.textContent==='Включить рынок'&&!h.timer());
+   const n=h.calls.length;await h.ids.swRefresh.onclick();check('manual repeat after unknown obsolete status cannot send network GET',h.calls.length===n);
+   h.ids.swArchive.onclick();check('explicit archive remains available offline',/Архив/.test(h.ids.swMeta.textContent)&&h.calls.length===n)
+  }else{
+   check('late BTC success cannot repaint ETH or change its timer',snap===h.shot()&&timer===h.timer());
+   await h.timer().f();check('ETH timer continues',live(h)&&h.calls.at(-1)[1]==='ETHUSDT');
+  }
  }
  let h=sim();await tick();h.delay('time');let old=h.ids.swRefresh.onclick();await tick();h.change('ETH');h.ids.swAuto.onclick();await tick();let n=h.calls.length,snap=h.shot();h.release();await old;check('late time cannot begin old klines request',h.calls.length===n&&snap===h.shot());
  h=sim();await tick();h.delay('klines');old=h.ids.swRefresh.onclick();await tick();await h.button('1m').onclick();snap=h.shot();const timer=h.timer();h.release();await old;check('old M15 does not repaint new M1',snap===h.shot()&&timer===h.timer()&&/1 м/.test(h.ids.swHeading.textContent));
