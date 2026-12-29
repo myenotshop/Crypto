@@ -83,6 +83,7 @@ def read_plan(root, episode):
     pages = tuple(metadata["files"]["before." + ext] for ext in ("html", "svg"))
     before, _ = app.case.view(journal, pin)
     row = before["row"]
+    labels = app._role_names(None, before)
     reasons = []
     for symbol in row["symbols"]:
         if symbol in row["rejected"]:
@@ -93,7 +94,9 @@ def read_plan(root, episode):
             require(len(answers) == 1, "Missing or duplicate decision")
             answer, = answers
             action = {"idea": "план входа", "pass": "отказ"}[answer["status"]]
-            reasons.append(f'{symbol} · {app.case.NAMES[role]} · {action} · «{answer["reason"]}»')
+            reasons.append(f'{symbol} · {labels[role]} · {action} · «{answer["reason"]}»')
+    for detail in app._plan_context(before):
+        reasons.append("Проверка формулировки · " + detail)
     require(app.inventory(stage) == stamp and anchor.read_bytes() == raw, "Changed during check")
     return Plan(episode, pin, metadata["version"], pages, tuple(reasons), stamp)
 
