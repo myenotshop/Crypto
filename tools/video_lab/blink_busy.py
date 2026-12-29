@@ -1,4 +1,4 @@
-"""V107. Optional candidate overlay on blink_panel for labelled YUV420p clips.
+"""V108. Optional candidate overlay on blink_panel for labelled YUV420p clips.
 
 Based on the absolute-colour search and partition proposed in #1207.
 Interior chroma check adapted from #1211, only on identical controls.
@@ -369,6 +369,73 @@ def _search(src, trial, ref, box, reasons, *, prefer_sparse=False, busy_surround
     return places, more, sorted(flags), extra, overflow, separate, hidden
 
 
+def _cover_warning(trial, box, places, colour):
+    """Neighbour comparison from #1246, restricted to reliable interior samples.
+
+    A genuine flat panel can produce the exact same pair. This flag only
+    requests review. Keep the local working set bounded on large marks.
+    """
+    x, y, r, b = box
+    w, h = r-x, b-y
+    if min(w, h) < 8 or max(w, h) > 128:
+        return False
+    margin = 2*max(w, h)
+    l, t, right, bottom = panel._pad(box, margin)
+    l, t = l & ~1, t & ~1
+    region = (l, t, right, bottom)
+    planes = [p[panel._cut(region, z)] for p, z in zip(trial, SCALES)]
+    rows, cols = planes[0].shape
+    samples = [planes[0]] + [p.repeat(2, 0).repeat(2, 1)[:rows, :cols]
+                             for p in planes[1:]]
+    residue = np.ones((rows, cols), dtype=bool)
+    for p, level, tol in zip(samples, colour, (22, 13, 13)):
+        residue &= np.abs(p.astype('i2') - level) <= tol
+    for item in places:
+        a, c, d, e = panel._pad(item['box'], 2)
+        residue[max(0, c-t):max(0, e-t), max(0, a-l):max(0, d-l)] = True
+    usable = ~residue
+    # Omit differences touching a masked pixel, including the preceding one.
+    yy = samples[0].astype('i2')
+    valid = usable[1:, 1:] & usable[1:, :-1] & usable[:-1, 1:]
+    energy = np.zeros_like(yy)
+    energy[1:, 1:] = (abs(np.diff(yy, axis=1)[1:]) +
+                      abs(np.diff(yy, axis=0)[:, 1:])) * valid
+    edges = np.zeros_like(usable)
+    edges[1:, 1:] = valid
+    x, y = x-l, y-t
+    windows = [(x, y, w, h)]
+    if w >= 16:
+        windows.extend((u, y, w//2, h) for u in (x, x+w-w//2))
+    if h >= 16:
+        windows.extend((x, v, w, h//2) for v in (y, y+h-h//2))
+    for u, v, width, height in windows:
+        a, c = width-4, height-4
+        site = (v+2, u+2)
+        count = _counts(usable, c, a)
+        near = count >= .75*a*c
+        if not near[site]:
+            continue
+        near[max(0, y-c-1):y+h+2, max(0, x-a-1):x+w+2] = False
+        if near.sum() < 4*width*height:
+            continue
+        # Require very low absolute variation too: codec smoothing alone
+        # can halve texture in noisy scenes.
+        n = _counts(edges, c, a)
+        if n[site] >= .75*a*c:
+            around = near & (n >= .75*a*c)
+            variation = _counts(energy, c, a)/np.maximum(n, 1)
+            if (variation[site] <= 1 and around.sum() >= 4*width*height
+                    and 2*variation[site] < variation[around].min()):
+                return True
+        denom = np.maximum(count, 1)
+        for p, gap in zip(samples, (6, 4, 4)):
+            avg = _counts(p*usable, c, a)/denom
+            levels = avg[near]
+            if avg[site] < levels.min()-gap or avg[site] > levels.max()+gap:
+                return True
+    return False
+
+
 def _partition(trial, ref, box, places, skipped):
     parts = dict(site=0, near=0, candidate=0, unsearched=0, rest=0)
     areas = [('site', box), ('near', panel._pad(box, 10))]
@@ -404,6 +471,8 @@ def inspect(source, copy, control, size, count, marks, *, prefer_sparse=False,
     original_visible vetoes the textured suggestion when the old site
     still matches almost completely. original_partial, original_unclear
     and source_twin warn of residue, near-colour or a second source match.
+    origin_cover_risk flags an unusual old site, not a proven edit. A
+    missing warning never rules out replacement.
     A single similar extent is still uncertain. Multiple disjoint matches or
     extended areas veto this hint. An empty list never proves absence.
     """
@@ -423,6 +492,10 @@ def inspect(source, copy, control, size, count, marks, *, prefer_sparse=False,
         places, more, why, extra, overflow, other, hidden = _search(
             src, trial, ref, box, row['reasons'], prefer_sparse=prefer_sparse,
             busy_surround=busy_surround)
+        if busy_surround and places and 'busy_surround' in why:
+            colour = [float(np.median(p[panel._cut(box, z)])) for p, z in zip(src, SCALES)]
+            if _cover_warning(trial, box, places, colour):
+                why = sorted(why + ['origin_cover_risk'])
         searched = not why or 'interior_search' in why
         parts = _partition(trial, ref, box, places, not searched)
         panel.loss._require(sum(parts.values()) == row['changed_samples'])
