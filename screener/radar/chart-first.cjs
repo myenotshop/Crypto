@@ -745,4 +745,36 @@ change("timer=setTimeout(()=>load(requested,true),remaining>0?Math.min(214748364
  // a peer storage record can become visible without a storage event.
 change("else showGraphLocal('Локальная пауза завершена · график требует явного запуска.');","else showGraphLocal('Локальная пауза завершена · график требует явного запуска.',true);");
 
+
+// Q: a positive, visible 503 recorded by this graph requires an independent
+// asynchronous confirmation turn after its effective local/shared deadline.
+// This marker is NOT a lease or permission, and survives pause/re-arm. The
+// 500ms window mitigates observed delayed storage delivery, not atomicity.
+change("graphLocalTimed=false,ownGraphHold=null;","graphLocalTimed=false,ownGraphHold=null,recoveryPending=false;");
+change("async function load(period,refresh=false){","async function load(period,refresh=false,recoveryConfirmed=false){");
+change("  if(active&&ownGraphHold&&performance.now()>=retryAt&&performance.now()-expected>=250){","  if((active||queuedLoad)&&recoveryPending&&performance.now()>=retryAt&&performance.now()-expected>=250){");
+change("const graphOpaqueNotice=", `function waitRecoveryConfirmation(period,refresh){
+ if(document.hidden){stopFeed('Разовый снимок отменён · вкладка скрыта');return}
+ const delay=500,expected=performance.now()+delay;
+ showGraphLocal('Проверка восстановления · новый запрос пока не отправлен.');
+ note(active?'Нет свежих данных · проверяю завершение паузы':'Разовый снимок · проверяю завершение паузы','#ffc36c');
+ queuedLoad=true;
+ timer=setTimeout(()=>{
+  if(!queuedLoad)return;
+  if(performance.now()-expected>=250){
+   const held=requestPause.refresh();
+   stopFeed('Нет свежих данных · таймер подтверждения опоздал · нужен явный запуск');
+   if(held)showGraphSharedPause();
+   else showGraphLocal('Таймер подтверждения опоздал · график требует явного запуска.',true);
+   return
+  }
+  return load(period,refresh,true)
+ },delay);
+}
+const graphOpaqueNotice=`);
+change("  ownGraphHold=null;\n  const quiet=", "  const quiet=");
+change("  el('Status').textContent='Загружаю '+sym", "  if(recoveryPending&&!recoveryConfirmed){waitRecoveryConfirmation(period,refresh);return}\n  ownGraphHold=null;\n  el('Status').textContent='Загружаю '+sym");
+change("   const held=requestPause.refresh();\n   ownGraphHold=active", "   if(e.http===503&&Number.isFinite(e.retryAfterMs)&&e.retryAfterMs>0)recoveryPending=true;\n   const held=requestPause.refresh();\n   ownGraphHold=active");
+change("failures=0;retryAt=0;","failures=0;retryAt=0;recoveryPending=false;");
+
 fs.writeFileSync(process.argv[3],html,{flag:'wx'});
