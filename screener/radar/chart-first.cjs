@@ -260,4 +260,37 @@ change("  if(job!==ctrl)return;\n  draft=active?openBar:null;", `  if(job!==ctrl
    el('Status').textContent=requestPause.notice();return
   }
   draft=active?openBar:null;`);
+// Keep one immediate user replacement responsive; repeated in-flight cancellations
+// open a short monotonic quiet window. Latest intent wins; no queue of network jobs.
+change("history=false,lastMarketTime=null,retryAt=0;", "history=false,lastMarketTime=null,retryAt=0,lastCancel=-Infinity,quietUntil=0,queuedLoad=false;");
+change("function stopFeed(message){\n clearDraft();\n clearTimeout(timer);\n if(job){job.abort();job=null}", `function cancelGraphJob(track=false){
+ if(!job)return;
+ if(track){
+  const now=performance.now();
+  if(now-lastCancel<1000)quietUntil=Math.max(quietUntil,now+1000);
+  lastCancel=now
+ }
+ job.abort();job=null
+}
+function stopFeed(message,track=false){
+ clearDraft();
+ clearTimeout(timer);queuedLoad=false;
+ cancelGraphJob(track)`);
+change(" if(!active&&!job)return;\n stopFeed(rows.length?'Нет свежих данных", " if(!active&&!job&&!queuedLoad)return;\n stopFeed(rows.length?'Нет свежих данных");
+change("if(active||job){stopFeed(rows.length?'Пауза · на экране сохранённый график':'Пауза · график не загружен');", "if(active||job||queuedLoad){stopFeed(rows.length?'Пауза · на экране сохранённый график':'Пауза · график не загружен',true);");
+change(" if(!active)return;\n clearDraft();if(!document.hidden)", " if(!active){if(queuedLoad&&document.hidden)stopFeed('Пауза · вкладка скрыта');return}\n clearDraft();if(!document.hidden)");
+change(" clearTimeout(timer);\n if(job){job.abort();job=null}\n el('Price')", " clearTimeout(timer);queuedLoad=false;\n cancelGraphJob(true);\n el('Price')");
+change(" clearTimeout(timer);requested=period;", " clearTimeout(timer);queuedLoad=false;requested=period;");
+change(" if(job)job.abort();job=null;\n if(!raw", " cancelGraphJob(true);\n if(!raw");
+change("  el('Status').textContent='Загружаю '+sym", `  if(requestPause.refresh())throw Object.assign(Error(requestPause.notice()),{fatal:true,issue:'cooldown'});
+  const quiet=quietUntil-performance.now();
+  if(quiet>0){
+   el('Status').textContent='Частая смена запроса · жду последний выбор.';
+   note('Нет свежих данных · короткая пауза запросов','#ffc36c');
+   queuedLoad=true;
+   timer=setTimeout(()=>load(period,refresh),Math.ceil(quiet));
+   return
+  }
+  el('Status').textContent='Загружаю '+sym`);
+change("if(active&&!document.hidden){\n    const remaining=retryAt-performance.now();", "if(active&&!document.hidden&&!queuedLoad){\n    const remaining=retryAt-performance.now();");
 fs.writeFileSync(process.argv[3],html,{flag:'wx'});
