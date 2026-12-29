@@ -20,7 +20,7 @@ app = fixture.app
 
 
 @contextmanager
-def sample(*, legacy=False, other_peer=False):
+def sample(*, legacy=False, other_peer=False, later=False):
     """Construct independent twins with a fixed synthetic episode ID and clock.
 
     All fixture changes precede the first verified checkpoint. Never adapt
@@ -40,7 +40,7 @@ def sample(*, legacy=False, other_peer=False):
         with patch.object(app, "_desktop_export", render), \
                 patch.object(app, "datetime") as clock, \
                 patch.object(app.uuid, "uuid4", return_value=uuid.UUID(int=10)), \
-                patch.object(app.case.trial.time, "time_ns", side_effect=[10, 11, 12, 14, 15, 16]), \
+                patch.object(app.case.trial.time, "time_ns", side_effect=[10, 11, 13 if later else 12, 14, 15, 16]), \
                 patch.object(app.case, "_policy", choose):
             clock.now.return_value = datetime(2026, 12, 29)
             x.setUp()
@@ -56,13 +56,13 @@ def sample(*, legacy=False, other_peer=False):
 
 def run():
     with ExitStack() as stack:
-        a, b, c = (stack.enter_context(sample(**params)) for params in
-                   ({}, {"legacy": True}, {"other_peer": True}))
-        app.require(a[1:3] == b[1:3] == c[1:3], "Not a controlled pair")
+        a, b, c, d = (stack.enter_context(sample(**params)) for params in
+                   ({}, {"legacy": True}, {"other_peer": True}, {"later": True}))
+        app.require(a[1:3] == b[1:3] == c[1:3] == d[1:3], "Not a controlled pair")
         status, one = versions.identity.inspect(*a)
         app.require(status == 0, "Unverified example")
         lines = [one]
-        for other in (b, c):
+        for other in (b, c, d):
             code, text = versions.compare(a[0], other[0], *a[1:], other[3])
             app.require(code == 3, "Expected a difference")
             lines.append(text)
