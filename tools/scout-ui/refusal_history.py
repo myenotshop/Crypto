@@ -66,6 +66,7 @@ def _cards(stage):
     pin = app.digest((trial / "plan.json").read_bytes())
     plan = case.trial._plan(trial, pin)
     require(plan["versions"] == dict.fromkeys(case.ROLES, "case1"), "Unknown roles")
+    ph._scope(trial.parent, plan)
     cards = case.trial._read(trial, pin, plan)
     require(len(cards) == 2 * len(case.ROLES), "Incomplete roles")
     require(not app._quote_gaps(stage / "journal", plan, cards), "Unconfirmed input")
