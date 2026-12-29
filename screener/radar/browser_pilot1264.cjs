@@ -29,10 +29,15 @@ function buildPilot(html,{replyDeadlineMs=10000}={}){
  'use strict';(()=>{const root=document.getElementById('enotSwing'),el=id=>root.querySelector('#sw'+id);
  let f='1m',symbol='SYNUSDT',source='',rows=[],end=0,chosen=-1,current=[],active=false,draft=null;
  ${code}
- const doc=crypto.randomUUID();let rev=0,enabled=false;
+ const doc=crypto.randomUUID();let rev=0,enabled=false,confirmedReceiptFault=null;
  const selected=()=>el('Symbol').value;
- const status={no_current_snapshot:'Нет текущего снимка. Нужен явный запрос.',loading:'Загрузка синтетики…',current_synthetic:'Синтетический снимок · закрытые свечи · кандидат подтверждён до передачи; журнал после передачи не проверен',historical_delivery_unresolved:'Историческая доставка неизвестна. Обновление закрыто до явной отметки; отметка не разрешает новый запрос.',failed_unknown_delivery:'Доставка неизвестна · снимка нет. Не подтверждена возможность нового запроса.',failed_no_candidate:'Нет допустимого снимка',receipt_fault:'Ошибка журнала · снимка нет. Отметка могла сохраниться частично. Повтор недоступен; необходим проверенный перезапуск сессии.',closed:'Сессия закрыта',busy_current:'Предыдущая попытка ещё завершается. Повтори явно после завершения.',bridge_timeout:'Ответ не получен в срок · доставка неизвестна · снимка нет. Повтор только явно.',bridge_fault:'Локальная связь не подтверждена · снимка нет. Повтор только явно.'};
+ const status={checking_context:'Проверяется состояние локальной сессии…',marking_history:'Проверяется запись отметки…',no_current_snapshot:'Нет текущего снимка. Нужен явный запрос.',loading:'Загрузка синтетики…',current_synthetic:'Синтетический снимок · закрытые свечи · кандидат подтверждён до передачи; журнал после передачи не проверен',historical_delivery_unresolved:'Историческая доставка неизвестна. Обновление закрыто до явной отметки; отметка не разрешает новый запрос.',failed_unknown_delivery:'Доставка неизвестна · снимка нет. Не подтверждена возможность нового запроса.',failed_no_candidate:'Нет допустимого снимка',receipt_fault:'Ошибка журнала · снимка нет. Повтор недоступен; необходим проверенный перезапуск сессии.',closed:'Сессия закрыта',busy_current:'Предыдущая попытка ещё завершается. Повтори явно после завершения.',bridge_timeout:'Ответ не получен в срок · доставка неизвестна · снимка нет. Повтор только явно.',bridge_fault:'Локальная связь не подтверждена · снимка нет. Повтор только явно.'};
  function clear(state){rows=[];end=0;chosen=-1;current=[];draft=null;el('Canvas').replaceChildren();el('Heading').textContent='Нет текущего снимка · '+selected()+' · M1';for(const id of ['Meta','Count','Wait','Note'])el(id).textContent='';el('Status').textContent=status[state]||status.bridge_fault;el('Status').dataset.state=state;el('Ack').disabled=state!=='historical_delivery_unresolved'}
+ // A confirmed journal fault is sticky for this document, even if the next
+ // select response is lost or stale. Only a fresh document can re-observe
+ // an explicitly restarted session. The optional mark evidence is specific
+ // to attempted historical writes, never inferred from a non-ACK failure.
+ function showReceiptFault(){clear('receipt_fault');if(confirmedReceiptFault?.markMayBePartial)el('Status').textContent+=' Отметка могла сохраниться частично.'}
  // AD host already verified the packet bytes. At the renderer boundary
  // reject absent or malformed evidence, not claim re-verification of raw data.
  function evidenceShape(pair){
@@ -64,6 +69,8 @@ function buildPilot(html,{replyDeadlineMs=10000}={}){
        Number.isSafeInteger(v.count)&&v.count>0&&(i===0||h[i-1].symbol<v.symbol));
  }
  function apply(view){
+  if(confirmedReceiptFault){showReceiptFault();return}
+  if(view?.state==='receipt_fault'&&view.source==='synthetic_loopback'&&view.context===null&&view.snapshot===null){confirmedReceiptFault={markMayBePartial:view.markMayBePartial===true};showReceiptFault();return}
   if(view?.state==='historical_delivery_unresolved'){
     if(!historyShape(view)){clear('bridge_fault');return}
     clear(view.state);
@@ -88,9 +95,9 @@ function buildPilot(html,{replyDeadlineMs=10000}={}){
      return {result,end};
    }finally{clearTimeout(timer)}
  }
- async function send(op){const n=++rev,sym=selected();clear(op==='refresh'?'loading':'no_current_snapshot');el('Refresh').disabled=true;
+ async function send(op){const n=++rev,sym=selected();if(confirmedReceiptFault)showReceiptFault();else clear(op==='refresh'?'loading':op==='ack'?'marking_history':'checking_context');el('Refresh').disabled=true;
    try{const {result:reply,end}=await bounded({doc,rev:n,op,sym});if(n!==rev||sym!==selected())return;if(performance.now()>=end)throw timeoutTag;if(reply?.doc!==doc||reply.rev!==n)throw Error('bridge-context');apply(reply.view);if(op==='ack'&&el('Status').dataset.state==='no_current_snapshot')el('Status').textContent='Неизвестные исходы отмечены. Это не разрешает новый запрос: допуск проверяется отдельно.';enabled=true}
-   catch(error){if(n===rev){clear(error===timeoutTag?'bridge_timeout':'bridge_fault');if(!enabled)el('Status').textContent+=' Если связь не открылась, перезагрузи стенд.'}}
+   catch(error){if(n===rev){if(confirmedReceiptFault)showReceiptFault();else{clear(error===timeoutTag?'bridge_timeout':'bridge_fault');if(!enabled)el('Status').textContent+=' Если связь не открылась, перезагрузи стенд.'}}}
    finally{if(n===rev)el('Refresh').disabled=!enabled||['historical_delivery_unresolved','receipt_fault'].includes(el('Status').dataset.state)}
  }
  el('Symbol').onchange=()=>send('select');el('Refresh').onclick=()=>{if(el('Status').dataset.state!=='receipt_fault')return send('refresh')};el('Ack').onclick=()=>{if(el('Status').dataset.state!=='receipt_fault')return send('ack')};
