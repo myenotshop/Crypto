@@ -100,7 +100,13 @@ class GraphSession {
  // It cannot clear the T authority. No automatic retry and no recovered snapshot.
  acknowledgeUnknowns(){
   if(this.#busy||this.#closed||this.#fault)throw Error('session-unavailable');
-  try{for(const a of this.history().filter(x=>!x.done))this.#receipt.add(a,'unresolved_on_restart','delivery_unknown_not_no_get')}
+  try{
+    for(const a of this.history().filter(x=>!x.done))this.#receipt.add(a,'unresolved_on_restart','delivery_unknown_not_no_get');
+    if(this.#view.state==='historical_delivery_unresolved'){
+     const c=this.#context;
+     this.#view=empty('no_current_snapshot',c?Object.freeze({generation:c.generation,symbol:c.symbol,interval:'1m'}):null);
+    }
+  }
   catch(e){this.#fault=true;this.#view=empty('receipt_fault');throw e}
  }
  setContext(generation,symbol){
