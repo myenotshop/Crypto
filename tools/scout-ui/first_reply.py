@@ -52,7 +52,7 @@ def _check(root, name, answered):
     require(plan["versions"] == dict.fromkeys(case.ROLES, "case1")
             and [x["symbol"] for x in plan["input"]["candidates"]] == [case.A, case.B]
             and all(not x["gap"] for x in plan["input"]["candidates"]), "Unexpected input")
-    ph._scope(journal, plan)
+    ph._scope(journal, plan, first_reply=True)
     cards = case.trial._read(trial, pin, plan)
     require(not app._quote_gaps(journal, plan, cards), "Unconfirmed inputs")
     if answered:
