@@ -37,7 +37,8 @@ def _describe(name, packet, cards):
             "Wrong decision boundary")
     lines = ["ИМИТАЦИЯ · M1 · первая роль · case1", f"Эпизод {name}",
              f"Снимок {at} мс · решение {decision} мс. Время учебного примера.",
-             "Данные на входе. Какие из них повлияли на ответ, неизвестно."]
+             "Данные на входе. Какие из них повлияли на ответ, неизвестно.",
+             "Ответ — не разрешение на вход."]
     require(len(cards) == 2, "Wrong candidate count")
     for symbol, item, card in zip((case.A, case.B), packet["candidates"], cards, strict=True):
         row = card["row"]
@@ -72,6 +73,7 @@ def _describe(name, packet, cards):
                 and row["expires_ms"] > decision, "Unsupported entry")
         side = "лонг" if row["side"] == "long" else "шорт"
         lines.append(f'Идея на момент решения · {side} · {reason} · срок {row["expires_ms"]} мс')
+        lines.append(first._price_note(item, row))
         for field, label in (("trigger", "Вход"), ("cancel", "Отмена"), ("target", "Цель")):
             detail = row[field]
             require(type(detail["level"]) is int, "No exact level")
@@ -81,10 +83,8 @@ def _describe(name, packet, cards):
 
 
 def describe(archive, name, trusted):
-    files, cards = first._check(archive, name, True)
+    files, cards, packet = first._verified(archive, name, True)
     require(first._digest(name, files) == trusted, "Wrong early digest")
-    trial = archive / "sessions" / name / "plan" / "journal" / "trial"
-    plan = case.trial._plan(trial, files["trial/plan.json"])
-    text = _describe(name, case.trial._role_input(plan["input"]), cards)
+    text = _describe(name, packet, cards)
     require(first._snapshot(archive, name, True) == files, "Archive changed")
     return files, text
