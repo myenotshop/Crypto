@@ -643,4 +643,75 @@ change("radarLateTemporary=bound=>{\n retryAt=Math.max(retryAt,performance.now()
  }`);
 change("note('Нет свежих данных · поздний временный отказ радара · повтор не ранее '+Math.ceil(remaining/1000)+' с','#ffc36c');","note('Нет свежих данных · поздний временный отказ '+source+' · повтор не ранее '+Math.ceil(remaining/1000)+' с','#ffc36c');");
 
+
+// N: distinguish an observed restriction bound to the exact originating
+// graph lease from every external/unknown restriction. Keep transport
+// admission unchanged: all bound headers still block dispatch.
+change("if(until<=now){if(clean)expired.push(key);continue}\n       if(ownLease&&(ownLease.key!==key||ownLease.raw!==raw))ownLease=null;",`// At lease creation expired records were cleaned. A different valid
+       // record observed later is evidence of another restriction even
+       // if its shorter deadline has already passed (missed storage event).
+       if(ownLease&&(ownLease.key!==key||ownLease.raw!==raw))ownLease=null;
+       if(until<=now){if(clean)expired.push(key);continue}`);
+change("  for(const entry of graphHeaders)entry.boundToPause=true;\n  for(const entry of radarHeaders)entry.boundToPause=true;",`  for(const entry of [...graphHeaders,...radarHeaders]){
+   if(!entry.boundToPause)entry.ownBound=ownLease;
+   else if(entry.ownBound!==ownLease)entry.ownBound=null;
+   entry.boundToPause=true
+  }`);
+change("function ownOnly(lease){return !!lease&&lease===ownLease&&!storageFault&&!radarUnknown&&!unknown&&!graphHeadersPending()}",`function ownOnly(lease){return !!lease&&lease===ownLease&&!storageFault&&!radarUnknown&&!unknown&&
+   [...graphHeaders,...radarHeaders].every(entry=>!entry.boundToPause||entry.ownBound===lease)}`);
+change("function remember(response,parsed=readRetryAfter(response),originatingGraph=false){\n   refresh();", "function remember(response,parsed=readRetryAfter(response),originatingGraph=false){\n   refresh(true);");
+change("   ownLease=null;\n   const key=prefix+until,raw=JSON.stringify({at,until,http:response.status});\n   const candidate=canOwn?{key,raw}:null;\n   monoUntil=",`   // RA0/expired 503 is local temporary information, not a new
+   // actual shared prohibition or a reason to revoke a valid lease.
+   if(response.status===503&&known&&target<=at)return null;
+   ownLease=null;
+   monoUntil=`);
+change("   refresh(true);\n   if(until<=cooldown&&!warning)return;\n   cooldown=Math.max(cooldown,until);\n   try{\n     localStorage.setItem(key,raw);\n     if(localStorage.getItem(key)!==raw)throw Error();\n     ownLease=candidate;",`   cooldown=Math.max(cooldown,until);
+   try{
+     // Persist even a shorter actual restriction, so another document
+     // can distinguish it from its own lease. Keep the legacy key and
+     // mandatory fields. A nonce also distinguishes equal deadlines.
+     const key=prefix+until,raw=JSON.stringify({at,until,http:response.status,id:Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')});
+     localStorage.setItem(key,raw);
+     if(localStorage.getItem(key)!==raw)throw Error();
+     ownLease=canOwn&&!storageFault?{key,raw}:null;`);
+change("   if(criticalWarning)caution(criticalWarning);\n   return ownLease;\n }\n function notice(){","   refresh(); // bind pending transports only after the read-back of provenance\n   if(criticalWarning)caution(criticalWarning);\n   return ownLease;\n }\n function notice(){");
+change("graphLateFailure(503,graphEntry.boundToPause);","graphLateFailure(503,graphEntry.boundToPause,graphEntry.ownBound);");
+change("graphLateFailure(r.status,graphEntry.boundToPause);","graphLateFailure(r.status,graphEntry.boundToPause,graphEntry.ownBound);");
+change("if(!graph&&signal.aborted&&parsed.target!==null&&parsed.target<=parsed.at)radarLateTemporary(radarEntry.boundToPause);","if(!graph&&signal.aborted&&parsed.target!==null&&parsed.target<=parsed.at)radarLateTemporary(radarEntry.boundToPause,'радара',radarEntry.ownBound);");
+// Two separately generated call sites; change asserts singular occurrence.
+change("radarLateTemporary(radarEntry.boundToPause);else requestPause.unresolvedRadar()","radarLateTemporary(radarEntry.boundToPause,'радара',radarEntry.ownBound);else requestPause.unresolvedRadar()");
+change("graphLateFailure=(http,bound)=>{\n if(Number.isInteger(http)&&http>=500&&http<=599){radarLateTemporary(bound,'графика');return}","graphLateFailure=(http,bound,ownBound)=>{\n if(Number.isInteger(http)&&http>=500&&http<=599){radarLateTemporary(bound,'графика',ownBound);return}");
+change("radarLateTemporary=(bound,source='радара')=>{","radarLateTemporary=(bound,source='радара',ownBound=null)=>{");
+change(" if(bound||unresolvedGraphAccess||(held&&!requestPause.waitingRadarOnly())){",` const mayPreserveOwn=active&&requestPause.ownOnly(ownGraphHold)&&(!bound||ownBound===ownGraphHold);
+ if((bound&&!mayPreserveOwn)||unresolvedGraphAccess||(held&&!requestPause.waitingRadarOnly()&&!mayPreserveOwn)){`);
+change("  if(sharedHeld&&requestPause.sharedOverrides(0)&&!(active&&requestPause.ownOnly(ownGraphHold)))",`  // If provenance was revoked by a shorter peer hold that has already
+  // expired, the absence of a *current* guard is not permission to
+  // automatically re-arm the earlier intent.
+  if(ownGraphHold&&!requestPause.ownOnly(ownGraphHold)){
+   stopFeed('Нет свежих данных · автообновление остановлено');
+   if(sharedHeld)showGraphSharedPause();
+   else showGraphLocal('Общая пауза завершена · график требует явного запуска.');
+   return
+  }
+  if(sharedHeld&&requestPause.sharedOverrides(0)&&!(active&&requestPause.ownOnly(ownGraphHold)))`);
+change("else{graphSharedNotice=null;graphLocalNotice=null;el('Status').textContent='Общая пауза завершена · график требует явного запуска.'}", "else{graphSharedNotice='Общая пауза завершена · график требует явного запуска.';graphLocalNotice=null;el('Status').textContent=graphSharedNotice}");
+
+
+// A shorter peer deadline may be cleaned in that document before this
+// document reads storage. Preserve only the latest observation identity,
+// not another timestamp or independent permission to dispatch. The key is
+// outside the legacy pause-record prefix, so older readers ignore it.
+change(" const unknownKey=prefix+'unknown';"," const unknownKey=prefix+'unknown',observationKey='enot-radar-pause-observation-v1';");
+change("     probeStorage(db);\n     if(db.getItem(unknownKey)", "     probeStorage(db);\n     if(ownLease&&db.getItem(observationKey)!==ownLease.id)ownLease=null;\n     if(db.getItem(unknownKey)");
+change("     const key=prefix+until,raw=JSON.stringify({at,until,http:response.status,id:Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')});\n     localStorage.setItem(key,raw);\n     if(localStorage.getItem(key)!==raw)throw Error();\n     ownLease=canOwn&&!storageFault?{key,raw}:null;",`     const id=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
+     const key=prefix+until,raw=JSON.stringify({at,until,http:response.status,id});
+     localStorage.setItem(key,raw);
+     if(localStorage.getItem(key)!==raw)throw Error();
+     localStorage.setItem(observationKey,id);
+     if(localStorage.getItem(observationKey)!==id)throw Error();
+     ownLease=canOwn&&!storageFault?{key,raw,id}:null;`);
+
+
+change(" showGraphLocal(graphRetryNotice(remaining),true);\n note('Нет свежих данных · поздний временный отказ '+source", " if(mayPreserveOwn&&held)showGraphSharedPause();\n else showGraphLocal(graphRetryNotice(remaining),true);\n note('Нет свежих данных · поздний временный отказ '+source");
+
 fs.writeFileSync(process.argv[3],html,{flag:'wx'});
