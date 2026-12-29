@@ -1,6 +1,10 @@
 """Controlled registration differences on disposable copies, no archive."""
 from pathlib import Path
 import subprocess
+import shutil
+import json
+import test_plan_versions as formats
+import test_plan_checkpoint as checkpoint
 import sys
 import unittest
 from unittest.mock import patch
@@ -55,6 +59,34 @@ class Versions(unittest.TestCase):
         p = subprocess.run(cmd, capture_output=True, text=True, timeout=45)
         self.assertEqual(p.returncode, 3, p.stderr)
         self.assertEqual(p.stdout.strip(), text)
+
+    def test_identical_pages_do_not_prove_the_version(self):
+        sample = checkpoint.Registered()
+        self.addCleanup(sample.doCleanups)
+        sample.setUp()
+        pin = json.loads(sample.seal.read_bytes())[0]
+        # Prepare both registrations before losing the one common archive.
+        left = sample.args[0]
+        right = left.parent / "v38"
+        shutil.copytree(left, right)
+        _, early, name, first = sample.args
+        stage, seals = app.Episodes(right).paths(name)
+        formats.stage_version(stage / "plan", seals / "plan", pin, 38)
+        old = app.digest((seals / "plan").read_bytes())
+        for root, prior in ((left, sample.prior), (right, old)):
+            code, message = checkpoint.check.inspect(root, early, name, first)
+            self.assertEqual(code, 0)
+            self.assertTrue(message.endswith(prior))
+        shutil.rmtree(early)
+        status, text = versions.compare(left, right, name, first, sample.prior, old)
+        self.assertEqual(status, 3, text)
+        self.assertIn("экран v38", text)
+        self.assertIn("экран v39", text)
+        self.assertIn("только receipts.json", text)
+        for page in ("before.html", "before.svg"):
+            self.assertEqual((sample.stage / "screen" / page).read_bytes(),
+                             (stage / "plan/screen" / page).read_bytes())
+        self.assertEqual(versions.compare(left, right, name, first, old, sample.prior)[0], 2)
 
     def test_peer_wording(self):
         b = self.other(other_peer=True)
