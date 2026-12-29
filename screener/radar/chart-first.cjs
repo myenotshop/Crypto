@@ -368,4 +368,69 @@ change("  const remaining=retryAt-performance.now();\n  if(remaining>0)", `  if(
   if(remaining>0)`);
 change("  const quiet=quietUntil-performance.now();", "  const quiet=Math.max(quietUntil-performance.now(),graphReads>=2?100:0);");
 change("el('Status').textContent='Частая смена запроса · жду последний выбор.';", "el('Status').textContent=graphReads>=2?'Жду завершения уже отправленных запросов · последний выбор.':'Частая смена запроса · жду последний выбор.';");
+// K8: a read error cannot overwrite the warning that a server hold was not
+// durably saved. Cold admission requires a successful read/write probe.
+// Any storage fault in this document is sticky; do not infer recovery by reload.
+change("const requestPause=(()=>{", `const radarHeaders=new Set();
+let radarReads=0;
+const radarHeadersPending=()=>[...radarHeaders].some(signal=>signal.signal.aborted);
+const requestPause=(()=>{`);
+change("let warning='',lastNotice='',fallback=false,unknown=false,monoUntil=0;const unknownKey=prefix+'unknown';", `let warning='',lastNotice='',fallback=false,unknown=false,monoUntil=0;
+ let storageFault=false,storageChecked=false,criticalWarning='',radarUnknown=false;
+ const unknownKey=prefix+'unknown';
+ const probeKey='enot-radar-pause-probe-v1:'+Date.now()+':'+Math.random();
+ function storageProblem(message){
+   storageFault=true;
+   criticalWarning=message+' Запросы рынка остановлены. Не запускай после перезагрузки или в другой вкладке, пока не подтверждён разрешённый срок и сохранность ограничений.';
+   caution(criticalWarning)
+ }
+ function probeStorage(db){
+   if(storageChecked)return;
+   db.setItem(probeKey,'check');
+   if(db.getItem(probeKey)!=='check')throw Error('pause storage readback');
+   db.removeItem(probeKey);
+   if(db.getItem(probeKey)!==null)throw Error('pause storage removal');
+   storageChecked=true
+ }`);
+change("   warning=message;\n   set('pauseWarning',message);", "   warning=criticalWarning||message;\n   set('pauseWarning',warning);");
+change("     const db=localStorage;\n     if(db.getItem(unknownKey)", "     const db=localStorage;\n     probeStorage(db);\n     if(db.getItem(unknownKey)");
+change("     caution('Не удалось прочесть общую паузу. Сроки других вкладок могут быть недоступны.');", "     if(!storageFault)storageProblem('Не удалось прочесть или проверить запись общей паузы.');\n     else caution(criticalWarning);");
+change("return unknown||now<cooldown||performance.now()<monoUntil;", "return storageFault||radarUnknown||radarHeadersPending()||unknown||now<cooldown||performance.now()<monoUntil;");
+change("caution('Не сохранён запрет: срок сервера неизвестен. Не запускай рынок после перезагрузки или в другой вкладке.')", "storageProblem('Не сохранён запрет: срок сервера неизвестен.')");
+change("caution('Пауза не сохранена. До указанного срока не запускай радар заново в другой вкладке или после перезагрузки.');", "storageProblem('Пауза не сохранена. '+(unknown?'Срок сервера неизвестен.':'До '+kyivExact(cooldown)+' по Киеву.'));");
+change("lastNotice=unknown?'Срок ограничения Binance неизвестен: Retry-After недоступен или некорректен. Запросы остановлены до подтверждения разрешённого срока; локальный таймер не снимает запрет.':Date.now()>=cooldown&&performance.now()<monoUntil?'Пауза по монотонным часам ещё '+Math.ceil((monoUntil-performance.now())/1000)+' с. Проверь часы устройства.':'Пауза до '+kyivExact(cooldown)+' по Киеву.';", `lastNotice=unknown?'Срок ограничения Binance неизвестен: Retry-After недоступен или некорректен. Запросы остановлены до подтверждения разрешённого срока; локальный таймер не снимает запрет.':
+    Date.now()<cooldown?'Пауза до '+kyivExact(cooldown)+' по Киеву.':
+    performance.now()<monoUntil?'Пауза по монотонным часам ещё '+Math.ceil((monoUntil-performance.now())/1000)+' с. Проверь часы устройства.':
+    storageFault?'Хранилище ограничений недоступно или не подтверждено. Рынок остановлен.':
+    radarUnknown?'Статус отменённого запроса радара неизвестен или доступ отклонён. Рынок остановлен.':
+    radarHeadersPending()?'Пауза · жду статусы уже отправленных запросов радара.':'Пауза до '+kyivExact(cooldown)+' по Киеву.';`);
+change("if(source==='graph')show();","if(source==='graph'||!running)show();");
+change("return {refresh,remember,notice,show,expire,notify,onGraphPause(fn){graphPause=fn}};", `function unresolvedRadar(){
+   radarUnknown=true;
+   notify('radar',null)
+ }
+ return {refresh,remember,notice,show,expire,notify,unresolvedRadar,onGraphPause(fn){graphPause=fn}};`);
+// Retain the status of already-dispatched radar requests too. No more than the
+// existing 14-worker pool across scans; an unresolved cancelled radar header
+// gates both consumers, instead of allowing a short hold to mask a later 429.
+change("if(requestPause.refresh())throw Object.assign(Error(requestPause.notice()),{fatal:true,issue:'cooldown'});\n const graph=consumer==='graph';", "if(requestPause.refresh()){requestPause.notify(consumer,signal);throw Object.assign(Error(requestPause.notice()),{fatal:true,issue:'cooldown'})}\n const graph=consumer==='graph';");
+change(" if(graph&&graphReads>=2)throw Error('График: два незавершённых запроса');", " if(graph&&graphReads>=2)throw Error('График: два незавершённых запроса');\n if(!graph&&radarReads>=14)throw Object.assign(Error('Радар: ожидаются ранее отправленные запросы'),{fatal:true,issue:'pending'});");
+change(" if(graph)graphReads++;else signal.addEventListener('abort',abort,{once:true});", " const radarEntry={signal};\n if(graph)graphReads++;else {radarReads++;radarHeaders.add(radarEntry)}");
+change("catch(e){if(graph&&signal.aborted)graphLateFailure(null);throw e}", "catch(e){if(!graph)radarHeaders.delete(radarEntry);if(signal.aborted){if(graph)graphLateFailure(null);else requestPause.unresolvedRadar()}throw e}\n   if(!graph)radarHeaders.delete(radarEntry);");
+change("if(graph&&(!r.ok||signal.aborted))", "if(!r.ok||signal.aborted)");
+change("if(graph&&signal.aborted)graphLateFailure(r.status);", "if(signal.aborted){if(graph)graphLateFailure(r.status);else if(r.status<500||r.status>=600)requestPause.unresolvedRadar()}");
+change("   if(graph){\n    signal.throwIfAborted();\n    signal.addEventListener('abort',abort,{once:true})\n   }", "   signal.throwIfAborted();\n   signal.addEventListener('abort',abort,{once:true});");
+change("}finally{if(graph)graphReads--;clearTimeout(t);signal.removeEventListener('abort',abort)}", "}finally{if(graph)graphReads--;else {radarReads--;radarHeaders.delete(radarEntry)}clearTimeout(t);signal.removeEventListener('abort',abort)}");
+
+// Short shared holds must not open the gate while a graph transport dispatched
+// before the refusal still has no observable status.
+change("const radarHeaders=new Set();", "const radarHeaders=new Set(),graphHeaders=new Set();\nconst graphHeadersPending=()=>[...graphHeaders].some(entry=>entry.boundToPause);");
+change("return storageFault||radarUnknown||radarHeadersPending()||unknown||now<cooldown||performance.now()<monoUntil;", `const held=storageFault||radarUnknown||unknown||now<cooldown||performance.now()<monoUntil;
+ if(held)for(const entry of graphHeaders)entry.boundToPause=true;
+ return held||radarHeadersPending()||graphHeadersPending();`);
+change("radarHeadersPending()?'Пауза · жду статусы уже отправленных запросов радара.'", "(radarHeadersPending()||graphHeadersPending())?'Пауза · жду статусы уже отправленных запросов.'");
+change("const radarEntry={signal};\n if(graph)graphReads++;else {radarReads++;radarHeaders.add(radarEntry)}", "const radarEntry={signal},graphEntry={signal,boundToPause:false};\n if(graph){graphReads++;graphHeaders.add(graphEntry)}else {radarReads++;radarHeaders.add(radarEntry)}");
+change("catch(e){if(!graph)radarHeaders.delete(radarEntry);if(signal.aborted)", "catch(e){if(graph)graphHeaders.delete(graphEntry);else radarHeaders.delete(radarEntry);if(signal.aborted)");
+change("if(!graph)radarHeaders.delete(radarEntry);\n   // Once headers", "if(graph)graphHeaders.delete(graphEntry);else radarHeaders.delete(radarEntry);\n   // Once headers");
+change("}finally{if(graph)graphReads--;else {radarReads--;radarHeaders.delete(radarEntry)}", "}finally{if(graph){graphReads--;graphHeaders.delete(graphEntry)}else {radarReads--;radarHeaders.delete(radarEntry)}");
 fs.writeFileSync(process.argv[3],html,{flag:'wx'});
