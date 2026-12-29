@@ -15,6 +15,7 @@ if __name__ == "__main__":
         raise SystemExit("Нужен запуск python -I -B first_reply.py")
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import plan_history as ph
 from refusal_history import app, case, require, _regular, _names
 
 
@@ -51,12 +52,7 @@ def _check(root, name, answered):
     require(plan["versions"] == dict.fromkeys(case.ROLES, "case1")
             and [x["symbol"] for x in plan["input"]["candidates"]] == [case.A, case.B]
             and all(not x["gap"] for x in plan["input"]["candidates"]), "Unexpected input")
-    registration = case.lr.pin(case.PLAN)
-    _, prefix = case.lr.before(case.PLAN, registration, case.SID, [])
-    seal = case.lr._seal(registration, case.SID, prefix, journal / "source", plan["head"])
-    capture = app.digest(app.as_bytes([registration, case.SID])) + ".capture"
-    require((journal / capture).read_bytes() == app.as_bytes(dict(prefix=prefix, seal=seal)),
-            "Changed capture")
+    ph._scope(journal, plan)
     cards = case.trial._read(trial, pin, plan)
     require(not app._quote_gaps(journal, plan, cards), "Unconfirmed inputs")
     if answered:
