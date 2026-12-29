@@ -9,18 +9,24 @@ function bindPilot(session,url){
   const {doc,rev,op,sym}=m;
   if(op==='open'){
    if(rev!==1||retired.has(doc)||current?.doc===doc)deny();
-   if(current)retired.add(current.doc);current={doc,rev,sym};
-   session.setContext(++gen,sym);
+   if(current)retired.add(current.doc);current={doc,rev,sym,bound:false};
+   session.setContext(++gen,sym);current.bound=true;
   }else{
    if(!current||doc!==current.doc||rev<=current.rev||!['select','refresh','ack'].includes(op))deny();
-   if(op!=='select'&&sym!==current.sym)deny();
-   current={doc,rev,sym};
-   if(op==='select')session.setContext(++gen,sym);
-   else if(op==='refresh'){
+   // A select can be lost before reaching the host. The next explicit refresh
+   // authorizes its own named synthetic symbol, not an earlier host context.
+   // An acknowledgement never authorizes a rebind or a fetch.
+   if(op==='ack'&&(sym!==current.sym||!current.bound))deny();
+   const rebind=op==='select'||sym!==current.sym||!current.bound;
+   current={doc,rev,sym,bound:!rebind};
+   // Establish the new context before any read, even when a previous read is
+   // busy. If setContext throws, retain the revision but never read on it.
+   if(rebind){session.setContext(++gen,sym);current.bound=true}
+   if(op==='refresh'){
     if(busy)return {doc,rev,view:{state:'busy_current',source:'synthetic_loopback',context:null,snapshot:null}};busy=true;
     try{await session.refresh()}catch(_){/* expose only guarded session state */}
     finally{busy=false}
-   }else{
+   }else if(op==='ack'){
     if(busy)return {doc,rev,view:{state:'busy_current',source:'synthetic_loopback',context:null,snapshot:null}};
     session.acknowledgeUnknowns();
    }
