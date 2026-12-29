@@ -87,7 +87,7 @@ class Lifecycle(unittest.TestCase):
         self.wait_line('ready')
         c = http.client.HTTPConnection('127.0.0.1', self.port, timeout=4)
         try:
-            for path, expected in [('/health', b'Enot.Local.8747 v1'), ('/start', app.PAGE),
+            for path, expected in [('/health', b'Enot.Local.8747 v2'), ('/start', app.PAGE),
                                    ('/Enot.html', app.APP.read_bytes())]:
                 c.request('GET', path)
                 r = c.getresponse()
