@@ -242,4 +242,20 @@ change("   if(!r.ok)throw Object.assign(Error('Binance · HTTP '+r.status)",`   
 change("retryAt=Math.max(retryAt,performance.now()+wait)", "retryAt=Math.max(retryAt,performance.now()+Math.max(wait,e.retryAfterMs??0))");
 change("else note('Нет свежих данных · повтор через '+(10*2**failures)+' с','#ffc36c')", "else note('Нет свежих данных · повтор через '+Math.max(10*2**failures,Math.ceil((retryAt-performance.now())/1000))+' с','#ffc36c')");
 change("remaining>0?Math.ceil(remaining):10000*2**failures", "remaining>0?Math.min(2147483647,Math.ceil(remaining)):10000*2**failures");
+// A live sibling can receive a storage event before its next polling deadline.
+change("function pauseFeed(){", `// Shared pause events are delivered only to sibling documents, not the writer.
+if(typeof window!=='undefined')window.addEventListener('storage',e=>{
+ if(!e.key?.startsWith('enot-radar-pause-v1:')||e.newValue===null||!requestPause.refresh())return;
+ if(!active&&!job)return;
+ stopFeed(rows.length?'Нет свежих данных · общая пауза · на экране сохранённый график':'Нет свежих данных · общая пауза');
+ el('Status').textContent=requestPause.notice()
+});
+function pauseFeed(){`);
+// A response can complete before its storage event is dispatched. Recheck at the commit boundary.
+change("  if(job!==ctrl)return;\n  draft=active?openBar:null;", `  if(job!==ctrl)return;
+  if(requestPause.refresh()){
+   stopFeed(rows.length?'Нет свежих данных · общая пауза · на экране сохранённый график':'Нет свежих данных · общая пауза');
+   el('Status').textContent=requestPause.notice();return
+  }
+  draft=active?openBar:null;`);
 fs.writeFileSync(process.argv[3],html,{flag:'wx'});
