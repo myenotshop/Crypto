@@ -4528,7 +4528,9 @@ el('Start').onclick=async()=>{
   const d=await pull(symbol,tf,(Math.floor((Date.now()+shift)/size(tf))-BACK)*size(tf),new AbortController().signal);
   if(d.closed.length<100)throw Error('У этой пары мало истории.');
   // Решения только с этой минуты: прошлое в журнал не попадает.
-  write({v:1,engine:ENGINE,symbol,tf,since:d.now,state:Trade.create(1000,d.closed.at(-1)[0]),events:[]});EnotChart.trades(true);step();
+  // initialCursor нужен сверке: если час сменился между запросами времени и свечей, по since его не восстановить.
+  const initialCursor=d.closed.at(-1)[0];
+  write({v:1,engine:ENGINE,symbol,tf,since:d.now,initialCursor,state:Trade.create(1000,initialCursor),events:[]});EnotChart.trades(true);step();
  }catch(e){feed('lost',e instanceof TypeError?'Нет связи с Binance.':e.message);paint()}
 };
 el('Show').onclick=()=>EnotChart.open(log.symbol,log.tf);

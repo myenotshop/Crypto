@@ -351,10 +351,30 @@ test('новая монета: короткая история принимае�
  m.cut=r=>r.slice(3);await s.page.click('#trStart');await s.page.waitForFunction(()=>/не все свечи/.test(document.getElementById('trFeed').textContent));
  const raw=()=>s.page.evaluate(()=>localStorage.getItem('enot-trial-v1'));A.equal(await raw(),null);
  m.cut=null;await s.page.click('#trStart');await s.page.waitForFunction(()=>localStorage.getItem('enot-trial-v1'));
+ A.equal(JSON.parse(await raw()).initialCursor,floor(m.now,H)-H);
  const before=await raw(),tick=()=>s.page.evaluate(()=>{document.getElementById('trFeed').textContent='';document.dispatchEvent(new Event('visibilitychange'))});
  await s.page.waitForFunction(()=>document.getElementById('trFeed').dataset.state==='live');
  m.now+=5*H;m.cut=r=>r.slice(1);await tick();await s.page.waitForFunction(()=>/не все свечи/.test(document.getElementById('trFeed').textContent));A.equal(await raw(),before);
  m.cut=null;await tick();await s.page.waitForFunction(t=>JSON.parse(localStorage.getItem('enot-trial-v1')).state.cursor===t,floor(m.now,H)-H);
+ await s.done();
+});
+test('начало журнала: смена часа между запросами, прежний журнал без initialCursor',async()=>{
+ const m=exchange();let B=floor(Date.now(),H)-60*H;
+ // Берём час, где на свече перед границей есть решение: ошибка начала на одну свечу тогда заметна.
+ const rows=b=>{const r=[];for(let t=b-252*H;t<b;t+=H)r.push(m.bar('BTCUSDT','1h',t,false));return parse(r,'1h',b).closed};
+ while(!Trade.advance(Trade.create(1000,B-2*H),rows(B),'1h').length)B+=H;
+ m.now=B+1000;const s=await start(m);await s.until('source','live');await s.page.click('[data-tf="1h"]');await s.until('tf','1h');
+ const book=()=>s.page.evaluate(()=>JSON.parse(localStorage.getItem('enot-trial-v1')));
+ m.stale=1010;await s.page.click('#trStart');
+ await s.page.waitForFunction(()=>localStorage.getItem('enot-trial-v1'));let b=await book();
+ A.equal(b.since,B-10);A.equal(b.initialCursor,B-H);A.equal(b.state.cursor,B-H);
+ const go=async()=>{m.stale=0;m.now+=30*H;await s.page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  await s.page.waitForFunction(t=>JSON.parse(localStorage.getItem('enot-trial-v1')).state.cursor===t,floor(m.now,H)-H,{timeout:9000})};
+ await go();b=await book();A.equal(b.initialCursor,B-H);A.ok(b.events.length>3);A.ok(b.events.every(e=>e.t>=B));
+ // Прежний журнал продолжается, поле задним числом не придумывается.
+ await s.page.evaluate(()=>{const k='enot-trial-v1',j=JSON.parse(localStorage.getItem(k));delete j.initialCursor;localStorage.setItem(k,JSON.stringify(j))});
+ await s.page.reload();await s.until('source','live');await go();const c=await book();
+ A.ok(!('initialCursor' in c));A.deepEqual(c.events.slice(0,b.events.length),b.events);A.ok(c.events.length>b.events.length);
  await s.done();
 });
 });
