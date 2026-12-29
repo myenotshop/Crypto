@@ -35,7 +35,15 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
   async function rendered(n,sym){
    await state('current_synthetic');const svg=e.Canvas.innerHTML;A.ok(svg.startsWith('<svg'));const bars=[...svg.matchAll(/<title>([^<]+ UTC · O [^<]+)<\/title>/g)].map(m=>m[1]);A.equal(bars.length,7);A.ok(bars.at(-1).endsWith('C '+(103+n)));A.ok(!bars.some(x=>x.includes('C '+(999+n))));A.ok(!svg.includes('data-open='));
    A.ok(e.Heading.textContent.startsWith(sym+'.P · 1 м'));A.ok(e.Meta.textContent.includes('СИНТЕТИКА · НЕ РЫНОК'));A.equal(e.Count.textContent,'7 / 7');
-   const marks=[...svg.matchAll(/data-mark="\d+"[^>]+aria-label="([^"]+)"/g)].map(m=>m[1]);A.ok(marks.length>=3);
+   const marks=[...svg.matchAll(/data-mark="\d+"[^>]+aria-label="([^"]+)"/g)].map(m=>m[1]);A.deepEqual(marks,['H '+(108+n),'L '+(98+n),'HH '+(110+n),'HL '+(100+n),'HH '+(112+n)]);
+   const beforeHits=hits;
+   A.ok(e.Note.textContent.includes('Метка доступна с 2026-12-29 08:06 UTC'));
+   e.Canvas.onclick({target:{closest:()=>({dataset:{mark:'0'}})}});
+   A.ok(e.Note.textContent.includes('Метка доступна с 2026-12-29 08:02 UTC'));
+   e.Layer.checked=false;e.Layer.onchange();A.ok(!e.Canvas.innerHTML.includes('data-mark='));
+   A.ok(e.Note.textContent.includes('Разметка скрыта'));
+   e.Layer.checked=true;e.Layer.onchange();
+   A.equal(e.Count.textContent,'7 / 7');A.equal(hits,beforeHits);
    const png=await sharp(Buffer.from(svg)).png().toBuffer();const meta=await sharp(png).metadata();A.equal(meta.width,1100);A.equal(meta.height,414);A.ok(png.length>10000);
    console.log('PASS SVG raster (not browser)',JSON.stringify({symbol:sym,bars,marks,pngBytes:png.length,gets:hits}));
   }
