@@ -42,7 +42,19 @@ function buildPilot(html,{replyDeadlineMs=10000}={}){
      Number.isSafeInteger(e.bytes)&&e.bytes>=1&&e.bytes<=262144&&e.source==='synthetic_loopback'&&
      ['bound_fixture','legacy_fixture'].includes(e.routeMode))&&pair[0].routeMode===pair[1].routeMode;
  }
- function apply(view){if(view?.state==='current_synthetic'&&view.source==='synthetic_loopback'&&view.snapshot?.source==='synthetic_loopback'&&view.context?.symbol===selected()&&view.context.interval==='1m'&&evidenceShape(view.snapshot.readEvidence)){
+ // A decoded current snapshot is not a capability to introduce an open M1
+ // candle at the page. Mirror the pinned market window (5..150 closed rows,
+ // latest close present), then reuse setView's price/alignment validation.
+ // This is consistency, not proof that serverTime/rows are authentic.
+ function closedSnapshot(s){
+   if(!s||typeof s.attempt!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(s.attempt)||
+      !Number.isSafeInteger(s.serverTime)||s.serverTime<0||s.serverTime>8640000000000000||
+      !Array.isArray(s.rows)||s.rows.length<5||s.rows.length>150)return false;
+   const period=ms['1m'],now=s.serverTime;
+   if(!s.rows.every(r=>Array.isArray(r)&&r.length===5&&Number.isSafeInteger(r[0])&&r[0]>=0&&r[0]+period<=now))return false;
+   return s.rows.at(-1)[0]+2*period>now;
+ }
+ function apply(view){if(view?.state==='current_synthetic'&&view.source==='synthetic_loopback'&&view.snapshot?.source==='synthetic_loopback'&&view.context?.symbol===selected()&&view.context.interval==='1m'&&evidenceShape(view.snapshot.readEvidence)&&closedSnapshot(view.snapshot)){
     setView(selected(),'1m',view.snapshot.rows,'СИНТЕТИКА · НЕ РЫНОК');el('Status').textContent=status.current_synthetic;el('Status').dataset.state='current_synthetic';el('Ack').disabled=true;
   }else clear(view?.snapshot===null&&Object.hasOwn(status,view.state)&&view.state!=='current_synthetic'?view.state:'bridge_fault')}
  // UI deadline is a consumption boundary, not cancellation or no-GET proof.
