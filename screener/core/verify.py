@@ -178,6 +178,18 @@ def checked_history(symbol, tf, cursor, end):
                     endTime=end + size - 1, limit=1000)
         if not isinstance(batch, list) or not batch or len(batch) > 1000:
             raise SystemExit('Нет полной страницы свечей.')
+        # A new instrument can have fewer than BACK candles. Confirm its birth
+        # independently and require the same minimum as Start in trader.js.
+        if not rows and isinstance(batch[0], list) and batch[0] and batch[0][0] != start:
+            first = batch[0][0]
+            if (type(first) is not int or first % size or first <= start
+                    or first > cursor - 99 * size):
+                raise SystemExit('Недостаточно истории до начала наблюдения.')
+            birth = get('klines', symbol=symbol, interval=tf, startTime=0, limit=1)
+            if (not isinstance(birth, list) or len(birth) != 1 or not isinstance(birth[0], list)
+                    or len(birth[0]) < 7 or birth[0][0] != first or birth[0][6] != first + size - 1):
+                raise SystemExit('Первая свеча пары не подтверждена.')
+            at = first
         for bar in batch:
             if (not isinstance(bar, list) or len(bar) < 7 or bar[0] != at
                     or bar[6] != at + size - 1 or at > end):
@@ -229,7 +241,13 @@ def main(path):
     symbol, tf = log['symbol'], log['tf']
     size, end = MS[tf], log['state']['cursor']
     # Свеча, закрытая перед включением: решения считаются только после неё.
-    cursor = (log['since'] // size - 1) * size
+    expected = (log['since'] // size - 1) * size
+    # Legacy journals only stored the clock before klines arrived.
+    cursor = log.get('initialCursor', expected)
+    if type(cursor) is not int or cursor not in (expected, expected + size):
+        raise SystemExit('Недопустимая первая граница журнала.')
+    if 'initialCursor' not in log:
+        print('Старый журнал. Первая граница восстановлена по часам и может отличаться на стыке свечей.')
     rows = checked_history(symbol, tf, cursor, end)
     fund = checked_rates(symbol, cursor, end)
     mine, equity, pos, plan = replay(rows, tf, cursor, fund)
