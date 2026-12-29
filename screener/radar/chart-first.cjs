@@ -466,4 +466,16 @@ change(` if(!active&&!job&&!queuedLoad)return;
 change("   el('Status').textContent=requestPause.notice();return", "   showGraphSharedPause();return");
 change(" el('Status').textContent='';\n try{\n  if(!history", " el('Status').textContent='';graphSharedNotice=null;\n try{\n  if(!history");
 change("  if(job===ctrl&&Number.isInteger(e.http)", "  if(job===ctrl&&(e.issue==='cooldown'||[418,429].includes(e.http))&&requestPause.refresh())showGraphSharedPause();\n  if(job===ctrl&&Number.isInteger(e.http)");
+
+// Local graph-cycle admission: capacity 2, one token per second measured by
+// monotonic clock. A cycle may make time+klines; this is not a weight/host limit.
+// Latest-intent waiting shares the existing one timer; archive/cache bypass
+// only because they do not dispatch. Reload, tabs and browser retries remain outside.
+change("unresolvedGraphAccess=false,graphSharedNotice=null;", "unresolvedGraphAccess=false,graphSharedNotice=null;\nlet cycleTokens=2,cycleRefill=performance.now();");
+change("  const quiet=Math.max(quietUntil-performance.now(),graphReads>=2?100:0);", `  const now=performance.now();
+  cycleTokens=Math.min(2,cycleTokens+Math.max(0,now-cycleRefill)/1000);cycleRefill=now;
+  const cycleWait=cycleTokens<1?Math.ceil((1-cycleTokens)*1000):0;
+  const quiet=Math.max(quietUntil-now,graphReads>=2?100:0,cycleWait);`);
+change("   el('Status').textContent=graphReads>=2?'Жду завершения уже отправленных запросов · последний выбор.':'Частая смена запроса · жду последний выбор.';", "   el('Status').textContent=graphReads>=2?'Жду завершения уже отправленных запросов · последний выбор.':cycleWait>0?'Локальная пауза частых обновлений · жду последний выбор.':'Частая смена запроса · жду последний выбор.';");
+change("  el('Status').textContent='Загружаю '+sym", "  cycleTokens-=1;\n  el('Status').textContent='Загружаю '+sym");
 fs.writeFileSync(process.argv[3],html,{flag:'wx'});
