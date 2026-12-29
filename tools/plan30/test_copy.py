@@ -78,10 +78,10 @@ class Hand(unittest.TestCase):
         saved=deepcopy(self.b.pos)
         for mode in ('manual','auto_paper','manual'):
             self.b.mode=mode
-            self.assertFalse(self.b.add('p1','z'))
+            self.assertFalse(self.b.add('p1','z',expected_version=1))
             self.assertEqual(self.b.close('pc','p1',1,'y'),'denied')
             self.assertEqual(self.b.pos,saved)
-        self.assertFalse(self.b.add('p2','z'))
+        self.assertFalse(self.b.add('p2','z',expected_version=1))
         clone=deepcopy(self.b)
         clone.close('pc','p2',1,'x')
         clone.fill('p2','f','0.4',order='x')
@@ -102,13 +102,13 @@ class Hand(unittest.TestCase):
         self.assertEqual(self.b.hotkey('pc','p2','x',enabled=True,checked=True),'closing')
 
     def test_batch_and_late_fill(self):
-        self.assertTrue(self.b.add('p2','prior'))
+        self.assertTrue(self.b.add('p2','prior',expected_version=1))
         self.assertEqual(self.b.batch('p2','x'),('closing',False))
         self.b.fill('p2','a','0.4',order='x')
         self.b.fill('p2','b','0.2','add','prior')
         self.assertEqual((self.p.qty,self.p.state),(D('0.8'),'reconcile'))
         self.assertTrue(self.p.protected)
-        self.assertFalse(self.b.add('p2','new'))
+        self.assertFalse(self.b.add('p2','new',expected_version=1))
 
     def test_retry(self):
         for device,other in itertools.permutations(('pc','phone')):
@@ -136,7 +136,7 @@ class Hand(unittest.TestCase):
             self.assertFalse(self.sync(**{k:v}))
         self.assertEqual(len(self.b.commands),1)
         self.assertTrue(self.sync())
-        self.assertEqual(self.b.pos['p2'].state,'partial')
+        self.assertEqual(self.b.pos['p2'].state,'closing')
 
     def test_race(self):
         for order in itertools.permutations([('stop','0.6'),('close','0.4')]):
@@ -167,7 +167,7 @@ class Hand(unittest.TestCase):
         self.b.pos['p1'].account='B'
         for p in self.b.pos.values():
             p.isolated=False
-            self.assertFalse(self.b.add(p.pid,'z'))
+            self.assertFalse(self.b.add(p.pid,'z',expected_version=1))
             self.assertEqual(self.b.close('pc',p.pid,1,'x'),'denied')
 
     def test_sessions(self):

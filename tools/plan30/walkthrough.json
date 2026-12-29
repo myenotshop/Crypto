@@ -1,0 +1,267 @@
+{
+  "card": {
+    "before": {
+      "checked": 2,
+      "leader": "AAA",
+      "missing": [],
+      "mock_only": false,
+      "reason": "wait",
+      "state": "wait",
+      "total": 2
+    },
+    "manual": {
+      "checked": 2,
+      "leader": "AAA",
+      "missing": [],
+      "mock_only": false,
+      "reason": "entry",
+      "state": "entry",
+      "total": 2
+    },
+    "plan": {
+      "account": "B",
+      "anchor": "anchor",
+      "author": "enot",
+      "cancel": "lost_level",
+      "costs": "0.2",
+      "currency": "USD",
+      "decided_ms": 60200,
+      "entry": "100",
+      "entry_type": "limit",
+      "episode_id": "cold",
+      "expires_ms": 120000,
+      "gross": "3.1",
+      "idea_id": "r1",
+      "idea_revision": 2,
+      "limit": "4",
+      "market": "SYNTH",
+      "multiplier": "1",
+      "occurred_ms": 60000,
+      "product": "perpetual",
+      "qty": "1",
+      "qty_step": "0.01",
+      "received_ms": 60100,
+      "reserved": "0.7",
+      "risk": "3.3",
+      "risk_version": "demo1",
+      "rule_source": "synthetic",
+      "schema": 2,
+      "side": 1,
+      "snapshot_id": "s",
+      "source": "fixture",
+      "stop": "97",
+      "strategy_version": "demo1",
+      "symbol": "AAA",
+      "targets": [
+        [
+          "104",
+          "0.5"
+        ],
+        [
+          "106",
+          "0.5"
+        ]
+      ],
+      "tick": "0.1",
+      "trigger": "trigger",
+      "unit": "contract",
+      "worst": "100.1"
+    },
+    "simulation": {
+      "checked": 2,
+      "leader": "AAA",
+      "missing": [],
+      "mock_only": true,
+      "reason": "entry",
+      "state": "entry",
+      "total": 2
+    }
+  },
+  "entry": {
+    "action": "wait_or_skip",
+    "alternatives": [
+      "break_above",
+      "sweep_return",
+      "break_below",
+      "skip"
+    ],
+    "asof": 180000,
+    "background": "up",
+    "bars": [
+      [
+        100,
+        103,
+        98,
+        102
+      ],
+      [
+        102,
+        102.8,
+        99,
+        101
+      ],
+      [
+        101,
+        102.6,
+        100,
+        102.4
+      ]
+    ],
+    "cancel": "lower close cancels immediate long",
+    "confirm": "close above 104 or recovery above 97 after lower touch",
+    "exam_eligible": false,
+    "expires": 360000,
+    "flow": "unknown",
+    "focus": "observe_upper",
+    "forced_liquidation": "unverified",
+    "levels": [
+      97,
+      104
+    ],
+    "order": "unresolved",
+    "reason": "upper_touch"
+  },
+  "hand": {
+    "events": [
+      {
+        "account": "B",
+        "actor": "stas",
+        "event": "close",
+        "journal_id": "demo",
+        "key": "one",
+        "owner": "enot",
+        "pid": "p2",
+        "qty": "1",
+        "seq": 1,
+        "state": "closing",
+        "version": 1
+      },
+      {
+        "account": "B",
+        "actor": "mock_feed",
+        "event": "close_fill",
+        "journal_id": "demo",
+        "key": "f1",
+        "owner": "enot",
+        "pid": "p2",
+        "qty": "0.6",
+        "seq": 2,
+        "state": "partial",
+        "version": 2
+      },
+      {
+        "account": "B",
+        "actor": "mock_feed",
+        "event": "reconciled",
+        "journal_id": "demo",
+        "key": 2,
+        "owner": "enot",
+        "pid": "p2",
+        "qty": "0.6",
+        "seq": 3,
+        "state": "closing",
+        "version": 2
+      },
+      {
+        "account": "B",
+        "actor": "mock_feed",
+        "event": "stop_fill",
+        "journal_id": "demo",
+        "key": "f2",
+        "owner": "enot",
+        "pid": "p2",
+        "qty": "0.0",
+        "seq": 4,
+        "state": "zero_check",
+        "version": 3
+      },
+      {
+        "account": "B",
+        "actor": "mock_feed",
+        "event": "reconciled",
+        "journal_id": "demo",
+        "key": 3,
+        "owner": "enot",
+        "pid": "p2",
+        "qty": "0.0",
+        "seq": 5,
+        "state": "closed",
+        "version": 3
+      }
+    ],
+    "observations": [
+      {
+        "balance": "1",
+        "commands": 0,
+        "event": "start",
+        "protected": true,
+        "state": "open",
+        "version": 1
+      },
+      {
+        "balance": "1",
+        "commands": 1,
+        "event": "pc",
+        "protected": true,
+        "state": "closing",
+        "version": 1
+      },
+      {
+        "balance": "1",
+        "commands": 1,
+        "event": "phone",
+        "protected": true,
+        "state": "closing",
+        "version": 1
+      },
+      {
+        "balance": "0.6",
+        "commands": 1,
+        "event": "partial",
+        "protected": true,
+        "state": "partial",
+        "version": 2
+      },
+      {
+        "balance": "0.6",
+        "commands": 1,
+        "event": "retry",
+        "protected": true,
+        "state": "partial",
+        "version": 2
+      },
+      {
+        "balance": "0.6",
+        "commands": 1,
+        "event": "reconnect",
+        "protected": true,
+        "state": "unknown",
+        "version": 2
+      },
+      {
+        "balance": "0.6",
+        "commands": 1,
+        "event": "synced",
+        "protected": true,
+        "state": "closing",
+        "version": 2
+      },
+      {
+        "balance": "0.0",
+        "commands": 1,
+        "event": "stop",
+        "protected": true,
+        "state": "zero_check",
+        "version": 3
+      },
+      {
+        "balance": "0.0",
+        "commands": 1,
+        "event": "confirmed",
+        "protected": false,
+        "state": "closed",
+        "version": 3
+      }
+    ]
+  }
+}
