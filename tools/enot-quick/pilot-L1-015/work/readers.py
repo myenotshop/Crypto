@@ -52,11 +52,34 @@ def program(side):
     raise IntakeError(NAMES[side]+" не найден. Нужна установка клиента для командной строки.")
 
 
+def same_images(value, expected):
+    # Equality alone aliases JSON true and 1, or 2.0 and 2.
+    return (type(value) is list and all(type(i) is int for i in value)
+            and value == expected)
+
+
+def remember_failure(first, name):
+    # Cancellation while waiting for a probe says nothing about that client.
+    return (first['side'] == name and
+            (first['code'] in ('provider_limit', 'client_version', 'client_exit', 'probe')
+             or (first['stage'] == 'probe' and first['code'] == 'input_or_client')))
+
+
+def start_guarded(pair, side, spawn, cancelled, count=True):
+    with pair.gate.cv:
+        if pair.stop.is_set():
+            raise cancelled('Остановка до запуска клиента.')
+        proc = spawn()
+        if count:
+            pair.launched[side] += 1
+        return proc
+
+
 def check(side):
     exe=program(side)
     args=["login","status"] if side=="A" else ["auth","status"]
     try:
-        p=subprocess.run([exe,*args],input=b"",env=env(),capture_output=True,timeout=30)
+        p=run_client(side,[exe,*args],b"",None,timeout=30,count=False)
         if side=="A":
             ok=b"chatgpt" in (p.stdout+p.stderr).lower() and b"api key" not in (p.stdout+p.stderr).lower()
         else:
@@ -84,18 +107,17 @@ def validate(reply,a,b):
 
 active_pair=ContextVar('active_pair',default=None)
 
-def run_client(side,args,data,folder,timeout=900):
+def run_client(side,args,data,folder,timeout=900,count=True):
     # A reservation can precede serialization or the PNG challenge. Serialize
     # only process creation with abort, never the actual reading of an answer.
     pair=active_pair.get()
     options=dict(env=env(),cwd=folder)
     if pair is None:
         return subprocess.run(args,input=data,capture_output=True,timeout=timeout,**options)
-    with pair.gate.cv:
-        if pair.stop.is_set():raise PairStopped('Остановка до запуска клиента.')
-        proc=subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
-                              stderr=subprocess.PIPE,**options)
-        pair.launched[side]+=1
+    def spawn():
+        return subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE,**options)
+    proc=start_guarded(pair,side,spawn,PairStopped,count)
     with proc:
         try:out,err=proc.communicate(data,timeout=timeout)
         except BaseException:
@@ -376,12 +398,14 @@ class Limit:
             try:return self._client(side)
             except Exception as exc:
                 self.pair.abort(side,exc,'client','probe')
-                self.failed.setdefault(side,'Не пройдена проверка клиента.')
+                if remember_failure(self.pair.first,NAMES[side]):
+                    self.failed.setdefault(side,'Не пройдена проверка клиента.')
                 raise
 
     def _client(self,side):
         if side in self.failed:raise IntakeError(self.failed[side])
         if side not in self.ready:
+            if self.pair.stop.is_set():raise PairStopped('Остановка перед проверкой клиента.')
             exe=check(side)
             self.take(side,cancel=self.pair.stop)
             started=time.monotonic()
@@ -498,8 +522,12 @@ def review_one(folder,meta,side,limit,blocks,frames,progress,cost=None):
             try:
                 obj=json.loads(raw)
                 if not isinstance(obj,dict):raise ValueError()
-                if obj['input'] not in (digest,legacy) or obj['side']!=side or obj['images']!=ids:
+                if obj['input'] not in (digest,legacy) or obj['side']!=side:
                     continue
+                if obj['images']!=ids:
+                    continue
+                if not same_images(obj['images'],ids):
+                    raise ValueError()
                 if hashlib.sha256(flatten(obj['reply']).encode()).hexdigest()!=obj['output']:
                     raise ValueError()
                 checked=verified(obj['reply'])
@@ -703,8 +731,7 @@ def review(folder,meta,limit):
                 why+=' Повтор не помог. Непроверенная часть не сохранена.'
             if limit.pair.first['side']==NAMES[side]:
                 why+=f" Этап {limit.pair.first['stage']}, {limit.pair.first['unit']}, код {limit.pair.first['code']}."
-            if (limit.pair.first['side']==NAMES[side] and
-                    (side not in limit.ready or limit.pair.first['code'] in ('provider_limit','client_version','client_exit'))):
+            if remember_failure(limit.pair.first,NAMES[side]):
                 limit.failed[side]=why
             watch.emit('side',NAMES[side],'Остановлено',progress['parts'],len(blocks),True)
             watch.emit('log',NAMES[side]+' · '+why)
