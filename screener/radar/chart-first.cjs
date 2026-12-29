@@ -293,4 +293,28 @@ change("  el('Status').textContent='Загружаю '+sym", `  if(requestPause.
   }
   el('Status').textContent='Загружаю '+sym`);
 change("if(active&&!document.hidden){\n    const remaining=retryAt-performance.now();", "if(active&&!document.hidden&&!queuedLoad){\n    const remaining=retryAt-performance.now();");
+// A storage event never fires in its own writer document. Notify the other local
+// consumer synchronously after the common guard is established. Do not cancel
+// the originator here: its own HTTP/backoff handler must retain its policy.
+change(" return {refresh,remember,notice,show,expire};", ` let graphPause=()=>{};
+ function notify(source,signal){
+   if(!refresh())return;
+   if(source==='graph')show();
+   graphPause(source==='graph'?signal:null)
+ }
+ return {refresh,remember,notice,show,expire,notify,onGraphPause(fn){graphPause=fn}};
+`);
+change("async function get(path,signal){","async function get(path,signal,consumer='radar'){");
+change("    requestPause.remember(r);","    requestPause.remember(r);requestPause.notify(consumer,signal);");
+change("     requestPause.remember(r,parsed);","     requestPause.remember(r,parsed);requestPause.notify(consumer,signal);");
+change("try{response=await get(path,signal)}","try{response=await get(path,signal,'graph')}");
+change("// Shared pause events are delivered only to sibling documents, not the writer.", `// Same-document notification does not depend on persistence or storage-event delivery.
+requestPause.onGraphPause(originSignal=>{
+ // Only the current originating job retains its own error/backoff handling.
+ if(originSignal&&job?.signal===originSignal)return;
+ if(!active&&!job&&!queuedLoad)return;
+ stopFeed(rows.length?'Нет свежих данных · общая пауза · на экране сохранённый график':'Нет свежих данных · общая пауза');
+ el('Status').textContent=requestPause.notice()
+});
+// Shared pause events are delivered only to sibling documents, not the writer.`);
 fs.writeFileSync(process.argv[3],html,{flag:'wx'});
