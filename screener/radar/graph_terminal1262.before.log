@@ -1,0 +1,17 @@
+PASS actual SQLite trigger ABORT validated_candidate, both read deliveries preserved, no view and no repeat
+AssertionError [ERR_ASSERTION]: replace must not retain current snapshot
++ actual - expected
+
++ 'current_synthetic'
+- 'receipt_fault'
+
+    at fixture (/workspace/scratch/6f35985a1245/verify1262/graph_terminal1262.cjs:25:6)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async /workspace/scratch/6f35985a1245/verify1262/graph_terminal1262.cjs:31:60 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 'current_synthetic',
+  expected: 'receipt_fault',
+  operator: 'strictEqual',
+  diff: 'simple'
+}
