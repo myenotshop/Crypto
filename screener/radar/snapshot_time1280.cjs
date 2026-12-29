@@ -8,9 +8,9 @@ const time=JSON.stringify({serverTime:now}),data=n=>JSON.stringify([101,106,100,
 const http=d=>'HTTP/1.1 200 Fixture\r\nContent-Type: application/json\r\nContent-Length: '+Buffer.byteLength(d)+'\r\nConnection: close\r\n\r\n'+d;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function poll(fn){for(let i=0;i<180;i++){if(fn())return;await sleep(10)}throw Error('poll timeout')}
-async function rig(run){
+async function rig(run, {build=buildPilot,bind=bindPilot,intercept=null}={}){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'enot-ab-')),receipt=path.join(dir,'receipt.sqlite'),gate=path.join(dir,'gate');
- const text=buildPilot(html,{replyDeadlineMs:budget}),script=text.match(/<script>([\s\S]+)<\/script>/)[1];
+ const text=build(html,{replyDeadlineMs:budget}),script=text.match(/<script>([\s\S]+)<\/script>/)[1];
  const py=cp.spawnSync('python3',['-B','-c','import sys; import transport_authority1254 as T; T.provision_synthetic(sys.argv[1])',gate],{cwd:__dirname});A.equal(py.status,0);provisionReceipt(receipt);
  let hits=0,session,holdWire=false,wireRelease=null,wire=[],mislabel=false,denyTime=false;const sockets=new Set(),errors=[];
  const server=net.createServer(s=>{sockets.add(s);s.on('close',()=>sockets.delete(s));s.on('error',()=>{});let b='';s.on('data',x=>{b+=x;if(!b.includes('\r\n\r\n'))return;s.removeAllListeners('data');const line=b.split('\r\n')[0];wire.push(line);
@@ -21,7 +21,7 @@ async function rig(run){
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  try{
   session=new GraphSession({receipt,gate,port:server.address().port,html,boundRoute:mode!=='legacy'});
-  const url='file:///isolated-synthetic.html',frame={url:()=>url},page={mainFrame:()=>frame},binding=bindPilot(session,url);
+  const url='file:///isolated-synthetic.html',frame={url:()=>url},page={mainFrame:()=>frame},binding=bind(session,url);
   const f={mode:null,held:null,session,binding,source:{frame,page},requests:[],wire,mislabel:()=>{mislabel=true},denyTime:()=>{denyTime=true},gate,hits:()=>hits,receipt,errors,wireHold:()=>{holdWire=true},wireHeld:()=>!!wireRelease,wireRelease:()=>wireRelease()};
   function model(){
    const el={};for(const m of text.matchAll(/id="sw(\w+)"/g))el[m[1]]={textContent:'',innerHTML:'',dataset:{},children:[],replaceChildren(){this.innerHTML=''}};
@@ -31,6 +31,7 @@ async function rig(run){
    el.Canvas.querySelector=selector=>{const m=selector.match(/^\[data-mark="(\d+)"\]$/);if(!m||!canvas.includes('data-mark="'+m[1]+'"'))return null;return {focus(opts){f.focused=Number(m[1]);f.focusOptions=opts===undefined?null:JSON.parse(JSON.stringify(opts))}}};
    Object.assign(el.Symbol,{value:'SYNUSDT'});Object.assign(el.Width,{value:'1'});Object.assign(el.Mode,{value:'all'});Object.assign(el.Layer,{checked:true});
    vm.runInNewContext(script,{document:{getElementById:()=>({querySelector:s=>el[s.slice(3)]})},crypto,performance,setTimeout,clearTimeout,window:{enotPilot:async m=>{
+    if(intercept)return intercept(f,m,()=>binding({frame,page},m));
     f.requests.push(m); const a=f.mode;f.mode=null;
     if(m.op==='select'&&a==='reject-before')throw Error('lost-before-host');
     if(m.op==='select'&&a==='hold-before')await new Promise(resolve=>f.held={release:resolve});
@@ -54,7 +55,8 @@ async function rig(run){
 
 const T='GET /fixture/time HTTP/1.1',S='GET /fixture/klines?symbol=SYNUSDT&interval=1m&limit=151 HTTP/1.1',ALT='GET /fixture/klines?symbol=ALTUSDT&interval=1m&limit=151 HTTP/1.1';
 const sha=s=>crypto.createHash('sha256').update(JSON.stringify(s)).digest('hex');
-(async()=>{
+module.exports={rig,poll,T,S,ALT,sha};
+if(require.main===module)(async()=>{
  await rig(async f=>{
   const e=f.e;await e.Refresh.onclick();f.rendered('SYNUSDT',103);
   const faults=[
