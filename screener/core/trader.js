@@ -27,28 +27,71 @@ const words={
  gap:()=>'Свеча открылась уже за стопом.',short:()=>'Мало свечей для расчёта стопа.',money:()=>'Виртуальный счёт пуст.'};
 const outs={stop:'Стоп',target:'Цель',gap:'Открытие за стопом',both:'В одной свече и стоп, и цель, считаю стоп'};
 const way=d=>d>0?'Лонг':'Шорт';
-async function pull(symbol,tf,from,signal){
- const {serverTime}=await get('time',signal);let raw=[];checked(serverTime,Date.now());
- for(let k=0;k<40;k++){
-  const part=await get('klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf+'&startTime='+from+'&limit=1000',signal);
-  raw=raw.concat(part);if(part.length<1000)break;
-  from=part.at(-1)[6]+1;
+const GAP='Binance прислал не все свечи. Ничего не записываю.',births=new Map();
+// Самая первая свеча пары. Нужна, только если история началась позже запроса: монета новая или ответ обрезан.
+// Запоминаем только совпавший ответ, чтобы одна ошибка биржи не мешала восстановлению.
+async function born(symbol,tf,start,signal){
+ const key=symbol+' '+tf;
+ if(births.get(key)===start)return true;
+ if((await get('klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf+'&startTime=0&limit=1',signal))?.[0]?.[0]!==start)return false;
+ births.set(key,start);return true;
+}
+// Все свечи с first до текущей. Каждая страница обязана начаться ровно там, где кончилась прежняя.
+async function pull(symbol,tf,first,signal){
+ const {serverTime}=await get('time',signal);checked(serverTime,Date.now());
+ let raw=[],at=first;
+ // Страница короче запрошенной не означает конец данных, поэтому идём до времени биржи.
+ for(let left=Math.ceil((serverTime-first)/size(tf)/500)+2;at<=serverTime;left--){
+  if(!left)throw Error(GAP);
+  const part=await get('klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf+'&startTime='+at+'&limit=1000',signal);
+  if(!Array.isArray(part))throw Error(GAP);
+  if(!part.length)break;
+  const start=part[0]?.[0];
+  if(start!==at&&(raw.length||!(start>at)||!await born(symbol,tf,start,signal)))throw Error(GAP);
+  raw=raw.concat(part);at=Market.next(part.at(-1)?.[0],tf);
+  if(!(at>start))throw Error(GAP);
  }
  shift=serverTime-Date.now();
- return {now:serverTime,...Market.parse(raw,tf,serverTime)};
+ const d=Market.parse(raw,tf,serverTime);
+ if(!d.closed.length)throw Error(GAP);
+ return {now:serverTime,...d};
+}
+// Свечи для продолжения журнала: сама последняя записанная и всё до неё, что нужно расчёту.
+async function since(symbol,tf,from,cursor,signal){
+ const d=await pull(symbol,tf,from-BACK*size(tf),signal);
+ if(d.closed[0][0]>from||d.closed.at(-1)[0]<cursor)throw Error(GAP);
+ return d;
+}
+// Ставки финансирования от начала позиции до открытия последней закрытой свечи. Перерыв между списаниями не больше 8 часов.
+async function rates(symbol,from,until,signal){
+ const HOUR=3600000,GAP8=8*HOUR,out=[],fail=()=>{throw Error('Binance прислал не все ставки финансирования. Ничего не записываю.')};
+ for(let at=from-GAP8-60000;;at=out.at(-1)[0]+1){
+  const part=await get('fundingRate?symbol='+encodeURIComponent(symbol)+'&startTime='+at+'&limit=1000',signal);
+  if(!Array.isArray(part))fail();
+  for(const x of part){
+   const t=Number(x?.fundingTime),r=x?.fundingRate===''||x?.fundingRate==null?NaN:Number(x.fundingRate);
+   if(!Number.isSafeInteger(t)||!Number.isFinite(r)||t<at||out.length&&t<=out.at(-1)[0])fail();
+   out.push([t,r]);
+  }
+  if(part.length<1000)break;
+ }
+ const slots=out.map(x=>Math.round(x[0]/HOUR)*HOUR);
+ if(!slots.length||slots[0]>from||until-slots.at(-1)>=GAP8||slots.some((t,i)=>i&&t-slots[i-1]>GAP8))fail();
+ return out;
 }
 async function step(){
  clearTimeout(timer);job?.abort();
  if(!log||!writer||bad)return paint();
  const ctrl=job=new AbortController(),{symbol,tf}=log;let wait=EVERY;
  try{
-  const d=await pull(symbol,tf,log.state.cursor-BACK*size(tf),ctrl.signal);
+  const {cursor,pos}=log.state,from=Math.min(pos?.t??cursor,cursor);
+  let d=await since(symbol,tf,cursor,cursor,ctrl.signal);
   if(job!==ctrl)return;
-  if(d.closed.at(-1)[0]>log.state.cursor){
-   const since=Math.min(log.state.pos?.t??Infinity,log.state.cursor);
-   const paid=(await get('fundingRate?symbol='+encodeURIComponent(symbol)+'&startTime='+since+'&limit=1000',ctrl.signal)).map(x=>[Number(x.fundingTime),Number(x.fundingRate)]);
+  if(d.closed.at(-1)[0]>cursor){
+   // Старой позиции нужны свечи с её открытия: по ним считается цена каждого списания.
+   if(from<d.closed[0][0])d=await since(symbol,tf,from,cursor,ctrl.signal);
+   const paid=await rates(symbol,from,d.closed.at(-1)[0],ctrl.signal);
    if(job!==ctrl)return;
-   if(!paid.every(x=>x.every(Number.isFinite)))throw Error('Неверные ставки финансирования.');
    const x=JSON.parse(JSON.stringify(log));
    for(const e of Trade.advance(x.state,d.closed,tf,Trade.base,{funding:paid})){
     // Решение записано вовремя, если следующая свеча тогда ещё не закрылась.
@@ -128,7 +171,7 @@ el('Start').onclick=async()=>{
  if(!view||!writer||log)return;
  const {symbol,tf}=view;el('Start').disabled=true;feed('wait','Проверяю свечи…');
  try{
-  const d=await pull(symbol,tf,Date.now()+shift-BACK*size(tf),new AbortController().signal);
+  const d=await pull(symbol,tf,(Math.floor((Date.now()+shift)/size(tf))-BACK)*size(tf),new AbortController().signal);
   if(d.closed.length<100)throw Error('У этой пары мало истории.');
   // Решения только с этой минуты: прошлое в журнал не попадает.
   write({v:1,engine:ENGINE,symbol,tf,since:d.now,state:Trade.create(1000,d.closed.at(-1)[0]),events:[]});EnotChart.trades(true);step();

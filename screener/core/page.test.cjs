@@ -12,6 +12,7 @@ const noise=(s,i)=>{const x=Math.sin(i*12.9898+s.length*78.233+s.charCodeAt(0))*
 function exchange(){
  const m={now:Date.now(),price:0,trades:50,fail:null,hold:null,calls:[],late:0,
   bar(s,f,t,open){
+   if(m.shape)return [t,...m.shape(t).map(String),'10',next(t,f)-1,'900000',open?m.trades:80];
    const i=Math.floor(t/MIN),b=100+s.charCodeAt(0),o=b+noise(s,i)*4,c=b+noise(s,i+1)*4;
    const r=[o,Math.max(o,c)+noise(s,i+2),Math.min(o,c)-noise(s,i+3),open&&m.price||c];
    if(open){r[1]=Math.max(r[1],r[3]);r[2]=Math.min(r[2],r[3])}
@@ -20,8 +21,8 @@ function exchange(){
   klines(q){
    if(q.get('startTime')){
     const s=q.get('symbol'),f=q.get('interval'),size=next(0,f),out=[];
-    for(let t=Math.ceil(+q.get('startTime')/size)*size;t<=m.now&&out.length<+q.get('limit');t+=size)out.push(m.bar(s,f,t,t+size>m.now));
-    return out;
+    for(let t=Math.ceil(Math.max(+q.get('startTime'),m.born||0)/size)*size;t<=m.now&&out.length<Math.min(+q.get('limit'),m.page||1000);t+=size)out.push(m.bar(s,f,t,t+size>m.now));
+    return m.cut&&+q.get('startTime')?m.cut(out):out;
    }
    const s=q.get('symbol'),f=q.get('interval'),n=+q.get('limit'),now=q.get('endTime')?+q.get('endTime'):m.now-m.late-(m.stale||0);
    const size=next(0,f==='1M'||f==='1w'?'1d':f),out=[];
@@ -33,6 +34,13 @@ function exchange(){
     if(f==='1M'){const d=new Date(t);t=Date.UTC(d.getUTCFullYear(),d.getUTCMonth()-1,1)}else t-=f==='1w'?7*864e5:size;
    }
    return out;
+  },
+  // Ставки по возрастанию времени с начала запроса, как у Binance: не больше limit за раз.
+  hours:8,rate:.0001,
+  funding(from,limit){
+   const size=m.hours*36e5,out=[];
+   for(let t=floor(from-3,size);t+3<=m.now&&out.length<limit;t+=size)if(t+3>=from)out.push([t+3,m.rate]);
+   return m.cutFunding?m.cutFunding(out):out;
   }};
  return m;
 }
@@ -51,7 +59,7 @@ async function start(m,{size={width:1360,height:900},touch=false,context}={}){
   if(m.hold&&u.search.includes(m.hold.match)){const body=m.klines(u.searchParams);await m.hold.until;return json(body)}
   // Часы компьютера идут вместе с биржей, кроме проверок старого и чужого времени (stale).
   if(p==='time'){if(!m.stale)await page.evaluate(s=>{window.__skew=s},m.now-Date.now()).catch(()=>{});return json({serverTime:m.now-(m.stale||0)})}
-  if(p==='fundingRate')return json([0,1,2].map(k=>({symbol:u.searchParams.get('symbol'),fundingTime:floor(m.now,8*36e5)-k*8*36e5+3,fundingRate:'0.00010000'})).reverse().filter(x=>x.fundingTime>=+u.searchParams.get('startTime')));
+  if(p==='fundingRate')return json(m.funding(+u.searchParams.get('startTime'),+u.searchParams.get('limit')).map(([fundingTime,r])=>({symbol:u.searchParams.get('symbol'),fundingTime,fundingRate:String(r)})));
   if(p==='klines')return u.searchParams.get('symbol')==='NOPEUSDT'?route.fulfill({status:400,headers,json:{code:-1121}}):json(m.klines(u.searchParams));
   const list=['SOLUSDT','XRPUSDT','DOGEUSDT'];
   if(p==='exchangeInfo')return json({rateLimits:[{rateLimitType:'REQUEST_WEIGHT',interval:'MINUTE',intervalNum:1,limit:2400}],symbols:['BTCUSDT',...list].map(symbol=>({symbol,pair:symbol,status:'TRADING',contractType:'PERPETUAL',quoteAsset:'USDT',marginAsset:'USDT',baseAsset:symbol.slice(0,-4),underlyingType:'COIN',underlyingSubType:[]}))});
@@ -254,6 +262,99 @@ test('сделки на архиве: до выбранной свечи, вкл
  await s.page.evaluate(()=>{const r=document.getElementById('chRange');r.value=250;r.dispatchEvent(new Event('input'))});A.ok(await pins()<all&&await pins()>0);
  await s.page.click('[data-screen=proof]');A.equal(await s.page.locator('#pfRows tr').count(),9);A.match(await s.page.locator('#pfVerdict').textContent(),/не зарабатывает/);
  await s.page.locator('#pfPlot [data-v="3"]').click();A.match(await s.page.locator('#pfTip').textContent(),/^1 ч · точка ±1/);A.ok(!await s.page.locator('#trial').isVisible());
+ await s.done();
+});
+// Восстановление: журнал из настоящей программы, состояние подставлено, программа открыта заново.
+async function resume(m,tf,state,at){
+ const s=await start(m);await s.until('source','live');await s.page.click(`[data-tf="${tf}"]`);await s.until('tf',tf);await s.page.click('#trStart');
+ await s.page.waitForFunction(()=>localStorage.getItem('enot-trial-v1'));
+ const raw=()=>s.page.evaluate(()=>localStorage.getItem('enot-trial-v1')),said=()=>s.page.waitForFunction(()=>document.getElementById('trFeed').textContent&&document.getElementById('trFeed').dataset.state!=='wait',null,{timeout:9000});
+ await s.page.evaluate(x=>{const k='enot-trial-v1',j=JSON.parse(localStorage.getItem(k));j.state=x;j.events=[];localStorage.setItem(k,JSON.stringify(j))},state);
+ const before=await raw();A.deepEqual(JSON.parse(before).state,state);
+ await s.page.goto('about:blank');m.now=at;
+ const load=async()=>{await s.page.goto(url);await said()};
+ const tick=async()=>{await s.page.evaluate(()=>{document.getElementById('trFeed').textContent='';document.dispatchEvent(new Event('visibilitychange'))});await said()};
+ // Отказ виден, журнал не изменился ни на знак.
+ const refused=async(why)=>{A.equal(await s.page.locator('#trFeed').getAttribute('data-state'),'lost',why);A.equal(await raw(),before,why)};
+ // После возврата данных: ровно тот же результат, что у движка на полном ряду, и никаких повторов.
+ const healed=async(want)=>{
+  await tick();A.equal(await s.page.locator('#trFeed').getAttribute('data-state'),'live');
+  const text=await raw(),got=JSON.parse(text);
+  // Журнал хранит 300 последних отказов, сделки хранит все.
+  const skips=want.events.filter(e=>e.type==='skip'),old=new Set(skips.slice(0,Math.max(0,skips.length-300)));
+  A.equal(got.forgotten||0,old.size);A.deepEqual(got.events.map(({seen,intime,...e})=>e),JSON.parse(JSON.stringify(want.events.filter(e=>!old.has(e)))));A.deepEqual(got.state,JSON.parse(JSON.stringify(want.state)));
+  await tick();await tick();A.equal(await raw(),text);await load();A.equal(await raw(),text);return got;
+ };
+ return {...s,load,tick,refused,healed};
+}
+// Полный ряд прямо из имитации биржи, без кода загрузки программы.
+function full(m,tf,state,from){
+ const size=next(0,tf),rows=[],x=JSON.parse(JSON.stringify(state)),funding=[];
+ for(let t=from;t<=m.now;t+=size)rows.push(m.bar('BTCUSDT',tf,t,t+size>m.now));
+ for(let t=floor(from,m.hours*36e5);t+3<=m.now;t+=m.hours*36e5)funding.push([t+3,m.rate]);
+ return {events:Trade.advance(x,parse(rows,tf,m.now).closed,tf,Trade.base,{funding}),state:x};
+}
+const H=36e5;
+test('CORE-RESUME-GAP-29: неполный ответ не превращает стоп в цель',async()=>{
+ const m=exchange(),T=floor(Date.now(),H)-10*H;m.rate=0;
+ const bars={0:[100,102,98,100],1:[100,101,94,100],2:[100,111,99,110],3:[110,111,109,110]};
+ m.shape=t=>bars[(t-T)/H]||[100,102,99,100];
+ const state={cursor:T,equity:1000,pos:{d:1,t:T,entry:100,stop:95,target:110,risk:5,qty:1},plan:null};
+ const s=await resume(m,'1h',state,T+3*H+1000);
+ const cuts={
+  'нет +1 и всего до неё':r=>r.filter(x=>x[0]>T+H),'нет только +1':r=>r.filter(x=>x[0]!==T+H),
+  'есть +1, но нет предыстории':r=>r.filter(x=>x[0]>T),'есть позиция, но нет предыстории':r=>r.filter(x=>x[0]>=T),
+  'не хватает одной первой свечи':r=>r.slice(1),'не хватает последних':r=>r.filter(x=>x[0]<=T+H),
+  'только прошлое':r=>r.filter(x=>x[0]<T),'пусто':()=>[],'не список':()=>({}),
+  'лишняя свеча раньше запроса':r=>[[r[0][0]-H,...r[0].slice(1,6),r[0][0]-1,...r[0].slice(7)],...r],'повтор свечи':r=>[...r.slice(0,9),...r.slice(8)]};
+ let first=true;
+ for(const [why,cut] of Object.entries(cuts)){m.cut=cut;await(first?s.load():s.tick());first=false;await s.refused(why)}
+ // Перезапуск во время неполных ответов тоже ничего не портит.
+ m.cut=cuts['нет +1 и всего до неё'];await s.load();await s.refused('перезапуск');
+ m.cut=null;const got=await s.healed(full(m,'1h',state,T-250*H)),exits=got.events.filter(e=>e.type==='exit');
+ A.equal(exits.length,1);A.equal(exits[0].why,'stop');A.ok(Math.abs(got.state.equity-994.8635)<1e-9);
+ await s.done();
+});
+test('восстановление через страницы: стык, короткие страницы, большой перерыв',async()=>{
+ const S=3e5,m=exchange();m.now=floor(Date.now(),S)-2300*S+1000;const T=floor(m.now,S)-S;
+ const state=Trade.create(1000,T),s=await resume(m,'5m',state,m.now+2300*S);
+ const second=T+750*S,later=f=>r=>r[0]?.[0]>=second?f(r):r;
+ m.cut=later(r=>r.slice(1));await s.load();await s.refused('вторая страница без первой свечи');
+ for(const [why,f] of [['вторая страница пуста',()=>[]],['вторая повторяет хвост первой',r=>[m.bar('BTCUSDT','5m',r[0][0]-S,false),...r]],['дыра внутри второй',r=>r.filter((_,i)=>i!==5)]]){m.cut=later(f);await s.tick();await s.refused(why)}
+ m.cut=null;const n=m.calls.length,got=await s.healed(full(m,'5m',state,T-250*S));A.ok(got.events.length>100);
+ A.ok(m.calls.slice(n).filter(c=>/klines.*startTime/.test(c)).length>=3);
+ await s.done();
+ // Биржа отдаёт меньше, чем просили: это не конец данных.
+ const k=exchange();k.now=m.now-2300*S;const z=await resume(k,'5m',Trade.create(1000,T),m.now);
+ k.page=500;await z.load();const short=JSON.parse(await z.page.evaluate(()=>localStorage.getItem('enot-trial-v1')));
+ A.equal(short.state.cursor,got.state.cursor);A.deepEqual(short.state,got.state);A.equal(short.events.length,got.events.length);
+ await z.done();
+});
+test('финансирование длинной позиции: все страницы, без дыр, цена своей свечи',async()=>{
+ const m=exchange(),T=floor(Date.now(),8*H)-1200*H;m.hours=1;m.rate=.00001;
+ // Цена медленно растёт: неверная свеча для старых ставок сразу меняет сумму. Последняя закрытая свеча задевает стоп.
+ m.shape=t=>{const i=(t-T)/H,p=100+i/100;return i===1150?[p,p+1,80,p]:[p,p+1,p-1,p]};
+ const state={cursor:T+900*H,equity:1000,pos:{d:1,t:T,entry:100,stop:85,target:130,risk:15,qty:.5},plan:null};
+ const s=await resume(m,'1h',state,T+1151*H+1000);let first=true;
+ for(const [why,cut] of [['пусто',()=>[]],['нет начала',r=>r.filter(x=>x[0]>T+20*H)],['нет конца',r=>r.filter(x=>x[0]<T+1100*H)],['дыра',r=>r.filter(x=>x[0]<T+500*H||x[0]>T+520*H)],['не число',r=>[[r[0]?.[0],'x'],...r.slice(1)]],['назад во времени',r=>r.slice().reverse()]]){
+  m.cutFunding=cut;await(first?s.load():s.tick());first=false;await s.refused(why);
+ }
+ m.cutFunding=null;const n=m.calls.length,got=await s.healed(full(m,'1h',state,T-250*H)),e=got.events.find(x=>x.type==='exit');
+ A.equal(e.why,'stop');A.ok(m.calls.slice(n).filter(c=>c.startsWith('fundingRate')).length>=2);
+ // Отдельный счёт в лоб: 1150 ставок, каждая по цене открытия своей свечи.
+ let paid=0;for(let i=1;i<=1150;i++)paid+=.5*(100+i/100)*.00001;A.ok(Math.abs(e.funding-paid)<1e-9,e.funding+' '+paid);
+ await s.done();
+});
+test('новая монета: короткая история принимается только целиком',async()=>{
+ const m=exchange();m.now=floor(m.now,H)+1000;m.born=floor(m.now,H)-150*H;const s=await start(m);
+ await s.until('source','live');await s.page.click('[data-tf="1h"]');await s.until('tf','1h');
+ m.cut=r=>r.slice(3);await s.page.click('#trStart');await s.page.waitForFunction(()=>/не все свечи/.test(document.getElementById('trFeed').textContent));
+ const raw=()=>s.page.evaluate(()=>localStorage.getItem('enot-trial-v1'));A.equal(await raw(),null);
+ m.cut=null;await s.page.click('#trStart');await s.page.waitForFunction(()=>localStorage.getItem('enot-trial-v1'));
+ const before=await raw(),tick=()=>s.page.evaluate(()=>{document.getElementById('trFeed').textContent='';document.dispatchEvent(new Event('visibilitychange'))});
+ await s.page.waitForFunction(()=>document.getElementById('trFeed').dataset.state==='live');
+ m.now+=5*H;m.cut=r=>r.slice(1);await tick();await s.page.waitForFunction(()=>/не все свечи/.test(document.getElementById('trFeed').textContent));A.equal(await raw(),before);
+ m.cut=null;await tick();await s.page.waitForFunction(t=>JSON.parse(localStorage.getItem('enot-trial-v1')).state.cursor===t,floor(m.now,H)-H);
  await s.done();
 });
 });
