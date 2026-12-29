@@ -22,7 +22,7 @@ function sim(){
   if(fail)throw new TypeError('late transport error');
   return {status:200,ok:true,json:async()=>data};
  };
- const ctx=vm.createContext({document:doc,AbortController,crypto:require('node:crypto'),Date:Clock,setTimeout:(f,t)=>{if(t>=10000)timer={f,t};return timer},clearTimeout:id=>{if(timer===id)timer=null},setInterval(){},requestAnimationFrame(){},performance,fetch});
+ const ctx=vm.createContext({localStorage:require('./chart-pause-test-storage.cjs').memoryStorage(),document:doc,AbortController,crypto:require('node:crypto'),Date:Clock,setTimeout:(f,t)=>{if(t>=10000)timer={f,t};return timer},clearTimeout:id=>{if(timer===id)timer=null},setInterval(){},requestAnimationFrame(){},performance,fetch});
  for(const s of scripts)vm.runInContext(s,ctx);
  return {ids,calls,delay(kind,fail=false){A.equal(held,null);held={kind,fail,wait:new Promise(r=>release=r)}},release(){release();release=null},change(s){ids.swSymbol.value=s;ids.swSymbol.oninput()},setClock(t){clock=t},hide(v){doc.hidden=v;visible()},button:f=>ids.swPeriods.children.find(b=>b.dataset.frame===f),timer:()=>timer,
  shot:()=>JSON.stringify(['Heading','Meta','Price','Feed','Status','Count','Canvas','Note','Wait'].map(k=>[ids['sw'+k].textContent,ids['sw'+k].innerHTML]))};
