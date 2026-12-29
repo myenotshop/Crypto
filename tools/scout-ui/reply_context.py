@@ -67,6 +67,8 @@ def _describe(name, packet, cards):
         reason = _words(row["reason"])
         if card["status"] == "pass":
             lines.append(f"Записан отказ · {reason}")
+            if note := first._price_note(item, row):
+                lines.append(note)
             continue
         require(card["status"] == "idea" and row["entry"] == "now"
                 and row["side"] in ("long", "short") and type(row["expires_ms"]) is int
