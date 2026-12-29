@@ -3,7 +3,10 @@
 // automatic refresh, archive, radar, external bridge, or trading.
 const fs=require('node:fs'),crypto=require('node:crypto');
 const PIN='ca1cd119eaa4d6fc0e86e8afdf44c5f7d78907c09803297cfa3eb7348fe43bea';
-function buildPilot(html){
+// Default budget covers two bounded W requests (4.5 s each) plus UI margin.
+// Shorter values are permitted only in this synthetic fixture builder.
+function buildPilot(html,{replyDeadlineMs=10000}={}){
+ if(!Number.isSafeInteger(replyDeadlineMs)||replyDeadlineMs<50||replyDeadlineMs>10000)throw Error('pilot-deadline');
  const raw=fs.readFileSync(html);
  if(crypto.createHash('sha256').update(raw).digest('hex')!==PIN)throw Error('graph-pin');
  const text=raw.toString('utf8'),start=text.indexOf("const frames={'1m':'1 м'");
@@ -22,14 +25,29 @@ function buildPilot(html){
  ${code}
  const doc=crypto.randomUUID();let rev=0,enabled=false;
  const selected=()=>el('Symbol').value;
- const status={no_current_snapshot:'Нет текущего снимка. Нужен явный запрос.',loading:'Загрузка синтетики…',current_synthetic:'Синтетический снимок · только закрытые свечи',historical_delivery_unresolved:'Историческая доставка неизвестна. Нужна явная отметка.',failed_unknown_delivery:'Доставка неизвестна · снимка нет',failed_no_candidate:'Нет допустимого снимка',receipt_fault:'Ошибка журнала · снимка нет',closed:'Сессия закрыта',busy_current:'Предыдущая попытка ещё завершается. Повтори явно после завершения.',bridge_fault:'Локальная связь не подтверждена · снимка нет'};
+ const status={no_current_snapshot:'Нет текущего снимка. Нужен явный запрос.',loading:'Загрузка синтетики…',current_synthetic:'Синтетический снимок · закрытые свечи · кандидат подтверждён до передачи; журнал после передачи не проверен',historical_delivery_unresolved:'Историческая доставка неизвестна. Нужна явная отметка.',failed_unknown_delivery:'Доставка неизвестна · снимка нет',failed_no_candidate:'Нет допустимого снимка',receipt_fault:'Ошибка журнала · снимка нет',closed:'Сессия закрыта',busy_current:'Предыдущая попытка ещё завершается. Повтори явно после завершения.',bridge_timeout:'Ответ не получен в срок · доставка неизвестна · снимка нет. Повтор только явно.',bridge_fault:'Локальная связь не подтверждена · снимка нет. Повтор только явно.'};
  function clear(state){rows=[];end=0;chosen=-1;current=[];draft=null;el('Canvas').replaceChildren();el('Heading').textContent='Нет текущего снимка · '+selected()+' · M1';for(const id of ['Meta','Count','Wait','Note'])el(id).textContent='';el('Status').textContent=status[state]||status.bridge_fault;el('Status').dataset.state=state;el('Ack').disabled=state!=='historical_delivery_unresolved'}
  function apply(view){if(view?.state==='current_synthetic'&&view.source==='synthetic_loopback'&&view.snapshot?.source==='synthetic_loopback'&&view.context?.symbol===selected()&&view.context.interval==='1m'){
     setView(selected(),'1m',view.snapshot.rows,'СИНТЕТИКА · НЕ РЫНОК');el('Status').textContent=status.current_synthetic;el('Status').dataset.state='current_synthetic';el('Ack').disabled=true;
   }else clear(view?.snapshot===null&&Object.hasOwn(status,view.state)&&view.state!=='current_synthetic'?view.state:'bridge_fault')}
+ // UI deadline is a consumption boundary, not cancellation or no-GET proof.
+ // A rejected/late bridge promise is never used again, and no new command
+ // is scheduled by the timer. The host may still be settling the attempt.
+ const replyBudget=${replyDeadlineMs};
+ const timeoutTag=Object.freeze({});
+ async function bounded(request){
+   const end=performance.now()+replyBudget;let timer;
+   try{
+     const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>reject(timeoutTag),replyBudget)});
+     const result=await Promise.race([Promise.resolve().then(()=>{if(performance.now()>=end)throw timeoutTag;return window.enotPilot(request)}),deadline]);
+     // Timer callbacks can be delayed by event-loop stalls; enforce at consume.
+     if(performance.now()>=end)throw timeoutTag;
+     return {result,end};
+   }finally{clearTimeout(timer)}
+ }
  async function send(op){const n=++rev,sym=selected();clear(op==='refresh'?'loading':'no_current_snapshot');el('Refresh').disabled=true;
-   try{const reply=await window.enotPilot({doc,rev:n,op,sym});if(n!==rev||sym!==selected())return;if(reply?.doc!==doc||reply.rev!==n)throw Error('bridge-context');apply(reply.view);enabled=true}
-   catch(_){if(n===rev){clear('bridge_fault');enabled=false}}
+   try{const {result:reply,end}=await bounded({doc,rev:n,op,sym});if(n!==rev||sym!==selected())return;if(performance.now()>=end)throw timeoutTag;if(reply?.doc!==doc||reply.rev!==n)throw Error('bridge-context');apply(reply.view);enabled=true}
+   catch(error){if(n===rev){clear(error===timeoutTag?'bridge_timeout':'bridge_fault');if(!enabled)el('Status').textContent+=' Если связь не открылась, перезагрузи стенд.'}}
    finally{if(n===rev)el('Refresh').disabled=!enabled}
  }
  el('Symbol').onchange=()=>send('select');el('Refresh').onclick=()=>send('refresh');el('Ack').onclick=()=>send('ack');
