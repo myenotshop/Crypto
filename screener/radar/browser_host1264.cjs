@@ -6,7 +6,19 @@ function bindPilot(session,url){
  const deny=()=>{throw Error('pilot-binding-context')};
  // Only a receipt fault or terminal close confirmed by the session may be exposed as such.
  // Other exceptions retain the original fail-closed binding behavior.
- const establish=sym=>{try{session.setContext(++gen,sym);current.bound=true;if(session.view?.context?.symbol===sym)lastBoundSymbol=sym}catch(e){if(!['receipt_fault','closed'].includes(session.view?.state))throw e}};
+ const terminal=state=>['receipt_fault','closed'].includes(state);
+ const establish=sym=>{
+  const generation=++gen;
+  try{
+   session.setContext(generation,sym);
+   // setContext can return normally after detecting a receipt fault. Only
+   // its actual matching live projection confirms a binding.
+   const v=session.view,c=v?.context;
+   current.bound=!terminal(v?.state)&&c?.symbol===sym&&c.generation===generation&&c.interval==='1m';
+   if(current.bound)lastBoundSymbol=sym;
+   else if(!terminal(v?.state))deny();
+  }catch(e){if(!terminal(session.view?.state))throw e}
+ };
  return async function(source,m){
   if(source.frame!==source.page.mainFrame()||source.frame.url()!==url||!m||Object.keys(m).sort().join('|')!=='doc|op|rev|sym'||!['SYNUSDT','ALTUSDT'].includes(m.sym)||typeof m.doc!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(m.doc)||!Number.isSafeInteger(m.rev)||m.rev<1)deny();
   const {doc,rev,op,sym}=m;
@@ -16,10 +28,11 @@ function bindPilot(session,url){
    // A new document starts with an HTML default, not a confirmed new
    // selection. Retain only the previous bound symbol in this binding.
    // New binding/session has no inherited choice or recovered snapshot.
-   // A real terminal close cannot bind a context. Preserve only the last
-   // verified choice as display history across closed-document reloads.
-   // This does not authorize an ACK/GET, nor remember a refused select.
-   const selected=session.view?.state==='closed'?(lastBoundSymbol??sym):(current?.bound?current.sym:sym);
+   // Neither a real receipt fault nor a terminal close can bind a
+   // context. Preserve only the last verified choice as display history
+   // across terminal documents, without making the new document bound.
+   // Never remember a refused select or grant an ACK/GET from history.
+   const selected=terminal(session.view?.state)?(lastBoundSymbol??sym):(current?.bound?current.sym:sym);
    if(selected!==sym)retainedSymbol=selected;
    if(current)retired.add(current.doc);current={doc,rev,sym:selected,bound:false};
    establish(selected);
