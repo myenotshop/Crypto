@@ -1,0 +1,7 @@
+PASS actual 2 GET → one T/V child → pinned market math, 7 closed M1, synchronous context publish
+PASS time 503 hold shared with klines, only one GET
+PASS committed status 200 invalid JSON, no data or retry
+PASS in-flight same-generation reuse, busy, stale closure and final publication refused; new explicit GET sees new bytes
+PASS own child closed during pending; new owner no GET, no packet
+PASS child retirement and replacement same generation, old capability not publishable
+PASS 6/6 W actual loopback IPC cases; no UI/radar/live-market claims
