@@ -568,4 +568,44 @@ change("el('Status').textContent='В архиве нет данных для '+f
 // Terminal one-shot fault cannot leave a pending/wait label in the feed.
 change("  if(job===ctrl)clearDraft();if(job===ctrl)el('Status')","  if(job===ctrl&&!active)note('Разовый снимок не выполнен · автообновление выключено','#ffc36c');\n  if(job===ctrl)clearDraft();if(job===ctrl)el('Status')");
 
+
+// L: explicit provenance for a single observed originating graph 503.
+// No comparison of wall-clock remainder with a freshly reconstructed monotonic
+// deadline. Authorization preserves only an existing intent, never dispatches
+// through the common guard. Any new actual restriction revokes that provenance.
+change("let warning='',lastNotice='',fallback=false,unknown=false,monoUntil=0;","let warning='',lastNotice='',fallback=false,unknown=false,monoUntil=0,ownLease=null;");
+change("storageFault=true;\n   criticalWarning=", "storageFault=true;ownLease=null;\n   criticalWarning=");
+change("if(db.getItem(unknownKey)!==null)unknown=true;","if(db.getItem(unknownKey)!==null){unknown=true;ownLease=null}");
+change("caution('Повреждена запись об ограничении. Проверь срок по последнему ответу.');","ownLease=null;caution('Повреждена запись об ограничении. Проверь срок по последнему ответу.');");
+change("if(until<=now){if(clean)expired.push(key);continue}\n       if(at>now+90000)","if(until<=now){if(clean)expired.push(key);continue}\n       if(ownLease&&(ownLease.key!==key||ownLease.raw!==raw))ownLease=null;\n       if(at>now+90000)");
+change("function remember(response,parsed=readRetryAfter(response)){\n   const {at,target}=parsed,known=target!==null,floor=response.status===503?0:minimum;\n   const until=known?Math.max(at+floor,target):at+floor;", `function knownRemaining(){return Math.max(0,cooldown-Date.now(),monoUntil-performance.now())}
+ function ownOnly(lease){return !!lease&&lease===ownLease&&!storageFault&&!radarUnknown&&!unknown&&!graphHeadersPending()}
+ function revokeOwn(){ownLease=null}
+ function remember(response,parsed=readRetryAfter(response),originatingGraph=false){
+   refresh();
+   const {at,target}=parsed,known=target!==null,floor=response.status===503?0:minimum;
+   const until=known?Math.max(at+floor,target):at+floor;
+   const canOwn=originatingGraph&&response.status===503&&known&&target>at&&knownRemaining()===0&&!storageFault&&!radarUnknown&&!unknown&&!graphHeadersPending()&&(!radarHeadersPending()||waitingRadarOnly());
+   ownLease=null;
+   const key=prefix+until,raw=JSON.stringify({at,until,http:response.status});
+   const candidate=canOwn?{key,raw}:null;`);
+change("     const key=prefix+until,raw=JSON.stringify({at,until,http:response.status});\n     localStorage.setItem(key,raw);\n     if(localStorage.getItem(key)!==raw)throw Error();","     localStorage.setItem(key,raw);\n     if(localStorage.getItem(key)!==raw)throw Error();\n     ownLease=candidate;");
+change("   if(criticalWarning)caution(criticalWarning);\n }\n function notice(){","   if(criticalWarning)caution(criticalWarning);\n   return ownLease;\n }\n function notice(){");
+change("if(e.key?.startsWith(prefix)&&e.newValue!==null)show();","if(e.key?.startsWith(prefix)&&e.newValue!==null){revokeOwn();show()}");
+change("radarUnknown=true;\n   notify('radar',null)","radarUnknown=true;ownLease=null;\n   notify('radar',null)");
+change("waitingRadarOnly,sharedOverrides,onGraphPause","waitingRadarOnly,sharedOverrides,knownRemaining,ownOnly,revokeOwn,onGraphPause");
+change("     requestPause.remember(r,parsed);requestPause.notify(consumer,signal);","     const ownLease=requestPause.remember(r,parsed,graph&&!signal.aborted);requestPause.notify(consumer,signal);");
+change("{http:503,retryAfterMs})","{http:503,retryAfterMs,ownLease})");
+change("graphLocalTimed=false,ownGraphHoldUntil=0;","graphLocalTimed=false,ownGraphHold=null;");
+change(" active=false;failures=0;\n el('Auto')"," active=false;failures=0;ownGraphHold=null;\n el('Auto')");
+change("if(local>0&&!requestPause.sharedOverrides(local))graphSharedNotice+=' · '+graphRetryNotice(local);","if(local>requestPause.knownRemaining())graphSharedNotice+=' · '+graphRetryNotice(local);");
+change("if(history||(!active&&!job&&!queuedLoad)||!requestPause.waitingRadarOnly())return false;","if(history||(!active&&!job&&!queuedLoad)||(!requestPause.waitingRadarOnly()&&!(active&&requestPause.ownOnly(ownGraphHold))))return false;");
+change(" if(originSignal&&job?.signal===originSignal)return;\n if(deferGraphForRadar())return;\n ownGraphHoldUntil=0;"," if(originSignal&&job?.signal===originSignal)return;\n if(active&&requestPause.ownOnly(ownGraphHold))return;\n if(deferGraphForRadar())return;\n ownGraphHold=null;");
+change("function pauseFeed(){\n graphSharedNotice=null;graphLocalNotice=null;graphLocalTimed=false;\n if(active||job||queuedLoad){","function pauseFeed(){\n if(!active&&!job&&!queuedLoad){if(ownsGraphStatus())reconcileGraphNotice();return}\n graphSharedNotice=null;graphLocalNotice=null;graphLocalTimed=false;\n if(active||job||queuedLoad){");
+change("if(sharedHeld&&requestPause.sharedOverrides(Math.min(remaining,ownGraphHoldUntil-performance.now())))","if(sharedHeld&&requestPause.sharedOverrides(0)&&!(active&&requestPause.ownOnly(ownGraphHold)))");
+change("  const quiet=Math.max(quietUntil-performance.now(),graphReads>=2?100:0);","  ownGraphHold=null;\n  const quiet=Math.max(quietUntil-performance.now(),graphReads>=2?100:0);");
+change("   const own503=e.http===503&&Number.isFinite(e.retryAfterMs)&&e.retryAfterMs>0;\n   const held=requestPause.refresh();\n   ownGraphHoldUntil=own503&&held&&!requestPause.sharedOverrides(e.retryAfterMs)?performance.now()+e.retryAfterMs:0;\n   if(held&&requestPause.sharedOverrides(ownGraphHoldUntil-performance.now())){","   const held=requestPause.refresh();\n   ownGraphHold=active&&requestPause.ownOnly(e.ownLease)?e.ownLease:null;\n   if(held&&requestPause.sharedOverrides(0)&&!ownGraphHold){");
+change("   if(graphSharedNotice===null)showGraphLocal(el('Status').textContent);","   if(graphSharedNotice===null)showGraphLocal(graphRetryNotice(retryAt-performance.now()),true);");
+change("showGraphLocal(temporary?'Поздний отказ сервера · пауза не менее 20 с.':graphOpaqueNotice);","showGraphLocal(temporary?graphRetryNotice(retryAt-performance.now()):graphOpaqueNotice,temporary);");
+
 fs.writeFileSync(process.argv[3],html,{flag:'wx'});
