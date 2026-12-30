@@ -1,0 +1,75 @@
+{
+  "system": "Linux",
+  "python": "3.12.16",
+  "v1": {
+    "schema": "enot.video/1",
+    "files": 2,
+    "size": 9144,
+    "parts_per_author": 2,
+    "cold_ns": [
+      1180714,
+      939229
+    ],
+    "before_ns": [
+      1599290,
+      1187736,
+      1220860,
+      1118919,
+      1323969,
+      1041490,
+      1019300
+    ],
+    "after_ns": [
+      1074319,
+      765908,
+      694638,
+      910915,
+      653584,
+      690782,
+      586693
+    ],
+    "before_ms": 1.188,
+    "after_ms": 0.695,
+    "speedup": 1.71,
+    "canonical_sha256": "7d6f6fd4641a5057f92d69433a711ff87ca8b7127574c5b8c9f0bc87ff56314d",
+    "pages": 1
+  },
+  "v2": {
+    "schema": "enot.video/2",
+    "files": 4,
+    "size": 827726,
+    "parts_per_author": 360,
+    "cold_ns": [
+      89671635,
+      62500568
+    ],
+    "before_ns": [
+      85586313,
+      80783041,
+      92409362,
+      91665559,
+      84767722,
+      82595048,
+      89555353
+    ],
+    "after_ns": [
+      58653522,
+      40737814,
+      46082615,
+      56888642,
+      45299781,
+      45385906,
+      42043341
+    ],
+    "before_ms": 85.586,
+    "after_ms": 45.386,
+    "speedup": 1.886,
+    "canonical_sha256": "a55387d86ab1c1dcb9094075946a9948deb7dcc8077a539e9ef0afc568ea3cc3",
+    "pages": 3
+  },
+  "pins": {
+    "video_memory.py": "8baffb66010d113c9b2fb222c2d454fa627e26cfc8f22cfe675e9d194088a1bf",
+    "video_memory_v2.py": "9a16584f1919be2324882996bcc74c99d43d2bfe064297f28d64aadf05dc0d93"
+  },
+  "patch_sha256": "1957923ea80a1ff0c12c74ea7a659a15897cb9053ee4bf018747f898c38c67d7"
+}
