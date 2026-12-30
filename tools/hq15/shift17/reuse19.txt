@@ -1,0 +1,5 @@
+real 00 Linux, simulated holds, warm cache, seconds AB BA AB
+[1.0332, 1.0368, 1.091]
+[0.7918, 0.8117, 0.8176]
+medians 1.0368 0.8117 speedup 1.28
+4 stop/busy paths, 3 same-size disk changes, extra file, ZIP flip rejected; successful restart
