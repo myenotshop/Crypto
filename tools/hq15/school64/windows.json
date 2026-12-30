@@ -1,0 +1,35 @@
+[
+  [
+    {
+      "symbol": "BINANCE:LTCUSDT.P",
+      "date_from": "2026-12-22T00:00:00Z",
+      "date_to": "2026-12-22T14:59:59Z",
+      "interval": "15m",
+      "count": 60,
+      "format": "rows"
+    },
+    "be16bf6e7a5b0e5e6bef909771f325c64b3349e7858155d2c4ee8905b87e2a49"
+  ],
+  [
+    {
+      "symbol": "BINANCE:LINKUSDT.P",
+      "date_from": "2026-12-23T00:00:00Z",
+      "date_to": "2026-12-23T14:59:59Z",
+      "interval": "15m",
+      "count": 60,
+      "format": "rows"
+    },
+    "032bdfafc97657e0bd2db24509b73dafdaf36a270cee2d932cd33e937a45ce68"
+  ],
+  [
+    {
+      "symbol": "BINANCE:XRPUSDT.P",
+      "date_from": "2026-12-24T00:00:00Z",
+      "date_to": "2026-12-24T14:59:59Z",
+      "interval": "15m",
+      "count": 60,
+      "format": "rows"
+    },
+    "7f8f018ec66b37450a3b2c1c68020085008e22a56ee31ca0382d49c71eb762ec"
+  ]
+]
