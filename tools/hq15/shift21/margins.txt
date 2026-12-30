@@ -1,0 +1,30 @@
+A 15 152 first overflow 8383 available growth 8521 (new,old lost,singleton) (23, 23, 0)
+A 19 193 first overflow 7327 available growth 8604 (new,old lost,singleton) (19, 19, 0)
+A 19 194 first overflow 7327 available growth 8259 (new,old lost,singleton) (19, 19, 0)
+A 19 195 first overflow 7327 available growth 8270 (new,old lost,singleton) (19, 19, 0)
+A 19 196 first overflow 7327 available growth 8641 (new,old lost,singleton) (19, 19, 0)
+A 27 279 first overflow 11826 available growth 9091 (new,old lost,singleton) not reached within fixture
+A 28 280 first overflow 14051 available growth 9152 (new,old lost,singleton) not reached within fixture
+A 28 281 first overflow 14051 available growth 9086 (new,old lost,singleton) not reached within fixture
+A 28 282 first overflow 14051 available growth 9327 (new,old lost,singleton) not reached within fixture
+A 28 283 first overflow 14051 available growth 9321 (new,old lost,singleton) not reached within fixture
+A 28 284 first overflow 14051 available growth 9212 (new,old lost,singleton) not reached within fixture
+A 28 285 first overflow 14051 available growth 9415 (new,old lost,singleton) not reached within fixture
+A 28 286 first overflow 14051 available growth 9234 (new,old lost,singleton) not reached within fixture
+A joint changes at 152 and 153 4192 chars each (23, 23, 0)
+B 15 152 first overflow 1862 available growth 7502 (new,old lost,singleton) (23, 23, 0)
+B 19 193 first overflow 6095 available growth 8357 (new,old lost,singleton) (19, 19, 0)
+B 19 194 first overflow 6095 available growth 8289 (new,old lost,singleton) (19, 19, 0)
+B 19 195 first overflow 6095 available growth 8495 (new,old lost,singleton) (19, 19, 0)
+B 19 196 first overflow 6095 available growth 8978 (new,old lost,singleton) (19, 19, 0)
+B 27 279 first overflow 8254 available growth 8618 (new,old lost,singleton) (11, 11, 0)
+B 28 280 first overflow 8614 available growth 8852 (new,old lost,singleton) (10, 10, 0)
+B 28 281 first overflow 8614 available growth 8578 (new,old lost,singleton) not reached within fixture
+B 28 282 first overflow 8614 available growth 9031 (new,old lost,singleton) (10, 10, 0)
+B 28 283 first overflow 8614 available growth 8006 (new,old lost,singleton) not reached within fixture
+B 28 284 first overflow 8614 available growth 8413 (new,old lost,singleton) not reached within fixture
+B 28 285 first overflow 8614 available growth 8210 (new,old lost,singleton) not reached within fixture
+B 28 286 first overflow 8614 available growth 8774 (new,old lost,singleton) (10, 10, 0)
+B joint changes at 152 and 153 931 chars each (23, 23, 0)
+trailing singleton changed although no merge at its position; always carry to next level
+0-based, no models. Added plain ASCII before link enrichment. No mock text counts as a valid reading. No reuse authorized.
