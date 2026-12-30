@@ -1,0 +1,196 @@
+{
+  "actual_delivery_observed": false,
+  "entry_allowed": false,
+  "periods": [
+    {
+      "book": [
+        {
+          "delay": 0,
+          "entries": 1725,
+          "fees": "2415.00000000",
+          "final": "8705.91211521",
+          "first_skip": [],
+          "max_concurrent": 7,
+          "max_dd_pct": "20.88360331",
+          "max_dd_units": "2298.01097454",
+          "max_unpaid": "6995.08525949",
+          "min_available": "2025.42939817",
+          "open_at_end": 0,
+          "outstanding_at_end": "0.00000000",
+          "samples": 25533,
+          "skip_reasons": {},
+          "skip_sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+          "skipped": 0,
+          "trace_sha256": "bc6b7174fe35a1b5895e1729356f8db6ce2513c8f43f35262d99303bdec66784",
+          "worst": {
+            "bottom": [
+              "2026-02-28 23:35",
+              "sales_open"
+            ],
+            "high": "11003.90072037",
+            "low": "8705.88974584",
+            "peak": [
+              "2025-12-02 15:18",
+              "previous_close"
+            ],
+            "symbols": [
+              "STRKUSDT"
+            ]
+          }
+        },
+        {
+          "delay": 60,
+          "entries": 1680,
+          "fees": "2352.00000000",
+          "final": "8770.35854475",
+          "first_skip": [
+            [
+              "SOLUSDT",
+              1764686700000,
+              "unavailable"
+            ]
+          ],
+          "max_concurrent": 7,
+          "max_dd_pct": "20.28410186",
+          "max_dd_units": "2231.65512172",
+          "max_unpaid": "10047.05044311",
+          "min_available": "50.43316992",
+          "open_at_end": 0,
+          "outstanding_at_end": "0.00000000",
+          "samples": 25680,
+          "skip_reasons": {
+            "unavailable": 45
+          },
+          "skip_sha256": "86818a366517a5950bde66f2b8b5918ccc76602ea27c80173f4569b92668acff",
+          "skipped": 45,
+          "trace_sha256": "6f23235e47deb1340258fb6cd901536b10ed26bf0437ed98a279cca4ec13b41f",
+          "worst": {
+            "bottom": [
+              "2026-02-28 23:35",
+              "sales_open"
+            ],
+            "high": "11001.99129710",
+            "low": "8770.33617538",
+            "peak": [
+              "2025-12-01 07:47",
+              "previous_close"
+            ],
+            "symbols": [
+              "STRKUSDT"
+            ]
+          }
+        }
+      ],
+      "end_exclusive": "2026-03-01 00:00",
+      "start": "2025-12-01 00:00",
+      "touch_below_threshold": 153,
+      "touch_else_close": {
+        "better": 131,
+        "max_worse_bp": 105.76221736,
+        "mean_net_bp": -14.26957007,
+        "n": 1725,
+        "same": 1491,
+        "worse": 103,
+        "worst_case": [
+          "ADAUSDT",
+          "2026-02-07 16:10"
+        ]
+      }
+    },
+    {
+      "book": [
+        {
+          "delay": 0,
+          "entries": 1694,
+          "fees": "2371.60000000",
+          "final": "8630.08930754",
+          "first_skip": [],
+          "max_concurrent": 8,
+          "max_dd_pct": "21.61321995",
+          "max_dd_units": "2379.07354019",
+          "max_unpaid": "7985.27849214",
+          "min_available": "2832.50557997",
+          "open_at_end": 0,
+          "outstanding_at_end": "0.00000000",
+          "samples": 25722,
+          "skip_reasons": {},
+          "skip_sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+          "skipped": 0,
+          "trace_sha256": "01779c79608789c1f64a678c240e50bb49c2b4815427c8fcf04b5f3bae0f6e44",
+          "worst": {
+            "bottom": [
+              "2026-05-31 22:32",
+              "previous_close"
+            ],
+            "high": "11007.49238302",
+            "low": "8628.41884283",
+            "peak": [
+              "2026-03-01 01:54",
+              "previous_close"
+            ],
+            "symbols": [
+              "ZECUSDT"
+            ]
+          }
+        },
+        {
+          "delay": 60,
+          "entries": 1667,
+          "fees": "2333.80000000",
+          "final": "8673.26322414",
+          "first_skip": [
+            [
+              "ZECUSDT",
+              1772333400000,
+              "unavailable"
+            ]
+          ],
+          "max_concurrent": 7,
+          "max_dd_pct": "21.22099696",
+          "max_dd_units": "2335.89962360",
+          "max_unpaid": "10008.59717883",
+          "min_available": "32.35607881",
+          "open_at_end": 0,
+          "outstanding_at_end": "0.00000000",
+          "samples": 25822,
+          "skip_reasons": {
+            "unavailable": 27
+          },
+          "skip_sha256": "926590b115322270b30ea41b898079d752b5fb7018bbf9df701d7f6505674547",
+          "skipped": 27,
+          "trace_sha256": "a3acdb3e6569693ab01cfe8e05e21d56964bfea0b63ab595faf3880363a44357",
+          "worst": {
+            "bottom": [
+              "2026-05-31 22:32",
+              "previous_close"
+            ],
+            "high": "11007.49238302",
+            "low": "8671.59275942",
+            "peak": [
+              "2026-03-01 01:54",
+              "previous_close"
+            ],
+            "symbols": [
+              "ZECUSDT"
+            ]
+          }
+        }
+      ],
+      "end_exclusive": "2026-06-01 00:00",
+      "start": "2026-03-01 00:00",
+      "touch_below_threshold": 124,
+      "touch_else_close": {
+        "better": 89,
+        "max_worse_bp": 87.34543541,
+        "mean_net_bp": -13.30300869,
+        "n": 1694,
+        "same": 1528,
+        "worse": 77,
+        "worst_case": [
+          "ZECUSDT",
+          "2026-05-06 07:05"
+        ]
+      }
+    }
+  ]
+}
