@@ -7,7 +7,7 @@ w=runpy.run_path(str(base/'witness.py'))
 a,m,stage,archive,require=(w[k] for k in ('a','m','stage','archive','require'))
 from bundle import digest,Incomplete
 data=(base/'exceptions.tsv').read_bytes()
-require(digest(data)=='5ce8b06292cee214c02a538283a2c255431eb4c15e0f75a68f415758dcfc4d02')
+require(digest(data)=='9161c8301d75a7281894d1469c1471564d36b728f8cae8bf609d04f6070f1698')
 require(data.splitlines()[0]==a['data'].splitlines()[0])
 rows=a['rows']+tuple(tuple(x) for x in list(csv.reader(io.StringIO(data.decode()),delimiter='\t'))[1:])
 require(len(rows)==30 and len({(x[1:5],x[5]) for x in rows})==30)
