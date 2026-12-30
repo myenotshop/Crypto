@@ -1,0 +1,432 @@
+{
+  "cost_bp": 14,
+  "entry_allowed": false,
+  "execution_verified": false,
+  "ledger_sha256": "89dcbc09d6c6cb2b9da303fb49b2c3aba31c4ff239c603c02ca727aecd1390a7",
+  "periods": [
+    {
+      "blocked": {
+        "close": {
+          "same_boundary": 0,
+          "still_open": 0
+        },
+        "late": {
+          "same_boundary": 0,
+          "still_open": 0
+        },
+        "open": {
+          "same_boundary": 0,
+          "still_open": 0
+        },
+        "touch": {
+          "same_boundary": 0,
+          "still_open": 0
+        }
+      },
+      "end_exclusive": "2026-03-01 00:00",
+      "groups": {
+        "all": {
+          "close": {
+            "better": 0,
+            "max_worse_bp": 0.0,
+            "mean_net_bp": -14.08005673,
+            "n": 1725,
+            "same": 1725,
+            "worse": 0,
+            "worst_case": null
+          },
+          "late": {
+            "better": 856,
+            "max_worse_bp": 88.78265324,
+            "mean_net_bp": -13.2990602,
+            "n": 1725,
+            "same": 85,
+            "worse": 784,
+            "worst_case": [
+              "XRPUSDT",
+              "2026-01-05 20:30"
+            ]
+          },
+          "open": {
+            "better": 412,
+            "max_worse_bp": 20.0,
+            "mean_net_bp": -14.01878494,
+            "n": 1725,
+            "same": 912,
+            "worse": 401,
+            "worst_case": [
+              "STRKUSDT",
+              "2026-02-09 03:45"
+            ]
+          },
+          "touch": {
+            "better": 451,
+            "max_worse_bp": 105.76221736,
+            "mean_net_bp": -14.25574287,
+            "n": 1725,
+            "same": 853,
+            "worse": 421,
+            "worst_case": [
+              "ADAUSDT",
+              "2026-02-07 16:10"
+            ]
+          }
+        },
+        "recovered": {
+          "close": {
+            "better": 0,
+            "max_worse_bp": 0.0,
+            "mean_net_bp": -14.84450116,
+            "n": 110,
+            "same": 110,
+            "worse": 0,
+            "worst_case": null
+          },
+          "late": {
+            "better": 50,
+            "max_worse_bp": 53.93743258,
+            "mean_net_bp": -16.01597601,
+            "n": 110,
+            "same": 10,
+            "worse": 50,
+            "worst_case": [
+              "STRKUSDT",
+              "2026-01-06 08:20"
+            ]
+          },
+          "open": {
+            "better": 32,
+            "max_worse_bp": 11.77856302,
+            "mean_net_bp": -15.04774153,
+            "n": 110,
+            "same": 47,
+            "worse": 31,
+            "worst_case": [
+              "STRKUSDT",
+              "2026-01-13 12:00"
+            ]
+          },
+          "touch": {
+            "better": 20,
+            "max_worse_bp": 105.76221736,
+            "mean_net_bp": -32.66993799,
+            "n": 110,
+            "same": 19,
+            "worse": 71,
+            "worst_case": [
+              "ADAUSDT",
+              "2026-02-07 16:10"
+            ]
+          }
+        },
+        "stopped": {
+          "close": {
+            "better": 0,
+            "max_worse_bp": 0.0,
+            "mean_net_bp": -53.70513813,
+            "n": 220,
+            "same": 220,
+            "worse": 0,
+            "worst_case": null
+          },
+          "late": {
+            "better": 118,
+            "max_worse_bp": 88.78265324,
+            "mean_net_bp": -52.7122774,
+            "n": 220,
+            "same": 8,
+            "worse": 94,
+            "worst_case": [
+              "XRPUSDT",
+              "2026-01-05 20:30"
+            ]
+          },
+          "open": {
+            "better": 60,
+            "max_worse_bp": 3.71885459,
+            "mean_net_bp": -53.23150923,
+            "n": 220,
+            "same": 108,
+            "worse": 52,
+            "worst_case": [
+              "ADAUSDT",
+              "2026-02-13 15:15"
+            ]
+          },
+          "touch": {
+            "better": 111,
+            "max_worse_bp": 3.71885459,
+            "mean_net_bp": -46.27837657,
+            "n": 220,
+            "same": 77,
+            "worse": 32,
+            "worst_case": [
+              "ADAUSDT",
+              "2026-02-13 15:15"
+            ]
+          }
+        },
+        "touched": {
+          "close": {
+            "better": 0,
+            "max_worse_bp": 0.0,
+            "mean_net_bp": -40.75159247,
+            "n": 330,
+            "same": 330,
+            "worse": 0,
+            "worst_case": null
+          },
+          "late": {
+            "better": 168,
+            "max_worse_bp": 88.78265324,
+            "mean_net_bp": -40.48017694,
+            "n": 330,
+            "same": 18,
+            "worse": 144,
+            "worst_case": [
+              "XRPUSDT",
+              "2026-01-05 20:30"
+            ]
+          },
+          "open": {
+            "better": 92,
+            "max_worse_bp": 11.77856302,
+            "mean_net_bp": -40.50358666,
+            "n": 330,
+            "same": 155,
+            "worse": 83,
+            "worst_case": [
+              "STRKUSDT",
+              "2026-01-13 12:00"
+            ]
+          },
+          "touch": {
+            "better": 131,
+            "max_worse_bp": 105.76221736,
+            "mean_net_bp": -41.74223038,
+            "n": 330,
+            "same": 96,
+            "worse": 103,
+            "worst_case": [
+              "ADAUSDT",
+              "2026-02-07 16:10"
+            ]
+          }
+        }
+      },
+      "start": "2025-12-01 00:00"
+    },
+    {
+      "blocked": {
+        "close": {
+          "same_boundary": 0,
+          "still_open": 0
+        },
+        "late": {
+          "same_boundary": 0,
+          "still_open": 0
+        },
+        "open": {
+          "same_boundary": 0,
+          "still_open": 0
+        },
+        "touch": {
+          "same_boundary": 0,
+          "still_open": 0
+        }
+      },
+      "end_exclusive": "2026-06-01 00:00",
+      "groups": {
+        "all": {
+          "close": {
+            "better": 0,
+            "max_worse_bp": 0.0,
+            "mean_net_bp": -13.4209147,
+            "n": 1694,
+            "same": 1694,
+            "worse": 0,
+            "worst_case": null
+          },
+          "late": {
+            "better": 714,
+            "max_worse_bp": 179.62488639,
+            "mean_net_bp": -13.9900277,
+            "n": 1694,
+            "same": 101,
+            "worse": 879,
+            "worst_case": [
+              "ZECUSDT",
+              "2026-05-06 08:05"
+            ]
+          },
+          "open": {
+            "better": 418,
+            "max_worse_bp": 4.9200492,
+            "mean_net_bp": -13.40966344,
+            "n": 1694,
+            "same": 863,
+            "worse": 413,
+            "worst_case": [
+              "STRKUSDT",
+              "2026-05-06 01:55"
+            ]
+          },
+          "touch": {
+            "better": 449,
+            "max_worse_bp": 87.34543541,
+            "mean_net_bp": -13.29366732,
+            "n": 1694,
+            "same": 818,
+            "worse": 427,
+            "worst_case": [
+              "ZECUSDT",
+              "2026-05-06 07:05"
+            ]
+          }
+        },
+        "recovered": {
+          "close": {
+            "better": 0,
+            "max_worse_bp": 0.0,
+            "mean_net_bp": -25.19618109,
+            "n": 75,
+            "same": 75,
+            "worse": 0,
+            "worst_case": null
+          },
+          "late": {
+            "better": 29,
+            "max_worse_bp": 58.65102639,
+            "mean_net_bp": -27.80735882,
+            "n": 75,
+            "same": 2,
+            "worse": 44,
+            "worst_case": [
+              "STRKUSDT",
+              "2026-04-17 07:45"
+            ]
+          },
+          "open": {
+            "better": 20,
+            "max_worse_bp": 2.36016049,
+            "mean_net_bp": -25.04556604,
+            "n": 75,
+            "same": 38,
+            "worse": 17,
+            "worst_case": [
+              "STRKUSDT",
+              "2026-03-01 01:50"
+            ]
+          },
+          "touch": {
+            "better": 23,
+            "max_worse_bp": 87.34543541,
+            "mean_net_bp": -32.22567714,
+            "n": 75,
+            "same": 12,
+            "worse": 40,
+            "worst_case": [
+              "ZECUSDT",
+              "2026-05-06 07:05"
+            ]
+          }
+        },
+        "stopped": {
+          "close": {
+            "better": 0,
+            "max_worse_bp": 0.0,
+            "mean_net_bp": -53.58216198,
+            "n": 165,
+            "same": 165,
+            "worse": 0,
+            "worst_case": null
+          },
+          "late": {
+            "better": 86,
+            "max_worse_bp": 179.62488639,
+            "mean_net_bp": -51.91300303,
+            "n": 165,
+            "same": 5,
+            "worse": 74,
+            "worst_case": [
+              "ZECUSDT",
+              "2026-05-06 08:05"
+            ]
+          },
+          "open": {
+            "better": 38,
+            "max_worse_bp": 4.21052632,
+            "mean_net_bp": -53.6310152,
+            "n": 165,
+            "same": 81,
+            "worse": 46,
+            "worst_case": [
+              "ADAUSDT",
+              "2026-05-29 15:40"
+            ]
+          },
+          "touch": {
+            "better": 66,
+            "max_worse_bp": 4.21052632,
+            "mean_net_bp": -49.17643485,
+            "n": 165,
+            "same": 62,
+            "worse": 37,
+            "worst_case": [
+              "ADAUSDT",
+              "2026-05-29 15:40"
+            ]
+          }
+        },
+        "touched": {
+          "close": {
+            "better": 0,
+            "max_worse_bp": 0.0,
+            "mean_net_bp": -44.71154295,
+            "n": 240,
+            "same": 240,
+            "worse": 0,
+            "worst_case": null
+          },
+          "late": {
+            "better": 115,
+            "max_worse_bp": 179.62488639,
+            "mean_net_bp": -44.37998921,
+            "n": 240,
+            "same": 7,
+            "worse": 118,
+            "worst_case": [
+              "ZECUSDT",
+              "2026-05-06 08:05"
+            ]
+          },
+          "open": {
+            "better": 58,
+            "max_worse_bp": 4.21052632,
+            "mean_net_bp": -44.69806234,
+            "n": 240,
+            "same": 119,
+            "worse": 63,
+            "worst_case": [
+              "ADAUSDT",
+              "2026-05-29 15:40"
+            ]
+          },
+          "touch": {
+            "better": 89,
+            "max_worse_bp": 87.34543541,
+            "mean_net_bp": -43.87932306,
+            "n": 240,
+            "same": 74,
+            "worse": 77,
+            "worst_case": [
+              "ZECUSDT",
+              "2026-05-06 07:05"
+            ]
+          }
+        }
+      },
+      "start": "2026-03-01 00:00"
+    }
+  ]
+}
