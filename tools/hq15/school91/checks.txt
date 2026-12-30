@@ -1,0 +1,77 @@
+A 378 parts matched
+B 378 parts matched
+path 230460 3841000 1233 line y, extended, ink x 739 0 [1706]
+path 230494 3841567 1233 line y, extended, ink x 739 0 [1706]
+path 230556 3842600 1234 line y, extended, ink x 739 0 [1706, 1782]
+path 230591 3843183 1234 line y, extended, ink x 739 0 [1706, 1782]
+path 230640 3844000 1235 line y, extended, ink x 739 1 [1706, 1782]
+path 231284 3854733 1239 line y, extended, ink x 739 1 [1706, 1782]
+path 231972 3866200 1244 line y, extended, ink x 777 1 [1520, 1596]
+path 232318 3871967 1245 line y, extended, ink x 777 1 [1520, 1600]
+path 232457 3874283 1246 line y, extended, ink x 777 1 [1520, 1588]
+path 232559 3875983 1247 line y, extended, ink x 777 1 [1520]
+path 232607 3876783 1247 line y, extended, ink x 777 1 [1520]
+path 232676 3877933 1248 line y, extended, ink x 777 1 [1520]
+PASS. Original path and alternative separate. Forced merge rejected.
+right path x1550..1600 y 842 885
+frame, ms, SRT, note, cards 219863 3664383 1164 ('74/18', '63,73')
+frame, ms, SRT, note, cards 220465 3674417 1170 ('74/19', '-')
+frame, ms, SRT, note, cards 223700 3728333 1192 ('75/2', '16')
+frame, ms, SRT, note, cards 229927 3832117 1229 ('75/8', '16')
+frame, ms, SRT, note, cards 328660 5477667 1808 ('79/15', '-')
+frame, ms, SRT, note, cards 384691 6411517 2165 ('79/73', '64,69,75')
+frame, ms, SRT, note, cards 384885 6414750 2166 ('79/73', '64,69,75')
+frame, ms, SRT, note, cards 385126 6418767 2167 ('79/73', '64,69,75')
+frame, ms, SRT, note, cards 385346 6422433 2168 ('79/73', '64,69,75')
+frame, ms, SRT, note, cards 386750 6445833 2175 ('79/75', '-')
+log only 222677 3711283 1184
+log only 232728 3878800 1248
+log only 232855 3880917 1249
+log only 233146 3885767 1251
+log only 285396 4756600 1582
+log only 285576 4759600 None
+log only 285634 4760567 1585
+upper marker 303211 1680 323
+upper marker 304250 1688 296
+upper marker 304381 1688 323
+upper marker 304500 1688 296
+upper marker 304528 1689 326
+upper marker 304630 1689 323
+upper marker 304778 1690 326
+upper marker 304808 1690 323
+upper marker 305000 1691 296
+upper marker 305001 1691 296
+upper marker 305030 1691 326
+upper marker 305187 1692 323
+upper marker 305250 1692 296
+upper marker 305347 1693 323
+upper marker 305528 1694 326
+upper marker 305596 1694 323
+crosshair 223778 1193 1419 883 lower right ink 0
+crosshair 223858 1193 1302 802 lower right ink 0
+crosshair 223881 1193 1295 779 lower right ink 40
+crosshair 223934 1193 1449 746 lower right ink 120
+crosshair 223948 1194 1449 746 lower right ink 120
+crosshair 223955 1194 1442 730 lower right ink 120
+crosshair 223958 1194 1442 719 lower right ink 120
+crosshair 223994 1195 1434 776 lower right ink 120
+two wick lows, 18,23 April 843 934 level 837
+April 285483 1583 open close line depth 514 669 647 22 marker sample 254 613
+April 285484 1583 open close line depth 508 663 642 21 marker sample 291 608
+April 285659 1585 open close line depth 507 662 608 54 marker sample 301 608
+May 15, x1353, first close beyond, pixel depth 3 of 80
+journal candidates Codex [179, 193, 231, 269, 281, 312, 315]
+journal candidates Claude Code [115, 116, 137, 179, 197, 230, 247, 266, 268, 269, 292, 305, 312, 315, 316, 317]
+query 291 hits, scenes 69
+PASS. Search index only. 112 scenes 2324 captions
+side sequences with exactly three qualifying bars, lengths 3..8 {'CCC': 126, 'CCR': 1284, 'CRC': 1284}
+with internal pause {'CRC': 1032}
+pause CRC
+equality CRC
+starts beyond RCR
+gap CRR
+level changed CRR
+omitted first crossing CRCR
+PASS. C closes beyond, R returns. Logical controls, no lesson or student score.
+topics 89 open 8 first topic pending None
+STOP intake
