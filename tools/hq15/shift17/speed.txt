@@ -1,0 +1,10 @@
+ffmpeg version 7.1.6-0+deb13u1 Copyright (c) 2000-2026 the FFmpeg developers
+113 windows, first 100 boundaries including 0, previous 12, final edge; prechecked FLAC; PCM16 16kHz
+separate 113 decodes 11.4162 sec 113 exact
+grouped 17 decodes 2.2139 sec 113 exact
+grouped 17 decodes 2.2609 sec 113 exact
+separate 113 decodes 11.0144 sec 113 exact
+separate 113 decodes 10.5012 sec 113 exact
+grouped 17 decodes 2.4759 sec 113 exact
+median 11.0144 2.2609 ratio 4.87 saved_s 8.753
+extraction only, not model runtime, comprehension or end-to-end speed
