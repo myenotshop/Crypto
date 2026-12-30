@@ -1,0 +1,5 @@
+0 ms lag, all 2324 boundaries. Copies before and after seal idempotent.
+1750 ms lag, all 2324 boundaries. Copies before and after seal idempotent.
+7000 ms lag, all 2324 boundaries. Copies before and after seal idempotent.
+19 bad batches held. No partial append. One complete batch per timestamp, next new row must be later.
+Ordered trusted clock, producer must close each batch. Does not detect missing tail or advance prediction.
