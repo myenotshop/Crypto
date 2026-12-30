@@ -1,0 +1,20 @@
+A cue-part memberships: owner + final, plus withdrawn, all 4656 4700 10588
+no final links, no links in either stage and multiple windows 774 725
+number of parts per cue {1: 32, 2: 281, 3: 400, 4: 353, 5: 482, 6: 490, 7: 256, 8: 30}
+B cue-part memberships: owner + final, plus withdrawn, all 3116 3130 10588
+no final links, no links in either stage and multiple windows 645 611
+number of parts per cue {1: 32, 2: 281, 3: 400, 4: 353, 5: 482, 6: 490, 7: 256, 8: 30}
+4648 individual, 274 episode and 2 complete history queries. Rejected 13944
+283 owner 23 windows (22, 23, 24)
+786 owner 117 windows (114, 115, 116, 117, 118, 119, 120)
+796 owner 120 windows (117, 118, 119, 120, 121, 122)
+856 owner 134 windows (132, 133, 134, 135, 136)
+1001 owner 157 windows (155, 156, 157, 158, 159)
+1079 owner 166 windows (164, 165, 166, 167, 168, 169, 170)
+1233 owner 195 windows (194, 195, 196, 197)
+1313 owner 212 windows (209, 210, 211, 212, 213, 214, 215)
+1952 owner 332 windows (331, 332, 333)
+2019 owner 341 windows (340, 341, 342, 343, 344)
+2163 owner 364 windows (361, 362, 363, 364, 365, 366)
+2291 owner 375 windows (375, 376)
+Terms in prose are not interpreted. A complete set of historical windows need not contain a complete explanation.
