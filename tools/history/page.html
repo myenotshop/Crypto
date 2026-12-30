@@ -1,0 +1,95 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Енот · Проверка повторного ускорения</title>
+<style>
+*{box-sizing:border-box}body{background:#0c1720;color:#e6eff4;margin:0;font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}main{max-width:1100px;margin:auto;padding:22px 28px 52px}
+header,.line,nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+header{padding-bottom:16px;border-bottom:1px solid #32414c}header strong{font-size:21px;letter-spacing:-.4px}
+h1{font-size:clamp(26px,4vw,42px);letter-spacing:-1.3px;line-height:1.13;margin:24px 0 10px;max-width:870px}
+h2{font-size:19px;margin:0 0 8px}p{margin:7px 0 13px;max-width:850px}small,.muted,footer{font-size:13px;color:#abc1cd}
+.flag{color:#ffcb8e;background:#302822;padding:4px 10px;font-size:13px;border-radius:7px}.mint{color:#77e2c5}.red{color:#ff9c8e}
+button,select{font:inherit;font-size:14px;color:#e6eff4;border:1px solid #465866;border-radius:7px;background:#192b3a;padding:9px 11px;max-width:100%;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:2px solid #7be5c8}button[aria-pressed=true]{background:#7be5c8;color:#142722;border-color:transparent;font-weight:700}
+button:disabled{opacity:.45;cursor:auto}nav{margin:20px 0 12px;justify-content:flex-start}
+.grid{display:grid;grid-template-columns:1.35fr 1fr;gap:12px}.tile,details{padding:17px;border-radius:13px;border:1px solid #2d404e;background:#12222f;min-width:0;margin-bottom:12px}
+.metric{font-size:27px;font-weight:650;letter-spacing:-.5px}.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.tiles .tile{padding:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:right;padding:9px 5px;border-bottom:1px solid #293c4b;white-space:nowrap}th{font-size:12px;color:#a8bfcd;font-weight:550}
+th:first-child,td:first-child{text-align:left}tr:last-child td{border:0}
+svg{width:100%;display:block;margin-top:6px}.field{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.scroll{overflow:auto;max-width:100%}summary{cursor:pointer;font-weight:650}footer{margin-top:18px}
+#pages{justify-content:space-between;margin-bottom:0}.sub{font-size:12px;color:#b0c5d1;margin-top:5px}
+@media(max-width:795px){main{padding:12px}.grid{grid-template-columns:1fr;gap:0}.tiles{grid-template-columns:1fr 1fr;gap:8px}.tiles .tile{margin-bottom:0;padding:10px}.tiles{margin-bottom:11px}.tile{padding:12px}td,th{font-size:13px;padding:8px 4px}.metric{font-size:23px}nav{gap:6px}button,select{padding:8px}h2{font-size:18px}header strong{font-size:18px}}
+</style></head>
+<body><main><header><strong><span class="mint">Енот</span> · Проверка на истории</strong><span class="flag">Только наблюдение</span></header>
+<h1>Повторное ускорение не окупило расходы</h1>
+<p>Из 75 894 всплесков оборота фильтр оставил 3 419 попыток. При расходах 0,07% на сторону средний результат был отрицательным по каждой из десяти пар в обоих периодах.</p>
+<p class="muted">Binance USD-M · минутные свечи · условные лонги · 30 декабря 2026 · реальных заявок нет</p>
+<nav aria-label="Период"><button id="one">Дек 2025 — фев 2026</button><button id="two">Мар — май 2026</button></nav>
+<section class="tiles" id="kpi"></section>
+<div class="grid"><section class="tile"><div class="line"><h2>Учебный счёт</h2><small>Баланс к концу дня · UTC</small></div>
+<svg viewBox="0 0 500 190" role="img" aria-label="Капитал на конец дня" id="curve"></svg><div id="spread" class="sub"></div>
+<p class="muted">Каждый период начинается заново с 11 000. Номинал на вход 1 000, без плеча. Кривая учитывает одновременные позиции и по 0,70 расходов при входе и выходе.</p>
+</section>
+<section class="tile"><h2>Что давал каждый фильтр</h2><div class="scroll"><table><thead><tr><th>Условие</th><th>Входы</th><th>До затрат</th><th>Итог</th></tr></thead><tbody id="models"></tbody></table></div>
+<p class="muted">Среднее за фактическую попытку. При наблюдении без входа итог нулевой. Основной вариант требует повторного всплеска после пробоя вверх.</p>
+<div id="risk"></div></section></div>
+<section class="tile"><h2>Чувствительность к расходам</h2>
+<div class="field"><label for="fee">На каждую сторону</label><select id="fee"><option value="0">0%</option><option value="7" selected>0,07%</option><option value="14">0,14%</option></select>
+<label for="lag">Вход после сигнала</label><select id="lag"><option value="6">через 1 мин</option><option value="8">через 2 мин</option></select></div>
+<p id="stress"></p><small>Эти настройки меняют только оценку в данном разделе. Счёт и журнал используют исходные 0,07% на сторону и задержку в одну минуту.</small></section>
+<section class="tile"><div class="line"><h2>Журнал повторных ускорений</h2>
+<div class="field"><select id="ticker" aria-label="Пара"></select><select id="filter" aria-label="Отбор"><option value="all">Все исходы</option><option value="touch">Касание без стоп-выхода</option><option value="stop">Выход по стопу</option><option value="loss">Убыток</option></select></div></div>
+<p id="count"></p>
+<div class="scroll"><table><thead><tr><th>Сигнал UTC</th><th>Пара</th><th>Вход</th><th>Выход</th><th>Мин.</th><th>Худший ход</th><th>Итог</th><th>Причина</th></tr></thead><tbody id="records"></tbody></table></div>
+<nav id="pages"><button id="prev">← Назад</button><small id="page"></small><button id="next">Далее →</button></nav>
+<p class="muted">Худший ход измерен от открытия позиции до самой низкой цены внутри минутных свечей до выхода. Стоп проверялся только при закрытии свечи. На узком экране проведи по таблице вбок.</p></section>
+<details><summary>Что именно проверяли</summary>
+<p>На закрытии каждой пятиминутки Енот проверял оборот за сутки от 10 млн USDT, за 5 минут от 100 тысяч и не менее двух медиан предыдущих 12 блоков. Повтор требовал предыдущего всплеска внутри шести часов и перерыва. Для ускорения вверх тот всплеск должен был закрыться над максимумом предшествующего часа. Сейчас цена должна оставаться выше максимума и расти относительно прошлого закрытия M5, а оборот — увеличиваться.</p>
+<p>Вход на открытии через минуту. Выход при первом закрытии на 0,30% или больше ниже входа либо через пять минут. Если цена перескочила порог, учитывалась цена закрытия. Из результата вычтены 0,14 процентного пункта. Реальные комиссии могут отличаться.</p>
+<p>Состав ограничен десятью заранее выбранными контрактами. Время фактической доставки свечей, очередь заявок, доступный объём, реальный спред и фандинг не восстановлены. Подтверждения преимущества для этой версии нет. Сценарий не даёт торгового допуска.</p></details>
+<footer>Штаб 1.3 · HYP02-HIST · 80 архивов · 524 160 срезов · работает без сети</footer>
+<noscript>Для просмотра интерактивного журнала открой файл в браузере с JavaScript.</noscript></main>
+<script>
+const [stats,books,ledger]=/*DATA*/null;
+const $=id=>document.getElementById(id),num=(v,n=0)=>v.toLocaleString('ru-RU',{minimumFractionDigits:n,maximumFractionDigits:n}),pct=v=>(v>0?'+':'')+num(v/100,3)+'%',mean=x=>x.reduce((a,b)=>a+b,0)/x.length;
+const date=t=>new Date(t).toISOString().slice(0,16).replace('T',' ');
+let phase=0,page=0,subset=[];
+const cut=Date.UTC(2026,2,1),byPhase=()=>ledger.filter(x=>Number(x[0]>=cut)===phase);
+const cls=x=>x<0?'red':'mint';
+function curve(b){
+ let v=[11000],labels=Object.keys(b.days).sort();
+ for(const d of labels)v.push(v.at(-1)+b.days[d]);
+ const x=i=>67+i*420/(v.length-1),y=q=>158-(q-8000)/3200*146;
+ let s='',tag=(a,b,t,anchor='end')=>'<text x="'+a+'" y="'+b+'" fill="#bed0db" text-anchor="'+anchor+'" font-size="16">'+t+'</text>';
+ for(const q of [8000,9000,10000,11000])s+='<path d="M67 '+y(q)+'H487" stroke="#345061"/>'+tag(60,y(q)+5,num(q));
+ s+='<polyline fill="none" stroke="#ff9c8e" stroke-width="3" points="'+v.map((q,i)=>x(i)+','+y(q)).join(' ')+'"/>';
+ for(const i of [0,Math.floor(labels.length/2),labels.length-1])s+=tag(x(i+1),184,labels[i].slice(5).split('-').reverse().join('.'),i===0?'start':i===labels.length-1?'end':'middle');
+ $('curve').innerHTML=s;
+}
+function stress(){
+ const values=byPhase().map(r=>r[+$('lag').value]-2*Number($('fee').value));
+ $('stress').textContent='В среднем на попытку '+pct(mean(values))+'. В плюсе '+num(values.filter(x=>x>0).length)+' из '+num(values.length)+'.';
+}
+function records(){
+ let all=byPhase().filter(x=>(!$('ticker').value||x[1]===$('ticker').value)&&
+ ({all:true,touch:x[7]>=30&&!x[5],stop:x[5],loss:x[6]<14}[$('filter').value]));
+ const pages=Math.ceil(all.length/12);
+ page=Math.max(0,Math.min(page,pages-1));
+ $('count').textContent=all.length?num(all.length)+' попыток · средний итог '+pct(mean(all.map(x=>x[6]-14))):'Таких случаев нет.';
+ $('records').innerHTML=all.slice(page*12,page*12+12).map(x=>'<tr><td>'+date(x[0])+'</td><td>'+x[1]+'</td><td>'+x[2]+'</td><td>'+x[3]+'</td><td>'+((x[4]-x[0])/60000-1)+'</td><td>'+pct(-x[7])+'</td><td class="'+cls(x[6]-14)+'">'+pct(x[6]-14)+'</td><td>'+(x[5]?'Стоп':'Срок')+'</td></tr>').join('');
+ $('prev').disabled=page===0;$('next').disabled=page+1>=pages;$('page').textContent=pages?(page+1)+' / '+pages:'—';
+}
+function render(){
+ const d=stats[phase],b=books[phase];
+ $('one').setAttribute('aria-pressed',String(!phase));$('two').setAttribute('aria-pressed',String(!!phase));
+ $('kpi').innerHTML=[['Входы',num(b.entries)],['Среднее за вход',pct(d.main.H.mean_net)],['Счёт за период',num(b.change_pct,2)+'%'],['Макс. просадка',num(b.max_drawdown_pct,2)+'%']].map(([a,v],i)=>'<div class="tile"><small>'+a+'</small><div class="metric '+(i?'red':'')+'">'+v+'</div></div>').join('');
+ $('models').innerHTML=['B','P','H'].map((m,i)=>{const q=d.main[m];return '<tr><td>'+['Всплеск','Повтор','Ускорение'][i]+'</td><td>'+num(q.n)+'</td><td>'+pct(q.mean_gross)+'</td><td class="red">'+pct(q.mean_net)+'</td></tr>'}).join('');
+ $('risk').textContent='Цена касалась порога стопа в '+b.touches+' случаях. В '+b.touch_without_stop+' из них выхода по стопу не было.';
+ $('spread').textContent='В конце периода '+num(b.final,2)+' · расходы '+num(b.fees,2)+' · одновременно до '+b.peak_concurrent+' позиций';
+ page=0;curve(b);records();stress();
+}
+$('ticker').innerHTML='<option value="">Все пары</option>'+[...new Set(ledger.map(x=>x[1]))].sort().map(x=>'<option>'+x+'</option>').join('');
+$('one').onclick=()=>{phase=0;render()};$('two').onclick=()=>{phase=1;render()};
+$('fee').onchange=$('lag').onchange=stress;$('ticker').onchange=$('filter').onchange=()=>{page=0;records()};
+$('prev').onclick=()=>{page--;records()};$('next').onclick=()=>{page++;records()};render();
+</script></body></html>
