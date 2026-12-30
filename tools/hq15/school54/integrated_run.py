@@ -21,7 +21,7 @@ def run(bars,reader):
     return output
 
 if __name__=='__main__':
-    integrated.json.loads((here/'charts.json').read_bytes())
+    charts=json.loads((here/'integrated.json').read_bytes())
     assert set(charts)==set('AB')
     reader=here/'joined.py'
     print(json.dumps({k:run(b,reader) for k,b in charts.items()},sort_keys=True))
