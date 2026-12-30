@@ -1,0 +1,17 @@
+B, 0-based, longest complete pair by inter-write gaps
+256 226.298 board 192.182 zoom 34.116
+272 107.072 board 74.577 zoom 32.495
+278 100.947 board 71.311 zoom 29.636
+336 97.729 board 67.283 zoom 30.446
+fixed s 217.659 pre-root work s 12360.324 root s 56.124
+1 floor s 12634.107 fixed-order s 12634.107 10% per additional slot s 12634.107
+2 floor s 6453.945 fixed-order s 6465.222 10% per additional slot s 7089.979
+3 floor s 4393.891 fixed-order s 4442.954 10% per additional slot s 5288.013
+4 floor s 3363.864 fixed-order s 3412.715 10% per additional slot s 4371.232
+5 floor s 2745.848 fixed-order s 2787.722 10% per additional slot s 3815.747
+6 floor s 2333.837 fixed-order s 2375.677 10% per additional slot s 3454.686
+7 floor s 2039.543 fixed-order s 2084.57 10% per additional slot s 3204.717
+8 floor s 1818.823 fixed-order s 1875.72 10% per additional slot s 3036.363
+24 impossible schedules rejected. At width 8, need at least 150.587 s less pre-root work if fixed overhead and final cost stand.
+Removing the unassigned remainder from fixed costs alone lowers the floor to 1748.61
+Bounds apply to this counterfactual only. No new throughput or feasibility measurement.

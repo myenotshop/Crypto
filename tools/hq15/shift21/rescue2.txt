@@ -1,0 +1,20 @@
+intent missing database absent unchecked
+reserve-insert interrupted, retain all absent unchecked
+reserve-marker interrupted, retain all absent unchecked
+reserve-commit unknown absent unchecked
+before unknown absent unchecked
+after unknown absent unchecked
+partial unverified file present unchecked
+saved unverified file present unchecked
+paired saved, review required present fixture match
+finish-insert interrupted, retain all present fixture match
+finish-marker interrupted, retain all present fixture match
+finish-commit recorded, review required present fixture match
+complete recorded, review required present fixture match
+missing 1 divergence present fixture match
+missing 2 divergence present fixture match
+missing answer unverified file absent unchecked
+missing digest unverified file present unchecked
+missing request missing request record present unchecked
+missing test.db missing database present fixture match
+No sending or acceptance. Linux process loss only, no power loss. Synthetic body is known to the test oracle.
