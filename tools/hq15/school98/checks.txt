@@ -1,0 +1,15 @@
+A 378 parts matched
+B 378 parts matched
+SRT, journal timestamps within cues, cues with PNG, PNG, PNG in gaps 196 769 19 30 []
+saved references or PNG, of which gaps 426 85
+Time before next line: 390751 723 ms, 390753 690 ms, 391235 697 ms
+tail 3213 ms after final cue, last clock exceeds FLAC by 485 samples
+259555 to 380063 y-scale, max residual 0.92847 0.366
+259555 one bar offset, max errors 66.652 71.791
+260623 to 380063 y-scale, max residual 1.14871 0.712
+260623 one bar offset, max errors 57.889 92.626
+pair and intervening light visible at 259316, later third at 259555
+BOS guide days [24, 24, 25, 26, 26, 26, 26, 26, 27, 26, 27, 26, 26, 26, 24, 25] arrow at 384885 (1597, 1588, 553)
+Feb mark spans {379621: '1056-1195', 379889: '1048-1233', 380063: '960-1256', 380263: '1068-1157', 381574: '1092-1117', 381595: '1092-1117', 381618: '1108-1171', 381830: '1082-1196'}
+topics 89 open 8 first topic pending None
+STOP intake
