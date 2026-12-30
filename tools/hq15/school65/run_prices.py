@@ -14,7 +14,7 @@ def run(folder,out):
                 continue
             assert len(rows)==360 and rows[0][0]==meta['start']
             r=subprocess.check_output([sys.executable,'-I','-B','prices.py'],cwd=tmp,text=True,input=json.dumps(rows)+'\n',timeout=12)
-            assert len(json.loads(r))==78
+            assert len(json.loads(r))==sum(360//(tf*8) for tf in (1,3,5,15))
             log.write(r)
             log.flush()
 if __name__=='__main__':run(sys.argv[1],'market-first.jsonl')

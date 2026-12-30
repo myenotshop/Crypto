@@ -4,8 +4,8 @@ from decimal import Decimal
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from terms import classify
-def check(m):
-    if not m or m[0][0]%900:raise ValueError('unaligned')
+def check(m,alignment=15):
+    if not m or m[0][0]%(alignment*60):raise ValueError('unaligned')
     for i,row in enumerate(m):
         t,o,h,l,c=row
         if type(t)!=int or t!=m[0][0]+i*60:raise ValueError('gap')
@@ -17,7 +17,7 @@ def landmarks(values,p):
 def snapshot(minutes,tf):
     if tf not in (1,3,5,15):raise ValueError('scope')
     if len(minutes)!=tf*8:raise ValueError('length')
-    check(minutes)
+    check(minutes,tf)
     def compare(side,j,op):
         values=[op(Decimal(r[j]) for r in minutes[i:i+tf]) for i in range(0,len(minutes),tf)]
         a,ia=landmarks(values[:4],side);b,ib=landmarks(values[4:],side)
