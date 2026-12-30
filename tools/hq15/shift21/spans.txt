@@ -1,0 +1,20 @@
+part zero-based 302 includes 1744 1778
+part zero-based 303 includes 1756 1788
+part zero-based 304 includes 1769 1798
+part zero-based 305 includes 1781 1800
+1773 1782 complete [303, 304] incomplete [302, 305]
+1566 1591 complete [268] incomplete [262, 263, 264, 265, 266, 267, 269, 270, 271, 272, 273]
+1159 1165 complete [182, 183, 184, 185] incomplete [180, 181, 186]
+733 736 complete [100, 101, 102, 103] incomplete [99, 104]
+753 755 complete [104, 105, 106, 107, 108, 109] incomplete [103, 110]
+733 755 complete [] incomplete [99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110]
+939 948 complete [150] incomplete [147, 148, 149]
+1229 1252 complete [195, 196] incomplete [193, 194, 197, 198, 199, 200, 201]
+1422 1427 complete [231, 232, 233, 234, 235] incomplete [230, 236]
+1490 1496 complete [246, 247, 248, 249, 250] incomplete [245, 251]
+1532 1555 complete [260] incomplete [255, 256, 257, 258, 259, 261, 262, 263, 264, 265]
+1695 1714 complete [292] incomplete [290, 291, 293, 294, 295]
+1930 1940 complete [329, 330] incomplete [331]
+2036 2055 complete [345, 346] incomplete [341, 342, 343, 344, 347, 348, 349]
+2117 2129 complete [354, 355, 356] incomplete [357, 358, 359]
+Context only. A complete window cannot establish correct interpretation.
