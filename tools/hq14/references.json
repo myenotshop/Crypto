@@ -4,9 +4,9 @@
   "training": false,
   "exam": false,
   "ready": false,
-  "total_reference_cues": 712,
+  "total_reference_cues": 722,
   "total_frames": 37,
-  "linked_intervals": 66,
+  "linked_intervals": 68,
   "cards": [
     {
       "skill": 1,
@@ -47,10 +47,12 @@
         87,
         93,
         120,
-        121
+        121,
+        126,
+        127
       ],
-      "reference_count": 82,
-      "srt_digest": "84f5c0835a11bd46b6de6564f6bcc097c7aded2976d067e76a412c9f35b87ccb",
+      "reference_count": 92,
+      "srt_digest": "2905c10573b38abb1f80594f4984d9799561e307b6811cb6f0ef60ad0fbbf437",
       "frames": [
         {
           "frame": 260623,
