@@ -1,0 +1,9 @@
+6 controls passed, reviews Counter({'=': 49, '+': 22, '!': 18})
+84 cues 849 links 2244
+99 cues 882 links 2307
+92-98 cues 394 links 1068
+left only 137
+left only 200
+left only 805
+unchanged sets 52
+cards 89 amendments 11 additional context cues 40

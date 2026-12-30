@@ -1,0 +1,8 @@
+rejected context.txt orphan 184
+rejected context.txt overlap
+rejected context.txt lost card link
+rejected context.md context.md
+rejected crosswalk.tsv crosswalk.tsv
+rejected review.txt unreviewed edits
+rejected ../school98/final.tsv ../school98/final.tsv
+restored and verified
