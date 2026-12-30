@@ -52,7 +52,16 @@ def parse(data):
             source.add(a)
             text[a]=(cues,role,note)
         need(source=={'draft.txt':missing,'partial.txt':partial|{780},'more.txt':{1023,1790,1805,2117}}[f],'scope')
-    paths=set(notes)|{'../school99/'+p for p in ['reverse.tsv','context.txt','supplement.tsv','verify.py']}|{'../school81/map.tsv','../school100/map.tsv','first.md','draft.txt','partial.txt','more.txt','routes.txt','focus.txt','link.py'}
+    amended=set()
+    for line in read('corrections.txt'):
+        s,detail=line.split('|')
+        a=int(s)
+        need(a not in amended and detail.strip(),'amendment')
+        seq,role,note=text[a]
+        text[a]=(seq,role,detail if a in {1241,1767,1930} else note+' '+detail)
+        amended.add(a)
+    need(amended=={703,876,1035,1122,1241,1501,1544,1590,1767,1930},'amendment scope')
+    paths=set(notes)|{'corrections.txt'}|{'../school99/'+p for p in ['reverse.tsv','context.txt','supplement.tsv','verify.py']}|{'../school81/map.tsv','../school100/map.tsv','first.md','draft.txt','partial.txt','more.txt','routes.txt','focus.txt','link.py'}
     srt=data/'курс-транскрипции/1. Лекція Структура ринку.srt'
     need(hashlib.sha256(srt.read_bytes()).hexdigest()=='1f039e952c504d7fe9c0d001bf9c20628dfb6de6778c3c8dffd0201b1c77c16c','SRT')
     return rev,segments,direct,seen,missing,text,paths
