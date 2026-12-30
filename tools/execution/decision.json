@@ -1,0 +1,20 @@
+{
+  "attempts": 3419,
+  "entry_allowed": false,
+  "new_risk": false,
+  "orders": 0,
+  "price_delays": [
+    0,
+    1
+  ],
+  "price_rows": 23222,
+  "registered": "HYP02-HIST/f4d0476f7085fb403abb2b188a799fa14b7f2882/H/T+1",
+  "research_passed": false,
+  "result": "rejected",
+  "samples": 102757,
+  "settlement_delays": [
+    0,
+    60
+  ],
+  "verified": true
+}
