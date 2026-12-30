@@ -20,6 +20,14 @@ from costs import require
 
 ERRORS = (OSError, ValueError, TypeError, LookupError, ArithmeticError)
 
+def unique_marks(marks):
+    # A conservative local policy: for a single source, demand one last value
+    # per through_ms. The upstream contract permits loose upper bounds.
+    latest = {}
+    for through, last in marks:
+        require(latest.setdefault(through, last) == last, 'ambiguous mark at same horizon')
+
+
 def cut(plan, key, m, messages, archived):
     """Replay only the prefix at capture and the evidence received before deadline."""
     names, digest = lr.before(plan,key,m.snapshot,messages)
@@ -30,6 +38,7 @@ def cut(plan, key, m, messages, archived):
                status='no_mark', prefix=digest)
     try:
         events, marks, _ = lr._read(plan,messages,m.deadline_ms)
+        unique_marks(marks)
         covers = [n for w,n in marks if w>=m.at_ms]
         if not covers:
             return row
@@ -92,6 +101,8 @@ def digest_result(plan,key,evidence,scans):
     result=dict(views=rows,global_status='invalid',roster_size=None,
                 checks=None,entry_allowed=False)
     try:
+        _, full_marks, _ = lr._read(plan,messages,last)
+        unique_marks(full_marks)
         ref=lr.diagnose(plan,key,evidence,scans)
         for row,old in zip(rows,ref['listings'],strict=True):
             require((row['snapshot'],row['seen'],row['checked'],row['status'])==

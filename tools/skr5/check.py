@@ -159,5 +159,6 @@ def sealed():
                           cause=r.get('cause')) for name,r in cases.items()}
 
 if __name__=='__main__':
-    print(json.dumps(dict(boundaries=times(),relist=scenarios(),sealed=sealed(),
+    from test_marks import probe
+    print(json.dumps(dict(boundaries=times(),relist=scenarios(),sealed=sealed(),marks=probe(),
                           entry_allowed=False),indent=2,sort_keys=True,ensure_ascii=False))

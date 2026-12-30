@@ -6,6 +6,22 @@
     "verified": 40
   },
   "entry_allowed": false,
+  "marks": {
+    "after": {
+      "after_deadline": [
+        "verified",
+        "conflict"
+      ],
+      "different_horizons": "verified",
+      "exact_repeat": "verified",
+      "on_deadline": "conflict",
+      "reverse": "conflict",
+      "simultaneous": "conflict"
+    },
+    "before": "verified",
+    "events_received": 0,
+    "original_uid": "TEST-D#1"
+  },
   "relist": {
     "broken_mark": [
       "verified",
