@@ -72,7 +72,7 @@ def audit(path):
     result=dict(training=False,approved=False,quota_wait_seconds=None)
     with ZipFile(path) as z:
         names=z.namelist()
-        require(len(names)==len(set(names)) and len(names)<=150,'archive')
+        require(len(names)==len(set(names)) and len(names)<=230,'archive')
         for side in 'AB':
             key=f'notes/{side}.json'
             if key not in names:
