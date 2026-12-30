@@ -1,0 +1,68 @@
+{
+  "BTC": {
+    "1": {
+      "verified": 665,
+      "native_bars": null,
+      "mismatches": null
+    },
+    "3": {
+      "verified": 225,
+      "native_bars": null,
+      "mismatches": null
+    },
+    "5": {
+      "verified": 137,
+      "native_bars": 288,
+      "mismatches": []
+    },
+    "15": {
+      "verified": 47,
+      "native_bars": 96,
+      "mismatches": []
+    }
+  },
+  "ETH": {
+    "1": {
+      "verified": 646,
+      "native_bars": null,
+      "mismatches": null
+    },
+    "3": {
+      "verified": 221,
+      "native_bars": null,
+      "mismatches": null
+    },
+    "5": {
+      "verified": 139,
+      "native_bars": 288,
+      "mismatches": []
+    },
+    "15": {
+      "verified": 49,
+      "native_bars": 96,
+      "mismatches": []
+    }
+  },
+  "SOL": {
+    "1": {
+      "verified": 484,
+      "native_bars": null,
+      "mismatches": null
+    },
+    "3": {
+      "verified": 189,
+      "native_bars": null,
+      "mismatches": null
+    },
+    "5": {
+      "verified": 125,
+      "native_bars": 288,
+      "mismatches": []
+    },
+    "15": {
+      "verified": 48,
+      "native_bars": 96,
+      "mismatches": []
+    }
+  }
+}
