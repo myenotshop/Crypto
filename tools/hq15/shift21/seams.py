@@ -1,0 +1,48 @@
+"""Audit listening windows against the exact archive, SRT and note map. Does not grade speech."""
+import sys,hashlib,csv,zipfile,io
+from pathlib import Path
+if not __debug__:raise ValueError('assertions required')
+base=Path(__file__).resolve().parent
+sys.path.insert(0,str(base.parent/'shift20'))
+from context20b import parse
+c=parse(Path(sys.argv[1]).read_bytes())
+def digest(v):return hashlib.sha256(v).hexdigest()
+with zipfile.ZipFile(sys.argv[2]) as z:
+    assert digest(z.read('audio.flac'))=='a3a8462dfc87119e6d89b4053bb9268dc98df3e5f8a4c0addad77f1ad02c4f08'
+    assert digest(z.read('index.json'))=='bd6f9f0461fc5de9aa96a215aa5764fd8485e8e1fbedaadff69cc3163adf99ca'
+links=(base.parent/'shift17/links.tsv').read_bytes()
+assert digest(links)=='594b2b4f399769dc5fe69d8cd4a84953ef5c4aa12fdc51186c1b375aa16db5d8'
+links=list(csv.DictReader(io.StringIO(links.decode()),delimiter='\t'))
+notes=list(csv.DictReader((base.parent/'school79/timeline.tsv').read_text().splitlines(),delimiter='\t'))
+def windows(a,b):
+    while a<b:
+        yield a*1000,min(a+17,b)*1000
+        if a+17>=b:return
+        a+=16
+seq=[2640,2656,2797,2909,3054,3198,3330,3484]
+w=[(2640000,2657000)]+[p for i,j in zip(seq[1:],seq[2:]) for p in windows(i,j)]
+def check(w,first,last):
+    cross=0
+    split=[]
+    for i in range(first,last+1):
+        a,b=c[i][1:3]
+        if not any(x<=a<b<=y for x,y in w):split.append(i)
+        if i==last:break
+        d,e=c[i+1][1:3]
+        l=links[i]
+        assert (int(l['after_cue']),int(l['start_sample']),int(l['end_exclusive']),l['left_note'],l['right_note'],l['second_audio'])==(i,b*16,d*16,notes[i-1]['school/note'],notes[i]['school/note'],'open')
+        cross+=l['left_note']!=l['right_note']
+        edge=a
+        for x,y in sorted(w):
+            if x<=edge:edge=max(edge,y)
+        assert edge>=e,i
+    return cross,split
+def test(w,first,last):
+    n,s=check(w,first,last)
+    for k in range(len(w)):
+        try:check(w[:k]+w[k+1:],first,last)
+        except AssertionError:continue
+        raise AssertionError(k)
+    print(first,last,'seams',last-first,'between notes',n,'within',last-first-n,'missing window tests',len(w),'split cues',s)
+test(w,810,1104)
+test([(3795000,3812000),(3811000,3828000)],1219,1224)
