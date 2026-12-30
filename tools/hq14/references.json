@@ -1,0 +1,475 @@
+{
+  "source": "03b92f8fc18f1c7aead924192f6cfd53bc34ba2b2600c944d9481070b7a224ea",
+  "source_video": "01d17cd1b82328fad1473c151c332d95883a03cdb645a5ead19b42fc5ab02581",
+  "training": false,
+  "exam": false,
+  "ready": false,
+  "total_reference_cues": 636,
+  "total_frames": 37,
+  "linked_intervals": 57,
+  "cards": [
+    {
+      "skill": 1,
+      "intervals": [
+        31,
+        32,
+        33,
+        34,
+        99
+      ],
+      "reference_count": 45,
+      "srt_digest": "a128ec7f8d68b62a1143b60d8f82f180a29edb78cc61476687f4c66bc20775a6",
+      "frames": [],
+      "accepted": false
+    },
+    {
+      "skill": 2,
+      "intervals": [
+        37,
+        75,
+        111
+      ],
+      "reference_count": 27,
+      "srt_digest": "1452274d241182ab4ff1cbb3ccaf5d7e0fbc9881227cc8ed026a9eb523422a4a",
+      "frames": [],
+      "accepted": false
+    },
+    {
+      "skill": 3,
+      "intervals": [
+        76,
+        82,
+        83,
+        87,
+        93,
+        120,
+        121
+      ],
+      "reference_count": 79,
+      "srt_digest": "ddc19d2383f0ff26753203b00ff1c201001c87f22ce0efc602af5b068f0038dc",
+      "frames": [
+        {
+          "frame": 260623,
+          "ms": 4343717,
+          "sha256": "467a61c8a878f0ec479e2e5d60e645e95ea9fe16f3f63a7ab27a8ccaa239307e",
+          "inside_cues": [
+            1424
+          ]
+        },
+        {
+          "frame": 260796,
+          "ms": 4346600,
+          "sha256": "a4bf236eb3bf476ecfd0c922731ea623633f8d91ad9101d1063fdb1f9d87e668",
+          "inside_cues": [
+            1425
+          ]
+        },
+        {
+          "frame": 264046,
+          "ms": 4400767,
+          "sha256": "9d2d986bc1ff92ba2c95191f6213e2062cb7430adccac3ef1ad6edb5a36f3030",
+          "inside_cues": [
+            1443
+          ]
+        },
+        {
+          "frame": 264094,
+          "ms": 4401567,
+          "sha256": "2b4b493c626772525bb61b22757f09c798da8765f37bb541002bb93c32527503",
+          "inside_cues": [
+            1443
+          ]
+        },
+        {
+          "frame": 290045,
+          "ms": 4834083,
+          "sha256": "cf26f4b9d59b1e3b52db7b26e1a4e8dda50188c7cc56d641bcc0b6a5f197afe9",
+          "inside_cues": [
+            1609
+          ]
+        },
+        {
+          "frame": 290072,
+          "ms": 4834533,
+          "sha256": "9dcf59722667c5b790d133fddd83de1b1116f7c7ebebc3899f3d3a00f6a9cb56",
+          "inside_cues": [
+            1609
+          ]
+        },
+        {
+          "frame": 290073,
+          "ms": 4834550,
+          "sha256": "2ed2268c11d9a07a3341ead14c7fabfc8c1ea973c6d6246464ebffdd99eeaca3",
+          "inside_cues": [
+            1609
+          ]
+        }
+      ],
+      "accepted": false
+    },
+    {
+      "skill": 4,
+      "intervals": [
+        79,
+        95,
+        96,
+        106
+      ],
+      "reference_count": 51,
+      "srt_digest": "8a9c76a3efaece31892ded388fa0d4a8a28dd1932989da0093742953194d848f",
+      "frames": [
+        {
+          "frame": 295615,
+          "ms": 4926917,
+          "sha256": "1f0e68c7c6e1bf75cc347c23e89b9c77113b0012ecaee701d3d44f492ca5929e",
+          "inside_cues": [
+            1645
+          ]
+        },
+        {
+          "frame": 295786,
+          "ms": 4929767,
+          "sha256": "22fc7ba997cbe29108363dad3c3259d08c4ab498bcdc44d13a78cdbff780596f",
+          "inside_cues": [
+            1647
+          ]
+        }
+      ],
+      "accepted": false
+    },
+    {
+      "skill": 5,
+      "intervals": [
+        43,
+        44,
+        99,
+        104,
+        105
+      ],
+      "reference_count": 79,
+      "srt_digest": "39649121a0ce2351bc2cc77aba3efd93dac01fbff52bd4bd8356f0032a314d53",
+      "frames": [
+        {
+          "frame": 327601,
+          "ms": 5460017,
+          "sha256": "cfae0b4a9461cec2cca3f6057df8e990dcfd71ef1665ec035f092623029ec405",
+          "inside_cues": [
+            1803
+          ]
+        },
+        {
+          "frame": 328255,
+          "ms": 5470917,
+          "sha256": "80aa13adada9c580aa3ae07be5e44ba43266f5ace07b5970dafb7c7e4f03b42d",
+          "inside_cues": []
+        },
+        {
+          "frame": 328660,
+          "ms": 5477667,
+          "sha256": "c22962db3217fd1eac0262e6308e525cc405b68000bc95158c2924adde05f11c",
+          "inside_cues": []
+        }
+      ],
+      "accepted": false
+    },
+    {
+      "skill": 6,
+      "intervals": [
+        37,
+        39,
+        40,
+        41,
+        42,
+        86,
+        95,
+        123
+      ],
+      "reference_count": 55,
+      "srt_digest": "28595efd6d31db3037246cc4d2dbe5e73b57665da9ec9c362a011b072770bac1",
+      "frames": [
+        {
+          "frame": 154097,
+          "ms": 2568283,
+          "sha256": "51150d5935091ab16b2817b21f39d24d51682890d3aa4194d27f35f2f9152e0e",
+          "inside_cues": [
+            784
+          ]
+        },
+        {
+          "frame": 154281,
+          "ms": 2571350,
+          "sha256": "7bf586802e68ba0c3d26ef0bcd8f478308d56d504d148c662f9ac6e5dea5448c",
+          "inside_cues": [
+            784
+          ]
+        },
+        {
+          "frame": 156852,
+          "ms": 2614200,
+          "sha256": "08f632dcf8bcc7f5ef696928e4617d06e3a5d8c3aac05fb7ba6b0399457d0d5e",
+          "inside_cues": [
+            799
+          ]
+        },
+        {
+          "frame": 157166,
+          "ms": 2619433,
+          "sha256": "807696df6cd7ddc423eeff28ddb33f9d1b919145005573a3c56093056cacaa53",
+          "inside_cues": [
+            801
+          ]
+        },
+        {
+          "frame": 157364,
+          "ms": 2622733,
+          "sha256": "1ba466d4fdcb290dd49c15ad791d33627306635a022e24ace52bc1dd584a82f2",
+          "inside_cues": [
+            803
+          ]
+        },
+        {
+          "frame": 271125,
+          "ms": 4518750,
+          "sha256": "9d2f4ae24ed02684dff533ab7c2a28ff3315bc59a767a99db1238f8f97a997cd",
+          "inside_cues": [
+            1494
+          ]
+        },
+        {
+          "frame": 271127,
+          "ms": 4518783,
+          "sha256": "70b8da5aa0cec9982e5852d697617b2a91b36ce0a2d6f93ffcdab00a04b94fb2",
+          "inside_cues": [
+            1494
+          ]
+        },
+        {
+          "frame": 271281,
+          "ms": 4521350,
+          "sha256": "7a119defeac194035d9faa233ae5d91421eac5fe4280daefa826fff4636c1e48",
+          "inside_cues": [
+            1494
+          ]
+        },
+        {
+          "frame": 294633,
+          "ms": 4910550,
+          "sha256": "e07695dd5be775b1677c8ae76c11ee6d8cd014cc3111eccd1c5f9907ad5976b3",
+          "inside_cues": [
+            1638
+          ]
+        },
+        {
+          "frame": 294682,
+          "ms": 4911367,
+          "sha256": "a60850919e89d69a61203032816682e9223aa5f2105b899301fb0121e3814caa",
+          "inside_cues": [
+            1639
+          ]
+        },
+        {
+          "frame": 294831,
+          "ms": 4913850,
+          "sha256": "af21692973f13ca002aa4f5cc5360bb1a13632b9d2bebaa2e748f69d0e29c85d",
+          "inside_cues": [
+            1640
+          ]
+        }
+      ],
+      "accepted": false
+    },
+    {
+      "skill": 7,
+      "intervals": [
+        59,
+        62,
+        91,
+        92,
+        129
+      ],
+      "reference_count": 42,
+      "srt_digest": "06f68f832338f308a61bfa5a13ac3a7f38d612d86336c890f3bf6ddbb19c9d25",
+      "frames": [
+        {
+          "frame": 285484,
+          "ms": 4758067,
+          "sha256": "30577c5fedba521db10cd03d8eb125c65e1729c88ef77f9249579a92f9541ce1",
+          "inside_cues": [
+            1583
+          ]
+        },
+        {
+          "frame": 285831,
+          "ms": 4763850,
+          "sha256": "2d2c15547c9996c2b8e0dd48477ee1e89dbf7368cd6947ca8d62966fab61381f",
+          "inside_cues": [
+            1586
+          ]
+        },
+        {
+          "frame": 285989,
+          "ms": 4766483,
+          "sha256": "f7da380a3cd950d2d2fb9afe5a6936f801045aa4021d7b624830145e070a54e8",
+          "inside_cues": [
+            1587
+          ]
+        },
+        {
+          "frame": 384566,
+          "ms": 6409433,
+          "sha256": "a2c914a535f80538ed19a121b6187a0ec84fc60f19a5aa701f0dc56c3965b1a1",
+          "inside_cues": [
+            2164
+          ]
+        },
+        {
+          "frame": 384885,
+          "ms": 6414750,
+          "sha256": "20c59b9ac1dbbf1aed33630cdd60676cf63e5cc662771381167a2fc53b83abbe",
+          "inside_cues": [
+            2166
+          ]
+        },
+        {
+          "frame": 385346,
+          "ms": 6422433,
+          "sha256": "a224163667d9416a437643b00a357db4ee92f1839638d1ff991aba6da5d41ea8",
+          "inside_cues": [
+            2168
+          ]
+        }
+      ],
+      "accepted": false
+    },
+    {
+      "skill": 8,
+      "intervals": [
+        66,
+        88,
+        90,
+        99
+      ],
+      "reference_count": 46,
+      "srt_digest": "b7725ea2f4625b702e900d75fd71a880a42eef43ec2dd0e9088a11b1080baa37",
+      "frames": [],
+      "accepted": false
+    },
+    {
+      "skill": 9,
+      "intervals": [
+        15,
+        17,
+        18,
+        20,
+        22,
+        84
+      ],
+      "reference_count": 79,
+      "srt_digest": "f05e3a374fdfa6c3b996978e80f311eb04652a93f891494001eb34486568cedb",
+      "frames": [
+        {
+          "frame": 63960,
+          "ms": 1066000,
+          "sha256": "24ab2ae99e3dd4697350f88ae4e2f90c4fcb4a0a407df2be97ad47042a1e66db",
+          "inside_cues": []
+        },
+        {
+          "frame": 64275,
+          "ms": 1071250,
+          "sha256": "ed6a0c468798e3fa9ff1656a91ccfb3d1756a64090f041bf539765e889761ef7",
+          "inside_cues": [
+            376
+          ]
+        },
+        {
+          "frame": 265783,
+          "ms": 4429717,
+          "sha256": "1a336e2585ceddde04699072e4ab856fd90e5360c9257cc04d056abc4f143980",
+          "inside_cues": [
+            1456
+          ]
+        }
+      ],
+      "accepted": false
+    },
+    {
+      "skill": 10,
+      "intervals": [
+        65,
+        67,
+        68,
+        70,
+        71
+      ],
+      "reference_count": 54,
+      "srt_digest": "ce851b8687301c67f9f07b15a2be31dff9eeb2805c1cddf029b567afe5c836fe",
+      "frames": [
+        {
+          "frame": 223881,
+          "ms": 3731350,
+          "sha256": "8ea8f488d55c5ea60602d3205a623dd2f56bdb76e3d6182898c22d3ca4f14d63",
+          "inside_cues": [
+            1193
+          ]
+        },
+        {
+          "frame": 223985,
+          "ms": 3733083,
+          "sha256": "09f1da9dfb29584ab88aa1e946b20692f22f4cee4f4261e2af17f0cfb45e84b7",
+          "inside_cues": []
+        },
+        {
+          "frame": 224239,
+          "ms": 3737317,
+          "sha256": "0845cd0c794fd50ca1d3bc1de4aa88547a14a9c0664f72dd3965fde516c4339f",
+          "inside_cues": []
+        },
+        {
+          "frame": 229927,
+          "ms": 3832117,
+          "sha256": "73b7b070ecde46a5c4701cbd1fe1ea1fd03a5ce416ad40d3f72914bfe5c08e78",
+          "inside_cues": [
+            1229
+          ]
+        },
+        {
+          "frame": 231284,
+          "ms": 3854733,
+          "sha256": "36aae11bd800684084a546e404ed26db49e406cccdeb9a7c4114507fe749c3e2",
+          "inside_cues": [
+            1239
+          ]
+        }
+      ],
+      "accepted": false
+    },
+    {
+      "skill": 11,
+      "intervals": [
+        30,
+        50,
+        57,
+        116,
+        117
+      ],
+      "reference_count": 52,
+      "srt_digest": "fc111930fc4c661ee8ac202dea6ec1f9543896efc20f9febd015344c3f84f394",
+      "frames": [],
+      "accepted": false
+    },
+    {
+      "skill": 12,
+      "intervals": [
+        42,
+        52,
+        56,
+        130,
+        136
+      ],
+      "reference_count": 41,
+      "srt_digest": "c0c0678890f46bd68bc23e1028dbf41422016077f5a23447e730bad5a5b5a9d2",
+      "frames": [],
+      "accepted": false
+    }
+  ]
+}

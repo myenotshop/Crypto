@@ -1,0 +1,15 @@
+{
+  "always_wait": 96,
+  "best_with_length": 96,
+  "best_without_two_fields": 96,
+  "contrasts": 96,
+  "counts": {
+    "BOS": 48,
+    "CONF": 48,
+    "WAIT": 96
+  },
+  "exam": false,
+  "prefix_checks": 4064,
+  "sets": 192,
+  "student_ran": false
+}
