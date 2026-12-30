@@ -1,0 +1,5 @@
+1507 frozen entries, normalized bytes 10964694 6 pairs AB BA AB BA AB BA
+parse and verify ms median 140.589 range 138.858 165.138
+digest and reuse verified tuple ms median 11.273 range 9.883 12.72
+same ordered identities, 28 full checks with corruption plus 1 rotated memo rejected
+warm memory only, preverified manifest, excludes I/O, model and grading; no cache used for inference
