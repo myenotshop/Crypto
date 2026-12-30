@@ -1,0 +1,144 @@
+{
+  "measured_concurrency": null,
+  "forecast_only": true,
+  "scenarios": [
+    {
+      "prep_s": 1862.729,
+      "width_per_side": 4,
+      "available_s": 3626.192,
+      "readers": {
+        "Codex": {
+          "elapsed_across_attempts_s": 25444.015,
+          "serial_proxy_s": 31.885,
+          "ceiling_s": 17.951,
+          "reduction_pct": 43.7,
+          "calls_per_hour_if_uniform": 792.24
+        },
+        "Claude Code": {
+          "elapsed_across_attempts_s": 28925.499,
+          "serial_proxy_s": 36.293,
+          "ceiling_s": 17.951,
+          "reduction_pct": 50.54,
+          "calls_per_hour_if_uniform": 791.24
+        }
+      },
+      "projected_s": 9259.29,
+      "projected_factor": 12.0
+    },
+    {
+      "prep_s": 1862.729,
+      "width_per_side": 8,
+      "available_s": 3626.192,
+      "readers": {
+        "Codex": {
+          "elapsed_across_attempts_s": 25444.015,
+          "serial_proxy_s": 31.885,
+          "ceiling_s": 35.206,
+          "reduction_pct": 0,
+          "calls_per_hour_if_uniform": 792.24
+        },
+        "Claude Code": {
+          "elapsed_across_attempts_s": 28925.499,
+          "serial_proxy_s": 36.293,
+          "ceiling_s": 35.206,
+          "reduction_pct": 3.0,
+          "calls_per_hour_if_uniform": 791.24
+        }
+      },
+      "projected_s": 5666.29,
+      "projected_factor": 19.6
+    },
+    {
+      "prep_s": 900,
+      "width_per_side": 4,
+      "available_s": 4588.921,
+      "readers": {
+        "Codex": {
+          "elapsed_across_attempts_s": 25444.015,
+          "serial_proxy_s": 31.885,
+          "ceiling_s": 22.717,
+          "reduction_pct": 28.75,
+          "calls_per_hour_if_uniform": 626.03
+        },
+        "Claude Code": {
+          "elapsed_across_attempts_s": 28925.499,
+          "serial_proxy_s": 36.293,
+          "ceiling_s": 22.717,
+          "reduction_pct": 37.41,
+          "calls_per_hour_if_uniform": 625.25
+        }
+      },
+      "projected_s": 8296.56,
+      "projected_factor": 13.39
+    },
+    {
+      "prep_s": 900,
+      "width_per_side": 8,
+      "available_s": 4588.921,
+      "readers": {
+        "Codex": {
+          "elapsed_across_attempts_s": 25444.015,
+          "serial_proxy_s": 31.885,
+          "ceiling_s": 44.553,
+          "reduction_pct": 0,
+          "calls_per_hour_if_uniform": 626.03
+        },
+        "Claude Code": {
+          "elapsed_across_attempts_s": 28925.499,
+          "serial_proxy_s": 36.293,
+          "ceiling_s": 44.553,
+          "reduction_pct": 0,
+          "calls_per_hour_if_uniform": 625.25
+        }
+      },
+      "projected_s": 4703.56,
+      "projected_factor": 23.62
+    },
+    {
+      "prep_s": 0,
+      "width_per_side": 4,
+      "available_s": 5488.921,
+      "readers": {
+        "Codex": {
+          "elapsed_across_attempts_s": 25444.015,
+          "serial_proxy_s": 31.885,
+          "ceiling_s": 27.173,
+          "reduction_pct": 14.78,
+          "calls_per_hour_if_uniform": 523.38
+        },
+        "Claude Code": {
+          "elapsed_across_attempts_s": 28925.499,
+          "serial_proxy_s": 36.293,
+          "ceiling_s": 27.173,
+          "reduction_pct": 25.13,
+          "calls_per_hour_if_uniform": 522.73
+        }
+      },
+      "projected_s": 7396.56,
+      "projected_factor": 15.02
+    },
+    {
+      "prep_s": 0,
+      "width_per_side": 8,
+      "available_s": 5488.921,
+      "readers": {
+        "Codex": {
+          "elapsed_across_attempts_s": 25444.015,
+          "serial_proxy_s": 31.885,
+          "ceiling_s": 53.29,
+          "reduction_pct": 0,
+          "calls_per_hour_if_uniform": 523.38
+        },
+        "Claude Code": {
+          "elapsed_across_attempts_s": 28925.499,
+          "serial_proxy_s": 36.293,
+          "ceiling_s": 53.29,
+          "reduction_pct": 0,
+          "calls_per_hour_if_uniform": 522.73
+        }
+      },
+      "projected_s": 3803.56,
+      "projected_factor": 29.21
+    }
+  ]
+}

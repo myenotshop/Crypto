@@ -1,0 +1,168 @@
+{
+  "training": false,
+  "editor_run": false,
+  "synthetic_before": true,
+  "second_review_indices": 264,
+  "common_zoom": 601,
+  "parts_without_shared_zoom": 56,
+  "checks": [
+    {
+      "index0": 24,
+      "source_cues": [
+        300,
+        306
+      ],
+      "source_intervals": [
+        13
+      ],
+      "part_intervals": [
+        13
+      ],
+      "different_intervals": false,
+      "from_neighbour": false
+    },
+    {
+      "index0": 39,
+      "source_cues": [
+        376,
+        377
+      ],
+      "source_intervals": [
+        17
+      ],
+      "part_intervals": [
+        17
+      ],
+      "different_intervals": false,
+      "from_neighbour": true
+    },
+    {
+      "index0": 126,
+      "source_cues": [
+        817,
+        819
+      ],
+      "source_intervals": [
+        42
+      ],
+      "part_intervals": [
+        42,
+        43
+      ],
+      "different_intervals": false,
+      "from_neighbour": true
+    },
+    {
+      "index0": 152,
+      "source_cues": [
+        957,
+        963
+      ],
+      "source_intervals": [
+        52
+      ],
+      "part_intervals": [
+        53,
+        54
+      ],
+      "different_intervals": true,
+      "from_neighbour": true
+    },
+    {
+      "index0": 218,
+      "source_cues": [
+        1330,
+        1342
+      ],
+      "source_intervals": [
+        77,
+        78
+      ],
+      "part_intervals": [
+        78
+      ],
+      "different_intervals": false,
+      "from_neighbour": false
+    },
+    {
+      "index0": 265,
+      "source_cues": [
+        1582,
+        1589
+      ],
+      "source_intervals": [
+        92
+      ],
+      "part_intervals": [
+        90,
+        91
+      ],
+      "different_intervals": true,
+      "from_neighbour": true
+    },
+    {
+      "index0": 277,
+      "source_cues": [
+        1604,
+        1609
+      ],
+      "source_intervals": [
+        93
+      ],
+      "part_intervals": [
+        94
+      ],
+      "different_intervals": true,
+      "from_neighbour": true
+    },
+    {
+      "index0": 309,
+      "source_cues": [
+        1801,
+        1803
+      ],
+      "source_intervals": [
+        105
+      ],
+      "part_intervals": [
+        105
+      ],
+      "different_intervals": false,
+      "from_neighbour": false
+    },
+    {
+      "index0": 354,
+      "source_cues": [
+        2117,
+        2129
+      ],
+      "source_intervals": [
+        127
+      ],
+      "part_intervals": [
+        125,
+        126
+      ],
+      "different_intervals": true,
+      "from_neighbour": true
+    }
+  ],
+  "sides": {
+    "Codex": {
+      "pairs": 376,
+      "frames": 1501,
+      "full_text_json_bytes": 2423531,
+      "synthetic_edit_json_bytes": 105598,
+      "exact_text_rebuilt": 376,
+      "wrong_board_rejected": 376
+    },
+    "Claude Code": {
+      "pairs": 375,
+      "frames": 1407,
+      "full_text_json_bytes": 2642476,
+      "synthetic_edit_json_bytes": 124902,
+      "exact_text_rebuilt": 375,
+      "wrong_board_rejected": 375
+    }
+  }
+}
