@@ -1,0 +1,221 @@
+{
+  "pcm_sha256": "564e9264230937732302b058802e98280636f6a4d6a801055de22fd295da76a8",
+  "samples": 109763243,
+  "count": 35,
+  "min_r": 0.99998,
+  "worst_offset_ms": 0.0,
+  "search_radius_ms": 500,
+  "windows": [
+    {
+      "clip": 300,
+      "lag_samples": 0,
+      "lag_ms": 0.0,
+      "correlation": 0.99998
+    },
+    {
+      "clip": 375,
+      "lag_samples": 0,
+      "lag_ms": 0.0,
+      "correlation": 0.999999
+    },
+    {
+      "clip": 473,
+      "lag_samples": 0,
+      "lag_ms": 0.0,
+      "correlation": 0.999997
+    },
+    {
+      "clip": 497,
+      "lag_samples": 0,
+      "lag_ms": 0.0,
+      "correlation": 0.999998
+    },
+    {
+      "clip": 676,
+      "lag_samples": 0,
+      "lag_ms": 0.0,
+      "correlation": 0.999999
+    },
+    {
+      "clip": 703,
+      "lag_samples": 0,
+      "lag_ms": 0.0,
+      "correlation": 0.999998
+    },
+    {
+      "clip": 733,
+      "lag_samples": 0,
+      "lag_ms": 0.0,
+      "correlation": 0.999995
+    },
+    {
+      "clip": 759,
+      "lag_samples": 0,
+      "lag_ms": 0.0,
+      "correlation": 0.999998
+    },
+    {
+      "clip": 796,
+      "lag_samples": 0,
+      "lag_ms": 0.0,
+      "correlation": 0.999998
+    },
+    {
+      "clip": 817,
+      "lag_samples": 0,
+      "lag_ms": 0.0,
+      "correlation": 0.999994
+    },
+    {
+      "clip": 913,
+      "lag_samples": 0,
+      "lag_ms": 0.0,
+      "correlation": 0.999995
+    },
+    {
+      "clip": 957,
+      "lag_samples": 0,
+      "lag_ms": 0.0,
+      "correlation": 0.999997
+    },
+    {
+      "clip": 1181,
+      "lag_samples": 0,
+      "lag_ms": 0.0,
+      "correlation": 0.999999
+    },
+    {
+      "clip": 1192,
+      "lag_samples": 0,
+      "lag_ms": 0.0,
+      "correlation": 0.999999
+    },
+    {
+      "clip": 1312,
+      "lag_samples": 0,
+      "lag_ms": 0.0,
+      "correlation": 0.999997
+    },
+    {
+      "clip": 1330,
+      "lag_samples": 0,
+      "lag_ms": 0.0,
+      "correlation": 0.999999
+    },
+    {
+      "clip": 1342,
+      "lag_samples": 0,
+      "lag_ms": 0.0,
+      "correlation": 0.999996
+    },
+    {
+      "clip": 1358,
+      "lag_samples": 0,
+      "lag_ms": 0.0,
+      "correlation": 0.999999
+    },
+    {
+      "clip": 1368,
+      "lag_samples": 0,
+      "lag_ms": 0.0,
+      "correlation": 0.999999
+    },
+    {
+      "clip": 1422,
+      "lag_samples": 0,
+      "lag_ms": 0.0,
+      "correlation": 0.999995
+    },
+    {
+      "clip": 1443,
+      "lag_samples": 0,
+      "lag_ms": 0.0,
+      "correlation": 0.999999
+    },
+    {
+      "clip": 1451,
+      "lag_samples": 0,
+      "lag_ms": 0.0,
+      "correlation": 0.999994
+    },
+    {
+      "clip": 1491,
+      "lag_samples": 0,
+      "lag_ms": 0.0,
+      "correlation": 0.999998
+    },
+    {
+      "clip": 1507,
+      "lag_samples": 0,
+      "lag_ms": 0.0,
+      "correlation": 0.999999
+    },
+    {
+      "clip": 1582,
+      "lag_samples": 0,
+      "lag_ms": 0.0,
+      "correlation": 0.999995
+    },
+    {
+      "clip": 1604,
+      "lag_samples": 0,
+      "lag_ms": 0.0,
+      "correlation": 0.999998
+    },
+    {
+      "clip": 1638,
+      "lag_samples": 0,
+      "lag_ms": 0.0,
+      "correlation": 0.999998
+    },
+    {
+      "clip": 1643,
+      "lag_samples": 0,
+      "lag_ms": 0.0,
+      "correlation": 0.999998
+    },
+    {
+      "clip": 1689,
+      "lag_samples": 0,
+      "lag_ms": 0.0,
+      "correlation": 0.999999
+    },
+    {
+      "clip": 1696,
+      "lag_samples": 0,
+      "lag_ms": 0.0,
+      "correlation": 0.999997
+    },
+    {
+      "clip": 1801,
+      "lag_samples": 0,
+      "lag_ms": 0.0,
+      "correlation": 0.999994
+    },
+    {
+      "clip": 2048,
+      "lag_samples": 0,
+      "lag_ms": 0.0,
+      "correlation": 0.999996
+    },
+    {
+      "clip": 2084,
+      "lag_samples": 0,
+      "lag_ms": 0.0,
+      "correlation": 0.999997
+    },
+    {
+      "clip": 2116,
+      "lag_samples": 0,
+      "lag_ms": 0.0,
+      "correlation": 0.999999
+    },
+    {
+      "clip": 2163,
+      "lag_samples": 0,
+      "lag_ms": 0.0,
+      "correlation": 0.999998
+    }
+  ],
+  "proves_transcription": false
+}
