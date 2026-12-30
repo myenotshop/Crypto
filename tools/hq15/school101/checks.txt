@@ -1,0 +1,73 @@
+7 sections, 89 cards, 157 text units, 10 image references, 27 separate records
+27 missing, 27 doubled, 27 wrong classes, 27 wrong participants rejected
+89 isolated, 445 mutations rejected, 89 cores identical without registry, bidirectional links 196
+anchor cases present, tampered SRT rejected
+proposals.txt P01|Люда  participant
+lines.txt P06 28 52 source or method changed
+cautions.txt 64| source or method changed
+cautions.txt 12|Обычны source or method changed
+4 altered builds stopped, no writes
+rejected deletion, duplicate, swapped cards, range overflow, shifted cue, false upgrade, fabricated link
+new 74 {'тема': 8, 'часть': 45, 'только текст': 2, 'правило': 19}
+total 89 {'тема': 10, 'часть': 54, 'только текст': 5, 'правило': 20}
+SRT 2324 specific refs 849 outside focused excerpts 1475
+no equivalent selected [6, 7, 70, 83, 87]
+6 controls passed, reviews Counter({'=': 49, '+': 22, '!': 18})
+84 cues 849 links 2244
+99 cues 882 links 2307
+92-98 cues 394 links 1068
+left only 137
+left only 200
+left only 805
+unchanged sets 52
+cards 89 amendments 11 additional context cues 40
+topics 89 open 8 first topic pending None
+STOP intake
+8 out of scope changes rejected
+4 invalid receipts rejected, 1 changed box
+89 references intact, teacher stop preserved
+topics 89 open 7 intake,audio,screen,relations,issues,summary,decision
+STOP intake
+112 scenes, 24 unassigned, 17 empty, 11 different, 37 partial, 23 overlapping all topics
+70 notes, 28 reviewed exceptions, 17 focused checks, unique cues 686 edges 1214
+forward and reverse 1214 unique triples 1212
+resolved references {'review.md': 499, 'by-card.md': 173, 'README.md': 15} 687
+rejected corrections.txt ValueError: source revision
+rejected draft.txt ValueError: scope
+rejected routes.txt ValueError: source revision
+rejected routes.txt ValueError: card id
+rejected routes.txt ValueError: source revision
+rejected focus.txt ValueError: source revision
+rejected addresses.tsv ValueError: addresses.tsv
+rejected review.md ValueError: review.md
+rejected by-card.md ValueError: by-card.md
+rejected all.tsv ValueError: all.tsv
+restored
+unique cue-card pairs / cues / cards
+primary 99 2307 882 84
+expanded 99 including broad topics 5636 1127 84
+reading 101 540 413 19
+context 101 672 444 36
+together 101 1212 686 40
+101 outside expanded 99 943 589 40
+reading outside expanded 99 449 336 19
+context outside expanded 99 494 372 34
+union 6579 1554 84
+unique cue-card pairs / cues / cards
+primary 99 2307 882 84
+expanded 99 including broad topics 5636 1127 84
+reading 101 540 413 19
+context 101 672 444 36
+together 101 1212 686 40
+101 outside expanded 99 943 589 40
+reading outside expanded 99 449 336 19
+context outside expanded 99 494 372 34
+union 6579 1554 84
+without links 770 note segments 158 tagged 249
+О no old topic 453
+Р old topic 70
+Р no old topic 12
+Э old topic 179
+Э no old topic 56
+topics 89 open 7 intake,audio,screen,relations,issues,summary,decision
+STOP intake
