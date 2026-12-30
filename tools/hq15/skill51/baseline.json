@@ -1,0 +1,254 @@
+{
+  "П1": [
+    [
+      1,
+      {
+        "state": "waiting"
+      }
+    ],
+    [
+      16,
+      {
+        "state": "ambiguous"
+      }
+    ]
+  ],
+  "П2": [
+    [
+      1,
+      {
+        "state": "waiting"
+      }
+    ],
+    [
+      22,
+      {
+        "state": "local",
+        "point": 21,
+        "price": 4827,
+        "local_at": 22,
+        "line_candidate": 4986,
+        "line_known_at": 22,
+        "role": null,
+        "confirmed_at": null
+      }
+    ],
+    [
+      23,
+      {
+        "state": "unresolved",
+        "point": 21,
+        "price": 4827,
+        "local_at": 22,
+        "line_candidate": 4986,
+        "line_known_at": 22,
+        "role": null,
+        "confirmed_at": null
+      }
+    ]
+  ],
+  "П3": [
+    [
+      1,
+      {
+        "state": "waiting"
+      }
+    ],
+    [
+      22,
+      {
+        "state": "local",
+        "point": 21,
+        "price": 4185,
+        "local_at": 22,
+        "line_candidate": 4077,
+        "line_known_at": 22,
+        "role": null,
+        "confirmed_at": null
+      }
+    ],
+    [
+      23,
+      {
+        "state": "unresolved",
+        "point": 21,
+        "price": 4185,
+        "local_at": 22,
+        "line_candidate": 4077,
+        "line_known_at": 22,
+        "role": null,
+        "confirmed_at": null
+      }
+    ]
+  ],
+  "П4": [
+    [
+      1,
+      {
+        "state": "waiting"
+      }
+    ],
+    [
+      21,
+      {
+        "state": "local",
+        "point": 20,
+        "price": 4151,
+        "local_at": 21,
+        "line_candidate": 4247,
+        "line_known_at": 21,
+        "role": null,
+        "confirmed_at": null
+      }
+    ],
+    [
+      22,
+      {
+        "state": "unresolved",
+        "point": 20,
+        "price": 4151,
+        "local_at": 21,
+        "line_candidate": 4247,
+        "line_known_at": 21,
+        "role": null,
+        "confirmed_at": null
+      }
+    ]
+  ],
+  "П5": [
+    [
+      1,
+      {
+        "state": "waiting"
+      }
+    ],
+    [
+      19,
+      {
+        "state": "local",
+        "point": 18,
+        "price": 5113,
+        "local_at": 19,
+        "line_candidate": 5273,
+        "line_known_at": 19,
+        "role": null,
+        "confirmed_at": null
+      }
+    ],
+    [
+      20,
+      {
+        "state": "unresolved",
+        "point": 18,
+        "price": 5113,
+        "local_at": 19,
+        "line_candidate": 5273,
+        "line_known_at": 19,
+        "role": null,
+        "confirmed_at": null
+      }
+    ]
+  ],
+  "П6": [
+    [
+      1,
+      {
+        "state": "waiting"
+      }
+    ],
+    [
+      18,
+      {
+        "state": "local",
+        "point": 17,
+        "price": 1510,
+        "local_at": 18,
+        "line_candidate": 1677,
+        "line_known_at": 18,
+        "role": null,
+        "confirmed_at": null
+      }
+    ],
+    [
+      19,
+      {
+        "state": "unresolved",
+        "point": 17,
+        "price": 1510,
+        "local_at": 18,
+        "line_candidate": 1677,
+        "line_known_at": 18,
+        "role": null,
+        "confirmed_at": null
+      }
+    ]
+  ],
+  "П7": [
+    [
+      1,
+      {
+        "state": "waiting"
+      }
+    ],
+    [
+      18,
+      {
+        "state": "local",
+        "point": 17,
+        "price": 3307,
+        "local_at": 18,
+        "line_candidate": 3579,
+        "line_known_at": 18,
+        "role": null,
+        "confirmed_at": null
+      }
+    ],
+    [
+      19,
+      {
+        "state": "unresolved",
+        "point": 17,
+        "price": 3307,
+        "local_at": 18,
+        "line_candidate": 3579,
+        "line_known_at": 18,
+        "role": null,
+        "confirmed_at": null
+      }
+    ]
+  ],
+  "П8": [
+    [
+      1,
+      {
+        "state": "waiting"
+      }
+    ],
+    [
+      22,
+      {
+        "state": "local",
+        "point": 21,
+        "price": 3201,
+        "local_at": 22,
+        "line_candidate": 3047,
+        "line_known_at": 22,
+        "role": null,
+        "confirmed_at": null
+      }
+    ],
+    [
+      23,
+      {
+        "state": "unresolved",
+        "point": 21,
+        "price": 3201,
+        "local_at": 22,
+        "line_candidate": 3047,
+        "line_known_at": 22,
+        "role": null,
+        "confirmed_at": null
+      }
+    ]
+  ]
+}
