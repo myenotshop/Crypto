@@ -68,3 +68,10 @@ class Followup(unittest.TestCase):
             for case in (dict(info,selected={}),dict(info,video='other'),dict(info,rate=8000),dict(info,frame_hashes={**hashes,min(PARTS):'0'*64})):
                 make(case)
                 with self.assertRaises(ValueError):check_pack(f)
+
+class Ties(unittest.TestCase):
+    def test_adjacent_equal(self):
+        from equal import ties
+        facts=ties()
+        self.assertEqual((facts['points'],facts['adjacent_equal'],facts['affected']),(22,15,7))
+        self.assertEqual(facts,json.loads((HERE/'ties.json').read_bytes()))
