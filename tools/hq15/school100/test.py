@@ -15,9 +15,13 @@ for i,line in enumerate(raw.splitlines(keepends=True)):
     rejects(lambda:s.methods(raw.replace(line,'')))
     rejects(lambda:s.methods(raw.replace(line,line*2)))
     x=line.split('|')
+    actor=x[1]
+    x[1]='Хомяк'
+    rejects(lambda:s.methods(raw.replace(line,'|'.join(x))))
+    x[1]=actor
     x[4]='правило автора'
     rejects(lambda:s.methods(raw.replace(line,'|'.join(x))))
-print('25 missing, 25 doubled, 25 assigned to author rejected')
+print('27 missing, 27 doubled, 27 wrong classes, 27 wrong participants rejected')
 sep='\n\n**Отдельно от курса · проект и методы** · '
 def detach(out):
     blocks={}

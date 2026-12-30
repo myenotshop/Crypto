@@ -28,6 +28,7 @@ def mapping():
         must(int(i) in tag and int(i) not in caution and msg.strip(),'caution')
         caution[int(i)]=msg
     must(all(i in caution for i,t in tag.items() if t=='Д'),'missing caveat')
+    must(set(caution)=={9,10,12,50,89}|{i for i,t in tag.items() if t=='Д'},'caution list')
     return tag,caution
 def methods(raw):
     result={}
@@ -36,6 +37,7 @@ def methods(raw):
     for i,(a,b) in enumerate(zip(raw.splitlines(),lines,strict=True),1):
         pid,actor,numbers,paths,kind,*facts=a.split('|')
         key,*indices=b.split()
+        must(actor in {'Стас','Люда','Света и Люда','Люда и Света','Стас и Люда','Линия разработки Светы и Люда','Люда по сообщениям Стаса'},'participant')
         must(key==pid==f'P{i:02}' and len(facts)==8 and all(x.strip() for x in [actor]+facts),'proposal')
         must(kind in ('рамка','методика','вывод','инструмент','гипотеза'),'class')
         cards=list(map(int,numbers.split(',')))
@@ -47,9 +49,12 @@ def methods(raw):
             must(read(path).splitlines()[j-1].strip(),path)
             refs.add(path)
             links.append(f'[{p} · {j}]({url}{source_rev}/tools/hq15/school{p}?plain=1#L{j})')
+        if pid=='P05':
+            refs.add('frame.md')
+            links.append('[Выписка из чата и степень уверенности](frame.md)')
         if pid=='P21':links.append('[Решение Стаса]('+policy+')')
         result[pid]=(actor,cards,kind,links,facts)
-    must(len(result)==25,'missing records')
+    must(len(result)==27,'missing records')
     return result,refs
 def sources(data):
     must(sha(data/srt)=='1f039e952c504d7fe9c0d001bf9c20628dfb6de6778c3c8dffd0201b1c77c16c','SRT changed')
@@ -115,7 +120,7 @@ def verify(data,write=False):
     reg,refs=methods(read('proposals.txt'))
     refs.update(['first.md','proposals.txt','tags.txt','cautions.txt','lines.txt','separate.py','../school74/cards.md','../school74/written.tsv','../school74/checklist.py','../school74/receipts.json','../school61/evidence.json','../school99/final.md'])
     manifest=''.join(f'{sha(p)}  {p}\n' for p in sorted(refs))
-    if write:(root/'pins.sha256').write_text(manifest)
+
     must(manifest==read('pins.sha256'),'source or method changed')
     cards=sources(data)
     out=render(cards,reg)
@@ -125,4 +130,4 @@ def verify(data,write=False):
     return cards,reg,out
 if __name__=='__main__':
     verify(Path(sys.argv[1]).resolve(),sys.argv[2:]==['build'])
-    print('7 sections, 89 cards, 157 text units, 10 image references, 25 separate records')
+    print('7 sections, 89 cards, 157 text units, 10 image references, 27 separate records')
