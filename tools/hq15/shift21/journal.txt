@@ -1,0 +1,4 @@
+cancel before and after admission, refused gate: 0 sent; bad range -> distinct attempt; reopen hit; new sheet miss
+three changed answer bodies rejected with unchanged audit rows
+timeout on B survives reopen and 5 variations without resend; A independent; disconnect before commit leaves A pending
+standalone logical tests, not a process kill, no model, no external integrity anchor

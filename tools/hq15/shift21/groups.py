@@ -40,7 +40,7 @@ def packet(g,receipts,cut):
     members=groups[g]
     if any((i,x) not in receipts for i in members for x in 'AB'):return None
     assert type(cut)==int and cut in c
-    # No readings or future text in the as-of view.
+    # Retrospective audit only. Group IDs and fingerprints reveal future information.
     return (g,tuple(members),tuple(receipts[i,x] for i in members for x in 'AB'),
             tuple(c[j] for a,z in [(758,830),(876,894)] for j in range(a,z+1)
                   if j<=cut and any(a<=cores[i][-1] and z>=cores[i][0] for i in members)))
