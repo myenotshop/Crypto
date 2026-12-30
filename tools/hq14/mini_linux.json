@@ -1,0 +1,60 @@
+{
+  "build": "0.5.16-pilot",
+  "stage": "preview_only",
+  "media": "L1-00",
+  "models": 0,
+  "editor_install_changed": false,
+  "full_lesson": false,
+  "training": false,
+  "system": "linux",
+  "cpu_threads": 9,
+  "ffmpeg": "7.1.6-0+deb13u1",
+  "python": "3.12.16",
+  "frames": 126,
+  "sheets": 33,
+  "same_bytes": true,
+  "ordered_digest": "75ddf33785825b53c9cbe33f1e8301abb1148ab295a4f505ba07998a83ca7aa4",
+  "initial_s": 0.781,
+  "runs": [
+    [
+      "A",
+      4.27183
+    ],
+    [
+      "B",
+      3.2035
+    ],
+    [
+      "B",
+      2.53731
+    ],
+    [
+      "A",
+      5.27428
+    ],
+    [
+      "A",
+      6.60826
+    ],
+    [
+      "B",
+      5.04884
+    ],
+    [
+      "B",
+      3.6619
+    ],
+    [
+      "A",
+      4.98714
+    ]
+  ],
+  "result": {
+    "baseline_s": 5.1307,
+    "candidate_s": 3.4327,
+    "factor": 1.4947,
+    "wins": 4,
+    "change_percent": -33.1
+  },
+  "elapsed_s": 36.378
+}
