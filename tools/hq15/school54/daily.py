@@ -62,7 +62,7 @@ def read_daily(seq,dates,skip=0):
                 return dict(result,status='practice_candidate',edge=s*edge,point=pos,known=i+1,
                        closes=outside,counter=counter,role='HL' if s==1 else 'LH')
         elif outside:return dict(result,status='return')
-        elif s*(row[a]-line)>0:
+        elif s*(seq[i][a]-line)>0:
             result.setdefault('wicks',[]).append(i+1)
         elif s*(c-o)<0 and len(counter)<need:
             if counter and s*(c-seq[counter[-1]-1][3])>=0:return dict(result,status='irregular')
