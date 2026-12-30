@@ -1,0 +1,43 @@
+@echo off & setlocal DisableDelayedExpansion & chcp 65001 >nul & python.exe -I -B -X utf8 -x "%~f0" & if errorlevel 1 (pause & exit /b 1) else (exit /b 0)
+# Енот • 0.5.15 L1 • Отдельная проверка. Не меняет основной канал обновлений.
+import sys, os, io, re, zipfile, base64, hashlib, subprocess, tempfile
+from pathlib import Path
+
+def main():
+    if sys.version_info<(3,12):
+        raise RuntimeError("Нужен Python 3.12 или новее с tkinter.")
+    import tkinter
+    data=base64.b64decode(''.join(PACK.split()),validate=True)
+    if hashlib.sha256(data).hexdigest()!='@HASH@':raise RuntimeError('Повреждён файл запуска.')
+    check=sys.argv[1:]==['--check']
+    if not check and os.name!='nt':raise RuntimeError('Для Windows 10 или 11.')
+    base=Path(os.environ['LOCALAPPDATA']).resolve(strict=True)/'EnotL1-015'
+    base.mkdir(exist_ok=True)
+    if base.is_symlink() or base.is_junction() or not base.is_dir():raise RuntimeError('Проверьте локальную папку.')
+    dest=base/'app-@SHORT@'
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        if not all(re.fullmatch('[a-zA-Z0-9_]+[.]py',n) for n in z.namelist()):raise RuntimeError('Ошибка состава.')
+        if not dest.exists():
+            with tempfile.TemporaryDirectory(dir=base) as temp:
+                tmp=Path(temp)/'editor'
+                tmp.mkdir()
+                z.extractall(tmp)
+                tmp.rename(dest)
+        if (dest.is_symlink() or dest.is_junction() or {p.name for p in dest.iterdir()}!=set(z.namelist())
+            or any((dest/n).is_symlink() or not (dest/n).is_file() or (dest/n).read_bytes()!=z.read(n) for n in z.namelist())):
+            raise RuntimeError('Состав тестовой версии изменился. Открытие отменено.')
+    args=[sys.executable,'-I','-B','-X','utf8']
+    subprocess.run(args+['-c','import runpy;runpy.run_path("quick.py")'],cwd=dest,check=True)
+    if check:
+        print("OK 0.5.15 L1")
+        return
+    subprocess.run(args+['quick.py'],cwd=dest,check=True)
+
+PACK="""
+@PACK@
+"""
+if __name__=='__main__':
+    try:main()
+    except Exception as exc:
+        print('Енот · не удалось открыть редактор.',exc)
+        sys.exit(1)
