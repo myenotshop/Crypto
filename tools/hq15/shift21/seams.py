@@ -49,3 +49,4 @@ test([(3795000,3812000),(3811000,3828000)],1219,1224)
 # Use the already heard separate check as the bridge.
 more=list(windows(3478,3623))+list(windows(3622,3801))[:-1]+[(3795000,3812000),(3811000,3828000)]+list(windows(3822,3892))
 test(more,1104,1252)
+test(list(windows(3886,4015))+list(windows(4014,4134)),1252,1340)
