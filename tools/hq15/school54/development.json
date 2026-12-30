@@ -1,0 +1,65 @@
+{
+  "BTC": {
+    "input_sha256": "a50a43c65f1fab8b8327b44248105d87af55f9f4dcbd2250da35f10c2ce1b087",
+    "practice": {
+      "initial": {
+        "gap": 24
+      },
+      "first_anchor": {
+        "local_only": 5,
+        "waiting": 4,
+        "too_few_counterbars": 9,
+        "irregular": 6
+      },
+      "all_tracks": {
+        "waiting": 7,
+        "irregular": 8,
+        "too_few_counterbars": 16
+      },
+      "strict_local_pivots": 326,
+      "examples": []
+    }
+  },
+  "ETH": {
+    "input_sha256": "2b5907b8295586cb7aff394bd32bff1b6fbc45678aabfd7a9698a0b18eff24a2",
+    "practice": {
+      "initial": {
+        "gap": 24
+      },
+      "first_anchor": {
+        "local_only": 9,
+        "waiting": 5,
+        "too_few_counterbars": 8,
+        "irregular": 2
+      },
+      "all_tracks": {
+        "waiting": 16,
+        "irregular": 6,
+        "too_few_counterbars": 9
+      },
+      "strict_local_pivots": 317,
+      "examples": []
+    }
+  },
+  "SOL": {
+    "input_sha256": "799afba2eb51fb5401475fc998b0c0d66408afc7426e14a02948bedf939cbfc8",
+    "practice": {
+      "initial": {
+        "gap": 24
+      },
+      "first_anchor": {
+        "too_few_counterbars": 12,
+        "waiting": 5,
+        "irregular": 3,
+        "local_only": 4
+      },
+      "all_tracks": {
+        "too_few_counterbars": 18,
+        "irregular": 7,
+        "waiting": 7
+      },
+      "strict_local_pivots": 308,
+      "examples": []
+    }
+  }
+}
