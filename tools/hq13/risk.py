@@ -22,11 +22,14 @@ def dd(equity):
         loss=max(loss,peak-n)
     return loss
 
-def evaluate(plan,path,fee,*,limit=100,quote=ENTRY,when=T+1,exit_ok=True):
+def _diagnostic(plan,path,fee,*,limit=100,quote=ENTRY,when=T+1,exit_ok=True):
+    """Unprotected counterfactual only. Never use for admission."""
     require(type(fee) is int and fee in (0,7,14),'expense')
     require(len(path)==5,'path')
     def refused(why):
         return dict(action=why,filled=0,net=0,gross=0,fees=0,dd=0,equity=[CASH])
+    if type(plan.get('take')) is not bool or (plan.get('why')=='eligible')!=plan['take']:
+        return refused('plan_mismatch')
     if not plan['take']:return refused(plan['why'])
     if type(limit) is not int or limit<30+2*fee:return refused('risk')
     if plan['price']!=ENTRY or plan['stop']!=9970 or plan['t']!=T or plan['expiry']!=T+1:return refused('terms')

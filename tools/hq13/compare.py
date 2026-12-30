@@ -2,8 +2,8 @@
 from collections import Counter
 from fractions import Fraction
 from gate import ROOT,dump,digest,require,json
-from freeze import freeze
-from risk import ENTRY,evaluate
+from admission import registered
+from risk import ENTRY,_diagnostic
 
 def outcomes(frozen):
     for case,frame in sorted(frozen.items()):
@@ -11,7 +11,7 @@ def outcomes(frozen):
             path=[ENTRY+sign*i*8 for i in range(1,6)]
             for fee in (0,7,14):
                 for mode,plan in sorted(frame['plans'].items()):
-                    result=evaluate(plan,path,fee)
+                    result=_diagnostic(plan,path,fee)
                     yield dict(case=case,sign=sign,fee=fee,mode=mode,common=frame['common'],
                                proof=frame['proof'],plan=digest(plan),path=path,**result)
 
@@ -46,8 +46,7 @@ def report(rows):
     return out
 
 def run():
-    frozen=json.loads((ROOT/'plans.json').read_bytes())
-    require(frozen==freeze(),'plans changed')
+    frozen=json.loads(registered())
     rows=list(outcomes(frozen))
     return rows,report(rows)
 if __name__=='__main__':
