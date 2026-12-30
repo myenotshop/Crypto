@@ -1,0 +1,242 @@
+{
+  "projection": true,
+  "launched": false,
+  "achieved": false,
+  "quota_observed": false,
+  "target_s": 5554.305,
+  "prep_s": 1862.729,
+  "tail_s": 65.384,
+  "policies": [
+    {
+      "width": 4,
+      "cpu_needed": 8,
+      "free_gib_needed": 8.0,
+      "readers": {
+        "Codex": {
+          "plain_division_s": 6325.819,
+          "final_only_bound_s": 6362.39,
+          "stages_s": [
+            5872.829,
+            384.472,
+            56.327,
+            48.762
+          ],
+          "lower_s": 6362.39,
+          "fifo_s": 6436.376
+        },
+        "Claude Code": {
+          "plain_division_s": 7201.044,
+          "final_only_bound_s": 7243.137,
+          "stages_s": [
+            6800.777,
+            331.651,
+            54.837,
+            56.124
+          ],
+          "lower_s": 7243.388,
+          "fifo_s": 7292.723
+        }
+      },
+      "optimistic_min_s": 9171.501,
+      "rescheduling_saving_ceiling_s": 49.335,
+      "scenarios": [
+        {
+          "overhead_pct": 0,
+          "wait_s": 0,
+          "max_prep_s": -1803.802,
+          "spare_s": -3666.531,
+          "required_speed_factor": 2.0111
+        },
+        {
+          "overhead_pct": 0,
+          "wait_s": 600,
+          "max_prep_s": -2403.802,
+          "spare_s": -4266.531,
+          "required_speed_factor": 2.4099
+        },
+        {
+          "overhead_pct": 10,
+          "wait_s": 0,
+          "max_prep_s": -2533.074,
+          "spare_s": -4395.803,
+          "required_speed_factor": 2.2122
+        },
+        {
+          "overhead_pct": 10,
+          "wait_s": 600,
+          "max_prep_s": -3133.074,
+          "spare_s": -4995.803,
+          "required_speed_factor": 2.6509
+        },
+        {
+          "overhead_pct": 25,
+          "wait_s": 0,
+          "max_prep_s": -3626.983,
+          "spare_s": -5489.712,
+          "required_speed_factor": 2.5139
+        },
+        {
+          "overhead_pct": 25,
+          "wait_s": 600,
+          "max_prep_s": -4226.983,
+          "spare_s": -6089.712,
+          "required_speed_factor": 3.0123
+        }
+      ]
+    },
+    {
+      "width": 6,
+      "cpu_needed": 12,
+      "free_gib_needed": 11.0,
+      "readers": {
+        "Codex": {
+          "plain_division_s": 4217.212,
+          "final_only_bound_s": 4257.847,
+          "stages_s": [
+            3915.219,
+            256.315,
+            46.183,
+            48.762
+          ],
+          "lower_s": 4266.479,
+          "fifo_s": 4315.66
+        },
+        "Claude Code": {
+          "plain_division_s": 4800.696,
+          "final_only_bound_s": 4847.466,
+          "stages_s": [
+            4533.851,
+            221.1,
+            54.837,
+            56.124
+          ],
+          "lower_s": 4865.912,
+          "fifo_s": 4888.687
+        }
+      },
+      "optimistic_min_s": 6794.025,
+      "rescheduling_saving_ceiling_s": 22.775,
+      "scenarios": [
+        {
+          "overhead_pct": 0,
+          "wait_s": 0,
+          "max_prep_s": 600.234,
+          "spare_s": -1262.495,
+          "required_speed_factor": 1.3482
+        },
+        {
+          "overhead_pct": 0,
+          "wait_s": 600,
+          "max_prep_s": 0.234,
+          "spare_s": -1862.495,
+          "required_speed_factor": 1.6155
+        },
+        {
+          "overhead_pct": 10,
+          "wait_s": 0,
+          "max_prep_s": 111.365,
+          "spare_s": -1751.364,
+          "required_speed_factor": 1.483
+        },
+        {
+          "overhead_pct": 10,
+          "wait_s": 600,
+          "max_prep_s": -488.635,
+          "spare_s": -2351.364,
+          "required_speed_factor": 1.777
+        },
+        {
+          "overhead_pct": 25,
+          "wait_s": 0,
+          "max_prep_s": -621.938,
+          "spare_s": -2484.667,
+          "required_speed_factor": 1.6852
+        },
+        {
+          "overhead_pct": 25,
+          "wait_s": 600,
+          "max_prep_s": -1221.938,
+          "spare_s": -3084.667,
+          "required_speed_factor": 2.0193
+        }
+      ]
+    },
+    {
+      "width": 8,
+      "cpu_needed": 16,
+      "free_gib_needed": 14.0,
+      "readers": {
+        "Codex": {
+          "plain_division_s": 3162.909,
+          "final_only_bound_s": 3205.576,
+          "stages_s": [
+            2936.414,
+            192.236,
+            46.183,
+            48.762
+          ],
+          "lower_s": 3223.595,
+          "fifo_s": 3261.544
+        },
+        "Claude Code": {
+          "plain_division_s": 3600.522,
+          "final_only_bound_s": 3649.63,
+          "stages_s": [
+            3400.388,
+            165.825,
+            54.837,
+            56.124
+          ],
+          "lower_s": 3677.174,
+          "fifo_s": 3707.231
+        }
+      },
+      "optimistic_min_s": 5605.287,
+      "rescheduling_saving_ceiling_s": 30.057,
+      "scenarios": [
+        {
+          "overhead_pct": 0,
+          "wait_s": 0,
+          "max_prep_s": 1781.69,
+          "spare_s": -81.039,
+          "required_speed_factor": 1.0223
+        },
+        {
+          "overhead_pct": 0,
+          "wait_s": 600,
+          "max_prep_s": 1181.69,
+          "spare_s": -681.039,
+          "required_speed_factor": 1.225
+        },
+        {
+          "overhead_pct": 10,
+          "wait_s": 0,
+          "max_prep_s": 1410.967,
+          "spare_s": -451.762,
+          "required_speed_factor": 1.1246
+        },
+        {
+          "overhead_pct": 10,
+          "wait_s": 600,
+          "max_prep_s": 810.967,
+          "spare_s": -1051.762,
+          "required_speed_factor": 1.3476
+        },
+        {
+          "overhead_pct": 25,
+          "wait_s": 0,
+          "max_prep_s": 854.882,
+          "spare_s": -1007.847,
+          "required_speed_factor": 1.2779
+        },
+        {
+          "overhead_pct": 25,
+          "wait_s": 600,
+          "max_prep_s": 254.882,
+          "spare_s": -1607.847,
+          "required_speed_factor": 1.5313
+        }
+      ]
+    }
+  ]
+}

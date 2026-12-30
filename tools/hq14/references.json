@@ -4,21 +4,25 @@
   "training": false,
   "exam": false,
   "ready": false,
-  "total_reference_cues": 636,
+  "total_reference_cues": 712,
   "total_frames": 37,
-  "linked_intervals": 57,
+  "linked_intervals": 66,
   "cards": [
     {
       "skill": 1,
       "intervals": [
+        21,
+        24,
+        28,
         31,
         32,
         33,
         34,
+        79,
         99
       ],
-      "reference_count": 45,
-      "srt_digest": "a128ec7f8d68b62a1143b60d8f82f180a29edb78cc61476687f4c66bc20775a6",
+      "reference_count": 78,
+      "srt_digest": "80db3d550481c2783e04a83956697668745df0ed8240065602a82f584ed807c5",
       "frames": [],
       "accepted": false
     },
@@ -45,8 +49,8 @@
         120,
         121
       ],
-      "reference_count": 79,
-      "srt_digest": "ddc19d2383f0ff26753203b00ff1c201001c87f22ce0efc602af5b068f0038dc",
+      "reference_count": 82,
+      "srt_digest": "84f5c0835a11bd46b6de6564f6bcc097c7aded2976d067e76a412c9f35b87ccb",
       "frames": [
         {
           "frame": 260623,
@@ -115,8 +119,8 @@
         96,
         106
       ],
-      "reference_count": 51,
-      "srt_digest": "8a9c76a3efaece31892ded388fa0d4a8a28dd1932989da0093742953194d848f",
+      "reference_count": 56,
+      "srt_digest": "78f89467949fde056fcee53d5196623b88fbbbb709bfa96eb3466253289f2635",
       "frames": [
         {
           "frame": 295615,
@@ -142,12 +146,15 @@
       "intervals": [
         43,
         44,
+        66,
+        92,
+        96,
         99,
         104,
         105
       ],
-      "reference_count": 79,
-      "srt_digest": "39649121a0ce2351bc2cc77aba3efd93dac01fbff52bd4bd8356f0032a314d53",
+      "reference_count": 92,
+      "srt_digest": "31e2061d80b87ce874d0ffef9042bea89bb06297e77159c7ea975c61e74aa007",
       "frames": [
         {
           "frame": 327601,
@@ -175,17 +182,19 @@
     {
       "skill": 6,
       "intervals": [
+        36,
         37,
         39,
         40,
         41,
         42,
+        58,
         86,
         95,
         123
       ],
-      "reference_count": 55,
-      "srt_digest": "28595efd6d31db3037246cc4d2dbe5e73b57665da9ec9c362a011b072770bac1",
+      "reference_count": 63,
+      "srt_digest": "67d22591ca31deb4d9d2778d5bc185d4c4548a8a7a2c3709195979ca6a15488a",
       "frames": [
         {
           "frame": 154097,
@@ -281,14 +290,14 @@
     {
       "skill": 7,
       "intervals": [
-        59,
+        60,
         62,
         91,
         92,
         129
       ],
-      "reference_count": 42,
-      "srt_digest": "06f68f832338f308a61bfa5a13ac3a7f38d612d86336c890f3bf6ddbb19c9d25",
+      "reference_count": 52,
+      "srt_digest": "1aee39cdeab40f979280138be46bbf9f5ea27491a76e8514a2a4dfb34461969e",
       "frames": [
         {
           "frame": 285484,
@@ -345,12 +354,15 @@
       "skill": 8,
       "intervals": [
         66,
+        81,
         88,
         90,
+        92,
+        96,
         99
       ],
-      "reference_count": 46,
-      "srt_digest": "b7725ea2f4625b702e900d75fd71a880a42eef43ec2dd0e9088a11b1080baa37",
+      "reference_count": 60,
+      "srt_digest": "0010c54378364c7fc729fc56f98f288c744f9bb91a271d3d49544891c2c508ee",
       "frames": [],
       "accepted": false
     },
@@ -362,10 +374,11 @@
         18,
         20,
         22,
+        24,
         84
       ],
-      "reference_count": 79,
-      "srt_digest": "f05e3a374fdfa6c3b996978e80f311eb04652a93f891494001eb34486568cedb",
+      "reference_count": 89,
+      "srt_digest": "03d57c218ea5a776a1d1962f6e153e17998534e3590d52e7c9b52cc4f3833b9b",
       "frames": [
         {
           "frame": 63960,
@@ -446,14 +459,18 @@
     {
       "skill": 11,
       "intervals": [
+        3,
+        7,
         30,
+        38,
+        42,
         50,
         57,
         116,
         117
       ],
-      "reference_count": 52,
-      "srt_digest": "fc111930fc4c661ee8ac202dea6ec1f9543896efc20f9febd015344c3f84f394",
+      "reference_count": 60,
+      "srt_digest": "bf705d5ff347d8aadd2ec6628bfc3bfaee10fcce6f459e99499e13af0666b46a",
       "frames": [],
       "accepted": false
     },
@@ -463,11 +480,13 @@
         42,
         52,
         56,
+        57,
+        120,
         130,
         136
       ],
-      "reference_count": 41,
-      "srt_digest": "c0c0678890f46bd68bc23e1028dbf41422016077f5a23447e730bad5a5b5a9d2",
+      "reference_count": 54,
+      "srt_digest": "d8b51567c3269c97270470622c95613aa2760fefd3d5541bc84ace826b348cec",
       "frames": [],
       "accepted": false
     }
