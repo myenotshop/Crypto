@@ -1,0 +1,27 @@
+{
+  "editor": false,
+  "model_calls": 0,
+  "frames": 126,
+  "sheets": 33,
+  "version": "ffmpeg version 7.1.6-0+deb13u1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "identical": true,
+  "ordered_digest": "75ddf33785825b53c9cbe33f1e8301abb1148ab295a4f505ba07998a83ca7aa4",
+  "runs_s": {
+    "stock2": [
+      7.4031,
+      6.3019,
+      5.3863,
+      4.8932
+    ],
+    "pipe3": [
+      5.2029,
+      5.7419,
+      2.9762,
+      3.1282
+    ]
+  },
+  "median_s": {
+    "stock2": 5.8441,
+    "pipe3": 4.16555
+  }
+}
