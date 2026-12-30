@@ -1,4 +1,4 @@
-cards, required links, newly routed cues (27, 12, 385)
+cards, required links, newly routed cues (27, 13, 385)
 blocked dropcue cue inventory
 blocked dropcard card inventory
 blocked dropedge missing link

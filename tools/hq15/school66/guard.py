@@ -13,7 +13,7 @@ def verify(cards,links,index,notes,baseline):
     require(all(len(r)==4 and all(r) for r in rows),'missing field')
     require(all(a in ids and b in ids and a!=b and meaning.strip() for a,b,meaning in links),'bad endpoint')
     require([(a,b) for a,b,_ in links]==[tuple(s.split('-')) for s in
-        '02-03 03-06 05-06 06-08 08-18 14-25 16-20 17-19 18-24 21-22 21-26 27-18'.split()],'missing link')
+        '02-03 03-06 04-06 05-06 06-08 08-18 14-25 16-20 17-19 18-24 21-22 21-26 27-18'.split()],'missing link')
     expected=set(range(209,473))
     for i,j in [(895,903),(943,947),(1023,1034),(1307,1329),(1507,1514),(1544,1554),(1954,1967),(2036,2044),(2135,2142),(2287,2308)]:
         expected.update(range(i,j+1))
