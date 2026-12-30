@@ -1,0 +1,11 @@
+{
+  "start_ms": 1448780,
+  "end_ms": 1646350,
+  "total_samples": 3161120,
+  "nonzero": 410556,
+  "longest_zero_start_s": 1474.783625,
+  "longest_zero_end_s": 1645.9783125,
+  "zero_duration_s": 171.1946875,
+  "video_checked": false,
+  "missing_words_inferred": false
+}
