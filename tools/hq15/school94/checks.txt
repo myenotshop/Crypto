@@ -1,0 +1,23 @@
+A 378 parts matched
+B 378 parts matched
+SRT, timestamps inside, SRT with PNG, SRT without internal links 50 330 [1803, 1806, 1808] [1786, 1788, 1794, 1814, 1820, 1832]
+unique scene timestamps, in gaps, PNG 49 20 5
+6 adverse combinations rejected. Not a market classifier.
+327601 dialog dark fraction, label region dark count 0.0 0
+327601 blue handles [103, 98]
+327853 dialog dark fraction, label region dark count 0.918 900
+327962 dialog dark fraction, label region dark count 0.001 56
+328255 45 line end, peak y, deepest y, right high y 1127 324 743 200
+328255 60 line end, peak y, deepest y, right high y 1127 328 743 204
+x interval, previous and current ink, overlap 990 1035 240 266 238
+x interval, previous and current ink, overlap 1045 1100 432 479 0
+x1060 y spans [(388, 397), (421, 429)]
+328660 45 line end, peak y, deepest y, right high y 1261 324 863 728
+red intervals y800/810/830 [(1266, 1268), (1272, 1274)] [(1268, 1272)] [(1272, 1274)]
+x interval, previous and current ink, overlap 990 1035 157 215 153
+x interval, previous and current ink, overlap 1045 1100 290 360 0
+x1060 y spans [(388, 395), (422, 429)]
+328660 60 line end, peak y, deepest y, right high y 1261 324 863 728
+red intervals y800/810/830 [(1266, 1268), (1272, 1274)] [(1268, 1272)] [(1272, 1273)]
+topics 89 open 8 first topic pending None
+STOP intake
