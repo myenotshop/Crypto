@@ -1,0 +1,28 @@
+B only; 357 writes vs 361 calls; 356 gaps, unassigned stage remainder s 70.213
+part 157 gaps s 5983.158
+zoom 155 gaps s 4832.222
+roll-0 38 gaps s 1326.602
+roll-1 5 gaps s 218.342
+roll-2 1 gaps s 56.124
+unrealistic elimination roll-0,roll-1,roll-2 residual s 11033.038 factor 1.145
+unrealistic elimination zoom residual s 7801.885 factor 1.619
+unrealistic elimination zoom,roll-0,roll-1,roll-2 residual s 6200.817 factor 2.037
+slots 1 s 12634.11 factor 1.0 s if +20% 15117.4
+slots 2 s 6465.22 factor 1.954 s if +20% 7714.73
+slots 4 s 3412.72 factor 3.702 s if +20% 4051.73
+slots 8 s 1875.72 factor 6.736 s if +20% 2207.33
+slots 10 s 1579.19 factor 8.0 s if +20% 1851.5
+slots 12 s 1386.66 factor 9.111 s if +20% 1620.46
+slots 16 s 1137.65 factor 11.105 s if +20% 1321.64
+slots 20 s 972.69 factor 12.989 s if +20% 1123.69
+slots 24 s 890.11 factor 14.194 s if +20% 1024.6
+slots 32 s 765.45 factor 16.506 s if +20% 875.01
+slots 48 s 649.29 factor 19.458 s if +20% 735.62
+slots 64 s 601.38 factor 21.009 s if +20% 678.13
+slots 128 s 601.38 factor 21.009 s if +20% 678.13
+slots 158 s 601.38 factor 21.009 s if +20% 678.13
+target s 1800 cost surcharge 0 first passing width in this simulation 9
+target s 1800 cost surcharge 0.2 first passing width in this simulation 11
+target s 631.705 cost surcharge 0 first passing width in this simulation 51
+target s 631.705 cost surcharge 0.2 first passing width in this simulation None
+With one service slot all widths return the original duration; no provider capacity inferred.
