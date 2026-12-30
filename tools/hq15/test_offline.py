@@ -53,3 +53,11 @@ class Offline(unittest.TestCase):
             assess(sample(),'A',2,'baseline','base','high')
     def test_budget(self):
         self.assertTrue(all(x['slack_with_10pct_slowdown_s']<0 for x in projection()))
+
+class LongSegment(unittest.TestCase):
+    def test_early_link(self):
+        from long_part import trial
+        for n in (3999,4000,4001,102900):
+            lost, names=trial(n,[0,n-1])
+            self.assertEqual(lost,[] if n<4000 else [0])
+            self.assertEqual(names,[(0,0),(0,n-1)])
