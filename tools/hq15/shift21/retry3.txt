@@ -1,0 +1,14 @@
+pause stub attempts [0, 1]
+bad stub attempts [0, 1]
+timeout stub attempts [0]
+lost stub attempts []
+disconnect stub attempts [0]
+range stub attempts [0, 1]
+cancel stub attempts [0]
+missing stub attempts [0]
+row stub attempts [0]
+marker stub attempts [0]
+swapped stub attempts [0]
+No external calls. Assumes single lesson, multiple parts, fixed trusted audit folder, fails closed on divergence.
+changed key after success held; distinct part and side independent; repeated identical hit
+retry across distinct parts, stage separation, duplicate identity held, result retained on foreign marker; subsequent dispatch held

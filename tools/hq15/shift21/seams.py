@@ -49,7 +49,8 @@ test([(3795000,3812000),(3811000,3828000)],1219,1224)
 # Use the already heard separate check as the bridge.
 more=list(windows(3478,3623))+list(windows(3622,3801))[:-1]+[(3795000,3812000),(3811000,3828000)]+list(windows(3822,3892))
 test(more,1104,1252)
-test(list(windows(3886,4015))+list(windows(4014,4134)),1252,1340)
+mid=list(windows(3886,4015))+list(windows(4014,4134))
+test(mid,1252,1340)
 last=list(windows(4128,4305))+list(windows(4303,4479))+list(windows(4477,4510))+list(windows(4509,4530))+list(windows(4528,4662))+list(windows(4660,4821))+list(windows(4820,4990))
 test(last,1340,1668)
 end=[(4985,5162),(5161,5354),(5353,5530),(5529,5710),(5709,5918),(5917,6100),(6099,6206),(6222,6410),(6424,6584),(6583,6730),(6729,6860)]

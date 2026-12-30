@@ -1,0 +1,3 @@
+13 boundaries with synthetic 1750 ms lag, unopened unseen payloads; 65 single faults rejected
+requires an ordered trusted arrival channel; no sentence or chart event inference
+5 separate guard deletions distinguished on minimal fixtures

@@ -1,0 +1,3 @@
+digital silence only 23600000..26334400, per all19
+union [(0, 109763243)]
+2323 internal seams, 2 edges, 17 displaced samples rejected; second audio open at all 2325 addresses
