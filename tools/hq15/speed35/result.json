@@ -1,0 +1,72 @@
+{
+  "files": {
+    "incremental.py": "946a477e6559d2cc8d491b0cdbeb83937015426a6b2c2dde719f977aba16fc7a",
+    "measure.py": "004d45887e1add0a9d470563d23c901c76968d8ec347ac8c21858fa9d06e8cb3"
+  },
+  "late": {
+    "after_ns": [
+      72997132,
+      57244516,
+      53472209,
+      55854320,
+      57474341
+    ],
+    "before_ns": [
+      781513105,
+      751772397,
+      699755056,
+      613603554,
+      720056176
+    ],
+    "blocked_steps": 3184,
+    "byte_mismatch": 0,
+    "delayed": 1592,
+    "new_ms": 57.245,
+    "old_ms": 720.056,
+    "ratio": 12.579,
+    "response_sha256": "f830597fd74ca7a06afdf44528818c24c5c55f6c864e403eaa782832c31d64c2",
+    "steps": 8420,
+    "streams": 456
+  },
+  "normal": {
+    "after_ns": [
+      99249768,
+      95484793,
+      129867912,
+      97798830,
+      70524308
+    ],
+    "before_ns": [
+      1296052932,
+      1197655099,
+      1266958157,
+      1300934785,
+      1003907671
+    ],
+    "blocked_steps": 0,
+    "byte_mismatch": 0,
+    "delayed": 0,
+    "new_ms": 97.799,
+    "old_ms": 1266.958,
+    "ratio": 12.955,
+    "response_sha256": "6216fbfd617483654be0b450b736ed1b15e741de2cb4fba18403e083e4d1fc3b",
+    "steps": 8420,
+    "streams": 456
+  },
+  "python": "3.12.16",
+  "rules": [
+    [
+      "wick",
+      "wick",
+      "both",
+      1
+    ],
+    [
+      1,
+      -1,
+      "strict",
+      "strict"
+    ]
+  ],
+  "system": "Linux"
+}
