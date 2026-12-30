@@ -1,0 +1,21 @@
+{
+  "source_sha": "01d17cd1b82328fad1473c151c332d95883a03cdb645a5ead19b42fc5ab02581",
+  "total_frames": 411614,
+  "selected": 16673,
+  "seconds_including_tail": 6861,
+  "seconds_with_picture": 4623,
+  "absent_bins": 2238,
+  "absent_bins_with_some_srt": 1665,
+  "runs": 1465,
+  "longest_spacing_ms": 8334,
+  "between": [
+    "00:24:55.833",
+    "00:25:04.167"
+  ],
+  "all_srt": 2324,
+  "without_any_frame_at_cue_time": 0,
+  "frame_only_in_adjacent_part": 38,
+  "neither_reader_proposed_link": 591,
+  "full_audio_correspondence_verified": false,
+  "complete": false
+}
