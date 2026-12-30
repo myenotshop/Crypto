@@ -1,0 +1,28 @@
+boundaries, overlap, gap, clock mismatch and identity checks passed
+A 378 parts matched
+B 378 parts matched
+ядро 62 PNG in cues 0 joint locator in cues 33
+рядом 47 PNG in cues 19 joint locator in cues 29
+anchors Counter({'PNG': 24, 'журнал': 22})
+254407 level y509, body bounds [(350, 629), (348, 350), (348, 409)] HL on right
+254482 level y509, body bounds [(350, 629), (348, 350), (348, 409)] HL on right
+366204 WDWDWDW [(596, 718), (596, 701), (694, 701), (694, 783), (651, 783), (651, 665), (637, 665)]
+366318 WDWDWDW [(596, 718), (596, 701), (694, 701), (694, 783), (651, 783), (651, 665), (637, 665)]
+366367 WDWDWDW [(596, 718), (596, 701), (694, 701), (694, 783), (651, 783), (651, 665), (637, 665)]
+365206 guide x 1256
+365296 guide x 1244
+365346 guide x 1221
+365500 guide x 1279
+365609 guide x 1279
+365722 guide x 1256
+365755 guide x 1256
+365789 guide x 1268
+365794 guide x 1268
+365803 guide x 1268
+366023 guide x 1279
+366103 guide x 1302
+366104 guide x 1302
+366318 guide x 1279
+only previous evidence, no exercise or grade
+topics 89 open 8 first topic pending None
+STOP intake
