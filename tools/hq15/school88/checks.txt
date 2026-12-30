@@ -1,0 +1,39 @@
+A 378 parts matched
+B 378 parts matched
+CONF 254482 509 closes y [350, 348, 409]
+CONF 270869 299 closes y [235, 286, 364]
+59911.2 also passes 5px, delta -4.74 16 and both foreign scales rejected
+April 284689 CONF 410 closes y [348, 371, 363, 429, 477, 622] 60090.1 estimated y 475.21 residual px 1.79
+59911.2 also passes 5px, delta -3.76 16 and both foreign scales rejected
+April 286805 CONF 362 closes y [300, 323, 315, 381, 431, 576] 60090.1 estimated y 428.19 residual px 2.81
+59911.2 also passes 5px, delta -4.76 16 and both foreign scales rejected
+April 288011 CONF 378 closes y [316, 339, 331, 398, 447, 592] 60090.1 estimated y 445.19 residual px 1.81
+259555 new high, third closes below first, below second (True, False, False) [335, 340, 291, 314]
+260623 new high, third closes below first, below second (False, True, True) [351, 496, 474, 547]
+274288 new high, third closes below first, below second (False, True, False) [451, 534, 502, 453, 484]
+separate state 259400
+separate state 274155
+separate state 274214
+LL 290045 [859, 678, 641, 646, 694]
+LL 290072 [859, 678, 641, 646, 694]
+LL 290073 [859, 678, 641, 646, 694, 542]
+LL 290139 [859, 678, 641, 646, 694, 542]
+LL 290172 [859, 678, 641, 646, 694, 542]
+LL 290217 [859, 678, 641, 646, 694, 542]
+LL 290236 [859, 678, 641, 646, 694, 542]
+LL 290281 [859, 678, 641, 646, 694, 542]
+LL 290293 [859, 678, 641, 646, 694, 542]
+11277 references match 86 by cue, frame, position, side and availability
+5 altered records rejected, early PNG check passed
+whole lesson, union of per-cue clock and references 21271 [(('внутри', '-'), 9994), (('внутри', 'A'), 1255), (('внутри', 'AB'), 1431), (('внутри', 'B'), 1429), (('до', 'A'), 1362), (('до', 'AB'), 414), (('до', 'B'), 1392), (('после', 'A'), 2452), (('после', 'AB'), 516), (('после', 'B'), 1026)] between/outside captions 2564
+focus 49 rows 655 frames 498 PNGs 67 Counter({'внутри': 432, 'после': 145, 'до': 78})
+focus by relation [(('внутри', '-'), 296), (('внутри', 'A'), 40), (('внутри', 'AB'), 42), (('внутри', 'B'), 54), (('до', 'A'), 27), (('до', 'AB'), 15), (('до', 'B'), 36), (('после', 'A'), 92), (('после', 'AB'), 13), (('после', 'B'), 40)]
+278055 4634250 1533 -
+281172 4686200 1556 -
+281344 4689067 - -
+281690 4694833 1559 -
+284689 4744817 1578 E
+286805 4780083 1591 E
+288011 4800183 1597 E
+topics 89 open 8 first topic pending None
+STOP intake
