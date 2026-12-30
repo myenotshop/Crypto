@@ -27,7 +27,7 @@ LEFT={A:[[54,56,47,52],[52,61,49,56],[56,57,50,54],[54,58,51,55]],
       B:[[78,82,73,76],[76,81,69,72],[72,80,71,75],[75,79,73,75]]}
 RIGHT={A:[[59,59,54,56],[56,64,55,62],[62,63,56,57]],
        B:[[71,74,71,73],[73,73,67,68],[68,72,68,70]]}
-CASES=('main','other','gap','repeat','fork')
+CASES=('main','other','gap','repeat','fork','conflict')
 
 
 def digest(o):
@@ -70,6 +70,8 @@ def streams(code):
                      for i,(o,h,l,c) in enumerate(bars,1)]
     if code in ('gap','repeat'):
         result[A if code=='gap' else B][5]['received']=8
+    if code=='conflict':
+        result[A].append(dict(result[A][2],received=7,h=68))
     return result
 
 
@@ -142,7 +144,9 @@ def build(out,folder):
     for c in cases:
         del c['steps']
     page=(ROOT/'screen.html').read_text()
-    result=page.replace('/*READER*/',(ROOT/'reader.js').read_text()).replace(
+    reader=(ROOT/'reader.js').read_text()
+    page=page.replace('READER_ID',hashlib.sha256(reader.encode()).hexdigest()[:10])
+    result=page.replace('/*READER*/',reader).replace(
         '/*DATA*/null',ai.encode(cases).replace('<',r'\u003c'))
     Path(out).write_text(result)
     return cases

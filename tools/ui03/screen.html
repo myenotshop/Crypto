@@ -30,11 +30,12 @@ details{margin-top:13px}summary{cursor:pointer;font-weight:600}.note{margin-top:
 footer{margin-top:15px;overflow-wrap:anywhere}#strip{display:flex;gap:5px;margin-bottom:15px}
 #strip i{flex:1;height:4px;border-radius:5px;background:#2c3a4e}#strip .seen{background:#75dfc3}
 @media(max-width:760px){main{padding:14px 11px}.grid{grid-template-columns:1fr;gap:10px}article,details{padding:13px}.hero{padding-top:14px}.brand{font-size:18px}.brand svg{width:31px}header{gap:8px}button,select{padding:8px 10px}#why{min-height:0}td,th{padding:7px 2px;font-size:13px}.kv{padding:7px 0}#chart{margin-bottom:3px}}
+@media(max-width:430px){#chart text{font-size:25px}}
 </style></head>
 <body><main>
 <header><div class="brand"><svg viewBox="0 0 50 44" aria-hidden="true"><path d="M4 20 4 3 18 8Q25 5 32 8L46 3 46 20 49 26 34 38 25 42 16 38 1 26Z" fill="#a7bcd5"/><path d="M1 25 12 16 25 21 38 16 49 25 35 33 25 28 15 33Z" fill="#263c52"/><circle cx="14" cy="24" r="3" fill="#77eacc"/><circle cx="36" cy="24" r="3" fill="#77eacc"/><path d="M20 34H30L25 39Z" fill="#132333"/></svg>Енот <small>Разведчик · UI03</small></div><em>Учебные свечи · без сделок</em></header>
 <div class="line hero"><div><small>Решение Енота · AI02 v1.1</small><h1 id="title" aria-live="polite"></h1></div>
-<select id="case" aria-label="Учебный эпизод"><option>Эпизод 01</option><option>Эпизод 02</option><option>Эпизод 03</option><option>Эпизод 04</option><option>Эпизод 05</option></select></div>
+<select id="case" aria-label="Учебный эпизод"><option>Эпизод 01</option><option>Эпизод 02</option><option>Эпизод 03</option><option>Эпизод 04</option><option>Эпизод 05</option><option>Эпизод 06</option></select></div>
 <div id="strip"></div>
 <div class="grid"><article>
 <div class="line"><div class="switch"><button id="a">TEST-A</button><button id="b">TEST-B</button></div><small id="clock"></small></div>
@@ -49,7 +50,7 @@ footer{margin-top:15px;overflow-wrap:anywhere}#strip{display:flex;gap:5px;margin
 <article><h2>Как менялся ответ</h2><div id="history"></div></article></div>
 <details><summary>Как проверить решение</summary>
 <p class="note">Первые пять свечей доступны сразу. Каждый следующий шаг добавляет только закрытые свечи, которые успели поступить. Вертикальная черта обозначает конец доступного среза. Если свеча задержалась, на её месте остаётся пропуск.</p>
-<p class="note">Сравни эпизоды 01 и 05 до шестой минуты и после неё. В 02 меняется лидер по OI. В 03 и 04 повторяется задержка данных на разных парах. Все эпизоды учебные и заранее известны разработчикам. Сравнение не доказывает обучение. Ответ действителен только для указанной минуты.</p>
+<p class="note">Сравни эпизоды 01 и 05 до шестой минуты и после неё. В 02 меняется лидер по OI. В 03 и 04 повторяется задержка данных на разных парах. В 06 поступает исправление уже закрытой свечи. Все эпизоды учебные и заранее известны разработчикам. Сравнение не доказывает обучение. Ответ действителен только для указанной минуты.</p>
 <p class="note">Цена пересмотра в этом упражнении измеряется минутами ожидания и движением цены в тиках. Прибыль и убыток не считаем. Поиск близких вершин и минимумов не даёт права открыть позицию.</p>
 </details><footer id="foot"></footer></main>
 <script>
@@ -63,10 +64,11 @@ let index=0,t=5,chartName,paused=false,timer,storeOK=true;
 function read(k){try{return JSON.parse(localStorage.getItem(k))}catch{storeOK=false;return null}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{storeOK=false}}
 function select(i,restore){
+  $('a').disabled=$('b').disabled=false;
   index=i;const e=samples[i];$('case').selectedIndex=i;
   const old=restore?read(memo+e.id):null;
   t=Number.isInteger(old?.t)&&old.t>=5&&old.t<=8?old.t:5;
-  paused=old?.paused===true;chartName=pairNames.includes(old?.chart)?old.chart:rank(e.radar);render();
+  paused=old?.paused===true;chartName=pairNames.includes(old?.chart)?old.chart:e?.radar?.focus;render();
 }
 function describe(row,log){
  const d=row.decision;
@@ -93,7 +95,9 @@ function describe(row,log){
  ['Нет подтверждённой пары','Подходящего сочетания на этом срезе нет.','amber','Без отметки'];
 }
 function plot(e,log,focus){
- const bars=cut(e.streams[chartName],t).rows,all=bars.flatMap(b=>[b.h,b.l]);
+ const delivered=cut(e.streams[chartName],t).rows;
+ const bars=delivered.filter(b=>delivered.filter(x=>x.end===b.end).length===1);
+ const all=bars.flatMap(b=>[b.h,b.l]);
  const hi=Math.max(...all)+2,lo=Math.min(...all)-2;
  const x=k=>31+(k-1)*59,y=p=>199-(p-lo)/(hi-lo)*175;
  const text=(u,v,msg,color='#aec0d4')=>'<text x="'+u+'" y="'+v+'" font-size="17" text-anchor="middle" fill="'+color+'">'+msg+'</text>';
@@ -115,13 +119,13 @@ function plot(e,log,focus){
   const row=log.at(-1);
   for(const [side,v] of Object.entries(row.decision.sides)){
    for(const c of v.comparisons){
-    const active=c.state==='pair',prior=row.transitions.some(a=>a[0]===side&&a[3]!=null);
+    const active=c.state==='pair',prior=row.transitions.some(a=>a[0]===side&&a[1]===c.first&&a[2]===c.second&&a[3]!=null);
     if(!active&&!prior)continue;
     const col=active?'#ffcf80':'#9aabbe',p=bars.find(b=>b.end===c.first)[side];
     g+=line(x(c.first),y(p),x(t)+23,y(p),col,'6 4');
     for(const k of [c.first,c.second]){
      const q=bars.find(b=>b.end===k)[side];
-     g+=text(x(k),y(q)+(side==='h'?-10:21),q,col);
+     g+=text(x(k),y(q)+(side==='h'?-8:24),q,col);
     }
    }
   }
@@ -129,8 +133,19 @@ function plot(e,log,focus){
  $('chart').innerHTML=g;
  $('caption').textContent=chartName===focus?'График выбранной пары. Цены в тиках.':'Открыт другой график. Енот по-прежнему наблюдает за '+label(focus)+'.';
 }
-function render(){
- clearTimeout(timer);
+function render(switchOnly=false){
+ try{paint(switchOnly)}catch{
+   clearTimeout(timer);paused=true;
+   $('title').textContent='Эпизод остановлен';
+   $('status').textContent='Отказ от вывода';$('status').className='red';
+   $('why').textContent='Не удалось проверить данные или время. Старый ответ недействителен.';
+   $('facts').textContent='Вход закрыт';
+   for(const id of ['chart','history','rev','market','clock','strip','cost','caption','foot'])$(id).textContent='';
+   $('pause').hidden=$('next').hidden=$('a').disabled=$('b').disabled=true;
+ }
+}
+function paint(switchOnly){
+ if(!switchOnly)clearTimeout(timer);
  const e=samples[index],focus=rank(e.radar),log=evolution(e,t),row=log.at(-1);
  const [headline,why,color]=describe(row,log);
  save(memo,index);save(memo+e.id,{t,paused,chart:chartName});
@@ -141,25 +156,30 @@ function render(){
  $('strip').innerHTML=[5,6,7,8].map(n=>'<i class="'+(n<=t?'seen':'')+'"></i>').join('');
  $('a').setAttribute('aria-pressed',String(chartName===pairNames[0]));
  $('b').setAttribute('aria-pressed',String(chartName===pairNames[1]));
- $('facts').innerHTML=kv('Получено свечей',row.input.rows.length+' из '+t)+kv('Допуск','2 тика')+kv('Вход','Закрыт');
+ $('facts').innerHTML=kv('Получено свечей',new Set(row.input.rows.map(r=>r.end)).size+' из '+t)+kv('Допуск','2 тика')+kv('Вход','Закрыт');
  const prior=row.transitions.find(v=>v[3]!==null);
  if(prior){
    const c=row.decision.sides[prior[0]].comparisons.find(v=>v.state==='breached_later');
    const base=row.input.rows.find(r=>r.end===c.first)[prior[0]];
    $('cost').textContent='До отмены прошла '+(c.breach.known-prior[3])+' мин. Цена пересекла уровень на '+Math.abs(c.breach.price-base)+' тика. Сделки не было.';
+ }else if(row.decision.issues.some(v=>v[0]==='duplicate')){
+   const conflict=log.find(x=>x.decision.issues.some(v=>v[0]==='duplicate'));
+   const n=conflict.decision.issues.find(v=>v[0]==='duplicate')[1];
+   const mark=log.findLast(x=>x.decision.action==='mark');
+   $('cost').textContent='На '+conflict.decision.t+'-й минуте поступила вторая версия свечи №'+n+'. '+(mark?'Отметка '+mark.decision.t+'-й минуты отозвана. ':'')+'Старая запись сохранена. Сделки не было.';
  }else $('cost').textContent=log.some(x=>x.decision.action==='abstain')?'Без полного среза новый риск запрещён. Пропуск сохранён в журнале.':'Отметка уровня не открывает позицию. Торговая стратегия не подключена.';
  $('market').innerHTML=Object.entries(e.radar.volumes).map(([s,v])=>'<tr><td>'+label(s)+'</td><td>'+v+'</td><td>'+(e.radar.oi[s]??'—')+'</td><td class="'+(s===focus?'good':'muted')+'">'+(s===focus?'Выбрана':v<e.radar.filter?'Отсев':'Резерв')+'</td></tr>').join('');
  $('history').innerHTML=log.map((r,i)=>'<div><b>№'+r.decision.t+'</b><span>'+describe(r,log)[3]+'</span></div>').join('');
- $('foot').textContent=e.id+' · '+e.rule.slice(0,10)+' · HM-L06 · Локальное правило · '+(storeOK?'Шаг сохранён на устройстве':'Без сохранения на устройстве');
+ $('foot').textContent=e.id+' · Python '+e.rule.slice(0,10)+' · JS READER_ID · HM-L06 · Локальное правило · '+(storeOK?'Шаг сохранён на устройстве':'Без сохранения на устройстве');
  $('pause').hidden=$('next').hidden=t===8;$('pause').textContent=paused?'Продолжить':'Пауза';
  plot(e,log,focus);
- if(!paused&&t<8)timer=setTimeout(()=>{t++;render()},4500);
+ if(!switchOnly&&!paused&&t<8)timer=setTimeout(()=>{t++;render()},4500);
 }
 $('pause').onclick=()=>{paused=!paused;render()};
 $('next').onclick=()=>{paused=true;t=Math.min(8,t+1);render()};
 $('restart').onclick=()=>select(index,false);
 $('case').onchange=()=>select($('case').selectedIndex,false);
-for(const [i,id] of ['a','b'].entries())$(id).onclick=()=>{chartName=pairNames[i];plot(samples[index],evolution(samples[index],t),rank(samples[index].radar));$('a').setAttribute('aria-pressed',String(i===0));$('b').setAttribute('aria-pressed',String(i===1));save(memo+samples[index].id,{t,paused,chart:chartName})};
+for(const [i,id] of ['a','b'].entries())$(id).onclick=()=>{chartName=pairNames[i];render(true)};
 const lastCase=read(memo);
 select(Number.isInteger(lastCase)&&lastCase>=0&&lastCase<samples.length?lastCase:0,true);
 </script></body></html>
