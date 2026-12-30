@@ -1,0 +1,21 @@
+<section id="desk" aria-label="Рабочий стол Штаба">
+<div class="row"><div class="deskTabs"><button id="ideaTab" class="main">Идеи <span id="amount">0</span></button><button id="studyTab">Изучить Л1</button></div><span class="note" id="queueNote">Сначала первая идея, затем следующая</span></div>
+<div id="ideaPane">
+<div class="ideaGrid"><div>
+<label for="ideaBody">Что изучить?</label><textarea id="ideaBody" maxlength="40000" placeholder="Напиши мысль или вставь текст. Можно оставить только ссылку или файл."></textarea>
+</div><div><label for="ideaUrl">Ссылки</label><textarea id="ideaUrl" placeholder="https://…&#10;Каждая ссылка с новой строки"></textarea>
+<button id="ideaPick">＋ Прикрепить видео, фото или текст</button><div id="pendingFiles"></div></div></div>
+<div class="row"><button id="ideaPut" class="main">В очередь на изучение →</button><span class="note" id="ideaHint" role="status"></span></div>
+<p class="fine">Карточки и ответы хранятся на этом ПК. Codex получит текст, ссылки и выбранные кадры через интернет. Видео остаётся на диске. Не перемещай его до разбора. Для речи нужен локальный Whisper. Используй подписку с отключёнными доплатами. Закрытые ссылки могут не открыться.</p>
+<div id="ideaRows"></div>
+</div>
+<div id="studyPane" hidden>
+<h3>Хомяк · Л1 «Структура ринку»</h3>
+<p>Выбери папку с архивами 01–08 или L1-Unpacked. Сначала Енот проверит исходник и кэш. Дальше Codex и Claude Opus независимо сверят 137 эпизодов. Итог появится здесь.</p>
+<p class="fine">При запуске выбранные кадры и текст уходят в облачные сервисы OpenAI и Anthropic через установленные клиенты. Архивы и звук остаются на ПК. До 302 запросов за полный проход без повторов. Используются лимиты подписок. Запускай с отключёнными доплатами.</p>
+<label class="share"><input type="checkbox" id="share" checked> Передавать выводы без медиа в отдельную ветку закрытого myenotshop/Crypto</label>
+<div class="deskTabs"><button id="studyStart" class="main">Выбрать папку и начать</button><button id="studyResume" hidden>Продолжить</button><button id="studyStop" hidden>Пауза</button><button id="studyOpen" hidden>Отчёт Л1 ↗</button></div>
+<progress id="studyBar" value="0" max="302"></progress><div id="studyInfo" role="status"></div><div id="studyDelivery" class="note"></div><div id="studyQuestions"></div>
+</div>
+<div id="deskError" role="alert"></div>
+</section>

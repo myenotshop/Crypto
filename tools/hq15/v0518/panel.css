@@ -1,0 +1,14 @@
+#desk{margin:0 0 24px;padding:20px 23px;border-radius:15px;background:white;border:1px solid #d3dfd9;box-shadow:0 2px 5px #002b2110;scroll-margin-top:10px}
+#desk .deskTabs{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#desk .main{background:#106957;color:white;border-color:#106957}#desk button:hover{border-color:#16715d}#desk .main:hover{background:#094e41}
+#desk textarea{border:1px solid #cad9d2;background:#f8faf9;width:100%;padding:11px;border-radius:8px;color:#163831;font:inherit;display:block;resize:vertical;height:121px;min-height:55px;margin:6px 0 8px}
+#desk #ideaUrl{height:73px}#desk label{font-weight:650}#desk .share{display:block;margin:14px 0;font-weight:450}
+#desk .ideaGrid{display:grid;grid-template-columns:1.2fr 1fr;gap:18px;margin:16px 0 9px}
+#desk .fine{font-size:13px;color:#56665e;margin:10px 0 0}
+#desk details{border-top:1px solid #dce6df;padding-top:12px;margin-top:12px}
+#desk summary{cursor:pointer;color:#145748;font-weight:650;overflow-wrap:anywhere}
+#desk .answer{white-space:pre-wrap;background:#f4f8f6;border-radius:8px;padding:13px;overflow-wrap:anywhere}
+#desk #pendingFiles button{font-size:13px;min-height:25px;margin:4px 6px 0 0}
+#studyBar{width:100%;height:15px;accent-color:#08745b;margin-top:15px}#deskError{color:#942f1a}#amount{opacity:.85;margin-left:6px}
+.jump a.newAction{background:#dbf3dd;color:#113e34;font-weight:650}
+@media(max-width:760px){#desk{padding:14px}#desk .ideaGrid{grid-template-columns:1fr;gap:4px}#desk .row{align-items:flex-start;flex-wrap:wrap;gap:8px}}
