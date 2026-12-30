@@ -10,7 +10,7 @@ from compare import read, CAPTIONS
 def check(root):
     meta,parts,cues,intervals,stats=source(root)
     map_parts(parts,meta,cues)
-    data=list(csv.DictReader((HERE/'matrix.csv').open(encoding='utf8')))
+    with (HERE/'matrix.csv').open(encoding='utf8') as f:data=list(csv.DictReader(f))
     times={i:t for p in parts for i,t in p['Codex']['shown']}
     a,b=[links(parts,k,cues) for k in PEOPLE]
     media={}

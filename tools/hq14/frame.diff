@@ -1,0 +1,16 @@
+--- a/engine.py
++++ b/engine.py
+@@ -350,11 +350,11 @@
+                     and min(depth,change)>=.8*max(depth,change)):
+                 selected.update((last-1,last,i-1,i))
+         last=i
+-    result=sorted(selected)
+     for cue in cues:
+         target=nearest((cue["start_ms"]+cue["end_ms"])/2000)
+         cue["frame"]=target
+-    return result
++        selected.add(target)
++    return sorted(selected)
+ 
+ def verify_pts(raw,picks,rows):
+     times=[int(p) for p in re.findall(rb'(?m)^frame:\d+\s+pts:\s*(-?\d+)\s+pts_time:',raw)]
