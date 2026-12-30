@@ -1,0 +1,15 @@
+old template, source key, 14 chunks, 378 parts, 2324 owned cues, 1507 input/output hash pairs match
+changed lesson key alone invalidates all 1507 old request hashes
+1777 core [303] other inputs via context [302, 304]
+1782 core [304] other inputs via context [303, 305]
+unique parts 4 changed part inputs 8 old zoom held 8 unmodified inputs 1491
+402 core [46] other inputs via context [43, 44, 45, 47, 48]
+403 core [46] other inputs via context [44, 45, 47, 48, 49]
+1453 core [240] other inputs via context [237, 238, 239, 241, 242, 243]
+1691 core [290] other inputs via context [289, 291]
+1697 core [291] other inputs via context [290, 292, 293]
+1934 core [329] other inputs via context [330, 331]
+1943 core [331] other inputs via context [329, 330]
+unique parts 22 changed part inputs 44 old zoom held 44 unmodified inputs 1419
+part indices 0-based. Each scenario independent. Prefix preserves terminal punctuation, no corrections applied.
+Same key only. No approval, summary hits, future zoom behavior or media compatibility inferred.

@@ -1,0 +1,19 @@
+synthetic 1 chars, end punctuation False first split 47 47
+synthetic 5 chars, end punctuation True first split 47 39
+large edit blocked by context guard
+recorded core, bound for tentative 48, context (chars) (4412, 12353, 2342)
+artificial change score 0 parts 376 original layout False
+flipped punctuation flags [] same layout True bounds (4412, 12353, 2342)
+flipped punctuation flags [403, 1782, 1934] same layout True bounds (4412, 12353, 2342)
+artificial change score 3 parts 379 original layout False
+flipped punctuation flags [] same layout True bounds (4412, 12353, 2342)
+flipped punctuation flags [403, 1782, 1934] same layout True bounds (4412, 12353, 2342)
+Conditional only. No historical change scores or unrounded timestamps reconstructed. No production replan.
+suffix effect 403 gap ms 0 positions [] eligible False
+suffix effect 1782 gap ms 2240 positions [] eligible False
+suffix effect 1934 gap ms 0 positions [(329, 44)] eligible True
+archived size of 329 44
+offset 39 next cue 1934 gap 0 end mark »
+offset 44 next cue 1935 gap 0 end mark .
+local witness at 329, jump score 0 original/suffix/prefix lengths [44, 48, 44]
+local witness at 329, jump score 3 original/suffix/prefix lengths [44, 44, 44]

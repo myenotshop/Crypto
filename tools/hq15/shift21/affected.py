@@ -14,6 +14,8 @@ def source(p,h):
     return json.loads(b)
 def main():
     srt,archive,manifest,chunks=map(Path,sys.argv[1:5])
+    assert sys.argv[5:] in ([],['--prefix'])
+    prefix=bool(sys.argv[5:])
     c=parse(srt.read_bytes())
     lines=[None]+[[int(n),t,w] for n,t,w in (s.split('\n',2) for s in srt.read_text().strip().split('\n\n'))]
     assert [x[0] for x in lines[1:]]==list(c)
@@ -87,7 +89,7 @@ def main():
             variant=copy.deepcopy(d)
             for field in ('lines','context'):
                 for row in variant[field]:
-                    if row[0] in events:row[2]+=' [fixture]'
+                    if row[0] in events:row[2]='[fixture] '+row[2] if prefix else row[2]+' [fixture]'
             for side in 'AB':
                 key=f'part-{i}'
                 if footprint(side,lo,hi,variant)!=cache[side][key]['input']:
@@ -98,6 +100,6 @@ def main():
                         stages['zoom']+=1
         assert hits=={(i,s) for i in expected for s in 'AB'}
         print('unique parts',len(expected),'changed part inputs',stages['part'],'old zoom held',stages['zoom'],'unmodified inputs',1507-sum(stages.values()))
-    print('part indices 0-based. Each scenario independent. Changed text is a marker, no corrections applied.')
+    print('part indices 0-based. Each scenario independent.', 'Prefix preserves terminal punctuation,' if prefix else 'Changed text is a marker,', 'no corrections applied.')
     print('Same key only. No approval, summary hits, future zoom behavior or media compatibility inferred.')
 if __name__=='__main__':main()
