@@ -1,0 +1,277 @@
+{
+  "audit": {
+    "BTC": {
+      "1": {
+        "bars": "53415f47f45aa3234fcb587af83b79e6d4e5f2405837157fe23a6592bfdd0c5d",
+        "answers": "94da6f6c362c1d50e145502aae9232af6256dee429abb2ad79bdd6bee6711fac",
+        "counts": {
+          "held": 366,
+          "back": 255,
+          "inside": 44
+        }
+      },
+      "3": {
+        "bars": "7bf66a5320f7bd24396193d8df8e2204993e343b2b2d63f33fa210e1a6ed55e2",
+        "answers": "a095e10508883e4301d0a3d3140439e2e7b6f3223b58c3213e19147f760e809f",
+        "counts": {
+          "back": 87,
+          "held": 114,
+          "inside": 24
+        }
+      },
+      "5": {
+        "bars": "30a200e20f583407be46244d1b54ab90fc9f3b821462f92d74a906ee61cd2a6e",
+        "answers": "7d893f4eb21a6bd7db7f42615420a3644912f511593040d118b81d8b09840e7b",
+        "counts": {
+          "back": 45,
+          "held": 74,
+          "inside": 18
+        }
+      },
+      "15": {
+        "bars": "f535f0a0696063b6b88d57b69d55b9ff2185d184f938168377405fd9f8693816",
+        "answers": "3994ce8b5ad301d212ffa37e35343637ccb8393ccdcc671cf274d45ca77f9758",
+        "counts": {
+          "held": 19,
+          "back": 15,
+          "inside": 10,
+          "short": 3
+        }
+      }
+    },
+    "ETH": {
+      "1": {
+        "bars": "cd0bf400c41d967d1ca927bc005a48d814941bf0e5ce822eeb7fb172f3e9ce87",
+        "answers": "00d499040c6e75dd70753f9464f510f994e50ad43df8065dfc3e4cc67d72ba90",
+        "counts": {
+          "back": 247,
+          "held": 315,
+          "inside": 84
+        }
+      },
+      "3": {
+        "bars": "19835dac702b10d68cc45d2362a6e227983907c313b9bd5d9b2ff8f5b2434612",
+        "answers": "69018cea7b3b0787414c420c26f7ef9198b0848b1839d7de28c20c5f7b7d3e5b",
+        "counts": {
+          "back": 77,
+          "held": 92,
+          "inside": 52
+        }
+      },
+      "5": {
+        "bars": "3b83ce52d6bba6cc88d6d49c93953aa1483c5a772b231a26f37c4992135bc26e",
+        "answers": "590e9800b8445b28d2f5fe58b41784eeab593535c118845fbb451f87c8c827c9",
+        "counts": {
+          "back": 50,
+          "held": 54,
+          "inside": 35
+        }
+      },
+      "15": {
+        "bars": "711dfe57955a5c50236a9c6ff6dcdb3ed80a9b2caf75daa40c4594e8b5b27f66",
+        "answers": "c5354d58bb9f6b1f25e1fbd8aef72a704b99fd91a635a2e333be313367764f78",
+        "counts": {
+          "held": 17,
+          "back": 14,
+          "inside": 16,
+          "short": 2
+        }
+      }
+    },
+    "SOL": {
+      "1": {
+        "bars": "46fb867167d35ae65f7c3a84b71072591d7538d1cd4f910462fca5bbb96e9df1",
+        "answers": "7772b54eda24a87b36057f50b263120a555b7c933201bc58c85e8a782cb7fcdf",
+        "counts": {
+          "held": 230,
+          "back": 188,
+          "inside": 66
+        }
+      },
+      "3": {
+        "bars": "e8072977078d1d5b667e6c973043df8e12c299b3ad41822d199789738faf32f6",
+        "answers": "69d7fd7057aae531c80e814657a1dbdb23d573484c6f7443548e3ad7c2c0ed93",
+        "counts": {
+          "back": 59,
+          "held": 94,
+          "inside": 36
+        }
+      },
+      "5": {
+        "bars": "876df085c6d2e8d695879d5ecb19e616e286b7bb4ba6a94ee2ef4064b97cf431",
+        "answers": "90bbfed88ad2482466697a4bca96030f12f5ba5f10c933c971e424f207110ea1",
+        "counts": {
+          "back": 41,
+          "held": 57,
+          "inside": 27
+        }
+      },
+      "15": {
+        "bars": "12373131d13f2847d6639d0b29568ab8bb477864001332c476af040c00705db4",
+        "answers": "c4e45d99150bd73cdf422dc988d1fbaea7276b3cf5907fc37453baaf13579382",
+        "counts": {
+          "held": 15,
+          "back": 13,
+          "inside": 17,
+          "short": 3
+        }
+      }
+    }
+  },
+  "summary": {
+    "1": {
+      "status": {
+        "held": 911,
+        "back": 690,
+        "inside": 194
+      },
+      "complete": {
+        "count": 1601,
+        "times": 865,
+        "utc": 576,
+        "first_pct": 0.040293,
+        "third_pct": 0.035438,
+        "move_pp": -0.017467
+      },
+      "held": {
+        "count": 911,
+        "times": 492,
+        "utc": 348,
+        "first_pct": 0.063706,
+        "third_pct": 0.110307,
+        "move_pp": 0.035395
+      },
+      "back": {
+        "count": 690,
+        "times": 434,
+        "utc": 326,
+        "first_pct": 0.027484,
+        "third_pct": -0.052367,
+        "move_pp": -0.087997
+      }
+    },
+    "3": {
+      "status": {
+        "back": 223,
+        "held": 300,
+        "inside": 112
+      },
+      "complete": {
+        "count": 523,
+        "times": 298,
+        "utc": 193,
+        "first_pct": 0.075542,
+        "third_pct": 0.071904,
+        "move_pp": -0.028053
+      },
+      "held": {
+        "count": 300,
+        "times": 174,
+        "utc": 122,
+        "first_pct": 0.116238,
+        "third_pct": 0.20018,
+        "move_pp": 0.084572
+      },
+      "back": {
+        "count": 223,
+        "times": 151,
+        "utc": 109,
+        "first_pct": 0.051975,
+        "third_pct": -0.052752,
+        "move_pp": -0.137603
+      }
+    },
+    "5": {
+      "status": {
+        "back": 136,
+        "held": 185,
+        "inside": 80
+      },
+      "complete": {
+        "count": 321,
+        "times": 180,
+        "utc": 110,
+        "first_pct": 0.105522,
+        "third_pct": 0.110131,
+        "move_pp": -0.052466
+      },
+      "held": {
+        "count": 185,
+        "times": 111,
+        "utc": 72,
+        "first_pct": 0.154238,
+        "third_pct": 0.264445,
+        "move_pp": 0.070797
+      },
+      "back": {
+        "count": 136,
+        "times": 90,
+        "utc": 63,
+        "first_pct": 0.064538,
+        "third_pct": -0.098334,
+        "move_pp": -0.208445
+      }
+    },
+    "15": {
+      "status": {
+        "held": 51,
+        "back": 42,
+        "inside": 43,
+        "short": 8
+      },
+      "complete": {
+        "count": 93,
+        "times": 57,
+        "utc": 38,
+        "first_pct": 0.176087,
+        "third_pct": 0.092442,
+        "move_pp": -0.027365
+      },
+      "held": {
+        "count": 51,
+        "times": 35,
+        "utc": 23,
+        "first_pct": 0.260968,
+        "third_pct": 0.583409,
+        "move_pp": 0.123719
+      },
+      "back": {
+        "count": 42,
+        "times": 25,
+        "utc": 21,
+        "first_pct": 0.108206,
+        "third_pct": -0.170964,
+        "move_pp": -0.371241
+      }
+    }
+  },
+  "cross": {
+    "3": {
+      "m1_held": 911,
+      "none_by_m1_third": 0,
+      "first_held_by_m1_third": 911,
+      "three_by_m1_third": 0,
+      "later_short": 0,
+      "later_three": 601,
+      "later_back": 310
+    },
+    "5": {
+      "m1_held": 911,
+      "none_by_m1_third": 439,
+      "first_held_by_m1_third": 472,
+      "three_by_m1_third": 0,
+      "later_short": 2,
+      "later_three": 531,
+      "later_back": 378
+    },
+    "15": {
+      "m1_held": 911,
+      "none_by_m1_third": 795,
+      "first_held_by_m1_third": 116,
+      "three_by_m1_third": 0,
+      "later_short": 54,
+      "later_three": 381,
+      "later_back": 476
+    }
+  }
+}
