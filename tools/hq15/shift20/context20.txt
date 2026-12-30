@@ -1,0 +1,15 @@
+5 manually marked contexts, 96 single-cue targets, rejected missing addresses 2378
+617 maps to 615..618; 624 to 619..634; 782 and 796 to 774..808
+No model execution. Other addresses not assessed. Readings still open.
+A part 79 cue 617 number 97 in observations True review manually
+A part 115 cue 782 number 97 in observations False review manually
+A part 119 cue 796 number 97 in observations False review manually
+A zoom 79 cue 617 number 97 in observations True review manually
+A zoom 115 cue 782 number 97 in observations False review manually
+A zoom 119 cue 796 number 97 in observations False review manually
+B part 79 cue 617 number 97 in observations True review manually
+B part 115 cue 782 number 97 in observations False review manually
+B part 119 cue 796 number 97 in observations False review manually
+B zoom 79 cue 617 number 97 in observations True review manually
+B zoom 115 cue 782 number 97 in observations False review manually
+B zoom 119 cue 796 number 97 in observations False review manually

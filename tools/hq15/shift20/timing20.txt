@@ -1,0 +1,8 @@
+readers.py 9898e5f222d8547fd5bbe4e3286ffee0bdf47857f7f7bbb4c8ca73e84b46c7f2
+synthetic, 378 blocks x 2 sides, 5 edits, 13 blocks incl context, all request zoom
+full {'board': 756, 'zoom': 756, 'merge': 86} 1598
+replay {'board': 26, 'zoom': 26, 'merge': 26} 78 per side {'A': 39, 'B': 39}
+hits {'board': 730, 'zoom': 730, 'merge': 60} saved 95.12%
+identical output and evidence 4b1bca41876f3c896059365b110126e6ddcadf1ef24ebfc6974e400d597e8a7e
+PASS unchanged, image bytes, video, profile change/unknown, retry exclusion, damage, invalid anchor
+external calls 0, actual speed unknown
