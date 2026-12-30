@@ -1,0 +1,19 @@
+unassigned remainder attached to first part s 0.0
+1 floor, original order, longest-first 12634.107 12634.107 12634.107
+2 floor, original order, longest-first 6453.945 6465.222 6477.696
+3 floor, original order, longest-first 4393.891 4442.954 4413.783
+4 floor, original order, longest-first 3364.115 3412.715 3392.333
+5 floor, original order, longest-first 2757.016 2787.722 2772.288
+6 floor, original order, longest-first 2352.283 2375.677 2375.44
+7 floor, original order, longest-first 2063.188 2084.57 2091.083
+8 floor, original order, longest-first 1846.367 1875.72 1863.334
+unassigned remainder attached to first part s 70.213
+1 floor, original order, longest-first 12634.107 12634.107 12634.107
+2 floor, original order, longest-first 6418.838 6429.953 6444.056
+3 floor, original order, longest-first 4347.082 4395.288 4367.061
+4 floor, original order, longest-first 3311.455 3359.538 3338.279
+5 floor, original order, longest-first 2700.845 2731.955 2721.868
+6 floor, original order, longest-first 2293.772 2317.366 2314.167
+7 floor, original order, longest-first 2003.006 2024.001 2032.36
+8 floor, original order, longest-first 1784.931 1814.566 1804.632
+inconsistent traces rejected 11566 zero runtime calls. Fixed inter-write gap proxies only.
