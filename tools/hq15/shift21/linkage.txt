@@ -1,0 +1,21 @@
+IDs missing one complete window [2, 4, 18, 23, 28, 83, 105, 131]
+context starts after nonterminal punctuation 116 of 376
+identical text groups 49 cues 139 yes/no 7 6
+A pairs 7430 {'after core': 1136, 'before core': 2207, 'core': 4087, 'cue complete by frame': 2968, 'cue starts after frame': 1776, 'during cue': 2686, 'starts past last sample': 1161}
+A parts by flag (nonexclusive) {'after core': 265, 'before core': 315, 'core': 347, 'cue complete by frame': 349, 'cue starts after frame': 337, 'during cue': 350, 'empty': 1, 'no links': 19, 'starts past last sample': 272}
+B pairs 6208 {'after core': 465, 'before core': 672, 'core': 5071, 'cue complete by frame': 1542, 'cue starts after frame': 1806, 'during cue': 2860, 'starts past last sample': 531}
+B parts by flag (nonexclusive) {'after core': 174, 'before core': 243, 'core': 347, 'cue complete by frame': 333, 'cue starts after frame': 334, 'during cue': 347, 'empty': 1, 'no links': 21, 'starts past last sample': 189}
+after-core identical triples 175 A only 961 B only 290
+All parts reconciled. Archive describes retrospective hypotheses, not verified frame meanings or live inputs.
+start at cue 1 (1-based parts) [1, 2]
+no core cues (1-based parts) [309]
+Так. [488, 1911, 1926, 1941, 1945, 2107, 2116]
+Ні. [796, 1310, 1834, 1932, 1939, 2201]
+ID 2 (18, 47) fewest missing (4, 4, (21, 46)) supplement [(18, 20), (47, 47)]
+ID 4 (59, 94) fewest missing (2, 8, (61, 99)) supplement [(59, 60)]
+ID 18 (382, 408) fewest missing (4, 45, (383, 405)) supplement [(382, 382), (406, 408)]
+ID 23 (473, 499) fewest missing (12, 60, (468, 487)) supplement [(488, 499)]
+ID 28 (576, 602) fewest missing (2, 77, (566, 600)) supplement [(601, 602)]
+ID 83 (1422, 1446) fewest missing (2, 236, (1422, 1444)) supplement [(1445, 1446)]
+ID 105 (1783, 1804) fewest missing (4, 306, (1781, 1800)) supplement [(1801, 1804)]
+ID 131 (2184, 2207) fewest missing (1, 369, (2179, 2206)) supplement [(2207, 2207)]
