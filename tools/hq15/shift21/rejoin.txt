@@ -1,0 +1,5 @@
+Strong 5s peak candidates [347070, 347073, 347074]
+relaxed peak and state at 70,72 [(70, 2, 0), (73, 2, 0), (74, 2, 0), (74, 2, 1)]
+length 46 rejoin offset 91 at part 331; altered signatures [329, 330, 331]
+length 48 rejoin offset 91 at part 331; altered signatures [329, 330, 331]
+Indices start at zero. Rejoin conditioned on historical boundaries. Not a reconstruction of other scores or replies.
