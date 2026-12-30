@@ -1,0 +1,6 @@
+before correction: identical parts + summary; identical multiset; different raw link order: True
+24 synthetic parts, side B, fake service 3 ms (first board 24 ms), no model requests
+calls per run {'board': 24, 'zoom': 24, 'merge': 4}
+independent slots median wall ms (1,2) 205.19 119.35 ratio 1.719 median total wait ms at width 2 0.06
+single service slot median wall ms (1,2) 207.54 194.92 ratio 1.065 median total wait ms at width 2 155.1
+16/16 fixed runs matched serial output including progress. Not an estimate for L1.
