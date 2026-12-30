@@ -1,0 +1,32 @@
+fixed and available ns 217658976700 70213263300 unique readiness vectors 969
+f ns, successful, min/max ns 0 0 1844300748700 1862105589300
+f ns, successful, min/max ns 17553315825 0 1830880896975 1845907494775
+f ns, successful, min/max ns 35106631650 0 1814723848050 1830398535550
+f ns, successful, min/max ns 52659947475 3416 1799773676800 1814790101625
+f ns, successful, min/max ns 70213263300 3655 1783203400000 1801002564500
+minimum f for at least 1 variants: 51976696900 ns successes at threshold 2880
+minimum f for at least 2881 variants: 52475990100 ns successes at threshold 3416
+minimum f for at least 3417 variants: 55398841300 ns successes at threshold 3655
+minimum f for at least 3656 variants: None ns successes at threshold -
+never reach 1800 at width 8 [(7, 10, 10, 9, 2), (8, 9, 10, 9, 2), (8, 10, 9, 9, 2), (8, 10, 10, 8, 2), (9, 8, 10, 9, 2), (9, 9, 9, 9, 2), (9, 9, 10, 8, 2), (9, 10, 8, 9, 2), (9, 10, 9, 8, 2), (9, 10, 10, 7, 2), (10, 7, 10, 9, 2), (10, 8, 9, 9, 2), (10, 8, 10, 8, 2), (10, 9, 8, 9, 2), (10, 9, 9, 8, 2), (10, 9, 10, 7, 2), (10, 10, 7, 9, 2), (10, 10, 8, 8, 2), (10, 10, 9, 7, 2), (10, 10, 10, 6, 2)]
+1 0 work bound / first and last possible elapsed s in model 12634.107 12634.107 12634.107
+1 70213263300 work bound / first and last possible elapsed s in model 12634.107 12634.107 12634.107
+2 0 work bound / first and last possible elapsed s in model 6453.944936 6461.200402 6461.200402
+2 70213263300 work bound / first and last possible elapsed s in model 6418.838304 6426.256582 6426.256582
+3 0 work bound / first and last possible elapsed s in model 4393.890915 4416.100469 4416.100469
+3 70213263300 work bound / first and last possible elapsed s in model 4347.082072 4368.985095 4368.985095
+4 0 work bound / first and last possible elapsed s in model 3363.863904 3379.953638 3379.953638
+4 70213263300 work bound / first and last possible elapsed s in model 3311.203956 3327.622863 3327.622863
+5 0 work bound / first and last possible elapsed s in model 2745.847697 2764.820229 2764.820229
+5 70213263300 work bound / first and last possible elapsed s in model 2689.677087 2708.914509 2709.053255
+6 0 work bound / first and last possible elapsed s in model 2333.836893 2351.428182 2367.416149
+6 70213263300 work bound / first and last possible elapsed s in model 2275.32584 2291.859139 2310.436626
+7 0 work bound / first and last possible elapsed s in model 2039.543462 2065.130961 2074.889609
+7 70213263300 work bound / first and last possible elapsed s in model 1979.360664 2004.525376 2013.928425
+8 0 work bound / first and last possible elapsed s in model 1818.823388 1844.300749 1862.105589
+8 70213263300 work bound / first and last possible elapsed s in model 1757.386782 1783.2034 1801.002565
+Changing f reassigns only the unallocated part, not the other service intervals. Counts are not probabilities.
+fourth ready at 27 32 count 2880 first pass ns 51976696900
+fourth ready at 33 34 count 536 first pass ns 52475990100
+fourth ready at 35 36 count 239 first pass ns 55398841300
+fourth ready at 37 37 count 20 first pass ns None
