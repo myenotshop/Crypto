@@ -1,0 +1,122 @@
+{
+  "simulation": true,
+  "release": false,
+  "archive_window_s": 147.614,
+  "preflight_s": 4.043,
+  "extra_verification_budget_included": false,
+  "quota_wait_s": null,
+  "cases": [
+    {
+      "per_side": 2,
+      "review_slowdown_pct": 0,
+      "forecast_seconds": 16222.054,
+      "margin_s": -10667.749,
+      "factor": 6.848
+    },
+    {
+      "per_side": 2,
+      "review_slowdown_pct": 2,
+      "forecast_seconds": 16510.885,
+      "margin_s": -10956.58,
+      "factor": 6.728
+    },
+    {
+      "per_side": 2,
+      "review_slowdown_pct": 5,
+      "forecast_seconds": 16944.132,
+      "margin_s": -11389.827,
+      "factor": 6.556
+    },
+    {
+      "per_side": 2,
+      "review_slowdown_pct": 10,
+      "forecast_seconds": 17666.21,
+      "margin_s": -12111.905,
+      "factor": 6.288
+    },
+    {
+      "per_side": 4,
+      "review_slowdown_pct": 0,
+      "forecast_seconds": 9073.222,
+      "margin_s": -3518.917,
+      "factor": 12.243
+    },
+    {
+      "per_side": 4,
+      "review_slowdown_pct": 2,
+      "forecast_seconds": 9219.076,
+      "margin_s": -3664.771,
+      "factor": 12.05
+    },
+    {
+      "per_side": 4,
+      "review_slowdown_pct": 5,
+      "forecast_seconds": 9437.858,
+      "margin_s": -3883.553,
+      "factor": 11.77
+    },
+    {
+      "per_side": 4,
+      "review_slowdown_pct": 10,
+      "forecast_seconds": 9802.494,
+      "margin_s": -4248.189,
+      "factor": 11.332
+    },
+    {
+      "per_side": 6,
+      "review_slowdown_pct": 0,
+      "forecast_seconds": 6669.186,
+      "margin_s": -1114.881,
+      "factor": 16.657
+    },
+    {
+      "per_side": 6,
+      "review_slowdown_pct": 2,
+      "forecast_seconds": 6766.96,
+      "margin_s": -1212.655,
+      "factor": 16.416
+    },
+    {
+      "per_side": 6,
+      "review_slowdown_pct": 5,
+      "forecast_seconds": 6913.62,
+      "margin_s": -1359.315,
+      "factor": 16.068
+    },
+    {
+      "per_side": 6,
+      "review_slowdown_pct": 10,
+      "forecast_seconds": 7158.055,
+      "margin_s": -1603.75,
+      "factor": 15.519
+    },
+    {
+      "per_side": 8,
+      "review_slowdown_pct": 0,
+      "forecast_seconds": 5487.73,
+      "margin_s": 66.575,
+      "factor": 20.243
+    },
+    {
+      "per_side": 8,
+      "review_slowdown_pct": 2,
+      "forecast_seconds": 5561.875,
+      "margin_s": -7.57,
+      "factor": 19.973
+    },
+    {
+      "per_side": 8,
+      "review_slowdown_pct": 5,
+      "forecast_seconds": 5673.092,
+      "margin_s": -118.787,
+      "factor": 19.581
+    },
+    {
+      "per_side": 8,
+      "review_slowdown_pct": 10,
+      "forecast_seconds": 5858.453,
+      "margin_s": -304.148,
+      "factor": 18.962
+    }
+  ]
+}
