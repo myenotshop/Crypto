@@ -1,0 +1,14 @@
+Replay, pause, resume, restart, next, no persistence: OK
+03-02 09:30 NY 2026-03-02 16:30:00.000+02:00
+03-16 09:30 NY 2026-03-16 15:30:00.000+02:00
+04-06 09:30 NY 2026-04-06 16:30:00.000+03:00
+fall repeat / spring gap / date rollover OK
+timeline [('priceTime', 1798200000100), ('received', 1798200000220), ('verified', 1798200000400), ('at', 1798200001000), ('decision', 1798200001500)]
+missing / wrong units / bool / late receipt / late check / late snapshot rejected
+device Asia/Tokyo
+Node DOM stub: 8 phases x 6 zones x 5 labels; chart, journal, outcome, decision stayed unchanged
+modified time rejected before replay, UTC and offset intact
+device America/New_York
+Node DOM stub: 8 phases x 6 zones x 5 labels; chart, journal, outcome, decision stayed unchanged
+modified time rejected before replay, UTC and offset intact
+first decision unchanged
