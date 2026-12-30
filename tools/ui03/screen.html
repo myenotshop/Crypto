@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Енот · Первое решение</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c121b;color:#ecf3fb;font:15px/1.48 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1100px;margin:auto;padding:18px 26px 34px}
+header,.line,.brand,nav,.switch{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{padding:0 0 16px;border-bottom:1px solid #2b3b50}
+.brand{font-size:20px;font-weight:700}.brand svg{width:38px;height:34px}
+small,.muted,footer{color:#afc0d6;font-size:13px;font-weight:400}
+em{font-style:normal;font-size:13px;color:#ffd28d;background:#312a22;padding:5px 10px;border-radius:6px;border:1px solid #53442c}
+h1,h2,p{margin:0}h1{font-size:clamp(22px,3.5vw,32px);letter-spacing:-.7px}h2{font-size:17px}
+article,details{border:1px solid #2a394b;border-radius:14px;background:#131e2c;min-width:0;padding:18px}
+.hero{padding:21px 0 15px}.grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(306px,1fr);gap:13px}
+button,select{color:inherit;background:#1c2b3e;padding:9px 13px;border:1px solid #384b61;border-radius:8px;font:inherit;cursor:pointer}
+button:hover,select:hover{background:#273a50}button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid #76efd4}
+button[aria-pressed=true],.primary{color:#0b2923;background:#73e2c3;border-color:transparent;font-weight:600}
+button:disabled{opacity:.4;cursor:default}button[hidden]{display:none}.switch{gap:5px;justify-content:flex-start}.switch button{font-size:13px;padding:7px 11px}
+#chart{width:100%;height:auto;display:block;margin:9px 0}
+nav{justify-content:flex-start;gap:7px;margin-top:14px}
+#why{min-height:72px;margin:10px 0;font-size:16px}
+.good{color:#6ae3be}.amber{color:#ffcb80}.red{color:#ff9d8f}.cool{color:#9bc4ff}
+.kv{display:flex;align-items:baseline;justify-content:space-between;gap:10px;border-bottom:1px solid #2a394b;padding:9px 0}
+.kv b{text-align:right}.kv:last-child{border:0}
+table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:8px 3px}td:last-child,th:last-child{text-align:right}
+th{color:#9fb3c9;font-weight:400;font-size:13px}tr{border-bottom:1px solid #29394c}tr:last-child{border:none}
+#history{margin-top:11px}#history div{display:grid;grid-template-columns:40px 1fr;gap:9px;padding:6px 0}#history b{color:#9dc5f5}
+details{margin-top:13px}summary{cursor:pointer;font-weight:600}.note{margin-top:10px;color:#b8c9de;font-size:14px}
+footer{margin-top:15px;overflow-wrap:anywhere}#strip{display:flex;gap:5px;margin-bottom:15px}
+#strip i{flex:1;height:4px;border-radius:5px;background:#2c3a4e}#strip .seen{background:#75dfc3}
+@media(max-width:760px){main{padding:14px 11px}.grid{grid-template-columns:1fr;gap:10px}article,details{padding:13px}.hero{padding-top:14px}.brand{font-size:18px}.brand svg{width:31px}header{gap:8px}button,select{padding:8px 10px}#why{min-height:0}td,th{padding:7px 2px;font-size:13px}.kv{padding:7px 0}#chart{margin-bottom:3px}}
+</style></head>
+<body><main>
+<header><div class="brand"><svg viewBox="0 0 50 44" aria-hidden="true"><path d="M4 20 4 3 18 8Q25 5 32 8L46 3 46 20 49 26 34 38 25 42 16 38 1 26Z" fill="#a7bcd5"/><path d="M1 25 12 16 25 21 38 16 49 25 35 33 25 28 15 33Z" fill="#263c52"/><circle cx="14" cy="24" r="3" fill="#77eacc"/><circle cx="36" cy="24" r="3" fill="#77eacc"/><path d="M20 34H30L25 39Z" fill="#132333"/></svg>Енот <small>Разведчик · UI03</small></div><em>Учебные свечи · без сделок</em></header>
+<div class="line hero"><div><small>Решение Енота · AI02 v1.1</small><h1 id="title" aria-live="polite"></h1></div>
+<select id="case" aria-label="Учебный эпизод"><option>Эпизод 01</option><option>Эпизод 02</option><option>Эпизод 03</option><option>Эпизод 04</option><option>Эпизод 05</option></select></div>
+<div id="strip"></div>
+<div class="grid"><article>
+<div class="line"><div class="switch"><button id="a">TEST-A</button><button id="b">TEST-B</button></div><small id="clock"></small></div>
+<svg id="chart" viewBox="0 0 540 248" role="img" aria-label="Закрытые свечи по минутам"></svg>
+<div class="muted" id="caption"></div>
+<nav><button class="primary" id="pause">Пауза</button><button id="next">Дальше</button><button id="restart">Сначала</button></nav>
+</article>
+<article><div class="line"><h2 id="status"></h2><small id="rev"></small></div><p id="why"></p><div id="facts"></div><p class="note" id="cost"></p></article>
+<article><div class="line"><h2>Отбор радара</h2><small>Снимок на 5-й минуте</small></div>
+<table><thead><tr><th>Пара</th><th>Оборот</th><th>OI</th><th>Статус</th></tr></thead><tbody id="market"></tbody></table>
+<p class="note">Минимальный оборот 150. Из прошедших отбор Енот наблюдает за парой с наибольшим открытым интересом (OI). Смена графика не меняет выбор.</p></article>
+<article><h2>Как менялся ответ</h2><div id="history"></div></article></div>
+<details><summary>Как проверить решение</summary>
+<p class="note">Первые пять свечей доступны сразу. Каждый следующий шаг добавляет только закрытые свечи, которые успели поступить. Вертикальная черта обозначает конец доступного среза. Если свеча задержалась, на её месте остаётся пропуск.</p>
+<p class="note">Сравни эпизоды 01 и 05 до шестой минуты и после неё. В 02 меняется лидер по OI. В 03 и 04 повторяется задержка данных на разных парах. Все эпизоды учебные и заранее известны разработчикам. Сравнение не доказывает обучение. Ответ действителен только для указанной минуты.</p>
+<p class="note">Цена пересмотра в этом упражнении измеряется минутами ожидания и движением цены в тиках. Прибыль и убыток не считаем. Поиск близких вершин и минимумов не даёт права открыть позицию.</p>
+</details><footer id="foot"></footer></main>
+<script>
+/*READER*/
+const samples=/*DATA*/null;
+const $=id=>document.getElementById(id),label=s=>s.split('#')[0];
+const pairNames=['TEST-A#1','TEST-B#1'];
+const kv=(k,v)=>'<div class="kv"><span class="muted">'+k+'</span><b>'+v+'</b></div>';
+const memo='enot.ui03.1';
+let index=0,t=5,chartName,paused=false,timer,storeOK=true;
+function read(k){try{return JSON.parse(localStorage.getItem(k))}catch{storeOK=false;return null}}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{storeOK=false}}
+function select(i,restore){
+  index=i;const e=samples[i];$('case').selectedIndex=i;
+  const old=restore?read(memo+e.id):null;
+  t=Number.isInteger(old?.t)&&old.t>=5&&old.t<=8?old.t:5;
+  paused=old?.paused===true;chartName=pairNames.includes(old?.chart)?old.chart:rank(e.radar);render();
+}
+function describe(row,log){
+ const d=row.decision;
+ if(d.action==='abstain'){
+   const duplicate=d.issues.find(x=>x[0]==='duplicate');
+   if(duplicate)return ['Отказ от вывода','Получены разные версии свечи №'+duplicate[1]+'. Предыдущая отметка недействительна. Нужен новый эпизод.','red','Конфликт данных'];
+   const m=d.issues.find(x=>x[0]==='missing');
+   return ['Отказ от вывода',m?'Не получена свеча №'+m[1].join(', ')+'. Додумывать её нельзя.':'Данные не прошли проверку.','red','Пропуск данных'];
+ }
+ for(const [side,v] of Object.entries(d.sides)){
+   for(const c of v.comparisons){
+     const h=side==='h',name=h?'вершины':'минимумы',levels=[c.first,c.second].map(k=>row.input.rows.find(x=>x.end===k)[side]);
+     if(c.state==='pair')return ['Наблюдаю за уровнем','Свечи №'+c.first+' и №'+c.second+' дали близкие '+name+' '+levels.join(' и ')+'. Разница '+Math.abs(c.delta_ticks)+' тик. Свеча справа закрылась.','good','Отметка '+levels.join(' / ')];
+     if(c.state==='breached_later'){
+        const prior=row.transitions.find(x=>x[0]===side&&x[1]===c.first&&x[2]===c.second)?.[3];
+        const fact='Свеча №'+c.breach.slot+(h?' поднялась до ':' опустилась до ')+c.breach.price+(h?', выше уровня ':', ниже уровня ')+levels[0]+'.';
+        if(prior==null)return ['Уровень не подтверждён','Когда дошли данные, цена уже пересекла уровень. Отметки в прошлом не было.','amber','Поздние данные учтены'];
+        const changed=d.t===c.breach.known;
+        return [changed?'Снимаю отметку':'Отметка снята',fact+' Предыдущее наблюдение больше не действует.','amber',changed?'Отмена по свече №'+c.breach.slot:'Новой пары нет'];
+     }
+   }
+ }
+ return d.action==='wait'?['Нужно подтверждение','Жду закрытия следующей свечи. Без неё нельзя подтвердить второй экстремум.','cool','Ждать следующую свечу']:
+ ['Нет подтверждённой пары','Подходящего сочетания на этом срезе нет.','amber','Без отметки'];
+}
+function plot(e,log,focus){
+ const bars=cut(e.streams[chartName],t).rows,all=bars.flatMap(b=>[b.h,b.l]);
+ const hi=Math.max(...all)+2,lo=Math.min(...all)-2;
+ const x=k=>31+(k-1)*59,y=p=>199-(p-lo)/(hi-lo)*175;
+ const text=(u,v,msg,color='#aec0d4')=>'<text x="'+u+'" y="'+v+'" font-size="17" text-anchor="middle" fill="'+color+'">'+msg+'</text>';
+ const line=(u,v,w,z,c,d='')=>'<line x1="'+u+'" x2="'+w+'" y1="'+v+'" y2="'+z+'" stroke="'+c+'" stroke-dasharray="'+d+'"/>';
+ let g='';
+ for(let i=0;i<=4;i++){
+   const price=Math.round(lo+(hi-lo)*i/4);
+   g+=line(8,y(price),474,y(price),'#2c3c51')+text(506,y(price)+5,price);
+ }
+ for(let k=1;k<=8;k++)g+=text(x(k),231,k,k<=t?'#c6d5e6':'#68798e');
+ g+=line(x(t)+29,12,x(t)+29,209,'#7f96b2','4 5');
+ for(const b of bars){
+   const u=x(b.end),col=b.c>=b.o?'#70e2c1':'#ff988a';
+   g+=line(u,y(b.h),u,y(b.l),col)+
+   '<rect x="'+(u-11)+'" y="'+Math.min(y(b.o),y(b.c))+'" width="22" height="'+Math.max(2,Math.abs(y(b.c)-y(b.o)))+'" rx="2" fill="'+col+'"/>';
+ }
+ for(let k=1;k<=t;k++)if(!bars.some(b=>b.end===k))g+=text(x(k),110,'?','#ffbf82');
+ if(chartName===focus){
+  const row=log.at(-1);
+  for(const [side,v] of Object.entries(row.decision.sides)){
+   for(const c of v.comparisons){
+    const active=c.state==='pair',prior=row.transitions.some(a=>a[0]===side&&a[3]!=null);
+    if(!active&&!prior)continue;
+    const col=active?'#ffcf80':'#9aabbe',p=bars.find(b=>b.end===c.first)[side];
+    g+=line(x(c.first),y(p),x(t)+23,y(p),col,'6 4');
+    for(const k of [c.first,c.second]){
+     const q=bars.find(b=>b.end===k)[side];
+     g+=text(x(k),y(q)+(side==='h'?-10:21),q,col);
+    }
+   }
+  }
+ }
+ $('chart').innerHTML=g;
+ $('caption').textContent=chartName===focus?'График выбранной пары. Цены в тиках.':'Открыт другой график. Енот по-прежнему наблюдает за '+label(focus)+'.';
+}
+function render(){
+ clearTimeout(timer);
+ const e=samples[index],focus=rank(e.radar),log=evolution(e,t),row=log.at(-1);
+ const [headline,why,color]=describe(row,log);
+ save(memo,index);save(memo+e.id,{t,paused,chart:chartName});
+ $('title').textContent=label(focus)+' · '+headline;
+ $('status').textContent=headline;$('status').className=color;$('why').textContent=why;
+ $('rev').textContent='Версия '+log.length;
+ $('clock').textContent='M1 · минута '+t+' из 8'+(t===8?' · Конец эпизода':'');
+ $('strip').innerHTML=[5,6,7,8].map(n=>'<i class="'+(n<=t?'seen':'')+'"></i>').join('');
+ $('a').setAttribute('aria-pressed',String(chartName===pairNames[0]));
+ $('b').setAttribute('aria-pressed',String(chartName===pairNames[1]));
+ $('facts').innerHTML=kv('Получено свечей',row.input.rows.length+' из '+t)+kv('Допуск','2 тика')+kv('Вход','Закрыт');
+ const prior=row.transitions.find(v=>v[3]!==null);
+ if(prior){
+   const c=row.decision.sides[prior[0]].comparisons.find(v=>v.state==='breached_later');
+   const base=row.input.rows.find(r=>r.end===c.first)[prior[0]];
+   $('cost').textContent='До отмены прошла '+(c.breach.known-prior[3])+' мин. Цена пересекла уровень на '+Math.abs(c.breach.price-base)+' тика. Сделки не было.';
+ }else $('cost').textContent=log.some(x=>x.decision.action==='abstain')?'Без полного среза новый риск запрещён. Пропуск сохранён в журнале.':'Отметка уровня не открывает позицию. Торговая стратегия не подключена.';
+ $('market').innerHTML=Object.entries(e.radar.volumes).map(([s,v])=>'<tr><td>'+label(s)+'</td><td>'+v+'</td><td>'+(e.radar.oi[s]??'—')+'</td><td class="'+(s===focus?'good':'muted')+'">'+(s===focus?'Выбрана':v<e.radar.filter?'Отсев':'Резерв')+'</td></tr>').join('');
+ $('history').innerHTML=log.map((r,i)=>'<div><b>№'+r.decision.t+'</b><span>'+describe(r,log)[3]+'</span></div>').join('');
+ $('foot').textContent=e.id+' · '+e.rule.slice(0,10)+' · HM-L06 · Локальное правило · '+(storeOK?'Шаг сохранён на устройстве':'Без сохранения на устройстве');
+ $('pause').hidden=$('next').hidden=t===8;$('pause').textContent=paused?'Продолжить':'Пауза';
+ plot(e,log,focus);
+ if(!paused&&t<8)timer=setTimeout(()=>{t++;render()},4500);
+}
+$('pause').onclick=()=>{paused=!paused;render()};
+$('next').onclick=()=>{paused=true;t=Math.min(8,t+1);render()};
+$('restart').onclick=()=>select(index,false);
+$('case').onchange=()=>select($('case').selectedIndex,false);
+for(const [i,id] of ['a','b'].entries())$(id).onclick=()=>{chartName=pairNames[i];plot(samples[index],evolution(samples[index],t),rank(samples[index].radar));$('a').setAttribute('aria-pressed',String(i===0));$('b').setAttribute('aria-pressed',String(i===1));save(memo+samples[index].id,{t,paused,chart:chartName})};
+const lastCase=read(memo);
+select(Number.isInteger(lastCase)&&lastCase>=0&&lastCase<samples.length?lastCase:0,true);
+</script></body></html>
