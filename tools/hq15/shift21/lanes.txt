@@ -1,0 +1,5 @@
+serial False width 1 wall wait request_peak union overlap service_peak union overlap ms 207.118 0.048 1.0 181.776 0.0 1.0 181.727 0.0
+serial False width 2 wall wait request_peak union overlap service_peak union overlap ms 117.262 0.056 2.0 109.06 73.353 2.0 109.055 73.305
+serial True width 1 wall wait request_peak union overlap service_peak union overlap ms 206.6 0.031 1.0 181.619 0.0 1.0 181.589 0.0
+serial True width 2 wall wait request_peak union overlap service_peak union overlap ms 200.653 151.393 2.0 191.976 143.774 1.0 182.155 0.0
+16/16 same simulated output; rejected boundary-only overlap and impossible order
