@@ -1,7 +1,7 @@
 """Открытая история Binance USDT-M из data.binance.vision.
 
 python3 history.py archive 2026-06-30 history.json       учебный архив BTC внутри программы
-python3 history.py months BTCUSDT,ETHUSDT 2024-01 2026-06 ПАПКА    M15 и финансирование для бэктеста
+python3 history.py months BTCUSDT,ETHUSDT 2024-01 2026-06 НОВАЯ_ПАПКА    M15 и финансирование для бэктеста, проверяет candles.py
 
 Каждый файл сверяется с его контрольной суммой SHA256. Ключи не нужны.
 Строка: [начало UTC мс, open, high, low, close, оборот USDT].
@@ -12,10 +12,11 @@ import datetime as dt
 import hashlib
 import io
 import json
-import os
 import sys
 import urllib.request
 import zipfile
+
+import candles
 
 ROOT = 'https://data.binance.vision/data/futures/um/'
 KEEP = 500
@@ -90,23 +91,12 @@ def archive(last, target):
 
 
 def months(symbols, first, last, folder):
+    """Полные свечи и ставки либо отказ. Папка новая: старые данные не смешиваются."""
     allowed(last)
-    y, m = map(int, first.split('-'))
-    names = []
-    while f'{y}-{m:02d}' <= last:
-        names.append(f'{y}-{m:02d}')
-        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
-    os.makedirs(folder, exist_ok=True)
-    with futures.ThreadPoolExecutor(16) as pool:
-        for s in symbols.split(','):
-            rows = [r for part in pool.map(lambda n: bars(f'monthly/klines/{s}/15m/{s}-15m-{n}.zip'), names) for r in part]
-            # Ставка финансирования: [время, доля номинала]. Плюс платят лонги.
-            fund = [[int(r[0]), float(r[2])] for part in
-                    pool.map(lambda n: table(f'monthly/fundingRate/{s}/{s}-fundingRate-{n}.zip'), names) for r in part]
-            gaps = sum(b[0] - a[0] != 900000 for a, b in zip(rows, rows[1:]))
-            with open(os.path.join(folder, s + '.json'), 'w', encoding='utf8') as f:
-                json.dump({'symbol': s, 'rows': rows, 'funding': fund}, f, separators=(',', ':'))
-            print(s, len(rows), 'свечей, разрывов', gaps, 'ставок', len(fund), flush=True)
+    try:
+        candles.main(symbols, '15m', first, last, folder)
+    except candles.Refused as e:
+        raise SystemExit('ОТКАЗ ' + str(e))
 
 
 if __name__ == '__main__':

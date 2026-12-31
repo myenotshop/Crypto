@@ -29,9 +29,11 @@ node check.cjs
 Повторить бэктест, около минуты вместе с загрузкой:
 
 ```
-python3 history.py months BTCUSDT,ETHUSDT,SOLUSDT,XRPUSDT,DOGEUSDT,BNBUSDT 2024-01 2026-06 ДАННЫЕ
-node backtest.js ДАННЫЕ progress.json
+python3 history.py months BTCUSDT,ETHUSDT,SOLUSDT,XRPUSDT,DOGEUSDT,BNBUSDT 2024-01 2026-06 НОВАЯ_ПАПКА
+node backtest.js НОВАЯ_ПАПКА progress.json
 ```
+
+Загрузка пишет папку, только если у всех монет полные свечи и ставки финансирования. Причина отказа видна на экране, отчёт лежит в `check.jsonl`. Условия и ограничения: `tools/data01/README.md` в ветке `claude/enot-data-check`.
 
 После правки `trade.js` или `market.js` сборка откажет, пока бэктест не повторён. Сверка с независимым движком описана в [freqtrade/README.md](freqtrade/README.md).
 

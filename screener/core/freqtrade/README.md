@@ -6,8 +6,8 @@
 
 ```
 pip install freqtrade
-python3 ../history.py months BTCUSDT,ETHUSDT,SOLUSDT,XRPUSDT,DOGEUSDT,BNBUSDT 2024-01 2026-06 ДАННЫЕ
-python check.py ДАННЫЕ ВРЕМЕННАЯ_ПАПКА
+python3 ../history.py months BTCUSDT,ETHUSDT,SOLUSDT,XRPUSDT,DOGEUSDT,BNBUSDT 2024-01 2026-06 НОВАЯ_ПАПКА
+python check.py НОВАЯ_ПАПКА ВРЕМЕННАЯ_ПАПКА
 ```
 
 **Результат на H1, ширина 1, шесть монет, 30 месяцев, без финансирования.**
