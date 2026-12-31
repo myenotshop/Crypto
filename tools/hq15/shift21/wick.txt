@@ -1,0 +1,7 @@
+contains whole condition 749 749 103,104,105,106,107,108,109
+contains whole condition 813 814 121,122,123,124,125,126
+direct 4 context only 22 base groups 11 13 negative controls 78
+only one half 120 through 813
+A identical phrases in final 0 lines with both stems 0
+B identical phrases in final 0 lines with both stems 0
+skill 2 includes explicit fallback. Semantic conclusion is manual, not given by the filters.
