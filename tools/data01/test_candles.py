@@ -143,6 +143,11 @@ class Ended(unittest.TestCase):
                     with self.assertRaises(C.Refused) as e:
                         C.complete(bad, '15m', T0, end, end, None, ended)
                     self.assertEqual((e.exception.code, e.exception.at), (code, at))
+        quiet = [[*r[:5], 5. if i < 39 else 0., r[6]] for i, r in enumerate(raw)]
+        with self.assertRaises(C.Refused) as e:
+            C.complete(quiet, '15m', T0, end, end, None, T0 + 39 * size + M)
+        self.assertEqual((e.exception.code, e.exception.at), ('end_mismatch', T0 + 39 * size))
+        C.complete(raw[:-1] + [[*raw[-1][:5], 0., raw[-1][6]]], '15m', T0, end, end, None, end + M)   # конец торгов за окном
         with self.assertRaises(C.Refused) as e:
             C.complete(raw, '15m', T0, end, end, T0 + size, T0 + size)
         self.assertEqual(e.exception.code, 'ended_before')
@@ -278,6 +283,13 @@ class Payments(unittest.TestCase):
             self.refuse('missing', raw[2:], at=T0 + 8 * C.HOUR, listed=T0 + born)
             self.refuse('missing', raw, listed=T0 + born)
         self.assertEqual(len(C.payments(raw[2:], T0, self.END, T0 + 8 * C.HOUR)[0]), len(raw) - 2)
+
+    def test_no_payment_due(self):
+        end = T0 + 24 * C.HOUR
+        self.assertEqual(C.payments([], T0, end, T0 + 16 * C.HOUR)[1], {'payments': 0, 'copies_removed': 0, 'interval_change_unsure': [end]})
+        for listed in (None, T0, T0 + 16 * C.HOUR - 1):
+            with self.assertRaises(C.Refused):
+                C.payments([], T0, end, listed)
 
     def test_interval_change(self):
         h = C.HOUR
@@ -431,6 +443,19 @@ class Files(unittest.TestCase):
         self.stopped(1000, cut=ended + day - M)
         self.assertIn('missing', self.run_main('OLDUSDT', name='three')[0])
 
+    def test_born_and_delisted_in_one_month(self):
+        a, b = C.edge('2024-02')
+        born, ended = a + 100 * 15 * M, a + 1000 * 15 * M
+        self.coin('DUSDT', ('2024-02',), born)
+        for frame in ('1m', '15m'):
+            size = C.SIZE[frame]
+            self.put('DUSDT', frame, '2024-02', [[*r[:5], 7. if r[0] < ended else 0., r[6]] for r in make((b - born) // size, frame, born)])
+        self.rates('DUSDT', '2024-02', range((born // (8 * C.HOUR) + 1) * 8 * C.HOUR, ended, 8 * C.HOUR))
+        error, folder = self.run_main('DUSDT')
+        self.assertEqual(error, '')
+        report = self.report(folder)
+        self.assertEqual((report['listed'], report['ended'], report['bars']), (born, ended, 900))
+
     def test_delisted_needs_proof(self):
         a, b = C.edge('2024-02')
         ended = self.stopped(1000, extra=b - 15 * M)                 # торги возобновились
@@ -471,6 +496,10 @@ class Files(unittest.TestCase):
         self.assertIn('checksum', self.run_main('AUSDT')[0])
         self.web = dict(keep)
         self.put('AUSDT', '15m', '2024-01', make(2976, '15m'), member='other.csv')
+        self.assertIn('member', self.run_main('AUSDT')[0])
+        self.web = dict(keep)
+        self.web[url] = b'not a zip'
+        self.web[url + '.CHECKSUM'] = f"{hashlib.sha256(b'not a zip').hexdigest()}  AUSDT-15m-2024-01.zip".encode()
         self.assertIn('member', self.run_main('AUSDT')[0])
         self.web = dict(keep)
         self.pack('klines/AUSDT/15m', 'AUSDT-15m-2024-01', ['1704067200000,1,x'])

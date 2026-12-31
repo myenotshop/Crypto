@@ -95,6 +95,8 @@ def complete(raw, frame, start, end, now, listed=None, ended=None):
     want = rows[-1][0] + size if rows else first
     if want != stop:
         raise Refused('missing', want, f'нет свечей: {(stop - want) // size}')
+    if ended is not None and ended <= end and not rows[-1][5]:
+        raise Refused('end_mismatch', rows[-1][0])      # в свече последней сделки сделок нет
     quiet = longest = 0
     for r in rows:
         quiet = 0 if r[5] else quiet + size
@@ -139,6 +141,9 @@ def payments(raw, start, end, listed=None):
         rows.append([t, rate])
         last, slot = item, at
     if last is None:
+        # Вышла перед самым концом окна: при самом длинном шаге первый платёж уже за ним.
+        if listed is not None and listed > start and (listed // (8 * HOUR) + 1) * 8 * HOUR >= end:
+            return rows, {'payments': 0, 'copies_removed': 0, 'interval_change_unsure': [end]}
         raise Refused('funding_missing', start)
     if end - slot > last[1] * HOUR:
         raise Refused('funding_missing', slot + last[1] * HOUR)
@@ -206,10 +211,13 @@ def table(kind, name):
     note, data = read(url + '.CHECKSUM').decode().split(), read(url)
     if len(note) != 2 or note[1].lstrip('*') != name + '.zip' or hashlib.sha256(data).hexdigest() != note[0].lower():
         raise Refused('checksum', None, name)
-    with zipfile.ZipFile(io.BytesIO(data)) as z:
-        if z.namelist() != [name + '.csv']:
-            raise Refused('member', None, name)
-        lines = z.read(name + '.csv').decode().splitlines()
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            if z.namelist() != [name + '.csv']:
+                raise Refused('member', None, name)
+            lines = z.read(name + '.csv').decode().splitlines()
+    except (zipfile.BadZipFile, UnicodeDecodeError):
+        raise Refused('member', None, name)
     rows = [line.split(',') for line in lines if line]
     return rows[1:] if rows and rows[0][0] in ('open_time', 'calc_time') else rows
 
@@ -230,6 +238,17 @@ def rates(symbol, month):
         raise Refused('unreadable', None, f'{symbol} ставки {month}')
 
 
+def minutes(symbol, month):
+    """Минуты месяца без дыр внутри. Края проверяет тот, кто спрашивает."""
+    raw = bars(symbol, '1m', month)
+    if not raw or raw[0][0] % MINUTE:
+        raise Refused('unreadable', None, f'{symbol} M1 {month}')
+    for a, b in zip(raw, raw[1:]):
+        if b[0] - a[0] not in (0, MINUTE):
+            raise Refused('missing', a[0] + MINUTE, 'M1')
+    return raw
+
+
 def birth(symbol, first):
     """Первая минута торгов, если архив M1 начинается не раньше месяца first. Иначе None: торги шли раньше.
 
@@ -244,10 +263,7 @@ def birth(symbol, first):
         return None
     if month >= CLOSED_FROM:
         raise Refused('not_listed', None, symbol)
-    raw = bars(symbol, '1m', month)
-    if not raw:
-        raise Refused('unreadable', None, symbol)
-    complete(raw, '1m', *edge(month), now=time.time() * 1000, listed=raw[0][0])
+    raw = minutes(symbol, month)
     return raw[0][0]
 
 
@@ -261,13 +277,9 @@ def death(symbol, first, last):
     """Конец последней минуты со сделкой, если после неё не меньше суток пустых минут до конца окна или архива."""
     after = tail = None
     for month in reversed([m for m in months(symbol, '1m') if first <= m <= last]):
-        raw = bars(symbol, '1m', month)
-        times = [r[0] for r in raw] + ([] if after is None else [after])
-        for a, b in zip(times, times[1:]):
-            if b - a not in (0, MINUTE):
-                raise Refused('missing', a + MINUTE, 'M1')
-        if not raw:
-            raise Refused('missing', edge(month)[0], 'M1')
+        raw = minutes(symbol, month)
+        if after is not None and after - raw[-1][0] != MINUTE:
+            raise Refused('missing', raw[-1][0] + MINUTE, 'M1')
         tail = tail or raw[-1][0] + MINUTE
         after = raw[0][0]
         traded = [r[0] for r in raw if r[5]]
