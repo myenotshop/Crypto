@@ -13,7 +13,8 @@ SRT = 'c82c18d8cafd3f4974945a0584457c06ffae876bc6a9530257bd9107bd64465c'
 MAP = 'c5487b427a6976fd5ae4df6af5d572f51670bdaa6f45d9a2f4ecfbf85f3822cf'
 COUNT = 411614
 TARGETS = (245723, 264071, 298064, 298292)
-GAPS = ((274026, 274155), (294380, 294509), (294693, 294800))
+GAPS = ((274026, 274155), (294380, 294509), (294693, 294800),
+        (286006, 286073), (384886, 384941), (385126, 385228))
 LIMIT = 450 * 1024**2
 
 
@@ -72,6 +73,7 @@ def scan(raw, picks):
     rows = iter(raw.splitlines())
     check(next(rows, None) == b'frame,time_s,mafd_percent', 'timeline header')
     windows = {g: [] for g in GAPS}
+    first, last = min(a for a,_ in GAPS), max(b for _,b in GAPS)
     prev = -1
     n = -1
     for n, line in enumerate(rows):
@@ -82,7 +84,7 @@ def scan(raw, picks):
         prev = t
         if n in picks:
             check((t, change) == picks[n], 'pick vs timeline')
-        if GAPS[0][0] < n < GAPS[-1][1]:
+        if first < n < last:
             for (left, right), points in windows.items():
                 if left < n < right:
                     points.append((change, n, round(t * 1000)))

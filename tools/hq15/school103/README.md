@@ -1,5 +1,7 @@
 # Л1 · Как связаны семь разделов
 
+**[103Я2 · Стрелка и слова о третьей свече](cursor.md)** · [Семь фрагментов](cursor.tsv) · [Проверка](cursor.py)
+
 **[103Я · Почему совпали суммы при разных названиях](names.md)** · [102 упоминания](names.tsv) · [Г56–58 по изображению](https://github.com/myenotshop/Crypto/blob/e2a88cee7d00870f89a78ac9ab03a40615b5494d/tools/bos17/review17/visual.md) · [Тело и закрытие](https://github.com/myenotshop/Crypto/blob/e2a88cee7d00870f89a78ac9ab03a40615b5494d/tools/bos17/review17/lesson56.md)
 
 **[103Ю · Четыре кадра из старого кэша и три пропуска](cache.md)** · [Локальная сверка](cache_review.py) · [Контроль](test_cache.py)

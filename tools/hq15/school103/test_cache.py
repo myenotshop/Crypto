@@ -71,7 +71,7 @@ def test_images(base, z, e):
         out.write(b'frame,time_s,mafd_percent\n')
         for i in range(cr.COUNT):
             t = times[i]/1000 if i in times else round(i/60,6)
-            x = 0.5 if i in (274030,274031,294381) else 0.0
+            x = 0.5 if i in (274030,274031,294381,286072,384887,385127,385227) else 0.0
             out.write(f'{i},{t},{x}\n'.encode())
     original = timeline.read_bytes()
     checksums['timeline.csv'] = cr.sha(original)
@@ -85,7 +85,9 @@ def test_images(base, z, e):
     seal()
     rows, peaks = cr.review(folder)
     require(all(r[-1]=='MISSING' for r in rows) and len(rows)==4, 'no invented PNG')
-    require([len(v[1]) for v in peaks.values()]==[2,1,106], 'ties including zero')
+    require([len(v[1]) for v in peaks.values()]==[2,1,106,1,1,2], 'ties including zero')
+    require([[i for i,_ in peaks[g][1]] for g in cr.GAPS[3:]] ==
+            [[286072],[384887],[385127,385227]], 'first and last interior samples')
     require(all(r[-1]=='MATCH' for r in cr.review(folder,samples)[0]), 'nearby real PNG')
     probe = folder/cr.name(samples[0])
     old = probe.read_bytes()
