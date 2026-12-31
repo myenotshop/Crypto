@@ -65,8 +65,8 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <style>
 body[data-screen=chart] main>:not(header,#enotChart,#trial,#keep),
 body[data-screen=paper] main>:not(header,#keep,#trial,#msg,#pauseWarning,#paper),
-body[data-screen=proof] main>:not(header,#proof,#virtual,#guard,#drift,#memory),
-body[data-screen=radar] main>:is(#enotChart,#keep,#trial,#proof,#virtual,#guard,#drift,#memory,#paper){display:none!important}
+body[data-screen=proof] main>:not(header,#proof,#virtual,#guard,#exam,#drift,#memory),
+body[data-screen=radar] main>:is(#enotChart,#keep,#trial,#proof,#virtual,#guard,#exam,#drift,#memory,#paper){display:none!important}
 #screens{margin:0;gap:4px}
 #screens button{border-color:transparent;background:none;color:var(--muted)}
 #screens button[aria-pressed=true]{color:var(--ink);background:var(--panel);border-color:var(--border);font-weight:650}
@@ -390,6 +390,17 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <div id="pfPlot"></div><div id="pfTip" aria-live="polite">Наведи на строку или нажми на неё, чтобы увидеть числа.</div>
 <div class="frame"><table><thead><tr><th>Версия</th><th>Сделок</th><th>В плюсе</th><th>До расходов</th><th>После расходов</th><th>Диапазон 95%</th><th>Монетка</th><th>Лучше монеток</th></tr></thead><tbody id="pfRows"></tbody></table></div>
 <details><summary>Как это посчитано</summary><p>R — это сколько Енот рисковал в сделке. Результат −0,1 R значит, что при риске 10 USDT сделка в среднем теряет 1 USDT. Монетка входит в те же моменты с таким же стопом, но направление выбирает случайно. Она показывает, есть ли польза от самой структуры.</p><p>Правила записаны до расчёта. Показаны все версии. Одна и та же история уже использована, поэтому это репетиция, не зачёт. Июль–декабрь 2026 в расчёт не входят. Итоговой проверкой они уже не станут: эти месяцы смотрели в других опытах. Для неё нужны новые данные, с января 2027. Монеты выбраны сегодня, ушедшие с биржи не учтены.</p></details>
+</article>
+<article id="exam">
+<style>#exam{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px 16px;margin:14px 0}#exam .row{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;margin:6px 0}#exam td,#exam th{padding:8px 10px;font-size:13px;white-space:normal;text-align:left}#exam .frame{max-height:none}#exam h3{font-size:15px;margin:14px 0 4px}#exam td:first-child,#exam th:first-child{min-width:150px}@media(max-width:700px){#exam td,#exam th{padding:7px 6px}#exam td:first-child,#exam th:first-child{min-width:96px;width:96px}}</style>
+<div class="row"><strong>ИТОГОВАЯ ПРОВЕРКА</strong><small>один раз, на новых данных</small></div>
+<h2 id="exVerdict" style="font-size:20px;margin:8px 0"></h2>
+<p id="exWhy"></p>
+<h3>Сколько ждать, если польза появится</h3>
+<div class="frame"><table><thead><tr><th>Польза на сделку после расходов</th><th>Срок первой проверки</th><th>Второй</th><th>Третьей</th></tr></thead><tbody id="exTerms"></tbody></table></div>
+<h3>Репетиция на придуманном рынке</h3>
+<div class="frame"><table><thead><tr><th>Какой рынок</th><th>Верный ответ</th><th>Что ответила проверка</th></tr></thead><tbody id="exRoutes"></tbody></table></div>
+<details><summary>Как устроена проверка</summary><p>До начала записываются версия, монеты, расходы, срок и правило ответа. После этого их не изменить: новый вариант ждёт новых данных и считается ещё одной попыткой, а порог для неё выше. Ответ читается один раз, в конце срока. Незакрытая сделка считается худшим убытком, пропуск в данных — отказом считать.</p><p>Срок такой, чтобы заметить пользу не реже чем в 80% историй. Истории собраны из кусков настоящей по <span id="exRuns"></span> на строку. Там, где пользы нет, проверка ошиблась не больше чем в <span id="exFalse"></span> историй. Простая проверка, если смотреть на неё после каждой сделки, ошиблась в <span id="exNaive"></span>.</p><p><b>Чего проверка не видит.</b> Допустим, раз в четыре года бывает месяц, где каждая сделка кончается втрое хуже стопа, а в остальное время прибыль крошечная. Пользы в среднем нет, но если такой месяц за срок не случился, проверка может сказать «есть». За пять лет так вышло в <span id="exRare"></span> историй. На истории 2024–2026 такого месяца не было.</p><p>Настоящую проверку Енот сам не начинает, её открывает Стас. Чистые данные начинаются с 01.01.2027: 2026 год уже смотрели в других опытах.</p></details>
 </article>
 <article id="drift">
 <style>#drift{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px 16px;margin:14px 0}#drift .row{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;margin:6px 0}#drift td,#drift th{padding:8px 10px;font-size:13px}#drift tr[data-main] td{font-weight:650}@media(max-width:700px){#drift td:first-child,#drift th:first-child{white-space:normal;width:118px;min-width:118px}}</style>
@@ -5299,6 +5310,23 @@ function live(){
  }catch{$('drLive').textContent='Пробная сделка не включена или журнал не читается.';$('drift').dataset.state='empty'}
 }
 document.getElementById('screens').addEventListener('click',live);setInterval(()=>{if(document.body.dataset.screen==='proof'&&!document.hidden)live()},15000);live();
+})();
+</script><script>
+// Вкладка «Проверка»: есть ли что проверять. Числа из exam.json, ничего не считает и не открывает.
+(()=>{
+const D={"code":"bf3f29345b06dacfe9ce5caed394e37a03fe8cee29589594dbea017f591f2645","progress":"aa12764e5136fda2a79738a39af798493e113c1e144dc57cf445b429385c42f4","runs":1000,"full":200,"months":29.47368421052632,"today":{"able":0,"tried":9,"best":{"tf":"4h","width":3,"netR":-0.01598773840713842,"interval":[-0.12730893693711015,0.0997022425757922]}},"falseYes":[{"world":"samenull","kept":true,"runs":1000,"yes":0,"most":0.005973551516350373,"peak":0,"simple":0,"watch":319,"loss":973},{"world":"same0","kept":true,"runs":1000,"yes":1,"most":0.008182420204197793,"peak":16,"simple":113,"watch":656,"loss":4},{"world":"single","kept":true,"runs":1000,"yes":1,"most":0.008182420204197793,"peak":16,"simple":122,"watch":654,"loss":1},{"world":"fades","kept":true,"runs":1000,"yes":1,"most":0.008182420204197793,"peak":1000,"simple":131,"watch":1000,"loss":0},{"world":"rare","kept":false,"runs":1000,"yes":170,"most":0.2056714248380609,"peak":417,"simple":393,"watch":918,"loss":121}],"terms":[{"mu":0.4,"years":[0.5,0.5,0.5],"seen":1,"wrong":0,"without":1},{"mu":0.2,"years":[1,1,1],"seen":0.98,"wrong":0,"without":0.96},{"mu":0.1,"years":[3,4,4],"seen":0.916,"wrong":0.002,"without":0.916},{"mu":0.05,"years":[null,null,null],"seen":0.83,"wrong":0.001,"without":0.844}],"routes":[{"name":"none","runs":200,"passed":1,"answers":{"nothing":199,"long":1},"years":null,"net":null},{"name":"fooled","runs":200,"passed":200,"answers":{"no":13,"loss":187},"years":2,"net":-0.11337082531785672},{"name":"costs","runs":200,"passed":200,"answers":{"no":200},"years":2,"net":-0.0004188335110719792},{"name":"useful","runs":200,"passed":200,"answers":{"yes":200},"years":1.4125,"net":0.8108733077387497},{"name":"rough","runs":200,"passed":200,"answers":{"yes":200},"years":1.48,"net":0.8091853588199711},{"name":"gone","runs":200,"passed":200,"answers":{"no":191,"unknown":3,"loss":6},"years":1.4125,"net":-0.05807269875321823}],"bad":[]},$=id=>document.getElementById(id),f=(x,n=3)=>(x>0?'+':x<0?'−':'')+Math.abs(x).toFixed(n).replace('.',','),T=D.today,b=T.best;
+const names={'15m':'15 минут','1h':'1 час','4h':'4 часа'},pct=x=>(x*100).toFixed(1).replace('.',',')+'%';
+const term=y=>y===null?'дольше 10 лет':y<1?'полгода':y===1?'год':y===1.5?'полтора года':String(y).replace('.',',')+(y%1?' года':y<5?' года':' лет');
+$('exam').dataset.able=T.able;
+$('exVerdict').textContent=T.able?'Есть что проверять, решает Стас':'Проверять нечего';
+$('exWhy').textContent=T.able?'Допущено версий: '+T.able+' из '+T.tried+'. Протокол записывается до новых данных.':'Ни у одной из '+T.tried+' версий польза после расходов не доказана. Лучшая из них, '+names[b.tf]+', точка ±'+b.width+': '+f(b.netR)+' R на сделку, диапазон от '+f(b.interval[0])+' до '+f(b.interval[1])+'. Новые данные тратить не на что.';
+const row=(box,cells)=>{const tr=document.createElement('tr');for(const c of cells){const td=document.createElement('td');td.textContent=c;tr.append(td)}$(box).append(tr)};
+for(const x of [...D.terms].reverse())row('exTerms',[f(x.mu,2)+' R',...x.years.map(term)]);
+const say={nothing:'проверять нечего',yes:'польза есть',less:'есть, но меньше заявленной',loss:'убыточна',no:'заявленной пользы нет',unknown:'данных не хватило',long:'не проверить за 10 лет'};
+const worlds={none:['Случайный, пользы нет','проверять нечего'],fooled:['Случайный, отбор нарочно обманут','пользы нет'],costs:['Польза есть, но её съели расходы, отбор обманут','пользы нет'],useful:['Тренд, польза есть и после расходов','польза есть'],rough:['Польза есть, цена прыгает через стоп, одну монету сняли','польза есть'],gone:['Польза была, на новых данных пропала','пользы нет']};
+for(const x of D.routes)row('exRoutes',[...worlds[x.name],Object.entries(x.answers).sort((a,b)=>b[1]-a[1]).map(([k,n])=>say[k]+' — '+n).join(', ')+' из '+x.runs]);
+const kept=D.falseYes.filter(x=>x.kept),rare=D.falseYes.find(x=>x.world==='rare'),most=k=>Math.max(...kept.map(x=>x[k]/x.runs));
+$('exRuns').textContent=D.runs;$('exFalse').textContent=pct(most('yes'));$('exNaive').textContent=Math.round(Math.min(...kept.map(x=>x.watch/x.runs))*100)+'–'+Math.round(most('watch')*100)+'%';$('exRare').textContent=pct(rare.yes/rare.runs);
 })();
 </script><script>
 'use strict';

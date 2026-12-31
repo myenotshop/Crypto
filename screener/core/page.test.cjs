@@ -305,6 +305,14 @@ test('сделки на архиве: до выбранной свечи, вкл
  await s.page.locator('#pfPlot [data-v="3"]').click();A.match(await s.page.locator('#pfTip').textContent(),/^1 ч · точка ±1/);A.ok(!await s.page.locator('#trial').isVisible());
  await s.done();
 });
+test('EVAL03: проверять нечего, сроки и репетиция на экране',async()=>{
+ const m=exchange();m.fail='offline';const s=await start(m),R=require('./exam.json'),box=s.page.locator('#exam'),text=x=>s.page.locator(x).textContent();A.ok(!await box.isVisible());
+ await s.page.click('#screens [data-screen=proof]');A.ok(await box.isVisible());for(const x of ['chart','radar','paper']){await s.page.click('[data-screen='+x+']');A.ok(!await box.isVisible(),x)}
+ A.equal(R.today.able,0);A.equal(R.today.tried,9);A.equal(await box.getAttribute('data-able'),'0');A.equal(await text('#exVerdict'),'Проверять нечего');A.match(await text('#exWhy'),/^Ни у одной из 9 версий/);
+ const terms=await s.page.locator('#exTerms tr').allTextContents(),routes=await s.page.locator('#exRoutes tr').allTextContents();A.equal(terms.length,4);A.match(terms[0],/^\+0,05 R/);A.equal(routes.length,6);
+ A.ok(routes.every(x=>/ из 200$/.test(x)&&!/undefined|null|NaN/.test(x)),routes.join());A.ok(!/undefined|null|NaN/.test(await box.textContent()));
+ await s.done();
+});
 test('BRAIN-07: пропала ли польза, ответ на экране и журнал не тронут',async()=>{
  const m=exchange();m.fail='offline';const s=await start(m),R=require('./drift.json'),live=s.page.locator('#drLive');A.ok(!await s.page.locator('#drift').isVisible());
  await s.page.click('#screens [data-screen=proof]');A.ok(await s.page.locator('#drift').isVisible());for(const x of ['chart','radar','paper']){await s.page.click('[data-screen='+x+']');A.ok(!await s.page.locator('#drift').isVisible(),x)}
