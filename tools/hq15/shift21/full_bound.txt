@@ -1,0 +1,98 @@
+{
+  "wall": 111086.107,
+  "target": 5554.30535,
+  "prep": 1862.729,
+  "tail": 65.384,
+  "available": 3626.19235,
+  "thirty": {
+    "Codex": {
+      "boardOnly8": 1509.676375,
+      "zoomOnly8": 1414.751875,
+      "pictures8": 2924.42825,
+      "all8": 3150.923125,
+      "evenIfNoTailFactor": 1.75051285,
+      "withTailFactor": 1.81649606
+    },
+    "Claude Code": {
+      "boardOnly8": 1815.479875,
+      "zoomOnly8": 1562.419125,
+      "pictures8": 3377.899,
+      "all8": 3578.032625,
+      "evenIfNoTailFactor": 1.9877959,
+      "withTailFactor": 2.06272318
+    }
+  },
+  "sides_ms": {
+    "Codex": {
+      "part": 12077411,
+      "zoom": 11318015,
+      "images": 23395426,
+      "merged": 1811959,
+      "unseen": [
+        3,
+        0
+      ],
+      "first": 95889,
+      "count": 798
+    },
+    "Claude Code": {
+      "part": 14523839,
+      "zoom": 12499353,
+      "images": 27023192,
+      "merged": 1601069,
+      "unseen": [
+        3,
+        2
+      ],
+      "first": 179914,
+      "count": 797
+    }
+  },
+  "levels_ms": [
+    1326602,
+    218342,
+    56124
+  ],
+  "proxy8": 5635.344,
+  "proxyOver": 81.03865,
+  "cases": [
+    {
+      "first": 0,
+      "free": 3627.141125,
+      "levels": 3643.516775,
+      "over": 0.948775,
+      "overLevels": 17.324425,
+      "maximumPrep": 1861.780225,
+      "maximumPrepLevels": 1845.404575,
+      "cutBeforeRoot": 7.5902,
+      "cutImagesLevels": 138.5954,
+      "requiredSpeedImages": 1.0051552,
+      "requiredSpeedImages30NoPrep": 2.29945751,
+      "smallestWidth20": 9,
+      "smallestWidth30NoPrep": 18,
+      "lowerIfPrep900": 4592.525125,
+      "lowerIfPrepZero": 3692.525125,
+      "ceiling20": 19.99658422
+    },
+    {
+      "first": 179.914,
+      "free": 3649.630375,
+      "levels": 3666.006025,
+      "over": 23.438025,
+      "overLevels": 39.813675,
+      "maximumPrep": 1839.290975,
+      "maximumPrepLevels": 1822.915325,
+      "cutBeforeRoot": 187.5042,
+      "cutImagesLevels": 318.5094,
+      "requiredSpeedImages": 1.01184728,
+      "requiredSpeedImages30NoPrep": 2.31476675,
+      "smallestWidth20": 9,
+      "smallestWidth30NoPrep": 18,
+      "lowerIfPrep900": 4615.014375,
+      "lowerIfPrepZero": 3715.014375,
+      "ceiling20": 19.91595875
+    }
+  ],
+  "minimumOverWithRounding": 0.946125,
+  "hash": "b7d1db1d63951e90038821e3a29c2154589aa7a0e91f4cefa8fdce0bc1777af9"
+}
