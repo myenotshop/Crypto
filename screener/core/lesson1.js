@@ -52,7 +52,7 @@ class Count{
  }
  fake(name,x,i,o,c){                                        // ложный пробой: за линией только тень. Первый по каждой линии
   if(!x||x.fake||Math.max(x.side*o,x.side*c)>x.side*x.price||this.far(i,x.side)<=x.side*x.price)return;
-  x.fake=true;this.fakes.push({name,k:i,side:x.side,line:x.price});
+  x.fake=true;this.fakes.push({name,k:i,side:x.side,line:x.price,from:x.k});
  }
  begin(i){
   const found=[1,-1].map(s=>[s,this.turned(0,s)]).filter(x=>x[1]);

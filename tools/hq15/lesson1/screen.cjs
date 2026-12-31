@@ -30,7 +30,7 @@ const {chromium}=require('playwright'),path=require('node:path'),{pathToFileURL}
     if(turn){await p.mouse.move(box.x+box.width/2,box.y+box.height/2);await p.mouse.wheel(0,turn)}
     await p.waitForTimeout(90);
     const over=await p.evaluate(()=>{const {labels,hidden,bars}=EnotChart.picture(),x=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
-     return {n:labels.length,hidden,bad:labels.filter((a,i)=>labels.some((b,j)=>i!==j&&x(a,b))||bars.some(b=>x(a,b))||/CONF|BOS/.test(a.text)&&!(a.line!==null&&Math.max(a.y-a.line,a.line-a.y-a.h)<=25)).map(a=>a.text)}});
+     return {n:labels.length,hidden,bad:labels.filter((a,i)=>labels.some((b,j)=>i!==j&&x(a,b))||bars.some(b=>x(a,b))||/CONF|BOS/.test(a.text)&&!(a.line!=null&&Math.max(a.y-a.line,a.line-a.y-a.h)<=25)).map(a=>a.text)}});
     add('подписей',over.n);add('подписей без места',over.hidden);if(over.bad.length){add('наложений',over.bad.length);bad.push([job.coin,job.tf,w.n,'наложение',over.bad])}
    }
    if(!good){add('разошлось');bad.push([job.coin,job.tf,w.n,d.closed,d.say,w.direction,rest,w.marks.filter(x=>!marks.includes(x))])}

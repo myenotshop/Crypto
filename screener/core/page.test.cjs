@@ -206,6 +206,13 @@ test('структура урока 1: на экране то же, что да�
  // Подписи на графике: есть CONF, BOS и точки, друг на друга не ложатся ни при каком масштабе.
  A.equal(await s.d('swings'),'');await s.page.click('#chSwings');A.match(await s.d('swings'),/H:\d+.*L:\d+/);
  A.match(await s.page.locator('#chWait').textContent(),/Последнее: (BOS|CONF).*\n.*BOS\?.*CONF\?.*\nДвижение/);
+ // Доля отката словами: проценты настоящие и отвечают названию.
+ for(const n of [60,150,330,500]){
+  await s.page.evaluate(n=>{const r=document.getElementById('chRange');r.value=n;r.dispatchEvent(new Event('input'))},n);
+  const c=new Enot();for(const r of history['1h'].slice(0,n))c.add([r[0],...r.slice(1,5).map(v=>Math.round(v*100))]);
+  const m=c.main.move(),t=await s.page.locator('#chWait').textContent();
+  if(m.type&&!m.edges){const g=m,x=Math.round(100*Math.abs(g.end.price-g.pull.price)/Math.abs(g.end.price-g.begin.price));A.ok(t.includes('последний откат '+x+'%'),n+' '+x+' '+t)}
+ }
  const box=await s.page.locator('#chPlot').boundingBox();await s.page.mouse.move(box.x+box.width/2,box.y+box.height/2);const all=new Set();
  for(const n of [132,250])for(const turn of [0,300,300,300,-300,-300,-300,-300,-300]){
   if(!turn)await s.page.evaluate(n=>{const r=document.getElementById('chRange');r.value=n;r.dispatchEvent(new Event('input'))},n);

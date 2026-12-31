@@ -67,7 +67,7 @@ volume.priceScale().applyOptions({scaleMargins:{top:.85,bottom:0}});
 const link=chart.addSeries(L.LineSeries,{color:'#facc80',lineWidth:2,lineStyle:L.LineStyle.Dashed,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
 // Линии, которых цена ещё не пробила. Масштаб графика не меняют.
 const rail=(title,lineStyle)=>chart.addSeries(L.LineSeries,{color:'#e7edf7',lineWidth:1,lineStyle,title,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
-const guard=rail('BOS?',L.LineStyle.Dashed),lead=rail('CONF?',L.LineStyle.Dashed),picture=Lesson1View.create(chart,candles,n=>{const t=n?'Подписей без места: '+n+'. Приблизь график, чтобы их увидеть.':'';if(el('Hidden').textContent!==t)el('Hidden').textContent=t});
+const guard=rail('BOS?',L.LineStyle.Dashed),lead=rail('CONF?',L.LineStyle.Dashed),picture=Lesson1View.create(chart,candles,(n,seen)=>{const t=[n?'Подписей без места: '+n+'. Приблизь график, чтобы их увидеть.':'',seen?'':'На этом участке точек не видно. Отдали график или нажми «‹ метка».'].filter(Boolean).join(' ');if(el('Hidden').textContent!==t)el('Hidden').textContent=t});
 const labels=L.createSeriesMarkers(candles,[]);
 const colors={HL:'#65e2bf',HH:'#65e2bf',LL:'#ff9988',LH:'#ff9988'};
 const names={L:'Первый минимум',H:'Первый максимум',HL:'Минимум выше предыдущего',LL:'Минимум ниже предыдущего',LH:'Максимум ниже предыдущего',HH:'Максимум выше предыдущего',EQL:'Равные минимумы',EQH:'Равные максимумы'};
@@ -116,12 +116,12 @@ function senior(rows){
 }
 function facts(s,rows){
  const pct=v=>Math.round(v*100)+'%',m=s.move,e=s.events.at(-1),big=senior(rows),out=[];
- const line=(name,x)=>name+' '+(x?money(x.price,digits)+(x.bodies?' · за линией '+x.bodies+' из 3':''):'пока нет');
+ const line=(name,x)=>name+' '+(x?money(x.price,digits)+(x.bodies?' (уже '+x.bodies+' из 3 свечей за этой линией)':''):'пока нет');
  if(e)out.push('Последнее: '+e.name+(e.up?' вверх':' вниз')+' '+stamp(rows[e.to][0])+', линия '+money(e.price,digits));
  out.push(line('BOS?',s.guard)+' · '+line('CONF?',s.lead));
  if(m.edges)out.push('Движение: боковик между линиями');
- else if(m.type)out.push('Движение: последний откат '+pct(m.part)+' · '+(m.type==='импульсное'?'импульсный тренд':m.type==='классическое'?'классический тренд':m.type==='без названия'?'между импульсным и классическим, лектор названия не дал':'глубже 75%, лектор названия не дал'));
- if(s.pull!=null)out.push('Сейчас откат '+pct(s.pull)+' последнего хода');
+ else if(m.type)out.push('Движение: последний откат '+pct(m.part/100)+' · '+(m.type==='импульсное'?'импульсный тренд':m.type==='классическое'?'классический тренд':m.type==='без названия'?'между импульсным и классическим, лектор названия не дал':'глубже 75%, лектор названия не дал'));
+ if(s.pull!=null)out.push('После последней точки цена откатывалась самое большее на '+pct(s.pull)+' хода');
  if(big)out.push('Старший период, 1 ч: '+(big.direction?saying(big):'жду · '+big.why));
  return out.join('\n');
 }
