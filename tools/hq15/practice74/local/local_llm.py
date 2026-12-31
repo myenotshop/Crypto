@@ -1,7 +1,7 @@
 """Бесплатная проверка локальной модели на ПК: чтение фраз 02.1 через Ollama. Ничего платного, сеть не нужна, ключей нет.
 
 Запуск на ПК с установленным Ollama и скачанной моделью:
-    python local_llm.py ИМЯ_МОДЕЛИ            по умолчанию серии natural3 и natural4
+    python local_llm.py ИМЯ_МОДЕЛИ            по умолчанию серии natural3, natural4 и natural5 (с контекстом)
 Пишет ответы в local/ИМЯ-СЕРИЯ.jsonl один раз и печатает скорость. Ответы оценивает Светочка по закрытым ключам, в этой папке ключей нет.
 Определения терминов читаются из урока 02.1 во время запуска, в файл программы не копируются.
 """
@@ -31,18 +31,23 @@ def terms():
     return out
 
 
-def prompt(phrase):
+def prompt(phrase, context=''):
     t = '\n'.join(f'{n}. {a} — {b}' for n, (a, b) in enumerate(terms(), 1))
     ex = '\n'.join(f'Фраза: {p}\nВідповідь: {json.dumps({"термін": n, "причина": why}, ensure_ascii=False)}' for p, n, why in EXAMPLES)
+    before = f'Попередні фрази (лише щоб зрозуміти, про що мова; їх не оцінюй): {context}\n' if context else ''
     return (f'Терміни уроку:\n{t}\n\n'
-            'Прочитай одну фразу з лекції. Якщо фраза стверджує означення терміна, називає ним місце на графіку або повідомляє, що подія відбулася, '
-            'дай номер терміна і причину «так». Інакше дай 0 і причину: «питання» (фраза питає), «ні» (заперечення), «невідомо» (мовець сам не певен), '
-            '«бракує» (не названо потрібної умови), «згадка» (слово лише згадано, йдеться про інше, про план або умову).\n\n'
-            f'{ex}\n\nФраза: {phrase}\nВідповідь:')
+            'Прочитай одну фразу з лекції. Якщо фраза стверджує означення терміна, називає ним місце на графіку, повідомляє, що подія відбулася, '
+            'або дає правило «якщо умова, то це термін», дай номер терміна і причину «так». Інакше дай 0 і причину: «питання» (фраза лише питає), '
+            '«ні» (термін заперечується), «невідомо» (мовець сам не певен), «бракує» (не названо потрібної умови), '
+            '«згадка» (слово лише згадано, йдеться про інше або про план, або термін стоїть в умові, а не в наслідку).\n'
+            'Якщо мовець виправляє себе («не X, а Y», «X, сорі, Y»), зважай лише на остаточний варіант. '
+            'Заперечення при іншому слові термін не заперечує. Запитання-хвіст «так?» після твердження не робить фразу питанням. '
+            'Види тренду «класичний», «імпульсний», «боковик» не є термінами цього списку.\n\n'
+            f'{ex}\n\n{before}Фраза: {phrase}\nВідповідь:')
 
 
-def ask(model, phrase):
-    body = json.dumps({'model': model, 'prompt': prompt(phrase), 'stream': False, 'format': SCHEMA, 'options': {'temperature': 0, 'num_predict': 300}}).encode()
+def ask(model, phrase, context=''):
+    body = json.dumps({'model': model, 'prompt': prompt(phrase, context), 'stream': False, 'format': SCHEMA, 'options': {'temperature': 0, 'num_predict': 300}}).encode()
     start = time.time()
     with urllib.request.urlopen(urllib.request.Request(URL, body, {'Content-Type': 'application/json'}), timeout=600) as r:
         got = json.loads(r.read())
@@ -55,11 +60,12 @@ def ask(model, phrase):
 
 if __name__ == '__main__':
     model = sys.argv[1]
-    for series in sys.argv[2:] or ('natural3', 'natural4'):
+    for series in sys.argv[2:] or ('natural3', 'natural4', 'natural5'):
         rows = [l.split('\t') for l in (HERE.parent / 'words' / f'{series}.tsv').read_text(encoding='utf-8').splitlines()]
+        rows = [(r[0], r[2], r[3]) if len(r) == 4 else (r[0], r[1], '') for r in rows]     # серия 5: адрес, слой, фраза, контекст
         out, tokens, nanos, seconds = [], 0, 0, 0.0
-        for address, phrase in rows:
-            answer, n, d, p, wall = ask(model, phrase)
+        for address, phrase, context in rows:
+            answer, n, d, p, wall = ask(model, phrase, context)
             tokens, nanos, seconds = tokens + n, nanos + d, seconds + wall
             out.append({'адрес': address, 'ответ': answer, 'токенов_ответа': n, 'токенов_запроса': p, 'секунд': round(wall, 2)})
         name = re.sub(r'[^\w.-]+', '_', model)
