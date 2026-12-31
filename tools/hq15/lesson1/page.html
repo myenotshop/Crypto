@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Енот · Урок 1</title>
+<style>
+:root{color-scheme:light;--bg:#fff;--soft:#f4f4f4;--ink:#191919;--dim:#666;--grid:#e6e6e6;--up:#257de0;--down:#ec4647}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#191919;--soft:#262626;--ink:#efefef;--dim:#9c9c9c;--grid:#333;--up:#338ced;--down:#eb6263}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:16px}h1{font-size:20px;margin:0 0 12px}
+#say{background:var(--soft);border-radius:10px;padding:12px 16px;min-height:104px}#word{font-size:28px;font-weight:700}#why,.dim{color:var(--dim)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}button,select{font:inherit;min-height:44px;padding:0 14px;border:1px solid var(--grid);border-radius:8px;background:var(--soft);color:var(--ink)}
+input[type=range]{flex:1 1 200px;height:44px;min-width:0}#box{position:relative}svg{display:block;width:100%;height:440px;touch-action:pan-y}
+#tip{font-size:13px;min-height:40px;color:var(--dim)}
+svg text{fill:var(--ink);font-size:12px}svg .dim{fill:var(--dim)}table{border-collapse:collapse;width:100%;font-size:15px}td{padding:6px 8px 6px 0;border-top:1px solid var(--grid);vertical-align:top}
+</style></head><body><main>
+<h1>Енот · Урок 1 · структура рынка</h1>
+<div id="say" aria-live="polite"><div id="word"></div><div id="why"></div></div>
+<div class="row"><select id="pick" aria-label="Монета и период"></select><button id="back" aria-label="Свеча назад">◀</button><button id="play">Пуск</button><button id="fwd" aria-label="Свеча вперёд">▶</button><input id="at" type="range" aria-label="Свеча"></div>
+<div id="box"><div id="tip"></div><svg id="g" role="img" aria-label="Свечной график с разметкой Енота"></svg></div>
+<p class="dim">Синяя свеча — цена выросла, красная — упала. Сплошная линия — слом, пунктир — продолжение. Всё, что правее последней свечи, Енот не видит.</p>
+<h2 style="font-size:17px">Что Енот отметил</h2><table id="log"></table>
+<p class="dim">Прошлые свечи Binance, сентябрь 2026. Енот здесь не торгует и не советует сделки. Урок 1 проверен одной стороной.</p>
+</main><script>/*LESSON*/</script><script>
+const DATA=/*DATA*/;const $=id=>document.getElementById(id),FROM=200;let S,i,timer;
+const time=t=>new Date(t*1000).toLocaleString('ru',{timeZone:'Europe/Kyiv',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const price=p=>(p/10**S.step).toLocaleString('ru',{maximumFractionDigits:S.step});
+const word=d=>d>0?'рост':'снижение';
+function load(n){
+ S=DATA[n];
+ if(!S.say){const e=new Lesson1.Enot(),c=e.main;S.say=S.rows.map(r=>{e.add(r);return {...e.say(),lead:c.lead&&{p:c.lead.price,k:c.lead.k},guard:c.guard&&{p:c.guard.price,k:c.guard.k},n:c.log.length};});S.log=c.log;}
+ $('at').min=FROM;$('at').max=S.rows.length-1;go(FROM+60);
+}
+function go(k){i=Math.max(FROM,Math.min(S.rows.length-1,k));$('at').value=i;draw();}
+function text(e){
+ const r=Lesson1.role(e);
+ if(e.kind==='слом')return ['Слом',`Три свечи зашли телом за ${price(e.line)}. Прежний ход кончился`];
+ if(e.kind==='продолжение')return ['Продолжение, '+r,`Три свечи прошли ${price(e.line)}. Откат закончился на ${price(e.price)}`];
+ if(e.kind==='точка')return [r,`${e.side>0?'Вершина':'Минимум'} ${price(e.price)}, после ${e.side>0?'неё':'него'} три встречные свечи`];
+ return ['Начало',`Первая точка ${price(e.price)}`];
+}
+function draw(){
+ const s=S.say[i],W=$('box').clientWidth,H=440,R=74,B=22,n=W<600?45:100,a=Math.max(0,i-n+1),rows=S.rows.slice(a,i+1);
+ $('word').textContent=s.direction>0?'▲ Рост':s.direction<0?'▼ Снижение':'Жду';
+ $('why').textContent=s.why?s.why[0].toUpperCase()+s.why.slice(1)+'.'+(!s.doubt.length||!s.plain?'':s.agree?` При любом счёте это ${word(s.plain)}, спорно только место линии.`:` Сданный счёт говорит «${word(s.plain)}», но при другом счёте выходит иначе.`):'Вершины и минимумы идут в одну сторону, спорных мест нет.';
+ let lo=Math.min(...rows.map(r=>r[3])),hi=Math.max(...rows.map(r=>r[2]));const pad=(hi-lo)*.09||1;lo-=pad;hi+=pad;
+ const w=(W-R)/n,x=k=>(k-a+.5)*w,y=p=>(hi-p)/(hi-lo)*(H-B);let out='';
+ const raw=(hi-lo)/5,ten=10**Math.floor(Math.log10(raw)),tick=Math.max(1,[1,2,5,10].find(m=>m*ten>=raw)*ten);
+ for(let p=Math.ceil(lo/tick)*tick;p<hi;p+=tick){out+=`<line x1="0" x2="${W-R}" y1="${y(p)}" y2="${y(p)}" stroke="var(--grid)"/><text class="dim" x="${W-R+6}" y="${y(p)+4}">${price(Math.round(p))}</text>`;}
+ rows.forEach((r,j)=>{const c=r[4]>=r[1]?'var(--up)':'var(--down)',X=x(a+j),t=y(Math.max(r[1],r[4])),b=y(Math.min(r[1],r[4]));
+  out+=`<line x1="${X}" x2="${X}" y1="${y(r[2])}" y2="${y(r[3])}" stroke="${c}"/><rect x="${X-w*.35}" width="${w*.7}" y="${t}" height="${Math.max(1,b-t)}" fill="${c}"/>`;});
+ for(const [l,name,dash] of [[s.guard,'слом',''],[s.lead,'продолжение','6 4']])if(l){
+  const off=l.p>hi||l.p<lo,Y=l.p>hi?2:l.p<lo?H-B-2:y(l.p);
+  if(!off)out+=`<line x1="${x(Math.max(a,l.k))}" x2="${W-R}" y1="${Y}" y2="${Y}" stroke="var(--ink)" stroke-width="2" stroke-dasharray="${dash}"/>`;
+  out+=`<text x="4" y="${l.p>hi?28:off?Y-4:Y-5}" ${off?'class="dim"':''}>${name} ${price(l.p)}${off?(l.p>hi?' ↑ выше':' ↓ ниже'):''}</text>`;
+ }
+ const log=S.log.slice(0,s.n);
+ for(const e of log){const r=Lesson1.role(e);
+  if(r&&e.k>=a){const up=r[0]==='H'&&r[1]==='H'||r==='LH';out+=`<text x="${x(e.k)}" y="${y(e.price)+(up?-6:15)}" text-anchor="middle" font-weight="700">${r}</text>`;}
+  if(e.kind==='слом'&&e.at>=a)out+=`<line x1="${x(e.at)}" x2="${x(e.at)}" y1="0" y2="${H-B}" stroke="var(--dim)" stroke-dasharray="2 3"/><text class="dim" x="${x(e.at)}" y="${H-B-4}" text-anchor="middle">слом</text>`;}
+ out+=`<text class="dim" x="0" y="${H-5}">${time(rows[0][0])}</text><text class="dim" x="${W-R}" y="${H-5}" text-anchor="end">${time(rows.at(-1)[0])}</text>`;
+ $('g').setAttribute('viewBox',`0 0 ${W} ${H}`);$('g').innerHTML=out;tip(i);
+ $('g').onpointermove=e=>tip(Math.max(a,Math.min(i,a+Math.floor((e.clientX-$('g').getBoundingClientRect().left)/w))));$('g').onpointerleave=()=>tip(i);
+ $('log').innerHTML=log.slice(-8).reverse().map(e=>{const t=text(e);return `<tr><td class="dim">${time(S.rows[e.at][0])}</td><td><b>${t[0]}</b><br>${t[1]}</td></tr>`;}).join('');
+}
+function tip(k){const r=S.rows[k];$('tip').textContent=`${time(r[0])} · откр. ${price(r[1])} · макс. ${price(r[2])} · мин. ${price(r[3])} · закр. ${price(r[4])}`;}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='Пуск';}
+$('back').onclick=()=>{stop();go(i-1)};$('fwd').onclick=()=>{stop();go(i+1)};$('at').oninput=e=>{stop();go(+e.target.value)};
+$('play').onclick=()=>{if(timer)return stop();$('play').textContent='Пауза';timer=setInterval(()=>{if(i>=S.rows.length-1)return stop();go(i+1)},350)};
+$('pick').innerHTML=DATA.map((d,n)=>`<option value="${n}">${d.name}</option>`).join('');$('pick').onchange=e=>{stop();load(+e.target.value)};
+addEventListener('resize',draw);load(0);
+</script></body></html>
