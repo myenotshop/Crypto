@@ -83,7 +83,9 @@ def review(rows):
         x, y = int(r[3]) * 16, int(r[4]) * 16
         text = ' '.join(t for p, a, b, t, st in sorted(first, key=lambda q: q[1]) if a < y and x < b)
         old, new = has(text, r[5]), has(text, r[6])
-        verdict = ('не прослушано' if not text else 'есть оба' if old and new else 'ближе к титру' if old
+        if r[1] == 'сверено':
+            old, new = False, old           # журнал сам подтвердил титр
+        verdict = ('не прослушано' if not text else 'помета, вручную' if r[1] == 'помета' else 'есть оба' if old and new else 'ближе к титру' if old
                    else 'ближе к журналу' if new else 'смотреть вручную')
         table.append((r[0], r[2], r[7], verdict))
     return out, table
@@ -119,7 +121,7 @@ def selftest():
     rows.append((1, at, END, '', 'нет речи'))
     out, table = review(rows)
     assert not any(out.values()), {k: v[:3] for k, v in out.items()}
-    assert len(table) == 118 and sum(t[3] == 'ближе к журналу' for t in table) >= 60
+    assert len(table) == len(journal()) and sum(t[3] == 'ближе к журналу' for t in table) >= 60
     raw = 'проход\tс_отсчёта\tдо_отсчёта\tуслышано\tстатус\n' + '\n'.join('\t'.join(map(str, r)) for r in rows) + '\n'
     assert parse(raw) == rows
     k = 0

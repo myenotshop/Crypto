@@ -3,7 +3,7 @@
 python3 -B build.py          проверить сохранённые файлы и подмены
 python3 -B build.py --write  пересобрать
 
-Пометки в тексте: ‹слово› слышно отчётливо одной стороне; ‹~слово› вероятно;
+Пометки в тексте: ‹слово› слышно отчётливо первой стороне, итог второго слуха в second-g71.tsv; ‹~слово› вероятно;
 слово‹≈чтение› спорно, титр оставлен; слово‹*› чтения нет. Реплика ‹+ …› или ‹+~ …› вставка между титрами.
 Знаки ? внутри текста принадлежат речи, а не редактору. Окно в журнале — где искать, а не границы слова.
 """
@@ -14,6 +14,7 @@ HERE = Path(__file__).resolve().parent
 SRT = HERE.parents[2] / 'курс-транскрипции' / '1. Лекція Структура ринку.srt'
 SHA = 'c82c18d8cafd3f4974945a0584457c06ffae876bc6a9530257bd9107bd64465c'   # с завершающим LF, как в описи 00
 SURE = {'отчётливо': '‹{}›', 'вероятно': '‹~{}›'}
+SECOND = HERE / 'second-g71.tsv'      # итог сверки со вторым слушателем, цитаты проверяет g71_check.py
 WINDOWS = HERE.parent / 'school103' / 'windows-103ya17.tsv'
 
 
@@ -37,6 +38,7 @@ def stamp(t):
 
 
 def build(raw, table):
+    second = {q[0]: (q[1], q[2]) for q in (l.split('\t') for l in SECOND.read_text(encoding='utf-8').rstrip('\n').split('\n')[1:])}
     need(hashlib.sha256((raw.rstrip('\n') + '\n\n').encode()).hexdigest() == SHA or
          hashlib.sha256((raw.rstrip('\n') + '\n').encode()).hexdigest() == SHA or
          hashlib.sha256(raw.encode()).hexdigest() == SHA, 'исходный SRT другой')
@@ -53,8 +55,9 @@ def build(raw, table):
         need(len(r) == 15, 'столбцы ' + r[0])
         i, kind, n, a, c, old, new, sure = r[0], r[1], int(r[2]), int(r[3]), int(r[4]), r[5], r[6], r[7]
         ids.append(i)
-        need(r[10] == 'Людочка' and sure in ('отчётливо', 'вероятно', 'спорно'), 'первая сторона ' + i)
-        need(r[11] == 'нет', 'второй слух не подтверждён, поле менять только с журналом ' + i)
+        need(r[10] in ('Людочка', 'Слушатель') and sure in ('отчётливо', 'вероятно', 'спорно'), 'первая сторона ' + i)
+        need(r[10] == 'Людочка' or (sure, r[11]) == ('спорно', 'нет'), 'одно чтение слушателя выдано за решение ' + i)
+        need(second.get(i) == (r[2], r[11] if r[10] == 'Людочка' else 'только слушатель'), 'второй слух не сходится с журналом сверки ' + i)
         if kind == 'вставка':
             need((a, c) == (cues[n - 1][2], cues[n][1]), 'время вставки ' + i)
             need(c > a, 'вставка без промежутка ' + i)
@@ -74,6 +77,7 @@ def build(raw, table):
         else:
             out = SURE[sure].format(new)
         fix.setdefault(n, []).append((i, old, out))
+    need(set(ids) == set(second), 'состав журнала сверки')
     need(ids == [f'R{k:03}' for k in range(1, len(ids) + 1)], 'номера журнала')
     need(not any(x in table for x in '‹›≈'), 'редакторский знак в журнале')
     srt, txt, link, no = [], [], ['рабочий_№\tисходный_№\tс_мс\tдо_мс\tжурнал'], 0
@@ -100,7 +104,7 @@ def build(raw, table):
             txt.append(f'[{stamp(x)[:8]} · после №{n}] {t}')
             link.append(f'{no}\tпосле {n}\t{x}\t{y}\t{i}')
     need(back == [q[3] for q in cues], 'обратная сборка')
-    head = ('# Л1 · рабочая расшифровка. Второй слух НЕ подтверждён. Не выдавать ученику.\n'
+    head = ('# Л1 · рабочая расшифровка. Второй слух: сверены только адресные отрезки, вся дорожка ещё нет. Не выдавать ученику.\n'
             '# Пометки ‹…› объяснены в README.md, основания в corrections.tsv.\n')
     return {'L1-work.srt': '\n\n'.join(srt) + '\n', 'L1-work.txt': head + '\n'.join(txt) + '\n', 'map.tsv': '\n'.join(link) + '\n'}
 
@@ -116,7 +120,8 @@ def main():
     rejected = 0
     for a, b, why in (('\t1697\t5105280\t', '\t1697\t5105281\t', 'время'), ('\tпри висходному\t', '\tпри нисходному\t', 'в титре нет'),
                       ('\t1134\t3581760\t3582640\t', '\t1134\t3581760\t3582641\t', 'время вставки'),
-                      ('R002\t', 'R003\t', 'номера журнала'), ('\tЛюдочка\tнет\t', '\tЛюдочка\tда\t', 'второй слух'),
+                      ('R002\t', 'R003\t', 'второй слух'), ('\tЛюдочка\tиначе\t', '\tЛюдочка\tсовпало\t', 'второй слух'),
+                      ('\tспорно\t-\tнет\tСлушатель', '\tвероятно\t-\tнет\tСлушатель', 'одно чтение'),
                       ('\tвін ні на\t', '\tвін ‹ні› на\t', 'редакторский знак')):
         need(a in table, 'нет места подмены ' + a)
         try:
@@ -128,7 +133,7 @@ def main():
         build(raw.replace('тілом трохи свічок', 'тілом двох свічок'), table)
     except Bad:
         rejected += 1
-    need(rejected == 7, 'пропущена подмена')
+    need(rejected == 8, 'пропущена подмена')
     # каждая запись журнала целиком входит в опись отрезков для второго слушателя
     spans = [tuple(int(x) for x in l.split('\t')[1:3]) for l in WINDOWS.read_text(encoding='utf-8').rstrip('\n').split('\n')[1:]]
     for l in table.rstrip('\n').split('\n')[1:]:
