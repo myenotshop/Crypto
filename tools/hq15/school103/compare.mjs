@@ -65,6 +65,7 @@ function compare(read,extra=false){
  const values=([h,t,b,l,c])=>[h,t,b,l,c?b:t,c?t:b,(t+b)/2,h===null?null:(h+l)/2]
  const order=['J','F0','F1','M','A','Y']
  if(extra){
+   ok(createHash('sha256').update(read('sequence-edges.tsv')).digest('hex')==='972647c52ab19e33c262842e3996ab76e15fb1b3fb333a0603a139818c4a5a64','edge input changed')
    const edge=tab('sequence-edges.tsv').slice(1)
    for(let [key,f,x] of [['J',245754,1065],['F0',259555,1214],['F1',260623,1182],['M',274288,1149]]){
      let row=edge.filter(a=>+a[0]===f&&+a[1]===x)
@@ -147,6 +148,7 @@ function testN(read,output){
  const result={rows:rows.length,firstFourAndMay:pass.length,MarchUnknown:unknown.length,MarchNegative:pass.length-unknown.length-strict.length,MarchPositive:strict.length,range:[Math.min(...edges),Math.max(...edges)],unstableComparisons:lines.length-1,detected:bad.length}
  return {log:JSON.stringify(result)+'\n',sensitivity:lines.join('\n')+'\n'}
 }
+import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 const read=f=>readFileSync(new URL(f,import.meta.url),'utf8').replaceAll('\r','')
 const out=compare(read)
@@ -156,7 +158,7 @@ for(const [name,value] of Object.entries({'compare.tsv':out,'sensitivity.tsv':se
 }
 const extra=compare(read,true)
 if(process.argv[2]==='extra.tsv')process.stdout.write(extra)
-else{
+else if(!process.argv[2]){
  if(read('extra.tsv')!==extra)throw Error('extra.tsv')
  for(const s of [out,extra]){
    let rows=s.trim().split('\n').slice(1).map(x=>x.split('\t'))
@@ -166,3 +168,42 @@ else{
  }
  console.log(log.trimEnd())
 }
+
+function restart(table){
+ const data=table.trim().split('\n').slice(1).map(x=>x.split('\t')).filter(r=>r[1]==='первая встречная')
+ const pass=data.filter(a=>[9,10,12].every(i=>a[i]==='да'))
+ if(data.length!==16||pass.length!==12||new Set(pass.map(a=>a.slice(3,8).join('|'))).size!==7)throw Error('fixed')
+ const result=[['перенос','признак','J','F0','F1','M','A','Y','рисунок_счёта']]
+ for(let row of data){
+   const tracks=row.slice(3,9).map(cell=>{
+     // Signed displacement from the first. Subtract old origin on a failed comparison.
+     let base=0,counts=[1]
+     for(let v of cell.split(',').map(Number)){
+       if(!Number.isFinite(v))throw Error('coordinate')
+       if(v>base)counts.push(counts.at(-1)+1)
+       else {base=v;counts.push(1)}
+     }
+     return counts.join(',')
+   })
+   const compatible=tracks.join('|')==='1,2,3|1,2,1|1,2,3|1,2,3|1,2,3|1,1,2,3'
+   if(row[2]==='закрытие'&&!compatible)throw Error('restart')
+   result.push([row[0],row[2],...tracks,compatible?'да':'нет'])
+ }
+ return result.map(r=>r.join('\t')).join('\n')+'\n'
+}
+const r=restart(extra)
+if(process.argv[2]==='restart.tsv')process.stdout.write(r)
+else if(!process.argv[2]&&read('restart.tsv')!==r)throw Error('restart.tsv')
+const edges=read('sequence-edges.tsv').trim().split('\n')
+let mutations=0
+for(let i=1;i<edges.length;i++)for(let j=0;j<7;j++){
+ const row=edges[i].split('\t');row[j]=String(+row[j]+1)
+ const changed=edges.with(i,row.join('\t')).join('\n')+'\n'
+ let caught=false
+ try{compare(p=>p==='sequence-edges.tsv'?changed:read(p),true)}
+ catch(e){if(e.message!=='edge input changed')throw e;caught=true}
+ if(!caught)throw Error('edge revision')
+ mutations++
+}
+if(mutations!==91)throw Error('mutations')
+if(!process.argv[2])console.log('changed fields detected by digest',mutations)

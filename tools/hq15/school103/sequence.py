@@ -70,6 +70,20 @@ def main(p0,pe,*files):
             need(src in ('0','E') and round(n*1000/60)==int(t),'clock')
             b=load(z if src=='0' else e,name,hashes[str(n)])
             return np.asarray(Image.open(io.BytesIO(b)).convert('L'))
+        for n in (273462,273533,273560):
+            b=pic(n)
+            t,src,cue=frames[n]
+            need(cue=='1506' and cues[1506][0]<=int(t)<cues[1506][1],'prior time')
+            early=n==273462
+            xs=[1216,1228,1240] if early else [1149,1161,1172]
+            shift=127 if early else 0
+            for x,(u,v),tone in zip(xs,[(397,494),(397,451),(451,534)],[225,154,154],strict=True):
+                lines=(np.flatnonzero((b[210:650,x-3:x+4]<130).all(axis=1))+210+shift).tolist()
+                need(465 in lines,'CONF')
+                lines.remove(465)
+                need(len(lines)==2 and lines[0]==u and abs(lines[1]-v)<=1,'two before')
+                y=(u+v)//2-shift
+                need(abs(np.median(b[y-3:y+4,x-3:x+4])-tone)<5,'tone')
         points=[273746,273768,273821,273929,273961,274010,274026,274155,274169,274288,274376,274526]
         expected=[1507]*3+[1508]*2+[1509]*2+[1510]*2+[1511,1512,1513]
         print('снимок','мс','фраза','x1161','x1172','x1184','x1196','x1208','x1220','вид',sep='\t')
