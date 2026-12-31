@@ -1,0 +1,14 @@
+{
+  "conditions": "one side, all 378 complete, 38 lower merges missing, no retries, cold probe",
+  "estimate": [
+    44,
+    53
+  ],
+  "unchangedWithHits": 39,
+  "maxByTree": 76,
+  "tests": 14,
+  "negative": 3,
+  "replayed": 236,
+  "shadow": 236,
+  "hash": "daf1d6b3fb0e6b3b20ca96156942d3cc23cf02d329fee078a946c6724ff3b165"
+}
