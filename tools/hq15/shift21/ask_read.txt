@@ -1,0 +1,51 @@
+{
+  "changed": 149,
+  "rejected": 112,
+  "marked": {
+    "keys": 138,
+    "groups": 90,
+    "distinctCues": 1002,
+    "followOwn": 30,
+    "noFollowOwn": 25,
+    "followAvailable": 101,
+    "noFollowAvailable": 0,
+    "startMissing": [],
+    "wholeHere": 100,
+    "wholeElse": 14,
+    "groupsTooWide": [
+      "Q232",
+      "Q294",
+      "Q473",
+      "Q723",
+      "Q876",
+      "Q890",
+      "Q1053",
+      "Q1155",
+      "Q1785",
+      "Q1792",
+      "Q1869",
+      "Q1953",
+      "Q2015",
+      "Q2020"
+    ]
+  },
+  "extra": {
+    "keys": 11,
+    "groups": 10,
+    "distinctCues": 238,
+    "followOwn": 5,
+    "noFollowOwn": 3,
+    "followAvailable": 9,
+    "noFollowAvailable": 0,
+    "startMissing": [],
+    "wholeHere": 7,
+    "wholeElse": 1,
+    "groupsTooWide": [
+      "E959",
+      "E2119",
+      "E2150"
+    ]
+  },
+  "uniqueRead": 1149,
+  "hash": "e942689346ce4a2b414af59c29397987c68a208269fe88fb34d98d44319f3e64"
+}
