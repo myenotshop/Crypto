@@ -1,7 +1,7 @@
 'use strict';
 // Сделка без экрана: журнал, наблюдение, команды устройств. Правила в SERVICE.md. Файл, часы и источник приходят снаружи.
 const crypto=require('node:crypto'),Trade=require('./trade.js'),Virtual=require('./account.js'),Source=require('./source.js'),{next}=require('./market.js');
-const FORMAT=1,HOLE=45000,BEAT=60000,LATE=Trade.base.late,OLD=60000,AHEAD=5000,STILL=60000,KINDS=['open','start','stop','watch','lost','step','command','device','screens','restore'];
+const FORMAT=1,HOLE=45000,BEAT=60000,LATE=Trade.base.late,OLD=60000,AHEAD=5000,STILL=45000,KINDS=['open','start','stop','watch','lost','step','command','device','screens','restore'];
 const clone=x=>JSON.parse(JSON.stringify(x)),sha=t=>crypto.createHash('sha256').update(t).digest('hex').slice(0,16);
 const line=(prev,rec)=>{const body=JSON.stringify(rec),hash=sha(prev+body);return {hash,text:hash+' '+body+'\n'}};
 // Номер сделки — время свечи входа. У плана и у выросшей из него позиции он один.
@@ -74,20 +74,22 @@ function open({io,get,local=Date.now,mono=()=>performance.now(),engine,source,pl
   if(!ref){if(Math.abs(server-l)>90000)throw Error('Часы компьютера и Binance расходятся. Проверь время на компьютере.');return rebase()}
   const off=drift(ref);
   // Раз в час точка обновляется, чтобы не копился обычный уход часов. Медленное отставание при этом заметно.
-  if(Math.abs(off)<=AHEAD){run=null;if(m-ref.m>36e5)rebase();return}
+  // Без связи кварц уходит до 200 миллионных, на столько допуск растёт.
+  if(Math.abs(off)<=AHEAD+(m-ref.m)/5000){run=null;if(m-ref.m>36e5)rebase();return}
   // Компьютер спал: счётчик стоял, а часы прошли столько же, сколько биржа.
   if(off>0&&anchor&&Math.abs(server-anchor.t-(l-anchor.l))<=AHEAD)return rebase();
-  // Расхождение не должно быть вечным: полминуты ровного хода рядом с часами компьютера, и точка новая. Отставшему нужно быть к ним ближе прежнего.
+  // Расхождение не должно быть вечным: полминуты ровного хода рядом с часами компьютера, и точка новая. Отставшему и дальше от них нужно пять минут.
   if(!run||!was||Math.abs(drift(was))>3000||Math.abs(drift(run))>3000)run={t:server,m};
-  else if(m-run.m>=30000&&Math.abs(server-l)<=90000&&(off>0||Math.abs(server-l)<Math.abs(ref.t+m-ref.m-l)))return rebase();
+  else if(m-run.m>=30000&&Math.abs(server-l)<=90000&&(off>0||m-run.m>=300000||Math.abs(server-l)<Math.abs(ref.t+m-ref.m-l)))return rebase();
   throw Error(off<0?'Источник отстаёт или замер.':'Часы компьютера и Binance расходятся. Проверь время на компьютере.');
  }
- // Время живое, а свечи могут стоять. Минута без единой сделки — цену считаем неизвестной.
+ // Время живое, а свечи могут стоять. 45 секунд без единой сделки — цену считаем неизвестной.
  let still=null;
  function moving(d){
   const key=d.open?[...d.open,d.trades].join():'',m=mono();
-  if(!key||still?.key!==key){still={key,m};return}
-  if(m-still.m>STILL)throw Error('Свечи не меняются больше минуты: нет сделок или источник замер.');
+  // Между свечами текущей нет: счёт неподвижности не сбрасываем.
+  if(!still||key&&still.key!==key){still={key,m};return}
+  if(m-still.m>STILL)throw Error('Свечи не меняются: нет сделок или источник замер.');
  }
  const src=Source.make(get,{local,checked});
  function put(rec){

@@ -179,7 +179,7 @@ test('источник замер целиком: «стоит» не возвр
  for(const fail of ['frozen','lag']){
   const w=world(11);await w.until(v=>has(v)&&v.protection==='ok');const at=w.m.now;
   if(fail==='frozen'){w.m.fail='stale';for(let i=0;i<240;i++){w.m.now+=15000;w.m.stale=w.m.now-at;await w.k.look();if(w.m.now-at>45000)A.equal(w.k.view().protection,'unknown',String(i))}}
-  else{w.m.fail='stale';w.m.stale=60000;const v=await w.go(20*60000);A.equal(v.protection,'unknown')}
+  else{w.m.fail='stale';w.m.stale=60000;const v=await w.go(4*60000);A.equal(v.protection,'unknown')}
   A.equal(w.k.view().gapCount,1);w.m.fail='';const v=await w.go(60000);A.equal(v.alive,true);A.equal(v.gapCount,1);A.deepEqual(v.gaps[0].why,['source']);
  }
 });
@@ -253,4 +253,21 @@ test('время живое, свечи стоят больше минуты: з
 test('журнал появился после запуска: прочитан и продолжен',async()=>{
  const a=world(11);await a.until(has);const text=a.f.text,deal=a.k.view().deal;
  for(const plan of [undefined,{symbol:'BTCUSDT',tf:'1h',risk:.01}]){const w=world(11);w.m.now=a.m.now;w.m.fail='offline';w.f.text='';w.open({plan});await w.go(60000);w.f.text=text;w.m.fail='';const v=await w.go(60000);A.equal(v.deal,deal);A.equal(v.alive,true)}
+});
+test('часы компьютера спешат, источник прыгнул и вернулся: оживает за шесть минут',async()=>{
+ for(const [skew,jump] of [[10000,15000],[5000,8000],[20000,31000],[80000,31000],[-10000,15000],[80000,80000]]){
+  const w=world(11),get=w.m.get;let on=false;w.skew=skew;w.open({get:async r=>{const x=await get(r);return on&&r==='time'?{serverTime:x.serverTime+jump}:x}});await w.until(v=>has(v)&&v.protection==='ok');
+  on=true;await w.go(2*60000);on=false;const v=await w.go(6.5*60000);A.equal(v.alive,true,skew+' '+jump+' '+v.trouble);
+ }
+});
+test('кварц ушёл за сутки и четверо без связи: оживает сразу',async()=>{
+ for(const ppm of [100,-100])for(const days of [1,4]){
+  const w=world(11);await w.until(v=>has(v)&&v.protection==='ok');w.m.fail='offline';const gone=days*24*H,off=Math.round(gone*ppm/1e6);
+  for(let i=0;i<days*24;i++){w.m.now+=H;await w.k.look()}w.skew+=off;w.slept-=off;w.m.fail='';const v=await w.go(60000);A.equal(v.alive,true,ppm+' '+days+' '+v.trouble);
+ }
+});
+test('свечи замерли до конца часа и дальше: «живым» не становится ни разу',async()=>{
+ const w=world(11),get=w.m.get;let cache=null;w.open({get:async r=>{const x=await get(r);if(!r.startsWith('klines'))return x;if(cache==='on')cache=x;return cache||x}});await w.until(v=>has(v)&&v.protection==='ok'&&w.m.now%H>5*60000&&w.m.now%H<10*60000);
+ cache='on';const at=w.m.now;for(let i=0;i<300;i++){w.m.now+=15000;await w.k.look();if(w.m.now-at>105000)A.equal(w.k.view().alive,false,String((w.m.now-at)/1000))}
+ cache=null;const v=await w.go(60000);A.equal(v.alive,true);
 });
