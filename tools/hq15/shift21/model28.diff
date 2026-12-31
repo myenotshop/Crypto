@@ -1,0 +1,122 @@
+--- a/tools/hq15/shift21/witness.py
++++ b/tools/hq15/shift21/witness.py
+@@ -42,8 +42,22 @@
+     return (addr,chain[-1],target['input'],target['output'],last['input'],last['output'],
+             body.index(phrase),phrase in final[field])
+ # Independent snapshot of all supporting records, SRT rows and already verified spans.
+-frozen_cues=tuple(m['c'][n] for n in range(1,len(m['c'])+1))
+-frozen_spans=tuple(tuple(pair) for pair in m['spans'])
++def clean_inputs():
++    from context20b import parse
++    cue_map=parse(Path(sys.argv[1]).read_bytes())
++    require(m['strict'](tuple(cue_map.values()),tuple(m['c'].values())))
++    independent=m['original']
++    require(independent['e']['ref']==dict(archive))
++    windows=tuple(tuple(p) for p in independent['e']['spans'])
++    require(m['strict'](windows,tuple(m['spans'])))
++    require(sum(independent['checked'](j,range(lo,hi+1)) for j,(lo,hi) in enumerate(windows))==len(archive))
++    return tuple(cue_map.values()),windows
++frozen_cues,frozen_spans=clean_inputs()
++def reject_missing(fn):
++    def wrapper(*args,**kwargs):
++        try:return fn(*args,**kwargs)
++        except KeyError as ex:raise Incomplete('missing reference') from ex
++    return wrapper
+ def authenticated(packet,claim,row):
+     # Reconstruct the packet from the snapshot, without the live ref, c or span dictionaries.
+     source=dict(archive)
+@@ -63,6 +77,7 @@
+     wanted=(row,key,inp,out,(start,start+len(phrase)),(s,blocks,ranges,holes,tuple(views)))
+     require(m['strict'](packet,wanted))
+ baseline=tuple(stage(r,dict(archive)) for r in a["rows"])
++@reject_missing
+ def check(issued,packets,claims):
+     expected=baseline
+     require(type(issued)==dict and len(issued)==len(archive))
+--- a/tools/hq15/shift21/exceptions.py
++++ b/tools/hq15/shift21/exceptions.py
+@@ -11,7 +11,9 @@
+ require(data.splitlines()[0]==a['data'].splitlines()[0])
+ rows=a['rows']+tuple(tuple(x) for x in list(csv.reader(io.StringIO(data.decode()),delimiter='\t'))[1:])
+ require(len(rows)==30 and len({(x[1:5],x[5]) for x in rows})==30)
++@w['reject_missing']
+ def issue(row):
++    require(any(m['strict'](row,r) for r in rows))
+     ref=dict(archive)
+     packet=a['match'](row)
+     claim=stage(row,ref)
+@@ -19,11 +21,13 @@
+     require(claim[:1]==(packet[1],) and claim[2:4]==packet[2:4] and claim[6]==packet[4][0])
+     return (packet,claim)
+ sealed=tuple(issue(row) for row in rows)
+-def check(batch,full=False):
++@w['reject_missing']
++def check(batch,full=True):
+     require(type(batch)==tuple and len(batch)==len(sealed))
+-    for j,(entry,original) in enumerate(zip(batch,sealed,strict=True),1):
++    for entry,original in zip(batch,sealed,strict=True):
+         require(m['strict'](entry,original))
+-        if full:
++    if full:
++        for j,entry in enumerate(batch,1):
+             packet,claim=entry
+             row=packet[0]
+             require(int(row[0])==j)
+--- a/tools/hq15/shift21/packet_drift.py
++++ b/tools/hq15/shift21/packet_drift.py
+@@ -49,6 +49,27 @@
+     v=trial(m['c'],1740,cue[:3]+(cue[-1]+'!',))
+     print('changed cue 1740',*v)
+     cases.append(v)
++    for i in (301,298):
++        left,right=m['spans'][i-1]
++        edge=(left+1,right) if i==301 else (left,1739)
++        v=trial(m['spans'],i-1,edge)
++        print('changed window',i,*v)
++        cases.append(v)
++    for fld in range(10):
++        altered=rows[0][:fld]+(rows[0][fld]+'!',)+rows[0][fld+1:]
++        try:x['issue'](altered)
++        except Incomplete:pass
++        else:raise AssertionError(fld)
++    print('unregistered single rows refused',10)
++    key=('A','zoom-300')
++    before=w['reg'].pop(key)
++    try:
++        for evaluate in (lambda:w['check'](source,originals,w['baseline']),exceptions,lambda:x['check'](x['sealed'])):
++            try:evaluate()
++            except Incomplete:pass
++            else:raise AssertionError('missing stage accepted')
++    finally:w['reg'][key]=before
++    print('missing zoom rejected as Incomplete at three entry points')
+     witness();exceptions()
+     assert w['reg']==source
+     return cases
+--- a/tools/hq15/shift21/packet_drift.txt
++++ b/tools/hq15/shift21/packet_drift.txt
+@@ -4,3 +4,7 @@
+ ('A', 'part-302') gaps rejected rejected
+ ('B', 'zoom-316') order rejected rejected
+ changed cue 1740 rejected rejected
++changed window 301 rejected rejected
++changed window 298 rejected rejected
++unregistered single rows refused 10
++missing zoom rejected as Incomplete at three entry points
+--- a/tools/hq15/shift21/packet_drift.md
++++ b/tools/hq15/shift21/packet_drift.md
+@@ -17,3 +17,15 @@
+ ```sh
+ python -IB packet_drift.py "$SRT" "$MANIFEST" "$CHUNKS" "$EVIDENCE"
+ ```
++
++## Повтор после MODEL28 Б
++
++На первой исправленной версии 8029abf0 второй раз из файла читался только архив. Реплики и границы были отдельными неизменяемыми копиями уже проверенных данных в памяти. Света подтвердила исходные шесть случаев на замене архива и указала, что встроенные проверки не заметят снятие контроля границ. Ещё один недостаток — отдельно вызванная функция формирования принимала изменённую строку до проверки всей таблицы.
++
++В новой версии [контрольный снимок](witness.py) заново читает исходный SRT с проверкой его суммы и сопоставлением с хронологией. Границы повторно сверяются по всем 1507 отпечаткам исторических входов на отдельном наборе данных. [Формирование](exceptions.py) требует принадлежности строки описи, при приёме полная сверка включена по умолчанию. В [протокол](packet_drift.txt) добавлены сдвиг границы 301, исключение пересечения 298, десять отдельных изменений полей и пропуск увеличения. Последний должен приводить к контролируемому отказу в трёх местах. Отказ при повреждённой памяти получателя не доказывает дефект самого присланного пакета.
++
++[Два независимых запуска](independent.py) в чистых интерпретаторах на одном узле собирают заново всю опись. У каждой записи архива берутся длина и полная сумма байтов, с ними сохраняется порядок состава и прочие данные доказательства. [Итоговые суммы](independent.txt) относятся к этим 30 пакетам, а не к будущим версиям ответов. Общая среда, общий код и общий файл остаются общими источниками ошибки.
++
++```sh
++python -IB independent.py "$SRT" "$MANIFEST" "$CHUNKS" "$EVIDENCE"
++```
