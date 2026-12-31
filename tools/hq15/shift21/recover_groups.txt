@@ -1,0 +1,9 @@
+max length of any ten consecutive positions A B 45073 50449
+peak after 3000-character mock replacements 45073 50449
+projections by delta {"0":{"examples":136,"aligned":49384,"parts":49384,"sameGroups":4840},"1":{"examples":194,"aligned":34206,"parts":64635,"sameGroups":3342}}
+1233 replaced positions 194,195,196,197,198,199,200,201,202,203
+Codex short groups 38 same 19 same ordinal 19 original group numbers from 20 -,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+Codex varied groups 39 same 36 same ordinal 19 original group numbers from 20 -,-,-,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38
+Claude Code short groups 38 same 19 same ordinal 19 original group numbers from 20 -,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-
+Claude Code varied groups 39 same 36 same ordinal 19 original group numbers from 20 -,-,-,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38
+Only complete groups of projected text. Exact content is necessary, not proof of identity, safety, or cache availability.
