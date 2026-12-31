@@ -3,13 +3,14 @@
 // node check.cjs --no-browser — без браузера.
 const fs=require('node:fs'),path=require('node:path'),{spawn}=require('node:child_process'),{build}=require('./build.cjs');
 if(build()!==fs.readFileSync(path.join(__dirname,'Enot.html'),'utf8'))throw Error('Enot.html отличается от исходников. Запусти node build.cjs.');
-const jobs=[['расчёты',['--test','market.test.js','trade.test.js','backtest.test.js']],['радар',['../radar/check.cjs','2']]];
+const python=process.platform==='win32'?'python':'python3';
+const jobs=[['загрузка истории',['-m','unittest','test_candles'],python],['расчёты',['--test','market.test.js','trade.test.js','backtest.test.js']],['радар',['../radar/check.cjs','2']]];
 if(!process.argv.includes('--no-browser'))jobs.push(['браузер',['--test','page.test.cjs']]);
-for(const [name,args] of jobs){
- const p=spawn(process.execPath,args,{cwd:__dirname});let log='';
+for(const [name,args,program=process.execPath] of jobs){
+ const p=spawn(program,args,{cwd:__dirname});let log='';
  p.stdout.on('data',d=>log+=d);p.stderr.on('data',d=>log+=d);
  p.on('close',code=>{
   if(code){process.exitCode=1;console.log(log)}
-  console.log(name+(code?' · НЕ ПРОЙДЕНО':' · пройдено')+' · '+(log.match(/(?:pass |"pass":)(\d+)/)?.[1]??'?'));
+  console.log(name+(code?' · НЕ ПРОЙДЕНО':' · пройдено')+' · '+(log.match(/(?:pass |"pass":|Ran )(\d+)/)?.[1]??'?'));
  });
 }

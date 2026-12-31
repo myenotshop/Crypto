@@ -1,0 +1,292 @@
+"""История свечей Binance USDT-M: полная или никакой. Условия: tools/data01 в ветке claude/enot-data-check.
+
+python3 candles.py BTCUSDT,ENAUSDT 15m 2024-01 2026-06 НОВАЯ_ПАПКА
+
+Папка появляется, только если проверку прошли все монеты. Файлы монет те же, что были у history.py months,
+отчёт о проверке рядом в check.jsonl.
+Время в миллисекундах UTC. Июль–декабрь 2026 закрыты.
+"""
+import concurrent.futures as futures
+import datetime as dt
+import hashlib
+import io
+import json
+import math
+import os
+import re
+import shutil
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import zipfile
+
+ROOT = 'https://data.binance.vision/data/futures/um/monthly/'
+INDEX = 'https://s3-ap-northeast-1.amazonaws.com/data.binance.vision'
+CLOSED_FROM = '2026-07'
+MINUTE = 60000
+HOUR = 60 * MINUTE
+IDLE = 24 * HOUR
+SIZE = {'1m': MINUTE, '3m': 3 * MINUTE, '5m': 5 * MINUTE, '15m': 15 * MINUTE,
+        '1h': 60 * MINUTE, '4h': 240 * MINUTE, '1d': 1440 * MINUTE}
+
+
+class Refused(Exception):
+    """Данные не подтверждены. code — вид ошибки, at — время свечи."""
+
+    def __init__(self, code, at=None, note=''):
+        self.code, self.at = code, at
+        super().__init__(f'{code} {"" if at is None else at} {note}'.strip())
+
+
+def complete(raw, frame, start, end, now, listed=None):
+    """raw: [начало, O, H, L, C, оборот, конец]. Возвращает свечи окна [start, end) и отчёт либо Refused.
+
+    listed — отдельно подтверждённое время первой минуты торгов. Без него позднее начало считается потерей.
+    """
+    size = SIZE[frame]
+    if start % size or end % size or start >= end:
+        raise Refused('window')
+    if end > now:
+        raise Refused('window_open', end)
+    first = start if listed is None else max(start, -(-listed // size) * size)
+    if first >= end:
+        raise Refused('not_listed', listed)
+    rows, copies, partial, last = [], 0, 0, None
+    for bar in raw:
+        t, close = bar[0], bar[6]
+        if type(t) is not int or t % size:
+            raise Refused('grid', t)
+        if not start <= t < end:
+            raise Refused('outside', t)
+        if last is not None and t < last[0]:
+            raise Refused('order', t)
+        if last is not None and t == last[0]:
+            if list(bar) != list(last):
+                raise Refused('conflict', t)
+            copies += 1
+            continue
+        if close != t + size - 1:
+            raise Refused('unclosed', t)
+        o, h, l, c, turnover = bar[1:6]
+        if not (all(math.isfinite(x) for x in bar[1:6]) and 0 < l <= min(o, c) <= max(o, c) <= h and turnover >= 0):
+            raise Refused('values', t)
+        last = bar
+        if t < first:
+            if t + size <= listed:
+                raise Refused('before_listing', t)
+            partial += 1                          # минуты до листинга в этой свече не существовали
+            continue
+        want = rows[-1][0] + size if rows else first
+        if t != want:
+            raise Refused('missing', want, f'нет свечей: {(t - want) // size}')
+        rows.append(list(bar[:6]))
+    want = rows[-1][0] + size if rows else first
+    if want != end:
+        raise Refused('missing', want, f'нет свечей: {(end - want) // size}')
+    quiet = longest = 0
+    for r in rows:
+        quiet = 0 if r[5] else quiet + size
+        longest = max(longest, quiet)
+        if quiet >= IDLE:                         # архив пишет пустые свечи и после конца торгов, см. IDLE.md
+            raise Refused('no_trades', r[0] + size - quiet)
+    return rows, {'frame': frame, 'start': start, 'end': end, 'first': first, 'listed': listed,
+                  'bars': len(rows), 'longest_idle_hours': longest / HOUR, 'copies_removed': copies, 'partial_listing_removed': partial}
+
+
+def payments(raw, start, end, listed=None):
+    """raw: [время, интервал в часах, ставка] → [[время, ставка]] окна [start, end) и отчёт либо Refused. Условия в FUNDING.md."""
+    rows, copies, unsure, last, slot = [], 0, [], None, None
+    for item in raw:
+        t, hours, rate = item
+        at = (t + HOUR // 2) // HOUR * HOUR
+        if hours not in (1, 2, 4, 8) or abs(t - at) > 1000 or at % (hours * HOUR):
+            raise Refused('funding_grid', t)
+        if not start <= at < end:
+            raise Refused('funding_outside', t)
+        if not abs(rate) < 1:                     # отсекает и нечисла
+            raise Refused('funding_values', t)
+        if last is None:
+            first = start if listed is None or listed <= start else (listed // (hours * HOUR) + 1) * hours * HOUR
+            if at != first:
+                raise Refused('funding_missing', first)
+        elif at < slot:
+            raise Refused('funding_order', t)
+        elif at == slot:
+            if list(item) != list(last):
+                raise Refused('funding_conflict', t)
+            copies += 1
+            continue
+        else:
+            gap = (at - slot) // HOUR
+            if gap not in (last[1], hours):
+                raise Refused('funding_missing', slot + min(last[1], hours) * HOUR)
+            if gap > min(last[1], hours):
+                unsure.append(at)                 # интервал сменился, потерю внутри исключить нельзя
+        rows.append([t, rate])
+        last, slot = item, at
+    if last is None:
+        raise Refused('funding_missing', start)
+    if end - slot > last[1] * HOUR:
+        raise Refused('funding_missing', slot + last[1] * HOUR)
+    return rows, {'payments': len(rows), 'copies_removed': copies, 'interval_change_unsure': unsure}
+
+
+def available(rows, frame, now):
+    """Только свечи, закрытые к моменту now. Время доставки по сети сюда не входит."""
+    return [r for r in rows if r[0] + SIZE[frame] <= now]
+
+
+def group(rows, small, big):
+    """Старшие свечи из полных наборов младших. Неполные края не выдаются."""
+    size, step = SIZE[big], SIZE[small]
+    if size % step or size <= step:
+        raise Refused('frame')
+    for a, b in zip(rows, rows[1:]):
+        if b[0] - a[0] != step:
+            raise Refused('missing', a[0] + step)
+    count, out = size // step, []
+    at = next((i for i, r in enumerate(rows) if r[0] % size == 0), len(rows))
+    for i in range(at, len(rows) - count + 1, count):
+        g = rows[i:i + count]
+        out.append([g[0][0], g[0][1], max(r[2] for r in g), min(r[3] for r in g), g[-1][4], sum(r[5] for r in g)])
+    return out
+
+
+def edge(month):
+    """Начало месяца и начало следующего."""
+    y, m = map(int, month.split('-'))
+    ms = lambda y, m: int(dt.datetime(y, m, 1, tzinfo=dt.timezone.utc).timestamp()) * 1000
+    return ms(y, m), ms(y + m // 12, m % 12 + 1)
+
+
+def span(first, last):
+    for m in (first, last):
+        if not re.fullmatch(r'20\d\d-(0[1-9]|1[0-2])', m):
+            raise Refused('month', None, m)
+    if last >= CLOSED_FROM or first > last:
+        raise Refused('closed_period', None, f'{first}..{last}')
+    out = [first]
+    while out[-1] < last:
+        y, m = map(int, out[-1].split('-'))
+        out.append(f'{y + m // 12}-{m % 12 + 1:02d}')
+    return out
+
+
+def read(url):
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(url, timeout=60) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code < 500 and e.code != 429:
+                raise Refused('file', None, f'{e.code} {url}')
+        except OSError:
+            pass
+        time.sleep(2 ** attempt)
+    raise Refused('network', None, url)
+
+
+def table(kind, name):
+    """CSV из архива: сверены имя, SHA256 и единственный файл внутри."""
+    url = f'{ROOT}{kind}/{name}.zip'
+    note, data = read(url + '.CHECKSUM').decode().split(), read(url)
+    if len(note) != 2 or note[1].lstrip('*') != name + '.zip' or hashlib.sha256(data).hexdigest() != note[0].lower():
+        raise Refused('checksum', None, name)
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        if z.namelist() != [name + '.csv']:
+            raise Refused('member', None, name)
+        lines = z.read(name + '.csv').decode().splitlines()
+    rows = [line.split(',') for line in lines if line]
+    return rows[1:] if rows and rows[0][0] in ('open_time', 'calc_time') else rows
+
+
+def bars(symbol, frame, month):
+    try:
+        return [[int(r[0]), *map(float, r[1:5]), float(r[7]), int(r[6])]
+                for r in table(f'klines/{symbol}/{frame}', f'{symbol}-{frame}-{month}')]
+    except (ValueError, IndexError):
+        raise Refused('unreadable', None, f'{symbol} {frame} {month}')
+
+
+def rates(symbol, month):
+    try:
+        return [[int(r[0]), int(r[1]), float(r[2])]
+                for r in table(f'fundingRate/{symbol}', f'{symbol}-fundingRate-{month}')]
+    except (ValueError, IndexError):
+        raise Refused('unreadable', None, f'{symbol} ставки {month}')
+
+
+def birth(symbol, first):
+    """Первая минута торгов, если архив M1 начинается не раньше месяца first. Иначе None: торги шли раньше.
+
+    Другой файл, но тот же источник: общую потерю в M1 и в нужном интервале это не увидит.
+    """
+    query = urllib.parse.urlencode({'prefix': f'data/futures/um/monthly/klines/{symbol}/1m/', 'max-keys': 2})
+    month = re.search(rf'<Key>[^<]*/{symbol}-1m-(\d{{4}}-\d\d)\.zip</Key>', read(f'{INDEX}?{query}').decode())
+    if not month:
+        raise Refused('file', None, 'нет архива M1 ' + symbol)
+    month = month[1]
+    if month < first:
+        return None
+    if month >= CLOSED_FROM:
+        raise Refused('not_listed', None, symbol)
+    raw = bars(symbol, '1m', month)
+    if not raw:
+        raise Refused('unreadable', None, symbol)
+    complete(raw, '1m', *edge(month), now=time.time() * 1000, listed=raw[0][0])
+    return raw[0][0]
+
+
+def load(symbol, frame, first, last, pool):
+    names = span(first, last)
+    listed = birth(symbol, first)
+    if listed is not None:
+        names = [m for m in names if edge(m)[1] > listed]
+    raw = [r for part in pool.map(lambda m: bars(symbol, frame, m), names) for r in part]
+    rows, report = complete(raw, frame, edge(first)[0], edge(last)[1], time.time() * 1000, listed)
+    raw = [r for part in pool.map(lambda m: rates(symbol, m), names) for r in part]
+    fund, report['funding'] = payments(raw, edge(first)[0], edge(last)[1], listed)
+    return {'symbol': symbol, 'rows': [[*r[:5], round(r[5])] for r in rows], 'funding': fund, 'check': report}
+
+
+def main(symbols, frame, first, last, folder):
+    symbols = symbols.split(',')
+    if frame not in SIZE or len(set(symbols)) != len(symbols) or not all(re.fullmatch('[A-Z0-9]+USDT', s) for s in symbols):
+        raise SystemExit(__doc__)
+    if os.path.exists(folder):
+        raise SystemExit('Папка уже есть, старые данные не трогаю: ' + folder)
+    done, bad = [], 0
+    with futures.ThreadPoolExecutor(12) as pool:
+        for s in symbols:
+            try:
+                done.append(load(s, frame, first, last, pool))
+                print(s, 'полно', json.dumps(done[-1]['check'], ensure_ascii=False), flush=True)
+            except Refused as e:
+                bad += 1
+                print(s, 'ОТКАЗ', e, flush=True)
+    if bad:
+        raise SystemExit(f'Не прошли: {bad} из {len(symbols)}. Ничего не записано.')
+    parent = os.path.dirname(os.path.abspath(folder))
+    os.makedirs(parent, exist_ok=True)
+    temp = tempfile.mkdtemp(dir=parent, prefix='.candles-')
+    try:
+        for d in done:
+            with open(os.path.join(temp, d['symbol'] + '.json'), 'w', encoding='utf8') as f:
+                json.dump({k: d[k] for k in ('symbol', 'rows', 'funding')}, f, separators=(',', ':'))
+        with open(os.path.join(temp, 'check.jsonl'), 'w', encoding='utf8') as f:
+            f.writelines(json.dumps({'symbol': d['symbol'], **d['check']}) + '\n' for d in done)
+        os.rename(temp, folder)
+    finally:
+        shutil.rmtree(temp, ignore_errors=True)
+
+
+if __name__ == '__main__':
+    if len(sys.argv) != 6:
+        raise SystemExit(__doc__)
+    try:
+        main(*sys.argv[1:])
+    except Refused as e:
+        raise SystemExit('ОТКАЗ ' + str(e))

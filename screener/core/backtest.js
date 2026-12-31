@@ -20,7 +20,7 @@ const quantile=(a,q)=>{const s=[...a].sort((x,y)=>x-y),k=(s.length-1)*q,i=Math.f
 // Перевыборка блоками по 4 недели сразу по всем монетам: сделки одной недели не считаются независимыми.
 function interval(trades,first,weeks,seed){
  const n=new Float64Array(weeks),r=new Float64Array(weeks),rnd=random(seed),out=[];
- for(const x of trades){const w=Math.floor((x.opened-first)/WEEK);n[w]++;r[w]+=x.netR}
+ for(const x of trades){const w=Math.floor((x.opened-first)/WEEK);if(!(w>=0&&w<weeks))throw Error('Сделка вне общих недель');n[w]++;r[w]+=x.netR}
  for(let b=0;b<BOOT;b++){
   let N=0,R=0;
   for(let k=0;k<weeks;k+=4){const s=Math.floor(rnd()*weeks);for(let j=0;j<4;j++){const w=(s+j)%weeks;N+=n[w];R+=r[w]}}
@@ -29,7 +29,7 @@ function interval(trades,first,weeks,seed){
  return [quantile(out,.025),quantile(out,.975)];
 }
 function study(v,sets){
- const cfg={...Trade.base,width:v.width},first=sets[0].rows[0][0],last=sets[0].rows.at(-1)[0],weeks=Math.floor((last-first)/WEEK)+1;
+ const cfg={...Trade.base,width:v.width},first=Math.min(...sets.map(s=>s.rows[0][0])),last=Math.max(...sets.map(s=>s.rows.at(-1)[0])),weeks=Math.floor((last-first)/WEEK)+1;
  const data=sets.map(s=>{const rows=Market.validate(group(s.rows,v.tf),v.tf);return {...s,rows,at:Trade.decisions(rows,v.width)}});
  const run=flip=>data.map(s=>{const state=Trade.create();return {state,symbol:s.symbol,events:Trade.advance(state,s.rows,v.tf,cfg,{at:s.at,funding:s.funding,flip})}});
  const real=run(null),exits=real.flatMap(x=>x.events.filter(e=>e.type==='exit').map(e=>({...e,symbol:x.symbol}))).sort((a,b)=>a.t-b.t);
@@ -64,7 +64,7 @@ else if(require.main===module){
  Promise.all([1,2,3,4].map(next)).then(()=>{
   const hash=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
   const result={engine:hash(path.join(__dirname,'trade.js')).slice(0,12),marks:hash(path.join(__dirname,'market.js')).slice(0,12),
-   from:sets[0].rows[0][0],to:sets[0].rows.at(-1)[0]+900000,symbols:sets.map(s=>s.symbol),data:Object.fromEntries(sets.map(s=>[s.symbol,hash(path.join(folder,s.symbol+'.json')).slice(0,16)])),coins:COINS,versions:out};
+   from:Math.min(...sets.map(s=>s.rows[0][0])),to:Math.max(...sets.map(s=>s.rows.at(-1)[0]))+900000,symbols:sets.map(s=>s.symbol),data:Object.fromEntries(sets.map(s=>[s.symbol,hash(path.join(folder,s.symbol+'.json')).slice(0,16)])),coins:COINS,versions:out};
   fs.writeFileSync(target,JSON.stringify(result)+'\n');
   const f=(x,n=3)=>(x>=0?'+':'')+x.toFixed(n);
   console.log('версия     сделок  до расх.  чистый R  [95%]               монетка [95%]        лучше монеток  выигр.  половины');

@@ -1,0 +1,31 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Енот · Радар и карточка М1</title>
+<style>
+:root{color-scheme:dark;font:16px/1.5 system-ui;background:#111923;color:#e3e9e7}
+main{max-width:980px;margin:auto;padding:24px}h1{margin:0}small{color:#aebdb9}section{padding:20px;margin:16px 0;background:#1a2631;border:1px solid #354751;border-radius:12px}button,input,select{font:inherit;color:inherit;background:#253544;border:1px solid #536b77;padding:9px;border-radius:6px}button{cursor:pointer;margin:4px 4px 4px 0}button.primary{background:#20745a}label{display:block;margin:9px 0}input{max-width:100%;box-sizing:border-box}pre{white-space:pre-wrap;font:14px/1.5 ui-monospace,monospace}fieldset{border:0;padding:0;margin:0}.bad{color:#ffad9b}.row{display:flex;gap:12px;flex-wrap:wrap}
+</style><main><h1>Енот · М1</h1><small>Проверка синтетического радара. Рыночных котировок, ордеров и исполнений нет.</small>
+<section><h2>Выбор пары</h2><button data-symbol="TEST-A">TEST-A · рост</button><button data-symbol="TEST-B">TEST-B · падение</button>
+<label>Сохранённые выборы <select id="saved"><option value="">Выбери срез</option></select></label><button id="restore">Восстановить</button></section>
+<section><h2 id="symbol">Пара не выбрана</h2><button id="tick" disabled>Получить тестовое обновление</button><pre id="stream">Сначала выбери пару.</pre>
+<fieldset id="fields" disabled><form id="card"><label>Стиль <select name="style"><option>scalp</option><option>intraday</option></select></label>
+<label>Сторона <select name="side"><option value="">не выбрана</option><option value="long">лонг</option><option value="short">шорт</option></select></label>
+<div class="row"><label>Условие <input name="trigger"><input name="triggerN" placeholder="цена" inputmode="decimal"></label><label>Отмена <input name="cancel"><input name="cancelN" placeholder="цена" inputmode="decimal"></label><label>Цель <input name="target"><input name="targetN" placeholder="цена" inputmode="decimal"></label></div>
+<label>Срок, минут <input name="minutes" value="15"></label><label>Причина <input name="reason" required></label>
+<button class="primary" value="idea">Записать идею</button><button value="pass">Пропускаю</button><button value="unknown">Не знаю</button></form></fieldset>
+<pre id="decision" aria-live="polite"></pre></section><p id="status" class="bad" aria-live="polite"></p></main>
+<script>
+const $=id=>document.getElementById(id),form=$('card');let active=null,busy=false,key=null;
+async function api(p,b={}){const r=await fetch(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});const d=await r.json();if(!r.ok)throw Error(d.error);return d}
+async function run(fn){if(busy)return;busy=true;$('status').textContent='';try{await fn()}catch(e){$('status').textContent=e.message}finally{busy=false}}
+async function list(){const items=await api('/api/focus/sessions');$('saved').replaceChildren(new Option('Выбери срез',''),...items.reverse().map(s=>new Option(s.symbol+' · '+new Date(s.at_ms).toLocaleTimeString(),s.id)))}
+function draw(s){active=s;$('symbol').textContent=s.symbol;$('fields').disabled=false;$('tick').disabled=s.n>=3;
+ $('stream').textContent='Срез сохранён. Поток '+s.binding.stream+' · '+s.binding.tab+'\n'+(s.quote?'Последняя синтетическая цена '+s.quote.value:'Цена обновления неизвестна')+'\n'+s.packet.events.map(e=>e.status+' '+e.dir+' · '+new Date(e.tick.local).toLocaleTimeString()).join('\n');
+ $('decision').textContent=s.cards.map(c=>c.action+' · '+c.reason+'\nДоступный заранее пакет: '+(c.prior_feed||'нет')+' · '+c.report.coverage+'\n'+c.report.timeline.map(e=>e.status).join(' → ')).join('\n\n');}
+for(const b of document.querySelectorAll('[data-symbol]'))b.onclick=()=>run(async()=>{draw(await api('/api/focus/select',{symbol:b.dataset.symbol}));form.reset();key=null;await list()});
+$('restore').onclick=()=>run(async()=>{if(!$('saved').value)return;draw(await api('/api/focus/state',{snapshot:$('saved').value}));form.reset();key=null});
+$('tick').onclick=()=>run(async()=>draw(await api('/api/focus/advance',{snapshot:active.id})));
+form.onsubmit=e=>{e.preventDefault();const action=e.submitter?.value||'idea';run(async()=>{const v=k=>form.elements[k].value;
+ const body={snapshot:active.id,symbol:active.symbol,action,style:v('style'),side:v('side'),trigger:[v('trigger'),v('triggerN')],cancel:[v('cancel'),v('cancelN')],target:[v('target'),v('targetN')],minutes:v('minutes'),reason:v('reason'),needs:[]};
+ const raw=JSON.stringify(body);if(!key||key.raw!==raw)key={raw,id:crypto.randomUUID()};body.key=key.id;
+ await api('/api/card',body);draw(await api('/api/focus/state',{snapshot:active.id}))})};
+run(list);
+</script></html>
