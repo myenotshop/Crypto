@@ -5,7 +5,7 @@ const names=["78/cue_notes.json","81/frames.tsv","89/extrema.tsv","89/README.md"
 const order='up1 min1 high1 target line1 up2 min2 high2 line2 shadow downBodies down oldTop alternative counter low open level test two word three point aside top line3 ifUp stillDown'
 const preconditions={min1:'up1',target:'high1',line1:'min1',up2:'target',min2:'up2',line2:'min2',shadow:'line2',downBodies:'line2',down:'downBodies',oldTop:'down high2',alternative:'down oldTop',counter:'down',low:'counter',open:'low',level:'low',test:'level',two:'level',word:'level',three:'two',point:'three',top:'point',line3:'top',ifUp:'line3',stillDown:'three'}
 const source="https://github.com/myenotshop/Crypto/blob/1edc9690eceee9edcc1c8ee45c59e0323a350ebe/%D0%BA%D1%83%D1%80%D1%81-%D1%82%D1%80%D0%B0%D0%BD%D1%81%D0%BA%D1%80%D0%B8%D0%BF%D1%86%D0%B8%D0%B8/1.%20%D0%9B%D0%B5%D0%BA%D1%86%D1%96%D1%8F%20%D0%A1%D1%82%D1%80%D1%83%D0%BA%D1%82%D1%83%D1%80%D0%B0%20%D1%80%D0%B8%D0%BD%D0%BA%D1%83.srt?plain=1#L"
-const bounds=["1489/1496/67","1497/1499/48","1507/1514/47","1519/1522/67","1526/1530/62","1532/1535/67","1536/1539/48","1555/1559/47","1560/1571/62","1576/1580/64","1582/1587/64","1588/1589/62","1590/1592/63","1593/1597/65","1598/1610/9","1611/1614/50","1627/1630/65","1631/1633/68","1634/1636/68","1638/1638/68","1639/1639/68","1640/1640/68","1641/1643/49","1644/1647/48","1648/1653/49","1661/1662/63","1663/1665/63","1666/1667/68"]
+const bounds=["1489/1496/67","1497/1499/48","1507/1514/47","1519/1522/67","1526/1530/62","1532/1535/67","1536/1539/48","1555/1559/47","1560/1571/62","1576/1580/64","1582/1587/64","1588/1589/62","1590/1592/63","1593/1597/65","1598/1611/9","1612/1614/50","1627/1630/65","1631/1633/68","1634/1636/68","1638/1638/68","1639/1639/68","1640/1640/68","1641/1643/49","1644/1647/48","1648/1653/49","1661/1662/63","1663/1665/63","1666/1667/68"]
 function check(v,msg){if(!v)throw Error(msg)}
 function tab(s){return s.trimEnd().split('\n').slice(1).map(x=>x.split('\t'))}
 function times(t){
@@ -99,6 +99,8 @@ function walk(list,available,skip=new Set()){
     if(e.b>available.length)break
     if(skip.has(e.id)||!e.deps.every(x=>known.has(x)))continue
     check(available.slice(e.a-1,e.b).some(z=>z.t.includes(e.phrase)),'wording '+e.id)
+    check(/[.!?…]$/.test(available[e.b-1].t.trim()),'unfinished '+e.id)
+    if(e.id==='counter')check(available[1609].t.endsWith('це в мене')&&available[1610].t.trim()==='корекція.','split phrase')
     known.add(e.id)
   }
   return [...known]
@@ -130,7 +132,7 @@ function trace(f,list) {
     const has=id=>known.includes(id)
     const label=has('line3')?'LH':has('oldTop')?'HH':'-'
     check(label===(cut>=1662?'LH':cut>=1592?'HH':'-'),'anchor')
-    check(has('down')===(cut>=1589)&&has('low')===(cut>=1614)&&has('three')===(cut>=1640)&&has('point')===(cut>=1643)&&has('top')===(cut>=1653),'time')
+    check(has('counter')===(cut>=1611)&&has('down')===(cut>=1589)&&has('low')===(cut>=1614)&&has('three')===(cut>=1640)&&has('point')===(cut>=1643)&&has('top')===(cut>=1653),'time')
     check(!has('ifUp')||has('line3'),'condition')
     const n=frames.filter(x=>x.t<=rows[cut-1].hi&&x.t>=rows[1488].lo).length
     report.push([cut,rows[cut-1].hi,last,known.length,label,+has('down'),+has('low'),+has('three'),+has('point'),+has('top'),+has('ifUp'),n].join('\t'))
@@ -167,6 +169,7 @@ function build(f,raw){
       [path(65,50),'После BOS допустимы варианты. Наличие нового LL нельзя требовать для обсуждения этих вариантов уже в №1593–1597.']
     ].map(r=>'| '+r.join(' | ')+' |').join('\n'),
     'Это проверка способа чтения учебной карты. Доказательств такой ошибки в ответах Енота здесь нет. Граф редактирования остаётся прежним.',
+    'В [предыдущей редакции](https://github.com/myenotshop/Crypto/blob/dad1d0342e4ac66f81552d08074e9787891d1fd9/tools/hq15/school103/phase.md#e1610) граница проходила между №1610 и №1611 внутри предложения. Перенесена на 520 мс до конца фразы. Счёт трёх завершён в №1609, автор называет коррекцию к концу №1611. На №1610 шаг теперь ещё открыт. Первый LL по-прежнему назван к концу №1614. Вставку о периодах между №1539 и №1555 читать [полностью](period.md#p1544).',
     '## Хронология от роста до продолжения снижения',
     'Время означает конец последней строки SRT в группе. Номера в столбце «Опора» ведут на конец более ранней группы. Это реконструкция объяснения по знакомому примеру. Опоры выбраны вручную, некоторые условны. Пропуски между группами доступны в [построчном указателе](routes.tsv).',
     '| Речь | Конец SRT | Карточка | Опора | Что установлено и где граница |\n|---|---|---|---|---|\n'+list.map(e=>[
@@ -206,9 +209,10 @@ function build(f,raw){
   for(const [id,field,value,reason] of [
     ['down','deps',['low'],'sequence'],['oldTop','deps',['top'],'sequence'],['word','deps',['three'],'sequence'],
     ['point','deps',[],'prerequisite'],['line3','deps',['oldTop'],'prerequisite'],['low','deps',['down'],'prerequisite'],
-    ['ifUp','s','Фактический слом','direction'],['stillDown','c',63,'scope'],['line3','b',1661,'scope'],['ifUp','c',68,'scope']
+    ['ifUp','s','Фактический слом','direction'],['stillDown','c',63,'scope'],['line3','b',1661,'scope'],['ifUp','c',68,'scope'],['counter','b',1610,'scope'],['low','a',1611,'sequence']
   ])reject(id+' '+field,f,list.map(x=>x.id===id?{...x,[field]:value}:x),reason)
   for(const [k,s,v,reason] of [
+    ['srt','01:20:38,270\nкорекція.','01:20:38,270\nструктура.','split phrase'],['srt','і нашу точку lower high.','і нашу точку lower high,','unfinished point'],
     ['srt','01:19:31,760','01:19:31,761','index 1589'],['srt','Якщо зараз','Зараз','wording ifUp'],
     ['81/frames.tsv','294831\t4913850\t0E\t1640','294831\t4913850\t0E\t1639','frame 294831'],
     ['81/frames.tsv','303211\t5053517','303211\t5053518','frame 303211']

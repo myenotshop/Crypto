@@ -121,7 +121,7 @@ cut	end_ms	last_group	groups	last_spoken_anchor	down	low	three	point	top	ifUp	pn
 1607	4827960	alternative	14	HH	1	0	0	0	0	0	56
 1608	4830100	alternative	14	HH	1	0	0	0	0	0	59
 1609	4835750	alternative	14	HH	1	0	0	0	0	0	65
-1610	4837750	counter	15	HH	1	0	0	0	0	0	68
+1610	4837750	alternative	14	HH	1	0	0	0	0	0	68
 1611	4838270	counter	15	HH	1	0	0	0	0	0	70
 1612	4842930	counter	15	HH	1	0	0	0	0	0	72
 1613	4845310	counter	15	HH	1	0	0	0	0	0	72
