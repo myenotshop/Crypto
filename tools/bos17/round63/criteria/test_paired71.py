@@ -81,3 +81,21 @@ class Paired(unittest.TestCase):
         c,r,s=item(12)
         r['first']['conclusion']='up'
         self.assertEqual(score(c,r,s)['replacement'],1)
+
+    def test_retracement_outside(self):
+        c,r,s=item(9)
+        r['first']['pullback']['open']=time_at('02:45')
+        self.assertEqual(score(c,r,s)['replacement'],1)
+        for t in c['reviews']:t['expected']=r['first']
+        with self.assertRaises(ValueError):score(c,r,s)
+    def test_downward(self):
+        c,r,s=item(9)
+        a=r['first']
+        a['origin']['price']='115'
+        a['peak']['price']='105'
+        a['pullback']['price']='109'
+        for t in c['reviews']:t['expected']=deepcopy(a)
+        a.update(part=2,whole=5)
+        self.assertEqual(score(c,r,s)['correct'],1)
+        a.update(part=4,whole=105)
+        self.assertEqual(score(c,r,s)['replacement'],1)

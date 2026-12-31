@@ -47,6 +47,8 @@ def compound(c,answer):
         fields(answer,'origin peak pullback part whole')
         a,b,d=[anchor(answer[x],c) for x in ['origin','peak','pullback']]
         require(a[0]<b[0]<d[0] and b[1]!=a[1],'anchor order')
+        # Q9: deepest retracement reached within the evaluated interval.
+        require(d[0]>=instant(c['start']),'retracement before evaluated interval')
         require(type(answer['part']) is int and type(answer['whole']) is int and answer['whole']>0,'fraction')
         ratio=Fraction(b[1]-d[1],b[1]-a[1])
         require(ratio>=0 and ratio==Fraction(answer['part'],answer['whole']),'wrong depth')
