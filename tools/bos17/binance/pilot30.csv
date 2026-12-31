@@ -1,0 +1,21 @@
+comparison,scope,rows,different_rows,comment
+windows,pilot30,40,0,check.cjs unchanged
+scores,pilot30,480,0,check.cjs unchanged
+sensitivity,pilot30,256,0,check.cjs unchanged
+paired,pilot30,30,0,check.cjs unchanged
+protected,pilot30,150,0,check.cjs unchanged
+balance,pilot30,40,0,check.cjs unchanged
+choice,reserve,10,0,reserve.cjs unchanged
+coverage,reserve,58,0,reserve.cjs unchanged
+cases,reserve,89,0,reserve.cjs unchanged
+controls,reserve,33,0,reserve.cjs unchanged
+minutes,reserve,5,0,reserve.cjs unchanged
+gaps,reserve,144,0,reserve.cjs unchanged
+1m,out18,321,,eligible episodes
+1m,out30,624,,eligible episodes
+3m,out18,121,,eligible episodes
+3m,out30,225,,eligible episodes
+15m,out18,506,,eligible episodes
+15m,out30,631,,eligible episodes
+1h,out18,304,,eligible episodes
+1h,out30,634,,eligible episodes

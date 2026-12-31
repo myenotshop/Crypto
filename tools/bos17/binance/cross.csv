@@ -1,0 +1,11 @@
+asset,smaller,larger,compared,open,high,low,close,volume
+BTC,1m,15m,1066,0,0,0,0,0
+BTC,15m,1h,4000,0,0,0,0,0
+ETH,1m,15m,1066,0,0,0,0,0
+ETH,15m,1h,4000,0,0,0,0,0
+SOL,1m,15m,1066,0,0,0,0,0
+SOL,15m,1h,4000,0,0,0,0,0
+XRP,1m,15m,1066,0,0,0,0,0
+XRP,15m,1h,4000,0,0,0,0,0
+LINK,1m,15m,1066,0,0,0,0,0
+LINK,15m,1h,4000,0,0,0,0,0

@@ -1,0 +1,13 @@
+table,instrument,saved,regenerated,identical,unique_events
+addresses,BTC,33,33,33,25
+timing,BTC,33,33,33,25
+addresses,ETH,43,43,43,31
+timing,ETH,43,43,43,31
+addresses,LINK,41,41,41,32
+timing,LINK,41,41,41,32
+addresses,SOL,30,30,30,24
+timing,SOL,30,30,30,24
+addresses,XRP,29,29,29,24
+timing,XRP,29,29,29,24
+addresses,all,176,176,176,136
+timing,all,176,176,176,136
