@@ -16,6 +16,7 @@ function processSeries(b,asset,tf,period,allowReturn){
  const {o,h,l,c,t}=b,n=t.length,a=t.map((v,i)=>[v*1000,o[i],h[i],l[i],c[i]]);
  const s=scan(a,{allowReturn}),events=[],pilot=protectedTest(b,asset,tf,period).events;
  const old=new Set(pilot.map(e=>[e.p,e.direction,e.ref].join('/')));
+ assert.equal(s.ambiguous.length,0,'Resolve simultaneous break before using this series');
  const nr={first:0,noPierce:0,noClose:0,ended:0,edge:0};
  const support=s.events.filter(e=>e.type==='CONF');
  for(let k=0;k<support.length;k++){
