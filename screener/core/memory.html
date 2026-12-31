@@ -1,0 +1,11 @@
+<article id="memory">
+<style>#memory{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px 16px;margin:14px 0}#memory .row{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;margin:6px 0}#memory td,#memory th{padding:8px 10px;font-size:13px}#memory ul{margin:6px 0;padding-left:20px}#memory li{margin:3px 0}@media(max-width:700px){#memory td:first-child,#memory th:first-child{white-space:normal;width:104px;min-width:104px}}</style>
+<div class="row"><strong>ПОМОГАЕТ ЛИ ПАМЯТЬ</strong><small>Енот вспоминает похожие сделки</small></div>
+<h2 id="meVerdict" style="font-size:20px;margin:8px 0"></h2>
+<p id="meWhy"></p>
+<p id="meCase" aria-live="polite"></p>
+<ul id="meList"></ul>
+<p><small id="meLeft"></small></p>
+<div class="frame"><table><thead><tr><th>Если бы признак делил сделки на</th><th>Заметит за 10 лет</th><th>Впервые заговорит</th><th>После смены поведения замолчит</th></tr></thead><tbody id="meRows"></tbody></table></div>
+<details><summary>Как Енот это решает</summary><p>Похожесть считается по четырём числам, известным до входа: ширина стопа, ход цены за сутки и за неделю, оборот. Все похожие сделки одной недели, даже с разных монет, — один голос. Нужно не меньше десяти недель, иначе «не знаю». Не берутся сделки старше года, закончившиеся меньше недели назад и копии.</p><p>Ответ памяти всегда записывается, но вслух Енот говорит, только когда доказано и то, что одобренные ею сделки прибыльны, и то, что они лучше отвергнутых. Если поведение рынка сменилось, он замолкает. Память сделок не открывает и лимитов не меняет.</p><p>В таблице придуманные истории из кусков настоящей, по <span id="meRuns"></span> на строку. Срок — для половины историй, в другой половине дольше. Там, где признаки ничего не значат, даже если прибыльны все сделки, Енот заговорил зря не больше чем в <span id="meFalse"></span> историй, простая проверка «последние 100 сделок» — в <span id="meNaive"></span>. Если нарочно подсунуть памяти повторы тех же недель, она находит разницу <span id="meGap"></span> R там, где её нет, и заговаривает зря в <span id="meLeak"></span> историй: ошибка возможна, и проверка её видит.</p></details>
+</article>

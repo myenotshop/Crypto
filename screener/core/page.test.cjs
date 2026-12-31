@@ -317,6 +317,25 @@ test('BRAIN-07: пропала ли польза, ответ на экране �
  await s.page.evaluate(()=>localStorage.setItem('enot-trial-v1','{битый'));await s.page.click('#screens [data-screen=proof]');A.match(await live.textContent(),/не читается/);
  await s.page.evaluate(()=>localStorage.removeItem('enot-trial-v1'));await s.done();
 });
+test('BRAIN-06: помогает ли память, соседи с источником, журнал не тронут',async()=>{
+ const m=exchange();m.fail='offline';const s=await start(m),R=require('./memory.json'),say=s.page.locator('#meCase');A.ok(!await s.page.locator('#memory').isVisible());
+ await s.page.click('#screens [data-screen=proof]');A.ok(await s.page.locator('#memory').isVisible());for(const x of ['chart','radar','paper']){await s.page.click('[data-screen='+x+']');A.ok(!await s.page.locator('#memory').isVisible(),x)}
+ A.equal(R.real.state,'silent');A.match(await s.page.locator('#meVerdict').textContent(),/не помогает/);A.equal(await s.page.locator('#meRows tr').count(),3);
+ // Пример с экрана равен расчёту по всей истории.
+ await s.page.click('#screens [data-screen=proof]');A.match(await say.textContent(),new RegExp('Похожих '+R.example.chosen+', они из '+R.example.weeks+' '));A.equal(await say.getAttribute('data-answer'),R.example.answer);A.equal(await s.page.locator('#meList li').count(),5);
+ for(const t of await s.page.locator('#meList li').allTextContents())A.match(t,/^[A-Z]+ · (лонг|шорт) \d\d\.\d\d\.\d{4} · [+−]?\d+,\d\d R/);A.match(await s.page.locator('#meLeft').textContent(),/не похожи — \d+/);
+ // Открытая сделка: соседи считаются по свечам до входа, запрос один, журнал только читается.
+ const t=R.until+30*864e5,HOUR=36e5,engine=(await s.page.content()).match(/log\.engine!=='(\w{12})'/)[1];
+ const go=(tf,rows)=>s.page.evaluate(([engine,tf,t,rows])=>{window.asked=[];window.get=async p=>{window.asked.push(p);if(!rows)throw Error('нет');return rows};const raw=JSON.stringify({v:1,engine,symbol:'BTCUSDT',tf,since:0,events:[],state:{pos:{t,d:1,stop:95,entry:100,risk:5,target:110,qty:1}}});localStorage.setItem('enot-trial-v1',raw);return raw},[engine,tf,t,rows]);
+ const rows=Array.from({length:200},(_,i)=>[t-(200-i)*HOUR,'100','102','98',String(100+Math.sin(i)),'1',0,String(1e6+i*1e3)]);
+ await go('4h',rows);await s.page.click('#screens [data-screen=proof]');await s.page.waitForTimeout(50);A.match(await say.textContent(),/^Пример/);
+ const raw=await go('1h',rows);await s.page.click('#screens [data-screen=proof]');await s.page.waitForFunction(()=>/^Открытая сделка: BTC/.test(document.getElementById('meCase').textContent));
+ A.match(await say.textContent(),/Похожих \d+/);const asked=await s.page.evaluate(()=>window.asked);A.equal(asked.length,1);A.match(asked[0],new RegExp('endTime='+(t-1)+'&limit=200'));
+ await s.page.click('#screens [data-screen=proof]');await s.page.waitForTimeout(50);A.equal(await s.page.evaluate(()=>window.asked.length),1);A.equal(await s.page.evaluate(()=>localStorage.getItem('enot-trial-v1')),raw);
+ await s.page.evaluate(()=>localStorage.removeItem('enot-trial-v1'));await s.page.click('#screens [data-screen=proof]');await s.page.waitForFunction(()=>/^Пример/.test(document.getElementById('meCase').textContent));
+ await go('1h',null);await s.page.click('#screens [data-screen=proof]');await s.page.waitForFunction(()=>/свечи до входа не получены/.test(document.getElementById('meCase').textContent));A.equal(await s.page.locator('#meList li').count(),0);
+ await s.page.evaluate(()=>localStorage.removeItem('enot-trial-v1'));await s.done();
+});
 // Восстановление: журнал обязан сам объяснять открытую позицию, поэтому подставляем и план, и вход.
 const entered=p=>[{type:'plan',t:p.t,d:p.d,stop:p.stop,tag:'HL',other:'HH',point:p.t,price:p.entry,share:.1,seen:p.t,intime:true},{type:'enter',...p,seen:p.t,intime:true}];
 const whole=s=>({...Trade.create(1000,s.cursor),...s});
