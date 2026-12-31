@@ -184,7 +184,7 @@ test('нажатие на метку сравнивает две точки, к�
  A.ok(hit);await s.done();
 });
 test('структура урока 1: на экране то же, что даёт модуль по видимым свечам, и причина у каждого «жду»',async()=>{
- const {Enot,role}=require('./lesson1.js'),history=JSON.parse(require('node:fs').readFileSync(path.join(__dirname,'history.json'),'utf8'));
+ const {Enot,role,standing}=require('./lesson1.js'),history=JSON.parse(require('node:fs').readFileSync(path.join(__dirname,'history.json'),'utf8'));
  const m=exchange();m.fail='offline';const s=await start(m);
  await s.page.click('#chArchive');await s.until('source','archive');await s.page.click('#chLayer');
  A.equal(await s.page.inputValue('#chRule'),'lesson');A.ok(!await s.page.locator('#chWidthBox').isVisible());
@@ -194,10 +194,10 @@ test('структура урока 1: на экране то же, что да�
   for(const n of [500,300,301,450,120,500]){
    await s.page.evaluate(n=>{const r=document.getElementById('chRange');r.value=n;r.dispatchEvent(new Event('input'))},n);
    const rows=history[f].slice(0,n),e=new Enot();for(const r of rows)e.add([r[0],...r.slice(1,5).map(v=>Math.round(v*100))]);
-   const say=e.say(),marks=e.main.log.filter(role).sort((a,b)=>a.k-b.k).map(x=>role(x)+':'+rows[x.k][0]).join(' ');
+   const say=e.say(),marks=standing(e.main.log).filter(role).sort((a,b)=>a.k-b.k).map(x=>role(x)+':'+rows[x.k][0]).join(' ');
    A.equal(await s.d('marks'),marks,f+n);A.equal(await s.d('say'),String(say.direction));
    const log=e.main.log,events=log.filter(x=>x.line!=null).map(x=>(x.kind==='слом'?'BOS':'CONF')+':'+rows[x.from][0]+':'+rows[x.at][0]).join(' ');
-   A.equal(await s.d('events'),events);A.equal(await s.d('fakes'),e.main.fakes.map(x=>x.name+':'+rows[x.k][0]).join(' '));
+   A.equal(await s.d('events'),events);A.equal(await s.d('fakes'),e.main.fakes.filter(f=>f.name==='BOS'||standing(e.main.log).some(q=>q.kind==='точка'&&q.k===f.from)).map(x=>x.name+':'+rows[x.k][0]).join(' '));
    const text=await s.page.locator('#chSay').textContent();
    if(say.direction)A.match(text,/^(▲ Рост|▼ Снижение)$/);else A.ok(text.startsWith('Жду · '+say.why));
   }

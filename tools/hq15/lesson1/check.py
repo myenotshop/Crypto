@@ -5,35 +5,12 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent / f'practice{n}') for n in (81, 80, 79, 78, 77, 75, 73)]
-import types
-
-
-def last_of_equal(name, old, new):
-    """Б9: из равных краёв берётся последняя свеча. Сданный Енот и ключ при сломе без признанной точки брали первую.
-    Файлы экзамена не меняются, поправка живёт только здесь. Сколько мест она задела, видно в строке «Б9»."""
-    text = (HERE.parent / 'practice73' / f'{name}.py').read_text(encoding='utf-8')
-    assert text.count(old) == 1
-    m = types.ModuleType(name)
-    exec(compile(text.replace(old, new), name, 'exec'), m.__dict__)
-    return m
-
-
-import exam81, second, pupil, mover77, key as key_exam
+sys.path.insert(0, str(HERE.parent / 'practice82'))   # ключ, ученик и второй счёт в редакции 82
+import exam82, second, pupil, key
+from exam82 import exam81, mover77
 from survey import load
 pupil.Pupil = mover77.mover.Mover
-key = last_of_equal('key', 'k = first + part.index(max(part))', 'k = first + len(part) - 1 - part[::-1].index(max(part))')
-
-
-class Fixed(mover77.mover.Mover):
-    def reverse(self, how):
-        old, first, i, s = self.tip, self.start, len(self.bars) - 1, self.side
-        super().reverse(how)
-        if not old:
-            top = max(range(first, i + 1), key=lambda k: (self.far(k, s), k))
-            self.start, self.base = top, (top, self.base[1])
-
-
-OPTS = {'сданный Енот': {}, 'ключ': {}, 'второй счёт': {}, 'тень': {'moving': True}, 'равные края': {'first': True}, 'любые три': {'any': True}}
+OPTS = {'сданный Енот': {}, 'ключ': {}, 'второй счёт': {}, 'равные края': {'first': True}, 'любые три': {'any': True}}
 SIZE = 400
 
 
@@ -43,6 +20,8 @@ def js(asked):
 
 
 def exam(folder):
+    if not (HERE.parent / 'practice82/e/79/first.jsonl').exists():
+        return 'ещё не сдан', '-'
     """Ответы 02.3 и 02.7 сданного Енота против модуля."""
     bad, n = 0, Counter()
     names = {'імпульсний': 'импульсное', 'класичний': 'классическое', 'без назви': 'без названия', 'глибше 75': 'глубже 75%', 'боковик': 'боковик'}
@@ -58,7 +37,7 @@ def exam(folder):
             return isinstance(m, list) and m[0] == names[a['тип']] and [[when(k), p] for k, p in m[1:]] == [a['опори'][x] for x in ('початок', 'кінець', 'відкат')]
         return same
     for kind in (77, 79):
-        h = HERE.parent / 'practice81/e' / str(kind)
+        h = HERE.parent / 'practice82/e' / str(kind)
         pairs = [(t, a['ответ']) for t, a in zip(exam81.read(h / 'second.jsonl'), exam81.read(h / 'first.jsonl')) if t['вопрос'] in ('02.3', 'график')]
         windows = []
         for t, _ in pairs:
@@ -85,8 +64,8 @@ def exam(folder):
 def reference(rows, name):
     """Другая программа на каждой свече: (направление, сторона, линии)."""
     out = []
-    if name in ('сданный Енот', 'как на экзамене'):
-        p, L = (pupil.Pupil if name == 'как на экзамене' else Fixed)(), lambda x: x and [x.price, x.origin]
+    if name == 'сданный Енот':
+        p, L = pupil.Pupil(), lambda x: x and [x.price, x.origin]
         for r in rows:
             p.add(r)
             out.append([(p.direction() if p.sure else None), p.side, L(p.lead), L(p.guard), len(p.log)])
@@ -98,7 +77,7 @@ def reference(rows, name):
             L = lambda x: x and [x['price'], x['origin']]
             out.append((n, [(a['direction'] if a['sure'] else None), a['side'], L(a['lead']), L(a['guard'])]))
         else:
-            a = second.structure(rows[:n], dict(second.BASE, **{'тень': {'moving': True}, 'равные края': {'tie': 'first'}, 'второй счёт': {}}[name]))
+            a = second.structure(rows[:n], dict(second.BASE, **{'равные края': {'tie': 'first'}, 'второй счёт': {}}[name]))
             L = lambda x: x and [x[1], x[0]]
             out.append((n, [(a['dir'] or 0) if a['ever'] else None, a['side'] or 0, L(a['move']), L(a['stop'])]))
     return out, None
@@ -125,7 +104,6 @@ def one(path):
         if log is not None:
             c[name, 'записей'] += len(log)
             c[name, 'записи разошлись'] += log != m['log']
-    c['Б9', 'участков, где экзаменационный файл отличался'] += reference(w, 'как на экзамене')[1] != reference(w, 'сданный Енот')[1]
     cut = rnd.randrange(100, SIZE - 50)                          # другое будущее после свечи cut
     other = rows[(at + 700) % (len(rows) - SIZE):][:SIZE - cut]
     future = w[:cut] + [[w[cut - 1][0] + (w[1][0] - w[0][0]) * (j + 1)] + r[1:] for j, r in enumerate(other)]

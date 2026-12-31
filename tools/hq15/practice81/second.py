@@ -6,7 +6,7 @@ HERE = Path(__file__).resolve().parent
 T, O, H, L, C = range(5)
 BASE = dict(
     tie='last',        # равные края: точка на первой свече
-    moving=False,       # признанная точка хода стоит до подтверждения/слома
+    moving=False,       # признанная точка хода стоит до подтверждения/слома | True переезд как вторая точка, для отбора Э81 | 'замена' правило Э82
     latch=True,         # набранные до подтверждения 3 встречные остаются в силе
     start_same=True,    # точка хода может быть признана на той же свече, что и первый край
     carry=False,         # Б2 буквально: после слома тела за линией считаются с признания точки
@@ -126,8 +126,9 @@ def structure(rows, o):
                 return False
             if S['move'] == pt or (S['move'] and not o['moving']):
                 return False
+            had = o['moving'] == 'замена' and S['move'] is not None
             S.update(move=pt, moverec=i, lastmove=pt)
-            S['moves'].append(pt)
+            S['moves'][-1 if had else len(S['moves']):] = [pt]      # перенос заменяет точку этого же хода
             S['points'].append(('HH' if s == 1 else 'LL', pt, i))
             S['log'].append(('точка хода', None, pt[1], i))
             direction()

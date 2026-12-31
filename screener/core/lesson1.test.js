@@ -1,6 +1,6 @@
 'use strict';
 // Правила урока 1 на коротких рядах. Полная сверка со сданным Енотом: tools/hq15/lesson1/check.py.
-const {test}=require('node:test'),A=require('node:assert/strict'),{Count,Enot,role,swings,hours}=require('./lesson1.js');
+const {test}=require('node:test'),A=require('node:assert/strict'),{Count,Enot,role,swings,hours,standing}=require('./lesson1.js');
 const run=(rows,opt)=>{const c=new Count(opt);rows.forEach((r,i)=>c.add([i,...r]));return c};
 const up=(o,c)=>[o,Math.max(o,c)+1,Math.min(o,c)-1,c];
 const noise=n=>{let s=7,p=1000;const r=()=>(s=s*48271%2147483647)/2147483647;return Array.from({length:n},()=>{const o=p,c=p=Math.max(50,Math.round(o+(r()-.5)*40));return [o,Math.max(o,c)+Math.round(r()*15),Math.min(o,c)-Math.round(r()*15),c]})};
@@ -31,13 +31,17 @@ test('«жду» всегда с причиной, направление все
  noise(3000).forEach((r,i)=>{e.add([i,...r]);const s=e.say();A.equal(!!s.why,!s.direction);seen.add(s.direction);if(s.doubt.length&&e.main.sure)A.equal(s.direction,0)});
  A.deepEqual([...seen].sort(),[-1,0,1]);
 });
-test('тень за признанной вершиной: спорно сразу, без ожидания новых встречных',()=>{
- const e=new Enot();let checked=0;
- noise(3000).forEach((r,i)=>{e.add([i,...r]);const c=e.main;
-  if(!c.tip||!c.sure)return;
-  let past=false;for(let k=c.tip.k+1;k<=i;k++)past||=c.far(k,c.side)>c.side*c.tip.price;
-  if(past){checked++;A.equal(e.say().direction,0);A.match(e.say().why,/тень/)}
- });A.ok(checked>50);
+test('вершина переходит на конец тени после трёх встречных, это та же вершина, линия и счёт за ней новые',()=>{
+ // HH 131 на свече 5. Свеча 8 тенью до 140, телом не вышла. Потом три встречные, каждая дальше.
+ const rows=[...rise.slice(0,8),[116,140,115,125],[125,126,121,122],[122,123,117,118]],two=run(rows.slice(0,10));
+ A.equal(two.tip.price,131);A.equal(two.beyond(),140);
+ const wait=run(rows);A.equal(wait.tip.price,131);
+ const c=run([...rows,[118,119,113,114]]);
+ A.deepEqual([c.tip.price,c.tip.k,c.lead.price,c.lead.bodies,c.tips.length],[140,8,140,0,1]);A.equal(c.beyond(),null);
+ A.deepEqual(standing(c.log).map(e=>[role(e)||e.kind,e.at,e.price]),[['начало',3,89],['HH',11,140]]);
+});
+test('свечи телом за линией вершину не двигают: на третьей CONF, а не перенос',()=>{
+ A.deepEqual(standing(run(rise).log).map(e=>[role(e)||e.kind,e.price]),[['начало',89],['HH',131],['HL',114]]);
 });
 test('ACT, 25.10.2025: слом без признанной вершины, два равных максимума, берётся последний',()=>{
  const c=run([[234300,237300,234300,237300],[237300,238800,236500,237700],[237900,239700,236800,238200],[238200,239100,234600,234600],[234700,235200,233700,234600],

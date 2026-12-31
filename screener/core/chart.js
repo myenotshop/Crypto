@@ -84,11 +84,11 @@ function lesson(rows){
  for(let i=memo.rows.length;i<rows.length;i++){
   memo.enot.add([rows[i][0],...rows[i].slice(1,5).map(v=>Math.round(v*unit))]);memo.rows.push(rows[i]);
   const c=memo.enot.main;
-  memo.states.push({...memo.enot.say(),lead:line(c.lead),guard:line(c.guard),n:c.log.length,f:c.fakes.length,move:c.move(),pull:pullback(c)});
+  memo.states.push({...memo.enot.say(),lead:line(c.lead),guard:line(c.guard),n:c.log.length,f:c.fakes.length,move:c.move(),pull:pullback(c),beyond:c.beyond(),up:c.side>0});
  }
- const now=memo.states[rows.length-1],log=memo.enot.main.log.slice(0,now.n),path=[];
+ const now=memo.states[rows.length-1],all=memo.enot.main.log.slice(0,now.n),log=Lesson1.standing(all),gone=new Set(all.filter(e=>!log.includes(e)).map(e=>e.k)),path=[];
  for(const e of log){const p=e.base||e;if(p.k!=null&&path.at(-1)?.k!==p.k)path.push({k:p.k,price:p.price/unit})}
- return {...now,path,fakes:memo.enot.main.fakes.slice(0,now.f).map(x=>({...x,line:x.line/unit})),
+ return {...now,path,fakes:memo.enot.main.fakes.slice(0,now.f).filter(x=>x.name==='BOS'||!gone.has(x.from)).map(x=>({...x,line:x.line/unit})),
   events:log.filter(e=>e.line!=null).map(e=>{const bos=e.kind==='слом',up=(bos?-1:1)*e.side>0;return {name:bos?'BOS':'CONF',from:e.from,to:e.at,price:e.line/unit,up,color:bos?picture.BOS:up?picture.UP:picture.DOWN}}),
   marks:log.filter(Lesson1.role).map(e=>{const tag=Lesson1.role(e);return {low:tag[1]==='L',i:e.k,p:e.price/unit,tag,confirm:e.at,prev:null}}).sort((a,b)=>a.i-b.i)};
 }
@@ -119,6 +119,7 @@ function facts(s,rows){
  const line=(name,x)=>name+' '+(x?money(x.price,digits)+(x.bodies?' (уже '+x.bodies+' из 3 свечей за этой линией)':''):'пока нет');
  if(e)out.push('Последнее: '+e.name+(e.up?' вверх':' вниз')+' '+stamp(rows[e.to][0])+', линия '+money(e.price,digits));
  out.push(line('BOS?',s.guard)+' · '+line('CONF?',s.lead));
+ if(s.beyond!=null)out.push('Цена уже была '+(s.up?'выше последней HH: ':'ниже последней LL: ')+money(s.beyond/10**memo.places,digits)+'. Точка перейдёт туда после трёх встречных свечей');
  if(m.edges)out.push('Движение: боковик между линиями');
  else if(m.type)out.push('Движение: последний откат '+pct(m.part/100)+' · '+(m.type==='импульсное'?'импульсный тренд':m.type==='классическое'?'классический тренд':m.type==='без названия'?'между импульсным и классическим, лектор названия не дал':'глубже 75%, лектор названия не дал'));
  if(s.pull!=null)out.push('После последней точки цена откатывалась самое большее на '+pct(s.pull)+' хода');

@@ -104,7 +104,7 @@ body[data-screen=radar] main>:is(#enotChart,#trial,#proof,#paper){display:none!i
 <label id="chWidthBox">Свечей с каждой стороны <select id="chWidth"><option>1</option><option selected>2</option><option>3</option></select></label>
 <button type="button" id="chBack" aria-label="Предыдущая метка">‹ метка</button><button type="button" id="chForward" aria-label="Следующая метка">метка ›</button></div>
 <div id="chNote" aria-live="polite"></div><div id="chWait"></div><small id="chHidden"></small>
-<details><summary>Структура урока 1</summary><p>HH и HL · вершина и точка отката в росте. LL и LH · минимум и точка отката в снижении. Вершину или минимум Енот признаёт после трёх встречных свечей.</p><p>CONF · конфирм, продолжение тренда: три свечи прошли телом за последнюю вершину в росте или за минимум в снижении. BOS · слом структуры: три свечи прошли телом за последнюю точку отката. CONF? и BOS? · линии, которые цена ещё не пробила. Fake BOS и Fake CONF · ложный пробой своей линии: за неё вышла только тень, линия до этого места показана точками, подписан первый по каждой линии. Свинги · средняя из трёх свечей выше или ниже соседних.</p><p>CHoCH здесь нет: это не BOS, а ранняя смена характера, её правило в другой лекции.</p><p>Ломаная начинается с первой точки, у неё подписи нет: сравнивать не с чем. Бывает, что HL ниже прошлого HL или LH выше прошлого LH, если цена вынесла старую точку тенью. Лектор называет это исключением, 1:31.</p><p>Метка после закрытия своей свечи не меняется. Правила сданы на экзамене Э81, проверила одна сторона.</p><p>«Жду» с пометкой «спорное место» значит, что при другом прочтении урока ответ был бы другим. Такое бывает часто. Это не совет и не сигнал. Пробная сделка пока работает по простым точкам.</p></details>
+<details><summary>Структура урока 1</summary><p>HH и HL · вершина и точка отката в росте. LL и LH · минимум и точка отката в снижении. Вершину или минимум Енот признаёт после трёх встречных свечей.</p><p>CONF · конфирм, продолжение тренда: три свечи прошли телом за последнюю вершину в росте или за минимум в снижении. BOS · слом структуры: три свечи прошли телом за последнюю точку отката. CONF? и BOS? · линии, которые цена ещё не пробила. Fake BOS и Fake CONF · ложный пробой своей линии: за неё вышла только тень, линия до этого места показана точками, подписан первый по каждой линии. Свинги · средняя из трёх свечей выше или ниже соседних.</p><p>CHoCH здесь нет: это не BOS, а ранняя смена характера, её правило в другой лекции.</p><p>Ломаная начинается с первой точки, у неё подписи нет: сравнивать не с чем. Бывает, что HL ниже прошлого HL или LH выше прошлого LH, если цена вынесла старую точку тенью. Лектор называет это исключением, 1:31.</p><p>HH и LL стоят на самом конце движения, даже если это тень. Пока нет CONF или BOS, точка переходит на новый конец, когда после него прошли три встречные свечи. Остальные метки не меняются. Правила сданы на экзамене Э82, проверила одна сторона.</p><p>«Жду» с пометкой «спорное место» значит, что при другом прочтении урока ответ был бы другим. Такое бывает часто. Это не совет и не сигнал. Пробная сделка пока работает по простым точкам.</p></details>
 <details><summary>Простые точки</summary><p>HL и LL · минимум выше или ниже предыдущего минимума. HH и LH · максимум выше или ниже предыдущего максимума. L и H · первые точки, сравнивать не с чем. EQL и EQH · равные цены. Берутся тени закрытых свечей. Метка появляется после того, как справа закроется выбранное число свечей, и больше не меняется. Вопросительный знак · кандидат, который ещё может отпасть.</p><p>Это локальные точки. Важные для тренда выбирает структура урока 1.</p></details>
 </div>
 <details><summary>О графике</summary><p>Свечи Binance USDT-M, публичные данные без ключей. Время киевское, у дневных и более крупных свечей дата по UTC. Архив собран из открытых файлов data.binance.vision.</p>
@@ -4081,7 +4081,7 @@ return {base,create,decisions,advance,atr};
 if(typeof module!=='undefined')module.exports=Trade;
 </script><script>
 'use strict';
-// Урок 1: структура рынка свеча за свечой, те же правила, что у Енота на экзамене Э81 (../practice80/step2.md).
+// Урок 1: структура рынка свеча за свечой, те же правила, что у Енота на экзамене Э82 (../practice80/step2.md).
 // Без страницы и сети. Строка свечи: [время, O, H, L, C, ...], как в screener/core/market.js. Только закрытые свечи.
 const Lesson1=(()=>{
 class Line{                                                   // линия и счёт свечей, у которых за ней хотя бы часть тела
@@ -4091,7 +4091,7 @@ class Line{                                                   // линия и �
   return ++this.bodies===3;
  }
 }
-// Один счёт. opt.moving: вершина переезжает за тенью; opt.first: из равных краёв берётся первый; opt.any: любые три встречные.
+// Один счёт. opt.first: из равных краёв берётся первый; opt.any: любые три встречные.
 class Count{
  constructor(opt={}){
   Object.assign(this,{opt,bars:[],log:[],side:0,lead:null,guard:null,tip:null,base:null,start:0,tips:[],bases:[],legs:[],fakes:[],sure:false});
@@ -4130,7 +4130,7 @@ class Count{
   const go=this.lead?.feed(o,c),broke=this.guard?.feed(o,c);
   if(go)return this.confirm(i);
   if(broke)return this.reverse(i);
-  if(!this.tip||this.opt.moving)this.look(i);
+  this.look(i);
  }
  fake(name,x,i,o,c){                                        // ложный пробой: за линией только тень. Первый по каждой линии
   if(!x||x.fake||Math.max(x.side*o,x.side*c)>x.side*x.price||this.far(i,x.side)<=x.side*x.price)return;
@@ -4147,9 +4147,11 @@ class Count{
  look(i){
   const p=this.turned(this.start,this.side);
   if(!p||p.k===this.start||p.k===this.tip?.k)return;
-  this.tip=p;this.tips.push(p.price);
+  // А9, ответ Стаса: новый признанный край заменяет прежнюю точку этого же хода, линия CONF идёт за ней.
+  const moved=!!this.tip;
+  this.tip=p;this.tips.splice(moved?-1:this.tips.length,1,p.price);
   this.lead=new Line(p.price,p.k,i,this.side);
-  this.note('точка',{k:p.k,price:p.price,one:p.one});
+  this.note('точка',{k:p.k,price:p.price,one:p.one,moved});
  }
  confirm(i){
   const s=this.side,e=this.edge(this.tip.k+1,i,j=>-this.near(j,s)),p={...e,price:s*this.near(e.k,s)};
@@ -4162,6 +4164,8 @@ class Count{
   const s=this.side,old=this.tip;
   this.note('слом',{line:this.guard.price,from:this.guard.k});
   this.guard=old&&new Line(old.price,old.k,i,s);
+  // Тень ушла дальше точки, а слом пришёл раньше трёх встречных: где теперь линия слома, никто не сказал.
+  if(old)for(let k=old.k+1;k<=i;k++)if(this.far(k,s)>s*old.price)this.guard.short=true;
   if(old)this.base=old;
   else{                                                      // прежняя вершина отработана: линии слома нет, ждём точку
    const e=this.edge(this.start,i,j=>this.far(j,s));
@@ -4170,6 +4174,12 @@ class Count{
   Object.assign(this.log.at(-1),{base:{k:this.base.k,price:this.base.price}});
   this.side=-s;this.bases=[this.base.price];this.start=this.base.k;
   this.tip=this.lead=null;this.tips=[];this.legs=[];
+ }
+ // Цена уже ушла дальше точки, но трёх встречных ещё нет: точка перейдёт туда позже.
+ beyond(){
+  if(!this.tip)return null;
+  const e=this.edge(this.tip.k,this.bars.length-1,j=>this.far(j,this.side)),price=this.side*this.far(e.k,this.side);
+  return this.side*price>this.side*this.tip.price?price:null;
  }
  direction(){
   const s=this.side,up=v=>v.length>1&&s*(v.at(-1)-v.at(-2))>0;
@@ -4207,26 +4217,20 @@ const hours=rows=>rows.flatMap((r,i)=>{
  return r[0]%H===0&&p.length===4&&p[3][0]===r[0]+H*3/4?[[r[0],r[1],Math.max(...p.map(x=>x[2])),Math.min(...p.map(x=>x[3])),p[3][4]]]:[];
 });
 const role=e=>ROLE[e.kind+e.side]||null;
-const SHADOW='тень ушла за вершину или минимум, лектор не сказал, переносить ли точку';
+const SHORT='слом случился раньше, чем вершина или минимум перешли на конец тени, место линии слома не определено';
 const DOUBTS=[
- [SHADOW,{moving:true}],
  ['равные края, неясно, какая свеча считается',{first:true}],
  ['встречные свечи считаются двумя способами',{any:true}]];
-// Два и три прочтения сразу: причина называется, только если по одному они ничего не меняют.
-const MIXED=[{moving:true,first:true},{moving:true,any:true},{first:true,any:true},{moving:true,first:true,any:true}];
+// Оба прочтения сразу: причина называется, только если по одному они ничего не меняют.
+const MIXED=[{first:true,any:true}];
 class Enot{
- constructor(){this.main=new Count();this.others=DOUBTS.map(([why,opt])=>[why,new Count(opt)]);this.mixed=MIXED.map(opt=>new Count(opt));this.past=false;}
- add(bar){
-  const c=this.main,tip=c.tip,n=c.log.length;c.add(bar);
-  for(const x of [...this.others.map(([,o])=>o),...this.mixed])x.add(bar);
-  // Тень уже за признанной точкой, а другой счёт ещё ждёт трёх встречных: место спорное сразу.
-  if(c.tip!==tip||c.log.length>n){this.past=false;if(c.tip)for(let k=c.tip.k+1;k<c.bars.length;k++)this.past||=c.far(k,c.side)>c.side*c.tip.price;}
-  else if(tip)this.past||=c.far(c.bars.length-1,c.side)>c.side*tip.price;
- }
+ constructor(){this.main=new Count();this.others=DOUBTS.map(([why,opt])=>[why,new Count(opt)]);this.mixed=MIXED.map(opt=>new Count(opt));}
+ add(bar){this.main.add(bar);for(const x of [...this.others.map(([,o])=>o),...this.mixed])x.add(bar);}
  doubt(){                                                     // причины, по которым другой счёт сейчас даёт другой ответ
   const key=c=>[c.sure&&c.direction(),c.side,c.lead?.price,c.lead?.k,c.guard?.price,c.guard?.k].join();
   const mine=key(this.main);
-  const out=this.others.filter(([why,c])=>key(c)!==mine||why===SHADOW&&this.past).map(([why])=>why);
+  const out=this.others.filter(([,c])=>key(c)!==mine).map(([why])=>why);
+  if(this.main.guard?.short)out.push(SHORT);
   return out.length||this.mixed.every(c=>key(c)===mine)?out:['при сочетании двух прочтений ответ другой'];
  }
  say(){                                                       // 1 рост, -1 снижение, 0 жду с причиной
@@ -4240,7 +4244,9 @@ class Enot{
   return {direction:why?0:d,why,doubt,plain:d,agree:[...this.others.map(([,o])=>o),...this.mixed].every(o=>(o.sure?o.direction():0)===d)};
  }
 }
-return {Count,Enot,role,swings,hours};
+// Записи без точек, которые потом перешли на новый край своего хода.
+const standing=log=>log.filter((e,n)=>!(e.kind==='точка'&&log[n+1]?.moved));
+return {Count,Enot,role,swings,hours,standing};
 })();
 if(typeof module!=='undefined')module.exports=Lesson1;
 </script><script>
@@ -4397,11 +4403,11 @@ function lesson(rows){
  for(let i=memo.rows.length;i<rows.length;i++){
   memo.enot.add([rows[i][0],...rows[i].slice(1,5).map(v=>Math.round(v*unit))]);memo.rows.push(rows[i]);
   const c=memo.enot.main;
-  memo.states.push({...memo.enot.say(),lead:line(c.lead),guard:line(c.guard),n:c.log.length,f:c.fakes.length,move:c.move(),pull:pullback(c)});
+  memo.states.push({...memo.enot.say(),lead:line(c.lead),guard:line(c.guard),n:c.log.length,f:c.fakes.length,move:c.move(),pull:pullback(c),beyond:c.beyond(),up:c.side>0});
  }
- const now=memo.states[rows.length-1],log=memo.enot.main.log.slice(0,now.n),path=[];
+ const now=memo.states[rows.length-1],all=memo.enot.main.log.slice(0,now.n),log=Lesson1.standing(all),gone=new Set(all.filter(e=>!log.includes(e)).map(e=>e.k)),path=[];
  for(const e of log){const p=e.base||e;if(p.k!=null&&path.at(-1)?.k!==p.k)path.push({k:p.k,price:p.price/unit})}
- return {...now,path,fakes:memo.enot.main.fakes.slice(0,now.f).map(x=>({...x,line:x.line/unit})),
+ return {...now,path,fakes:memo.enot.main.fakes.slice(0,now.f).filter(x=>x.name==='BOS'||!gone.has(x.from)).map(x=>({...x,line:x.line/unit})),
   events:log.filter(e=>e.line!=null).map(e=>{const bos=e.kind==='слом',up=(bos?-1:1)*e.side>0;return {name:bos?'BOS':'CONF',from:e.from,to:e.at,price:e.line/unit,up,color:bos?picture.BOS:up?picture.UP:picture.DOWN}}),
   marks:log.filter(Lesson1.role).map(e=>{const tag=Lesson1.role(e);return {low:tag[1]==='L',i:e.k,p:e.price/unit,tag,confirm:e.at,prev:null}}).sort((a,b)=>a.i-b.i)};
 }
@@ -4432,6 +4438,7 @@ function facts(s,rows){
  const line=(name,x)=>name+' '+(x?money(x.price,digits)+(x.bodies?' (уже '+x.bodies+' из 3 свечей за этой линией)':''):'пока нет');
  if(e)out.push('Последнее: '+e.name+(e.up?' вверх':' вниз')+' '+stamp(rows[e.to][0])+', линия '+money(e.price,digits));
  out.push(line('BOS?',s.guard)+' · '+line('CONF?',s.lead));
+ if(s.beyond!=null)out.push('Цена уже была '+(s.up?'выше последней HH: ':'ниже последней LL: ')+money(s.beyond/10**memo.places,digits)+'. Точка перейдёт туда после трёх встречных свечей');
  if(m.edges)out.push('Движение: боковик между линиями');
  else if(m.type)out.push('Движение: последний откат '+pct(m.part/100)+' · '+(m.type==='импульсное'?'импульсный тренд':m.type==='классическое'?'классический тренд':m.type==='без названия'?'между импульсным и классическим, лектор названия не дал':'глубже 75%, лектор названия не дал'));
  if(s.pull!=null)out.push('После последней точки цена откатывалась самое большее на '+pct(s.pull)+' хода');
