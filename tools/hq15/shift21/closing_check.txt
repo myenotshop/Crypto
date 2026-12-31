@@ -1,0 +1,46 @@
+{
+  "speech": {
+    "cues": 2324,
+    "seams": 1514,
+    "between": 274,
+    "within": 1240,
+    "excludedDuplicate": 5,
+    "windows": 110,
+    "split": 111,
+    "extra": 102,
+    "prior": 8,
+    "early": 51,
+    "earlySeconds": 488.32,
+    "allInternal": 2323,
+    "edges": 2,
+    "secondHearingComplete": false,
+    "tailSamples": 50923,
+    "gapSeconds": 197.57,
+    "zeroSeconds": 171.1946875,
+    "innerSeconds": 170.9
+  },
+  "speed": {
+    "wall": 12634.107,
+    "review": 12486.661287,
+    "percent": 98.832955,
+    "calls": 361,
+    "hits": 1238,
+    "gapCount": 356,
+    "boardAndZoomGaps": 10815.38,
+    "share": 86.615467,
+    "remainder": 70.213287,
+    "neededWithOtherStagesUnchanged": 7.555976,
+    "wholeBoardOnly8B": 1815.479875,
+    "provenModelSpeedup": false
+  },
+  "navigation": {
+    "all": 2324,
+    "comparisons": 217,
+    "overlap": 35,
+    "direct": 23,
+    "bytesBefore": 61012789,
+    "bytesAfter": 8037504
+  },
+  "outputsChecked": 19,
+  "outputBytes": 213408
+}
