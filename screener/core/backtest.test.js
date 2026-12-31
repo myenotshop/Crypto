@@ -23,10 +23,9 @@ test('монеты с разным началом: ответ не зависи�
   return {symbol,rows,funding:[]};
  };
  const long=coin('LONG',7,0,96*84),late=coin('LATE',77,96*49,96*35),v={tf:'1h',width:1};
- const [a,b]=[[long,late],[late,long]].map(s=>B.study(v,s));
- A.ok(a.trades>20);A.equal(a.trades,b.trades);A.equal(a.curve.length,b.curve.length);
- for(const r of [a,b])A.ok(Math.abs(r.curve.at(-1)-r.totalR)<.01);
- for(const k of ['interval','halves'])a[k].forEach((q,i)=>A.ok(Math.abs(q-b[k][i])<1e-9));
+ const third=coin('MID',777,96*20,96*50),[a,...rest]=[[long,late,third],[late,long,third],[third,late,long],[late,third,long]].map(s=>B.study(v,s));
+ A.ok(a.trades>20);A.ok(Math.abs(a.curve.at(-1)-a.totalR)<.01);
+ for(const b of rest)A.deepEqual(b,a);
 });
 test('закрытый период отклоняется',()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'enot-'));
