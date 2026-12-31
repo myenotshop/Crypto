@@ -142,6 +142,7 @@ function render(t,files,notes){
       if(b.includes('(guide.md#r'+k+')'))parts.push('['+a+'](only-map.md#m'+a+')')
     }
     if(parts.length)ix.push('**Только в подборке М** · '+parts.join(' · '))
+    if(k==='68')ix.push('**Дополнение преподавателя** · [№1666–1667](phase.md#e1667) · Продолжение вниз после условного выхода вверх в речи автора. [Контекст от №1661](phase.md#e1662). Отдельная привязка за пределами трёх прежних подборок.')
     if(ch.has(k))ix.push('**Восстановленные переходы** · '+ch.get(k).join(' · '))
     let list=[]
     for(let [v,title] of Object.entries(titles))if(inverse.has(k+v))list.push('- '+v+' · '+title+' · '+groups(inverse.get(k+v)).map(([a,b])=>ref(a,b)).join(', '))

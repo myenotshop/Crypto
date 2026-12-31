@@ -1,0 +1,17 @@
+Known example, teacher analysis only
+2324 cues, 579 frame references, 61 bars in three views, 89 cards, 134/358 links
+180 prefixes, 28 removals, 1 extra link to card 68
+down deps rejected: sequence down
+oldTop deps rejected: sequence oldTop
+word deps rejected: sequence word
+point deps rejected: prerequisite point
+line3 deps rejected: prerequisite line3
+low deps rejected: prerequisite low
+ifUp s rejected: direction
+stillDown c rejected: scope stillDown
+line3 b rejected: scope line3
+ifUp c rejected: scope ifUp
+index 1589 rejected: index 1589
+wording ifUp rejected: wording ifUp
+frame 294831 rejected: frame 294831
+frame 303211 rejected: frame 303211
