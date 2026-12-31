@@ -3,8 +3,9 @@
 python3 -B build.py          проверить сохранённые файлы и подмены
 python3 -B build.py --write  пересобрать
 
-Пометки в тексте: ‹слово› слышно отчётливо одной стороне; ‹слово?› вероятно или по образцу;
-слово‹?чтение› спорно, титр оставлен; слово‹?› чтения нет. Отдельная реплика ‹+ …› вставка между титрами.
+Пометки в тексте: ‹слово› слышно отчётливо одной стороне; ‹~слово› вероятно;
+слово‹≈чтение› спорно, титр оставлен; слово‹*› чтения нет. Реплика ‹+ …› или ‹+~ …› вставка между титрами.
+Знаки ? внутри текста принадлежат речи, а не редактору. Окно в журнале — где искать, а не границы слова.
 """
 import hashlib, sys
 from pathlib import Path
@@ -12,7 +13,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SRT = HERE.parents[2] / 'курс-транскрипции' / '1. Лекція Структура ринку.srt'
 SHA = 'c82c18d8cafd3f4974945a0584457c06ffae876bc6a9530257bd9107bd64465c'   # с завершающим LF, как в описи 00
-SURE = {'отчётливо': '{}‹{}›', 'вероятно': '{}‹{}?›', 'по образцу': '{}‹{}?›'}
+SURE = {'отчётливо': '‹{}›', 'вероятно': '‹~{}›'}
+WINDOWS = HERE.parent / 'school103' / 'windows-103ya17.tsv'
 
 
 class Bad(Exception):
@@ -48,27 +50,32 @@ def build(raw, table):
     fix, extra, ids = {}, {}, []
     for row in table.rstrip('\n').split('\n')[1:]:
         r = row.split('\t')
-        need(len(r) == 14, 'столбцы ' + r[0])
+        need(len(r) == 15, 'столбцы ' + r[0])
         i, kind, n, a, c, old, new, sure = r[0], r[1], int(r[2]), int(r[3]), int(r[4]), r[5], r[6], r[7]
         ids.append(i)
-        need(r[10] == 'нет', 'второй слух не подтверждён, поле менять только с журналом ' + i)
+        need(r[10] == 'Людочка' and sure in ('отчётливо', 'вероятно', 'спорно'), 'первая сторона ' + i)
+        need(r[11] == 'нет', 'второй слух не подтверждён, поле менять только с журналом ' + i)
         if kind == 'вставка':
             need((a, c) == (cues[n - 1][2], cues[n][1]), 'время вставки ' + i)
             need(c > a, 'вставка без промежутка ' + i)
-            extra.setdefault(n, []).append((i, a, c, '‹+ ' + new + ('›' if sure == 'отчётливо' else '?›')))
+            extra.setdefault(n, []).append((i, a, c, ('‹+ ' if sure == 'отчётливо' else '‹+~ ') + new + '›'))
             continue
         need((a, c) == cues[n - 1][1:3], 'время ' + i)
         need(cues[n - 1][3].count(old) == 1, 'в титре нет точного места ' + i)
+        if kind == 'сверено':
+            need(new == '—' and sure == 'отчётливо', 'сверенный титр ' + i)
+            continue
         if kind == 'помета':
-            out = old + '‹?›'
+            out = old + '‹*›'
         elif new == '[удалить]':
             out = ''
         elif sure == 'спорно':
-            out = f'{old}‹?{new}›'
+            out = f'{old}‹≈{new}›'
         else:
-            out = SURE[sure].format('', new)
+            out = SURE[sure].format(new)
         fix.setdefault(n, []).append((i, old, out))
     need(ids == [f'R{k:03}' for k in range(1, len(ids) + 1)], 'номера журнала')
+    need(not any(x in table for x in '‹›≈'), 'редакторский знак в журнале')
     srt, txt, link, no = [], [], ['рабочий_№\tисходный_№\tс_мс\tдо_мс\tжурнал'], 0
     back = []
     for n, a, c, text in cues:
@@ -109,7 +116,8 @@ def main():
     rejected = 0
     for a, b, why in (('\t1697\t5105280\t', '\t1697\t5105281\t', 'время'), ('\tпри висходному\t', '\tпри нисходному\t', 'в титре нет'),
                       ('\t1134\t3581760\t3582640\t', '\t1134\t3581760\t3582641\t', 'время вставки'),
-                      ('R002\t', 'R003\t', 'номера журнала'), ('\tЛюдочка\tнет\t', '\tЛюдочка\tда\t', 'второй слух')):
+                      ('R002\t', 'R003\t', 'номера журнала'), ('\tЛюдочка\tнет\t', '\tЛюдочка\tда\t', 'второй слух'),
+                      ('\tвін ні на\t', '\tвін ‹ні› на\t', 'редакторский знак')):
         need(a in table, 'нет места подмены ' + a)
         try:
             build(raw, table.replace(a, b, 1))
@@ -120,7 +128,12 @@ def main():
         build(raw.replace('тілом трохи свічок', 'тілом двох свічок'), table)
     except Bad:
         rejected += 1
-    need(rejected == 6, 'пропущена подмена')
+    need(rejected == 7, 'пропущена подмена')
+    # каждая запись журнала целиком входит в опись отрезков для второго слушателя
+    spans = [tuple(int(x) for x in l.split('\t')[1:3]) for l in WINDOWS.read_text(encoding='utf-8').rstrip('\n').split('\n')[1:]]
+    for l in table.rstrip('\n').split('\n')[1:]:
+        r = l.split('\t')
+        need(any(x <= int(r[3]) * 16 and int(r[4]) * 16 <= y for x, y in spans), 'нет в описи отрезков ' + r[0])
     rows = table.rstrip('\n').split('\n')[1:]
     print(f'реплик 2324, записей журнала {len(rows)}, строк рабочего SRT {out["map.tsv"].count(chr(10)) - 1}, '
           f'обратно к титрам сходится, подмен отклонено {rejected}')
