@@ -48,7 +48,7 @@ const list=[
  ['журнал: повреждение не замечено','guard.js',"if(at<1||row.slice(0,at)!==sum(prev+body))","if(at<1)"],
  ['журнал: записи не связаны','guard.js','return sum(prev+body)','return sum(body)'],
  ['журнал: повреждение не закрывает действия','guard.js',"dead=j.broken?'Журнал повреждён.':''","dead=''"],
- ['журнал: оборванный конец не срезан','guard.js','if(j.torn&&!dead)io.cut(j.good);',''],
+ ['журнал: оборванный конец не срезан','guard.js','io.cut(j.good)','0'],
  ['журнал: отправка раньше записи','guard.js',"put({k:'intent',order});\n  const a=send({type:'place',...order});","const a=send({type:'place',...order});\n  put({k:'intent',order});"],
  ['журнал: полный диск не остановил','guard.js',"dead='Журнал не пишется.';sync=false;throw new Halt(dead)","return"],
  ['исполнение учтено дважды','guard.js',"if(known){if(!same(known,f))clash('Два исполнения под одним номером.');return}",""],
@@ -63,8 +63,8 @@ const list=[
  ['старый снимок принят','guard.js','x.at<asked-AHEAD||',''],
  ['снимок из будущего принят','guard.js','||x.at>io.now()+AHEAD',''],
  ['остаток не сверяется','guard.js',"if(s.qty!==x.qty)return clash('Остаток не равен сумме исполнений.');",""],
- ['потерянный ответ считается отказом сразу','guard.js','if(x.at-o.at>WINDOW)put','if(true)put'],
- ['недошедшая заявка ждёт вечно','guard.js','if(x.at-o.at>WINDOW)put','if(false)put'],
+ ['потерянный ответ считается отказом сразу','guard.js','else if(x.at-o.at>WINDOW)put','else if(true)put'],
+ ['недошедшая заявка ждёт вечно','guard.js','else if(x.at-o.at>WINDOW)put','else if(false)put'],
  ['команда до сверки','guard.js','return look()?act()||s.n!==n:s.n!==n','look();return act()||s.n!==n'],
  ['после отправки сразу «сверено»','guard.js',"function send(cmd){sync=false;","function send(cmd){sync=true;"],
  ['защита по ответу, а не по сверке','guard.js',"unsure=!sync||!!dead||!!s.conflict","unsure=!!dead||!!s.conflict"],
@@ -87,7 +87,7 @@ const list=[
  ['пауза снимает «Беру управление»','guard.js',"if(s.mode==='manual'||s.mode===action)","if(s.mode===action)"],
  ['разрешение по старой версии','guard.js',"if(version!==s.modeVersion)return no('Устаревшая версия режима.');",""],
  ['закрытие по старой версии','guard.js',"if(version!==s.version)return no('Устаревшая версия позиции.');",""],
- ['разрешение при открытой позиции после тревоги','guard.js',"if((s.hold||s.foreign)&&(s.qty||open().length||strange))","if(false)"],
+ ['разрешение при открытой позиции после тревоги','guard.js',"if((s.hold||s.foreign)&&(s.qty||strange||open().some(o=>o.kind!=='stop')))","if(false)"],
  ['Енот закрывает при управлении Стаса','guard.js',"role==='enot'&&s.mode!=='manual'","role==='enot'"],
  ['любой может закрыть','guard.js',"(role==='stas'||role==='enot'&&s.mode!=='manual')","(role!=='enot'||s.mode!=='manual')"],
  ['вторая сделка по той же идее','guard.js',"if(idea!==undefined&&s.ideas[idea])return 'По этой идее уже входили.';",""],
@@ -95,15 +95,32 @@ const list=[
  ['вход поверх заявки','guard.js',"if(open().length)return 'Есть незавершённая заявка.';",""],
  ['вход во время тревоги','guard.js',"if(s.hold)return s.hold;",""],
  ['чужая заявка не замечена','guard.js',"if(news.length)put({k:'foreign',ids:news});",""],
- ['чужой остаток закрываем','guard.js',"if(s.conflict||s.foreign)return no('Остаток спорный.');",""],
- ['лишний стоп остаётся','guard.js',"if(can&&stop){drop(stop);return true}",""],
- ['остаток входа ждёт после перезапуска','guard.js',"||old.has(entry.id)",""],
+ ['чужой остаток закрываем','guard.js',"if(s.conflict||s.mixed||strange)return no('Остаток спорный.');",""],
+ ['лишний стоп остаётся','guard.js',":o.kind==='stop'&&!s.qty)",":false)"],
+ ['остаток входа ждёт после перезапуска','guard.js',"||old.has(o.id)",""],
  ['остаток входа ждёт на паузе','guard.js',"||s.mode!=='auto'",""],
- ['остаток входа ждёт вечно','guard.js',"||io.now()-entry.at>WINDOW",""],
+ ['остаток входа ждёт вечно','guard.js',"||io.now()-o.at>WINDOW",""],
  ['при управлении Стаса выход повторяется сам','guard.js',"(s.mode==='manual'?1:TRIES)","TRIES"],
  ['второе нажатие Стаса не действует','guard.js',"if(r.role==='stas'){s.exitFails=0;s.oddExit=false}",""],
  ['закрытие висит после неудачи','guard.js',"if(r.k==='giveup')s.closing='';",""],
  ['вход до уборки прошлой сделки','guard.js',"if(s.closing||s.stopFails||s.exitFails)return 'Завершаю прошлую сделку.';",""],
+ ['отмена раньше стопа','guard.js',"  if(gap>0&&can&&!s.oddStop&&!s.crossed&&s.stopFails<TRIES){place","  if(spare)return undo(spare);\n  if(gap>0&&can&&!s.oddStop&&!s.crossed&&s.stopFails<TRIES){place"],
+ ['зависшая отмена держит выход','guard.js',"if(spare&&!drops.has(spare.id))","if(spare)"],
+ ['зависшая отмена молчит','guard.js',"if(n>3)hold('Заявка не отменяется.');",""],
+ ['отправка при неисправном журнале','guard.js',"if(dead)return false;const n","const n"],
+ ['стоп другой стороны считается','guard.js',"&&o.side*s.qty<0",""],
+ ['изменённый стоп считается','guard.js',"[...alien,...altered]","[...alien]"],
+ ['исполнение по неизвестной заявке','guard.js',".concat(fills.map(f=>f.order).filter(id=>!s.orders[id]))",""],
+ ['спорный остаток закрываем','guard.js',"s.closing&&!s.mixed&&!strange&&","s.closing&&"],
+ ['время снимка не пережило перезапуск','guard.js',"let seen=s.at;","let seen=0;"],
+ ['тот же снимок дважды','guard.js',"x.at<=seen","x.at<seen"],
+ ['раннее исполнение забыто','guard.js',"else early.set(f.id,{...f});",""],
+ ['живая заявка пропала — считаем недошедшей','guard.js',"if(o.status==='live')pending='Живая заявка пропала из снимка.';else ",""],
+ ['долгая неизвестность молчит','guard.js',"io.now()-since>2*WINDOW","false"],
+ ['«нечего уменьшать» вечно','guard.js',"&&s.idle>TRIES","&&false"],
+ ['Стас не перехватил закрытие','guard.js',"if(s.closing&&(s.closing==='stas'||role==='enot'))","if(s.closing)"],
+ ['лишний стоп запирает разрешение','guard.js',"open().some(o=>o.kind!=='stop')","open().length"],
+ ['отказ входа выглядит успехом','guard.js',"return a?.status==='rejected'?","return false?"],
  ['комиссия забыта','guard.js',"s.cash-=f.side*f.qty*f.price+f.fee;","s.cash-=f.side*f.qty*f.price;"],
  ['счётчик попыток не сброшен','guard.js',"s.stopFails=s.exitFails=0;",""],
 ];
@@ -113,7 +130,9 @@ const run=([name,file,from,to])=>new Promise(ok=>{
  const tests=file==='guard.js'?['guard.test.js']:['account.test.js','trade.test.js'];
  for(const f of ['guard.js','guard.test.js','storm.cjs','trade.js','account.js','market.js','history.json','verify.py','account.test.js','trade.test.js'])fs.copyFileSync(path.join(__dirname,f),path.join(dir,f));
  if(file){const text=fs.readFileSync(path.join(dir,file),'utf8');if(text.split(from).length!==2){fs.rmSync(dir,{recursive:true});return ok([name,'место не найдено'])}fs.writeFileSync(path.join(dir,file),text.replace(from,()=>to))}
- execFile(process.execPath,['--test',...tests],{cwd:dir},e=>{fs.rmSync(dir,{recursive:true,force:true});ok([name,e?'поймано':'пропущено'])});
+ // Долгие обрывы в каждой точке запускаем, только если быстрые тесты поломку пропустили.
+ const go=(more,done)=>execFile(process.execPath,['--test',...more,...tests],{cwd:dir},done),end=e=>{fs.rmSync(dir,{recursive:true,force:true});ok([name,e?'поймано':'пропущено'])};
+ if(file==='guard.js')go(['--test-skip-pattern=обрыв в каждой точке'],e=>e?end(e):go([],end));else go([],end);
 });
 (async()=>{
  if((await run(['без порчи']))[1]!=='пропущено'||(await run(['без порчи','guard.js','const Guard=','const Guard=']))[1]!=='пропущено')throw Error('Целый код не проходит тесты, проверка ничего не значит.');
