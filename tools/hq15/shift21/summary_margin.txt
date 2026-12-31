@@ -1,0 +1,28 @@
+{
+  "entries": 60,
+  "targeted": 68,
+  "summary": {
+    "отдельно": {
+      "entries": 23,
+      "targets": 25
+    },
+    "контекст": {
+      "entries": 16,
+      "targets": 17
+    },
+    "оговорка": {
+      "entries": 13,
+      "targets": 17
+    },
+    "опора": {
+      "entries": 8,
+      "targets": 9
+    }
+  },
+  "linked": 66,
+  "lines": 26,
+  "distinctSpeech": 659,
+  "extraMemberships": 247,
+  "negatives": 1539,
+  "keys": 94
+}
