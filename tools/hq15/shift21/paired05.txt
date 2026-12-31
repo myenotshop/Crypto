@@ -1,0 +1,22 @@
+{
+  "from": 116,
+  "to": 137,
+  "anchors": 22,
+  "quotes": 44,
+  "owner": [
+    22,
+    21
+  ],
+  "refs": 375,
+  "outsideEpisode": 15,
+  "incompleteWindows": 4,
+  "byState": {
+    "совпало": 12,
+    "оговорка": 7,
+    "шире": 1,
+    "спорно": 2
+  },
+  "rejected": 463,
+  "review": "4fb2271d3fefae70e25d393530b67a40eaf881bb8e26b953196af154bb3a5c97",
+  "address": "6908f401fdde18bb75c6b101cbcf776b214fd3f025bbb73216eff61727579746"
+}
