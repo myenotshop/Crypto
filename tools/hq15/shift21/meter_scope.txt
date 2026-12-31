@@ -1,0 +1,15 @@
+begin rows repeated runs part-373..part-374/2 roll-0-0..roll-2-0/44
+begin rows distinct sequences 5062461 uniquely placed 4965426 ambiguous placements 2554184
+class size:number of classes 1:4965426 2:48205 44:48206 88:311 946:311 1892:1 13244:1
+stage only repeated runs part-353..part-354/2 part-372..part-374/3 roll-0-0..roll-2-0/44
+stage only distinct sequences 4966047 uniquely placed 4822665 ambiguous placements 2696945
+class size:number of classes 1:4822665 2:47278 3:47587 6:309 44:47279 88:308 132:309 264:1 946:308 1892:1 2838:1 13244:1
+with roll depth repeated runs part-373..part-374/2 roll-0-0..roll-0-37/38 roll-1-0..roll-1-4/5
+with roll depth distinct sequences 5160749 uniquely placed 5013632 ambiguous placements 2505978
+class size:number of classes 1:5013632 2:48516 5:48517 10:625 20:1 38:48517 76:312 190:312 380:2 703:312 1406:1 3515:1 8436:1
+with address repeated runs
+with address distinct sequences 7519610 uniquely placed 7519610 ambiguous placements 0
+class size:number of classes 1:7519610
+Equal synthetic logs for distinct placements, rows 722 different address/attempt rows 47
+Changing one board to part-372 separates the traces. Probe is first. Zero-based labels.
+No assertion of actual slot count, retry positions, timings or probability.
