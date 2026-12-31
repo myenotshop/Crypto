@@ -129,11 +129,6 @@ const swings=rows=>rows.flatMap((r,k)=>{
  const a=rows[k-1],b=rows[k+1];if(!a||!b)return [];
  return [...(r[2]>a[2]&&r[2]>b[2]?[{k,high:true}]:[]),...(r[3]<a[3]&&r[3]<b[3]?[{k,high:false}]:[])];
 });
-// Часовые свечи из четырёх закрытых М15 одного часа UTC. Неполный час не берётся.
-const hours=rows=>rows.flatMap((r,i)=>{
- const p=rows.slice(i,i+4),H=3600000;
- return r[0]%H===0&&p.length===4&&p[3][0]===r[0]+H*3/4?[[r[0],r[1],Math.max(...p.map(x=>x[2])),Math.min(...p.map(x=>x[3])),p[3][4]]]:[];
-});
 const role=e=>ROLE[e.kind+e.side]||null;
 const SHORT='слом случился раньше, чем вершина или минимум перешли на конец тени, место линии слома не определено';
 const DOUBTS=[
@@ -164,6 +159,6 @@ class Enot{
 }
 // Записи без точек, которые потом перешли на новый край своего хода.
 const standing=log=>log.filter((e,n)=>!(e.kind==='точка'&&log[n+1]?.moved));
-return {Count,Enot,role,swings,hours,standing};
+return {Count,Enot,role,swings,standing};
 })();
 if(typeof module!=='undefined')module.exports=Lesson1;

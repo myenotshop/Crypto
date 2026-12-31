@@ -75,17 +75,21 @@ const names={L:'Первый минимум',H:'Первый максимум',H
 const roles={HH:'Вершина роста',HL:'Точка отката в росте',LL:'Минимум снижения',LH:'Точка отката в снижении'};
 // Структура урока 1 на последней видимой свече. Свечи подаются по одной, правее видимой ничего не считается.
 // Цены переводятся в целые шаги, чтобы сравнения были точными.
-let memo=null;
-function lesson(rows){
- const places=Math.max(...rows.map(r=>Math.max(...r.slice(1,5).map(v=>{const [m,e]=String(v).split('e');return (m.split('.')[1]||'').length-(Number(e)||0)}))),0);
- const same=memo&&places<=memo.places&&memo.rows.slice(0,rows.length).every((r,i)=>r.every((v,k)=>k>4||v===rows[i][k]));
- if(!same)memo={places,rows:[],states:[],enot:new Lesson1.Enot()};
+const readers={};
+function reader(name,rows){
+ const old=readers[name],places=Math.max(...rows.map(r=>Math.max(...r.slice(1,5).map(v=>{const [m,e]=String(v).split('e');return (m.split('.')[1]||'').length-(Number(e)||0)}))),0);
+ const same=old&&places<=old.places&&old.rows.slice(0,rows.length).every((r,i)=>r.every((v,k)=>k>4||v===rows[i][k]));
+ const memo=same?old:readers[name]={places,rows:[],states:[],enot:new Lesson1.Enot()};
  const unit=10**memo.places,line=x=>x&&{price:x.price/unit,k:x.k,bodies:x.bodies};
  for(let i=memo.rows.length;i<rows.length;i++){
   memo.enot.add([rows[i][0],...rows[i].slice(1,5).map(v=>Math.round(v*unit))]);memo.rows.push(rows[i]);
   const c=memo.enot.main;
-  memo.states.push({...memo.enot.say(),lead:line(c.lead),guard:line(c.guard),n:c.log.length,f:c.fakes.length,move:c.move(),pull:pullback(c),beyond:c.beyond(),up:c.side>0});
+  memo.states.push({...memo.enot.say(),lead:line(c.lead),guard:line(c.guard),n:c.log.length,f:c.fakes.length,move:c.move(),pull:pullback(c),beyond:c.beyond()===null?null:c.beyond()/unit,up:c.side>0});
  }
+ return memo;
+}
+function lesson(rows){
+ const memo=reader('main',rows),unit=10**memo.places;
  const now=memo.states[rows.length-1],all=memo.enot.main.log.slice(0,now.n),log=Lesson1.standing(all),gone=new Set(all.filter(e=>!log.includes(e)).map(e=>e.k)),path=[];
  for(const e of log){const p=e.base||e;if(p.k!=null&&path.at(-1)?.k!==p.k)path.push({k:p.k,price:p.price/unit})}
  return {...now,path,fakes:memo.enot.main.fakes.slice(0,now.f).filter(x=>x.name==='BOS'||!gone.has(x.from)).map(x=>({...x,line:x.line/unit})),
@@ -96,8 +100,8 @@ function lesson(rows){
 function blank(){
  shown=null;current=[];chosen=-1;
  for(const id of ['Price','Say','Wait','Count'])el(id).textContent='';
- el('Note').textContent='Свечей пока нет.';
- for(const k of ['price','say','marks','events','fakes','swings','symbol','tf','source','closed','last','open'])root.dataset[k]='';
+ el('Note').textContent='Свечей пока нет.';el('Ladder').hidden=el('LadderNote').hidden=true;
+ for(const k of ['price','say','ladder','marks','events','fakes','swings','symbol','tf','source','closed','last','open'])root.dataset[k]='';
  tell();
 }
 // Текущий откат от последней вершины или минимума, доля хода.
@@ -106,30 +110,50 @@ function pullback(c){
  let far=Infinity;for(let k=c.tip.k+1;k<c.bars.length;k++)far=Math.min(far,c.near(k,c.side));
  return Math.max(0,(c.side*c.tip.price-far)/Math.abs(c.tip.price-c.base.price));
 }
-// Старший период, 02.2: на М15 те же правила по часам, собранным из закрытых М15.
-let elder=null;
-function senior(rows){
- if(shown.tf!=='15m')return null;
- const h=Lesson1.hours(rows),unit=10**memo.places,key=rows[0][0]+' '+h.length+' '+h.at(-1)?.join();
- if(elder?.key!==key){const e=new Lesson1.Enot();for(const r of h)e.add([r[0],...r.slice(1).map(v=>Math.round(v*unit))]);elder={key,say:e.say()}}
- return elder.say;
+// Направление на четырёх периодах, 02.2 и №984–1022: каждый считается сам по своим закрытым свечам до одного момента.
+// Слом на младшем старший не меняет. Чужие периоды берутся с биржи, когда у них закрылась новая свеча.
+const LADDER=['1d','4h','1h','15m'];
+let extra={symbol:'',rows:{},busy:null,wait:0};
+function ladder(rows){
+ const T=Market.next(rows.at(-1)[0],shown.tf);
+ return LADDER.map(tf=>{
+  const all=tf===shown.tf?rows:shown.source==='archive'?archive[tf]:extra.symbol===shown.symbol?extra.rows[tf]:null;
+  const part=all?.filter(r=>Market.next(r[0],tf)<=T);
+  // Свечи этого периода не доходят до нужного момента: направление было бы старым.
+  if(!part?.length||T-Market.next(part.at(-1)[0],tf)>=Market.next(0,tf))return {tf,say:null};
+  const memo=reader(tf,part);return {tf,say:memo.states[part.length-1]};
+ });
+}
+async function others(){
+ if(!live||end!==null||!view.layer||view.rule!=='lesson'||extra.busy||shown?.source!=='live')return;
+ const symbol=shown.symbol,now=Date.now()+shift;
+ if(extra.symbol!==symbol)extra={symbol,rows:{},busy:null,wait:0};
+ const mine=extra,need=LADDER.filter(tf=>tf!==shown.tf&&(!mine.rows[tf]||now>=Market.next(Market.next(mine.rows[tf].at(-1)[0],tf),tf)+1500));
+ if(!need.length||now<mine.wait)return;
+ mine.busy=true;
+ try{
+  for(const tf of need){
+   const raw=await get('klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf+'&limit='+FULL,new AbortController().signal);
+   const closed=Market.parse(raw,tf,Date.now()+shift).closed;if(closed.length)mine.rows[tf]=closed;
+  }
+ }catch{mine.wait=Date.now()+shift+60000}
+ finally{mine.busy=null;if(extra===mine&&shown?.symbol===symbol)mark()}
 }
 function facts(s,rows){
- const pct=v=>Math.round(v*100)+'%',m=s.move,e=s.events.at(-1),big=senior(rows),out=[];
+ const pct=v=>Math.round(v*100)+'%',m=s.move,e=s.events.at(-1),out=[];
  const line=(name,x)=>name+' '+(x?money(x.price,digits)+(x.bodies?' (уже '+x.bodies+' из 3 свечей за этой линией)':''):'пока нет');
  if(e)out.push('Последнее: '+e.name+(e.up?' вверх':' вниз')+' '+stamp(rows[e.to][0])+', линия '+money(e.price,digits));
  out.push(line('BOS?',s.guard)+' · '+line('CONF?',s.lead));
- if(s.beyond!=null)out.push('Цена уже была '+(s.up?'выше последней HH: ':'ниже последней LL: ')+money(s.beyond/10**memo.places,digits)+'. Точка перейдёт туда после трёх встречных свечей');
+ if(s.beyond!=null)out.push('Цена уже была '+(s.up?'выше последней HH: ':'ниже последней LL: ')+money(s.beyond,digits)+'. Точка перейдёт туда, если раньше CONF или BOS пройдут три встречные свечи, каждая дальше прежней');
  if(m.edges)out.push('Движение: боковик между линиями');
  else if(m.type)out.push('Движение: последний откат '+pct(m.part/100)+' · '+(m.type==='импульсное'?'импульсный тренд':m.type==='классическое'?'классический тренд':m.type==='без названия'?'между импульсным и классическим, лектор названия не дал':'глубже 75%, лектор названия не дал'));
  if(s.pull!=null)out.push('После последней точки цена откатывалась самое большее на '+pct(s.pull)+' хода');
- if(big)out.push('Старший период, 1 ч: '+(big.direction?saying(big):'жду · '+big.why));
  return out.join('\n');
 }
 function saying(s){
  const word=d=>d>0?'рост':'снижение';
  if(s.direction)return (s.direction>0?'▲ Рост':'▼ Снижение');
- return 'Жду · '+s.why+(!s.doubt.length||!s.plain?'':s.agree?'. При любом прочтении это '+word(s.plain)+', спорно место линии':'. Сданный счёт говорит «'+word(s.plain)+'», другой иначе');
+ return 'Жду · '+s.why+(!s.doubt.length||!s.plain?'':s.agree?'. Направление при любом прочтении '+word(s.plain)+', не определено только место линии':'. Сданный счёт говорит «'+word(s.plain)+'», другой иначе');
 }
 const visible=()=>end===null?shown.rows:shown.rows.slice(0,end);
 const watchers=[];
@@ -183,6 +207,11 @@ function mark(){
  // Структуру рисует marks.js: подписи сами ищут свободное место.
  const sw=s&&view.swings?Lesson1.swings(rows).filter(x=>wanted(!x.high)):[];
  picture.set(s&&{rows,points:current.map(m=>({...m,color:m.tag==='HH'||m.tag==='HL'?picture.UP:picture.DOWN})),lines:s.events,fakes:s.fakes,path:s.path,swings:sw,chosen:q});
+ const steps=s?ladder(rows):[],show1=x=>!x.say?'нет данных':x.say.direction>0?'▲ рост':x.say.direction<0?'▼ снижение':'жду';
+ el('Ladder').replaceChildren(...steps.map(x=>{const b=document.createElement('span');b.textContent=({'1d':'День','4h':'4 ч','1h':'1 ч','15m':'15 м'})[x.tf]+': '+show1(x);if(x.say?.why)b.title=x.say.why;if(x.tf===shown.tf)b.className='now';return b}));
+ el('Ladder').hidden=el('LadderNote').hidden=!s;
+ root.dataset.ladder=steps.map(x=>x.tf+':'+(x.say?x.say.direction:'?')).join(' ');
+ if(s)others();
  root.dataset.events=(s?.events||[]).map(e=>e.name+':'+rows[e.from][0]+':'+rows[e.to][0]).join(' ');
  root.dataset.fakes=(s?.fakes||[]).map(f=>f.name+':'+rows[f.k][0]).join(' ');
  root.dataset.swings=sw.map(x=>(x.high?'H':'L')+':'+rows[x.k][0]).join(' ');

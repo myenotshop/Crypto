@@ -47,7 +47,9 @@ function create(chart,series,hidden=()=>{}){
   }
   for(const f of fakes)if(f.k>=from&&f.k<=to){
    // Рядом со своей линией, чтобы не приняли за подпись точки.
-   const x=X(f.k),y=Y(f.line),up=f.side>0;
+   const x=X(f.k),y=Y(f.line),up=f.side>0,e=Y(rows[f.k][up?2:3]);
+   // Крестик на конце тени: видно, какая свеча дала ложный пробой.
+   stroke(FAKE,1.5,[],[x-3,e-3],[x+3,e+3]);stroke(FAKE,1.5,[],[x-3,e+3],[x+3,e-3]);
    write('Fake '+f.name,SMALL,FAKE,(w,h)=>{const out=[];
     for(let d=2;d<=24;d+=6)for(const v of [up?y-h-d:y+d,up?y+d:y-h-d])for(const g of [5,12,20])out.push([x-half-g-w,v],[x+half+g,v]);
     return out},x,y);

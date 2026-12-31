@@ -89,7 +89,8 @@ test('рынок сам включается, цена обновляется, �
  await s.page.waitForTimeout(200);A.equal(await s.d('price'),'177.77');
  m.price=0;m.trades=5;m.now+=MIN;await s.until('closed',closed+1);A.equal(+await s.d('last'),open);
  const after=(await s.d('marks')).split(' ');A.deepEqual(after.slice(0,before.length),before);
- A.ok(m.calls.filter(c=>c.includes('limit=1000')).length<=2);
+ // Вся история текущего периода берётся один раз, для строки периодов ещё по разу на период.
+ const full=m.calls.filter(c=>c.includes('limit=1000'));A.equal(full.filter(c=>c.includes('interval=1m&')).length,1);A.ok(full.length<=6,full.join(' '));
  await s.done();
 });
 test('обрыв, более старый ответ, восстановление',async()=>{
@@ -232,6 +233,22 @@ test('структура урока 1 на живом рынке: новые с�
  A.deepEqual((await s.d('marks')).split(' ').slice(0,before.length-1),before.slice(0,-1));
  await s.page.selectOption('#chRule','simple');await s.page.reload();await s.until('source','live');A.equal(await s.page.inputValue('#chRule'),'simple');
  await s.done();
+});
+test('четыре периода: каждый по своим свечам до одного момента, в повторе будущее не видно',async()=>{
+ const {Enot}=require('./lesson1.js'),history=JSON.parse(require('node:fs').readFileSync(path.join(__dirname,'history.json'),'utf8'));
+ const say=(rows,T,f)=>{const part=rows.filter(r=>next(r[0],f)<=T),e=new Enot();if(!part.length||T-next(part.at(-1)[0],f)>=next(0,f))return '?';for(const r of part)e.add([r[0],...r.slice(1,5).map(v=>Math.round(v*100))]);return String(e.say().direction)};
+ const a=exchange();a.fail='offline';let s=await start(a);await s.page.click('#chArchive');await s.page.click('#chLayer');
+ for(const f of ['1h','15m','4h'])for(const n of [500,320,410]){
+  await s.page.click(`[data-tf="${f}"]`);await s.page.evaluate(n=>{const r=document.getElementById('chRange');r.value=n;r.dispatchEvent(new Event('input'))},n);
+  const T=next(history[f][n-1][0],f);
+  A.equal(await s.d('ladder'),['1d','4h','1h','15m'].map(x=>x+':'+say(x===f?history[f].slice(0,n):history[x],T,x)).join(' '),f+n);
+ }
+ await s.done();
+ const m=exchange();s=await start(m);await s.until('source','live');await s.page.click('#chLayer');
+ await s.page.waitForFunction(()=>/^1d:-?\d 4h:-?\d 1h:-?\d 15m:-?\d$/.test(document.getElementById('enotChart').dataset.ladder));
+ for(const f of ['1d','4h','1h'])A.equal(m.calls.filter(c=>c.includes('interval='+f+'&')).length,1,f);
+ await s.page.waitForTimeout(3500);A.equal(m.calls.filter(c=>c.includes('interval=1d&')).length,1);
+ A.match(await s.page.locator('#chLadderNote').textContent(),/не сигнал/);await s.done();
 });
 test('нет связи после архива: прежний вывод и метки не висят под «Живым рынком»',async()=>{
  const m=exchange();m.fail='offline';const s=await start(m);
