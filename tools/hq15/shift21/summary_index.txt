@@ -1,0 +1,56 @@
+{
+  "lines": 82,
+  "fragments": 145,
+  "withSpeech": 65,
+  "withoutSpeech": [
+    "B.rules.1",
+    "B.rules.29",
+    "B.rules.35",
+    "B.gaps.1",
+    "B.gaps.3",
+    "B.gaps.5",
+    "B.gaps.9",
+    "B.gaps.10",
+    "B.gaps.12",
+    "B.gaps.21",
+    "B.gaps.23",
+    "B.gaps.24",
+    "B.gaps.25",
+    "B.gaps.26",
+    "B.gaps.27",
+    "B.gaps.28",
+    "B.observations.1"
+  ],
+  "books": 91,
+  "memberships": 4392,
+  "distinct": 1532,
+  "mask": {
+    "O": 409,
+    "-": 792,
+    "RO": 312,
+    "R": 141,
+    "G": 144,
+    "RG": 88,
+    "RGO": 286,
+    "GO": 152
+  },
+  "sides": {
+    "AB": 988,
+    "B": 449,
+    "-": 792,
+    "A": 95
+  },
+  "most": 10,
+  "peak": [
+    2121,
+    2122,
+    2123,
+    2124,
+    2125
+  ],
+  "notes": 215,
+  "onlyNotes": 68,
+  "missing": 724,
+  "guards": 16,
+  "table": "e94e4d1f4b0b38a70f9286a0d07c8c2163b12a25e9496e152e1d73a8b3f23e2a"
+}
