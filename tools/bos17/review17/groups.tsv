@@ -1,0 +1,7 @@
+picture	sha256	group	link	use
+2	c6dff5528c14a920545457cc7d51178e57dd9f21b2ecee2685b63c04ffc6a570	L1-diagram-2-4	left	teacher_only
+4	4df92b3e608b1820bbac55cc8c3eaa9a6b5a54268aa0550a4119c8e710e102da	L1-diagram-2-4	left	teacher_only
+3	e29147e68d7c1a60dd40f0b7b1e9a56a810ce0a2f28054dc966987b43530164c	L1-45-59-75	left	teacher_only
+5	22373ceabc857f59ac2a5eec2fa949bf3b714da657f33c3221f6d1dc81cd924f	L1-45-59-75	left_and_right	teacher_only
+8	bd301f646fd7913e90a07577fdbd3edf88a41bc17b436f7dfba06a4b6883107f	L1-45-59-75	right_and_price_inverted_left	teacher_only
+01-22-51	19aeb799ac76d4a281f3ab6c379b0e2fe405c17943b014ff876ed19d889c5d1a	L1-BTC-three-periods	finished_labels	teacher_only
