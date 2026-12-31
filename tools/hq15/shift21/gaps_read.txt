@@ -1,0 +1,16 @@
+A lines 6 codepoints 1891
+B lines 24 codepoints 2359
+counts {"границы":5,"разделить":7,"уточнить":7,"показ":9,"заголовок":2}
+with SRT 17 different cues 670
+SRT between 1679 and 1680 ms 5032310 5052830 20520
+B7 1931 A330 gaps 467 489
+B7 1938 B331 gaps 899 933
+B7 1457 B241 rules 328 350
+B7 1456 B242 rules 159 185
+B17 1875 A322 rules 114 145
+B17 1875 B322 rules 98 122
+B29 1645 A283 gaps 289 300
+B29 1647 B283 rules 323 357
+B30 1547 A262 rules 200 238
+B30 1548 B262 rules 164 194
+30 one-character differences distinguished. No reassessment of images, audio or speakers.
