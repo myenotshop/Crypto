@@ -14,7 +14,7 @@ def draw(rows, path, first=0):
     d = ImageDraw.Draw(img)
     hi, lo = max(r[2] for r in rows), min(r[3] for r in rows)
     y = lambda p: 20 + (hi - p) * (H - 60) / (hi - lo)
-    for k in range(0, len(rows), 10):
+    for k in range(-first % 10, len(rows), 10):
         x = 10 + k * w + w // 2
         d.line((x, 15, x, H - 35), fill=(225, 225, 225))
         d.text((x - 8, H - 30), str(k + first), fill='black')
@@ -36,7 +36,7 @@ if __name__ == '__main__':
     for n, (name, t0, f) in enumerate(found[:6], 1):
         cut = (f.get('1|рост') or f['1|снижение'])[0]
         rows = [r for r in load(folder / name)[0] if r[0] >= t0][:cut + 1]
-        draw(rows, out / f'{n}.png')
+        draw(rows[-90:], out / f'{n}.png', len(rows) - 90)
         picked.append([n, name, t0, cut])
     (out / 'picked.json').write_text(json.dumps(picked))
     print('графиков', len(picked), 'свечей', [p[3] + 1 for p in picked])
