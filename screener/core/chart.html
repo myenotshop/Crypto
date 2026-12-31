@@ -2,8 +2,8 @@
 <style>
 body[data-screen=chart] main>:not(header,#enotChart,#trial,#keep),
 body[data-screen=paper] main>:not(header,#keep,#trial,#msg,#pauseWarning,#paper),
-body[data-screen=proof] main>:not(header,#proof,#virtual,#guard,#drift),
-body[data-screen=radar] main>:is(#enotChart,#keep,#trial,#proof,#virtual,#guard,#drift,#paper){display:none!important}
+body[data-screen=proof] main>:not(header,#proof,#virtual,#guard,#drift,#memory),
+body[data-screen=radar] main>:is(#enotChart,#keep,#trial,#proof,#virtual,#guard,#drift,#memory,#paper){display:none!important}
 #screens{margin:0;gap:4px}
 #screens button{border-color:transparent;background:none;color:var(--muted)}
 #screens button[aria-pressed=true]{color:var(--ink);background:var(--panel);border-color:var(--border);font-weight:650}
