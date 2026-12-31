@@ -6,7 +6,7 @@ HERE = Path(__file__).parent
 M = [("r['a'] < b and a < r['b']: (seen", "r['a'] <= b and a < r['b']: (seen"), ("r['a'] < b and a < r['b']: (seen", "r['a'] < b and a <= r['b']: (seen"),
  ("r['a'] < b and a < r['b']: (seen", "r['a'] <= a and b <= r['b']: (seen"), ("if has(r, c) else other).append((r, None))\n        elif has", "if True else other).append((r, None))\n        elif has"),
  ("r['coins'] is None or c in", "c in (r['coins'] or ()) or c in"), ("if a >= asof:", "if a > asof:"), ("if a >= asof:", "if b > asof:"), ("future=b > asof", "future=b >= asof"),
- ("future=b > asof", "future=a > asof"), ("clean=False", "clean=not seen"), ("elif near: verdict", "elif near and not vague: verdict"), ("elif vague: verdict = 'воз", "elif False: verdict = 'воз"),
+ ("future=b > asof", "future=a > asof"), ("clean=False", "clean=not seen"), ("< NEAR_DAYS", "<= NEAR_DAYS"), ("elif near and near[0]", "elif near and not vague and near[0]"), ("elif vague: verdict = 'воз", "elif False: verdict = 'воз"),
  ("elif other: verdict", "elif False: verdict"), ("if a >= b: raise ValueError('Конец", "if a > b: raise ValueError('Конец"), ("seen.sort(key", "sorted(seen, key"), ("near.sort(key", "sorted(near, key"),
  ("(a - r['b'] if r['b'] <= a else r['a'] - b)", "(r['a'] - b if r['b'] <= a else a - r['b'])"), ("/ 86400))", "/ 3600))"), ("(not r['a'] or r['a'] < b)", "True"), ("(not r['b'] or a < r['b'])", "True"),
  ("if open_hit: (vague", "if not open_hit: (vague"), ("if r['id'] in ids:", "if False:"), ("if r['level'] not in LEVELS:", "if False:"), ("if not r['source'] or not r['symbols']:", "if not r['symbols']:"),

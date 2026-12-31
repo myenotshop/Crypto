@@ -10,6 +10,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 ASOF = '2027-01-01'      # реестр знает о работе до этого момента; дальше записи надо добавлять
+NEAR_DAYS = 30        # самый длинный прогрев, записанный в проекте: BT-STAGE1.md, ветка hq-rdn-sim
 LEVELS = ('исход', 'цена', 'качество', 'неизвестно')
 UTC = dt.timezone.utc
 
@@ -63,7 +64,7 @@ def ask(rows, symbol, start, end, asof=ASOF):
     near.sort(key=lambda x: x[1])
     if a >= asof: verdict = 'ещё не наступило'
     elif seen: verdict = 'видели'
-    elif near: verdict = 'видели соседнее'
+    elif near and near[0][1] < NEAR_DAYS: verdict = 'видели соседнее'
     elif vague: verdict = 'возможно видели, даты неизвестны'
     elif other: verdict = 'видели другую монету за это время'
     else: verdict = 'нет записи'
@@ -95,7 +96,7 @@ def report(symbol, start, end, res):
     if res['verdict'] == 'ещё не наступило':
         out.append(f'  Реестр составлен по {ASOF}. С этого дня каждое новое чтение надо записывать, иначе ответ устареет.')
     else:
-        for name, key, n in (('Видели', 'seen', 99), ('Ближайшие соседние', 'near', 2), ('Даты неизвестны', 'vague', 9)):
+        for name, key, n in (('Видели', 'seen', 99), ('Ближайшее виденное той же монеты', 'near', 2), ('Даты неизвестны', 'vague', 9)):
             if res[key]: out += [name + ':'] + [line(*x) for x in res[key][:n]]
         if res['other']: out.append(f"Другие монеты за это же время: {len(res['other'])} записей. Рынок общий, независимым окно не считать.")
         if res['future']: out.append(f'Часть окна позже {ASOF}: её реестр не описывает.')

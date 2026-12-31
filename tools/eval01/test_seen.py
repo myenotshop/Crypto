@@ -18,6 +18,10 @@ class Table(unittest.TestCase):
         self.assertEqual((r['verdict'], r['near'][0][1]), ('видели соседнее', 0))
         self.assertEqual(ask([row()], a='2026-02-10', b='2026-02-25')['near'][0][1], 4)
         self.assertEqual(ask([row()], a='2026-04-06', b='2026-04-10')['near'][0][1], 5)
+        self.assertEqual(ask([row()], a='2026-04-30T23:59', b='2026-05-10')['verdict'], 'видели соседнее')
+        self.assertEqual(ask([row()], a='2026-05-01', b='2026-05-10')['verdict'], 'нет записи')
+        r = ask([row()], a='2023-01-01', b='2024-01-01')
+        self.assertEqual((r['verdict'], len(r['near'])), ('нет записи', 1)); self.assertIn('790.0 дн.', seen.report('BTC', '2023-01-01', '2024-01-01', r))
     def test_other_coin(self): self.assertEqual(ask([row()], 'ETHUSDT')['verdict'], 'видели другую монету за это время')
     def test_no_record(self): self.assertEqual(ask([row('ETH')], a='2023-01-01', b='2023-02-01')['verdict'], 'нет записи')
     def test_unknown_dates(self):
@@ -58,7 +62,7 @@ class Rules(unittest.TestCase):
         self.assertEqual(r['level'], 'исход'); self.assertIn('видели · исход', seen.report('BTC', '2026-03-10', '2026-03-20', r))
         self.assertEqual(ask([row(level='качество')])['level'], 'качество'); self.assertIsNone(ask([row('ETH')])['level'])
     def test_order(self):
-        rows = [row(start='2026-01-01', end='2026-02-01'), row('ETH'), row(start='', end='')]
+        rows = [row(start='2026-01-20', end='2026-03-01'), row('ETH'), row(start='', end='')]
         self.assertEqual(ask(rows)['verdict'], 'видели соседнее')
         self.assertEqual(ask(rows + [row()])['verdict'], 'видели')
         self.assertEqual(ask(rows[1:])['verdict'], 'возможно видели, даты неизвестны')
