@@ -114,9 +114,10 @@ function signals(b,e){
  return h
 }
 const rules=['close2','close2sum','close2gap','close3','close3sum','body2','body2sum','body3','body3sum','body3gap','pilotBody','body3min2','whole2','whole2sum','whole3','whole3sum','big1','big15','big2','big1third','big15third','big2third','majority','delay','retry']
-function order(b,e,lag){
+function order(b,e,lag,delay=0){
  if(lag===undefined)return {why:'absent'}
- if(!Number.isInteger(lag)||lag<1||lag>5)throw Error('lag')
+ if(!Number.isInteger(lag)||lag<1||lag>5||![0,1].includes(delay))throw Error('lag')
+ lag+=delay
  if(e.when<=lag)return {why:'past_'+e.terminal}
  const {goal,stop,j,direction:d}=e, i=j+lag+1, horizon=j+12
  const atGoal=x=>d*(x-goal)>=0,atStop=x=>d*(x-stop)<=0
@@ -145,7 +146,7 @@ function validate(b,tf){
 }
 function simulate(b,coin,tf,block){
  validate(b,tf)
- const {events}=protectedTest(b,coin,tf,block), locked={}
+ const {events}=protectedTest(b,coin,tf,block)
  events.sort((x,y)=>x.j-y.j||x.direction-y.direction)
  for(let e of events){
   e.s=signals(b,e)
@@ -153,6 +154,10 @@ function simulate(b,coin,tf,block){
   e.orders={}
   for(let k of rules)e.orders[k]=order(b,e,e.s[k])
  }
+ return lock(events)
+}
+function lock(events){
+ const locked={}
  for(let k of rules){
    const candidates=events.filter(e=>e.orders[k].why==='filled').sort((x,y)=>x.orders[k].entryIndex-y.orders[k].entryIndex||x.j-y.j||x.direction-y.direction)
    for(let e of candidates){
@@ -163,4 +168,4 @@ function simulate(b,coin,tf,block){
  }
  return events
 }
-module.exports={signals,order,net,rules,validate,three,simulate,protectedTest}
+module.exports={lock,signals,order,net,rules,validate,three,simulate,protectedTest}
