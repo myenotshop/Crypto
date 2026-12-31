@@ -30,8 +30,10 @@ function build(){
  for(const v of progress.versions){delete v.curve;delete v.digest;delete v.symbols}
  const trials=JSON.parse(read('trials.json'));
  if(trials.engine!==hash('trade.js')||trials.account!==hash('account.js')||trials.marks!==hash('market.js'))throw Error('Движок изменился после испытаний счёта. Запусти trials.js заново.');
+ const guard=JSON.parse(read('guard.json'));
+ if(guard.engine!==hash('guard.js')||guard.broken)throw Error('Защита изменилась после проверки обрывами. Запусти storm.cjs заново.');
  const trader=read('trader.js').replace('/* ENGINE_ID */',id).replace('/* TRIALS */null',()=>JSON.stringify(trials)).replace('/* PROGRESS */null',()=>JSON.stringify(progress));
- put('</body>',[read('vendor','lightweight-charts-5.4.0.js'),read('market.js'),read('trade.js'),read('account.js'),chart,trader].map(s=>'<script>\n'+s.trim()+'\n</script>').join('')+'</body>');
+ put('</body>',[read('vendor','lightweight-charts-5.4.0.js'),read('market.js'),read('trade.js'),read('account.js'),read('guard.js'),chart,trader,read('drill.js').replace('/* GUARD */null',()=>JSON.stringify(guard))].map(s=>'<script>\n'+s.trim()+'\n</script>').join('')+'</body>');
  for(const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(m[1]);
  return html;
 }

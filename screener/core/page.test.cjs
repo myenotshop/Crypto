@@ -217,13 +217,13 @@ test('пробная сделка: журнал равен движку, пер�
  const from=(await book()).state.cursor;A.equal(from,floor(m.now,size)-size);A.equal((await book()).events.length,0);
  const tick=async()=>{await s.page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));};
  const sync=()=>s.page.waitForFunction(t=>JSON.parse(localStorage.getItem('enot-trial-v1')).state.cursor===t,floor(m.now,size)-size,{timeout:9000,polling:50});
- for(let i=0;i<40;i++){m.now+=size;await tick();await sync()}
- const expected=()=>{
+ // Движок идёт теми же шагами, что и программа: от времени показа зависит, можно ли ещё войти.
+ const e={state:Trade.create(1000,from),events:[]},follow=()=>{
   const q=new URLSearchParams({symbol:'BTCUSDT',interval:'1h',startTime:from-250*size,limit:1000});
-  const state=Trade.create(1000,from),rows=parse(m.klines(q),'1h',m.now).closed;
-  return {events:Trade.advance(state,rows,'1h'),state};
+  e.events.push(...Trade.advance(e.state,parse(m.klines(q),'1h',m.now).closed,'1h',Trade.base,{now:m.now}));
  };
- const same=async()=>{const b=await book(),e=expected(),plain=x=>x.map(({type,t,d,why,entry,stop,price})=>({type,t,d,why,entry,stop,price}));A.deepEqual(plain(b.events),plain(JSON.parse(JSON.stringify(e.events))));A.equal(b.state.cursor,e.state.cursor);return b};
+ const same=async()=>{const b=await book(),plain=x=>x.map(({type,t,d,why,entry,stop,price})=>({type,t,d,why,entry,stop,price}));A.deepEqual(plain(b.events),plain(JSON.parse(JSON.stringify(e.events))));A.equal(b.state.cursor,e.state.cursor);return b};
+ for(let i=0;i<40;i++){m.now+=size;await tick();await sync();follow()}
  let b=await same();A.ok(b.events.some(e=>e.type==='exit'));A.ok(b.events.filter(e=>e.type==='plan'||e.type==='skip').every(e=>e.intime));
  // Счёт сходится с журналом, стоп есть у каждого входа.
  const net=b.events.filter(e=>e.type==='exit').reduce((x,e)=>x+e.net,0);A.ok(Math.abs(b.state.equity-1000-net)<1e-9);
@@ -231,9 +231,9 @@ test('пробная сделка: журнал равен движку, пер�
  A.ok(await s.page.locator('#trRows tr').count()>3);A.ok(+await s.page.locator('#trial').getAttribute('data-pins')>1);
  // Обрыв: ничего не записано, потом досчитано.
  m.fail='offline';m.now+=3*size;await tick();await s.page.waitForFunction(()=>/Нет связи/.test(document.getElementById('trFeed').textContent));
- A.equal((await book()).state.cursor,b.state.cursor);m.fail=null;await tick();await sync();await same();
+ A.equal((await book()).state.cursor,b.state.cursor);m.fail=null;await tick();await sync();follow();await same();
  // Программа была закрыта 30 часов: решения восстановлены и помечены.
- await s.page.goto('about:blank');m.now+=30*size;const old=b.events.length;await s.page.goto(url);await sync();b=await same();
+ await s.page.goto('about:blank');m.now+=30*size;const old=b.events.length;await s.page.goto(url);await sync();follow();b=await same();
  A.ok(b.events.slice(old).some(e=>e.type!=='enter'&&!e.intime));
  const two=await start(m,{context:s.ctx});await two.page.waitForFunction(()=>/другой вкладке/.test(document.getElementById('trNow').textContent));
  A.ok(!await two.page.locator('#trStart').isEnabled());await two.page.close();
@@ -250,13 +250,13 @@ test('виртуальный счёт: риск 2%, пополнение в жу
  const KEY='enot-trial-v1',book=()=>s.page.evaluate(k=>JSON.parse(localStorage.getItem(k)),KEY);
  await s.page.waitForFunction(k=>localStorage.getItem(k),KEY);let b=await book();A.equal(b.risk,.02);A.ok(!await s.page.locator('#trRisk').isVisible());
  // Почти пустой счёт: было внесено 1000, осталось 3.
- const from=b.state.cursor,lost={type:'exit',t:from,bar:from,d:1,opened:from-size,entry:100,stop:99,target:102,price:99,why:'stop',qty:1,gross:-996,costs:1,funding:0,net:-997,r:-1,netR:-1.1,equity:3,seen:from,intime:true};
- await s.page.evaluate(([k,e])=>{const j=JSON.parse(localStorage.getItem(k));j.state.equity=3;j.events=[e];localStorage.setItem(k,JSON.stringify(j))},[KEY,lost]);await s.page.reload();
+ const from=b.state.cursor,was=entered({d:1,t:from-size,entry:100,stop:99,target:102,risk:1,qty:1}),lost={type:'exit',t:from,bar:from,d:1,opened:from-size,entry:100,stop:99,target:102,price:99,why:'stop',qty:1,gross:-996,costs:1,funding:0,net:-997,r:-1,netR:-1.1,equity:3,seen:from,intime:true};
+ await s.page.evaluate(([k,e])=>{const j=JSON.parse(localStorage.getItem(k));j.state.equity=3;j.events=e;localStorage.setItem(k,JSON.stringify(j))},[KEY,[...was,lost]]);await s.page.reload();
  const tick=()=>s.page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
  for(let i=0;i<40;i++){m.now+=size;await tick();await s.page.waitForFunction(([k,t])=>JSON.parse(localStorage.getItem(k)).state.cursor===t,[KEY,floor(m.now,size)-size],{timeout:9000,polling:50})}
  b=await book();A.equal(b.events.filter(e=>e.type==='refill').length,1);A.equal(b.state.deposited,2000);A.equal(b.state.refills,1);
  const q=new URLSearchParams({symbol:'BTCUSDT',interval:'1h',startTime:from-250*size,limit:1000}),state={...Trade.create(1000,from),equity:3};
- const events=Trade.advance(state,parse(m.klines(q),'1h',m.now).closed,'1h',{...Trade.base,risk:.02});A.deepEqual(b.events.slice(1).map(e=>[e.type,e.t,e.qty]),JSON.parse(JSON.stringify(events)).map(e=>[e.type,e.t,e.qty]));
+ const events=Trade.advance(state,parse(m.klines(q),'1h',m.now).closed,'1h',{...Trade.base,risk:.02});A.deepEqual(b.events.slice(3).map(e=>[e.type,e.t,e.qty]),JSON.parse(JSON.stringify(events)).map(e=>[e.type,e.t,e.qty]));
  await s.page.click('[data-screen=paper]');const text=await s.page.locator('#trStats').textContent(),sum=V.summary(b.events);
  A.match(text,/Внесено 2.000,00 USDT/);A.match(text,/Из них пополнений 1 на 1.000,00 USDT/);A.ok(sum.net<-900);
  A.match(text,new RegExp('Итог −'+Math.abs(sum.net).toFixed(2).replace(/(\d)(\d{3}\.)/,'$1.$2').replace(/\.(\d\d)$/,',$1')));
@@ -294,12 +294,16 @@ test('сделки на архиве: до выбранной свечи, вкл
  await s.page.locator('#pfPlot [data-v="3"]').click();A.match(await s.page.locator('#pfTip').textContent(),/^1 ч · точка ±1/);A.ok(!await s.page.locator('#trial').isVisible());
  await s.done();
 });
-// Восстановление: журнал из настоящей программы, состояние подставлено, программа открыта заново.
+// Восстановление: журнал обязан сам объяснять открытую позицию, поэтому подставляем и план, и вход.
+const entered=p=>[{type:'plan',t:p.t,d:p.d,stop:p.stop,tag:'HL',other:'HH',point:p.t,price:p.entry,share:.1,seen:p.t,intime:true},{type:'enter',...p,seen:p.t,intime:true}];
+const whole=s=>({...Trade.create(1000,s.cursor),...s});
+// Журнал из настоящей программы, состояние подставлено, программа открыта заново.
 async function resume(m,tf,state,at){
+ state=whole(state);const past=state.pos?entered(state.pos):[];
  const s=await start(m);await s.until('source','live');await s.page.click(`[data-tf="${tf}"]`);await s.until('tf',tf);await s.page.click('#trStart');
  await s.page.waitForFunction(()=>localStorage.getItem('enot-trial-v1'));
  const raw=()=>s.page.evaluate(()=>localStorage.getItem('enot-trial-v1')),said=()=>s.page.waitForFunction(()=>document.getElementById('trFeed').textContent&&document.getElementById('trFeed').dataset.state!=='wait',null,{timeout:9000});
- await s.page.evaluate(x=>{const k='enot-trial-v1',j=JSON.parse(localStorage.getItem(k));j.state=x;j.events=[];localStorage.setItem(k,JSON.stringify(j))},state);
+ await s.page.evaluate(([x,e])=>{const k='enot-trial-v1',j=JSON.parse(localStorage.getItem(k));j.state=x;j.events=e;localStorage.setItem(k,JSON.stringify(j))},[state,past]);
  const before=await raw();A.deepEqual(JSON.parse(before).state,state);
  await s.page.goto('about:blank');m.now=at;
  const load=async()=>{await s.page.goto(url);await said()};
@@ -312,17 +316,17 @@ async function resume(m,tf,state,at){
   const text=await raw(),got=JSON.parse(text);
   // Журнал хранит 300 последних отказов, сделки хранит все.
   const skips=want.events.filter(e=>e.type==='skip'),old=new Set(skips.slice(0,Math.max(0,skips.length-300)));
-  A.equal(got.forgotten||0,old.size);A.deepEqual(got.events.map(({seen,intime,...e})=>e),JSON.parse(JSON.stringify(want.events.filter(e=>!old.has(e)))));A.deepEqual(got.state,JSON.parse(JSON.stringify(want.state)));
+  A.equal(got.forgotten||0,old.size);A.deepEqual(got.events.slice(past.length).map(({seen,intime,...e})=>e),JSON.parse(JSON.stringify(want.events.filter(e=>!old.has(e)))));A.deepEqual(got.state,JSON.parse(JSON.stringify(want.state)));
   await tick();await tick();A.equal(await raw(),text);await load();A.equal(await raw(),text);return got;
  };
  return {...s,load,tick,refused,healed};
 }
 // Полный ряд прямо из имитации биржи, без кода загрузки программы.
 function full(m,tf,state,from){
- const size=next(0,tf),rows=[],x=JSON.parse(JSON.stringify(state)),funding=[];
+ const size=next(0,tf),rows=[],x=JSON.parse(JSON.stringify(whole(state))),funding=[];
  for(let t=from;t<=m.now;t+=size)rows.push(m.bar('BTCUSDT',tf,t,t+size>m.now));
  for(let t=floor(from,m.hours*36e5);t+3<=m.now;t+=m.hours*36e5)funding.push([t+3,m.rate]);
- return {events:Trade.advance(x,parse(rows,tf,m.now).closed,tf,Trade.base,{funding}),state:x};
+ return {events:Trade.advance(x,parse(rows,tf,m.now).closed,tf,Trade.base,{funding,now:m.now}),state:x};
 }
 const H=36e5;
 test('CORE-RESUME-GAP-29: неполный ответ не превращает стоп в цель',async()=>{
@@ -373,6 +377,53 @@ test('финансирование длинной позиции: все стр�
  A.equal(e.why,'stop');A.ok(m.calls.slice(n).filter(c=>c.startsWith('fundingRate')).length>=2);
  // Отдельный счёт в лоб: 1150 ставок, каждая по цене открытия своей свечи.
  let paid=0;for(let i=1;i<=1150;i++)paid+=.5*(100+i/100)*.00001;A.ok(Math.abs(e.funding-paid)<1e-9,e.funding+' '+paid);
+ await s.done();
+});
+test('RISK03: задним числом не входим, вовремя входим',async()=>{
+ // Час, на закрытии которого движок ставит план.
+ const m=exchange();let B=floor(Date.now(),H)-60*H;const rows=b=>{const r=[];for(let t=b-252*H;t<b;t+=H)r.push(m.bar('BTCUSDT','1h',t,false));return parse(r,'1h',b).closed};
+ while(!Trade.advance(Trade.create(1000,B-2*H),rows(B),'1h').some(e=>e.type==='plan'))B+=H;
+ for(const [delay,type] of [[110000,'plan'],[600000,'skip']]){
+  m.now=B-H+1000;const s=await start(m);await s.until('source','live');await s.page.click('[data-tf="1h"]');await s.until('tf','1h');await s.page.click('[data-screen=paper]');await s.page.click('#trStart');
+  await s.page.waitForFunction(()=>localStorage.getItem('enot-trial-v1'));await s.page.goto('about:blank');m.now=B+delay;await s.page.goto(url);
+  await s.page.waitForFunction(t=>JSON.parse(localStorage.getItem('enot-trial-v1')).state.cursor===t,B-H,{timeout:9000,polling:50});
+  const b=await s.page.evaluate(()=>JSON.parse(localStorage.getItem('enot-trial-v1'))),e=b.events.at(-1);A.equal(e.type,type);await s.page.click('[data-screen=paper]');
+  if(type==='skip'){A.equal(e.why,'late');A.equal(b.state.plan,null);A.match(await s.page.locator('#trNow').textContent(),/поздно, задним числом не вхожу/)}
+  else{A.ok(b.state.plan);A.match(await s.page.locator('#trGuard').textContent(),/стоп/i)}
+  await s.done();
+ }
+});
+test('RISK03: защита видна, без связи неизвестна, журнал со сбитым счётом не продолжается',async()=>{
+ const m=exchange(),T=floor(Date.now(),H)-10*H;m.rate=0;m.shape=()=>[100,102,98,100];
+ const s=await resume(m,'1h',{cursor:T,equity:1000,pos:{d:1,t:T,entry:100,stop:95,target:110,risk:5,qty:1},plan:null},T+2*H+1000);await s.load();
+ await s.page.click('[data-screen=paper]');const line=s.page.locator('#trGuard'),state=()=>line.getAttribute('data-state');
+ A.ok(await line.isVisible());A.equal(await state(),'ok');A.match(await line.textContent(),/Защита стоит: виртуальный стоп 95,00, сверено в \d\d:\d\d/);
+ m.fail='offline';await s.tick();A.equal(await state(),'unknown');A.match(await line.textContent(),/Защита неизвестна\. Последняя сверка в \d\d:\d\d.*Новых входов нет/);
+ m.fail=null;await s.tick();A.equal(await state(),'ok');
+ // Текущая свеча задела стоп.
+ m.shape=t=>t+H>m.now?[100,102,94,96]:[100,102,98,100];await s.tick();A.equal(await state(),'hit');
+ // Счёт исправлен мимо журнала.
+ await s.page.evaluate(()=>{const k='enot-trial-v1',j=JSON.parse(localStorage.getItem(k));j.state.equity+=50;localStorage.setItem(k,JSON.stringify(j))});
+ const raw=()=>s.page.evaluate(()=>localStorage.getItem('enot-trial-v1')),before=await raw();m.now+=3*H;await s.page.reload();
+ await s.page.waitForFunction(()=>/не сходится/.test(document.getElementById('trNow').textContent));await s.page.waitForTimeout(300);A.equal(await raw(),before);A.equal(await state(),'unknown');
+ await s.done();
+});
+test('RISK03: учебные сбои на экране, все сценарии сходятся с биржей',async()=>{
+ const m=exchange();m.fail='offline';const s=await start(m),R=require('./guard.json');A.ok(!await s.page.locator('#guard').isVisible());
+ await s.page.click('[data-screen=proof]');A.ok(await s.page.locator('#guard').isVisible());for(const x of ['chart','radar','paper']){await s.page.click('[data-screen='+x+']');A.ok(!await s.page.locator('#guard').isVisible(),x)}await s.page.click('[data-screen=proof]');
+ const why=(await s.page.locator('#gdWhy').textContent()).replace(/\s/g,'');for(const n of [R.one,R.two,R.random])A.ok(why.includes(String(n)),String(n));A.match(why,/Нарушений0\./);
+ const names=await s.page.locator('#gdScene option').allTextContents(),got={};A.equal(names.length,8);
+ for(const name of names){
+  await s.page.selectOption('#gdScene',{label:name});A.equal(await s.page.locator('#guard').getAttribute('data-equal'),'true',name);A.match(await s.page.locator('#gdEnd').textContent(),/заявок входа [01],/);
+  got[name]=await s.page.locator('#gdRows tr').evaluateAll(l=>l.map(r=>[...r.cells].map(c=>c.textContent)));A.ok((await s.page.locator('#gdRows tr').last().boundingBox()).height>20);
+ }
+ const last=n=>got[n].at(-1);
+ A.deepEqual(got['Программа упала сразу после входа'].map(r=>r[1]),['Неизвестна','Неизвестна','Потеряна','Стоит']);A.match(got['Программа упала сразу после входа'][2][4],/^Отказ/);
+ A.equal(last('Связь пропала, стоп сработал без Енота')[4],'Можно');A.deepEqual(got['Биржа сняла стоп'].map(r=>r[1]),['Стоит','Неизвестна','Стоит']);
+ A.equal(got['Стоп не ставится'][1][2],'позиции нет');A.match(got['Стоп не ставится'][2][4],/^Отказ/);A.equal(last('Стоп не ставится')[4],'Можно');
+ A.deepEqual(got['Стоп пропал неизвестно почему'].map(r=>r[1]),['Стоит','Потеряна','Не нужна']);A.deepEqual(got['Стас взял управление, потом пропал стоп'].map(r=>r[1]),['Стоит','Стоит','Потеряна','Потеряна']);A.match(last('Стас взял управление, потом пропал стоп')[4],/Управляет Стас/);
+ A.equal(last('Ответ на закрытие потерялся')[2],'позиции нет');A.equal(got['Запись оборвалась на середине'][0][2],'позиции нет');A.equal(last('Запись оборвалась на середине')[4],'Можно');
+ for(const width of [1360,390]){await s.page.setViewportSize({width,height:844});A.ok(await s.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),String(width))}
  await s.done();
 });
 test('новая монета: короткая история принимается только целиком',async()=>{

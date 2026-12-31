@@ -1,5 +1,5 @@
 'use strict';
-// node breaks.cjs — нарочно портит счёт по одному месту во временной копии. Каждую порчу должны поймать account.test.js или trade.test.js.
+// node breaks.cjs [guard|trade|account|слово из названия] — нарочно портит код по одному месту во временной копии. Каждую порчу должны поймать тесты этого файла.
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{execFile}=require('node:child_process');
 const list=[
  ['пополнение считается заработком','account.js','s.deposited+=e.amount;',''],
@@ -34,15 +34,75 @@ const list=[
  ['плохой исход для шорта','trade.js','Math.max(p.stop,...day.map(r=>r[2]))','Math.min(p.stop,...day.map(r=>r[2]))'],
  ['плохой исход за всю сделку','trade.js','r[0]>=M.next(rows[i][0],tf)-864e5','true'],
  ['плохой исход без цен','trade.js','Math.min(p.stop,...day.map(r=>r[3]))','p.stop'],
+
+ ['журнал: повреждение не замечено','guard.js',"if(at<1||row.slice(0,at)!==sum(prev+body))","if(at<1)"],
+ ['журнал: записи не связаны','guard.js','return sum(prev+body)','return sum(body)'],
+ ['журнал: повреждение не закрывает действия','guard.js',"dead=j.broken?'Журнал повреждён.':''","dead=''"],
+ ['журнал: оборванный конец не срезан','guard.js','if(j.torn&&!dead)io.cut(j.good);',''],
+ ['журнал: отправка раньше записи','guard.js',"put({k:'intent',order});\n  const a=send({type:'place',...order});","const a=send({type:'place',...order});\n  put({k:'intent',order});"],
+ ['журнал: полный диск не остановил','guard.js',"dead='Журнал не пишется.';sync=false;throw new Halt(dead)","return"],
+ ['исполнение учтено дважды','guard.js',"if(known){if(!same(known,f))clash('Два исполнения под одним номером.');return}",""],
+ ['подмена исполнения в снимке','guard.js',"&&!(s.fills[f.id]&&same(s.fills[f.id],f))","&&!s.fills[f.id]"],
+ ['подмена пришедшего исполнения','guard.js',"if(!same(known,f))clash('Два исполнения под одним номером.');",""],
+ ['пропуск исполнения не замечен','guard.js',"if(f.n===s.seq+1&&s.orders[f.order])","if(s.orders[f.order])"],
+ ['исполнение задним числом','guard.js',"if(f.n<=s.seq)return void clash('Исполнение изменилось задним числом.');",""],
+ ['дыра в полном снимке','guard.js',"if(fills.length!==x.seq||fills.some((f,i)=>f.n!==i+1))","if(false)"],
+ ['два исполнения под одним номером','guard.js',"if(new Set(fills.map(f=>f.id)).size!==fills.length)","if(false)"],
+ ['неполный снимок принят','guard.js','!x.complete||',''],
+ ['снимок с прошлым числом исполнений принят','guard.js','x.seq<s.seq||',''],
+ ['старый снимок принят','guard.js','x.at<asked-AHEAD||',''],
+ ['снимок из будущего принят','guard.js','||x.at>io.now()+AHEAD',''],
+ ['остаток не сверяется','guard.js',"if(s.qty!==x.qty)return clash('Остаток не равен сумме исполнений.');",""],
+ ['потерянный ответ считается отказом сразу','guard.js','if(x.at-o.at>WINDOW)put','if(true)put'],
+ ['недошедшая заявка ждёт вечно','guard.js','if(x.at-o.at>WINDOW)put','if(false)put'],
+ ['команда до сверки','guard.js','return look()?act()||s.n!==n:s.n!==n','look();return act()||s.n!==n'],
+ ['после отправки сразу «сверено»','guard.js',"function send(cmd){sync=false;","function send(cmd){sync=true;"],
+ ['защита по ответу, а не по сверке','guard.js',"unsure=!sync||!!dead||!!s.conflict","unsure=!!dead||!!s.conflict"],
+ ['частичная защита выглядит полной','guard.js',"have>=need?'ok'","have?'ok'"],
+ ['стоп на весь объём вместо недостающего','guard.js',"{side,qty:gap,price:s.stop","{side,qty:need,price:s.stop"],
+ ['стоп не той стороны','guard.js',"side=-Math.sign(s.qty)","side=-1"],
+ ['стоп пробуем трижды','guard.js','s.stopFails<TRIES','s.stopFails<3'],
+ ['стоп не восстанавливаем','guard.js','s.stopFails<TRIES','s.stopFails<1'],
+ ['выход пробуем трижды','guard.js','s.exitFails>=TRIES','s.exitFails>=3'],
+ ['второй выход без второго снимка','guard.js',"if(s.exitFails){const q=s.qty,n=s.seq;if(!look()||s.qty!==q||s.seq!==n)return true}",""],
+ ['аварийный выход не закрывает входы','guard.js',"if(rescue)hold('Стоп не встал, аварийный выход.');",""],
+ ['неизвестная причина: стоп возвращаем','guard.js','s.oddStop||=odd;',''],
+ ['неизвестная причина: выход повторяем','guard.js',';s.oddExit||=odd',''],
+ ['неизвестная причина: нет тревоги','guard.js',"if(gap>0&&can&&s.oddStop)hold('Стоп снят, причина неизвестна.');",""],
+ ['цена за стопом не считается','guard.js',"s.crossed||=o.reason==='crossed'","0"],
+ ['«Беру управление» не остановило Енота','guard.js',"const rules=()=>s.mode!=='manual'&&","const rules=()=>"],
+ ['закрытие Енота пережило «Беру управление»','guard.js',"if(r.action==='manual'&&s.closing==='enot')s.closing='';",""],
+ ['Стас не может закрыть при своём управлении','guard.js',"(can||s.closing==='stas')","can"],
+ ['пауза разрешает входы','guard.js',"if(s.mode==='pause')return 'Пауза.';",""],
+ ['пауза снимает «Беру управление»','guard.js',"if(s.mode==='manual'||s.mode===action)","if(s.mode===action)"],
+ ['разрешение по старой версии','guard.js',"if(version!==s.modeVersion)return no('Устаревшая версия режима.');",""],
+ ['закрытие по старой версии','guard.js',"if(version!==s.version)return no('Устаревшая версия позиции.');",""],
+ ['разрешение при открытой позиции после тревоги','guard.js',"if((s.hold||s.foreign)&&(s.qty||open().length||strange))","if(false)"],
+ ['Енот закрывает при управлении Стаса','guard.js',"role==='enot'&&s.mode!=='manual'","role==='enot'"],
+ ['любой может закрыть','guard.js',"(role==='stas'||role==='enot'&&s.mode!=='manual')","(role!=='enot'||s.mode!=='manual')"],
+ ['вторая сделка по той же идее','guard.js',"if(idea!==undefined&&s.ideas[idea])return 'По этой идее уже входили.';",""],
+ ['вход поверх позиции','guard.js',"if(s.qty)return 'Позиция ещё открыта.';",""],
+ ['вход поверх заявки','guard.js',"if(open().length)return 'Есть незавершённая заявка.';",""],
+ ['вход во время тревоги','guard.js',"if(s.hold)return s.hold;",""],
+ ['чужая заявка не замечена','guard.js',"if(news.length)put({k:'foreign',ids:news});",""],
+ ['чужой остаток закрываем','guard.js',"if(s.conflict||s.foreign)return no('Остаток спорный.');",""],
+ ['лишний стоп остаётся','guard.js',"if(can&&stop){drop(stop);return true}",""],
+ ['остаток входа ждёт после перезапуска','guard.js',"||old.has(entry.id)",""],
+ ['остаток входа ждёт на паузе','guard.js',"||s.mode!=='auto'",""],
+ ['остаток входа ждёт вечно','guard.js',"||io.now()-entry.at>WINDOW",""],
+ ['комиссия забыта','guard.js',"s.cash-=f.side*f.qty*f.price+f.fee;","s.cash-=f.side*f.qty*f.price;"],
+ ['счётчик попыток не сброшен','guard.js',"s.stopFails=s.exitFails=0;",""],
 ];
+const only=process.argv[2],plan=list.filter(x=>!only||x[1]===only+'.js'||x[0].includes(only));
 const run=([name,file,from,to])=>new Promise(ok=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'enot-break-'));
- for(const f of ['trade.js','account.js','market.js','history.json','verify.py','account.test.js','trade.test.js'])fs.copyFileSync(path.join(__dirname,f),path.join(dir,f));
+ const tests=file==='guard.js'?['guard.test.js']:['account.test.js','trade.test.js'];
+ for(const f of ['guard.js','guard.test.js','storm.cjs','trade.js','account.js','market.js','history.json','verify.py','account.test.js','trade.test.js'])fs.copyFileSync(path.join(__dirname,f),path.join(dir,f));
  if(file){const text=fs.readFileSync(path.join(dir,file),'utf8');if(text.split(from).length!==2){fs.rmSync(dir,{recursive:true});return ok([name,'место не найдено'])}fs.writeFileSync(path.join(dir,file),text.replace(from,()=>to))}
- execFile(process.execPath,['--test','account.test.js','trade.test.js'],{cwd:dir},e=>{fs.rmSync(dir,{recursive:true,force:true});ok([name,e?'поймано':'пропущено'])});
+ execFile(process.execPath,['--test',...tests],{cwd:dir},e=>{fs.rmSync(dir,{recursive:true,force:true});ok([name,e?'поймано':'пропущено'])});
 });
 (async()=>{
- if((await run(['без порчи']))[1]!=='пропущено')throw Error('Целый код не проходит тесты, проверка ничего не значит.');
- const out=[],queue=[...list];await Promise.all([1,2,3].map(async()=>{while(queue.length)out.push(await run(queue.shift()))}));
+ if((await run(['без порчи']))[1]!=='пропущено'||(await run(['без порчи','guard.js','const Guard=','const Guard=']))[1]!=='пропущено')throw Error('Целый код не проходит тесты, проверка ничего не значит.');
+ const out=[],queue=[...plan];await Promise.all([1,2,3,4].map(async()=>{while(queue.length)out.push(await run(queue.shift()))}));
  const bad=out.filter(x=>x[1]!=='поймано');console.log('порч',out.length,'поймано',out.length-bad.length);for(const x of bad)console.log('НЕ ПОЙМАНО',...x);if(bad.length)process.exitCode=1;
 })();

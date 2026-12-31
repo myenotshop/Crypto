@@ -1,10 +1,11 @@
 <article id="trial">
 <style>
-#trial,#proof,#virtual{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px 16px;margin:14px 0}
-#trial .row,#proof .row,#virtual .row{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;margin:6px 0}
+#trial,#proof,#virtual,#guard{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px 16px;margin:14px 0}
+#trial .row,#proof .row,#virtual .row,#guard .row{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;margin:6px 0}
 #trial button{padding:7px 11px}#trial .push{margin-left:auto}
 #trStart{background:var(--mint);color:#09221e;font-weight:700;border:0}
 #trNow{font-size:16px;margin:8px 0 4px}#trFeed{font-size:13px;color:var(--muted)}#trFeed[data-state=lost]{color:var(--amber)}
+#trGuard{font-size:14px;margin:2px 0 4px}#trGuard[data-state=ok]{color:var(--mint)}#trGuard[data-state=unknown],#trGuard[data-state=hit]{color:var(--amber)}
 #trStats{display:flex;gap:6px 22px;flex-wrap:wrap;margin:8px 0}#trStats b{font-size:18px;font-variant-numeric:tabular-nums}
 #trial .frame{max-height:320px}#trial td,#trial th{padding:7px 10px;font-size:13px}#trial td:last-child{white-space:normal;text-align:left;min-width:220px}
 #proof td,#proof th{padding:8px 10px;font-size:13px}#proof svg{width:100%;height:auto;display:block;margin:10px 0}
@@ -14,10 +15,10 @@
 #proof tr[data-main] td,#virtual tr[data-main] td{font-weight:650}
 </style>
 <div class="row"><strong>ПРОБНАЯ СДЕЛКА · УРОК 1</strong><small id="trWhere"></small><span class="row push" style="margin-block:0"><label id="trRiskBox"><small>Риск на сделку</small> <select id="trRisk"><option value="0.01">1%</option><option value="0.02">2%</option></select></label><button type="button" id="trStart"></button><button type="button" id="trShow" hidden>На графике</button><button type="button" id="trFile" hidden>Журнал JSON</button><button type="button" id="trStop" hidden>Закончить</button></span></div>
-<div id="trNow" aria-live="polite"></div><div id="trFeed" role="status"></div>
+<div id="trNow" aria-live="polite"></div><div id="trGuard" hidden></div><div id="trFeed" role="status"></div>
 <div id="trStats" hidden></div>
 <details id="trBox" hidden><summary>Журнал решений</summary><div class="frame"><table><thead><tr><th>Время</th><th>Решение</th><th>Результат</th><th>Почему</th></tr></thead><tbody id="trRows"></tbody></table></div></details>
-<details><summary>По каким правилам Енот входит</summary><p>Лонг, когда подтверждён HL, а последний максимум HH. Шорт, когда подтверждён LH, а последний минимум LL. Точка определяется тремя свечами, как в уроке 02.6. Вход по открытию следующей свечи, стоп за точкой, цель в два раза дальше стопа. Если расходы больше четверти риска, Енот отказывается.</p><p>Счёт виртуальный, 1000 USDT, риск на сделку 1% или 2%, без плеча. Кончились деньги — счёт сам пополняется на 1000 USDT, это не считается заработком. Комиссия, проскальзывание и финансирование вычитаются. Настоящих заявок нет. На истории это правило после расходов теряет, смотри вкладку «Проверка».</p></details>
+<details><summary>По каким правилам Енот входит</summary><p>Лонг, когда подтверждён HL, а последний максимум HH. Шорт, когда подтверждён LH, а последний минимум LL. Точка определяется тремя свечами, как в уроке 02.6. Вход по открытию следующей свечи, стоп за точкой, цель в два раза дальше стопа. Если расходы больше четверти риска, Енот отказывается.</p><p>Счёт виртуальный, 1000 USDT, риск на сделку 1% или 2%, без плеча. Если программа была закрыта, открытую сделку Енот досчитает, но новую задним числом не откроет. Кончились деньги — счёт сам пополняется на 1000 USDT, это не считается заработком. Комиссия, проскальзывание и финансирование вычитаются. Настоящих заявок нет. На истории это правило после расходов теряет, смотри вкладку «Проверка».</p></details>
 </article>
 <article id="virtual">
 <div class="row"><strong>ВИРТУАЛЬНЫЙ СЧЁТ · ИСПЫТАНИЯ</strong><small>суммы в USDT, после всех расходов</small></div>
@@ -25,6 +26,16 @@
 <p id="vaWhy"></p>
 <div class="frame"><table><thead><tr><th>Испытание</th><th>Данные</th><th>Внесено</th><th>Из них пополнений</th><th>Стало</th><th>Заработано</th><th>Потеряно</th><th>Итог</th><th>Сделок</th><th>Прогонов в плюсе</th><th>Наибольшая просадка</th></tr></thead><tbody id="vaRows"></tbody></table></div>
 <details><summary>Как читать</summary><p>В строке сумма по всем прогонам, а не лучший из них. На каждую монету и версию правила свой счёт, начало 1000 USDT. Проценты считаются от всех внесённых денег. Итог равен «стало» минус «внесено», поэтому пополнение не выглядит заработком.</p><p>«История» — свечи Binance за январь 2024 — июнь 2026, шесть монет. «Придумано» — случайный рынок без пользы, он проверяет сам счёт. Первые три пачки разбирают одну и ту же историю, складывать их нельзя. Сделки на истории виртуальные: настоящих заявок не было.</p></details>
+</article>
+<article id="guard">
+<style>#guard td,#guard th{padding:8px 10px;font-size:13px;white-space:normal;text-align:left;min-width:104px;vertical-align:top}#guard td:first-child{min-width:170px}#guard select{max-width:100%}#guard td[data-state=ok]{color:var(--mint)}#guard td[data-state=unknown],#guard td[data-state=lost],#guard td[data-state=partial]{color:var(--amber)}</style>
+<div class="row"><strong>СБОИ И ЗАЩИТА · УЧЕБНАЯ БИРЖА</strong><small>настоящих заявок нет</small></div>
+<h2 id="gdVerdict" style="font-size:20px;margin:8px 0"></h2>
+<p id="gdWhy"></p>
+<div class="row"><label for="gdScene">Что ломаем</label><select id="gdScene"></select></div>
+<div class="frame"><table><thead><tr><th>Что случилось</th><th>Защита</th><th>На бирже на самом деле</th><th>Что знает Енот</th><th>Новый вход</th></tr></thead><tbody id="gdRows"></tbody></table></div>
+<p id="gdEnd" aria-live="polite"></p>
+<details><summary>По каким правилам Енот восстанавливается</summary><p>Сначала записывает намерение, потом отправляет. После любого обрыва сверяет заявки, исполнения и остаток с биржей. До сверки ничего не отправляет и новых сделок не открывает. Вслепую команду не повторяет: на бирже она могла исполниться.</p><p>Пропавший стоп ставит заново один раз. Не вышло — закрывает остаток и ждёт Стаса. Если причина неизвестна или нажато «Беру управление», сам ничего не делает и поднимает тревогу.</p><p>Биржа здесь учебная, она живёт внутри этой страницы. Поведение настоящей Binance, телефон и доставку тревоги это не проверяет.</p></details>
 </article>
 <article id="proof">
 <div class="row"><strong>ПРОВЕРКА НА ИСТОРИИ</strong><small id="pfScope"></small></div>

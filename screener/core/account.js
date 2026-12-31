@@ -27,6 +27,19 @@ function total(list){
  for(const x of list){s.broke+=x.refills>0;s.drop=Math.max(s.drop,x.drop);s.dropShare=Math.max(s.dropShare,x.dropShare)}
  return finish(s);
 }
-return {summary,total};
+// Журнал обязан сам объяснять свой счёт, внесённое, позицию и план. Иначе продолжать его нельзя.
+function agree(events,state){
+ const s=summary(events,state.start),near=(a,b)=>Math.abs(a-b)<=1e-6*Math.max(1,Math.abs(a));let pos=null,plan=null;
+ for(const e of events){
+  if(e.type==='plan')plan=e;
+  if(e.type==='enter'){if(pos||!plan||plan.t!==e.t||plan.d!==e.d||plan.stop!==e.stop)return false;pos=e;plan=null}
+  if(e.type==='exit'){if(!pos||pos.t!==e.opened||pos.qty!==e.qty||pos.entry!==e.entry)return false;pos=null}
+  if(e.type==='skip'&&plan&&e.t===plan.t)plan=null;
+ }
+ const p=state.pos,q=state.plan;
+ return near(s.equity,state.equity)&&s.deposited===state.deposited&&s.refills===state.refills&&!!p===!!pos&&!!q===!!plan&&
+  (!p||['t','d','qty','entry','stop','target'].every(k=>p[k]===pos[k]))&&(!q||q.d===plan.d&&q.stop===plan.stop&&q.bar===plan.t);
+}
+return {summary,total,agree};
 })();
 if(typeof module!=='undefined')module.exports=Virtual;

@@ -19,6 +19,7 @@ MS = {'5m': 300000, '15m': 900000, '1h': 3600000, '4h': 14400000}
 FEE, SLIP, RISK, TARGET, BUFFER, MAX_COST = .0005, .0002, .01, 2, .1, .25
 SIDE = FEE + SLIP
 BACK = 250
+LATE = 120000                              # GUARD.md: позже этого после закрытия свечи не входим
 
 
 class Points:
@@ -46,7 +47,7 @@ class Points:
         return None
 
 
-def replay(rows, tf, cursor, funding=(), equity=1000., width=1, risk=RISK, start=1000., least=5.):
+def replay(rows, tf, cursor, funding=(), equity=1000., width=1, risk=RISK, start=1000., least=5., seen=None):
     size, out, deposited = MS[tf], [], equity
     lows, highs = Points(1, width), Points(-1, width)
     # inside: HL или LH, beyond: LL или HH.
@@ -118,6 +119,9 @@ def replay(rows, tf, cursor, funding=(), equity=1000., width=1, risk=RISK, start
                 if room == 0 or SIDE * 2 * c / room > MAX_COST:
                     skip('cost')
                     continue
+                if (seen or {}).get(t + size, 0) - (t + size) > LATE:
+                    skip('late')
+                    continue
                 # VIRTUAL.md: заявка меньше least USDT значит, что деньги кончились.
                 value = lambda money: c * min(money * risk / (room + SIDE * (c + stop)), money / c)
                 times = next((k for k in range(11) if value(equity + k * start) >= least * (1 - 1e-9)), None)
@@ -178,6 +182,15 @@ def selftest():
             total += len(events)
             print('пополнение', risk, seed, sum(e['type'] == 'refill' for e in events), len(events),
                   hashlib.sha256('\n'.join(map(line, events)).encode()).hexdigest()[:16])
+    # Каждое третье решение увидено поздно: входа нет, открытая сделка идёт дальше.
+    for seed in (7, 77):
+        rows = market(seed, 3000, '1h')
+        size = MS['1h']
+        seen = {r[0] + size: r[0] + size + (LATE + 1 if r[0] // size % 3 == 0 else LATE) for r in rows}
+        events, *_ = replay(rows, '1h', rows[249][0], seen=seen)
+        total += len(events)
+        print('поздно', seed, sum(e.get('why') == 'late' for e in events), len(events),
+              hashlib.sha256('\n'.join(map(line, events)).encode()).hexdigest()[:16])
     print('событий', total)
 
 
@@ -270,8 +283,13 @@ def main(path):
         print('Старый журнал. Первая граница восстановлена по часам и может отличаться на стыке свечей.')
     rows = checked_history(symbol, tf, cursor, end)
     fund = checked_rates(symbol, cursor, end)
-    mine, equity, pos, plan = replay(rows, tf, cursor, fund, risk=log.get('risk', RISK))
     theirs = log['events']
+    # Когда Енот увидел решение. Вход той же свечи записан позже, поэтому берём самое раннее время.
+    seen = {}
+    for e in theirs:
+        if e['type'] in ('plan', 'skip', 'refill'):
+            seen[e['t']] = min(e['seen'], seen.get(e['t'], e['seen']))
+    mine, equity, pos, plan = replay(rows, tf, cursor, fund, risk=log.get('risk', RISK), seen=seen)
     if log.get('forgotten'):
         raise SystemExit('Журнал уже сокращал старые отказы, полная сверка невозможна.')
     kyiv = lambda t: dt.datetime.fromtimestamp(t / 1000).strftime('%d.%m %H:%M')

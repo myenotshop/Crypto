@@ -3,7 +3,7 @@
 (()=>{
 const el=id=>document.getElementById('tr'+id),KEY='enot-trial-v1',ENGINE='/* ENGINE_ID */',FRAMES=['5m','15m','1h','4h'],BACK=250,EVERY=15000;
 const {frames}=Market,{clock,stamp,money}=EnotChart,checked=EnotChart.fresh();
-let log=null,open=null,timer=0,job=null,writer=false,shift=0,bad='',view=null;
+let log=null,open=null,timer=0,job=null,writer=false,shift=0,bad='',view=null,checkedAt=0,sure=false;
 const size=tf=>Market.next(0,tf),name=s=>s.slice(0,-4),num=(x,d=2)=>(x>0?'+':x<0?'−':'')+Math.abs(x).toFixed(d).replace('.',',');
 function read(){
  let raw=null;
@@ -13,6 +13,7 @@ function read(){
   const x=JSON.parse(raw);
   if(x.v!==1||!FRAMES.includes(x.tf)||Market.ticker(x.symbol)!==x.symbol||!Array.isArray(x.events)||!Number.isFinite(x.state?.equity)||!Number.isSafeInteger(x.state.cursor))throw 0;
   log=x;
+  if(x.engine===ENGINE&&!Virtual.agree(x.events,x.state))bad='Журнал не сходится со своим счётом, продолжать нельзя. Скачай его и начни новый.';
  }catch{bad='Журнал повреждён. Скачай его и начни новый.'}
 }
 function write(x){
@@ -24,7 +25,7 @@ function write(x){
 const words={
  trend:e=>e.d>0?'Есть HL, но последний максимум '+(e.other||'ещё не найден')+'. Тренда вверх нет.':'Есть LH, но последний минимум '+(e.other||'ещё не найден')+'. Тренда вниз нет.',
  cost:e=>'Стоп слишком близко: расходы заберут '+Math.round(e.share*100)+'% риска.',busy:()=>'Прежняя сделка ещё открыта.',
- gap:()=>'Свеча открылась уже за стопом.',short:()=>'Мало свечей для расчёта стопа.',money:()=>'Денег не хватает даже после пополнения.'};
+ gap:()=>'Свеча открылась уже за стопом.',short:()=>'Мало свечей для расчёта стопа.',money:()=>'Денег не хватает даже после пополнения.',late:()=>'Увидел решение поздно, задним числом не вхожу.'};
 const outs={stop:'Стоп',target:'Цель',gap:'Открытие за стопом',both:'В одной свече и стоп, и цель, считаю стоп',delisted:'Монету сняли с торгов, последняя цена',end:'Конец данных'};
 const way=d=>d>0?'Лонг':'Шорт';
 const GAP='Binance прислал не все свечи. Ничего не записываю.',births=new Map();
@@ -93,7 +94,7 @@ async function step(){
    const paid=await rates(symbol,from,d.closed.at(-1)[0],ctrl.signal);
    if(job!==ctrl)return;
    const x=JSON.parse(JSON.stringify(log));
-   for(const e of Trade.advance(x.state,d.closed,tf,{...Trade.base,risk:x.risk},{funding:paid})){
+   for(const e of Trade.advance(x.state,d.closed,tf,{...Trade.base,risk:x.risk},{funding:paid,now:d.now})){
     // Решение записано вовремя, если следующая свеча тогда ещё не закрылась.
     x.events.push({...e,seen:d.now,intime:d.now-e.t<size(tf)});
    }
@@ -101,11 +102,11 @@ async function step(){
    if(skips.length>300){const old=new Set(skips.slice(0,skips.length-300));x.events=x.events.filter(e=>!old.has(e));x.forgotten=(x.forgotten||0)+old.size}
    write(x);
   }
-  open=d.open;feed('live','Обновлено в '+clock(d.now)+'. Следующее решение после '+clock(Market.next(d.open?d.open[0]:d.closed.at(-1)[0],tf))+'. Держи программу открытой.');
+  open=d.open;checkedAt=d.now;sure=true;feed('live','Обновлено в '+clock(d.now)+'. Следующее решение после '+clock(Market.next(d.open?d.open[0]:d.closed.at(-1)[0],tf))+'. Держи программу открытой.');
   const left=Market.next(d.open?d.open[0]:d.closed.at(-1)[0],tf)-d.now+1500;if(left>0)wait=Math.min(wait,left);
  }catch(e){
   if(job!==ctrl)return;
-  open=null;wait=e.fatal?300000:30000;
+  open=null;sure=false;wait=e.fatal?300000:30000;
   if(!writer||/сохранился/.test(e.message)){bad=e.message}
   feed('lost',(e instanceof TypeError||e.name==='AbortError'?'Нет связи с Binance.':e.message)+(bad?'':' Повторю сам, пропущенные свечи досчитаю.'));
  }
@@ -119,6 +120,15 @@ function holding(){
  if(s.plan&&open&&open[0]===s.plan.bar){const risk=s.plan.d*(open[1]-s.plan.stop);return risk>0?{d:s.plan.d,t:open[0],entry:open[1],stop:s.plan.stop,risk,target:open[1]+s.plan.d*Trade.base.target*risk}:null}
  return null;
 }
+// Что известно о защите. Без свежей сверки уверенности нет, даже если в журнале стоит стоп.
+function shield(p,hit,dig){
+ const box=el('Guard'),show=(state,text)=>{box.hidden=!text;box.dataset.state=state;box.textContent=text};
+ if(!log)return show('','');
+ const last=checkedAt?' Последняя сверка в '+clock(checkedAt)+'.':'';
+ if(bad||!sure)return show('unknown',(log.state.pos||log.state.plan?'Защита неизвестна.':'Сверки с биржей нет.')+last+' Новых входов нет.');
+ if(!p)return show('none',log.state.plan?'Жду открытия свечи, стоп задан заранее: '+money(log.state.plan.stop,dig)+'.':'Позиции нет, защищать нечего.');
+ show(hit?'hit':'ok',(hit?'Стоп задет: ':'Защита стоит: виртуальный стоп ')+money(p.stop,dig)+', сверено в '+clock(checkedAt)+'.');
+}
 function paint(){
  const idle=!log,v=view,can=v&&v.live&&FRAMES.includes(v.tf);
  el('Start').hidden=el('RiskBox').hidden=!idle;el('Start').disabled=!can||!writer||!!bad;
@@ -127,12 +137,13 @@ function paint(){
  el('Show').hidden=idle||v?.symbol===log.symbol&&v?.tf===log.tf&&v.live;
  el('Stats').hidden=el('Box').hidden=idle;
  el('Where').textContent=idle?'':name(log.symbol)+' · '+frames[log.tf]+' · риск '+Math.round((log.risk||Trade.base.risk)*100)+'% · с '+stamp(log.since);
- if(bad){el('Now').textContent=bad;return draw()}
- if(idle){
+ if(bad){el('Now').textContent=bad;shield();return draw()}
+ if(idle){shield();
   el('Now').textContent=!writer?'Енот уже наблюдает в другой вкладке.':can?'Енот будет сам решать на каждой закрытой свече, входить или нет, и записывать причину.':'Включи живой рынок и интервал 5 м, 15 м, 1 ч или 4 ч.';
   return draw();
  }
  const p=holding(),dig=Math.max(2,Market.decimals([[0,...(p?[p.entry]:[1])]])),done=log.events.filter(e=>e.type==='exit'),last=log.events.at(-1);
+ shield(p,p&&open&&(p.d>0?open[3]<=p.stop:open[2]>=p.stop),dig);
  if(p){
   const c=open?.[4],r=c?p.d*(c-p.entry)/p.risk:null,hit=open&&(p.d>0?open[3]<=p.stop:open[2]>=p.stop),goal=open&&(p.d>0?open[2]>=p.target:open[3]<=p.target);
   el('Now').textContent=way(p.d)+' от '+money(p.entry,dig)+' · стоп '+money(p.stop,dig)+' · цель '+money(p.target,dig)+(hit?' · стоп задет, запишу после закрытия свечи':goal?' · цель задета, запишу после закрытия свечи':r===null?'':' · сейчас '+num(r)+' R до расходов');
@@ -192,7 +203,7 @@ el('Stop').onclick=()=>{
  if(!confirm('Закончить наблюдение и начать с чистого счёта? Журнал сначала скачается файлом.'))return;
  save();clearTimeout(timer);job?.abort();job=null;
  try{localStorage.removeItem(KEY)}catch{}
- log=null;open=null;bad='';feed('wait','');paint();
+ log=null;open=null;bad='';checkedAt=0;sure=false;feed('wait','');paint();
 };
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&log&&writer&&!job)step()});
 function begin(){

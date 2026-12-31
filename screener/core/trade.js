@@ -3,8 +3,9 @@
 // Решение принимается на закрытии свечи, исполнение начинается со следующей. Настоящих заявок нет.
 const Trade=(()=>{
 const M=typeof Market==='undefined'?require('./market.js'):Market;
-const base={width:1,target:2,buffer:.1,atr:14,fee:.0005,slip:.0002,maxCost:.25,risk:.01,leverage:1,refill:true,least:5};
+const base={width:1,target:2,buffer:.1,atr:14,fee:.0005,slip:.0002,maxCost:.25,risk:.01,leverage:1,refill:true,least:5,late:120000};
 // stake: если задан, риск считается от него, а не от текущего счёта.
+// late: решение, увиденное позже чем через столько мс после закрытия свечи, в сделку не превращается. Нужен opt.now, правила в GUARD.md.
 // refill: когда денег не хватает на заявку в least USDT, счёт пополняется на начальную сумму start. Правила в VIRTUAL.md.
 const create=(equity=1000,cursor=-1,start=equity)=>({cursor,start,equity,deposited:equity,refills:0,pos:null,plan:null});
 // Все структурные решения заранее по индексу подтверждающей свечи. Метка известна только с этой свечи.
@@ -103,6 +104,7 @@ function advance(state,rows,tf,cfg=base,opt={}){
    if(opt.flip?.()){const far=Math.abs(c-stop);d=-d;stop=c-d*far}
    const share=side(cfg)*2*c/Math.abs(c-stop);
    if(!(share<=cfg.maxCost)){skip('cost',{share});continue}
+   if(opt.now-known>cfg.late){skip('late');continue}
    // Вносим столько раз, сколько нужно на заявку. Если не помогут и десять, не вносим ничего.
    let times=0;
    while(times<=10&&!enough(state.equity+times*state.start,c,stop,cfg))times++;

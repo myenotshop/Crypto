@@ -70,9 +70,13 @@ const line=e=>e.type==='refill'?['refill',e.t,...[e.amount,e.equity,e.deposited]
 const sum=events=>crypto.createHash('sha256').update(events.map(line).join('\n')).digest('hex').slice(0,16);
 test('независимый расчёт на Python совпал с Енотом, включая пополнения',()=>{
  const lines=execFileSync(process.platform==='win32'?'python':'python3',['-B',require('node:path').join(__dirname,'verify.py'),'--selftest'],{encoding:'utf8',env:{...process.env,PYTHONIOENCODING:'utf8'}}).trim().split(/\r?\n/).slice(0,-1).map(s=>s.split(' '));
- let refills=0;A.equal(lines.length,49);
+ let refills=0;A.equal(lines.length,51);
  for(const x of lines){
-  if(x[0]==='пополнение'){
+  if(x[0]==='поздно'){
+   const rows=market(+x[1],3000,'1h',false),size=36e5,at=T.decisions(rows,1),s=T.create(1000,rows[249][0]),e=[];
+   for(let n=251;n<=rows.length;n++){const known=rows[n-1][0]+size;e.push(...T.advance(s,rows.slice(0,n),'1h',T.base,{at,now:known+T.base.late+(rows[n-1][0]/size%3?0:1)}))}
+   A.ok(+x[2]>5);A.equal(e.filter(v=>v.why==='late').length,+x[2]);A.equal(sum(e),x[4],x.join(' '));A.ok(V.agree(e,s));
+  }else if(x[0]==='пополнение'){
    const rows=market(+x[2],3000,'15m',true),e=T.advance(T.create(6,rows[249][0],1000),rows,'15m',{...T.base,risk:+x[1]});
    refills+=e.filter(v=>v.type==='refill').length;A.equal(e.filter(v=>v.type==='refill').length,+x[3]);A.equal(sum(e),x[5],x.join(' '));
   }else{
@@ -81,6 +85,20 @@ test('независимый расчёт на Python совпал с Еното
   }
  }
  A.ok(refills>=4);
+});
+test('журнал сам объясняет счёт: любая подмена и пропажа записи видна',()=>{
+ const rows=market(77,1500,'15m',true),s=T.create(6,rows[249][0],1000),first={type:'refill',amount:0};let e=T.advance(s,rows,'15m',{...T.base,risk:.02});
+ // Начало с почти пустого счёта: сводим к обычному началу 1000 записью о прошлом убытке.
+ const past=[{type:'plan',t:1,d:1,stop:9},{type:'enter',d:1,t:1,entry:10,stop:9,target:12,qty:1},{type:'exit',opened:1,entry:10,qty:1,net:-994,costs:0}];e=[...past,...e];s.deposited=1000+s.refills*1000;
+ A.ok(V.agree(e,s));A.ok(first&&e.some(x=>x.type==='refill')&&e.filter(x=>x.type==='exit').length>10);
+ for(let i=0;i<e.length;i++)if(e[i].type!=='skip')A.equal(V.agree(e.filter((_,k)=>k!==i),s),false,i+' '+e[i].type);
+ for(const [k,v] of [['equity',s.equity+.01],['deposited',s.deposited+1000],['refills',s.refills+1],['pos',s.pos?null:{d:1,t:1,qty:1,entry:1,stop:.5,target:2,risk:.5}],['plan',s.plan?null:{d:1,stop:1,bar:1}]])A.equal(V.agree(e,{...s,[k]:v}),false,k);
+ // На каждой свече журнал сходится, и любое поле открытой позиции проверяется.
+ const q=T.create(1000,rows[249][0]),log=[],at=T.decisions(rows,1);let open=0,plans=0;
+ for(let n=251;n<900;n++){log.push(...T.advance(q,rows.slice(0,n),'15m',T.base,{at}));A.ok(V.agree(log,q),String(n));
+  if(q.pos){open++;for(const k of ['d','t','qty','entry','stop','target'])A.equal(V.agree(log,{...q,pos:{...q.pos,[k]:q.pos[k]+1}}),false,k);A.equal(V.agree(log,{...q,pos:null}),false)}
+  if(q.plan){plans++;for(const k of ['d','stop','bar'])A.equal(V.agree(log,{...q,plan:{...q.plan,[k]:q.plan[k]+1}}),false,k)}}
+ A.ok(open>10&&plans>3);
 });
 test('пропуск свечи входа не съедает план, граница 5 USDT без ошибки округления, пустой список',()=>{
  const s=T.create(1000),rows=make([...up,[112,114,111,113],[113,120,106,118]]);T.advance(s,rows.slice(0,6),'1h',cfg);const plan={...s.plan},hole=rows.filter((_,i)=>i!==6);
