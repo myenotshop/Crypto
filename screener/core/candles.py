@@ -41,10 +41,11 @@ class Refused(Exception):
         super().__init__(f'{code} {"" if at is None else at} {note}'.strip())
 
 
-def complete(raw, frame, start, end, now, listed=None):
+def complete(raw, frame, start, end, now, listed=None, ended=None):
     """raw: [начало, O, H, L, C, оборот, конец]. Возвращает свечи окна [start, end) и отчёт либо Refused.
 
     listed — отдельно подтверждённое время первой минуты торгов. Без него позднее начало считается потерей.
+    ended — отдельно подтверждённый конец торгов. После него допускаются только пустые свечи, они отбрасываются.
     """
     size = SIZE[frame]
     if start % size or end % size or start >= end:
@@ -54,7 +55,10 @@ def complete(raw, frame, start, end, now, listed=None):
     first = start if listed is None else max(start, -(-listed // size) * size)
     if first >= end:
         raise Refused('not_listed', listed)
-    rows, copies, partial, last = [], 0, 0, None
+    stop = end if ended is None else min(end, -(-ended // size) * size)
+    if stop <= first:
+        raise Refused('ended_before', ended)
+    rows, copies, partial, dead, last = [], 0, 0, 0, None
     for bar in raw:
         t, close = bar[0], bar[6]
         if type(t) is not int or t % size:
@@ -79,13 +83,20 @@ def complete(raw, frame, start, end, now, listed=None):
                 raise Refused('before_listing', t)
             partial += 1                          # минуты до листинга в этой свече не существовали
             continue
+        if t >= stop:
+            if turnover:
+                raise Refused('after_end', t)
+            dead += 1
+            continue
         want = rows[-1][0] + size if rows else first
         if t != want:
             raise Refused('missing', want, f'нет свечей: {(t - want) // size}')
         rows.append(list(bar[:6]))
     want = rows[-1][0] + size if rows else first
-    if want != end:
-        raise Refused('missing', want, f'нет свечей: {(end - want) // size}')
+    if want != stop:
+        raise Refused('missing', want, f'нет свечей: {(stop - want) // size}')
+    if ended is not None and ended <= end and not rows[-1][5]:
+        raise Refused('end_mismatch', rows[-1][0])      # в свече последней сделки сделок нет
     quiet = longest = 0
     for r in rows:
         quiet = 0 if r[5] else quiet + size
@@ -93,7 +104,8 @@ def complete(raw, frame, start, end, now, listed=None):
         if quiet >= IDLE:                         # архив пишет пустые свечи и после конца торгов, см. IDLE.md
             raise Refused('no_trades', r[0] + size - quiet)
     return rows, {'frame': frame, 'start': start, 'end': end, 'first': first, 'listed': listed,
-                  'bars': len(rows), 'longest_idle_hours': longest / HOUR, 'copies_removed': copies, 'partial_listing_removed': partial}
+                  'bars': len(rows), 'longest_idle_hours': longest / HOUR, 'copies_removed': copies, 'partial_listing_removed': partial,
+                  'ended': ended, 'dead_removed': dead}
 
 
 def payments(raw, start, end, listed=None):
@@ -121,13 +133,17 @@ def payments(raw, start, end, listed=None):
             continue
         else:
             gap = (at - slot) // HOUR
-            if gap not in (last[1], hours):
+            step = hours * HOUR
+            if at not in (slot + last[1] * HOUR, (slot // step + 1) * step):
                 raise Refused('funding_missing', slot + min(last[1], hours) * HOUR)
             if gap > min(last[1], hours):
                 unsure.append(at)                 # интервал сменился, потерю внутри исключить нельзя
         rows.append([t, rate])
         last, slot = item, at
     if last is None:
+        # Вышла перед самым концом окна: при самом длинном шаге первый платёж уже за ним.
+        if listed is not None and listed > start and (listed // (8 * HOUR) + 1) * 8 * HOUR >= end:
+            return rows, {'payments': 0, 'copies_removed': 0, 'interval_change_unsure': [end]}
         raise Refused('funding_missing', start)
     if end - slot > last[1] * HOUR:
         raise Refused('funding_missing', slot + last[1] * HOUR)
@@ -195,10 +211,13 @@ def table(kind, name):
     note, data = read(url + '.CHECKSUM').decode().split(), read(url)
     if len(note) != 2 or note[1].lstrip('*') != name + '.zip' or hashlib.sha256(data).hexdigest() != note[0].lower():
         raise Refused('checksum', None, name)
-    with zipfile.ZipFile(io.BytesIO(data)) as z:
-        if z.namelist() != [name + '.csv']:
-            raise Refused('member', None, name)
-        lines = z.read(name + '.csv').decode().splitlines()
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            if z.namelist() != [name + '.csv']:
+                raise Refused('member', None, name)
+            lines = z.read(name + '.csv').decode().splitlines()
+    except (zipfile.BadZipFile, UnicodeDecodeError):
+        raise Refused('member', None, name)
     rows = [line.split(',') for line in lines if line]
     return rows[1:] if rows and rows[0][0] in ('open_time', 'calc_time') else rows
 
@@ -219,6 +238,17 @@ def rates(symbol, month):
         raise Refused('unreadable', None, f'{symbol} ставки {month}')
 
 
+def minutes(symbol, month):
+    """Минуты месяца без дыр внутри. Края проверяет тот, кто спрашивает."""
+    raw = bars(symbol, '1m', month)
+    if not raw or raw[0][0] % MINUTE:
+        raise Refused('unreadable', None, f'{symbol} M1 {month}')
+    for a, b in zip(raw, raw[1:]):
+        if b[0] - a[0] not in (0, MINUTE):
+            raise Refused('missing', a[0] + MINUTE, 'M1')
+    return raw
+
+
 def birth(symbol, first):
     """Первая минута торгов, если архив M1 начинается не раньше месяца first. Иначе None: торги шли раньше.
 
@@ -233,11 +263,32 @@ def birth(symbol, first):
         return None
     if month >= CLOSED_FROM:
         raise Refused('not_listed', None, symbol)
-    raw = bars(symbol, '1m', month)
-    if not raw:
-        raise Refused('unreadable', None, symbol)
-    complete(raw, '1m', *edge(month), now=time.time() * 1000, listed=raw[0][0])
+    raw = minutes(symbol, month)
     return raw[0][0]
+
+
+def months(symbol, frame):
+    """Месяцы, которые есть в архиве."""
+    query = urllib.parse.urlencode({'prefix': f'data/futures/um/monthly/klines/{symbol}/{frame}/', 'max-keys': 1000})
+    return re.findall(rf'<Key>[^<]*/{symbol}-{frame}-(\d{{4}}-\d\d)\.zip</Key>', read(f'{INDEX}?{query}').decode())
+
+
+def death(symbol, first, last):
+    """Конец последней минуты со сделкой, если после неё не меньше суток пустых минут до конца окна или архива."""
+    after = tail = None
+    for month in reversed([m for m in months(symbol, '1m') if first <= m <= last]):
+        raw = minutes(symbol, month)
+        if after is not None and after - raw[-1][0] != MINUTE:
+            raise Refused('missing', raw[-1][0] + MINUTE, 'M1')
+        tail = tail or raw[-1][0] + MINUTE
+        after = raw[0][0]
+        traded = [r[0] for r in raw if r[5]]
+        if traded:
+            ended = traded[-1] + MINUTE
+            if tail - ended < IDLE:
+                raise Refused('end_unproven', ended)
+            return ended
+    raise Refused('no_trades', edge(first)[0])
 
 
 def load(symbol, frame, first, last, pool):
@@ -245,10 +296,30 @@ def load(symbol, frame, first, last, pool):
     listed = birth(symbol, first)
     if listed is not None:
         names = [m for m in names if edge(m)[1] > listed]
+    there = months(symbol, frame)
+    if there and there[-1] < last:                # архив монеты кончился: хвост проверит death
+        names = [m for m in names if m <= there[-1]]
     raw = [r for part in pool.map(lambda m: bars(symbol, frame, m), names) for r in part]
-    rows, report = complete(raw, frame, edge(first)[0], edge(last)[1], time.time() * 1000, listed)
+    start, end = edge(first)[0], edge(last)[1]
+    try:
+        rows, report = complete(raw, frame, start, end, time.time() * 1000, listed)
+    except Refused as e:
+        if e.code not in ('no_trades', 'missing'):
+            raise
+        try:
+            ended = death(symbol, first, last)
+        except Refused as why:
+            if why.code == 'network':
+                raise
+            raise e                               # снятие не подтверждено, причина прежняя
+        rows, report = complete(raw, frame, start, end, time.time() * 1000, listed, ended)
+    if report['ended'] is not None:
+        end = report['ended']
+        names = [m for m in names if edge(m)[0] < end]
     raw = [r for part in pool.map(lambda m: rates(symbol, m), names) for r in part]
-    fund, report['funding'] = payments(raw, edge(first)[0], edge(last)[1], listed)
+    if report['ended'] is not None:
+        raw = [r for r in raw if r[0] < end]
+    fund, report['funding'] = payments(raw, start, end, listed)
     return {'symbol': symbol, 'rows': [[*r[:5], round(r[5])] for r in rows], 'funding': fund, 'check': report}
 
 

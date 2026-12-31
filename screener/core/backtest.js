@@ -29,6 +29,8 @@ function interval(trades,first,weeks,seed){
  return [quantile(out,.025),quantile(out,.975)];
 }
 function study(v,sets){
+ // Порядок монет задаём сами: от него зависят монетки и просадка при выходах в одно время.
+ sets=[...sets].sort((a,b)=>a.symbol<b.symbol?-1:a.symbol>b.symbol?1:0);
  const cfg={...Trade.base,width:v.width},first=Math.min(...sets.map(s=>s.rows[0][0])),last=Math.max(...sets.map(s=>s.rows.at(-1)[0])),weeks=Math.floor((last-first)/WEEK)+1;
  const data=sets.map(s=>{const rows=Market.validate(group(s.rows,v.tf),v.tf);return {...s,rows,at:Trade.decisions(rows,v.width)}});
  const run=flip=>data.map(s=>{const state=Trade.create();return {state,symbol:s.symbol,events:Trade.advance(state,s.rows,v.tf,cfg,{at:s.at,funding:s.funding,flip})}});
