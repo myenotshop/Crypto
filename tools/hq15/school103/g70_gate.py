@@ -1,9 +1,9 @@
-"""Условия серии Л1 и порог, редакция Г71. Проект преподавателей: ученика не запускает, допуск не выдаёт.
+"""Условия серии Л1 и порог, редакция Г72. Проект преподавателей: ученика не запускает, допуск не выдаёт.
 
 python3 -B g70_gate.py                                  самопроверка, STOP по незаполненным полям ожидаем
-python3 -B g70_gate.py series.json plan.json result.json
-plan.json - план check.py, номера заданий вида 5.1-007; result.json - вывод first69.review из hq17.
-Вывод старого check.py не принимается: он может засчитать верную вторую метку после ошибочной первой.
+python3 -B g70_gate.py series.json plan.json log.json seals.json ПАПКА_criteria
+Номера заданий вида 5.1-007. Готовая сводка не принимается: подсчёт заново строит paired71.assess из hq17
+по байтам плана, журнала первых ответов и квитанций. Квитанции делает отдельный регистратор, не ученик.
 """
 import copy, hashlib, json, re, sys
 from pathlib import Path
@@ -24,12 +24,15 @@ def series_faults(s):
     if list(s['вопросы']) != CODES:
         bad.append('нужны вопросы ' + ', '.join(CODES))
     texts = list(s['вопросы'].items()) + [('11, вывод', x) for x in s['выводы_для_11']]
+    texts += [('5, вид линии', x) for x in s['линии_для_5']] + list(s['формат_ответа'].items())
     bad += [f'подсказка в вопросе {k}: {HINT.search(q)[0]}' for k, q in texts if HINT.search(q)]
+    if not s['линии_для_5'] or any('{линия}' not in s['вопросы'].get(k, '') for k in ('5.1', '5.2')):
+        bad.append('в вопросе 5 не назван вид линии')
     if not s['выводы_для_11'] or '{вывод}' not in s['вопросы'].get('11', ''):
         bad.append('в вопросе 11 не назван вывод')
     if type(s['минимум_на_вопрос']) is not int or s['минимум_на_вопрос'] < 100 or s['порог'] != [99, 100]:
         bad.append('объём или порог ослаблен')
-    for k in ('ученик_sha', 'план_sha', 'ответы_sha'):
+    for k in ('ученик_sha', 'план_sha', 'ответы_sha', 'квитанции_sha'):
         if not re.fullmatch(r'[0-9a-f]{64}', s[k] or ''):
             bad.append('не закреплено: ' + k)
     if sorted(s['подписи']) != ['Людочка', 'Светочка']:
@@ -38,8 +41,12 @@ def series_faults(s):
 
 
 def result_faults(s, plan_raw, r):
-    if r.get('mode') != 'first69-audit-only':
-        return ['результат не от подсчёта первых ответов']
+    if r.get('mode') != 'first69-audit-only' or r.get('adapter') != 'paired71':
+        return ['результат не от подсчёта первых ответов с составными вопросами']
+    if type(r['incomplete']) is not bool or any(type(v) is not int or v < 0 for c in
+            [r['total'], *r['by_skill'].values()] for v in (c[x] for x in COUNTS)) or any(
+            type(v) is not int or v < 0 for _, c in r['issues'] for v in c.values()):
+        return ['сводка испорчена: нужны целые неотрицательные числа']
     bad = []
     if not s['план_sha'] or not hashlib.sha256(plan_raw).hexdigest() == r['plan'] == s['план_sha']:
         bad.append('результат от другого плана')
@@ -80,8 +87,20 @@ def result_faults(s, plan_raw, r):
     return bad
 
 
-def filled(s, plan='b' * 64, log='c' * 64):
-    return copy.deepcopy(s) | {'ученик_sha': 'a' * 64, 'план_sha': plan, 'ответы_sha': log,
+def judge(s, plan_raw, log_raw, seals_raw, assess):
+    """Единственный путь к решению: всё пересчитать из закреплённых байтов."""
+    bad = series_faults(s)
+    if bad:
+        return bad
+    try:
+        r = assess(plan_raw, s['план_sha'], log_raw, s['ответы_sha'], seals_raw, s['квитанции_sha'])
+    except (ValueError, KeyError, TypeError) as e:
+        return [f'подсчёт остановлен: {e}']
+    return result_faults(s, plan_raw, json.loads(json.dumps(r)))
+
+
+def filled(s, plan='b' * 64, log='c' * 64, seals='d' * 64):
+    return copy.deepcopy(s) | {'ученик_sha': 'a' * 64, 'план_sha': plan, 'ответы_sha': log, 'квитанции_sha': seals,
                                'подписи': ['Людочка', 'Светочка']}
 
 
@@ -94,6 +113,8 @@ def selftest(s):
                  lambda x: x['вопросы'].pop('5.2'),
                  lambda x: x['выводы_для_11'].append('возврат цены'),
                  lambda x: x['вопросы'].update({'11': 'Достаточно ли данных?'}),
+                 lambda x: x['вопросы'].update({'5.1': 'Какая линия сейчас рабочая?'}),
+                 lambda x: x.update({'квитанции_sha': None}),
                  lambda x: x.update({'минимум_на_вопрос': 50}),
                  lambda x: x.update({'порог': [985, 1000]}),
                  lambda x: x.update({'ответы_sha': None}),
@@ -106,9 +127,11 @@ def selftest(s):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) == 4:
-        s, r = (json.loads(Path(sys.argv[i]).read_text(encoding='utf-8')) for i in (1, 3))
-        bad = series_faults(s) + result_faults(s, Path(sys.argv[2]).read_bytes(), r)
+    if len(sys.argv) == 6:
+        sys.path.append(str(Path(sys.argv[5]).resolve()))
+        from paired71 import assess
+        s = json.loads(Path(sys.argv[1]).read_text(encoding='utf-8'))
+        bad = judge(s, *(Path(p).read_bytes() for p in sys.argv[2:5]), assess)
         print('STOP' if bad else 'Арифметика и условия сошлись. Это не допуск, решение за преподавательницами.', *bad, sep='\n- ')
         sys.exit(2 if bad else 0)
     s = json.loads((HERE / 'series-g70.json').read_text(encoding='utf-8'))
