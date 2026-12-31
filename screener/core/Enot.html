@@ -85,22 +85,26 @@ body[data-screen=radar] main>:is(#enotChart,#trial,#proof,#paper){display:none!i
 #chEmpty[hidden]{display:none}
 #chRange{flex:1;min-width:110px;padding:0!important;accent-color:var(--mint)}
 #chLesson{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:6px 14px 10px;margin-top:10px}
-#chNote{color:#f7deb1;margin:4px 0}#chWait{color:var(--amber);white-space:pre-line}#chWait:empty{display:none}
+#chContext{font-size:14px;color:var(--mint)}#chNeighbors[hidden]{display:none}#chStudy{max-width:100%}#chNote{color:#f7deb1;margin:4px 0}#chWait{color:var(--amber);white-space:pre-line}#chWait:empty{display:none}
 #enotChart .push{margin-left:auto}
 @media(max-width:705px){header{gap:8px}#screens{order:3;width:100%}#screens button{flex:auto;padding:8px 6px;white-space:nowrap}#chPlot{height:max(320px,calc(100dvh - 440px))}#chPeriods{gap:4px!important}#enotChart #chPeriods button{padding:7px 8px}}
 </style>
 <div class="row"><span id="chName"></span><strong id="chPrice"></strong><small id="chLeft"></small>
 <form id="chPick" class="row push" style="margin-block:0"><input id="chSymbol" list="chPins" maxlength="36" spellcheck="false" autocomplete="off" aria-label="Монета в паре с USDT"><datalist id="chPins"></datalist><button>Показать</button><a id="chTv" target="_blank" rel="noopener noreferrer">TradingView ↗</a></form></div>
-<div class="row"><div class="row" id="chPeriods" aria-label="Интервал" style="margin-block:0"></div><span class="row push" style="margin-block:0"><button type="button" id="chLayer" aria-pressed="false">Урок 1 · Разметка</button><button type="button" id="chTrades" aria-pressed="false">Сделки Енота</button></span></div>
+<div class="row"><div class="row" id="chPeriods" aria-label="Интервал" style="margin-block:0"></div><span class="row push" style="margin-block:0"><button type="button" id="chLayer" aria-pressed="false">Урок 1 · Разметка</button><button type="button" id="chTrades" aria-pressed="false">Сделки · старый опыт</button></span></div>
 <div class="row"><span id="chFeed" role="status"></span><span class="row push" style="margin-block:0"><button type="button" id="chLive">Живой рынок</button><button type="button" id="chArchive">Архив BTC</button></span></div>
 <div id="chPlot"><div id="chHover"></div><div id="chEmpty">Загружаю свечи Binance…</div></div>
 <div class="row"><small>Повтор истории</small><button type="button" id="chPrev" aria-label="На свечу назад">←</button><input type="range" id="chRange" aria-label="Последняя видимая свеча"><button type="button" id="chNext" aria-label="На свечу вперёд">→</button><small id="chCount"></small></div>
 <div id="chLesson">
 <div class="row"><select id="chMode" aria-label="Какие точки показывать"><option value="all">Лои и хаи</option><option value="low">Лои · HL / LL</option><option value="high">Хаи · HH / LH</option></select>
-<label>Свечей с каждой стороны <select id="chWidth"><option>1</option><option selected>2</option><option>3</option></select></label>
+<select id="chStudy" aria-label="Разметка"><option value="main">Структура · BOS / CONF</option><option value="local">Контекст · проверка CHoCH</option><option value="swing">Swing · три свечи</option><option value="debug">Диагностика · старые точки</option></select>
+<label id="chNeighbors" hidden>Свечей с каждой стороны <select id="chWidth"><option>1</option><option selected>2</option><option>3</option></select></label>
 <button type="button" id="chBack" aria-label="Предыдущая метка">‹ метка</button><button type="button" id="chForward" aria-label="Следующая метка">метка ›</button></div>
-<div id="chNote" aria-live="polite"></div><div id="chWait"></div>
-<details><summary>Что значат метки</summary><p>HL и LL · минимум выше или ниже предыдущего минимума. HH и LH · максимум выше или ниже предыдущего максимума. L и H · первые точки, сравнивать не с чем. EQL и EQH · равные цены. Берутся тени закрытых свечей. Метка появляется после того, как справа закроется выбранное число свечей, и больше не меняется. Вопросительный знак · кандидат, который ещё может отпасть.</p><p>Это локальные точки. Какие из них важны для тренда по уроку, Енот пока не решает. Точность разметки ещё не измерена.</p></details>
+<div id="chContext" role="status"></div><div id="chNote" aria-live="polite"></div><div id="chWait"></div>
+<details><summary>Что значат метки</summary><p>Разметка для проверки первого урока. В росте после отката появляется HH. Когда цена подтверждает продолжение выше HH, самый низкий минимум отката получает HL. В снижении после подъёма появляется LL, а после продолжения вниз максимум отката получает LH.</p>
+<p>CONF отмечает продолжение. BOS отмечает пробой защищённой опоры против движения. CHoCH означает раннюю смену характера движения. В режиме «Контекст» знак вопроса указывает на гипотезу для проверки. Локальный слом направлен против последнего подтверждённого продолжения на старшем периоде, а цена закрытия осталась внутри его опоры. Учитываются только полные старшие свечи. Это не второй сигнал. Точный критерий CHoCH автор оставил для отдельной темы.</p>
+<p>Точка стоит на экстремуме. Выбери её, чтобы увидеть время признания и линию уровня. В режиме повтора до подтверждения метки нет. Прокол тенью не засчитывается. Считаем разные ненулевые тела, хотя бы частью вышедшие за уровень. Допускается перерыв. При возврате третьей свечи ждём следующего закрытия за уровнем.</p>
+<p>Настройки для проверки на явном движении. Для начала нужны две группы по 12 свечей с повышением или снижением обеих границ и долей направленного движения от 42%. Для отката нужны три встречных тела подряд с последовательным изменением закрытий. Это рабочая формализация спорных мест. Первая опора предварительная. Режим Swing сравнивает тени с одной свечой с обеих сторон. Диагностика воспроизводит прежние локальные точки отдельно от урока.</p></details>
 </div>
 <details><summary>О графике</summary><p>Свечи Binance USDT-M, публичные данные без ключей. Время киевское, у дневных и более крупных свечей дата по UTC. Архив собран из открытых файлов data.binance.vision.</p>
 <p>График построен на <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">TradingView Lightweight Charts™</a>, лицензия Apache 2.0.</p><details><summary>Лицензии</summary><pre style="white-space:pre-wrap;font-size:12px">TradingView Lightweight Charts™
@@ -329,17 +333,17 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #pfTip{min-height:3em;font-size:13px;color:var(--ink)}
 #proof tr[data-main] td{font-weight:650}
 </style>
-<div class="row"><strong>ПРОБНАЯ СДЕЛКА · УРОК 1</strong><small id="trWhere"></small><span class="row push" style="margin-block:0"><button type="button" id="trStart"></button><button type="button" id="trShow" hidden>На графике</button><button type="button" id="trFile" hidden>Журнал JSON</button><button type="button" id="trStop" hidden>Закончить</button></span></div>
+<div class="row"><strong>ВИРТУАЛЬНЫЙ ОПЫТ · СТАРЫЕ ЛОКАЛЬНЫЕ ТОЧКИ</strong><small id="trWhere"></small><span class="row push" style="margin-block:0"><button type="button" id="trStart"></button><button type="button" id="trShow" hidden>На графике</button><button type="button" id="trFile" hidden>Журнал JSON</button><button type="button" id="trStop" hidden>Закончить</button></span></div>
 <div id="trNow" aria-live="polite"></div><div id="trFeed" role="status"></div>
 <div id="trStats" hidden></div>
 <details id="trBox" hidden><summary>Журнал решений</summary><div class="frame"><table><thead><tr><th>Время</th><th>Решение</th><th>Результат</th><th>Почему</th></tr></thead><tbody id="trRows"></tbody></table></div></details>
-<details><summary>По каким правилам Енот входит</summary><p>Лонг, когда подтверждён HL, а последний максимум HH. Шорт, когда подтверждён LH, а последний минимум LL. Точка определяется тремя свечами, как в уроке 02.6. Вход по открытию следующей свечи, стоп за точкой, цель в два раза дальше стопа. Если расходы больше четверти риска, Енот отказывается.</p><p>Счёт виртуальный, 1000 USDT, риск на сделку до 1%, без плеча. Комиссия, проскальзывание и финансирование вычитаются. Настоящих заявок нет. На истории это правило после расходов теряет, смотри вкладку «Проверка».</p></details>
+<details><summary>По каким правилам Енот входит</summary><p>Лонг, когда подтверждён HL, а последний максимум HH. Шорт, когда подтверждён LH, а последний минимум LL. Здесь по-прежнему действует прежний эксперимент с локальными точками. Его журнал ведётся отдельно от новой разметки Л1. Вход по открытию следующей свечи, стоп за точкой, цель в два раза дальше стопа. Если расходы больше четверти риска, Енот отказывается.</p><p>Счёт виртуальный, 1000 USDT, риск на сделку до 1%, без плеча. Комиссия, проскальзывание и финансирование вычитаются. Настоящих заявок нет. На истории это правило после расходов теряет, смотри вкладку «Проверка».</p></details>
 </article>
 <article id="proof">
 <div class="row"><strong>ПРОВЕРКА НА ИСТОРИИ</strong><small id="pfScope"></small></div>
 <h2 id="pfVerdict" style="font-size:20px;margin:8px 0"></h2>
 <p id="pfWhy"></p>
-<div class="row"><small><span style="color:var(--mint)">●</span> правило урока 1, линия — диапазон 95%</small><small><span style="color:#7d8aa0">▬</span> монетка в те же моменты, 200 повторов</small></div>
+<div class="row"><small><span style="color:var(--mint)">●</span> прежний опыт с локальными точками, линия — диапазон 95%</small><small><span style="color:#7d8aa0">▬</span> монетка в те же моменты, 200 повторов</small></div>
 <div id="pfPlot"></div><div id="pfTip" aria-live="polite">Наведи на строку или нажми на неё, чтобы увидеть числа.</div>
 <div class="frame"><table><thead><tr><th>Версия</th><th>Сделок</th><th>В плюсе</th><th>До расходов</th><th>После расходов</th><th>Диапазон 95%</th><th>Монетка</th><th>Лучше монеток</th></tr></thead><tbody id="pfRows"></tbody></table></div>
 <details><summary>Как это посчитано</summary><p>R — это сколько Енот рисковал в сделке. Результат −0,1 R значит, что при риске 10 USDT сделка в среднем теряет 1 USDT. Монетка входит в те же моменты с таким же стопом, но направление выбирает случайно. Она показывает, есть ли польза от самой структуры.</p><p>Правила записаны до расчёта. Показаны все версии. Одна и та же история уже использована, поэтому это репетиция, не зачёт. Июль–декабрь 2026 в расчёт не входят, они оставлены для итоговой проверки. Монеты выбраны сегодня, ушедшие с биржи не учтены.</p></details>
@@ -4076,6 +4080,123 @@ return {base,create,decisions,advance,atr};
 if(typeof module!=='undefined')module.exports=Trade;
 </script><script>
 'use strict';
+// Input: contiguous CLOSED candles [time ms, open, high, low, close, ...].
+// Only the bootstrap and numeric conventions below are research assumptions.
+const StructureL1=(()=>{
+function swings(rows){
+ const out=[];
+ for(let i=1;i+1<rows.length;i++)for(const low of [false,true]){
+  const k=low?3:2,d=low?-1:1,p=rows[i][k];
+  if(d*(p-rows[i-1][k])>0&&d*(p-rows[i+1][k])>0)
+   out.push({i,p,low,tag:low?'SL':'SH',confirm:i+1,reason:'Swing · одна соседняя свеча с каждой стороны'});
+ }
+ return out;
+}
+// Select clear starts only. No later price information is used for selection.
+function direction(rows,i){
+ if(i<23)return 0;
+ const a=i-23;let path=0;
+ for(let j=a+1;j<=i;j++)path+=Math.abs(rows[j][4]-rows[j-1][4]);
+ const move=rows[i][4]-rows[a][4],d=Math.sign(move);
+ if(!d||Math.abs(move)<.42*path)return 0;
+ const extremes=(l,r)=>{let h=-Infinity,b=Infinity;
+  for(let j=l;j<=r;j++){h=Math.max(h,rows[j][2]);b=Math.min(b,rows[j][3])}
+  return [h,b]};
+ const x=extremes(a,i-12),y=extremes(i-11,i);
+ return y.every((v,k)=>d*(v-x[k])>0)?d:0;
+}
+function scan(rows,{allowReturn=false}={}){
+ const marks=[],events=[];
+ let d=0,peak=null,edge=null,guard=null,correction=0,up=[],down=[],prior=null,lastBreak=-1;
+ const extreme=(i,sign)=>({i,p:rows[i][sign>0?2:3],low:sign<0});
+ function mark(a,confirm,tag,reason,extra={}){
+  const m={...a,confirm,tag,reason,...extra};marks.push(m);return m;
+ }
+ function count(hit,i,sign,level){
+  const [,o,,,c]=rows[i];
+  if(o===c||Math.max(sign*(o-level),sign*(c-level))<=0)return false;
+  hit.push(i);
+  return hit.length>=3&&(allowReturn||sign*(c-level)>0);
+ }
+ for(let i=0;i<rows.length;i++){
+  const [,o,,,c]=rows[i];
+  if(!d){
+   d=direction(rows,i);if(!d)continue;
+   peak=extreme(i,d);
+   for(let k=i-11;k<i;k++)if(d*(extreme(k,d).p-peak.p)>0)peak=extreme(k,d);
+   events.push({type:'start',at:i,d});continue;
+  }
+  const hi=extreme(i,d),lo=extreme(i,-d);
+  if(guard&&count(down,i,-d,guard.p)){
+   // The last pullback can contain a wick beyond the named vertex.
+   // Keep the actual extreme of the move as provisional reverse protection.
+   let old=hi;
+   for(let k=guard.i+1;k<i;k++)if(d*(extreme(k,d).p-old.p)>0)old=extreme(k,d);
+   events.push({type:'BOS',at:i,d:-d,level:guard.p,from:guard.i,bodies:down.slice()});
+   d=-d;lastBreak=i;prior=null;guard=old;
+   peak=lo;
+   for(let k=Math.max(old.i+1,down[0]);k<i;k++)if(d*(extreme(k,d).p-peak.p)>0)peak=extreme(k,d);
+   if(old.i===i)peak=null;
+   edge=null;up=[];down=[];correction=0;continue;
+  }
+  if(edge){
+   if(d*(lo.p-peak.p)<0)peak=lo;
+   if(!count(up,i,d,edge.p))continue;
+   const swept=!!guard&&d*(peak.p-guard.p)<0;
+   const support=mark(peak,i,d>0?'HL':'LH',
+    (d>0?'Минимум от HH до CONF':'Максимум от LL до CONF')+(swept?' · вынос прежней опоры без подтверждённого слома':''),
+    {level:edge.p,bodies:up.slice(),swept,from:edge.i});
+   events.push({type:'CONF',at:i,d,extreme:edge.i,level:edge.p,point:peak.i,ref:peak.p,
+    previous:guard?.p,previousIndex:guard?.i,afterBreak:lastBreak,swept,bodies:up.slice()});
+   prior=edge;guard=support;peak=hi;
+   for(let k=guard.i+1;k<i;k++)if(d*(extreme(k,d).p-peak.p)>0)peak=extreme(k,d);
+   if(guard.i===i)peak=null; // OHLC cannot order both extremes of the same candle.
+   edge=null;up=[];down=[];correction=0;continue;
+  }
+  if(!peak||d*(hi.p-peak.p)>0){peak=hi;correction=0;continue}
+  if(hi.p===peak.p){correction=0;continue}
+  // Consecutive opposite bodies with successively advancing closes.
+  correction=d*(c-o)<0&&d*(c-rows[i-1][4])<0?correction+1:0;
+  if(correction<3||peak.i===0||d*(peak.p-extreme(peak.i-1,d).p)<=0||
+     (prior&&d*(peak.p-prior.p)<=0))continue;
+  edge=mark(peak,i,d>0?'HH':'LL',d>0?'Вершина после трёх встречных вниз':'Дно после трёх встречных вверх');
+  peak=lo;
+  for(let k=edge.i+1;k<i;k++)if(d*(extreme(k,-d).p-peak.p)<0)peak=extreme(k,-d);
+  up=[];correction=0;
+ }
+ return {marks,events,d,level:edge?.p,guard:guard?.p,toward:up.length,against:down.length};
+}
+// Context only. A lower-period break is NOT automatically a CHoCH (L1 1833–1846).
+// This research flag is never used to change the senior trend or trigger an order.
+function context(rows,tf,local){
+ const periods={'1m':1,'3m':3,'5m':5,'15m':15,'1h':60,'4h':240,'1d':1440};
+ const higher={'1m':'15m','3m':'15m','5m':'15m','15m':'1h','1h':'4h','4h':'1d'}[tf];
+ const flags=[];
+ if(!higher)return {flags};
+ const step=periods[tf]*60000,span=periods[higher]*60000,n=span/step,group=[];
+ for(let i=0;i+n<=rows.length;i++){
+  if(rows[i][0]%span)continue;
+  const part=rows.slice(i,i+n);
+  if(!part.every((r,j)=>r[0]===rows[i][0]+j*step))continue;
+  group.push([rows[i][0],rows[i][1],Math.max(...part.map(x=>x[2])),Math.min(...part.map(x=>x[3])),part.at(-1)[4]]);
+  i+=n-1;
+ }
+ const senior=scan(group);
+ let k=0,last=null;
+ for(const e of local.events){
+  if(e.type!=='BOS')continue;
+  const known=rows[e.at][0]+step;
+  while(k<senior.events.length&&group[senior.events[k].at][0]+span<=known)last=senior.events[k++];
+  if(last?.type==='CONF'&&last.d!==e.d&&last.d*(rows[e.at][4]-last.ref)>0)
+   flags.push({at:e.at,d:e.d,higher,ref:last.ref,known:group[last.at][0]+span});
+ }
+ return {higher,flags};
+}
+return {scan,direction,swings,context};
+})();
+if(typeof module!=='undefined')module.exports=StructureL1;
+</script><script>
+'use strict';
 // Экран графика. get и pins берутся из радара: запросы идут через его общую паузу при лимите Binance.
 (()=>{
 const {frames}=Market,L=LightweightCharts,$=id=>document.getElementById(id),el=id=>$('ch'+id);
@@ -4159,7 +4280,7 @@ function draw(fresh=false){
  if(!shown)return;
  const rows=visible(),open=end===null?shown.open:null,bars=open?rows.concat([open]):rows;
  const scale=chart.timeScale(),range=scale.getVisibleLogicalRange(),behind=!fresh&&scale.scrollPosition()<0;
- digits=Market.decimals(shown.rows);
+ digits=Market.decimals(rows);
  candles.applyOptions({priceFormat:{type:'price',precision:digits,minMove:10**-digits}});
  candles.setData(bars.map(([t,open,high,low,close],i)=>({time:t/1000,open,high,low,close,
   // Незакрытая свеча бледнее: в разметке она не участвует.
@@ -4180,21 +4301,45 @@ function mark(){
  const rows=visible(),on=view.layer,wanted=low=>view.mode==='all'||low===(view.mode==='low');
  el('Layer').setAttribute('aria-pressed',String(on));
  for(const id of ['Mode','Width','Back','Forward'])el(id).disabled=!on;
+ const mode=el('Study').value,debug=mode==='debug',struct=on&&!debug&&mode!=='swing';
+ el('Study').disabled=!on;el('Neighbors').hidden=!debug;
+ const state=struct?StructureL1.scan(rows):null;
+ const ctx=struct&&mode==='local'?StructureL1.context(rows,shown.tf,state):null;
+ const flags=new Map(ctx?.flags.map(f=>[f.at,f]));
+ const title=e=>flags.has(e.at)?'BOS · CHoCH?':e.type;
  const keep=current[chosen];
- current=on?Market.marks(rows,view.width).filter(m=>wanted(m.low)):[];
+ current=on?(debug?Market.marks(rows,view.width):struct?state.marks:StructureL1.swings(rows)).filter(m=>wanted(m.low)):[];
  chosen=keep?current.findIndex(m=>rows[m.i][0]===keep.t&&m.low===keep.low):-1;
  for(const m of current)m.t=rows[m.i][0];
- const wait=on?[true,false].filter(wanted).map(low=>Market.waiting(rows,view.width,low)).filter(Boolean):[];
+ const wait=on&&debug?[true,false].filter(wanted).map(low=>Market.waiting(rows,view.width,low)).filter(Boolean):[];
  const q=current[chosen],put=(i,low,color,text,extra)=>({time:rows[i][0]/1000,position:low?'belowBar':'aboveBar',color,shape:'circle',size:.5,text,...extra});
  const list=current.map((m,k)=>put(m.i,m.low,k===chosen?'#ffffff':colors[m.tag]||'#e7c679',m.tag));
  for(const w of wait)list.push(put(w.i,w.low,'#ffc36c','?'));
+ if(struct&&view.mode==='all')for(const e of state.events)if(e.type!=='start')
+   list.push(put(e.at,e.d<0,e.type==='CONF'?'#8db6ff':'#ffca77',title(e)+(e.d>0?' ↑':' ↓'),{shape:'square'}));
  if(q)list.push(put(q.confirm,!q.low,'#8db6ff','✓',{shape:'square'}));
  labels.setMarkers(list.sort((a,b)=>a.time-b.time));
- link.setData(q?.prev?[q.prev,q].map(m=>({time:rows[m.i][0]/1000,value:m.p})):[]);
+ link.setData(struct&&q?[{time:q.t/1000,value:q.p},{time:rows[q.confirm][0]/1000,value:q.p}].filter((x,i)=>!i||q.i!==q.confirm):q?.prev?[q.prev,q].map(m=>({time:rows[m.i][0]/1000,value:m.p})):[]);
  el('Wait').textContent=wait.map(w=>'? '+(w.low?'Минимум ':'Максимум ')+money(w.p,digits)+' · справа закрыто '+w.have+' из '+w.need).join('\n');
  el('Note').textContent=!on?'Включи разметку, и Енот отметит минимумы и максимумы.':!current.length?'На этом участке подтверждённых точек нет.':
   !q?'Меток на графике '+current.length+'. Нажми на любую, чтобы увидеть, с чем Енот её сравнил.':
   q.tag+' · '+names[q.tag]+' · '+(q.prev?money(q.prev.p,digits)+' ('+stamp(rows[q.prev.i][0])+') → ':'')+money(q.p,digits)+' ('+stamp(q.t)+') · подтверждено ✓ закрытием в '+stamp(Market.next(rows[q.confirm][0],shown.tf));
+ const event=state?.events.at(-1);
+ const now=struct?StructureL1.direction(rows,rows.length-1):0;
+ el('Context').textContent=!on?'':debug?'Диагностика · локальные точки старого алгоритма':!struct?'Swing · форма трёх свечей':
+  (now===0?'Нет явного движения на последних 24 свечах':now>0?'Движение вверх':'Движение вниз')+
+  (event&&event.type!=='start'?'  ·  '+title(event)+(event.d>0?' ↑ ':' ↓ ')+money(event.level,digits)+'  ·  '+stamp(Market.next(rows[event.at][0],shown.tf)):'')+
+  (state.guard!=null?'  ·  Опора '+money(state.guard,digits):'');
+ if(ctx)el('Context').textContent+='  ·  '+(ctx.higher?'Контекст '+frames[ctx.higher]+' · кандидатов CHoCH '+ctx.flags.length:'Старший период недоступен');
+ if(on&&!debug){
+  el('Note').textContent=q?q.tag+' · '+money(q.p,digits)+' ('+stamp(q.t)+') · '+q.reason+
+   (q.level!=null?' '+money(q.level,digits)+' · тела '+q.bodies.map(i=>stamp(rows[i][0])).join(', '):'')+
+   ' · подтверждено ✓ '+stamp(Market.next(rows[q.confirm][0],shown.tf)):
+   !current.length?'Пока нет подтверждённых точек для этого режима.':'Точек на графике '+current.length+'. Выбери метку, чтобы увидеть основание и время подтверждения.';
+  if(state)el('Wait').textContent=(state.level==null?'':'Для CONF '+(state.d>0?'выше ':'ниже ')+money(state.level,digits)+' · тел '+state.toward)+
+    (state.against?'  ·  За опорой '+state.against+' тел':'')+
+    (Math.max(state.against,state.toward)>=3?' · возврат, ждём закрытия':'');
+ }
  root.dataset.marks=current.map(m=>m.tag+':'+m.t).join(' ');
  tell();
 }
@@ -4304,6 +4449,7 @@ el('Archive').onclick=()=>{live=false;open('BTCUSDT',view.tf)};
 el('Layer').onclick=()=>{view.layer=!view.layer;chosen=-1;save();mark()};
 function trades(on){view.trades=on;el('Trades').setAttribute('aria-pressed',String(on));save();tell()}
 el('Trades').onclick=()=>trades(!view.trades);el('Trades').setAttribute('aria-pressed',String(view.trades));
+el('Study').onchange=()=>{chosen=-1;mark()};
 el('Mode').value=view.mode;el('Width').value=view.width;
 el('Mode').onchange=()=>{view.mode=el('Mode').value;save();mark()};
 el('Width').onchange=()=>{view.width=Number(el('Width').value);chosen=-1;save();mark()};

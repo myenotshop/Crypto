@@ -82,7 +82,7 @@ function draw(fresh=false){
  if(!shown)return;
  const rows=visible(),open=end===null?shown.open:null,bars=open?rows.concat([open]):rows;
  const scale=chart.timeScale(),range=scale.getVisibleLogicalRange(),behind=!fresh&&scale.scrollPosition()<0;
- digits=Market.decimals(shown.rows);
+ digits=Market.decimals(rows);
  candles.applyOptions({priceFormat:{type:'price',precision:digits,minMove:10**-digits}});
  candles.setData(bars.map(([t,open,high,low,close],i)=>({time:t/1000,open,high,low,close,
   // Незакрытая свеча бледнее: в разметке она не участвует.
@@ -103,21 +103,45 @@ function mark(){
  const rows=visible(),on=view.layer,wanted=low=>view.mode==='all'||low===(view.mode==='low');
  el('Layer').setAttribute('aria-pressed',String(on));
  for(const id of ['Mode','Width','Back','Forward'])el(id).disabled=!on;
+ const mode=el('Study').value,debug=mode==='debug',struct=on&&!debug&&mode!=='swing';
+ el('Study').disabled=!on;el('Neighbors').hidden=!debug;
+ const state=struct?StructureL1.scan(rows):null;
+ const ctx=struct&&mode==='local'?StructureL1.context(rows,shown.tf,state):null;
+ const flags=new Map(ctx?.flags.map(f=>[f.at,f]));
+ const title=e=>flags.has(e.at)?'BOS · CHoCH?':e.type;
  const keep=current[chosen];
- current=on?Market.marks(rows,view.width).filter(m=>wanted(m.low)):[];
+ current=on?(debug?Market.marks(rows,view.width):struct?state.marks:StructureL1.swings(rows)).filter(m=>wanted(m.low)):[];
  chosen=keep?current.findIndex(m=>rows[m.i][0]===keep.t&&m.low===keep.low):-1;
  for(const m of current)m.t=rows[m.i][0];
- const wait=on?[true,false].filter(wanted).map(low=>Market.waiting(rows,view.width,low)).filter(Boolean):[];
+ const wait=on&&debug?[true,false].filter(wanted).map(low=>Market.waiting(rows,view.width,low)).filter(Boolean):[];
  const q=current[chosen],put=(i,low,color,text,extra)=>({time:rows[i][0]/1000,position:low?'belowBar':'aboveBar',color,shape:'circle',size:.5,text,...extra});
  const list=current.map((m,k)=>put(m.i,m.low,k===chosen?'#ffffff':colors[m.tag]||'#e7c679',m.tag));
  for(const w of wait)list.push(put(w.i,w.low,'#ffc36c','?'));
+ if(struct&&view.mode==='all')for(const e of state.events)if(e.type!=='start')
+   list.push(put(e.at,e.d<0,e.type==='CONF'?'#8db6ff':'#ffca77',title(e)+(e.d>0?' ↑':' ↓'),{shape:'square'}));
  if(q)list.push(put(q.confirm,!q.low,'#8db6ff','✓',{shape:'square'}));
  labels.setMarkers(list.sort((a,b)=>a.time-b.time));
- link.setData(q?.prev?[q.prev,q].map(m=>({time:rows[m.i][0]/1000,value:m.p})):[]);
+ link.setData(struct&&q?[{time:q.t/1000,value:q.p},{time:rows[q.confirm][0]/1000,value:q.p}].filter((x,i)=>!i||q.i!==q.confirm):q?.prev?[q.prev,q].map(m=>({time:rows[m.i][0]/1000,value:m.p})):[]);
  el('Wait').textContent=wait.map(w=>'? '+(w.low?'Минимум ':'Максимум ')+money(w.p,digits)+' · справа закрыто '+w.have+' из '+w.need).join('\n');
  el('Note').textContent=!on?'Включи разметку, и Енот отметит минимумы и максимумы.':!current.length?'На этом участке подтверждённых точек нет.':
   !q?'Меток на графике '+current.length+'. Нажми на любую, чтобы увидеть, с чем Енот её сравнил.':
   q.tag+' · '+names[q.tag]+' · '+(q.prev?money(q.prev.p,digits)+' ('+stamp(rows[q.prev.i][0])+') → ':'')+money(q.p,digits)+' ('+stamp(q.t)+') · подтверждено ✓ закрытием в '+stamp(Market.next(rows[q.confirm][0],shown.tf));
+ const event=state?.events.at(-1);
+ const now=struct?StructureL1.direction(rows,rows.length-1):0;
+ el('Context').textContent=!on?'':debug?'Диагностика · локальные точки старого алгоритма':!struct?'Swing · форма трёх свечей':
+  (now===0?'Нет явного движения на последних 24 свечах':now>0?'Движение вверх':'Движение вниз')+
+  (event&&event.type!=='start'?'  ·  '+title(event)+(event.d>0?' ↑ ':' ↓ ')+money(event.level,digits)+'  ·  '+stamp(Market.next(rows[event.at][0],shown.tf)):'')+
+  (state.guard!=null?'  ·  Опора '+money(state.guard,digits):'');
+ if(ctx)el('Context').textContent+='  ·  '+(ctx.higher?'Контекст '+frames[ctx.higher]+' · кандидатов CHoCH '+ctx.flags.length:'Старший период недоступен');
+ if(on&&!debug){
+  el('Note').textContent=q?q.tag+' · '+money(q.p,digits)+' ('+stamp(q.t)+') · '+q.reason+
+   (q.level!=null?' '+money(q.level,digits)+' · тела '+q.bodies.map(i=>stamp(rows[i][0])).join(', '):'')+
+   ' · подтверждено ✓ '+stamp(Market.next(rows[q.confirm][0],shown.tf)):
+   !current.length?'Пока нет подтверждённых точек для этого режима.':'Точек на графике '+current.length+'. Выбери метку, чтобы увидеть основание и время подтверждения.';
+  if(state)el('Wait').textContent=(state.level==null?'':'Для CONF '+(state.d>0?'выше ':'ниже ')+money(state.level,digits)+' · тел '+state.toward)+
+    (state.against?'  ·  За опорой '+state.against+' тел':'')+
+    (Math.max(state.against,state.toward)>=3?' · возврат, ждём закрытия':'');
+ }
  root.dataset.marks=current.map(m=>m.tag+':'+m.t).join(' ');
  tell();
 }
@@ -227,6 +251,7 @@ el('Archive').onclick=()=>{live=false;open('BTCUSDT',view.tf)};
 el('Layer').onclick=()=>{view.layer=!view.layer;chosen=-1;save();mark()};
 function trades(on){view.trades=on;el('Trades').setAttribute('aria-pressed',String(on));save();tell()}
 el('Trades').onclick=()=>trades(!view.trades);el('Trades').setAttribute('aria-pressed',String(view.trades));
+el('Study').onchange=()=>{chosen=-1;mark()};
 el('Mode').value=view.mode;el('Width').value=view.width;
 el('Mode').onchange=()=>{view.mode=el('Mode').value;save();mark()};
 el('Width').onchange=()=>{view.width=Number(el('Width').value);chosen=-1;save();mark()};

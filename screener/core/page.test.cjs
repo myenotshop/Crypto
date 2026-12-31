@@ -4,7 +4,7 @@ const {test:one,describe,before,after}=require('node:test'),A=require('node:asse
 const {chromium}=require('playwright'),{next,parse}=require('./market.js'),Trade=require('./trade.js');
 const url=pathToFileURL(process.env.ENOT_PAGE||path.join(__dirname,'Enot.html')).href,MIN=60000;
 let browser;
-before(async()=>{browser=await chromium.launch()});
+before(async()=>{browser=await chromium.launch(process.env.CHROMIUM?{executablePath:process.env.CHROMIUM}:{})});
 after(()=>browser.close());
 
 const noise=(s,i)=>{const x=Math.sin(i*12.9898+s.length*78.233+s.charCodeAt(0))*43758.5453;return x-Math.floor(x)};
@@ -79,7 +79,7 @@ test('рынок сам включается, цена обновляется, �
  const m=exchange();m.now=floor(m.now,MIN)+40000;const s=await start(m);
  await s.until('source','live');A.equal(await s.d('symbol'),'BTCUSDT');A.equal(await s.d('tf'),'15m');
  A.match(await s.feed(),/Живой рынок/);A.equal(await s.d('marks'),'');
- await s.page.click('[data-tf="1m"]');await s.until('tf','1m');await s.page.click('#chLayer');
+ await s.page.click('[data-tf="1m"]');await s.until('tf','1m');await s.page.click('#chLayer');await s.page.selectOption('#chStudy','debug');
  const before=(await s.d('marks')).split(' '),closed=+await s.d('closed'),open=+await s.d('open');
  A.ok(before.length>50);A.equal(closed,999);
  m.price=177.77;m.trades=51;await s.until('price','177.77');A.equal(+await s.d('closed'),closed);
@@ -148,7 +148,7 @@ test('запрет доступа и лимит Binance останавливаю
 test('архив подписан, работает без сети, на всех интервалах, рынок возвращается',async()=>{
  const m=exchange();m.fail='offline';const s=await start(m);
  await s.page.click('#chArchive');await s.until('source','archive');A.match(await s.feed(),/архив/i);
- const n=m.calls.length;await s.page.click('#chLayer');
+ const n=m.calls.length;await s.page.click('#chLayer');await s.page.selectOption('#chStudy','debug');
  for(const f of ['1m','3m','5m','1h','4h','1d','1w','1M','15m']){
   await s.page.click(`[data-tf="${f}"]`);A.equal(await s.d('tf'),f);
   for(const mode of ['low','high','all'])for(const w of ['1','2','3']){
@@ -163,7 +163,7 @@ test('архив подписан, работает без сети, на все
  await s.done();
 });
 test('повтор истории не показывает будущее, рынок ждёт',async()=>{
- const m=exchange(),s=await start(m);await s.until('source','live');await s.page.click('#chLayer');
+ const m=exchange(),s=await start(m);await s.until('source','live');await s.page.click('#chLayer');await s.page.selectOption('#chStudy','debug');
  const all=(await s.d('marks')).split(' '),n=m.calls.length;
  await s.page.evaluate(()=>{const r=document.getElementById('chRange');r.value=600;r.dispatchEvent(new Event('input'))});
  A.equal(await s.d('closed'),'600');A.equal(await s.d('open'),'');A.equal(await s.d('price'),'');
@@ -174,7 +174,7 @@ test('повтор истории не показывает будущее, ры
  await s.page.click('#chLive');await s.until('closed','999');await s.done();
 });
 test('нажатие на метку сравнивает две точки, кнопки листают',async()=>{
- const m=exchange(),s=await start(m);await s.until('source','live');await s.page.click('#chLayer');
+ const m=exchange(),s=await start(m);await s.until('source','live');await s.page.click('#chLayer');await s.page.selectOption('#chStudy','debug');
  await s.page.click('#chBack');const text=await s.page.locator('#chNote').textContent();
  A.match(text,/^(HL|LL|HH|LH|EQL|EQH) · .*→.*подтверждено/);
  const box=await s.page.locator('#chPlot').boundingBox();let hit='';
@@ -199,7 +199,7 @@ test('радар работает рядом с графиком, монета �
 });
 test('телефон: без вылета вбок, касание выбирает метку',async()=>{
  const m=exchange(),s=await start(m,{size:{width:390,height:844},touch:true});await s.until('source','live');
- await s.page.tap('#chLayer');
+ await s.page.tap('#chLayer');await s.page.selectOption('#chStudy','debug');
  for(const name of ['chart','radar','paper','proof']){
   await s.page.tap(`[data-screen=${name}]`);
   A.ok(await s.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name);
@@ -377,4 +377,28 @@ test('начало журнала: смена часа между запроса
  A.ok(!('initialCursor' in c));A.deepEqual(c.events.slice(0,b.events.length),b.events);A.ok(c.events.length>b.events.length);
  await s.done();
 });
+});
+
+one('Л1 · график, повтор и младший период используют одинаковые события',async()=>{
+ const m=exchange(),q=900000;
+ m.now=floor(Date.now(),q)+20000;
+ const series=[...Array.from({length:25},(_,i)=>100+i),121,117,111,118,122,126,128,130,120,109,106,102];
+ m.shape=t=>{
+   const i=series.length-1+(t-floor(m.now,q))/q+1;
+   const c=series[i]??100,o=series[i-1]??100;
+   return [o,Math.max(o,c)+(o>c?.1:.2),Math.min(o,c)-(o<c?.1:.2),c];
+ };
+ const s=await start(m);await s.until('source','live');
+ await s.page.click('#chLayer');A.equal(await s.page.inputValue('#chStudy'),'main');
+ A.equal(await s.page.isVisible('#chNeighbors'),false);
+ const marks=await s.d('marks');
+ A.match(marks,/HH:.*HL:/);A.match(await s.page.innerText('#chContext'),/BOS ↓/);
+ await s.page.selectOption('#chStudy','local');
+ A.equal(await s.d('marks'),marks);A.match(await s.page.innerText('#chContext'),/BOS ↓.*кандидатов CHoCH 0/);
+ await s.page.click('#chPrev');A.doesNotMatch(await s.page.innerText('#chContext'),/BOS ↓|CHoCH\?/);
+ for(let j=0;j<4;j++)await s.page.click('#chPrev');
+ A.doesNotMatch(await s.d('marks'),/HL:/);
+ await s.page.click('#chBack');A.match(await s.page.innerText('#chNote'),/подтверждено/);
+ await s.page.selectOption('#chStudy','swing');A.doesNotMatch(await s.d('marks'),/HH:|HL:/);
+ await s.done();
 });
