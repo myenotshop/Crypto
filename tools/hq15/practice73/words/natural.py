@@ -14,5 +14,6 @@ for n, x, y, t in cues():
 want = [s for s in out if re.search(r'максимум|мінімум|злам|конфірм|confirm|структурн\w+ точк|тренд|hover|lower|хавер|ловер', s[2].lower()) and 5 <= len(s[2].split()) <= 28 and s[0] > 260]
 want.sort(key=lambda s: hashlib.sha256(f'живое/{s[0]}'.encode()).hexdigest())
 print(len(out), len(want), file=sys.stderr)
-for a, b, t in want[:30]:
+start = int(sys.argv[1]) if len(sys.argv) > 1 else 0
+for a, b, t in want[start:start + 30]:
     print(f'{a}-{b}\t{t}')
