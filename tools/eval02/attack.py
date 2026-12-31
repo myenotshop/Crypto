@@ -34,16 +34,15 @@ CASES = [('как обещано', {}), ('польза +4', dict(effect=4.)), ('
          ('потеря помнит прошлую, 90%', dict(keep=.9)), ('сначала польза 3, потом вред 3', dict(late=3.))]
 
 def main(b=24, reps=20000, seed=91, only=None):
-    bad = 0
     for mixed, n in ((False, 240), (True, 2880)):
-        size = reps if n == 240 else reps // 5; out = []
+        size = reps if n == 240 else reps // 5; assert size >= 200 and size % 200 == 0, 'повторы не кратны 200'
         for i, (name, kw) in enumerate(CASES):
             if only and name not in only: continue
             kw = dict(kw); r = np.random.default_rng([seed, mixed, i])
             if 'real' in kw: kw['real'] *= b
             if 'shift' in kw: kw['shift'] = int(kw['shift'] * b)
-            k = sum(int(verdict(*world(r, 1000, n, b, mixed, **kw), b, 18 if mixed else 2).sum()) for _ in range(size // 1000))
-            out.append((name, k, size)); print(f"{'смешанный' if mixed else 'простой'} · {n} периодов · {name}: {k}/{size} = {k / size:.2%}, границы {lower(k, size, .025):.2%} … {upper(k, size, .025):.2%}", flush=True)
-    return bad
+            done = [verdict(*world(r, 200, n, b, mixed, **kw), b, 18 if mixed else 2) for _ in range(size // 200)]
+            k, m = int(np.concatenate(done).sum()), sum(map(len, done)); assert m == size
+            print(f"{'смешанный' if mixed else 'простой'} · {n} периодов · {name}: {k}/{size} = {k / size:.2%}, границы {lower(k, size, .025):.2%} … {upper(k, size, .025):.2%}", flush=True)
 
 if __name__ == '__main__': main(*map(int, sys.argv[1:]))
