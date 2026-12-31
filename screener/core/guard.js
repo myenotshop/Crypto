@@ -42,9 +42,11 @@ function apply(s,r){
  if(r.k==='foreign'){s.foreign=true;for(const id of r.ids)s.others[id]=true}
  if(r.k==='hold')s.hold=r.why;
  if(r.k==='conflict')s.conflict=r.why;
+ if(r.k==='giveup')s.closing='';
  if(r.k==='flat'){s.closing='';s.stopFails=s.exitFails=0;s.crossed=s.oddStop=s.oddExit=false}
  if(r.k==='command'){
-  if(r.action==='close')s.closing=r.role;
+  // Новое нажатие Стаса — новая операция: прежние неудачные выходы её не запрещают.
+  if(r.action==='close'){s.closing=r.role;if(r.role==='stas'){s.exitFails=0;s.oddExit=false}}
   else{s.mode={pause:'pause',manual:'manual',resume:'auto'}[r.action];s.modeVersion++;if(r.action==='manual'&&s.closing==='enot')s.closing='';if(r.action==='resume'){s.hold='';s.foreign=false}}
  }
  return s;
@@ -104,7 +106,7 @@ function start(io){
  }
  const covered=()=>open().filter(o=>o.kind==='stop'&&o.status==='live').reduce((a,o)=>a+left(o),0);
  const rules=()=>s.mode!=='manual'&&!s.foreign&&!s.conflict;
- const hold=why=>{if(!s.hold)put({k:'hold',why})};
+ const hold=why=>{if(!s.hold)put({k:'hold',why})},giveup=why=>{hold(why);if(s.closing)put({k:'giveup'});return false};
  // Одно действие за раз, потом снова сверка.
  function act(){
   const can=rules(),live=open(),entry=live.find(o=>o.kind==='entry');
@@ -122,8 +124,9 @@ function start(io){
   const rescue=gap>0&&can&&!s.oddStop;
   if(!rescue&&!(s.closing&&!s.foreign&&(can||s.closing==='stas')))return false;
   if(rescue)hold('Стоп не встал, аварийный выход.');
-  if(s.oddExit){hold('Выход снят, причина неизвестна.');return false}
-  if(s.exitFails>=TRIES){hold('Выход не прошёл дважды.');return false}
+  if(s.oddExit)return giveup('Выход снят, причина неизвестна.');
+  // После «Беру управление» сам не повторяем даже команду Стаса.
+  if(s.exitFails>=(s.mode==='manual'?1:TRIES))return giveup('Выход не прошёл.');
   if(s.exitFails){const q=s.qty,n=s.seq;if(!look()||s.qty!==q||s.seq!==n)return true}
   place('exit',{side,qty:need,price:0,reduce:true});return true;
  }
@@ -137,6 +140,7 @@ function start(io){
   if(!sync)return wait;
   if(s.qty)return 'Позиция ещё открыта.';
   if(open().length)return 'Есть незавершённая заявка.';
+  if(s.closing||s.stopFails||s.exitFails)return 'Завершаю прошлую сделку.';
   if(idea!==undefined&&s.ideas[idea])return 'По этой идее уже входили.';
   return '';
  }

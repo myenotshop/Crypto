@@ -132,6 +132,23 @@ test('стоп ставится только на недостающий объ�
  w=world({share:{exit:[.4]}});w.enter();w.go();w.g.command('stas','close',{version:w.g.view().version});w.g.tick();A.equal(w.v.qty,60);
  const look=w.io.look;let n=0;w.io.look=()=>{if(++n===2)w.v.move(940);return look()};x=w.go();A.equal(w.sent.filter(c=>c.kind==='exit').length,1);A.equal(x.qty,0);
 });
+test('не закрылось: Стас нажимает ещё раз, при его управлении сам не повторяет',()=>{
+ for(const [mode,exits] of [['auto',2],['manual',1]]){
+  const w=world({share:{exit:[.4,.5]}});w.enter();w.go();if(mode==='manual')w.g.command('stas','manual');
+  w.g.command('stas','close',{version:w.g.view().version});let x=w.go(30);A.equal(w.sent.filter(c=>c.kind==='exit').length,exits,mode);A.equal(x.closing,'');A.match(x.alarm,/Выход не прошёл/);A.ok(x.qty>0);A.equal(x.canEnter,false);
+  w.v.share.exit=[];const r=w.g.command('stas','close',{version:x.version});A.ok(r.ok&&!r.why,mode);x=w.go();A.equal(x.qty,0);A.equal(w.sent.filter(c=>c.kind==='exit').length,exits+1);
+ }
+ // Причина снятия неизвестна: сам не повторяет, но новое нажатие Стаса исполняет.
+ const w=world({share:{exit:[.4]},after:{exit:['unknown']}});w.enter();w.go();w.g.command('stas','close',{version:w.g.view().version});let x=w.go(30);A.equal(x.closing,'');A.ok(w.g.command('stas','close',{version:x.version}).ok);A.equal(w.go().qty,0);
+});
+test('новый вход не наследует неудачи прошлой сделки',()=>{
+ const w=world({refuse:{stop:['system','system']}});w.enter();while(w.g.tick()&&w.v.qty);w.g.tick();
+ const y=w.g.view();if(y.canEnter)A.fail('вход открыт до разрешения');w.go();A.ok(w.g.command('stas','resume',{version:w.g.view().modeVersion}).ok);
+ A.ok(w.enter('B').ok);const x=w.go();A.equal(x.protection,'ok');A.equal(x.qty,100);
+ // Разрешение и вход сразу после закрытия, до уборки счётчиков.
+ const z=world({refuse:{stop:['system','system']}});z.enter();while(z.v.qty)z.g.tick();z.g.command('stas','resume',{version:z.g.view().modeVersion});const r=z.enter('B');if(!r.ok)A.match(r.why,/Завершаю прошлую/);z.go();
+ if(!r.ok)A.ok(z.enter('B').ok);A.equal(z.go().protection,'ok');
+});
 test('обрыв в каждой точке каждого сценария и две тысячи случайных историй',()=>{
  let n=0;for(const s of S.SCENES)for(const side of [1,-1])for(const k of S.cases(s,side,0))n+=k;A.ok(n>5000,n);
  for(let i=1;i<=2000;i++)S.random(1e6+i);

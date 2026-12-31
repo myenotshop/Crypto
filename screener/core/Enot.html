@@ -65,8 +65,8 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <style>
 body[data-screen=chart] main>:not(header,#enotChart,#trial),
 body[data-screen=paper] main>:not(header,#trial,#msg,#pauseWarning,#paper),
-body[data-screen=proof] main>:not(header,#proof,#virtual,#guard),
-body[data-screen=radar] main>:is(#enotChart,#trial,#proof,#virtual,#guard,#paper){display:none!important}
+body[data-screen=proof] main>:not(header,#proof,#virtual,#guard,#drift),
+body[data-screen=radar] main>:is(#enotChart,#trial,#proof,#virtual,#guard,#drift,#paper){display:none!important}
 #screens{margin:0;gap:4px}
 #screens button{border-color:transparent;background:none;color:var(--muted)}
 #screens button[aria-pressed=true]{color:var(--ink);background:var(--panel);border-color:var(--border);font-weight:650}
@@ -363,6 +363,15 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 <div id="pfPlot"></div><div id="pfTip" aria-live="polite">Наведи на строку или нажми на неё, чтобы увидеть числа.</div>
 <div class="frame"><table><thead><tr><th>Версия</th><th>Сделок</th><th>В плюсе</th><th>До расходов</th><th>После расходов</th><th>Диапазон 95%</th><th>Монетка</th><th>Лучше монеток</th></tr></thead><tbody id="pfRows"></tbody></table></div>
 <details><summary>Как это посчитано</summary><p>R — это сколько Енот рисковал в сделке. Результат −0,1 R значит, что при риске 10 USDT сделка в среднем теряет 1 USDT. Монетка входит в те же моменты с таким же стопом, но направление выбирает случайно. Она показывает, есть ли польза от самой структуры.</p><p>Правила записаны до расчёта. Показаны все версии. Одна и та же история уже использована, поэтому это репетиция, не зачёт. Июль–декабрь 2026 в расчёт не входят. Итоговой проверкой они уже не станут: эти месяцы смотрели в других опытах. Для неё нужны новые данные, с января 2027. Монеты выбраны сегодня, ушедшие с биржи не учтены.</p></details>
+</article>
+<article id="drift">
+<style>#drift{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px 16px;margin:14px 0}#drift .row{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;margin:6px 0}#drift td,#drift th{padding:8px 10px;font-size:13px}#drift tr[data-main] td{font-weight:650}@media(max-width:700px){#drift td:first-child,#drift th:first-child{white-space:normal;width:118px;min-width:118px}}</style>
+<div class="row"><strong>ПРОПАЛА ЛИ ПОЛЬЗА</strong><small>Енот следит за собой</small></div>
+<h2 id="drVerdict" style="font-size:20px;margin:8px 0"></h2>
+<p id="drWhy"></p>
+<p id="drLive" aria-live="polite"></p>
+<div class="frame"><table><thead><tr><th>Если польза на сделку, до расходов</th><th>Пропажу заметит, шесть монет</th><th>Впервые подтвердит, что держится</th><th>Пропажу заметит, одна монета</th><th>Ложных тревог за 10 лет</th></tr></thead><tbody id="drRows"></tbody></table></div>
+<details><summary>Как Енот это решает</summary><p>Ответов четыре: «польза не доказана», «пропала», «держится», «не знаю». «Держится» значит: по сделкам последних двух лет польза выше половины заявленной. После пропажи этот ответ может провисеть ещё несколько месяцев. Пока сделок мало или исходы неизвестны, ответ «не знаю». Отсутствие тревоги не значит, что польза есть.</p><p>При каждом входе воображаемый спорщик ставит на то, что польза ниже заявленной. Если Енот прав, спорщик в среднем не выигрывает. Набрал в двадцать раз больше, чем имел, — тревога. Ложной тревога бывает не чаще чем в 5% историй, если при каждом входе польза в среднем не ниже заявленной. Плохой месяц внутри хорошего года это нарушает и тоже может поднять тревогу. Отличить «пропала» от «была завышена с начала» Енот не умеет. Вернуть доверие могут только новые сделки, и каждый раз доказательств нужно вдвое больше.</p><p>В таблице придуманные истории, собранные из кусков настоящей по четыре недели. Срок — для половины таких историй: в другой половине дольше. Для каждой строки <span id="drRuns"></span> историй. Тревога сама сделок не закрывает и лимитов не меняет.</p></details>
 </article>
 <div class="line"><h1>Радар объёма</h1><div id="clock">Киев · ожидание запуска</div></div>
 <div class="sub" id="intro">Закрытые минуты · оборот в USDT · криптомонеты · экспериментальные фильтры</div>
@@ -4213,9 +4222,11 @@ function apply(s,r){
  if(r.k==='foreign'){s.foreign=true;for(const id of r.ids)s.others[id]=true}
  if(r.k==='hold')s.hold=r.why;
  if(r.k==='conflict')s.conflict=r.why;
+ if(r.k==='giveup')s.closing='';
  if(r.k==='flat'){s.closing='';s.stopFails=s.exitFails=0;s.crossed=s.oddStop=s.oddExit=false}
  if(r.k==='command'){
-  if(r.action==='close')s.closing=r.role;
+  // Новое нажатие Стаса — новая операция: прежние неудачные выходы её не запрещают.
+  if(r.action==='close'){s.closing=r.role;if(r.role==='stas'){s.exitFails=0;s.oddExit=false}}
   else{s.mode={pause:'pause',manual:'manual',resume:'auto'}[r.action];s.modeVersion++;if(r.action==='manual'&&s.closing==='enot')s.closing='';if(r.action==='resume'){s.hold='';s.foreign=false}}
  }
  return s;
@@ -4275,7 +4286,7 @@ function start(io){
  }
  const covered=()=>open().filter(o=>o.kind==='stop'&&o.status==='live').reduce((a,o)=>a+left(o),0);
  const rules=()=>s.mode!=='manual'&&!s.foreign&&!s.conflict;
- const hold=why=>{if(!s.hold)put({k:'hold',why})};
+ const hold=why=>{if(!s.hold)put({k:'hold',why})},giveup=why=>{hold(why);if(s.closing)put({k:'giveup'});return false};
  // Одно действие за раз, потом снова сверка.
  function act(){
   const can=rules(),live=open(),entry=live.find(o=>o.kind==='entry');
@@ -4293,8 +4304,9 @@ function start(io){
   const rescue=gap>0&&can&&!s.oddStop;
   if(!rescue&&!(s.closing&&!s.foreign&&(can||s.closing==='stas')))return false;
   if(rescue)hold('Стоп не встал, аварийный выход.');
-  if(s.oddExit){hold('Выход снят, причина неизвестна.');return false}
-  if(s.exitFails>=TRIES){hold('Выход не прошёл дважды.');return false}
+  if(s.oddExit)return giveup('Выход снят, причина неизвестна.');
+  // После «Беру управление» сам не повторяем даже команду Стаса.
+  if(s.exitFails>=(s.mode==='manual'?1:TRIES))return giveup('Выход не прошёл.');
   if(s.exitFails){const q=s.qty,n=s.seq;if(!look()||s.qty!==q||s.seq!==n)return true}
   place('exit',{side,qty:need,price:0,reduce:true});return true;
  }
@@ -4308,6 +4320,7 @@ function start(io){
   if(!sync)return wait;
   if(s.qty)return 'Позиция ещё открыта.';
   if(open().length)return 'Есть незавершённая заявка.';
+  if(s.closing||s.stopFails||s.exitFails)return 'Завершаю прошлую сделку.';
   if(idea!==undefined&&s.ideas[idea])return 'По этой идее уже входили.';
   return '';
  }
@@ -4937,7 +4950,7 @@ for(const v of V){const tr=document.createElement('tr');if(v.main)tr.dataset.mai
 'use strict';
 // Вкладка «Проверка», учебные сбои. Считает guard.js прямо здесь, на имитации биржи. Правила в GUARD.md.
 (()=>{
-const R={"engine":"945ce3633d48","scenes":18,"one":9496,"two":426452,"random":60000,"crashes":36390,"faults":32519,"broken":0},$=id=>document.getElementById(id),whole=x=>x.toLocaleString('ru-RU');
+const R={"engine":"30154a7484be","scenes":18,"one":9504,"two":426744,"random":200000,"crashes":129064,"faults":114837,"broken":0},$=id=>document.getElementById(id),whole=x=>x.toLocaleString('ru-RU');
 class Off extends Error{}
 const err=k=>Object.assign(Error(k),{[k]:true});
 function world(set={}){
@@ -5016,5 +5029,106 @@ $('gdVerdict').textContent=R.broken?'Проверка обрывами не пр
 $('gdWhy').textContent='Программу обрывали в каждой точке '+R.scenes+' сценариев: '+whole(R.one)+' историй с одним сбоем, '+whole(R.two)+' с двумя подряд и '+whole(R.random)+' случайных. Нарушений '+R.broken+'. Биржа учебная, это не проверка на Binance.';
 for(const [i,[name]] of scenes.entries()){const o=document.createElement('option');o.value=i;o.textContent=name;$('gdScene').append(o)}
 $('gdScene').onchange=()=>show($('gdScene').value);show(0);
+})();
+</script><script>
+'use strict';
+// Замечает ли Енот, что польза пропала. Правила в DRIFT.md. Только считает: сделок не открывает и лимитов не меняет.
+const Drift=(()=>{
+const TOP=3,FLOOR=-3,SIZES=[.005,.01,.02,.05,.1,.2],NEED=20,YEAR=365*864e5;
+// Спорщик ставит в момент открытия, худший проигрыш откладывает сразу. side 1: польза ниже m. side -1: польза выше m.
+// Если при каждом входе ожидаемый результат не на его стороне, его средний итог не больше 1 и need монет он наберёт не чаще чем в 1/need историй.
+// Перекрытия и общие движения монет это не портят. Плохая полоса, о которой можно было знать при входе, портит.
+function bettor(side,m){
+ const worst=side>0?TOP-m:m-FLOOR,free=SIZES.map(()=>1/SIZES.length),open=new Map();
+ if(!(worst>0))throw Error('Заявленная польза вне границ сделки.');
+ return {
+  open(ids){
+   if(!ids.length)return;
+   const a=SIZES.map((s,k)=>Math.min(s,1/(ids.length*worst))*free[k]);
+   for(const id of ids)open.set(id,a);
+   a.forEach((x,k)=>{free[k]=Math.max(0,free[k]-x*worst*ids.length)});
+  },
+  close(id,r){const a=open.get(id);if(a)a.forEach((x,k)=>{free[k]+=x*(worst+side*(m-r))})},
+  // Открытые и неизвестные сделки стоят как худший проигрыш: он уже вычтен.
+  worth:()=>free.reduce((s,x)=>s+x,0)
+ };
+}
+// trades: {id,opened,closed,r}. Исход неизвестен: r null. now: всё, что закрылось позже, ещё не видно.
+function events(trades,from,now){
+ if(!Number.isSafeInteger(from)||typeof now!=='number'||Number.isNaN(now))throw Error('Непонятное время слежения.');
+ const at=new Map(),ids=new Set(),slot=t=>at.get(t)||at.set(t,{open:[],close:[]}).get(t);
+ for(const x of trades){
+  if(typeof x.id!=='string'||ids.has(x.id))throw Error('Сделка записана дважды или без номера.');
+  if(!Number.isSafeInteger(x.opened)||x.r!==null&&!(Number.isFinite(x.r)&&x.closed>x.opened))throw Error('Непонятная сделка: '+x.id);
+  ids.add(x.id);
+  if(x.opened<from||x.opened>now)continue;
+  slot(x.opened).open.push(x);
+  if(x.r!==null&&x.closed<=now)slot(x.closed).close.push(x);
+ }
+ for(const e of at.values())for(const list of [e.open,e.close])list.sort((a,b)=>a.id<b.id?-1:1);
+ return [...at].sort((a,b)=>a[0]-b[0]);
+}
+// held: когда впервые можно было сказать «держится».
+// Ответ none: польза не доказана или обещание непонятно.
+// claim: mu — заявленная польза на сделку, low — её нижняя граница 95% на истории, from — с какого времени следим.
+function watch(claim,trades,now=Infinity){
+ const {mu,low,from}=claim;
+ const list=events(trades,from,now),turns=[];
+ if(!(low>0&&mu>=low&&mu<TOP))return {state:'none',seen:0,waiting:0,turns:[]};
+ let need=NEED,against,back,hold,broken=false,over=false,seen=0,waiting=0,peak=1,held=null;
+ const start=t=>{against=bettor(1,mu);back=null;hold=[{at:t,b:bettor(-1,mu/2)}];peak=1};
+ // Каждый год новый обратный спорщик, помним двух последних: старые удачи не держат доверие вечно.
+ const age=t=>{while(t>=hold.at(-1).at+YEAR)hold=[hold.at(-1),{at:hold.at(-1).at+YEAR,b:bettor(-1,mu/2)}]};
+ start(from);
+ for(const [t,e] of list){
+  if(!back)age(t);
+  // Решение в момент t не знает того, что закрылось в тот же момент.
+  const ids=e.open.map(x=>x.id);
+  waiting+=e.open.length;
+  if(back)back.open(ids);else{against.open(ids);for(const h of hold)h.b.open(ids)}
+  for(const x of e.close){
+   seen++;waiting--;if(x.r<FLOOR||x.r>TOP)broken=true;if(x.r>TOP)over=true;
+   if(back)back.close(x.id,x.r);else{against.close(x.id,x.r);for(const h of hold)h.b.close(x.id,x.r)}
+  }
+  if(!back&&held===null&&!broken&&hold[0].b.worth()>=NEED)held=t;
+  if(!back){peak=Math.max(peak,against.worth());if(!over&&against.worth()>=need){turns.push({t,state:'lost',seen});back=bettor(-1,mu/2);peak=need}}
+  // Результат за границами ломает счёт: доверие больше не возвращаем. Выше верхней — и тревоги не будет.
+  else if(!broken&&back.worth()>=need){need*=2;turns.push({t,state:'back',seen});start(t)}
+ }
+ if(!back&&now<Infinity)age(now);
+ const state=back?'lost':!broken&&hold[0].b.worth()>=NEED?'holds':'unknown';
+ return {state,seen,waiting,turns,need,against:back||over?null:against.worth(),holds:broken?null:back?back.worth():hold[0].b.worth(),peak,broken,over,held};
+}
+return {watch,bettor,TOP,FLOOR,SIZES,NEED};
+})();
+if(typeof module!=='undefined')module.exports=Drift;
+</script><script>
+// Вкладка «Проверка»: пропала ли польза. Числа из drift.json, журнал пробной сделки только читается.
+(()=>{
+const D={"drift":"1ceb7dea09c3","engine":"68cacc8ba378","marks":"07f61183c0dd","symbols":["BNBUSDT","BTCUSDT","DOGEUSDT","ETHUSDT","SOLUSDT","XRPUSDT"],"trades":6362,"months":30,"runs":400,"span":10,"gross":{"mean":0.04165356806035838,"interval":[-0.002024357849747952,0.08713378315495579]},"net":{"mean":-0.0882629128219461,"interval":[-0.13213252946185458,-0.043573873391548876]},"half":{"mu":0.04603504603504603,"state":"unknown","seen":2995,"after":0.036727879799666116,"coins":100,"noticed":18},"table":[{"pool":"six","edge":null,"falseAlarm":0.005,"naive":1,"lostMonths":94.9,"caught":0.6633,"holdsMonths":null,"held":0.22},{"pool":"six","edge":0.1,"falseAlarm":0.0075,"naive":1,"lostMonths":22.8,"caught":1,"holdsMonths":49.7,"held":0.8375},{"pool":"six","edge":0.2,"falseAlarm":0.0125,"naive":1,"lostMonths":9,"caught":1,"holdsMonths":11.6,"held":1},{"pool":"six","edge":0.4,"falseAlarm":0.0125,"naive":1,"lostMonths":4.1,"caught":1,"holdsMonths":3.1,"held":1},{"pool":"one","edge":null,"falseAlarm":0.0225,"naive":0.9975,"lostMonths":null,"caught":0.3763,"holdsMonths":null,"held":0.2375},{"pool":"one","edge":0.1,"falseAlarm":0.015,"naive":0.995,"lostMonths":74.4,"caught":0.8207,"holdsMonths":null,"held":0.395},{"pool":"one","edge":0.2,"falseAlarm":0.0325,"naive":1,"lostMonths":24.8,"caught":1,"holdsMonths":48.9,"held":0.8225},{"pool":"one","edge":0.4,"falseAlarm":0.03,"naive":1,"lostMonths":10,"caught":1,"holdsMonths":14.6,"held":1}]},$=id=>document.getElementById(id),f=x=>(x>0?'+':x<0?'−':'')+Math.abs(x).toFixed(3).replace('.',','),pct=x=>(x*100).toFixed(1).replace('.',',')+'%';
+const term=m=>m===null?'дольше 10 лет':m<1?'меньше месяца':m<18?'около '+Math.round(m)+' мес.':'около '+(m/12).toFixed(1).replace('.',',')+' года';
+const proved=D.net.interval[0]>0,rough=D.gross.interval[0]>0,own=D.table.find(x=>x.pool==='six'&&x.edge===null);
+$('drVerdict').textContent=proved?'Польза на истории есть, слежу за ней':'Польза не доказана, пропадать пока нечему';
+$('drWhy').textContent='Основная версия на истории: после расходов '+f(D.net.mean)+' R на сделку, диапазон от '+f(D.net.interval[0])+' до '+f(D.net.interval[1])+'. До расходов '+f(D.gross.mean)+' R, от '+f(D.gross.interval[0])+' до '+f(D.gross.interval[1])+(rough?'.':', то есть и там польза не доказана.')+' Такую слабую пользу Енот терял бы незаметно: тревога '+(own.lostMonths===null?'не пришла бы и за 10 лет.':'в половине случаев пришла бы позже чем через '+(own.lostMonths/12).toFixed(1).replace('.',',')+' года.');
+for(const x of D.table.filter(x=>x.pool==='six')){
+ const one=D.table.find(y=>y.pool==='one'&&y.edge===x.edge),tr=document.createElement('tr');if(x.edge===null)tr.dataset.main='';
+ for(const c of [x.edge===null?f(D.gross.mean)+' R · как у Енота до расходов':f(x.edge)+' R',term(x.lostMonths),term(x.holdsMonths),x.edge===null?'—':term(one.lostMonths),pct(x.falseAlarm)]){const td=document.createElement('td');td.textContent=c;tr.append(td)}
+ $('drRows').append(tr);
+}
+$('drRuns').textContent=D.runs;
+const words={none:'сравнивать не с чем, польза на истории не доказана',other:'для этой монеты, срока или версии правил польза не проверялась',lost:'польза пропала или была завышена',holds:'держится, польза выше половины заявленной',unknown:'не знаю, данных мало'};
+function live(){
+ let log=null;try{log=JSON.parse(localStorage.getItem('enot-trial-v1'))}catch{}
+ try{
+  if(!log||!Array.isArray(log.events))throw 0;
+  const list=log.events.filter(e=>e.type==='exit').map(e=>({id:String(e.opened),opened:e.opened,closed:e.t,r:e.netR}));
+  if(log.state?.pos)list.push({id:String(log.state.pos.t),opened:log.state.pos.t,closed:0,r:null});
+  // Обещание относится только к тем правилам, монетам и сроку, на которых его проверили.
+  const same=log.tf==='1h'&&log.engine==='ec82e90cc380'&&D.symbols.includes(log.symbol),x=same?Drift.watch({mu:D.net.mean,low:D.net.interval[0],from:log.since},list,Date.now()):{state:'other'};
+  const seen=list.filter(e=>e.r!==null).length;
+  $('drLive').textContent='Пробная сделка: закрыто '+seen+', открыто '+(list.length-seen)+'. Ответ: '+words[x.state]+'.';$('drift').dataset.state=x.state;
+ }catch{$('drLive').textContent='Пробная сделка не включена или журнал не читается.';$('drift').dataset.state='empty'}
+}
+document.getElementById('screens').addEventListener('click',live);setInterval(()=>{if(document.body.dataset.screen==='proof'&&!document.hidden)live()},15000);live();
 })();
 </script></body></html>
