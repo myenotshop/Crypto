@@ -37,7 +37,7 @@ def solve(rows, start=0, reasons=False, counter='подряд', count='закр�
 
     def edge(first, s, after):
         """Первое признание края в сторону s на свече позже after."""
-        for i in range(max(after + 1, first + 3), n):
+        for i in range(max(after + 1, first + (2 if counter in ('нить', 'три с вершины') else 3)), n):
             if counter in ('нить', 'три с вершины'):             # прочтение 2 от 31.12, основание в practice76
                 span = ext(s)[first:i + 1]
                 best = max(span) if s > 0 else min(span)
