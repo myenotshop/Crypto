@@ -1,15 +1,39 @@
-"""Проверка lesson1.js.  python3 -B check.py ПАПКА_ЦЕН_ЭКЗАМЕНА ПАПКА_ЗНАКОМЫХ_ЦЕН   Условия в spec.md, меньше минуты."""
+"""Проверка lesson1.js.  python3 -B check.py ПАПКА_ЦЕН_ЭКЗАМЕНА ПАПКА_ЗНАКОМЫХ_ЦЕН [ШАГ_ПО_ФАЙЛАМ] [15m|1h]   Условия в spec.md, меньше минуты."""
 import json, random, subprocess, sys
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent / f'practice{n}') for n in (81, 80, 79, 78, 77, 75, 73)]
-import exam81, second, pupil, mover77
+import types
+
+
+def last_of_equal(name, old, new):
+    """Б9: из равных краёв берётся последняя свеча. Сданный Енот и ключ при сломе без признанной точки брали первую.
+    Файлы экзамена не меняются, поправка живёт только здесь. Сколько мест она задела, видно в строке «Б9»."""
+    text = (HERE.parent / 'practice73' / f'{name}.py').read_text(encoding='utf-8')
+    assert text.count(old) == 1
+    m = types.ModuleType(name)
+    exec(compile(text.replace(old, new), name, 'exec'), m.__dict__)
+    return m
+
+
+import exam81, second, pupil, mover77, key as key_exam
 from survey import load
-key = exam81.key78.key
 pupil.Pupil = mover77.mover.Mover
-OPTS = {'сданный Енот': {}, 'тень': {'moving': True}, 'равные края': {'first': True}, 'любые три': {'any': True}}
+key = last_of_equal('key', 'k = first + part.index(max(part))', 'k = first + len(part) - 1 - part[::-1].index(max(part))')
+
+
+class Fixed(mover77.mover.Mover):
+    def reverse(self, how):
+        old, first, i, s = self.tip, self.start, len(self.bars) - 1, self.side
+        super().reverse(how)
+        if not old:
+            top = max(range(first, i + 1), key=lambda k: (self.far(k, s), k))
+            self.start, self.base = top, (top, self.base[1])
+
+
+OPTS = {'сданный Енот': {}, 'ключ': {}, 'второй счёт': {}, 'тень': {'moving': True}, 'равные края': {'first': True}, 'любые три': {'any': True}}
 SIZE = 400
 
 
@@ -61,20 +85,20 @@ def exam(folder):
 def reference(rows, name):
     """Другая программа на каждой свече: (направление, сторона, линии)."""
     out = []
-    if name == 'сданный Енот':
-        p, L = pupil.Pupil(), lambda x: x and [x.price, x.origin]
+    if name in ('сданный Енот', 'как на экзамене'):
+        p, L = (pupil.Pupil if name == 'как на экзамене' else Fixed)(), lambda x: x and [x.price, x.origin]
         for r in rows:
             p.add(r)
             out.append([(p.direction() if p.sure else None), p.side, L(p.lead), L(p.guard), len(p.log)])
         kinds = {('точка хода', 1): 'HH', ('точка хода', -1): 'LL', ('продолжение', 1): 'HL', ('продолжение', -1): 'LH'}
         return out, [[kinds.get((e['kind'], e['side']), e['kind']), e['at'], e.get('price'), e.get('point'), e.get('line')] for e in p.log]
     for n in range(20, len(rows) + 1, 7):                       # эти счёты каждый раз идут с начала, поэтому каждая седьмая свеча
-        if name == 'любые три':
-            a = key.solve(rows[:n], counter='три с вершины', count='тело')
+        if name in ('любые три', 'ключ'):
+            a = key.solve(rows[:n], counter='нить' if name == 'ключ' else 'три с вершины', count='тело')
             L = lambda x: x and [x['price'], x['origin']]
             out.append((n, [(a['direction'] if a['sure'] else None), a['side'], L(a['lead']), L(a['guard'])]))
         else:
-            a = second.structure(rows[:n], dict(second.BASE, **({'moving': True} if name == 'тень' else {'tie': 'first'})))
+            a = second.structure(rows[:n], dict(second.BASE, **{'тень': {'moving': True}, 'равные края': {'tie': 'first'}, 'второй счёт': {}}[name]))
             L = lambda x: x and [x[1], x[0]]
             out.append((n, [(a['dir'] or 0) if a['ever'] else None, a['side'] or 0, L(a['move']), L(a['stop'])]))
     return out, None
@@ -84,9 +108,9 @@ def one(path):
     try:
         rows = load(path)[0]
     except AssertionError:
-        return Counter(), []
-    if not exam81.series79.alive(rows):
-        return Counter(), []
+        return Counter({('пропущено', 'в ряду дыры'): 1}), []
+    if len(rows) < SIZE + 50 or not exam81.series79.alive(rows):
+        return Counter({('пропущено', 'короткий или стоящий ряд'): 1}), []
     rnd, c, bad = random.Random(path.name), Counter(), []
     at = rnd.randrange(len(rows) - SIZE)
     w = rows[at:at + SIZE]
@@ -101,9 +125,10 @@ def one(path):
         if log is not None:
             c[name, 'записей'] += len(log)
             c[name, 'записи разошлись'] += log != m['log']
+    c['Б9', 'участков, где экзаменационный файл отличался'] += reference(w, 'как на экзамене')[1] != reference(w, 'сданный Енот')[1]
     cut = rnd.randrange(100, SIZE - 50)                          # другое будущее после свечи cut
     other = rows[(at + 700) % (len(rows) - SIZE):][:SIZE - cut]
-    future = w[:cut] + [[w[cut - 1][0] + 900 * (j + 1)] + r[1:] for j, r in enumerate(other)]
+    future = w[:cut] + [[w[cut - 1][0] + (w[1][0] - w[0][0]) * (j + 1)] + r[1:] for j, r in enumerate(other)]
     (a, b), (x, y) = js([dict(rows=r, mode='say') for r in (w, future)]), js([dict(rows=r, mode='steps', opt={}) for r in (w, future)])
     now = [e for e in x['log'] if e[1] < cut]
     c['будущее', 'проверок'] += 1
@@ -119,10 +144,12 @@ def one(path):
 
 if __name__ == '__main__':
     with ProcessPoolExecutor() as pool:
+        step, tf = int(sys.argv[3]) if len(sys.argv) > 3 else 7, sys.argv[4] if len(sys.argv) > 4 else '15m'
         first = pool.submit(exam, Path(sys.argv[1]))
         total, bad = Counter(), []
-        for c, b in pool.map(one, sorted(Path(sys.argv[2]).glob('*-15m-*.zip'))[::7], chunksize=2):
+        for c, b in pool.map(one, sorted(Path(sys.argv[2]).glob(f'*-{tf}-*.zip'))[::step], chunksize=2):
             total.update(c)
+            total['участки', 'монет и месяцев'] += ('пропущено', 'в ряду дыры') not in c and ('пропущено', 'короткий или стоящий ряд') not in c
             bad += b
         print('экзамен: заданий, не совпало', *first.result())
     for k in sorted(total):
