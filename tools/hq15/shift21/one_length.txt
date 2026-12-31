@@ -1,0 +1,116 @@
+{
+  "sides": [
+    {
+      "side": "A",
+      "maxSize": 5099,
+      "maxTen": 45073,
+      "startTen": 189,
+      "lowCeiling": 11485,
+      "where": 199,
+      "maxUpper": 25779,
+      "trials": 142506,
+      "scenarios": 2669,
+      "tested": 5337,
+      "noOverflow": 1,
+      "noOverflow2800": 119,
+      "maxLost": 38,
+      "regain": 0,
+      "after": 7030,
+      "survive": 0,
+      "survive2800": 2091
+    },
+    {
+      "side": "B",
+      "maxSize": 6092,
+      "maxTen": 50449,
+      "startTen": 142,
+      "lowCeiling": 6002,
+      "where": 154,
+      "maxUpper": 25934,
+      "trials": 142506,
+      "scenarios": 2966,
+      "tested": 5931,
+      "noOverflow": 0,
+      "noOverflow2800": 18,
+      "maxLost": 38,
+      "regain": 0,
+      "after": 7030,
+      "survive": 0,
+      "survive2800": 370
+    }
+  ],
+  "events": [
+    {
+      "side": "B",
+      "target": 154,
+      "sourceLengthAt": 136,
+      "size": 6079,
+      "excess": [
+        103,
+        0,
+        0
+      ],
+      "clipped": 5976,
+      "cap": 6002
+    },
+    {
+      "side": "B",
+      "target": 154,
+      "sourceLengthAt": 148,
+      "size": 6092,
+      "excess": [
+        152,
+        0,
+        0
+      ],
+      "clipped": 5940,
+      "cap": 6002
+    }
+  ],
+  "witness": [
+    {
+      "last": "X",
+      "lengths": [
+        1775,
+        1267,
+        2692
+      ],
+      "size": 6002,
+      "firstChanged": [
+        150,
+        160
+      ],
+      "totalGroups": 38,
+      "mergeGroups": 38,
+      "held": 37,
+      "lost": 1,
+      "lastGroup": [
+        370,
+        378
+      ]
+    },
+    {
+      "last": "\"",
+      "lengths": [
+        1775,
+        1267,
+        2692
+      ],
+      "size": 6003,
+      "firstChanged": [
+        150,
+        159
+      ],
+      "totalGroups": 38,
+      "mergeGroups": 38,
+      "held": 15,
+      "lost": 23,
+      "lastGroup": [
+        369,
+        378
+      ]
+    }
+  ],
+  "intervals": "zero-based half-open",
+  "hash": "aacdc7d373d3c284bc43842c7157a4b695a3ac9c277f115e023437faf013d443"
+}
