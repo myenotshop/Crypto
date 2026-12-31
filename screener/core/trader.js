@@ -176,16 +176,17 @@ if(navigator.locks)navigator.locks.request('enot-trial',{ifAvailable:true},lock=
 })();
 // Вкладка «Проверка», виртуальный счёт: числа из trials.json, без пересчёта.
 (()=>{
-const T=/* TRIALS */null,$=id=>document.getElementById(id),whole=x=>Math.round(x).toLocaleString('ru-RU'),part=x=>(x*100).toFixed(1).replace('.',',')+'%',sign=x=>x>0?'+':x<0?'−':'';
+const T=/* TRIALS */null,$=id=>document.getElementById(id),whole=x=>Math.round(x).toLocaleString('ru-RU'),part=x=>(x*100).toFixed(1).replace('.',',')+'%',sign=x=>x>0?'+':x<0?'−':'',sum=x=>sign(x)+whole(Math.abs(x));
 const names={history:'30 месяцев подряд',fixed:'Постоянный риск, плечо 10',months:'Каждый месяц новый счёт',random:'Случайный рынок'};
 const main=T.packs.filter(p=>p.pack==='history');
 $('vaVerdict').textContent=T.packs.some(p=>p.pack!=='random'&&p.net>0)?'Есть пачки с плюсом, нужна новая проверка':'Сейчас виртуальный счёт теряет деньги';
-$('vaWhy').textContent=main.map(p=>'Риск '+p.risk*100+'% на сделку: внесли '+whole(p.deposited)+' USDT, стало '+whole(p.equity)+', итог '+sign(p.net)+whole(Math.abs(p.net))+' USDT, '+sign(p.net)+part(Math.abs(p.netShare))+'.').join(' ');
+$('vaWhy').textContent=main.map(p=>'Риск '+p.risk*100+'% на сделку: внесли '+whole(p.deposited)+' USDT, стало '+whole(p.equity)+', итог '+sign(p.net)+whole(Math.abs(p.net))+' USDT, '+sign(p.net)+part(Math.abs(p.netShare))+'. До расходов '+sum(p.net+p.costs)+', расходы забрали '+whole(p.costs)+'.').join(' ');
+for(const f of T.frames){const tr=document.createElement('tr');for(const c of [{'15m':'15 м','1h':'1 ч','4h':'4 ч'}[f.tf],f.risk*100+'%',whole(f.deposited),sum(f.net+f.costs),'−'+whole(f.costs),sum(f.net),whole(f.trades)]){const td=document.createElement('td');td.textContent=c;tr.append(td)}$('vaFrames').append(tr)}
 for(const p of T.packs){
  const tr=document.createElement('tr');if(p.pack==='history')tr.dataset.main='';
- const cells=[names[p.pack]+' · риск '+p.risk*100+'%',p.pack==='random'?'Придумано':'История',whole(p.deposited),p.refills+(p.refills?' на '+whole(p.deposited-p.start):''),whole(p.equity),'+'+whole(p.earned)+' · '+part(p.earnedShare),'−'+whole(p.lost)+' · '+part(p.lostShare),sign(p.net)+whole(Math.abs(p.net))+' · '+sign(p.net)+part(Math.abs(p.netShare)),whole(p.trades),p.plus+' из '+p.runs,part(p.dropShare)];
+ const cells=[names[p.pack]+' · риск '+p.risk*100+'%',p.pack==='random'?'Придумано':'История',whole(p.deposited),whole(p.equity),sum(p.net+p.costs),'−'+whole(p.costs),sum(p.net)+' · '+sign(p.net)+part(Math.abs(p.netShare)),p.refills+(p.refills?' на '+whole(p.deposited-p.start):''),'+'+whole(p.earned)+' · '+part(p.earnedShare),'−'+whole(p.lost)+' · '+part(p.lostShare),whole(p.trades),p.plus+' из '+p.runs,part(p.dropShare)];
  for(const c of cells){const td=document.createElement('td');td.textContent=c;tr.append(td)}
- tr.children[7].style.color=p.net>0?'var(--mint)':'var(--amber)';$('vaRows').append(tr);
+ tr.children[6].style.color=p.net>0?'var(--mint)':'var(--amber)';$('vaRows').append(tr);
 }
 })();
 // Вкладка «Проверка»: числа из progress.json, без пересчёта.

@@ -20,12 +20,12 @@ const disk=file=>({
  append:t=>{const fd=fs.openSync(file,'a',0o600);try{const b=Buffer.from(t);let at=0;while(at<b.length)at+=fs.writeSync(fd,b,at);fs.fsyncSync(fd)}finally{fs.closeSync(fd)}}
 });
 // Общая пауза при лимите: Binance просит не повторять раньше срока.
-function client(base,local){
+function client(base,mono){
  let until=0;
  return async(route,signal)=>{
-  if(local()<until)throw Error('Источник просил подождать.');
+  if(mono()<until)throw Error('Источник просил подождать.');
   const r=await fetch(base+route,{signal:AbortSignal.any([signal,AbortSignal.timeout(7000)]),redirect:'error'});
-  if([418,429].includes(r.status)){until=local()+Math.max(60,Number(r.headers.get('retry-after'))||0)*1000;throw Error('Источник ограничил запросы.')}
+  if([418,429].includes(r.status)){until=mono()+Math.max(60,Number(r.headers.get('retry-after'))||0)*1000;throw Error('Источник ограничил запросы.')}
   if(!r.ok)throw Error([401,403,451].includes(r.status)?'Источник запретил доступ.':'Источник ответил ошибкой '+r.status+'.');
   return r.json();
  };
@@ -35,7 +35,7 @@ function copies(dir){
  const own=()=>fs.existsSync(dir)?fs.readdirSync(dir).filter(f=>/^journal-\d+\.log$/.test(f)).sort((a,b)=>a.match(/\d+/)-b.match(/\d+/)):[];
  let at=null,error='';
  // Недоступная папка копий не должна мешать вести сделку.
- try{const last=own().at(-1);if(last)at=fs.statSync(path.join(dir,last)).mtimeMs}catch(e){error=e.message}
+ try{for(const f of own().reverse()){const file=path.join(dir,f);if(!Keeper.read(fs.readFileSync(file,'utf8')).broken){at=fs.statSync(file).mtimeMs;break}error='Последняя копия не читается.'}}catch(e){error=e.message}
  return {state:()=>({at,error}),make(text){
   try{
    const j=Keeper.read(text);if(j.broken||!j.s.open)throw Error(j.broken||'Журнал пустой.');
@@ -59,7 +59,7 @@ function devices(file,keeper,now){
   pair(text,name){
    if(!code||now()>code.until)return {ok:false,why:'Кода нет или он устарел.'};
    if(typeof text!=='string'||hash(text.trim().toLowerCase())!==hash(code.text)){if(!--code.tries)code=null;return {ok:false,why:'Неверный код.'}}
-   const token=crypto.randomBytes(32).toString('hex'),d={id:crypto.randomBytes(4).toString('hex'),name:String(name||'Экран').slice(0,40),role:code.role,until:now()+LIFE,key:hash(token)};
+   const token=crypto.randomBytes(32).toString('hex'),d={id:crypto.randomBytes(4).toString('hex'),name:(typeof name==='string'&&name||'Экран').slice(0,40),role:code.role,until:now()+LIFE,key:hash(token)};
    const more=[...list,d];
    try{whole(file,JSON.stringify(more))}catch{return {ok:false,why:'Устройство не сохранилось.'}}
    list=more;code=null;keeper.pair(d.id,d.name,d.role);return {ok:true,token,id:d.id,role:d.role};
@@ -73,7 +73,7 @@ function devices(file,keeper,now){
    return noted||saved?{ok:true,why:''}:{ok:false,why:'Отозвано до перезапуска: диск не пишет.'};
   }};
 }
-async function serve({dir,port=8757,plan,source=BINANCE,local=Date.now,speed=1,poll=POLL,say=console.log,code:ask=false}){
+async function serve({dir,port=8757,plan,source=BINANCE,local=Date.now,speed=1,mono=()=>performance.now()*speed,poll=POLL,say=console.log,code:ask=false}){
  fs.mkdirSync(dir,{recursive:true});
  const journal=path.join(dir,'journal.log'),lock=path.join(dir,'lock.json'),me=crypto.randomBytes(8).toString('hex'),real=ms=>Math.max(1,ms/speed);
  // Сначала занимаем порт и папку, потом открываем журнал.
@@ -92,15 +92,21 @@ async function serve({dir,port=8757,plan,source=BINANCE,local=Date.now,speed=1,p
     let old={},busy=false;try{old=JSON.parse(fs.readFileSync(lock,'utf8'))}catch{}
     if(old.port)try{busy=(await(await fetch('http://127.0.0.1:'+old.port+'/api/alive',{signal:AbortSignal.timeout(3000)})).json()).enot===old.id}catch{}
     if(busy)throw Error('Эту папку уже ведёт другая программа.');
-    fs.rmSync(lock,{force:true});
+    // Пока спрашивали прежнюю программу, замок мог занять кто-то третий.
+    let same=false;try{same=JSON.stringify(JSON.parse(fs.readFileSync(lock,'utf8')))===JSON.stringify(old)}catch(x){same=x.code!=='ENOENT'}
+    if(same)fs.rmSync(lock,{force:true});
    }
   }
+  // Два запуска в один миг: остаётся тот, чей замок последний.
+  await new Promise(ok=>setTimeout(ok,300));
+  let own='';try{own=JSON.parse(fs.readFileSync(lock,'utf8')).id}catch{}
+  if(own!==me)throw Error('Эту папку уже ведёт другая программа.');
  }catch(e){server.close();throw e}
  const engine=hash(['trade.js','market.js','account.js'].map(f=>fs.readFileSync(path.join(__dirname,f),'utf8')).join('')).slice(0,12);
- const io=disk(journal),keeper=Keeper.open({io,get:client(source,local),local,engine,source:source===BINANCE?'binance':source,plan});
+ const io=disk(journal),keeper=Keeper.open({io,get:client(source,mono),local,mono,engine,source:source===BINANCE?'binance':source,plan});
  const stock=copies(path.join(dir,'copies')),users=devices(path.join(dir,'devices.json'),keeper,Date.now);
- let timer=0,copied=0,closing=false,running=null;const eyes=new Map();
- function watchers(){for(const [id,t] of eyes)if(Date.now()-t>real(GONE)||keeper.revoked(id))eyes.delete(id);return eyes.size}
+ let timer=0,copied=-Infinity,closing=false,running=null;const eyes=new Map();
+ function watchers(){for(const [id,t] of eyes)if(performance.now()-t>real(GONE)||keeper.revoked(id))eyes.delete(id);return eyes.size}
  async function tick(){
   clearTimeout(timer);if(closing)return;
   let r;
@@ -109,7 +115,7 @@ async function serve({dir,port=8757,plan,source=BINANCE,local=Date.now,speed=1,p
   keeper.screens(watchers());
   const v=keeper.view();
   // Копия раз в сутки. Неудачную повторяем через час.
-  if(keeper.ready()&&Date.now()-copied>real(stock.state().error?36e5:DAY)){copied=Date.now();stock.make(io.read())}
+  if(keeper.ready()&&performance.now()-copied>real(stock.state().error?36e5:DAY)){copied=performance.now();stock.make(io.read())}
   const left=r.ok?keeper.next():null;
   clearTimeout(timer);timer=setTimeout(tick,real(v.dead?60000:left>0?Math.min(poll,left+1500):poll));
  }
@@ -123,7 +129,9 @@ async function serve({dir,port=8757,plan,source=BINANCE,local=Date.now,speed=1,p
   if(q.headers.origin!=='http://'+q.headers.host||!/^application\/json/.test(q.headers['content-type']||''))return send(403,{why:'Чужая страница.'});
   let raw='';q.setEncoding('utf8');
   q.on('data',d=>{raw+=d;if(raw.length>4096){send(413,{why:'Слишком длинно.'});q.destroy()}});
-  q.on('end',()=>{
+  // Ошибка в одном запросе не должна останавливать сделку.
+  q.on('end',()=>{try{answer()}catch(e){say('Ошибка запроса: '+e.message);if(!r.headersSent)send(500,{why:'Ошибка программы.'})}});
+  function answer(){
    if(r.writableEnded)return;
    let x;try{x=JSON.parse(raw)}catch{return send(400,{why:'Неверный запрос.'})}
    if(!x||typeof x!=='object')return send(400,{why:'Неверный запрос.'});
@@ -131,16 +139,16 @@ async function serve({dir,port=8757,plan,source=BINANCE,local=Date.now,speed=1,p
    const who=users.who((q.headers.authorization||'').replace(/^Bearer /,''));
    if(!who)return send(401,{why:'Устройство не подключено.'});
    if(at==='/api/state'){
-    eyes.set(who.id,Date.now());
+    eyes.set(who.id,performance.now());
     return send(200,{...keeper.view(x.known),me:{id:who.id,name:who.name,role:who.role},devices:who.role==='owner'?users.list():[],copy:stock.state()});
    }
    if(at==='/api/leave'){eyes.delete(who.id);return send(200,{ok:true})}
-   if(at==='/api/command'){const a=keeper.command(who,x);if(a.ok&&!a.repeat)Promise.resolve(running).catch(()=>{}).then(tick);return send(a.ok?200:409,a)}
+   if(at==='/api/command'){const a=keeper.command(who,x);if(a.ok&&!a.repeat)Promise.resolve(running).catch(()=>{}).then(tick);return send(a.ok?200:a.unsure?503:409,a)}
    if(who.role!=='owner')return send(403,{why:'Нет права.'});
    if(at==='/api/code')return send(200,{code:users.code(x.role==='view'?'view':'owner')});
    if(at==='/api/revoke'){const a=users.revoke(x.id);return send(a.ok?200:409,a)}
    send(404,{why:'Нет такого адреса.'});
-  });
+  }
  };
  await tick();
  const first=ask||!users.list().some(d=>d.role==='owner')?users.code('owner'):'',url='http://127.0.0.1:'+port+'/Enot.html';

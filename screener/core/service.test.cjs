@@ -57,19 +57,24 @@ test('права по сети: адрес, страница, ключ, код; 
  A.equal((await w.ask('state','{')).status,400);A.equal((await w.ask('state','null')).status,400);A.equal((await fetch('http://127.0.0.1:'+w.port+'/api/state')).status,404);A.equal((await fetch('http://127.0.0.1:'+w.port+'/../service.cjs')).status,404);
  await w.ask('state','x'.repeat(9000)).then(r=>A.equal(r.status,413),()=>{});
  A.equal((await w.ask('pair',{code:w.code},{token:''})).status,403);
+ // Странное имя устройства не роняет программу.
+ const odd=(await w.ask('code',{role:'view'})).x.code;A.equal((await w.ask('pair',{code:odd,name:{toString:null}},{token:''})).status,200);for(const k of [5,'x',[],{n:{}}])A.equal((await w.ask('state',{known:k})).status,200);
  // Пять ошибок сжигают код.
  let {code}=(await w.ask('code',{role:'owner'})).x;for(let i=0;i<5;i++)A.equal((await w.ask('pair',{code:'x'+i},{token:''})).status,403);A.equal((await w.ask('pair',{code},{token:''})).status,403);
  const eye=await w.pair((await w.ask('code',{role:'view'})).x.code),two=await w.pair((await w.ask('code',{role:'owner'})).x.code);A.ok(eye&&two);
  A.equal((await w.ask('code',{role:'owner'},{token:eye})).status,403);A.equal((await w.ask('revoke',{id:v0.me.id},{token:eye})).status,403);A.equal((await w.ask('command',command(v0,'pause'),{token:eye})).status,409);
  A.deepEqual((await w.ask('state',{},{token:eye})).x.devices,[]);
  await until(async()=>(await w.state()).holding,'сделка');const v=await w.state(),c=command(v,'close');
- const [a,b]=await Promise.all([w.ask('command',c),w.ask('command',command(v,'close'),{token:two})]);A.ok(a.x.ok&&b.x.ok);
+ const [a,b]=await Promise.all([w.ask('command',c),w.ask('command',command(v,'close'),{token:two})]);A.ok(a.x.ok&&b.x.ok,JSON.stringify([a,b]));
  await until(async()=>(await w.state()).deal!==v.deal,'закрытие');
  A.equal((await w.ask('command',c,{token:two})).status,409);
- const me=(await w.ask('state',{},{token:two})).x.me.id;A.ok((await w.ask('revoke',{id:me})).x.ok);A.equal((await w.ask('state',{},{token:two})).status,401);
+ const me=(await w.ask('state',{},{token:two})).x.me.id;fs.mkdirSync(path.join(w.dir,'devices.json.tmp'));A.ok((await w.ask('revoke',{id:me})).x.ok);A.equal((await w.ask('state',{},{token:two})).status,401);
  w.p.kill('SIGKILL');await w.p.gone;await w.start([]);
  A.deepEqual((await w.ask('command',c)).x,{ok:a.x.ok,why:a.x.why,repeat:true});A.equal((await w.ask('state',{},{token:two})).status,401);A.equal((await w.ask('state',{},{token:eye})).status,200);
  A.equal((await w.state()).events.filter(e=>e.type==='exit'&&e.opened===v.deal).length,1);
+ // Срок ключа вышел: подменяем дату в файле устройств.
+ fs.rmdirSync(path.join(w.dir,'devices.json.tmp'));const file=path.join(w.dir,'devices.json'),kept=fs.readFileSync(file,'utf8'),list=JSON.parse(kept);
+ w.p.kill('SIGKILL');await w.p.gone;fs.writeFileSync(file,JSON.stringify(list.map(d=>d.role==='view'?{...d,until:Date.now()-1}:d)));await w.start([]);A.equal((await w.ask('state',{},{token:eye})).status,401);A.equal((await w.ask('state')).status,200);
  const all=w.journal()+fs.readFileSync(path.join(w.dir,'devices.json'),'utf8')+fs.readdirSync(path.join(w.dir,'copies')).map(f=>fs.readFileSync(path.join(w.dir,'copies',f),'utf8')).join('');
  for(const t of [w.token,eye,two,code])A.ok(!all.includes(t));A.ok(!w.journal().includes(JSON.parse(fs.readFileSync(path.join(w.dir,'devices.json')))[0].key));
 });
@@ -79,11 +84,17 @@ test('копии: читаются обратно, семь последних, 
  fs.writeFileSync(path.join(dir,'чужое.txt'),'1');const c=copies(dir),lines=text.split('\n');
  for(let i=0;i<9;i++)A.ok(c.make(lines.slice(0,-1-i).join('\n')+'\n'));A.ok(c.make(text));A.equal(names().length,7);A.ok(fs.existsSync(path.join(dir,'чужое.txt')));
  const old=c.state().at;A.equal(c.make(text.replace('"bars":1','"bars":4')),null);A.match(c.state().error,/повреждён/);A.equal(c.state().at,old);
+ {const f=names().sort((a,b)=>a.match(/\d+/)-b.match(/\d+/)).at(-1),good=fs.readFileSync(path.join(dir,f));fs.writeFileSync(path.join(dir,f),'порча\n');const b=copies(dir).state();A.match(b.error,/не читается/);A.ok(b.at);fs.writeFileSync(path.join(dir,f),good)}
  const from=path.join(dir,'journal-'+(lines.length-1)+'.log'),to=path.join(root,'новая'),cli=(...a)=>spawnSync(process.execPath,[path.join(__dirname,'service.cjs'),'restore',...a],{encoding:'utf8'});
  A.equal(cli(from,w.dir).status,1);A.equal(w.journal(),text);const r=cli(from,to);A.equal(r.status,0,r.stderr);A.match(r.stdout,/паузе/);A.deepEqual(fs.readdirSync(to),['journal.log']);
  // Папка копий недоступна: служба работает, ошибка видна.
  fs.writeFileSync(path.join(to,'copies'),'');w.args[0]=to;const token=w.token;await w.start([]);A.ok(w.code);A.equal((await w.ask('state')).status,401);
  w.token=await w.pair();const v=await w.state();A.equal(v.mode,'pause');A.equal(v.deal,sc.enter.t);A.ok(v.copy.error);A.equal(v.copy.at,null);A.ok(v.alive);A.notEqual(token,w.token);A.ok(v.restored);
+});
+test('четыре запуска сразу на старом замке: остаётся одна программа',async()=>{
+ const w=await world(scene(4,30));w.p.kill('SIGKILL');await w.p.gone;
+ const all=await Promise.all([1,2,3,4].map(async()=>run('service.cjs',[w.dir,'--port',await free(),...w.args.slice(3)],/Енот работает|уже ведёт/)));await Promise.all(all.map(p=>p.up.catch(()=>{})));await wait(1500);
+ A.equal(all.filter(p=>p.exitCode===null).length,1);A.equal(all.filter(p=>/уже ведёт/.test(p.log)).length,3);
 });
 test('кроме источника служба никуда не обращается',async()=>{
  const file=path.join(root,'сеть.log'),hook=path.join(root,'hook.cjs');
@@ -114,7 +125,10 @@ test('два экрана: код из ссылки, закрытие со вт�
   await phone.click('[data-act=pause]');await says(pc,'Now',/паузе/);await pc.click('[data-act=resume]');await says(pc,'Answer',/разрешены|Отказ/);
   w.p.kill('SIGKILL');await w.p.gone;await says(pc,'Now',/не отвечает/);await says(pc,'Guard',/неизвестна/);A.ok(await pc.locator('[data-act=close]').isDisabled());
   await w.start([]);await says(pc,'Facts',/Обрывов 1/);
-  await pc.click('#kpList tr:has-text("Компьютер"):not(:has-text("это устройство")) button').catch(()=>{});
+  // Подняли раннюю копию: экран, видевший больше, говорит об этом и после нового подключения.
+  await says(pc,'Rows',/./);const text=w.journal(),to=path.join(root,'ранняя');w.p.kill('SIGTERM');await w.p.gone;fs.writeFileSync(path.join(root,'ранняя.log'),text.split('\n').slice(0,6).join('\n')+'\n');
+  require('./service.cjs').restore(path.join(root,'ранняя.log'),to);w.args[0]=to;await w.start([]);await pc.waitForSelector('#kpPair:not([hidden])');A.equal(await pc.textContent('#kpAnswer'),'');await pc.fill('#kpCode',w.code);await pc.click('#kpPair button');
+  await says(pc,'Link',/более новую историю.*Поднято из копии/);A.ok(await pc.locator('[data-act=resume]').isVisible());await pc.click('#kpSeen');await pc.waitForFunction(()=>!/более новую/.test(document.getElementById('kpLink').textContent));A.ok(await pc.locator('#kpSeen').isHidden());
   A.deepEqual(errors,[]);
  }finally{await browser.close()}
 });

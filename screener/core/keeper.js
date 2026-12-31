@@ -1,7 +1,7 @@
 'use strict';
 // Сделка без экрана: журнал, наблюдение, команды устройств. Правила в SERVICE.md. Файл, часы и источник приходят снаружи.
 const crypto=require('node:crypto'),Trade=require('./trade.js'),Virtual=require('./account.js'),Source=require('./source.js'),{next}=require('./market.js');
-const FORMAT=1,HOLE=45000,BEAT=60000,LATE=Trade.base.late,OLD=60000,KINDS=['open','start','stop','watch','lost','step','command','device','screens','restore'];
+const FORMAT=1,HOLE=45000,BEAT=60000,LATE=Trade.base.late,OLD=60000,AHEAD=5000,STILL=60000,KINDS=['open','start','stop','watch','lost','step','command','device','screens','restore'];
 const clone=x=>JSON.parse(JSON.stringify(x)),sha=t=>crypto.createHash('sha256').update(t).digest('hex').slice(0,16);
 const line=(prev,rec)=>{const body=JSON.stringify(rec),hash=sha(prev+body);return {hash,text:hash+' '+body+'\n'}};
 // Номер сделки — время свечи входа. У плана и у выросшей из него позиции он один.
@@ -24,7 +24,7 @@ function apply(s,r,hash){
   s.commands.set(r.id,{key:r.key,ok:r.ok,why:r.why});
   if(r.ok&&r.effect){
    act(r);
-   if(r.action==='close'){if(!r.state)s.closing={id:r.id,deal:r.deal}}
+   if(r.action==='close'){if(!r.state)s.closing={id:r.id,deal:r.deal,t:r.t}}
    else{s.mode={pause:'pause',manual:'manual',resume:'auto'}[r.action];s.modeVersion=hash}
   }
  }
@@ -47,6 +47,8 @@ function read(text){
   if((s.n===0)!==(rec.k==='open')||!KINDS.includes(rec.k)||rec.k==='open'&&rec.v!==FORMAT){broken='Журнал другого формата.';break}
   apply(s,rec,hash);good+=Buffer.byteLength(row)+1;
  }
+ // Пустой журнал с хвостом: обрывок нашей первой строки или чужой файл.
+ if(!broken&&!s.n&&tail&&!/^([0-9a-f]{0,16}|[0-9a-f]{16} (\{.*)?)$/.test(tail))broken='Журнал другого формата.';
  if(!broken&&s.open&&!Virtual.agree(s.events,s.trade))broken='Журнал не сходится со своим счётом.';
  return {s,good,broken,torn:!broken&&tail!==''};
 }
@@ -56,32 +58,68 @@ function restore(text,t){
  if(j.broken||!j.s.open)throw Error(j.broken||'Копия пустая.');
  return Buffer.from(text).subarray(0,j.good).toString()+line(j.s.hash,{n:j.s.n+1,k:'restore',t}).text;
 }
-const lost=why=>Object.assign(Error(why),{halt:true});
+const GONE='Журнал пропал или стал короче. Жду его возвращения.',lost=why=>Object.assign(Error(why),{halt:true});
 // io: read, append, cut, size. get — запрос к источнику. local — часы компьютера.
 // plan: {symbol,tf,risk} нужен только новому журналу.
-function open({io,get,local=Date.now,engine,source,plan,account=()=>crypto.randomBytes(6).toString('hex')}){
- let s,dead='',stuck=false,size=0,seg=null,trouble='',price=null,busy=null,last=null,holding=false;
- const src=Source.make(get,{local}),clock=()=>local()+(s.shift||0);
+function open({io,get,local=Date.now,mono=()=>performance.now(),engine,source,plan,account=()=>crypto.randomBytes(6).toString('hex')}){
+ let s,dead='',stuck=false,size=0,seg=null,trouble='',price=null,busy=null,last=null,begun=false,failed=false,anchor=null,answer=null;
+ // Время биржи считаем от последнего удачного ответа. Часы компьютера могут прыгнуть, а внутренний счётчик стоит, пока компьютер спит. Верим большему.
+ const age=()=>Math.max(mono()-anchor.m,local()-anchor.l),clock=()=>Math.round(anchor?anchor.t+age():local()+(s.shift||0));
+ // Время биржи обязано идти вровень с внутренним счётчиком. ref — точка отсчёта, run — начало ровного хода после расхождения.
+ let ref=null,run=null;
+ function checked(server){
+  const m=mono(),l=local(),was=answer,drift=x=>(server-x.t)-(m-x.m),rebase=()=>{ref={t:server,m};run=null};
+  if(!Number.isSafeInteger(server))throw Error('Нет времени биржи.');
+  answer={t:server,m};
+  if(!ref){if(Math.abs(server-l)>90000)throw Error('Часы компьютера и Binance расходятся. Проверь время на компьютере.');return rebase()}
+  const off=drift(ref);
+  // Раз в час точка обновляется, чтобы не копился обычный уход часов. Медленное отставание при этом заметно.
+  if(Math.abs(off)<=AHEAD){run=null;if(m-ref.m>36e5)rebase();return}
+  // Компьютер спал: счётчик стоял, а часы прошли столько же, сколько биржа.
+  if(off>0&&anchor&&Math.abs(server-anchor.t-(l-anchor.l))<=AHEAD)return rebase();
+  // Расхождение не должно быть вечным: полминуты ровного хода рядом с часами компьютера, и точка новая. Отставшему нужно быть к ним ближе прежнего.
+  if(!run||!was||Math.abs(drift(was))>3000||Math.abs(drift(run))>3000)run={t:server,m};
+  else if(m-run.m>=30000&&Math.abs(server-l)<=90000&&(off>0||Math.abs(server-l)<Math.abs(ref.t+m-ref.m-l)))return rebase();
+  throw Error(off<0?'Источник отстаёт или замер.':'Часы компьютера и Binance расходятся. Проверь время на компьютере.');
+ }
+ // Время живое, а свечи могут стоять. Минута без единой сделки — цену считаем неизвестной.
+ let still=null;
+ function moving(d){
+  const key=d.open?[...d.open,d.trades].join():'',m=mono();
+  if(!key||still?.key!==key){still={key,m};return}
+  if(m-still.m>STILL)throw Error('Свечи не меняются больше минуты: нет сделок или источник замер.');
+ }
+ const src=Source.make(get,{local,checked});
  function put(rec){
   if(dead)throw lost(dead);
   const x=line(s.hash,{n:s.n+1,...rec});let now;
   try{now=io.size()}catch{dead='Журнал не читается.';throw lost(dead)}
-  if(now!==size){dead='Журнал изменила другая программа.';stuck=true;throw lost(dead)}
-  try{io.append(x.text)}catch(e){if(e.crash)throw e;dead='Журнал не пишется.';throw lost(dead)}
+  if(now<size){dead=GONE;throw lost(dead)}
+  if(now>size){dead='Журнал изменила другая программа.';stuck=true;throw lost(dead)}
+  try{io.append(x.text)}catch(e){
+   if(e.crash)throw e;
+   // Строка могла дойти до файла целиком. Не убралась — исход неизвестен.
+   dead='Журнал не пишется.';let sure=true;try{io.cut(size)}catch(c){if(c.crash)throw c;sure=false}
+   throw Object.assign(lost(dead),{unsure:!sure});
+  }
   size+=Buffer.byteLength(x.text);apply(s,JSON.parse(x.text.slice(17)),x.hash);
  }
- function load(first){
+ function load(){
   let text;dead='';seg=null;last=null;
   try{text=io.read()}catch(e){if(e.crash)throw e;s||=fresh();dead='Журнал не читается.';return}
+  // Уже виденная история обязана быть на месте: пустой файл вместо неё не новый журнал.
+  if(size){const b=Buffer.from(text).subarray(0,size),row=b.subarray(b.lastIndexOf(10,size-2)+1).toString();if(b.length<size||row.slice(0,16)!==s.hash){dead=GONE;return}}
   const j=read(text);s=j.s;size=j.good;
   if(j.broken){dead=j.broken;stuck=true}
   else if(s.open&&s.open.engine!==engine){dead='Правила Енота обновились, этот журнал только для просмотра.';stuck=true}
   else if(s.open&&s.open.source!==source){dead='Журнал вёлся по другому источнику.';stuck=true}
   if(dead)return;
   if(j.torn)try{io.cut(j.good)}catch(e){if(e.crash)throw e;dead='Журнал не пишется.';return}
-  if(s.open)try{put(first?{k:'start',t:clock()}:{k:'lost',t:clock(),why:'disk'})}catch(e){if(!e.halt)throw e}
+  // Запуск, который не удалось записать сразу, записываем первым делом потом.
+  if(s.open)try{if(!begun){put({k:'start',t:clock()});begun=true}else put({k:'lost',t:clock(),why:'disk'})}catch(e){if(!e.halt)throw e}
  }
- load(true);
+ load();
+ const appeared=()=>{try{return io.size()>0}catch{return false}};
  function flush(){if(seg?.n)put({k:'watch',from:seg.from,to:seg.to,looks:seg.n,shift:seg.shift});if(seg)seg={...seg,from:seg.to,n:0}}
  // Удачный опрос. Пропуск записывается раньше решений, которые досчитаны после него.
  function saw(now,shift){
@@ -89,23 +127,27 @@ function open({io,get,local=Date.now,engine,source,plan,account=()=>crypto.rando
   else{flush();seg={from:now,to:now,n:1,shift};if(now-s.seen>HOLE)flush();else seg.from=s.seen}
   if(seg.to-seg.from>=BEAT)flush();
  }
- const seenAt=()=>Math.max(seg?.to??0,s.seen??0),alive=()=>!dead&&last!==null&&clock()-seenAt()<=HOLE&&!!seg;
+ const seenAt=()=>Math.max(seg?.to??0,s.seen??0),alive=()=>!dead&&last!==null&&!!seg&&clock()-seenAt()<=HOLE;
  const rules=()=>({...Trade.base,risk:s.open.risk,late:s.mode==='auto'?LATE:-Infinity});
  async function first(signal){
   const {symbol,tf,risk}=plan,step=Source.size(tf),d=await src.pull(symbol,tf,(Math.floor(clock()/step)-Source.BACK)*step,signal);
   if(d.closed.length<100)throw Error('У этой пары мало истории.');
   // Решения только с этой минуты: прошлое в журнал не попадает.
   put({k:'open',v:FORMAT,engine,source,account:account(),symbol,tf,risk,t:d.now,shift:d.shift,state:Trade.create(1000,d.closed.at(-1)[0])});
-  put({k:'start',t:d.now});return d;
+  put({k:'start',t:d.now});begun=true;return d;
  }
  async function round(signal){
+  const m=mono(),l=local(),meet=d=>{anchor={t:d.now,m,l};d.shift=d.now-l;failed=false};
   if(!s.open){
    if(!plan)throw Error('Журнала ещё нет, укажи пару.');
-   const d=await first(signal);seg={from:d.now,to:d.now,n:1,shift:d.shift};last=d.now;price=d.open;return;
+   const d=await first(signal);meet(d);seg={from:d.now,to:d.now,n:1,shift:d.shift};last=d.now;price=d.open;return;
   }
   const base=s.trade,want=s.closing,{symbol,tf}=s.open,{cursor}=base,from=Math.min(deal(base)??cursor,cursor);
   let d=await src.since(symbol,tf,cursor,cursor,signal);
-  if(d.now<seenAt())throw Error('Пришёл устаревший ответ Binance.');
+  moving(d);
+  // Серверы биржи расходятся на доли секунды. Больше секунды назад — старый ответ.
+  if(d.now<seenAt()-1000)throw Error('Пришёл устаревший ответ Binance.');
+  d.now=Math.max(d.now,seenAt());
   const end=d.closed.at(-1)[0],news=end>cursor,settle=want&&d.open&&deal(base)<=d.open[0];
   let funding=null;
   if(news||settle){
@@ -114,7 +156,8 @@ function open({io,get,local=Date.now,engine,source,plan,account=()=>crypto.rando
   }
   // Пока ждали ответ, команда могла отменить план.
   if(s.trade!==base)throw Object.assign(Error('Состояние изменилось во время запроса.'),{again:true});
-  saw(d.now,d.shift);
+  if(failed&&d.now-seenAt()>HOLE&&!s.notes.has('source')){flush();put({k:'lost',t:d.now,why:'source',text:trouble})}
+  meet(d);saw(d.now,d.shift);
   let x=clone(base),events=[];
   if(news){
    events=Trade.advance(x,d.closed,tf,rules(),{funding,now:d.now});
@@ -140,13 +183,14 @@ function open({io,get,local=Date.now,engine,source,plan,account=()=>crypto.rando
   // Освобождаем только после присваивания: тело может закончиться, ни разу не подождав.
   return busy=(async()=>{
    try{
-    if(dead&&!stuck)load(false);
+    // Журнал мог появиться уже после запуска.
+    if(dead?!stuck:!s.open&&appeared())load();
     if(dead)return {ok:false,why:dead};
     for(let n=0;;n++)try{await round(signal);break}catch(e){if(!e.again||n>2)throw e}
     trouble='';return {ok:true,why:''};
    }catch(e){
     if(e.crash)throw e;
-    if(!e.halt)trouble=e instanceof TypeError||['AbortError','TimeoutError'].includes(e.name)?'Нет связи с источником.':e.message;
+    if(!e.halt)failed=true,trouble=e instanceof TypeError||['AbortError','TimeoutError'].includes(e.name)?'Нет связи с источником.':e.message;
     // Потерю источника пишем один раз на пропуск, иначе журнал рос бы от каждой неудачи.
     if(!dead&&s.open&&clock()-seenAt()>HOLE&&!s.notes.has('source'))try{flush();put({k:'lost',t:clock(),why:'source',text:trouble})}catch(x){if(!x.halt)throw x}
     return {ok:false,why:dead||trouble};
@@ -185,7 +229,7 @@ function open({io,get,local=Date.now,engine,source,plan,account=()=>crypto.rando
   else if(s.closing){ok=true;why='Уже закрывается.'}
   else if(c.version!==s.version)why='Сделка уже изменилась.';
   else{ok=effect=true;more.deal=c.deal;if(plan&&now<plan.bar){cancel('stas');why='План отменён.'}else why='Закрываю по первой цене.'}
-  try{put({k:'command',t:now,id:c.id,key,device:who.id,action:c.action,ok,why,effect,...more})}catch(e){if(!e.halt)throw e;return no(dead)}
+  try{put({k:'command',t:now,id:c.id,key,device:who.id,action:c.action,ok,why,effect,...more})}catch(e){if(!e.halt)throw e;return e.unsure?{ok:false,why:'Диск отказал во время записи. Дошла ли команда, пока неизвестно.',unsure:true}:no(dead)}
   return {ok,why};
  }
  const note=rec=>{try{put({...rec,t:clock()});return true}catch(e){if(!e.halt)throw e;return false}};
@@ -203,8 +247,8 @@ function open({io,get,local=Date.now,engine,source,plan,account=()=>crypto.rando
   const away=gaps.reduce((a,g)=>a+(g.to??t)-g.from,0),skips=s.events.filter(e=>e.type==='skip'),done=s.events.filter(e=>e.type==='exit');
   return {open:true,account:s.open.account,source:s.open.source,symbol:s.open.symbol,tf:s.open.tf,risk:s.open.risk,since:s.open.t,now:t,n:s.n,mark:s.mark,
    // Экран присылает последнюю виденную запись. Если её здесь нет, он видел другую, более новую историю.
-   same:!known||known.account!==s.open.account||s.marks.get(known.n)===known.hash,
-   mode:s.mode,modeVersion:s.modeVersion,deal:deal(s.trade),version:s.version,closing:!!s.closing,holding:p,plan:p?null:s.trade.plan,price:up?price?.[4]??null:null,
+   same:stuck||!known||known.account!==s.open.account||s.marks.get(known.n)===known.hash,
+   mode:s.mode,modeVersion:s.modeVersion,deal:deal(s.trade),version:s.version,closing:!!s.closing,holding:p,plan:p?null:s.trade.plan&&{...s.trade.plan,started:t>=s.trade.plan.bar},price:up?price?.[4]??null:null,
    alive:up,seen:seenAt(),dead,stuck,trouble,protection:!up?'unknown':!p?'none':hit?'hit':'ok',
    summary:Virtual.summary(s.events),meanR:done.reduce((a,e)=>a+e.netR,0)/done.length,skips:skips.length,events:s.events.slice(-60),
    steady:!gaps.length,gaps:gaps.slice(-20),gapCount:gaps.length,gapTrade:gaps.filter(g=>g.trade).length,away,share:t>s.open.t?1-away/(t-s.open.t):1,

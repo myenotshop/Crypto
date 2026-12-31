@@ -30,6 +30,14 @@ function build(){
  for(const v of progress.versions){delete v.curve;delete v.digest;delete v.symbols}
  const trials=JSON.parse(read('trials.json'));
  if(trials.engine!==hash('trade.js')||trials.account!==hash('account.js')||trials.marks!==hash('market.js'))throw Error('Движок изменился после испытаний счёта. Запусти trials.js заново.');
+ // По интервалам: те же прогоны из trials.csv. Сумма обязана совпасть с общей строкой.
+ trials.frames=[];
+ const [head,...table]=read('trials.csv').trim().split('\n').map(x=>x.split(','));
+ for(const p of trials.packs.filter(p=>p.pack==='history')){
+  const part=['15m','1h','4h'].map(tf=>{const f={tf,risk:p.risk};for(const k of ['deposited','net','costs','trades'])f[k]=table.filter(r=>r[0]==='history'&&+r[4]===p.risk&&r[2]===tf).reduce((a,r)=>a+ +r[head.indexOf(k)],0);return f});
+  for(const k of ['deposited','net','costs','trades'])if(Math.abs(part.reduce((a,f)=>a+f[k],0)-p[k])>.1)throw Error('trials.csv не сходится с trials.json.');
+  trials.frames.push(...part);
+ }
  const guard=JSON.parse(read('guard.json'));
  if(guard.engine!==hash('guard.js')||guard.broken)throw Error('Защита изменилась после проверки обрывами. Запусти storm.cjs заново.');
  const drift=JSON.parse(read('drift.json'));

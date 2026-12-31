@@ -13,7 +13,7 @@ function market(seed,from,minutes,step=.0016){
    const key=tf+t,done=t+size[tf]<=now;if(done&&ready.has(key))return ready.get(key);
    const end=Math.min(now,t+size[tf]),a=(t-from)/MIN,b=Math.floor((end-from)/MIN);let h=p[a],l=p[a];
    for(let i=a;i<=b;i++){h=Math.max(h,p[i]);l=Math.min(l,p[i])}
-   const row=[t,String(p[a]),String(h),String(l),String(p[b]),'10',t+size[tf]-1,'900000',80];if(done)ready.set(key,row);return row;
+   const row=[t,String(p[a]),String(h),String(l),String(p[b]),'10',t+size[tf]-1,'900000',done?80:80+Math.floor((now-t)/1000)];if(done)ready.set(key,row);return row;
   },
   rows(tf,first,limit,now=m.now){const out=[];for(let t=Math.max(from,Math.ceil(first/size[tf])*size[tf]);t<=now&&out.length<limit;t+=size[tf])out.push(m.bar(tf,t,now));return out},
   rate:t=>((t/HOUR/8*7)%11-5)/50000,

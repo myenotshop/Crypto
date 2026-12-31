@@ -8,11 +8,11 @@ class Crash extends Error{constructor(){super('обрыв');this.crash=true}}
 async function story(seed,cut=null){
  const r=rng(seed*7919+13),pick=a=>a[Math.floor(r()*a.length)],m=market(seed,T0,70*60,.006);m.now=START+Math.floor(r()*60)*MIN;m.stale=10*MIN;
  const f={text:'',full:false,at:cut?cut.at:Infinity,n:0,read:()=>f.text,size:()=>Buffer.byteLength(f.text),cut(n){if(f.full)throw Error('ENOSPC');f.text=Buffer.from(f.text).subarray(0,n).toString()},
-  append(t){if(f.off)return void(f.text+=t);if(f.full){f.text+=r()<.5?t.slice(0,9):'';throw Error('ENOSPC')}
+  append(t){if(f.off)return void(f.text+=t);if(f.full){f.text+=pick(['',t.slice(0,9),t]);throw Error('ENOSPC')}
    const hit=++f.n===f.at||cut&&f.n===f.at+cut.second;
    if(hit||!cut&&m.now<end&&r()<.004){const part=cut?cut.part:pick([0,1,2]);f.text+=part===0?'':part===1?t.slice(0,Math.floor(t.length/2)):t;throw new Crash()}f.text+=t}};
  const tried=[],bad=[],need=(ok,why)=>{if(!ok&&bad.length<5)bad.push(why)};let k,looks=[],met=[],count={crash:0,fail:0,command:0,full:0},ids=0,healedAt=0;
- const make=()=>k=Keeper.open({io:f,get:m.get,local:()=>m.now,engine:'e',source:'учёба',plan:{symbol:'BTCUSDT',tf:TF,risk:.01},account:()=>'счёт'});
+ const make=()=>k=Keeper.open({io:f,get:m.get,local:()=>m.now,mono:()=>m.now,engine:'e',source:'учёба',plan:{symbol:'BTCUSDT',tf:TF,risk:.01},account:()=>'счёт'});
  // Обрыв возможен и во время восстановления. После него программу запускают снова, иногда не сразу.
  const guard=async fn=>{let fnow=fn;for(let n=0;;n++)try{return await fnow()}catch(e){if(!e.crash)throw e;count.crash++;if(r()<.4)m.now+=Math.floor(r()*r()*30)*MIN;fnow=async()=>{make()};if(n>50)throw e}};
  await guard(async()=>make());
@@ -23,7 +23,7 @@ async function story(seed,cut=null){
   if(action==='close')Object.assign(c,{deal:v.deal,version:r()<.1?'старая':v.version});if(action==='resume')c.version=v.modeVersion;
   count.command++;const before=f.text,a=k.command(who,c);tried.push({t:m.now,who,c,a,deal:v.deal});
   if(who.role==='view'||c.account!=='счёт')need(!a.ok,'отказ в праве обойдён');
-  if(r()<.4){const b=k.command(who,c);if(a.ok||f.text!==before)need(b.ok===a.ok&&b.why===a.why,'повтор ответил иначе')}
+  if(r()<.4){const b=k.command(who,c);if(!a.unsure&&(a.ok||f.text!==before))need(b.ok===a.ok&&b.why===a.why,'повтор ответил иначе')}
  };
  while(m.now<end){
   m.now+=r()<.01?Math.floor(r()*r()*40)*MIN:Math.floor(20+r()*20)*1000;
@@ -38,7 +38,7 @@ async function story(seed,cut=null){
   await guard(async()=>{
    if(r()<(cut?.01:.006))commands();
    if(!cut&&r()<.001){k.stop();m.now+=Math.floor(r()*r()*30)*MIN;make()}
-   let x;try{x=await k.look()}catch(e){if(e.crash&&!m.fail)met.push(m.now);throw e}if(x.ok)looks.push(m.now);if(x.ok||live)met.push(m.now);
+   let x;try{x=await k.look()}catch(e){if(e.crash&&(!m.fail||Keeper.read(f.text).s.seen===m.now))met.push(m.now);throw e}if(x.ok)looks.push(m.now);if(x.ok||live)met.push(m.now);
    const v=k.view();
    if(!v.open)return;
    const last=looks.at(-1);
@@ -66,7 +66,7 @@ async function story(seed,cut=null){
    let why='',price=0;
    // Стоп и цель внутри одной свечи считаются стопом, как в PROTOCOL.md.
    for(let t=open.t;!why&&t<x.t;t+=S){const b=m.bar(TF,t,x.why==='stas'?Math.min(x.t,t+S):t+S).map(Number),d=open.d,hit=d>0?b[3]<=open.stop:b[2]>=open.stop,goal=d>0?b[2]>=open.target:b[3]<=open.target;if(hit){why='stop';price=open.stop;need(t+S>=x.t,'стоп замечен не в той свече')}else if(goal){why='target';price=open.target;need(t+S>=x.t,'цель замечена не в той свече')}}
-   if(x.why==='stas'){need(!why,'закрыто рукой после стопа или цели');need(x.price===m.at(x.t),'цена закрытия выдумана');need(tried.some(q=>q.c.action==='close'&&q.a.ok&&q.deal===open.t&&q.t<=x.t),'закрыто без команды')}
+   if(x.why==='stas'){need(!why,'закрыто рукой после стопа или цели');need(x.price===m.at(x.t),'цена закрытия выдумана');need(tried.some(q=>q.c.action==='close'&&(q.a.ok||q.a.unsure)&&q.deal===open.t&&q.t<=x.t),'закрыто без команды')}
    else need((x.why==='both'?'stop':x.why)===why&&x.price===price,'выход не тот: '+x.why+' '+why);
    let paid=0;for(let t=Math.floor(open.t/8/H)*8*H+8*H;t+3<=(x.why==='stas'?x.t:x.t-1);t+=8*H){const bar=Math.floor(t/S)*S;if(bar<x.t)paid+=open.d*open.qty*m.at(bar)*m.rate(t)}
    const net=open.d*(x.price-open.entry)*open.qty-fee*(open.entry+x.price)*open.qty-paid;
