@@ -149,6 +149,53 @@ test('новый вход не наследует неудачи прошлой 
  const z=world({refuse:{stop:['system','system']}});z.enter();while(z.v.qty)z.g.tick();z.g.command('stas','resume',{version:z.g.view().modeVersion});const r=z.enter('B');if(!r.ok)A.match(r.why,/Завершаю прошлую/);z.go();
  if(!r.ok)A.ok(z.enter('B').ok);A.equal(z.go().protection,'ok');
 });
+test('отмена не проходит: стоп всё равно стоит, видна тревога, выход не ждёт отмены',()=>{
+ const w=world({share:{entry:[.4]},stuck:99});w.enter();w.g.command('stas','pause');let x=w.go(30);A.equal(w.sent[1].kind,'stop');A.equal(w.v.covered(),40);A.match(x.alarm,/не отменяется/);
+ A.ok(w.g.command('stas','close',{version:x.version}).ok);w.go(30);A.equal(w.v.qty,0);
+});
+test('команда не уходит, если журнал перестал писаться',()=>{
+ const w=world({share:{entry:[.4]},stuck:99});w.enter();w.go();w.g.command('stas','pause');w.go(10);w.disk=false;A.equal(w.g.command('stas','close',{version:w.g.view().version}).ok,false);
+ const n=w.sent.length;w.disk=true;w.go(5);A.equal(w.sent.length,n);A.equal(w.g.view().protection,'unknown');
+});
+test('стоп не той стороны, изменённый стоп, исполнение по неизвестной заявке',()=>{
+ let w=world();w.enter();w.go();w.v.alien(-1,150);let x=w.go();A.equal(x.qty,-50);A.equal(x.covered,0);A.equal(x.protection,'lost');
+ for(const [k,v] of [['qty',10],['price',10],['side',1],['reduce',false]]){
+  w=world();w.enter();w.go();w.v.orders[1][k]=v;x=w.go();A.equal(x.protection,'lost',k);A.match(x.alarm,/изменённая/);A.equal(w.sent.length,2);
+  // Остаток при этом наш, закрыть его Стас может.
+  A.ok(w.g.command('stas','close',{version:x.version}).ok);
+ }
+ w=world();w.g.tick();w.v.alien(1,5);w.v.orders=[];x=w.go();A.equal(x.qty,5);A.match(x.alarm,/чужая/);A.equal(w.sent.length,0);
+});
+test('Стас нажал «Закрыть», и в ту же секунду пришла чужая сделка: спорный остаток не трогаем',()=>{
+ const w=world();w.enter();w.go();A.ok(w.g.command('stas','close',{version:w.g.view().version}).ok);w.v.alien(1,30);const x=w.go();A.equal(x.qty,130);A.equal(w.sent.length,2);A.match(x.alarm,/чужая/);
+});
+test('Стас закрыл на бирже сам: после разрешения лишний стоп снимается, причина прошлой сделки не переходит',()=>{
+ let w=world();w.enter();w.go();w.v.alien(-1,100);let x=w.go();A.equal(w.v.covered(),100);A.ok(w.g.command('stas','resume',{version:x.modeVersion}).ok);w.go();A.equal(w.v.covered(),0);A.equal(w.g.view().canEnter,true);
+ w=world();w.enter();w.go();w.v.cancel('stop','user');w.go();w.v.alien(-1,100);x=w.go();A.ok(w.g.command('stas','resume',{version:x.modeVersion}).ok);w.go();A.ok(w.enter('B').ok);A.equal(w.go().protection,'ok');
+});
+test('нажатие Стаса сильнее закрытия Енота и переживает «Беру управление»',()=>{
+ const w=world();w.enter();w.go();const version=w.g.view().version;w.g.command('enot','close',{version});A.equal(w.g.command('stas','close',{version}).why,'');w.g.command('stas','manual');A.equal(w.go().qty,0);
+});
+test('старый снимок после перезапуска не создаёт противоречия, тот же снимок дважды не годится',()=>{
+ const w=world();w.enter();w.go();const old=w.v.look();w.v.cancel('stop','system');w.go();w.boot();const look=w.io.look;
+ w.io.look=()=>({...old,at:old.at});let x=w.go();A.equal(x.alarm,'');A.match(x.why,/старый/);w.io.look=look;x=w.go();A.equal(x.protection,'ok');
+ const same=w.v.look();w.io.look=()=>same;w.g.tick();w.g.tick();A.match(w.g.view().why,/старый/);
+});
+test('раннее исполнение запоминается и сверяется, живая заявка не пропадает молча, долгая неизвестность видна',()=>{
+ let w=world({share:{entry:[.3]}});w.enter();w.v.more('entry',30);w.g.receive({...w.v.fills[1],price:5});A.match(w.go().alarm,/под одним номером/);
+ w=world();w.enter();w.go();const look=w.io.look;w.io.look=()=>{const x=look();return {...x,orders:x.orders.filter(o=>o.kind!=='stop')}};let x=w.go();A.match(x.why,/пропала/);A.equal(w.sent.length,2);
+ w.v.now+=9000;A.equal(w.go().alarm,'');w.v.now+=2000;A.match(w.go().alarm,/больше 10 секунд/);A.equal(w.sent.length,2);
+ const z=world();z.v.now+=60000;A.equal(z.g.view().alarm,'');A.equal(z.g.view().protection,'unknown');
+});
+test('«нечего уменьшать» при живой позиции не повторяется вечно',()=>{
+ let w=world({refuse:{stop:Array(50).fill('reduce')}});w.enter();w.go(60);A.equal(w.v.qty,0);A.equal(w.sent.filter(c=>c.kind==='stop').length,4);
+ w=world({refuse:{exit:Array(50).fill('reduce')}});w.enter();w.go();w.g.command('enot','close',{version:w.g.view().version});const x=w.go(60);A.equal(w.sent.filter(c=>c.kind==='exit').length,4);A.match(x.alarm,/Выход не прошёл/);A.equal(x.protection,'ok');
+});
+test('неверные вызовы и отказ входа',()=>{
+ const w=world({refuse:{entry:['system']}});for(const [i,x] of [['A'],['A',null],[{},{side:1,qty:1,stop:1}],[5,{side:1,qty:1,stop:1}]])A.equal(w.g.enter(i,x).ok,false);w.g.receive();w.g.receive(null);
+ const r=w.enter('toString');A.equal(r.ok,false);A.match(r.why,/отклонила/);A.ok(w.go().canEnter);A.ok(w.enter('constructor').ok);
+ const z=world();z.enter();z.go();z.text+='обрывок';z.io.cut=()=>{throw Object.assign(Error('диск'),{full:true})};A.equal(z.boot().why,'Журнал не пишется.');
+});
 test('обрыв в каждой точке каждого сценария и две тысячи случайных историй',()=>{
  let n=0;for(const s of S.SCENES)for(const side of [1,-1])for(const k of S.cases(s,side,0))n+=k;A.ok(n>5000,n);
  for(let i=1;i<=2000;i++)S.random(1e6+i);

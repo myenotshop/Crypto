@@ -1,5 +1,5 @@
 'use strict';
-// node breaks.cjs [guard|trade|account|слово из названия] — нарочно портит код по одному месту во временной копии. Каждую порчу должны поймать тесты этого файла.
+// node breaks.cjs [guard|trade|account|keeper|service|слово из названия] — нарочно портит код по одному месту во временной копии. Каждую порчу должны поймать тесты этого файла.
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{execFile}=require('node:child_process');
 const list=[
  ['пополнение считается заработком','account.js','s.deposited+=e.amount;',''],
@@ -48,7 +48,7 @@ const list=[
  ['журнал: повреждение не замечено','guard.js',"if(at<1||row.slice(0,at)!==sum(prev+body))","if(at<1)"],
  ['журнал: записи не связаны','guard.js','return sum(prev+body)','return sum(body)'],
  ['журнал: повреждение не закрывает действия','guard.js',"dead=j.broken?'Журнал повреждён.':''","dead=''"],
- ['журнал: оборванный конец не срезан','guard.js','if(j.torn&&!dead)io.cut(j.good);',''],
+ ['журнал: оборванный конец не срезан','guard.js','io.cut(j.good)','0'],
  ['журнал: отправка раньше записи','guard.js',"put({k:'intent',order});\n  const a=send({type:'place',...order});","const a=send({type:'place',...order});\n  put({k:'intent',order});"],
  ['журнал: полный диск не остановил','guard.js',"dead='Журнал не пишется.';sync=false;throw new Halt(dead)","return"],
  ['исполнение учтено дважды','guard.js',"if(known){if(!same(known,f))clash('Два исполнения под одним номером.');return}",""],
@@ -63,8 +63,8 @@ const list=[
  ['старый снимок принят','guard.js','x.at<asked-AHEAD||',''],
  ['снимок из будущего принят','guard.js','||x.at>io.now()+AHEAD',''],
  ['остаток не сверяется','guard.js',"if(s.qty!==x.qty)return clash('Остаток не равен сумме исполнений.');",""],
- ['потерянный ответ считается отказом сразу','guard.js','if(x.at-o.at>WINDOW)put','if(true)put'],
- ['недошедшая заявка ждёт вечно','guard.js','if(x.at-o.at>WINDOW)put','if(false)put'],
+ ['потерянный ответ считается отказом сразу','guard.js','else if(x.at-o.at>WINDOW)put','else if(true)put'],
+ ['недошедшая заявка ждёт вечно','guard.js','else if(x.at-o.at>WINDOW)put','else if(false)put'],
  ['команда до сверки','guard.js','return look()?act()||s.n!==n:s.n!==n','look();return act()||s.n!==n'],
  ['после отправки сразу «сверено»','guard.js',"function send(cmd){sync=false;","function send(cmd){sync=true;"],
  ['защита по ответу, а не по сверке','guard.js',"unsure=!sync||!!dead||!!s.conflict","unsure=!!dead||!!s.conflict"],
@@ -87,7 +87,7 @@ const list=[
  ['пауза снимает «Беру управление»','guard.js',"if(s.mode==='manual'||s.mode===action)","if(s.mode===action)"],
  ['разрешение по старой версии','guard.js',"if(version!==s.modeVersion)return no('Устаревшая версия режима.');",""],
  ['закрытие по старой версии','guard.js',"if(version!==s.version)return no('Устаревшая версия позиции.');",""],
- ['разрешение при открытой позиции после тревоги','guard.js',"if((s.hold||s.foreign)&&(s.qty||open().length||strange))","if(false)"],
+ ['разрешение при открытой позиции после тревоги','guard.js',"if((s.hold||s.foreign)&&(s.qty||strange||open().some(o=>o.kind!=='stop')))","if(false)"],
  ['Енот закрывает при управлении Стаса','guard.js',"role==='enot'&&s.mode!=='manual'","role==='enot'"],
  ['любой может закрыть','guard.js',"(role==='stas'||role==='enot'&&s.mode!=='manual')","(role!=='enot'||s.mode!=='manual')"],
  ['вторая сделка по той же идее','guard.js',"if(idea!==undefined&&s.ideas[idea])return 'По этой идее уже входили.';",""],
@@ -95,28 +95,116 @@ const list=[
  ['вход поверх заявки','guard.js',"if(open().length)return 'Есть незавершённая заявка.';",""],
  ['вход во время тревоги','guard.js',"if(s.hold)return s.hold;",""],
  ['чужая заявка не замечена','guard.js',"if(news.length)put({k:'foreign',ids:news});",""],
- ['чужой остаток закрываем','guard.js',"if(s.conflict||s.foreign)return no('Остаток спорный.');",""],
- ['лишний стоп остаётся','guard.js',"if(can&&stop){drop(stop);return true}",""],
- ['остаток входа ждёт после перезапуска','guard.js',"||old.has(entry.id)",""],
+ ['чужой остаток закрываем','guard.js',"if(s.conflict||s.mixed||strange)return no('Остаток спорный.');",""],
+ ['лишний стоп остаётся','guard.js',":o.kind==='stop'&&!s.qty)",":false)"],
+ ['остаток входа ждёт после перезапуска','guard.js',"||old.has(o.id)",""],
  ['остаток входа ждёт на паузе','guard.js',"||s.mode!=='auto'",""],
- ['остаток входа ждёт вечно','guard.js',"||io.now()-entry.at>WINDOW",""],
+ ['остаток входа ждёт вечно','guard.js',"||io.now()-o.at>WINDOW",""],
  ['при управлении Стаса выход повторяется сам','guard.js',"(s.mode==='manual'?1:TRIES)","TRIES"],
  ['второе нажатие Стаса не действует','guard.js',"if(r.role==='stas'){s.exitFails=0;s.oddExit=false}",""],
  ['закрытие висит после неудачи','guard.js',"if(r.k==='giveup')s.closing='';",""],
  ['вход до уборки прошлой сделки','guard.js',"if(s.closing||s.stopFails||s.exitFails)return 'Завершаю прошлую сделку.';",""],
+ ['отмена раньше стопа','guard.js',"  if(gap>0&&can&&!s.oddStop&&!s.crossed&&s.stopFails<TRIES){place","  if(spare)return undo(spare);\n  if(gap>0&&can&&!s.oddStop&&!s.crossed&&s.stopFails<TRIES){place"],
+ ['зависшая отмена держит выход','guard.js',"if(spare&&!drops.has(spare.id))","if(spare)"],
+ ['зависшая отмена молчит','guard.js',"if(n>3)hold('Заявка не отменяется.');",""],
+ ['отправка при неисправном журнале','guard.js',"if(dead)return false;const n","const n"],
+ ['стоп другой стороны считается','guard.js',"&&o.side*s.qty<0",""],
+ ['изменённый стоп считается','guard.js',"[...alien,...altered]","[...alien]"],
+ ['исполнение по неизвестной заявке','guard.js',".concat(fills.map(f=>f.order).filter(id=>!s.orders[id]))",""],
+ ['спорный остаток закрываем','guard.js',"s.closing&&!s.mixed&&!strange&&","s.closing&&"],
+ ['время снимка не пережило перезапуск','guard.js',"let seen=s.at;","let seen=0;"],
+ ['тот же снимок дважды','guard.js',"x.at<=seen","x.at<seen"],
+ ['раннее исполнение забыто','guard.js',"else early.set(f.id,{...f});",""],
+ ['живая заявка пропала — считаем недошедшей','guard.js',"if(o.status==='live')pending='Живая заявка пропала из снимка.';else ",""],
+ ['долгая неизвестность молчит','guard.js',"io.now()-since>2*WINDOW","false"],
+ ['«нечего уменьшать» вечно','guard.js',"&&s.idle>TRIES","&&false"],
+ ['Стас не перехватил закрытие','guard.js',"if(s.closing&&(s.closing==='stas'||role==='enot'))","if(s.closing)"],
+ ['лишний стоп запирает разрешение','guard.js',"open().some(o=>o.kind!=='stop')","open().length"],
+ ['отказ входа выглядит успехом','guard.js',"return a?.status==='rejected'?","return false?"],
  ['комиссия забыта','guard.js',"s.cash-=f.side*f.qty*f.price+f.fee;","s.cash-=f.side*f.qty*f.price;"],
  ['счётчик попыток не сброшен','guard.js',"s.stopFails=s.exitFails=0;",""],
+ ['хвост не отрезан','keeper.js',"if(j.torn)try{io.cut(j.good)}","if(false)try{io.cut(j.good)}"],
+ ['сумма строки не сверяется','keeper.js',"||hash!==sha(s.hash+body)",""],
+ ['номер строки не сверяется','keeper.js',"!rec||rec.n!==s.n+1","!rec"],
+ ['чужой формат принят','keeper.js',"||rec.k==='open'&&rec.v!==FORMAT",""],
+ ['незнакомая запись принята','keeper.js',"||!KINDS.includes(rec.k)",""],
+ ['счёт при открытии не сверен','keeper.js',"if(!broken&&s.open&&!Virtual.agree(s.events,s.trade))","if(false)"],
+ ['новые правила на старом журнале','keeper.js',"s.open.engine!==engine","false"],
+ ['другой источник принят','keeper.js',"s.open.source!==source","false"],
+ ['чужая запись в журнал не замечена','keeper.js',"if(now!==size)","if(false)"],
+ ['замирает после полного диска','keeper.js',"  })().finally(()=>{busy=null});","  })().then(x=>{if(!dead)busy=null;return x});"],
+ ['журнал не поднимается сам','keeper.js',"if(dead&&!stuck)load(false);",""],
+ ['пропуск не записан','keeper.js',"if(r.from-s.seen>HOLE)s.gaps.push","if(false)s.gaps.push"],
+ ['пропуск скрыт склейкой','keeper.js',"if(now-s.seen>HOLE)flush();else seg.from=s.seen","seg.from=s.seen"],
+ ['долгий пропуск не разрывает наблюдение','keeper.js',"if(seg&&now-seg.to<=HOLE)","if(seg)"],
+ ['идущий пропуск не показан','keeper.js',"const hole=t-seenAt()>HOLE?","const hole=false?"],
+ ['сделка в пропуске забыта','keeper.js',"trade:deal(s.trade)!==null});","trade:false});"],
+ ['остановка и обрыв перепутаны','keeper.js',"s.clean?'stopped':'crashed'","s.clean?'crashed':'stopped'"],
+ ['причина пропуска потеряна','keeper.js',"if(r.k==='lost')s.notes.add(r.why);",""],
+ ['журнал растёт от каждой неудачи','keeper.js',"&&!s.notes.has('source'))","&&true)"],
+ ['защита показана без опроса','keeper.js',"protection:!up?'unknown':","protection:"],
+ ['старый ответ принят','keeper.js',"if(d.now<seenAt())throw Error('Пришёл устаревший ответ Binance.');",""],
+ ['повтор команды исполнен заново','keeper.js',"if(known)return known.key===key?","if(false)return known.key===key?"],
+ ['подмена под тем же номером','keeper.js',"known.key===key?","true?"],
+ ['номер другого устройства','keeper.js',"JSON.stringify([who.id,...NAMES","JSON.stringify([...NAMES"],
+ ['чужой счёт принят','keeper.js',"if(c.account!==s.open.account)","if(false)"],
+ ['просмотр управляет','keeper.js',"else if(who.role!=='owner')","else if(false)"],
+ ['лишнее поле принято','keeper.js',"||Object.keys(c).some(k=>!NAMES.includes(k))",""],
+ ['старый экран принят','keeper.js',"now-c.at>OLD||",""],
+ ['экран из будущего принят','keeper.js',"||c.at-now>5000",""],
+ ['другая сделка закрыта','keeper.js',"else if(c.deal!==deal(s.trade))","else if(false)"],
+ ['версия сделки не сверена','keeper.js',"else if(c.version!==s.version)","else if(false)"],
+ ['версия режима не сверена','keeper.js',"else if(c.version!==s.modeVersion)","else if(false)"],
+ ['разрешение без свежих данных','keeper.js',"else if(!alive())","else if(false)"],
+ ['обратный путь из управления','keeper.js',"if(s.mode==='manual')why='После","if(false)why='После"],
+ ['пауза отменяет управление','keeper.js',"if(s.mode==='manual'||s.mode===c.action)","if(s.mode===c.action)"],
+ ['пауза не действует на входы','keeper.js',"late:s.mode==='auto'?LATE:-Infinity","late:LATE"],
+ ['план остаётся на паузе','keeper.js',"if(plan&&now<plan.bar)cancel(c.action)",""],
+ ['открывшийся план отменён задним числом','keeper.js',"if(plan&&now<plan.bar)cancel(c.action)","if(plan)cancel(c.action)"],
+ ['«Закрыть» потеряно при перезапуске','keeper.js',"if(!r.state)s.closing={id:r.id,deal:r.deal}",""],
+ ['«Закрыть» перешло на другую сделку','keeper.js',"if(s.closing&&deal(s.trade)!==s.closing.deal)s.closing=null;","if(s.closing&&deal(s.trade)===null)s.closing=null;if(s.closing&&deal(s.trade))s.closing.deal=deal(s.trade);"],
+ ['цена до команды','keeper.js',"const base=s.trade,want=s.closing,{symbol","const base=s.trade,want=s.closing||{deal:deal(s.trade)},{symbol"],
+ ['закрыто после задетого стопа','keeper.js',"   if(y.pos){","   if(y.pos||(y.pos=x.pos)){"],
+ ['свеча после закрытия потеряна','keeper.js',"y.cursor=x.cursor;",""],
+ ['поздние свечи не посчитаны','keeper.js',"s.late+=r.late","0"],
+ ['после копии нет паузы','keeper.js',"if(s.mode==='auto')s.mode='pause';",""],
+ ['старые версии живы после копии','keeper.js',"s.version=s.modeVersion=hash;s.clean=null","s.clean=null"],
+ ['другая история не замечена','keeper.js',"||s.marks.get(known.n)===known.hash","||true"],
+ ['отзыв забыт','keeper.js',"s.revoked.add(r.id)","0"],
+ ['ставки не учтены','keeper.js',"rules(),{funding,now:d.now}","rules(),{now:d.now}"],
+ ['вход задним числом','keeper.js',"s.mode==='auto'?LATE:","s.mode==='auto'?Infinity:"],
+ ['чужое имя адреса','service.cjs',"if(!good(q))return send(403,{why:'Чужой адрес.'});",""],
+ ['чужая страница','service.cjs',"q.headers.origin!=='http://'+q.headers.host||",""],
+ ['простой запрос без проверки','service.cjs',"||!/^application\\/json/.test(q.headers['content-type']||'')",""],
+ ['без ключа','service.cjs',"if(!who)return send(401","if(false)return send(401"],
+ ['просмотр раздаёт коды','service.cjs',"if(who.role!=='owner')return send(403,{why:'Нет права.'});",""],
+ ['код подбирается','service.cjs',"if(!--code.tries)code=null;",""],
+ ['код многоразовый','service.cjs',"list=more;code=null;","list=more;"],
+ ['ключ хранится открыто','service.cjs',"key:hash(token)}","key:hash(token),token}"],
+ ['отзыв не действует','service.cjs',"list=list.filter(x=>x!==d);let saved","let saved"],
+ ['вторая программа на той же папке','service.cjs',"if(busy)throw","if(false)throw"],
+ ['замок после обрыва навсегда','service.cjs',"fs.rmSync(lock,{force:true});","throw e;"],
+ ['копия не сверена','service.cjs',"if(j.broken||!j.s.open)throw",'if(false)throw'],
+ ['копии копятся','service.cjs',"for(const f of own().slice(0,-KEEP))","for(const f of [])"],
+ ['восстановление поверх','service.cjs',"if(fs.existsSync(to)&&fs.readdirSync(to).length)","if(false)"],
+ ['ошибка копии молчит','service.cjs',"error=e.message;return null","return null"],
+ ['недоступная папка копий роняет','service.cjs',"at=fs.statSync(path.join(dir,last)).mtimeMs}catch(e){error=e.message}","at=fs.statSync(path.join(dir,last)).mtimeMs}finally{}"],
+ ['остановка без записи','service.cjs',"const clean=keeper.stop();","const clean=true;"],
 ];
-const only=process.argv[2],plan=list.filter(x=>!only||x[1]===only+'.js'||x[0].includes(only));
+const only=process.argv[2],plan=list.filter(x=>!only||x[1].split('.')[0]===only||x[0].includes(only));
 const run=([name,file,from,to])=>new Promise(ok=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'enot-break-'));
- const tests=file==='guard.js'?['guard.test.js']:['account.test.js','trade.test.js'];
- for(const f of ['guard.js','guard.test.js','storm.cjs','trade.js','account.js','market.js','history.json','verify.py','account.test.js','trade.test.js'])fs.copyFileSync(path.join(__dirname,f),path.join(dir,f));
+ const tests=file==='guard.js'?['guard.test.js']:file==='keeper.js'?['keeper.test.js']:file==='service.cjs'?['service.test.cjs']:['account.test.js','trade.test.js'];
+ for(const f of ['guard.js','guard.test.js','storm.cjs','trade.js','account.js','market.js','history.json','verify.py','account.test.js','trade.test.js','keeper.js','keeper.test.js','night.cjs','lesson.cjs','source.js','service.cjs','service.test.cjs','Enot.html'])fs.copyFileSync(path.join(__dirname,f),path.join(dir,f));
  if(file){const text=fs.readFileSync(path.join(dir,file),'utf8');if(text.split(from).length!==2){fs.rmSync(dir,{recursive:true});return ok([name,'место не найдено'])}fs.writeFileSync(path.join(dir,file),text.replace(from,()=>to))}
- execFile(process.execPath,['--test',...tests],{cwd:dir},e=>{fs.rmSync(dir,{recursive:true,force:true});ok([name,e?'поймано':'пропущено'])});
+ // Долгие обрывы в каждой точке запускаем, только если быстрые тесты поломку пропустили.
+ const go=(more,done)=>execFile(process.execPath,['--test',...more,...tests],{cwd:dir},done),end=e=>{fs.rmSync(dir,{recursive:true,force:true});ok([name,e?'поймано':'пропущено'])};
+ if(file==='guard.js')go(['--test-skip-pattern=обрыв в каждой точке'],e=>e?end(e):go([],end));
+ // Что пропустили примеры, ищут случайные ночи.
+ else if(file==='keeper.js')go([],e=>e?end(e):execFile(process.execPath,['night.cjs','60','1','2'],{cwd:dir},end));else go([],end);
 });
 (async()=>{
- if((await run(['без порчи']))[1]!=='пропущено'||(await run(['без порчи','guard.js','const Guard=','const Guard=']))[1]!=='пропущено')throw Error('Целый код не проходит тесты, проверка ничего не значит.');
+ if((await run(['без порчи']))[1]!=='пропущено'||(await run(['без порчи','guard.js','const Guard=','const Guard=']))[1]!=='пропущено'||/^(keeper|service)$/.test(only)&&(await run(['без порчи',only==='keeper'?'keeper.js':'service.cjs',"'use strict';","'use strict';"]))[1]!=='пропущено')throw Error('Целый код не проходит тесты, проверка ничего не значит.');
  const out=[],queue=[...plan];await Promise.all([1,2,3,4].map(async()=>{while(queue.length)out.push(await run(queue.shift()))}));
  const bad=out.filter(x=>x[1]!=='поймано');console.log('порч',out.length,'поймано',out.length-bad.length);for(const x of bad)console.log('НЕ ПОЙМАНО',...x);if(bad.length)process.exitCode=1;
 })();

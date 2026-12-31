@@ -1,0 +1,25 @@
+<article id="keep" hidden>
+<style>
+#keep{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px 16px;margin:14px 0}#keep[hidden],#keep [hidden]{display:none!important}
+#keep .row{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;margin:6px 0}#keep button{padding:7px 11px}#keep button:disabled{opacity:.45}
+#kpNow{font-size:16px;margin:8px 0 4px}#kpGuard{font-size:14px;margin:2px 0 4px}#kpAnswer,#kpLink{font-size:13px;color:var(--muted);min-height:1.3em}
+#keep [data-state=ok]{color:var(--mint)}#keep [data-state=bad]{color:var(--amber)}
+#kpFacts,#kpStats{display:flex;gap:6px 22px;flex-wrap:wrap;margin:8px 0}#kpFacts b,#kpStats b{font-size:18px;font-variant-numeric:tabular-nums}
+#keep .frame{max-height:320px}#keep td,#keep th{padding:7px 10px;font-size:13px}#keep td:last-child{white-space:normal;min-width:200px}#keep td,#keep th{text-align:left}
+#kpCode{width:12em}
+</style>
+<div class="row"><strong>ЕНОТ БЕЗ ЭКРАНА</strong><small id="kpWhere"></small></div>
+<div id="kpBody">
+<div id="kpNow" aria-live="polite"></div><div id="kpGuard"></div>
+<div class="row"><button type="button" data-act="close">Закрыть сделку</button><button type="button" data-act="pause">Пауза</button><button type="button" data-act="resume">Снова разрешить входы</button><button type="button" data-act="manual">Беру управление</button></div>
+<div id="kpAnswer" role="status"></div>
+<div id="kpFacts"></div>
+<details id="kpHoles"><summary>Чего Енот не видел</summary><div class="frame"><table><thead><tr><th>С какого времени</th><th>Сколько</th><th>Была сделка</th><th>Почему</th></tr></thead><tbody id="kpGaps"></tbody></table></div></details>
+<div id="kpStats"></div>
+<details><summary>Журнал решений</summary><div class="frame"><table><thead><tr><th>Время</th><th>Решение</th><th>Результат</th><th>Почему</th></tr></thead><tbody id="kpRows"></tbody></table></div></details>
+<details id="kpUsers"><summary>Устройства</summary><div class="row"><button type="button" id="kpOwner">Код для управления</button><button type="button" id="kpView">Код для просмотра</button><b id="kpNew"></b></div><div class="frame"><table><thead><tr><th>Устройство</th><th>Право</th><th>До</th><th></th></tr></thead><tbody id="kpList"></tbody></table></div></details>
+</div>
+<form id="kpPair" class="row" hidden><label for="kpCode">Это устройство не подключено. Код с другого устройства или из окна программы</label><input id="kpCode" autocomplete="off" spellcheck="false" required><button>Подключить</button></form>
+<div id="kpLink" role="status"></div>
+<details><summary>Как это работает</summary><p>Сделку ведёт отдельная программа на этом компьютере. Экран можно закрыть: стоп, цель и журнал от него не зависят. Счёт виртуальный, настоящих заявок нет.</p><p>Если программа не видела рынок дольше 45 секунд, это пропуск. Она досчитает свечи позже, но пропуск останется в списке, а вход задним числом не откроет. Когда компьютер выключен, Енот не работает.</p></details>
+</article>

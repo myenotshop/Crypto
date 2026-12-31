@@ -31,22 +31,12 @@ function stamp(t){
  if(big()){const [y,m,d]=new Date(t).toISOString().slice(0,10).split('-');return d+'.'+m+'.'+y}
  const p=parts(t);return p.day+'.'+p.month+' '+p.hour+':'+p.minute;
 }
-// Свежесть ответа. Свечи и время могут согласованно прийти из прошлого, поэтому сверяемся с часами компьютера
-// и не принимаем время раньше уже принятого. Граница 90 с та же, что в журнале радара.
-function fresh(){
- let last=0;
- return (server,local)=>{
-  if(!Number.isSafeInteger(server)||Math.abs(server-local)>90000)throw Error('Часы компьютера и Binance расходятся больше чем на 90 секунд. Проверь время на компьютере.');
-  if(server<last)throw Error('Пришёл устаревший ответ Binance.');
-  last=server;
- };
-}
 const clock=t=>{const p=parts(t);return p.hour+':'+p.minute+':'+p.second};
 const money=(v,d)=>v.toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d});
 
 // shown — то, что сейчас на экране: пара, интервал, закрытые свечи, текущая свеча, источник.
 let shown=null,live=true,end=null,chosen=-1,current=[],digits=2;
-let job=null,timer=0,failures=0,shift=0;const checked=fresh();
+let job=null,timer=0,failures=0,shift=0;const checked=Source.fresh();
 
 const chart=L.createChart(el('Plot'),{autoSize:true,
  layout:{background:{type:L.ColorType.Solid,color:'#0d1420'},textColor:'#a2b0c7',attributionLogo:true},
@@ -270,7 +260,7 @@ setInterval(()=>{
  el('Left').textContent=o?'до закрытия '+(s>=86400?Math.floor(s/86400)+' д ':'')+(s>=3600?String(Math.floor(s%86400/3600)).padStart(2,'0')+':':'')+String(Math.floor(s%3600/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'):'';
 },500);
 // Для пробной сделки: свечи на экране, рисование и общий формат чисел.
-window.EnotChart={candles,fresh,trades,clock,stamp:t=>{const p=parts(t);return p.day+'.'+p.month+' '+p.hour+':'+p.minute},money,
+window.EnotChart={candles,trades,clock,stamp:t=>{const p=parts(t);return p.day+'.'+p.month+' '+p.hour+':'+p.minute},money,
  onDraw(f){watchers.push(f);tell()},open(symbol,tf){live=true;screen('chart');open(symbol,tf)}};
 screen('chart');open(view.symbol,view.tf);
 })();
