@@ -12,7 +12,8 @@ def e_base(log, e):
 
 def solve(rows, start=0, reasons=False, counter='подряд', count='закрытие'):
     """counter: 'подряд' три встречных подряд, каждая закрылась дальше; 'и тени' ещё и тень дальше; 'дальше' каждая дальше прежней встречной, перерыв разрешён;
-    'любые' три встречных без условия дальности. count: 'закрытие' третье закрытие, 'тело' третье тело за линией."""
+    'любые' три встречных без условия дальности; 'нить' каждая дальше прежней встречной, перерыв разрешён, встречная не дальше начинает счёт заново;
+    'три с вершины' как 'любые', но со свечи вершины. count: 'закрытие' третье закрытие, 'тело' третье тело за линией."""
     n = len(rows)
     O, H, L, C = ([r[j] for r in rows] for j in (1, 2, 3, 4))
     ext = lambda s: H if s > 0 else L                       # цена, самая дальняя в сторону s
@@ -37,6 +38,19 @@ def solve(rows, start=0, reasons=False, counter='подряд', count='закр�
     def edge(first, s, after):
         """Первое признание края в сторону s на свече позже after."""
         for i in range(max(after + 1, first + 3), n):
+            if counter in ('нить', 'три с вершины'):             # прочтение 2 от 31.12, основание в practice76
+                span = ext(s)[first:i + 1]
+                best = max(span) if s > 0 else min(span)
+                top = first + len(span) - 1 - span[::-1].index(best)
+                got, last = 0, None
+                for k in range(top, i + 1):                    # свеча самой вершины тоже считается, если она встречная
+                    if (C[k] - O[k]) * s < 0:
+                        got = got + 1 if last is None or counter != 'нить' or (C[k] - C[last]) * s < 0 else 1
+                        last = k
+                        if got == 3:
+                            yield i, top, best, span.count(best) == 1, True
+                            break
+                continue
             if counter in ('дальше', 'любые'):
                 span = ext(s)[first:i + 1]
                 best = max(span) if s > 0 else min(span)
