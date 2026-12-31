@@ -21,7 +21,7 @@ def name(part, whole):
     if share < 45:
         return 'без назви', False
     if share <= 75:
-        return 'класичний', True
+        return 'класичний', share <= 70                      # редакция 3: 70-75 без балла, в уроке названо «70%»
     return 'глибше 75', False
 
 
@@ -34,7 +34,7 @@ def walk(log):
         elif e['kind'] == 'точка хода':
             tip = e
         elif e['kind'] == 'продолжение':
-            legs.append(dict(begin=base, end=(tip['point'], e['line']), pull=(e['point'], e['price']), at=e['at'], why=tip['why'] + e['why']))
+            legs.append(dict(begin=base, end=(tip['point'], e['line']), pull=(e['point'], e['price']), at=e['at'], why=tip['why'] + e['why'], first=not legs))
             base, tip = (e['point'], e['price']), None
         else:
             base, tip, legs = ((tip['point'], tip['price']) if tip else None), None, []
@@ -64,7 +64,9 @@ def state(rows, reading, first, main):
     legs = walk(r['log'])
     quiet = here - last['at']
     waits = last['kind'] == 'точка хода' and r['lead'] and r['guard']
-    if waits and quiet >= QUIET and last['point'] is not None and touches(part, r['side'], r['lead']['price'], r['guard']['price'], r['lead']['origin']):
+    if waits and quiet >= QUIET and touches(part, r['side'], r['lead']['price'], r['guard']['price'], r['lead']['origin']):
+        if last['point'] is None:                            # редакция 2: равные края у точки по ходу не оцениваются, но и отказом не становятся
+            return 'без оценки', 'боковик с равными краями'
         return 'боковик', tuple(sorted((r['lead']['price'], r['guard']['price'])))
     if not legs:
         return 'ждать', 'відкат'
@@ -75,7 +77,7 @@ def state(rows, reading, first, main):
         return 'без оценки', 'начало хода не установлено'
     spots = tuple((when(g[k][0]), g[k][1]) for k in ('begin', 'end', 'pull'))
     kind, scored = name(abs(g['end'][1] - g['pull'][1]), abs(g['end'][1] - g['begin'][1]))
-    return ('відкат', spots, kind, scored and all(x[0] is not None for x in spots)) + ((not g['why'],) if main else ())
+    return ('відкат', spots, kind, scored and not g['first'] and all(x[0] is not None for x in spots))   # редакция 3: первый откат хода без балла + ((not g['why'],) if main else ())
 
 
 def expected(rows, shifts=(0, 20, 40)):

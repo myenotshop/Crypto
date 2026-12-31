@@ -1,13 +1,15 @@
 """Открытые свечи Binance USD-M M15 для закрытой серии 02.3: 12 монет, которых не было в практике 73. Только чтение публичных файлов.
 
-python3 -B fetch23.py ПАПКА   сырые ряды в репозиторий не класть
+python3 -B fetch23.py ПАПКА c|d   сырые ряды в репозиторий не класть
 """
 import sys, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-SYMBOLS = 'LINK DOT LTC ADA DOGE XRP SOL BNB TON FET RENDER ENA'.split()
-JOBS = [(s + 'USDT', m) for s in SYMBOLS for m in ('2026-08', '2026-09', '2026-10', '2026-11')]
+SETS = {'c': ('LINK DOT LTC ADA DOGE XRP SOL BNB TON FET RENDER ENA', ('2026-08', '2026-09', '2026-10', '2026-11')),
+        'd': ('POL EGLD SAND MANA AXS GRT THETA CHZ COMP SNX ZEC DASH KAVA ZIL ENJ IOTA', ('2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11'))}
+SYMBOLS, MONTHS = SETS[sys.argv[2]][0].split(), SETS[sys.argv[2]][1]
+JOBS = [(s + 'USDT', m) for s in SYMBOLS for m in MONTHS]
 
 
 def get(job):
