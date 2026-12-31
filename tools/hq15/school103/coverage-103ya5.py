@@ -10,7 +10,7 @@ import sys
 from cut_check import records, ROOT, require, sha
 
 BEFORE='edb418ad5282d2b6208aec85a51ba888047e5c37fefeb69e6d9e0e8b9c993209'
-AFTER='09979549ce05e604a36239461cf602c9bbc0efde0e6e594f29fc1961b341bb65'
+AFTER='42fb71536bc7b045f1b553f4a87fe0b4d9e433cdbe6e0afcefb2d5e5482d4d85'
 CHECK='1af5f836d36e93a9556a5e72b81b90caa2e9d34b8907ba47c47d9d4b1cb8dcb4'
 
 def fixture(where,bundle):
@@ -39,7 +39,11 @@ def inventory(m,z,e):
     require(len(m.SHOW)==2,'unexpected windows')
     for a,b,i,j in [(298064,298292,1661,1662),(328255,328660,1806,1808)]:
         x,y=m.window(a,b)
-        require((x,y)==(cues[i-1][1]-250,cues[j-1][2]+250),'window vs SRT')
+        start=cues[i-1][1]
+        if a==298064:
+            require(ts[297860]==start-347 and x<=ts[297860]-250,'prior state')
+            start=ts[297860]
+        require((x,y)==(start-250,cues[j-1][2]+250),'window vs SRT and prior state')
         require(all(y<=ts[u]-250 or x>=ts[v]+250 for u,v in m.cr.GAPS),'previously covered')
         print(a,b,x,y,'ms',y-x,'index',sum(a<=n<=b for n in ts),'available',
               sum(a<=n<=b for n in saved),'between',b-a-1)

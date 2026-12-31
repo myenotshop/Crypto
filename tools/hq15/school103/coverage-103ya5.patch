@@ -13,12 +13,12 @@
  
  
 +# A continuous gesture is different from a gap in the selection index.
-+# Bound the complete subtitle phrases, including pauses, plus 250 ms.
++# Include the prior state if earlier than speech and keep 250 ms margins.
 +SHOW = {
-+    (298064, 298292): (4964680, 4971520),  # 1661-1662
++    (298064, 298292): (4964333, 4971520),  # 297860 before 1661, through 1662
 +    (328255, 328660): (5469320, 5479840),  # 1806-1808
 +}
-+AT.update({328255: 5470917, 328660: 5477667})
++AT.update({297860: 4964333, 328255: 5470917, 328660: 5477667})
 +
 +
 +def window(a, b):
