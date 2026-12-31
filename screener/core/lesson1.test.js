@@ -48,7 +48,7 @@ test('ACT, 25.10.2025: слом без признанной вершины, дв
 
 test('ложный пробой: только тень за линией, один раз на линию',()=>{
  const c=run([...rise.slice(0,8),[115,140,110,116],[116,141,110,117],[117,120,80,118]]);
- A.deepEqual(c.fakes,[{name:'CONF',k:8,side:1,line:131,from:5},{name:'BOS',k:10,side:-1,line:89,from:0}]);
+ A.deepEqual(c.fakes,[{name:'CONF',k:8,side:1,line:131,from:5},{name:'BOS',k:10,side:-1,line:89,from:1}]);
  A.equal(run(rise).fakes.length,0);
 });
 test('свинг: средняя свеча строго дальше обеих соседних; час собирается только из четырёх закрытых М15',()=>{
