@@ -1,0 +1,111 @@
+{
+  "totals": [
+    {
+      "run": 1,
+      "A": 357,
+      "B": 27,
+      "common": 27,
+      "frames": 16934,
+      "commonFrames": 1154,
+      "sheets": 4332,
+      "commonSheets": 299,
+      "zooms": 382,
+      "zoomImages": 1501,
+      "commonZoomImages": 51,
+      "commonZoomSets": 0
+    },
+    {
+      "run": 2,
+      "A": 19,
+      "B": 18,
+      "common": 0,
+      "frames": 1656,
+      "commonFrames": 0,
+      "sheets": 421,
+      "commonSheets": 0,
+      "zooms": 38,
+      "zoomImages": 152,
+      "commonZoomImages": 0,
+      "commonZoomSets": 0
+    },
+    {
+      "run": 3,
+      "A": 2,
+      "B": 127,
+      "common": 0,
+      "frames": 5703,
+      "commonFrames": 0,
+      "sheets": 1450,
+      "commonSheets": 0,
+      "zooms": 127,
+      "zoomImages": 491,
+      "commonZoomImages": 0,
+      "commonZoomSets": 0
+    },
+    {
+      "run": 4,
+      "A": 0,
+      "B": 48,
+      "common": 0,
+      "frames": 2123,
+      "commonFrames": 0,
+      "sheets": 544,
+      "commonSheets": 0,
+      "zooms": 49,
+      "zoomImages": 192,
+      "commonZoomImages": 0,
+      "commonZoomSets": 0
+    },
+    {
+      "run": 5,
+      "A": 0,
+      "B": 158,
+      "common": 0,
+      "frames": 6930,
+      "commonFrames": 0,
+      "sheets": 1775,
+      "commonSheets": 0,
+      "zooms": 155,
+      "zoomImages": 572,
+      "commonZoomImages": 0,
+      "commonZoomSets": 0
+    }
+  ],
+  "total": {
+    "A": 378,
+    "B": 378,
+    "common": 27,
+    "frames": 33346,
+    "commonFrames": 1154,
+    "sheets": 8522,
+    "commonSheets": 299,
+    "zooms": 751,
+    "zoomImages": 2908,
+    "commonZoomImages": 51,
+    "commonZoomSets": 0
+  },
+  "distinctWithinRun": 729,
+  "distinctIgnoringRun": 378,
+  "separate": 2,
+  "sharedZoomFramesAll": 601,
+  "partsWithIntersection": 322,
+  "withinRun": 51,
+  "sameZoomOrder": [
+    66,
+    142,
+    301,
+    335,
+    363
+  ],
+  "isolatedSizeExample": [
+    [
+      4,
+      true
+    ],
+    [
+      5,
+      false
+    ]
+  ],
+  "table": "2084c80c679b85ca5cf005edbc57d52f93d48fea4bc2acc8efb9e768bf805c84"
+}
