@@ -1,4 +1,5 @@
 'use strict'
+const {lock}=require('./paired_pass.js')
 function frozen(read,digest) {
   const meta=read('meta.json')
   if(digest(meta)!=='48e6dc4c6ed71cb03f852f5951fb96c66efc6f9f60dc8e825c922f29f54d41aa')throw Error('meta')
@@ -103,7 +104,7 @@ function index(read,notes,digest,paired){
  function lookup(s,n){
    check((s==='A'||s==='B')&&Number.isInteger(n)&&pool.has(s+n),'not in selection')
    const p=pool.get(s+n),ref=new Set([...p.addresses,...p.all.map(([id])=>id)])
-   return {...p,answers:Object.fromEntries([...ref].map(id=>[id,parts[id-1][sides[+(s==='B')]]]))}
+   return lock({...p,answers:Object.fromEntries([...ref].map(id=>[id,parts[id-1][sides[+(s==='B')]]]))})
  }
  for(const p of pool.values()){
    const z=lookup(p.label,p.n)
@@ -113,7 +114,7 @@ function index(read,notes,digest,paired){
    }
  }
  const out=table.join('\n')+'\n'
- return {lookup,table:out,stats:{stats,rejected,table:digest(out)}}
+ return lock({lookup,table:out,stats:{stats,rejected,table:digest(out)}})
 }
 module.exports={index}
 if(require.main===module){

@@ -1,4 +1,5 @@
 'use strict'
+const {lock}=require('./paired_pass.js')
 // Reviewer evidence, not an acceptance record. SRT and answer strings remain unchanged.
 function frozen(read,digest) {
   const meta=read('meta.json')
@@ -96,7 +97,7 @@ function expand(index,read,srt,notes,digest){
    const links=entries.filter(x=>x.id===id)
    const supplemental={}
    for(const {other,j} of links)supplemental[(j?'B':'A')+other]=parts[other-1][sides[j]]
-   return {review:z,links:links.map(({j,...r})=>({...r,side:j?'B':'A'})),supplemental}
+   return lock({review:z,links:links.map(({j,...r})=>({...r,side:j?'B':'A'})),supplemental})
  }
  let rejected=0
  const reject=f=>{try{f()}catch{rejected++;return}throw Error('accepted')}
@@ -120,7 +121,7 @@ function expand(index,read,srt,notes,digest){
    reused:count(r=>!r.extra),primary:count(r=>r.where==='primary'),context:count(r=>r.where==='context'),
    otherAddresses:dedup(entries.map(x=>x.other)),outside:needs.length,ids:dedup(needs.map(x=>x.id)),
    points,extra,witnesses,additionalForOwner,rejected,table:digest(table)}
- return {lookup,summary,table}
+ return lock({lookup,summary,table})
 }
 module.exports={expand}
 if(require.main===module){

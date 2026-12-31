@@ -1,4 +1,5 @@
 'use strict'
+const {lock}=require('./paired_pass.js')
 // Read-only index. The editorial text is frozen separately from structural tests.
 const hashes={
   "paired01.tsv": "5de37a9fe6a0f187346aa2c6c9f31f708ef078c8974158d77a62f1e7ba4ea398",
@@ -37,7 +38,7 @@ function openAll(prepare,read,srt,registry,notes,digest){
  const table=merge('.tsv')
  if(pass.test(table,1,137,'table')!==merge('_src.tsv'))throw Error('addresses')
  const summary=JSON.parse(pass.test(table,1,137))
- const all=pass.test(table,1,137,'open')
+ const all=lock(pass.test(table,1,137,'open'))
  let start=1,negative=0
  for(let i=1;i<=5;i++){
    const f='paired0'+i,proof=input[f+'.txt'],{from,to,rejected}=JSON.parse(proof)
@@ -76,11 +77,11 @@ function openAll(prepare,read,srt,registry,notes,digest){
  if(off!==summary.quotes-summary.owner[0]-summary.owner[1])throw Error('owner')
  function find(n){
    if(!Number.isInteger(n)||n<1||n>2324)throw Error('cue')
-   return hits[n].map(id=>{
+   return lock(hits[n].map(id=>{
      const z=byId(id)
      return {id,focus:n===z.n,inEpisode:n>=z.episode[0]&&n<=z.episode[1],
        visible:z.samples.map(x=>!x.missing.includes(n)),state:z.state}
-   })
+   }))
  }
  let distinct=0,shared=0,returns=0
  for(let n=1;n<=2324;n++){
@@ -105,7 +106,7 @@ function openAll(prepare,read,srt,registry,notes,digest){
  const stats={...summary,uniqueCues:distinct,sharedCues:shared,outsidePrimary:off,idsOutsidePrimary:focusOutside,
    crossEpisode:far.length,missingWithRepeats:absent,bothComplete:both.length,oneComplete:one,neitherComplete:neither,
    byCompleteSides:labels,conflicts,rejectedFileOrArgument:altered}
- return {byId,find,stats}
+ return lock({byId,find,stats})
 }
 module.exports={openAll}
 if(require.main===module){

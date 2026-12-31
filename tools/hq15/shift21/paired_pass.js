@@ -36,6 +36,16 @@ function spans(srt,parts){
 const check=(ok,why)=>{if(!ok)throw Error(why)}
 const equal=(x,y)=>JSON.stringify(x)===JSON.stringify(y)
 
+// Freeze only the JSON objects built locally before sharing them with readers.
+// A frozen shallow parent from outside is not evidence about descendants.
+const known=new WeakSet()
+function lock(x){
+  if(x===null||typeof x!=='object'||known.has(x))return x
+  for(const v of Object.values(x))lock(v)
+  Object.freeze(x)
+  known.add(x)
+  return x
+}
 function prepare(read,srt,registry,digest){
   check(digest(srt)==='1f039e952c504d7fe9c0d001bf9c20628dfb6de6778c3c8dffd0201b1c77c16c','SRT')
   check(digest(registry)==='de0ecfb15b234342982c87f9472607f55841d502cd5ad34cdd008dc3ef457dc3','registry')
@@ -115,13 +125,13 @@ function prepare(read,srt,registry,digest){
       for(let j=0;j<passage.length;j++)reject(()=>verify(passage.filter((_,k)=>j!==k)))
     }
     if(mode==='table')return address.join('\n')+'\n'
-    if(mode==='open')return list.map(z=>({...z,source:z.selected.map(n=>raw[n-1]),records:z.samples.map(x=>parts[x.part-1][x.name])}))
+    if(mode==='open')return lock(list.map(z=>({...z,source:z.selected.map(n=>raw[n-1]),records:z.samples.map(x=>parts[x.part-1][x.name])})))
     return JSON.stringify({from,to,anchors:list.length,quotes:list.length*2,owner,refs:total,outsideEpisode:outside,
       incompleteWindows:absent,byState,rejected,review:digest(tsv),address:digest(address.join('\n')+'\n')},null,2)+'\n'
   }
-  return {test}
+  return lock({test})
 }
-module.exports={prepare}
+module.exports={prepare,lock}
 if(require.main===module){
  const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto')
  const [srt,meta,chunks,notes,a,b,mode]=process.argv.slice(2)

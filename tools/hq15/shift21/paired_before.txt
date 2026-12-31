@@ -1,0 +1,81 @@
+{
+  "hash": [
+    "17ad28162079df2d95c475040ec8b6be24867362e83524a7276c455bd8ccb476",
+    "5221621dd541a01b89ed8f2b78423510fa123fcdb2ab574efc04c0a07f2dbbd4",
+    "5b9d3857d7cb8b7e646e390d8d26cb4043d6cadc4c0c875f8029cf5d8ea7663f",
+    "6c1adaf963cb415ad8e33c26f3589c7c8e46076cf4ffbfbbe9510132aa92f658"
+  ],
+  "ids": 137,
+  "queries": 399,
+  "shared": 17,
+  "changed": 13,
+  "edits": [
+    [
+      "open.rules",
+      true,
+      true
+    ],
+    [
+      "id.note",
+      true,
+      true
+    ],
+    [
+      "id.window",
+      true,
+      true
+    ],
+    [
+      "id.srt",
+      true,
+      true
+    ],
+    [
+      "id.anchor",
+      true,
+      true
+    ],
+    [
+      "scope.body",
+      true,
+      true
+    ],
+    [
+      "scope.base",
+      true,
+      true
+    ],
+    [
+      "link.address",
+      true,
+      true
+    ],
+    [
+      "link.episodes",
+      true,
+      true
+    ],
+    [
+      "link.archive",
+      true,
+      true
+    ],
+    [
+      "result.summary",
+      true,
+      true
+    ],
+    [
+      "result.Extra",
+      true,
+      true
+    ],
+    [
+      "result.count",
+      true,
+      true
+    ]
+  ],
+  "seen": 33914,
+  "unlocked": 33914
+}
