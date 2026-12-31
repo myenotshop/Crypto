@@ -88,7 +88,7 @@ def recount(rows):
 
         costs = sum(fee.values()) + sum(v for v in charge.values() if v is not None)
         known = not unbooked and None not in charge.values()
-        flow = held = realized = due = risk = to_stop = reserved = F(0)
+        flow = held = realized = due = risk = to_stop = reserved = size_all = F(0)
         for pid, o in orders.items():
             m, side = spec[o['symbol']], o['side']
             bought, sold = buys(pid), sales(pid)
@@ -120,6 +120,7 @@ def recount(rows):
             waiting = sum(F(f['qty']) for k, f in fills.items()
                           if f['command_id'] == pid and k not in fee)
             reserved += m * bound * waiting * rate
+            size_all += m * (left * bound + (size * now if size and now is not None else 0))
             if left or size:
                 paid = sum(max(charge[k], 0) for k, x in owner.items() if x == pid)
                 other = max(F(o['other_cost']) - paid, 0)
@@ -182,6 +183,8 @@ def recount(rows):
                        + F(e['fee_rate']) * (F(e['price']) + end)) + F(e['other_cost']))
                 if own > limits['order_risk'] or risk > limits['total_risk']:
                     bad.append((n, 'risk above limit', str(own), str(risk)))
+                if size_all > limits['exposure']:
+                    bad.append((n, 'size above limit', str(size_all), None))
                 if peak - equity + to_stop >= limits['drawdown']:
                     bad.append((n, 'no room before drawdown limit', None, None))
                 if base - equity + to_stop >= limits['day_loss']:

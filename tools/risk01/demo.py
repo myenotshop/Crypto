@@ -27,7 +27,7 @@ STORY = [
 if __name__ == '__main__':
     path = Path(sys.argv[1])
     limits = dict(order_risk='25', total_risk='40', drawdown='30', mark_age_ms=50,
-                  day_loss='35', day_offset_min=0)
+                  day_loss='35', exposure='300', day_offset_min=0)
     book = Book.create(path, 'example', dict(type='open', event_id='e1', occurred_ms=1, received_ms=1,
                        account='paper-demo', currency='USDT', cash='300', limits=limits))
     print('| № | Событие | Итог | Свободно | Резерв | В позиции | Ждём | Капитал | Просадка макс. |')

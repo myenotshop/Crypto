@@ -3,6 +3,7 @@
 python3 stress.py run OUT HISTORY [paths]   HISTORY is tools/execution/cases at 66920ceb
 python3 stress.py check OUT HISTORY         S2, S3 and S5 on a sample
 python3 stress.py fair                      S1
+python3 stress.py exposure OUT              S6
 """
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
@@ -117,9 +118,9 @@ class Trader:
     """Follows the signals with one setting. A stopped account is replaced by a new one."""
     def __init__(self, path, setting, kind=Quick, record=False):
         self.path, self.kind = path, kind
-        self.risk, *rest = [None if x is None else D(x) * START / 100 for x in setting]
+        self.risk, *rest = [None if x is None else D(x) * START / 100 for x in (*setting, None)[:5]]
         amounts = [NONE if x is None else x for x in (self.risk, *rest)]
-        self.limits = dict(zip(('order_risk', 'total_risk', 'day_loss', 'drawdown'), map(str, amounts)))
+        self.limits = dict(zip(('order_risk', 'total_risk', 'day_loss', 'drawdown', 'exposure'), map(str, amounts)))
         self.limits.update(mark_age_ms=10**11, day_offset_min=0)
         self.dd_limit = rest[2]
         self.rows = [] if record else None
@@ -168,7 +169,7 @@ class Trader:
         side, qty = self.held[s]['side'], self.held[s]['qty']
         fill = self.round(price * (1 - side * self.slip), -side)
         name = f"x{self.held[s]['id']}"
-        self.send('fill', execution_id=name, command_id='stop:' + self.held[s]['id'], qty=str(qty),
+        self.send('fill', execution_id=name, command_id='stop:' + self.held[s]['id'], qty=format(qty, 'f'),
                   price=str(fill), fee=self.cost(qty * fill))
         self.send('credit', execution_id=name, amount=format(self.account.s.due[name], 'f'))
         del self.held[s]
@@ -200,7 +201,7 @@ class Trader:
             self.sum['refused'] += 1
             return
         cid = f'o{self.n}'
-        out = self.send('order', command_id=cid, symbol=s, side=side, qty=str(qty), price=str(limit), stop=str(stop),
+        out = self.send('order', command_id=cid, symbol=s, side=side, qty=format(qty, 'f'), price=str(limit), stop=str(stop),
                         stop_slip=str(slip), fee_rate=str(self.fee), margin=str(MARGIN), other_cost='0',
                         expires_ms=self.t + 1)
         if out['outcome'] != 'accepted':
@@ -211,7 +212,7 @@ class Trader:
                 self.open_account(self.t)
             return
         self.traded = True
-        self.send('fill', execution_id='f' + cid, command_id=cid, qty=str(qty), price=str(limit),
+        self.send('fill', execution_id='f' + cid, command_id=cid, qty=format(qty, 'f'), price=str(limit),
                   fee=self.cost(qty * limit))
         self.sum['trades'] += 1
         target = None if self.path['target'] is None else price + self.path['target'] * (price - stop)
@@ -305,6 +306,29 @@ def fair():
     return bad
 
 
+def sized(args):
+    market, seed = args
+    path = made_path(market, seed)
+    out = []
+    for size in ('100', '200', '500', None):
+        for trade in ('0.5', '1', '2', '5'):
+            x = Trader(path, (trade, None, None, None, size)).run()
+            out.append([market, seed, trade, size or 'none',
+                        *(format(x[k], '.2f') if isinstance(x[k], D) else x[k] for k in COLUMNS)])
+    return out
+
+
+def exposure(out):
+    """S6, on new paths."""
+    jobs = [(m, s) for m in ('fair', 'edge', 'gaps', 'crowd') for s in range(10, 30)]
+    with ProcessPoolExecutor(os.cpu_count()) as pool:
+        rows = [r for part in pool.map(sized, jobs) for r in part]
+    with open(out, 'w', newline='') as f:
+        w = csv.writer(f, lineterminator='\n')
+        w.writerow(['market', 'path', 'trade', 'exposure', *COLUMNS])
+        w.writerows(rows)
+
+
 def compare(args):
     """One run three ways: quick, strict with a recount of every line, and the stored row."""
     job, folder, i, stored = args
@@ -337,7 +361,9 @@ if __name__ == '__main__':
     mode, out, folder, *more = (*sys.argv[1:], '', '')[:max(3, len(sys.argv) - 1)]
     if mode == 'fair':
         sys.exit(fair())
-    if mode == 'run':
+    if mode == 'exposure':
+        exposure(out)
+    elif mode == 'run':
         run(out, Path(folder), *map(int, more))
     else:
         sys.exit(check(out, Path(folder)))

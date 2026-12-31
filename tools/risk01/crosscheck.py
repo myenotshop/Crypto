@@ -39,7 +39,7 @@ def run(compare, seed, spoil=0):
         return a.apply(dict(type=kind, event_id=str(n), occurred_ms=n, received_ms=n, **x))
     big = '1000000'
     send('open', account='a', currency='U', cash=big, limits=dict(
-        order_risk=big, total_risk=big, drawdown=big, day_loss=big, mark_age_ms=999, day_offset_min=0))
+        order_risk=big, total_risk=big, drawdown=big, day_loss=big, exposure=big, mark_age_ms=999, day_offset_min=0))
     send('instrument', symbol='X', multiplier='1', tick='0.1', qty_step='0.1')
     assert send('order', command_id='A', symbol='X', side=side, qty=str(D(qty) / 10), price=str(entry),
                 stop=str(entry - side * 50), stop_slip='0', fee_rate='0.9', margin=r.choice(['1', '0.1']), other_cost='0',

@@ -17,7 +17,7 @@ D = Decimal
 ZERO = D(0)
 EXACT = Context(prec=200, traps=[Inexact, InvalidOperation])
 NUMBER = re.compile(r'-?\d{1,15}(\.\d{1,12})?')
-AMOUNTS = ('order_risk', 'total_risk', 'drawdown', 'day_loss')
+AMOUNTS = ('order_risk', 'total_risk', 'drawdown', 'day_loss', 'exposure')
 LIMITS = (*AMOUNTS, 'mark_age_ms', 'day_offset_min')
 DAY_MS = 86_400_000
 FIELDS = {
@@ -119,6 +119,11 @@ class Entry:
         bound = self.price if self.side == 1 else self.stop_exec
         cash = self.working * self.mult * bound * self.margin + self.expected_fee(self.working)
         return cash + sum(self.unpriced.values(), ZERO) + (ZERO if self.done else self.other)
+
+    def size(self, mark):
+        """Full value, not the margin: a jump over the stop is paid on all of it."""
+        bound = self.price if self.side == 1 else self.stop_exec
+        return self.mult * (self.working * bound + (self.held_qty * mark if self.lots else ZERO))
 
     def loss_from(self, qty, price):
         """Loss from an entry price to the stop, both fees included."""
@@ -372,6 +377,8 @@ class Account:
             return 'order_risk', None
         if sum((x.risk for x in active), new.risk) > s.limits['total_risk']:
             return 'total_risk', None
+        if sum((x.size(s.marks[x.symbol][1]) for x in active), new.size(None)) > s.limits['exposure']:
+            return 'exposure', None
         worst = equity - new.risk - sum((x.to_stop(s.marks[x.symbol][1]) for x in active), ZERO)
         if s.peak - worst >= s.limits['drawdown']:
             return 'drawdown_room', None
@@ -582,7 +589,7 @@ class Book:
         return book
 
     def _line(self, event, outcome, account):
-        row = dict(schema=3, journal_id=self.id, seq=self.seq + 1, prev=self.head,
+        row = dict(schema=4, journal_id=self.id, seq=self.seq + 1, prev=self.head,
                    event=event, outcome=outcome, state=account.view())
         row['hash'] = hashlib.sha256(canon(row).encode()).hexdigest()
         return row

@@ -10,7 +10,7 @@ from account import Account, Book, TornTail, canon
 from audit import recount
 
 LIMITS = dict(order_risk='50', total_risk='80', drawdown='100', mark_age_ms=1000,
-              day_loss='100', day_offset_min=0)
+              day_loss='100', exposure='100000', day_offset_min=0)
 DAY = 86_400_000
 
 
@@ -105,7 +105,7 @@ class Checks(unittest.TestCase):
 
     def test_same_numbers_as_the_earlier_fixed_case(self):
         # reserve() in tools/hq13/risk.py at 85949ae3: end 20086, drawdown 70.
-        f = feed('20100', order_risk='10000', total_risk='20000', drawdown='20000', day_loss='20000')
+        f = feed('20100', order_risk='10000', total_risk='20000', drawdown='20000', day_loss='20000', exposure='30000')
         for c in 'AB':
             f.order(c, price='10000', stop='9000', fee_rate='0.0007')
         self.state(f, free='86', reserved='20014')
@@ -471,6 +471,32 @@ class Checks(unittest.TestCase):
         f.mark('85')
         self.state(f, equity=None, day_halted=True, halted=[])
 
+    # R18
+    def test_exposure_boundary(self):
+        self.assertEqual(feed(exposure='100').order()['outcome'], 'accepted')
+        self.assertEqual(feed(exposure='99.99').order()['reason'], 'exposure')
+        self.assertEqual(feed(exposure='100').order(margin='0.1', qty='1.1')['reason'], 'exposure')
+        # Half filled at 100, half waiting at 100, then a short bounded by its stop at 51.
+        for limit, why in (('151', None), ('150.99', 'exposure')):
+            f = feed(exposure=limit)
+            f.order()
+            f.fill('x1', qty='0.5', fee='0.05')
+            self.assertEqual(f.order('B', symbol='Y', side=-1, price='50', stop='51', stop_slip='0').get('reason'), why)
+
+    # R19
+    def test_growth_above_exposure_is_not_a_halt(self):
+        f = feed(exposure='200')
+        f.order()
+        f.fill('x1')
+        f.mark('110')
+        self.assertEqual(f.order('B', qty='1')['reason'], 'exposure')
+        self.assertEqual(f.order('C', qty='0.9')['outcome'], 'accepted')
+        f.send('cancelled', command_id='C')
+        f.mark('201')
+        self.state(f, halted=[], day_halted=False)
+        self.assertEqual(f.order('D', qty='0.1')['reason'], 'exposure')
+        self.assertEqual(f.close('c1')['outcome'], 'accepted')
+
     # R7
     def test_halt_is_latched_and_exit_stays_open(self):
         f = feed(drawdown='20')
@@ -658,8 +684,8 @@ def random_rows(seed):
         return out
     limits = dict(order_risk=r.choice(['12', '30', '60']), total_risk=r.choice(['20', '60', '120']),
                   drawdown=r.choice(['25', '60', '150']), mark_age_ms=r.choice([5, 30, DAY]),
-                  day_loss=r.choice(['15', '40', '500']), day_offset_min=r.choice([0, 120, -300]))
-    go('open', account='r', currency='U', cash=r.choice(['300', '1000']), limits=limits)
+                  day_loss=r.choice(['15', '40', '500']), exposure=r.choice(['250', '99999', '99999', '99999']), day_offset_min=r.choice([0, 120, -300]))
+    go('open', account='r', currency='U', cash=r.choice(['150', '300', '1000']), limits=limits)
     mult = dict(X='1', Y='0.5')
     for s in mult:
         go('instrument', symbol=s, multiplier=mult[s], tick='0.1', qty_step='0.1')
@@ -730,7 +756,7 @@ class Recount(unittest.TestCase):
         # The histories must really reach these cases.
         for k in ('accepted', 'filled', 'credited', 'booked', 'drawdown', 'halted', 'cash', 'total_risk',
                   'order_risk', 'drawdown_room', 'unknown_equity', 'stale_mark', 'fill_after_cancel',
-                  'day_ban', 'day_halted', 'day_room'):
+                  'day_ban', 'day_halted', 'day_room', 'exposure'):
             self.assertGreater(seen.get(k, 0), 5, k)
 
     def test_recount_notices_wrong_numbers(self):

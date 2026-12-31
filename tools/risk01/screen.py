@@ -17,7 +17,7 @@ from audit import recount
 UI02 = 'ee772f010ef00e8f8617ea00431ab6d5afc5071b'
 # Invented for this one example: wide enough to refuse the second order for cash,
 # as UI02 does. The stop of that second order, 50, is invented too.
-LIMITS = dict(order_risk='25', total_risk='50', day_loss='50', drawdown='50', mark_age_ms=60_000, day_offset_min=0)
+LIMITS = dict(order_risk='25', total_risk='50', day_loss='50', drawdown='50', exposure='150', mark_age_ms=60_000, day_offset_min=0)
 
 
 def ui02(folder):
