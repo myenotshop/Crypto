@@ -7,9 +7,9 @@ from account import Book
 STORY = [
     ('instrument', dict(symbol='X', multiplier='1', tick='0.1', qty_step='0.1')),
     ('order', dict(command_id='A', symbol='X', side=1, qty='2', price='100', stop='90', stop_slip='1',
-                   fee_rate='0.001', other_cost='0', expires_ms=99)),
+                   fee_rate='0.001', margin='1', other_cost='0', expires_ms=99)),
     ('order', dict(command_id='B', symbol='X', side=1, qty='2', price='100', stop='90', stop_slip='1',
-                   fee_rate='0.001', other_cost='0', expires_ms=99)),
+                   fee_rate='0.001', margin='1', other_cost='0', expires_ms=99)),
     ('fill', dict(execution_id='x1', command_id='A', qty='0.5', price='100', fee='0.05')),
     ('fill', dict(execution_id='x2', command_id='A', qty='1.5', price='100', fee='0.15')),
     ('mark', dict(symbol='X', price='110')),
@@ -19,7 +19,7 @@ STORY = [
     ('mark', dict(symbol='X', price='80')),
     ('mark', dict(symbol='X', price='110')),
     ('order', dict(command_id='C', symbol='X', side=1, qty='0.1', price='100', stop='99', stop_slip='0',
-                   fee_rate='0.001', other_cost='0', expires_ms=99)),
+                   fee_rate='0.001', margin='1', other_cost='0', expires_ms=99)),
     ('fill', dict(execution_id='x4', command_id='stop:A', qty='1', price='110', fee='0.11')),
     ('credit', dict(execution_id='x4', amount='109.89')),
 ]

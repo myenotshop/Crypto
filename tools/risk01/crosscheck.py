@@ -42,7 +42,7 @@ def run(compare, seed, spoil=0):
         order_risk=big, total_risk=big, drawdown=big, day_loss=big, mark_age_ms=999, day_offset_min=0))
     send('instrument', symbol='X', multiplier='1', tick='0.1', qty_step='0.1')
     assert send('order', command_id='A', symbol='X', side=side, qty=str(D(qty) / 10), price=str(entry),
-                stop=str(entry - side * 50), stop_slip='0', fee_rate='0.9', other_cost='0',
+                stop=str(entry - side * 50), stop_slip='0', fee_rate='0.9', margin=r.choice(['1', '0.1']), other_cost='0',
                 expires_ms=999)['outcome'] == 'accepted'
     send('fill', execution_id='in', command_id='A', qty=str(D(qty) / 10), price=str(entry), fee=str(fee))
     left, exits, points, wrong = qty, [], 0, 0

@@ -94,7 +94,8 @@ def recount(rows):
             bought, sold = buys(pid), sales(pid)
             size = sum(q for q, _ in bought) - sum(q for _, q, _ in sold)
             cost = open_cost(pid, size)
-            held += cost * m
+            pledge = F(o['margin'])
+            held += cost * m * pledge
             spent = sum(q * p for q, p in bought) - cost
             got = sum(q * p for _, q, p in sold)
             realized += side * (got - spent) * m
@@ -111,7 +112,7 @@ def recount(rows):
                 back = open_cost(pid, first) - open_cost(pid, first - q)
                 done += q
                 if k not in credited:
-                    due += m * (back + side * (q * p - back)) - fee.get(k, 0)
+                    due += m * (back * pledge + side * (q * p - back)) - fee.get(k, 0)
             left = F(0) if pid in cancelled else F(o['qty']) - sum(q for q, _ in bought)
             end, rate = stop_price(o), F(o['fee_rate'])
             bound = F(o['price']) if side == 1 else end
@@ -129,7 +130,7 @@ def recount(rows):
                 for q, p in reversed(bought):
                     rest += loss(min(q, part), p)
                     part -= min(q, part)
-                reserved += m * bound * left * (1 + rate) + other
+                reserved += m * bound * left * (pledge + rate) + other
                 risk += loss(left, F(o['price'])) + rest + other
                 if now is not None or not size:
                     to_stop += loss(left, F(o['price'])) + other

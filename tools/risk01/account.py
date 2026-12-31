@@ -23,7 +23,7 @@ DAY_MS = 86_400_000
 FIELDS = {
     'open': 'account currency cash limits',
     'instrument': 'symbol multiplier tick qty_step',
-    'order': 'command_id symbol side qty price stop stop_slip fee_rate other_cost expires_ms',
+    'order': 'command_id symbol side qty price stop stop_slip fee_rate margin other_cost expires_ms',
     'cancel': 'command_id',
     'cancelled': 'command_id',
     'close': 'command_id position_id qty',
@@ -86,6 +86,7 @@ class Entry:
         self.price = num(e['price'], 0, True)
         self.stop_exec = num(e['stop'], 0, True) - self.side * num(e['stop_slip'], 0)
         self.rate = num(e['fee_rate'], 0)
+        self.margin = num(e['margin'], 0, True)     # 1 is fully paid
         self.other = num(e['other_cost'], 0)
         self.expires = ms(e['expires_ms'])
         self.status = 'open'
@@ -98,7 +99,7 @@ class Entry:
 
     @property
     def held(self):
-        return sum((q * p for q, p in self.lots), ZERO) * self.mult
+        return sum((q * p for q, p in self.lots), ZERO) * self.mult * self.margin
 
     @property
     def working(self):
@@ -116,7 +117,7 @@ class Entry:
     @property
     def reserve(self):
         bound = self.price if self.side == 1 else self.stop_exec
-        cash = self.working * self.mult * bound + self.expected_fee(self.working)
+        cash = self.working * self.mult * bound * self.margin + self.expected_fee(self.working)
         return cash + sum(self.unpriced.values(), ZERO) + (ZERO if self.done else self.other)
 
     def loss_from(self, qty, price):
@@ -189,6 +190,15 @@ class State:
                     return None
                 total += sum((e.side * (mark - p) * q for q, p in e.lots), ZERO) * e.mult
         return total
+
+    def available(self):
+        """Cash for a new order. An open loss on a margin position is not free."""
+        lost = ZERO
+        for e in self.entries.values():
+            if e.lots and e.margin < 1:
+                mark = self.marks[e.symbol][1]
+                lost += sum((e.side * (mark - p) * q for q, p in e.lots), ZERO) * e.mult
+        return self.free + min(lost, ZERO)
 
     def equity(self):
         return None if self.unknown_fee else self.ceiling()
@@ -331,7 +341,7 @@ class Account:
         need(type(e['side']) is int and e['side'] in (1, -1), 'side')
         if e['command_id'] in s.commands:
             return 'duplicate_command', None
-        for k in ('qty', 'price', 'stop', 'stop_slip', 'fee_rate', 'other_cost', 'expires_ms'):
+        for k in ('qty', 'price', 'stop', 'stop_slip', 'fee_rate', 'margin', 'other_cost', 'expires_ms'):
             if e[k] is None:
                 return 'unknown_' + k, None
         spec = s.specs.get(ident(e['symbol']))
@@ -340,7 +350,7 @@ class Account:
         new, stop = Entry(e, spec), num(e['stop'])
         if new.price % spec['tick'] or stop % spec['tick'] or new.qty % spec['qty_step']:
             return 'step', None
-        if new.side * (new.price - stop) <= 0 or new.stop_exec <= 0 or new.rate >= 1:
+        if new.side * (new.price - stop) <= 0 or new.stop_exec <= 0 or new.rate >= 1 or new.margin > 1:
             return 'terms', None
         if s.halted:
             return 'halted', None
@@ -367,7 +377,7 @@ class Account:
             return 'drawdown_room', None
         if s.day_base() - worst >= s.limits['day_loss']:
             return 'day_room', None
-        if new.reserve > s.free:
+        if new.reserve > s.available():
             return 'cash', None
         return None, new
 
@@ -468,8 +478,8 @@ class Account:
                     entry.lots.pop(0)
             result = entry.side * (qty * price * entry.mult - back)
             s.realized += result
-            s.cash -= back
-            s.due[key] = back + result - (fee or ZERO)
+            s.cash -= back * entry.margin
+            s.due[key] = back * entry.margin + result - (fee or ZERO)
             if fee is None:
                 s.unknown_fee.add(key)
             else:
@@ -572,7 +582,7 @@ class Book:
         return book
 
     def _line(self, event, outcome, account):
-        row = dict(schema=2, journal_id=self.id, seq=self.seq + 1, prev=self.head,
+        row = dict(schema=3, journal_id=self.id, seq=self.seq + 1, prev=self.head,
                    event=event, outcome=outcome, state=account.view())
         row['hash'] = hashlib.sha256(canon(row).encode()).hexdigest()
         return row

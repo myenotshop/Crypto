@@ -30,7 +30,7 @@ class Feed:
     def order(self, cid='A', **x):
         return self.send('order', **dict(dict(
             command_id=cid, symbol='X', side=1, qty='1', price='100', stop='90', stop_slip='1',
-            fee_rate='0.001', other_cost='0', expires_ms=10**9), **x))
+            fee_rate='0.001', margin='1', other_cost='0', expires_ms=10**9), **x))
 
     def fill(self, xid, cid='A', qty='1', price='100', fee='0.1', **x):
         return self.send('fill', execution_id=xid, command_id=cid, qty=qty, price=price, fee=fee, **x)
@@ -137,6 +137,25 @@ class Checks(unittest.TestCase):
         self.state(f, realized='-9', due='92.889', equity='990.787')
         f.credit('x2', '92.889')
         self.state(f, free='990.787')
+
+    def test_margin(self):
+        f = feed('100')
+        self.assertEqual(f.order(margin='0.1', qty='4'), dict(outcome='accepted', risk='44.756', reserved='40.4'))
+        f.fill('x1', qty='4', fee='0.4')
+        self.state(f, free='59.6', held='40', equity='99.6')
+        f.mark('92')        # open loss 32 leaves 27.6 for new orders, not 59.6
+        self.assertEqual(f.order('C', margin='0.5', qty='0.6', price='92')['reason'], 'cash')
+        self.assertEqual(f.order('D', margin='0.5', qty='0.5', price='92')['outcome'], 'accepted')
+        f.fill('x2', 'stop:A', '4', '60', '0.24')
+        self.state(f, realized='-160', due='-120.24', equity='-60.64')
+        f.credit('x2', '-120.24')
+        self.state(f, equity='-60.64')
+        self.assertIn('negative_cash', f.view()['halted'])
+        f = feed('100')
+        f.order(margin='0.1', qty='4')
+        f.fill('x1', qty='4', fee='0.4')
+        f.mark('105')       # open profit 20 is not cash either
+        self.assertEqual(f.order('E', margin='0.5', qty='1.3')['reason'], 'cash')
 
     def test_multiplier(self):
         f = feed()
@@ -315,7 +334,7 @@ class Checks(unittest.TestCase):
     def test_unknown_blocks_entry(self):
         for name in LIMITS:
             self.assertEqual(feed(**{name: None}).order()['reason'], 'unknown_limit_' + name)
-        for name in ('qty', 'price', 'stop', 'stop_slip', 'fee_rate', 'other_cost', 'expires_ms'):
+        for name in ('qty', 'price', 'stop', 'stop_slip', 'fee_rate', 'margin', 'other_cost', 'expires_ms'):
             self.assertEqual(feed().order(**{name: None})['reason'], 'unknown_' + name)
         f = feed()
         f.order()
@@ -482,7 +501,7 @@ class Checks(unittest.TestCase):
         self.state(f, free='-0.01', halted=['negative_cash'])
 
     def test_refusals_of_terms(self):
-        bad = dict(stop='100'), dict(stop='101'), dict(side=-1), dict(fee_rate='1'), dict(stop='1', stop_slip='1')
+        bad = dict(margin='1.1'), dict(stop='100'), dict(stop='101'), dict(side=-1), dict(fee_rate='1'), dict(stop='1', stop_slip='1')
         for x in bad:
             self.assertEqual(feed().order(**x)['reason'], 'terms')
         for x in dict(price='100.001'), dict(stop='90.001'), dict(qty='0.05'):
@@ -655,7 +674,7 @@ def random_rows(seed):
             p = price[s]
             x = dict(command_id=f'o{n}', symbol=s, side=side, qty=str(D(r.randint(1, 25)) / 10), price=str(p),
                      stop=str(p - side * r.randint(3, 12)), stop_slip=r.choice(['0', '0.5']),
-                     fee_rate='0.002', other_cost=r.choice(['0', '1']), expires_ms=10**6)
+                     fee_rate='0.002', margin=r.choice(['1', '0.1']), other_cost=r.choice(['0', '1']), expires_ms=10**6)
             if go('order', **x)['outcome'] == 'accepted':
                 entries[x['command_id']] = [x, D(x['qty'])]
         elif roll < .45 and entries:
