@@ -7,7 +7,7 @@ function world(seed=7,{at=START+20*60000,source='учёба',engine='e1',tf='1h'
  const f={text:'',full:0,noread:false,read(){if(f.noread)throw Error('EIO');return f.text},size:()=>Buffer.byteLength(f.text),
   cut(n){if(f.full)throw Error('ENOSPC');f.text=Buffer.from(f.text).subarray(0,n).toString()},
   append(t){if(f.full){if(f.full===2)f.text+=t.slice(0,20);throw Error('ENOSPC')}f.text+=t}};
- const w={m,f,k:null,ids:0,skew:0,open(more={}){return w.k=Keeper.open({io:f,get:m.get,local:()=>m.now+w.skew,mono:()=>m.now+.25,engine,source,plan:{symbol:'BTCUSDT',tf,risk:.01},...more})},
+ const w={m,f,k:null,ids:0,skew:0,slept:0,open(more={}){return w.k=Keeper.open({io:f,get:m.get,local:()=>m.now+w.skew,mono:()=>m.now+.25-w.slept,engine,source,plan:{symbol:'BTCUSDT',tf,risk:.01},...more})},
   async go(ms,step=15000){for(const end=m.now+ms;m.now<end;){m.now=Math.min(end,m.now+step);await w.k.look()}return w.k.view()},
   // До появления сделки: plan или pos.
   async until(ok,max=300*H){for(const end=m.now+max;m.now<end;){m.now+=30000;await w.k.look();if(ok(w.k.view()))return w.k.view()}throw Error('Не дождались.')},
@@ -219,4 +219,38 @@ test('источник отказал дважды подряд: причина 
 });
 test('перезапуск без связи внутри свечи входа: это уже сделка, а не план',async()=>{
  const w=world(11);await w.until(has);w.m.now+=60000;w.m.fail='offline';w.open();await w.go(60000);const v=w.k.view();A.equal(v.plan.started,true);A.equal(v.protection,'unknown');
+});
+test('скачок времени источника вперёд и обратно не оставляет службу «неизвестной»',async()=>{
+ for(const jump of [4000,10000,31000,60000,89000,150000])for(const cold of [false,true]){
+  const w=world(11),get=w.m.get;let on=false;w.open({get:async r=>{const x=await get(r);return on&&r==='time'?{serverTime:x.serverTime+jump}:x}});await w.until(v=>has(v)&&v.protection==='ok');
+  if(cold){w.f.text+='';w.k.stop();on=true;w.open({get:async r=>{const x=await get(r);return on&&r==='time'?{serverTime:x.serverTime+jump}:x}})}
+  on=true;await w.go(15000);on=false;const v=await w.go(5*60000);A.equal(v.alive,true,jump+' '+cold+' '+v.trouble);
+ }
+});
+test('сон компьютера: верные часы, сбитые и поправленные во сне',async()=>{
+ for(const [before,after] of [[0,0],[-120000,0],[H,0],[-H,0],[0,60000]])for(const nap of [60000,10*60000,5*H]){
+  const w=world(11);await w.until(v=>has(v)&&v.protection==='ok');w.skew=before;await w.go(5*60000);w.m.now+=nap;w.slept+=nap;w.skew=after;
+  // Часы прошли, счётчик стоял: до первого опроса уверенности нет.
+  if(before===after)A.equal(w.k.view().protection,'unknown');
+  const v=await w.go(3*60000);A.equal(v.alive,true,[before,after,nap,v.trouble].join(' '));A.ok(v.gapCount>=1);
+ }
+});
+test('источник отстаёт понемногу или замер перед самым закрытием свечи: «стоит» не держится',async()=>{
+ for(const [step,each] of [[15000,4900],[60000,20000],[1000,1000],[3000,3000]]){
+  const w=world(11);await w.until(v=>has(v)&&v.protection==='ok');w.m.fail='stale';w.m.stale=0;let last='';
+  for(let i=0;i<120;i++){w.m.now+=step;w.m.stale+=each;await w.k.look();last=w.k.view().protection;if(w.m.stale>60000)A.equal(last,'unknown',step+' '+i)}
+  w.m.fail='';const v=await w.go(2*60000);A.equal(v.alive,true,v.trouble);
+ }
+});
+test('прыжок часов при нажатии «Закрыть» не задерживает выход; дрожание сети тоже',async()=>{
+ for(const skew of [H,24*H,-H]){const w=world(11);await w.until(v=>has(v)&&v.protection==='ok');w.skew=skew;const v=w.k.view();A.ok(w.send(own,'close').ok);w.skew=0;w.m.now+=1000;await w.k.look();const z=w.k.view();A.equal(z.closing,false,String(skew));A.equal(z.events.at(-1).why,'stas');A.equal(z.events.at(-1).opened,v.deal)}
+ const w=world(11);await w.until(v=>has(v)&&v.protection==='ok'&&w.m.now%H>10*60000);w.m.fail='stale';w.m.stale=150;A.ok(w.send(own,'close').ok);w.m.now+=100;await w.k.look();A.equal(w.k.view().closing,false);
+});
+test('время живое, свечи стоят больше минуты: защита неизвестна, по старой цене не закрываем',async()=>{
+ const w=world(11),get=w.m.get;let cache=null;w.open({get:async r=>{const x=await get(r);if(!r.startsWith('klines'))return x;return cache==='on'?(cache=x):cache||x}});await w.until(v=>has(v)&&v.protection==='ok'&&w.m.now%H<20*60000);
+ cache='on';const v=await w.go(3*60000);A.equal(v.protection,'unknown');A.ok(w.send(own,'close').ok);await w.go(60000);A.equal(w.k.view().closing,true);cache=null;await w.go(15000);const z=w.k.view();A.equal(z.closing,false);A.equal(z.events.at(-1).price,w.m.at(w.m.now));
+});
+test('журнал появился после запуска: прочитан и продолжен',async()=>{
+ const a=world(11);await a.until(has);const text=a.f.text,deal=a.k.view().deal;
+ for(const plan of [undefined,{symbol:'BTCUSDT',tf:'1h',risk:.01}]){const w=world(11);w.m.now=a.m.now;w.m.fail='offline';w.f.text='';w.open({plan});await w.go(60000);w.f.text=text;w.m.fail='';const v=await w.go(60000);A.equal(v.deal,deal);A.equal(v.alive,true)}
 });

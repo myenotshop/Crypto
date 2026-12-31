@@ -84,6 +84,7 @@ test('копии: читаются обратно, семь последних, 
  fs.writeFileSync(path.join(dir,'чужое.txt'),'1');const c=copies(dir),lines=text.split('\n');
  for(let i=0;i<9;i++)A.ok(c.make(lines.slice(0,-1-i).join('\n')+'\n'));A.ok(c.make(text));A.equal(names().length,7);A.ok(fs.existsSync(path.join(dir,'чужое.txt')));
  const old=c.state().at;A.equal(c.make(text.replace('"bars":1','"bars":4')),null);A.match(c.state().error,/повреждён/);A.equal(c.state().at,old);
+ {const f=names().sort((a,b)=>a.match(/\d+/)-b.match(/\d+/)).at(-1),good=fs.readFileSync(path.join(dir,f));fs.writeFileSync(path.join(dir,f),'порча\n');const b=copies(dir).state();A.match(b.error,/не читается/);A.ok(b.at);fs.writeFileSync(path.join(dir,f),good)}
  const from=path.join(dir,'journal-'+(lines.length-1)+'.log'),to=path.join(root,'новая'),cli=(...a)=>spawnSync(process.execPath,[path.join(__dirname,'service.cjs'),'restore',...a],{encoding:'utf8'});
  A.equal(cli(from,w.dir).status,1);A.equal(w.journal(),text);const r=cli(from,to);A.equal(r.status,0,r.stderr);A.match(r.stdout,/паузе/);A.deepEqual(fs.readdirSync(to),['journal.log']);
  // Папка копий недоступна: служба работает, ошибка видна.

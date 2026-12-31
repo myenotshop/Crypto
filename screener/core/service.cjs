@@ -35,7 +35,7 @@ function copies(dir){
  const own=()=>fs.existsSync(dir)?fs.readdirSync(dir).filter(f=>/^journal-\d+\.log$/.test(f)).sort((a,b)=>a.match(/\d+/)-b.match(/\d+/)):[];
  let at=null,error='';
  // Недоступная папка копий не должна мешать вести сделку.
- try{const last=own().at(-1);if(last)at=fs.statSync(path.join(dir,last)).mtimeMs}catch(e){error=e.message}
+ try{for(const f of own().reverse()){const file=path.join(dir,f);if(!Keeper.read(fs.readFileSync(file,'utf8')).broken){at=fs.statSync(file).mtimeMs;break}error='Последняя копия не читается.'}}catch(e){error=e.message}
  return {state:()=>({at,error}),make(text){
   try{
    const j=Keeper.read(text);if(j.broken||!j.s.open)throw Error(j.broken||'Журнал пустой.');
