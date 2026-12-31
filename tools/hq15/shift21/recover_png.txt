@@ -1,0 +1,10 @@
+Indexed numbers / different hashes / available / missing / recoverable by byte identity: 16673 16673 579 16094 0
+Decoded RGB dimensions: {(2560, 1376): 579} distinct RGB arrays: 579 PNG bytes total, min, max: 285276687 333893 789247
+Journal minus 60 fps in ms, nonzero: [(411613, 16)]
+Number of distinct in-cue PNG / cues: 540 244
+Uncovered windows, missing IDs inside / covered windows / outside: 74 7699 8133 262
+Chosen: 74 in cue: 74 links / zoom: {('AB', '-'): 4, ('-', '-'): 14, ('AB', 'A'): 4, ('AB', 'B'): 4, ('AB', 'AB'): 46, ('A', '-'): 1, ('A', 'A'): 1}
+Rejected: swapped PNG, wrong clock, missing row, duplicate row, already present PNG, wrong TSV time.
+Priority / already in 74 / unique total / between cues / coincident links AB / both zoom: 35 4 105 5 18 10
+Priority frames inside missing windows: [40, 79, 107, 119, 123]
+Also in 74: [155658, 251396, 331198, 361838]
