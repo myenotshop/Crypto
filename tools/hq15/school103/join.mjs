@@ -1,5 +1,6 @@
 // 103Л. Read-only verifier for the teacher map. No learner answers, network or media.
 import {readFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
 function compile(read){
   const ok=(x,m)=>{if(!x)throw Error(m)}
   const tab=p=>read(p).trimEnd().split('\n').slice(1).map(l=>l.split('\t'))
@@ -128,6 +129,16 @@ function compile(read){
   }
   ok(index.size===7,'units')
   for(const [id,c] of index)lines.push('**'+id+'** · '+c.join(' / '))
+  // Keep reviewed paragraphs separate from the generated output.
+  const updates=new Map(), raw=read('map-updates.tsv')
+  ok(createHash('sha256').update(raw).digest('hex')==='cf9a42e16b796c933ace66d62f452e81d804f0b37efc58e130a648db24a22952','reviewed paragraphs')
+  for(const [id,order,paragraph,...tail] of tab('map-updates.tsv')){
+    const k=Number(id), list=updates.get(k)||[]
+    ok(Number.isInteger(k)&&k>=1&&k<=89&&list.length+1===+order&&
+      !tail.length&&paragraph.startsWith('[')&&!list.includes(paragraph),'card edit')
+    list.push(paragraph)
+    updates.set(k,list)
+  }
   const extraLinks=[]
   const edit=(s,a,b)=>{ok(s.includes(a),'prior wording');return s.replace(a,b)}
   for(let i=1;i<=89;i++){
@@ -179,6 +190,12 @@ function compile(read){
       const [t,title,body,path]=note
       const p='**'+title+'** · '+body+'\n\nСверка по SRT · '+link(t)+' · [Основание и ограничения]('+path+')'
       block=edit(block,'**Изменение условия**',p+'\n\n**Изменение условия**')
+    }
+    if(updates.has(i)){
+      const parts=block.split('\n\n')
+      ok(parts[0]==='<a id="r'+i+'"></a>'&&parts[1].startsWith('## ')&&parts[2],'paragraph target')
+      parts.splice(3,0,...updates.get(i))
+      block=parts.join('\n\n')
     }
     lines.push(block)
     if(more.has(i))lines.push('**Смежные фрагменты** · '+more.get(i).join(' · '))
@@ -264,6 +281,9 @@ function checkJoin(read){
   test('clarify.tsv','Фактическое переключение не доказано','Переход состоялся','period 25')
   test('clarify.tsv','выбор H1 или M15','обязательно H1 и затем M15','period 29')
   test('clarify.tsv','Три M15 не равны трём H1','Три M15 равны трём H1','period 29')
+  test('map-updates.tsv','43\t1\t','44\t1\t','reviewed paragraphs')
+  test('map-updates.tsv','[Слух и кадры](cursor.md)','', 'reviewed paragraphs')
+  test('map-updates.tsv','[Проверка опоры A](anchor.md)','пропуск','reviewed paragraphs')
   const rows=result['lesson.tsv'].trim().split('\n').slice(1).map(l=>l.split('\t'))
   ensure(rows.every((a,i)=>a.length===12&&+a[0]===i+1&&a.slice(4).some(v=>v!=='-')&&((a[11]==='-')===a.slice(4,11).some(v=>v!=='-'))),'full')
   const parts=result['lesson.md'].split('<a id="r')
