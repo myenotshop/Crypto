@@ -1,0 +1,108 @@
+"""R11. Break account.py on purpose, one place at a time. Every break must fail a test.
+
+Works in temporary copies. Usage: python3 mutate.py
+"""
+from concurrent.futures import ThreadPoolExecutor
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+HERE = Path(__file__).parent
+BREAKS = [
+    ('second order ignores the reserve', 'if new.reserve > s.free:', 'if new.reserve > s.cash:'),
+    ('cash check removed', 'if new.reserve > s.free:', 'if False:'),
+    ('cash boundary', 'if new.reserve > s.free:', 'if new.reserve >= s.free:'),
+    ('reserve without fee', 'cash = self.working * self.mult * bound + self.expected_fee(self.working)',
+     'cash = self.working * self.mult * bound'),
+    ('short reserve by limit price', 'bound = self.price if self.side == 1 else self.stop_exec\n        cash',
+     'bound = self.price\n        cash'),
+    ('reserve released on request', "if self.status in ('open', 'cancelling')", "if self.status == 'open'"),
+    ('other cost not reserved', '(ZERO if self.done else self.other)', 'ZERO'),
+    ('exit fee missing from risk', 'self.rate * (price + self.stop_exec))', 'self.rate * price)'),
+    ('slippage ignored', 'num(e[\'stop\'], 0, True) - self.side * num(e[\'stop_slip\'], 0)', "num(e['stop'], 0, True)"),
+    ('slippage wrong side', "- self.side * num(e['stop_slip'], 0)", "+ self.side * num(e['stop_slip'], 0)"),
+    ('multiplier lost in result', 'e.side * (mark - p) * q for q, p in e.lots), ZERO) * e.mult',
+     'e.side * (mark - p) * q for q, p in e.lots), ZERO)'),
+    ('open loss frees total risk', 'sum((x.risk for x in active), new.risk)',
+     'sum((x.to_stop(s.marks[x.symbol][1]) for x in active), new.risk)'),
+    ('order risk boundary', "new.risk > s.limits['order_risk']", "new.risk >= s.limits['order_risk']"),
+    ('order risk ignored', "if new.risk > s.limits['order_risk']:", 'if False:'),
+    ('total risk boundary', "new.risk) > s.limits['total_risk']", "new.risk) >= s.limits['total_risk']"),
+    ('drawdown room ignored', "if s.peak - worst >= s.limits['drawdown']:", 'if False:'),
+    ('drawdown room boundary', "if s.peak - worst >= s.limits['drawdown']:", "if s.peak - worst > s.limits['drawdown']:"),
+    ('room from start, not peak', 'if s.peak - worst >=', 'if s.initial - worst >='),
+    ('drawdown boundary', 'fall >= limit', 'fall > limit'),
+    ('no halt at the limit', 'if limit is not None and fall >= limit:', 'if False:'),
+    ('drawdown from start, not peak', 'fall = s.peak - top', 'fall = s.initial - top'),
+    ('peak never rises', 's.peak = max(s.peak, equity)', 'pass'),
+    ('max drawdown forgets', 's.max_dd = max(s.max_dd, fall)', 's.max_dd = fall'),
+    ('halt ignored by orders', "        if s.halted:\n            return 'halted', None\n", ''),
+    ('halt leaves orders working', "if e.status == 'open' and e.left:\n                e.status = 'cancelling'\n        outcome",
+     "if False:\n                pass\n        outcome"),
+    ('halt blocks exits', "        if entry is None or not entry.lots:", "        if s.halted or entry is None or not entry.lots:"),
+    ('negative cash allowed', 'if s.free < 0:', 'if False:'),
+    ('unknown fee taken as zero', 'return None if self.unknown_fee else self.ceiling()', 'return self.ceiling()'),
+    ('unknown charge taken as zero', 'or any(v is None for v in self.charges.values())', ''),
+    ('lost price hidden', "s.marks[e['symbol']] = e['occurred_ms'], price\n        return", "s.marks[e['symbol']] = e['occurred_ms'], price or s.marks[e['symbol']][1]\n        return"),
+    ('unknown limit skipped', "            if s.limits[k] is None:\n                return 'unknown_limit_' + k, None",
+     "            if s.limits[k] is None:\n                s.limits[k] = D(10**9)"),
+    ('breach behind unknown fee', 'if top is not None:', 'if equity is not None:'),
+    ('old price accepted', "if e['occurred_ms'] < s.marks[e['symbol']][0]:", 'if False:'),
+    ('stale price accepted', "s.limits['mark_age_ms']:", '10**12:'),
+    ('sale proceeds spent early', 's.cash -= back\n', 's.cash += result\n'),
+    ('repeated fill booked again', "            if s.fills[key] == fact:\n                return dict(outcome='duplicate')\n            return self._conflict(s, e, 'execution_changed')", '            pass'),
+    ('changed fill treated as repeat', 'if s.fills[key] == fact:', 'if True:'),
+    ('changed credit treated as repeat', 'if s.credited[key] == amount', 'if True'),
+    ('credit of any amount', 'if key not in s.due or s.due[key] != amount:', 'if key not in s.due:'),
+    ('changed event treated as repeat', 'if old and old[0] == body:', 'if old:'),
+    ('overfill of entry', 'if qty > x.left:', 'if False:'),
+    ('overfill of exit', "if qty > entry.held_qty or (c['left'] is not None and qty > c['left']):", 'if qty > entry.held_qty:'),
+    ('newest lot sold first', "lot = entry.lots[0]", "lot = entry.lots[-1]"),
+    ('entry fee lost', "                s.cash -= fee\n                s.costs += fee\n", '                pass\n'),
+    ('exit fee lost', 's.due[key] = back + result - (fee or ZERO)', 's.due[key] = back + result'),
+    ('fill worse than limit hidden', "'worse_than_limit' if x.side * (price - x.price) > 0 else", ''),
+    ('fee above plan hidden', "'fee_above_plan' if fee is not None and fee > qty * price * x.mult * x.rate\n                     else None", 'None'),
+    ('late fill hidden', "'fill_after_expiry' if e['occurred_ms'] >= x.expires else", ''),
+    ('expiry boundary', "if e['received_ms'] >= new.expires:", "if e['received_ms'] > new.expires:"),
+    ('close beyond position', 'qty + pending > entry.held_qty', 'qty > entry.held_qty'),
+    ('entry goes on while closing', "        if entry.status == 'open' and entry.left:\n            entry.status = 'cancelling'\n", ''),
+    ('inexact arithmetic', 'EXACT = Context(prec=200, traps=[Inexact, InvalidOperation])', 'EXACT = Context(prec=5)'),
+    ('float accepted', "need(type(x) is str and NUMBER.fullmatch(x), 'amount must be decimal text')\n    x = D(x)", 'x = D(str(x))'),
+    ('stored result not compared', 'need(canon(row) == canon(book._line(', 'need(True or canon(row) == canon(book._line('),
+    ('torn line accepted', "if not data.endswith(b'\\n'):", 'if not data:'),
+    ('second writer unnoticed', 'need(self.path.stat().st_size == self.size,', 'need(True,'),
+    ('book goes on after a failed write', 'self.broken = True      #', 'self.broken = False     #'),
+    ('head not compared', 'need(expect_head in (None, book.head),', 'need(True,'),
+]
+
+
+def attempt(job):
+    name, old, new = job
+    source = (HERE / 'account.py').read_text(encoding='utf-8')
+    if old is not None:
+        if source.count(old) != 1:
+            return name, f'found {source.count(old)} places'
+        source = source.replace(old, new)
+    with tempfile.TemporaryDirectory() as folder:
+        for x in ('audit.py', 'test_account.py'):
+            shutil.copy(HERE / x, folder)
+        (Path(folder) / 'account.py').write_text(source, encoding='utf-8')
+        run = subprocess.run([sys.executable, '-B', '-m', 'unittest', '-f'], cwd=folder,
+                             capture_output=True, text=True, timeout=120)
+    return name, 'passed' if run.returncode == 0 else 'failed'
+
+
+if __name__ == '__main__':
+    # Without this control "every break is caught" would mean nothing.
+    if attempt(('unchanged', None, None))[1] != 'passed':
+        sys.exit('The unchanged code fails its tests: nothing measured')
+    with ThreadPoolExecutor(os.cpu_count() or 2) as pool:
+        results = list(pool.map(attempt, BREAKS))
+    missed = [r for r in results if r[1] != 'failed']
+    print(f'unchanged: passed. Breaks: {len(BREAKS)}, caught: {len(BREAKS) - len(missed)}')
+    for name, what in missed:
+        print('NOT CAUGHT', name, what)
+    sys.exit(bool(missed))
