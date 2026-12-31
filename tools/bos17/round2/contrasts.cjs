@@ -1,24 +1,24 @@
 'use strict'
 // Post-hoc sensitivity. One sign for all assets and rules in a UTC block.
 // This tests a symmetry assumption. It is not exact for skewed or serially dependent market data.
-const {study,control,rules,net,save,sum,fmt}=require('./report.cjs')
+const {primary,study,control,rules,net,save,sum,fmt}=require('./report.cjs')
 const comparisons=[['big15','close3'],['close2','delay'],['close2','close3'],['big15','big15third'],['body3sum','close3']]
 const contrasts=[...rules.map(k=>[k,'skip']),...comparisons]
 let out=[['sample','width_weeks','blocks','nonzero_blocks','events','left','right','gross_delta_bp','cost_drag_bp','net_delta_bp','net10_delta_bp','q95_max_abs','low','high','sign_tail_single','sign_tail_max']]
 const pay=(e,k,cost)=>k==='skip'?0:net(e.orders[k],cost)
 const trials=20000
-function run(sample,es,width){
+function run(sample,es,width,basis=6){
  const block=new Map()
  for(let e of es){
    let w=Math.floor((e.t/86400+3)/(7*width))
    if(!block.has(w))block.set(w,new Float64Array(contrasts.length))
-   contrasts.forEach(([a,b],i)=>{block.get(w)[i]+=pay(e,a,6)-pay(e,b,6)})
+   contrasts.forEach(([a,b],i)=>{block.get(w)[i]+=pay(e,a,basis)-pay(e,b,basis)})
  }
  let weights=[...block.values()],n=es.length,m=weights.length
  let seed=73311
  const rand=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return seed>>>0}
  const delta=cost=>contrasts.map(([a,b])=>sum(es.map(e=>pay(e,a,cost)-pay(e,b,cost)))/n)
- const gross=delta(0),target=delta(6),stress=delta(10)
+ const gross=delta(0),target=delta(basis),stress=delta(10)
  const maxima=[],single=target.map(()=>0)
  let times=m<=15?2**m:trials
  for(let q=0;q<times;q++){
@@ -47,3 +47,13 @@ for(let w of [1,2]){
  if(control.length)run('extra',control,w)
 }
 save('contrasts',out)
+
+// Supplemental price-only and hourly checks. Keep the 18-block original output separate.
+out=[out[0].map(v=>v==='net_delta_bp'?'tested_delta_bp':v==='cost_drag_bp'?'cost_drag_at_test_rate':v)]
+for(let w of [1,2]){
+ run('M15_gross',study,w,0)
+ let hourly=primary.filter(e=>e.tf==='1h')
+ run('H1_net6',hourly,w)
+ run('H1_gross',hourly,w,0)
+}
+save('contrasts_extra',out)

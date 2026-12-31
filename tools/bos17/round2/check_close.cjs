@@ -18,6 +18,7 @@ function verify(b,e,k,last){
  return 'pass'
 }
 const table=[['tf','mode','rule','n','signals','expired','one_close','returned','pass','gap','busy','filled','goal','stop','both','timeout','positive6','gross_fill','net6_fill','net6_event']]
+const periods=[['period',...table[0]]]
 const groups=new Map()
 for(let e of primary){
  let key=[e.block,e.coin,e.tf].join('/')
@@ -42,18 +43,22 @@ for(let last of [false,true]){
   all.push(...lock(z))
  }
  for(let tf of ['15m','1m','3m','1h']){
-  let xs=all.filter(e=>e.tf===tf)
+  for(let period of (tf==='15m'?['combined','older','recent']:['combined'])){
+  let xs=all.filter(e=>e.tf===tf&&(period==='combined'||e.block===period))
   for(let k of rules){
    let n=token=>xs.filter(e=>e.reason[k]===token).length
    let q=xs.map(e=>e.orders[k]),v=q.filter(t=>t.why==='filled'),cnt=v.length
    const avg=c=>sum(v.map(x=>net(x,c)))/cnt
    if(['close2','close3','big15','big2','retry'].includes(k))assert.equal(n('one')+n('returned'),0)
    assert.equal(n('pass'),q.filter(t=>t.why!=='absent').length)
-   table.push([tf,last?'two_and_last':'two',k,xs.length,xs.length-n('absent'),...['expired','one','returned','pass'].map(n),...['gap','busy'].map(w=>q.filter(t=>t.why===w).length),cnt,...['goal','stop','ambiguous','time'].map(w=>v.filter(t=>t.kind.startsWith(w)).length),v.filter(t=>net(t,6)>0).length,fmt(avg(0)),fmt(avg(6)),fmt(sum(v.map(x=>net(x,6)))/xs.length)])
+   const result=[tf,last?'two_and_last':'two',k,xs.length,xs.length-n('absent'),...['expired','one','returned','pass'].map(n),...['gap','busy'].map(w=>q.filter(t=>t.why===w).length),cnt,...['goal','stop','ambiguous','time'].map(w=>v.filter(t=>t.kind.startsWith(w)).length),v.filter(t=>net(t,6)>0).length,fmt(avg(0)),fmt(avg(6)),fmt(sum(v.map(x=>net(x,6)))/xs.length)]
+   if(period==='combined')table.push(result)
+   else periods.push([period,...result])
+  }
   }
  }
 }
-save('check_close',table)
+save('check_close',table);save('check_periods',periods)
 for(let d of [1,-1]){
  let e={s:{body2:1,body3:2},direction:d,ref:100,j:0,when:13}
  assert.equal(verify({c:[100+d,100-d]},e,'body2',false),'one')
