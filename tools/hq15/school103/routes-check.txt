@@ -23,3 +23,7 @@ rejected 15/15 then restored
 source mutation rejected negation 2089–2090
 source mutation rejected SRT address 2089
 source mutation rejected SRT address 2090
+single-source mutation rejected card 18
+single-source mutation rejected mark 13
+single-source mutation rejected mark 14
+map-only 444 pairs, 337 cues, 64 ranges, 32 passages
