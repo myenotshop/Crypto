@@ -4,7 +4,7 @@ const {study,save}=require('./report.cjs')
 function counter(){return {body:0,close:0,tBody:null,tClose:null,gap:false,equal:false,flat:false,previous:null,pause:0}}
 function run(y,initial,reverse,end,allowMixed=false){
  const a=counter(),r=counter(),f=counter()
- let top=-Infinity,peak=-1,pull=[],turn=null,loose=false,strictPull=false
+ let top=-Infinity,peak=-1,pull=[],turn=null,loose=false,strictPull=false,tied=false,resetOnOpposite=false
  const flags=z=>z.gap||z.equal||z.flat
  function tick(z,x,w,dir,i){
    if(z.tClose!==null)return
@@ -20,7 +20,7 @@ function run(y,initial,reverse,end,allowMixed=false){
    }
  }
  function answer(label,i){
-   return {label,i,peak,turn,strictPull,loose,bosBody:a.tBody,bosClose:a.tClose,confBody:f.tBody,confClose:f.tClose,
+   return {label,i,tied,resetOnOpposite,backBodies:r.body,peak,turn,strictPull,loose,bosBody:a.tBody,bosClose:a.tClose,confBody:f.tBody,confClose:f.tClose,
      reverseBody:r.tBody,reverseClose:r.tClose,pause:Math.max(a.pause,f.pause),gap:a.gap||f.gap||r.gap,
      flat:a.flat||f.flat||r.flat,equal:a.equal||f.equal||r.equal}
  }
@@ -32,7 +32,7 @@ function run(y,initial,reverse,end,allowMixed=false){
    if(r.tClose!==null)return answer('reverse',i)
    if(i===end&&a.tBody===null)return answer('no_three_bodies',i)
    if(turn===null){
-     if(x[3]>=top){top=x[3];peak=i;pull=[]}
+     if(x[3]>=top){if(x[3]===top)tied=true;if(x[1]<x[0])resetOnOpposite=true;top=x[3];peak=i;pull=[]}
      else if(x[1]<x[0])pull.push(i)
      if(pull.length>=3&&pull.at(-1)===i){
        const [p,q,t]=pull.slice(-3)
@@ -56,7 +56,7 @@ function run(y,initial,reverse,end,allowMixed=false){
 }
 
 const labels=['no_three_bodies','reverse','no_pull','only_loose','pending','body_without_close','loose_pull','bos_pending_at_pull','opposite_body_first','body_before_close','flagged','strict_path']
-const out=[['horizon','pull_rule','sample','n',...labels,'any_gap','any_equal','any_flat','any_pause','turn_at_or_before_C1plus5','turn_before_C1plus8','path_before_C1plus11']]
+const out=[['horizon','pull_rule','sample','n',...labels,'any_gap','any_equal','any_flat','any_pause','turn_at_or_before_C1plus5','turn_before_C1plus8','path_before_C1plus11','strict_first_both','strict_after_earlier_mixed','strict_equal_extreme','strict_reset_opposed','strict_opposite_1_or_2']]
 const cache=new Map()
 for(let cap of [24,48,96])for(let mixed of [false,true]){
  let eligible=[]
@@ -79,7 +79,11 @@ for(let cap of [24,48,96])for(let mixed of [false,true]){
   if(a.label==='strict_path'){
    assert(a.bosClose<=a.turn&&a.turn<a.confClose&&a.bosBody===a.bosClose&&a.confBody===a.confClose&&a.strictPull)
   }
-  eligible.push({a,e,end})
+  if(a.label==='strict_path'){
+    let alt=run(y,d*e.ref,d*e.stop,end,true)
+    a.same=alt.turn===a.turn&&alt.label==='strict_path'
+   }
+   eligible.push({a,e,end})
  }
 
  for(let name of ['all','close2','close3','big15','big2','retry','body3min2']){
@@ -87,7 +91,7 @@ for(let cap of [24,48,96])for(let mixed of [false,true]){
    let count=f=>es.filter(({a,end})=>f(a,end)).length
    let buckets=labels.map(k=>count(a=>a.label===k))
    assert.equal(buckets.reduce((a,b)=>a+b,0),es.length)
-   out.push([cap,mixed?'mixed':'strict',name,es.length,...buckets,...['gap','equal','flat','pause'].map(k=>count(a=>a[k])),count((a,n)=>a.turn!==null&&a.turn<=n),count((a,n)=>a.turn!==null&&a.turn<n+3),count((a,n)=>a.label==='strict_path'&&a.i<n+6)])
+   out.push([cap,mixed?'mixed':'strict',name,es.length,...buckets,...['gap','equal','flat','pause'].map(k=>count(a=>a[k])),count((a,n)=>a.turn!==null&&a.turn<=n),count((a,n)=>a.turn!==null&&a.turn<n+3),count((a,n)=>a.label==='strict_path'&&a.i<n+6),count(a=>a.same===true),count(a=>a.same===false),count(a=>a.label==='strict_path'&&a.tied),count(a=>a.label==='strict_path'&&a.resetOnOpposite),count(a=>a.label==='strict_path'&&a.backBodies>0&&a.backBodies<3)])
  }
 }
 const seq=[[9,11,8,12],[11,13,10,14],[13,15,12,16],[15,14,13,15.5],[14,13,12,14.5],[13,12,11,13.5],[12,17,11,18],[17,18,16,19],[18,19,17,20]]
