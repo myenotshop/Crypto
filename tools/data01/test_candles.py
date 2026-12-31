@@ -172,6 +172,74 @@ class Time(unittest.TestCase):
                 C.group(rows, a, b)
 
 
+class Payments(unittest.TestCase):
+    """Сутки по 8 ч, потом 4 ч, 1 ч и снова 4 ч. На каждом стыке шаг ещё прежний."""
+    END = T0 + 72 * C.HOUR
+
+    def make(self):
+        out, at = [], 0
+        for hours, until in ((8, 24), (4, 48), (1, 56), (4, 72)):
+            while at < until:
+                out.append([T0 + at * C.HOUR + len(out) % 7, hours, len(out) / 1e5])
+                at += hours
+        return out
+
+    def refuse(self, code, raw, at=None, start=T0, listed=None):
+        with self.assertRaises(C.Refused) as e:
+            C.payments(raw, start, self.END, listed)
+        self.assertEqual(e.exception.code, 'funding_' + code)
+        if at is not None:
+            self.assertEqual(e.exception.at, at)
+
+    def test_good(self):
+        raw = self.make()
+        rows, report = C.payments(raw, T0, self.END)
+        self.assertEqual(rows, [[t, r] for t, _, r in raw])
+        self.assertEqual(report, {'payments': len(raw), 'copies_removed': 0, 'interval_change_unsure': [T0 + 24 * C.HOUR, T0 + 48 * C.HOUR]})
+
+    def test_every_loss_copy_conflict(self):
+        raw = self.make()
+        for i, item in enumerate(raw):
+            self.refuse('missing', raw[:i] + raw[i + 1:])
+            rows, report = C.payments(raw[:i + 1] + [list(item)] + raw[i + 1:], T0, self.END)
+            self.assertEqual((len(rows), report['copies_removed']), (len(raw), 1))
+            twin = [item[0], item[1], item[2] + 1e-6]
+            self.refuse('conflict', raw[:i + 1] + [twin] + raw[i + 1:], at=item[0])
+            for bad in (float('nan'), float('inf'), 1., -1.):
+                self.refuse('values', raw[:i] + [[item[0], item[1], bad]] + raw[i + 1:])
+            for bad in (0, 3, 12):
+                self.refuse('grid', raw[:i] + [[item[0], bad, item[2]]] + raw[i + 1:])
+            for shift in (1100, -1100, 30 * M):
+                self.refuse('grid', raw[:i] + [[item[0] + shift, item[1], item[2]]] + raw[i + 1:])
+        self.refuse('missing', [])
+        self.refuse('grid', [[T0 + 4 * C.HOUR, 8, 0.]])
+
+    def test_order_outside_edges(self):
+        raw = self.make()
+        self.refuse('order', raw[:9] + [raw[2]] + raw[9:], at=raw[2][0])
+        self.refuse('outside', raw + [[self.END, 4, 0.]])
+        self.refuse('outside', [[T0 - 8 * C.HOUR, 8, 0.]] + raw)
+        self.refuse('missing', raw[:-1], at=T0 + 68 * C.HOUR)
+        self.refuse('missing', raw[1:], at=T0)
+
+    def test_listing(self):
+        raw = self.make()
+        for late in (-1, 0):                                 # торги начались не позже окна
+            C.payments(raw, T0, self.END, T0 + late)
+        for born in (1, 8 * C.HOUR - 1):
+            self.assertEqual(len(C.payments(raw[1:], T0, self.END, T0 + born)[0]), len(raw) - 1)
+            self.refuse('missing', raw[2:], at=T0 + 8 * C.HOUR, listed=T0 + born)
+            self.refuse('missing', raw, listed=T0 + born)
+        self.assertEqual(len(C.payments(raw[2:], T0, self.END, T0 + 8 * C.HOUR)[0]), len(raw) - 2)
+
+    def test_interval_change(self):
+        h = C.HOUR
+        big = [[T0, 8, 0.], [T0 + 8 * h, 4, 0.], [T0 + 12 * h, 4, 0.]]
+        self.assertEqual(C.payments(big, T0, T0 + 16 * h)[1]['interval_change_unsure'], [T0 + 8 * h])
+        small = [[T0, 8, 0.], [T0 + 4 * h, 4, 0.], [T0 + 8 * h, 4, 0.]]
+        self.assertEqual(C.payments(small, T0, T0 + 12 * h)[1]['interval_change_unsure'], [])
+
+
 class Files(unittest.TestCase):
     """Архив подменён словарём url → байты."""
 
@@ -215,7 +283,21 @@ class Files(unittest.TestCase):
                 if born and a < born < b:
                     start = born // size * size
                 self.put(symbol, frame, m, make((b - start) // size, frame, start))
-            self.pack(f'fundingRate/{symbol}', f'{symbol}-fundingRate-{m}', ['calc_time,funding_interval_hours,last_funding_rate', f'{a},8,0.0001'])
+            begin = a if not (born and a < born < b) else (born // (8 * C.HOUR) + 1) * 8 * C.HOUR
+            self.rates(symbol, m, range(begin, b, 8 * C.HOUR))
+
+    def rates(self, symbol, month, times):
+        self.pack(f'fundingRate/{symbol}', f'{symbol}-fundingRate-{month}',
+                  ['calc_time,funding_interval_hours,last_funding_rate'] + [f'{t + 3},8,0.0001' for t in times])
+
+    def test_lost_payment_writes_nothing(self):
+        self.coin('AUSDT'), self.coin('BUSDT')
+        times = list(range(*C.edge('2024-02'), 8 * C.HOUR))
+        self.rates('BUSDT', '2024-02', times[:40] + times[41:])
+        self.assertIn('funding_missing', self.run_main('AUSDT,BUSDT')[0])
+        self.assertEqual(os.listdir(self.dir), [])
+        self.pack('fundingRate/BUSDT', 'BUSDT-fundingRate-2024-02', ['1,8'])
+        self.assertIn('unreadable', self.run_main('BUSDT')[0])
 
     def run_main(self, symbols, first='2024-01', last='2024-02', name='out'):
         text, folder = io.StringIO(), os.path.join(self.dir, name)
@@ -233,7 +315,7 @@ class Files(unittest.TestCase):
         with open(os.path.join(folder, 'AUSDT.json'), encoding='utf8') as f:
             got = json.load(f)
         self.assertEqual(len(got['rows']), 60 * 96)
-        self.assertEqual(got['check']['funding'], 'не проверено')
+        self.assertEqual(got['check']['funding'], {'payments': 180, 'copies_removed': 0, 'interval_change_unsure': []})
         self.assertEqual(os.listdir(self.dir), ['out'])
 
     def test_one_bad_coin_writes_nothing(self):

@@ -26,6 +26,7 @@ ROOT = 'https://data.binance.vision/data/futures/um/monthly/'
 INDEX = 'https://s3-ap-northeast-1.amazonaws.com/data.binance.vision'
 CLOSED_FROM = '2026-07'
 MINUTE = 60000
+HOUR = 60 * MINUTE
 SIZE = {'1m': MINUTE, '3m': 3 * MINUTE, '5m': 5 * MINUTE, '15m': 15 * MINUTE,
         '1h': 60 * MINUTE, '4h': 240 * MINUTE, '1d': 1440 * MINUTE}
 
@@ -85,6 +86,44 @@ def complete(raw, frame, start, end, now, listed=None):
         raise Refused('missing', want, f'нет свечей: {(end - want) // size}')
     return rows, {'frame': frame, 'start': start, 'end': end, 'first': first, 'listed': listed,
                   'bars': len(rows), 'copies_removed': copies, 'partial_listing_removed': partial}
+
+
+def payments(raw, start, end, listed=None):
+    """raw: [время, интервал в часах, ставка] → [[время, ставка]] окна [start, end) и отчёт либо Refused. Условия в FUNDING.md."""
+    rows, copies, unsure, last, slot = [], 0, [], None, None
+    for item in raw:
+        t, hours, rate = item
+        at = (t + HOUR // 2) // HOUR * HOUR
+        if hours not in (1, 2, 4, 8) or abs(t - at) > 1000 or at % (hours * HOUR):
+            raise Refused('funding_grid', t)
+        if not start <= at < end:
+            raise Refused('funding_outside', t)
+        if not abs(rate) < 1:                     # отсекает и нечисла
+            raise Refused('funding_values', t)
+        if last is None:
+            first = start if listed is None or listed <= start else (listed // (hours * HOUR) + 1) * hours * HOUR
+            if at != first:
+                raise Refused('funding_missing', first)
+        elif at < slot:
+            raise Refused('funding_order', t)
+        elif at == slot:
+            if list(item) != list(last):
+                raise Refused('funding_conflict', t)
+            copies += 1
+            continue
+        else:
+            gap = (at - slot) // HOUR
+            if gap not in (last[1], hours):
+                raise Refused('funding_missing', slot + min(last[1], hours) * HOUR)
+            if gap > min(last[1], hours):
+                unsure.append(at)                 # интервал сменился, потерю внутри исключить нельзя
+        rows.append([t, rate])
+        last, slot = item, at
+    if last is None:
+        raise Refused('funding_missing', start)
+    if end - slot > last[1] * HOUR:
+        raise Refused('funding_missing', slot + last[1] * HOUR)
+    return rows, {'payments': len(rows), 'copies_removed': copies, 'interval_change_unsure': unsure}
 
 
 def available(rows, frame, now):
@@ -164,6 +203,14 @@ def bars(symbol, frame, month):
         raise Refused('unreadable', None, f'{symbol} {frame} {month}')
 
 
+def rates(symbol, month):
+    try:
+        return [[int(r[0]), int(r[1]), float(r[2])]
+                for r in table(f'fundingRate/{symbol}', f'{symbol}-fundingRate-{month}')]
+    except (ValueError, IndexError):
+        raise Refused('unreadable', None, f'{symbol} ставки {month}')
+
+
 def birth(symbol, first):
     """Первая минута торгов, если архив M1 начинается не раньше месяца first. Иначе None: торги шли раньше.
 
@@ -192,9 +239,8 @@ def load(symbol, frame, first, last, pool):
         names = [m for m in names if edge(m)[1] > listed]
     raw = [r for part in pool.map(lambda m: bars(symbol, frame, m), names) for r in part]
     rows, report = complete(raw, frame, edge(first)[0], edge(last)[1], time.time() * 1000, listed)
-    fund = [[int(r[0]), float(r[2])] for part in
-            pool.map(lambda m: table(f'fundingRate/{symbol}', f'{symbol}-fundingRate-{m}'), names) for r in part]
-    report['funding'] = 'не проверено'
+    raw = [r for part in pool.map(lambda m: rates(symbol, m), names) for r in part]
+    fund, report['funding'] = payments(raw, edge(first)[0], edge(last)[1], listed)
     return {'symbol': symbol, 'rows': [[*r[:5], round(r[5])] for r in rows], 'funding': fund, 'check': report}
 
 
