@@ -1,0 +1,21 @@
+cues / direct cases / indirect only / combined / unaffected
+- 0 0 0 450
+1233 11 14 25 425
+1645 8 12 20 430
+1233,1645 19 26 45 405
+1647 8 12 20 430
+1233,1647 19 26 45 405
+1645,1647 8 12 20 430
+1233,1645,1647 19 26 45 405
+set / all / direct / indirect only / unaffected
+episode 274 4 14 256
+residual 62 4 4 54
+skill 24 4 6 14
+text 60 4 2 54
+comment 30 3 0 27
+indirect only A/episode68 B/episode68 A/episode69 B/episode69 A/episode70 B/episode70 A/episode72 B/episode72 A/episode94 B/episode94 A/episode95 B/episode95 A/episode97 B/episode97 A/residual67 B/residual67 A/residual68 B/residual68 A/skill5 B/skill5 A/skill6 B/skill6 A/skill8 B/skill8 A/text19 B/text19
+direct min lower_median max 2 2 19 max at 2044
+indirect min lower_median max 2 14 37 max at 2029 2030 2031
+combined min lower_median max 4 18 40 max at 2068
+direction checks 2324 overlay cases 45 references 65 rejected 287
+Only address dependencies, no rewrite or content approval.
