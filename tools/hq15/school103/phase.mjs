@@ -1,9 +1,9 @@
 // Teacher index only. No network, media, learner, model client or assessment keys.
 import {readFileSync,writeFileSync} from 'node:fs'
 const get=p=>readFileSync(new URL(p,import.meta.url),'utf8')
-const names=["78/cue_notes.json","81/frames.tsv","89/extrema.tsv","89/README.md","102/index.tsv","103/edges.tsv","103/impact.tsv","103/routes.tsv"]
+const names=["78/cue_notes.json","81/frames.tsv","89/extrema.tsv","89/README.md","102/index.tsv","103g/edges.tsv","103g/impact.tsv","103/routes.tsv"]
 const order='up1 min1 high1 target line1 up2 min2 high2 line2 shadow downBodies down oldTop alternative counter low open level test two word three point aside top line3 ifUp stillDown'
-const preconditions={min1:'up1',target:'high1',line1:'min1',up2:'target',min2:'up2',line2:'min2',shadow:'line2',downBodies:'line2',down:'downBodies',oldTop:'down high2',alternative:'down oldTop',counter:'down',low:'counter',open:'low',level:'low',test:'level',two:'level',word:'level',three:'two',point:'three',top:'point',line3:'top',ifUp:'line3',stillDown:'three'}
+const preconditions={min1:'up1',target:'high1',line1:'min1',up2:'target',min2:'up2',line2:'min2',shadow:'line2',downBodies:'line2',down:'downBodies',oldTop:'down high2',alternative:'down oldTop',counter:'down',low:'counter',open:'low',level:'low',test:'level',two:'level',word:'level',three:'two',point:'three',top:'three',line3:'top',ifUp:'line3',stillDown:'three'}
 const source="https://github.com/myenotshop/Crypto/blob/1edc9690eceee9edcc1c8ee45c59e0323a350ebe/%D0%BA%D1%83%D1%80%D1%81-%D1%82%D1%80%D0%B0%D0%BD%D1%81%D0%BA%D1%80%D0%B8%D0%BF%D1%86%D0%B8%D0%B8/1.%20%D0%9B%D0%B5%D0%BA%D1%86%D1%96%D1%8F%20%D0%A1%D1%82%D1%80%D1%83%D0%BA%D1%82%D1%83%D1%80%D0%B0%20%D1%80%D0%B8%D0%BD%D0%BA%D1%83.srt?plain=1#L"
 const bounds=["1489/1496/67","1497/1499/48","1507/1514/47","1519/1522/67","1526/1530/62","1532/1535/67","1536/1539/48","1555/1559/47","1560/1571/62","1576/1580/64","1582/1587/64","1588/1589/62","1590/1592/63","1593/1597/65","1598/1611/9","1612/1614/50","1627/1630/65","1631/1633/68","1634/1636/68","1638/1638/68","1639/1639/68","1640/1640/68","1641/1643/49","1644/1647/48","1648/1653/49","1661/1662/63","1663/1665/63","1666/1667/68"]
 function check(v,msg){if(!v)throw Error(msg)}
@@ -61,14 +61,14 @@ function evidence(f){
   return {rows,frames,before,after,peaks}
 }
 function graph(f){
-  const all=tab(f['103/edges.tsv']),calls=tab(f['103/impact.tsv'])
+  const all=tab(f['103g/edges.tsv']),calls=tab(f['103g/impact.tsv'])
   const nodes=Array.from({length:89},(_,i)=>i+1)
   const adj=new Map(nodes.map(i=>[i,[]]))
   for(let [a,b,role,v] of all){
     check((['основание','условие'].includes(role)?'1':'0')===v,'role')
     if(v==='1')adj.get(+a).push(+b)
   }
-  check(all.length===358&&calls.length===89&&[...adj.values()].flat().length===134,'graph size')
+  check(all.length===365&&calls.length===89&&[...adj.values()].flat().length===145,'graph size')
   const reach=(root)=>{
     const got=new Map(),queue=[[root]]
     for(let path of queue){
@@ -143,7 +143,7 @@ function trace(f,list) {
     let affected=list.filter(e=>!afterDrop.has(e.id)&&e!==item).map(e=>e.id)
     changes.set(item.id,affected)
   }
-  for(let id of ['word','shadow','aside','test','ifUp','line1'])check(!changes.get(id).length,'unneeded '+id)
+  for(let id of ['word','shadow','aside','test','ifUp','line1','point'])check(!changes.get(id).length,'unneeded '+id)
   for(let [key,required,safe] of [['three','point top line3 ifUp stillDown','down oldTop low'],['counter','low level point top line3','down oldTop'],['high2','oldTop alternative','down three line3'],['up2','min2 line2 down','line1 min1']]){
     check(required.split(' ').every(x=>changes.get(key).includes(x))&&safe.split(' ').every(x=>!changes.get(key).includes(x)),'drop '+key)
   }
@@ -155,14 +155,16 @@ function build(f,raw){
   const byId=x=>list.find(e=>e.id===x)
   const tag=(a,b)=>'[№'+a+(a===b?'':'–'+b)+']('+source+(4*a-3)+'-L'+(4*b-1)+')'
   const ref=id=>'[№'+byId(id).b+'](#e'+byId(id).b+')'
-  const path=(a,b)=>paths.get(a).get(b).map(k=>'['+k+'](guide.md#r'+k+')').join(' → ')
+  const path=(a,b)=>paths.get(a).get(b).map(k=>'['+k+'](../school103g/guide.md#r'+k+')').join(' → ')
   const d=[
     '# Л1 · Когда можно назвать слом и когда меняется обратная опора',
     '[Условия проверки](phase-start.md) · [180 срезов](prefix.tsv) · [Проверки](phase-check.txt) · [Вернуться к 89 карточкам](lookup.md)',
     '**Один разобранный показ. Первая линия, требуется независимая сверка.** На '+ref('down')+' Хомяк уже назвал слом вниз. Он поставит первый LL на '+ref('low')+', назовёт LH на '+ref('point')+' и скажет о переносе на '+ref('line3')+'. Обратный уровень между этими событиями автор сначала связывает с прошлой вершиной HH на '+ref('oldTop')+'. Приписать ему на этом шаге знание будущего LH было бы ошибкой.',
     '## Что нельзя превращать в обязательные условия',
-    'У [карты изменений](impact.tsv) 134 связи с ролью основания или условия из 358. Сверены все 89 списков зависимых карточек. Стрелка здесь ведёт от темы к теме, которую придётся пересмотреть при правке. Одновременное требование всех этих признаков на текущей свече привело бы к следующим ошибкам.',
+    'У [карты изменений](../school103g/impact.tsv) 103Г теперь 145 связей с ролью основания или условия из 365. Сверены все 89 списков зависимых карточек. Стрелка здесь ведёт от темы к теме, которую придётся пересмотреть при правке. Одновременное требование всех этих признаков на текущей свече привело бы к следующим ошибкам.',
     '| Если читать связь буквально | Как разбирать именно этот показ |\n|---|---|\n'+[
+      [path(53,51)+' и '+path(53,52),'Для определения флета проверяется отсутствие обоих направленных рядов. Одновременное наличие обоих рядов не требуется.'],
+      [path(12,69),'Для более низкого HL в разобранном исключении важно отсутствие закрепления тремя телами за прежней опорой. Учитывать весь контекст №1783–1829.'],
       [path(57,51)+' и '+path(57,52),'Сначала выбрать прежний ряд. Перед сломом вниз в этом показе был рост. Не требовать уже построенного снижающегося ряда.'],
       [path(62,49)+' и '+path(62,50),'Решение автора о сломе опирается на ход у структурного минимума. Оба новых экстремума относятся к последующей части показа.'],
       [path(63,49),'Различать первое назначение обратного уровня от HH и более позднее переназначение на LH.'],
@@ -178,7 +180,7 @@ function build(f,raw){
     'Добавление к [карточке 68](lookup.md#k68) — '+tag(1666,1667)+' с условием '+tag(1663,1665)+' перед ним. Это отдельное дополнение к трём прежним подборкам. В исходной таблице маршрутов его нет.',
     'Сверено с [разбором №1507 Штаба 1.6](../shift21/one_more.md). Автору достаточно увиденного. Фраза «ще одна» не позволяет установить, сколько встречных свечей он уже учитывал. При переносе в упражнение нельзя задавать по этой реплике порог в одну свечу.',
     '## Что видно по изображениям',
-    'В [описи](../school81/frames.tsv) проверены время и попадание в реплику для '+frames.length+' отметок. Сверены прежние [наблюдения](../school78/cue_notes.json) и [замеры](../school89/README.md). Нового просмотра непрерывного видео не было. На 294627 отмечены два тела, на 294831 третье, на 295207 отмечен участок. Реплика №1639 со словом confirma не устанавливает момент, когда автор принял продолжение.',
+    'В [описи](../school81/frames.tsv) проверены время и попадание в реплику для '+frames.length+' отметок. Для №1644–1647 см. [отдельную проверку 65 снимков](gesture.md). Сверены прежние [наблюдения](../school78/cue_notes.json) и [замеры](../school89/README.md). Нового просмотра непрерывного видео не было. На 294627 отмечены два тела, на 294831 третье, на 295207 отмечен участок. Реплика №1639 со словом confirma не устанавливает момент, когда автор принял продолжение.',
     '| Кадр | Свечей в замере | Высший пик участка | Последний локальный пик |\n|---|---|---|---|\n'+peaks.map(r=>'| '+r.join(' | ')+' |').join('\n'),
     'На трёх видах одного участка верхняя точка (минимальная экранная координата y) отличается от последней локальной вершины. Сравнение соседей выполнено только для уже отобранного изображения. Нельзя переносить знание правого соседа на время самой вершины. Даты принадлежат показу автора. Эти кадры не образуют три новых задачи и не задают рабочий таймфрейм.',
     'На '+before.id+' ('+show(before.t)+') видна прежняя линия, на '+after.id+' ('+show(after.t)+') другая. Интервал между наблюдениями '+((after.t-before.t)/1000).toFixed(3).replace(".",",")+' с. Это предел разрешения подборки. Время рисования линии и задержку относительно речи по этим точкам определить нельзя.',
@@ -193,12 +195,12 @@ function build(f,raw){
     '## Если убрать одно основание',
     'Для каждой из 28 групп скрывали только её, оставляя остальные реплики. В таблице указаны группы, которые больше нельзя обосновать по выбранной цепочке. Слова остаются в источнике. Потеря обоснования не доказывает противоположное.',
     '| Скрыт шаг | Затронуты другие шаги |\n|---|---|\n'+list.map(e=>'| '+ref(e.id)+' | '+(changes.get(e.id).map(ref).join(', ')||'нет')+' |').join('\n'),
-    'При удалении №1639 вывод по третьему телу сохраняется. При удалении №1640 основание для последующей разметки LH теряется, а уже сделанный вывод о сломе вниз сохраняется. При удалении №1555–1559 теряется привязка к прежнему HH, новый выбор вершины по участку по-прежнему обоснован.',
+    'Удаление №1643 не лишает опоры №1653, №1662 и №1665. На №1648–1653 Хомяк заново называет весь признак LH для рассматриваемого отрезка после №1640. При удалении №1639 вывод по третьему телу сохраняется. При удалении №1640 основание для последующей разметки LH теряется, а уже сделанный вывод о сломе вниз сохраняется. При удалении №1555–1559 теряется привязка к прежнему HH, новый выбор вершины по участку по-прежнему обоснован.',
     '## Проверка расчёта',
-    'Команда из этой папки — node phase.mjs. Сверяет с сохранёнными результатами. Флаг build пересобирает три производных файла. Чистые функции проверены в V8. Запуск файловой оболочки Node отдельно не подтверждён.',
+    'Команда из этой папки — node phase.mjs. Сверяет с сохранёнными результатами. Флаг build пересобирает три производных файла. Исходная версия проверена в V8. Пересборка 103Е проверена также в Node.js 24.24.',
     'Для каждого окончания №1488–1667 проверка получает только начало субтитров до этой границы. В prefix.tsv отмечены завершённые группы и последняя явно назначенная в речи обратная опора. HH до конца №1661 в этом столбце не доказывает, что старая линия ещё отображалась. png_count — число отметок описи от начала №1489 по границу включительно. План и короткие текстовые признаки подготовлены по полному знакомому показу. Автоматическая проверка подтверждает согласованность порядка, она не оценивает понимание смысла, полноту слов или самостоятельную точность Енота.'
   ]
-  const checks=['Known example, teacher analysis only','2324 cues, 579 frame references, 61 bars in three views, 89 cards, 134/358 links','180 prefixes, 28 removals, 1 extra link to card 68']
+  const checks=['Known example, teacher analysis only','2324 cues, 579 frame references, 61 bars in three views, 89 cards, 145/365 links','180 prefixes, 28 removals, 1 extra link to card 68']
   function reject(name,source,steps,reason){
     try{trace(source,steps)}catch(err){
       check(err.message.includes(reason),name+' unexpected: '+err.message)
@@ -208,7 +210,7 @@ function build(f,raw){
   }
   for(const [id,field,value,reason] of [
     ['down','deps',['low'],'sequence'],['oldTop','deps',['top'],'sequence'],['word','deps',['three'],'sequence'],
-    ['point','deps',[],'prerequisite'],['line3','deps',['oldTop'],'prerequisite'],['low','deps',['down'],'prerequisite'],
+    ['top','deps',['point'],'prerequisite'],['point','deps',[],'prerequisite'],['line3','deps',['oldTop'],'prerequisite'],['low','deps',['down'],'prerequisite'],
     ['ifUp','s','Фактический слом','direction'],['stillDown','c',63,'scope'],['line3','b',1661,'scope'],['ifUp','c',68,'scope'],['counter','b',1610,'scope'],['low','a',1611,'sequence']
   ])reject(id+' '+field,f,list.map(x=>x.id===id?{...x,[field]:value}:x),reason)
   for(const [k,s,v,reason] of [

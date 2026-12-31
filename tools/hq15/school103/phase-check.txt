@@ -1,9 +1,10 @@
 Known example, teacher analysis only
-2324 cues, 579 frame references, 61 bars in three views, 89 cards, 134/358 links
+2324 cues, 579 frame references, 61 bars in three views, 89 cards, 145/365 links
 180 prefixes, 28 removals, 1 extra link to card 68
 down deps rejected: sequence down
 oldTop deps rejected: sequence oldTop
 word deps rejected: sequence word
+top deps rejected: prerequisite top
 point deps rejected: prerequisite point
 line3 deps rejected: prerequisite line3
 low deps rejected: prerequisite low
