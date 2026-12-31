@@ -131,7 +131,7 @@ function compile(read){
   for(const [id,c] of index)lines.push('**'+id+'** · '+c.join(' / '))
   // Keep reviewed paragraphs separate from the generated output.
   const updates=new Map(), raw=read('map-updates.tsv')
-  ok(createHash('sha256').update(raw).digest('hex')==='fa76154e1d656c1bee2564f72f06e260c17b5c0d843f9f758094d03330ab7818','reviewed paragraphs')
+  ok(createHash('sha256').update(raw).digest('hex')==='e77b700e3dad110816b3198d64bd76b2c1b60bca40184893a90017a87cbdaa29','reviewed paragraphs')
   for(const [id,order,paragraph,...tail] of tab('map-updates.tsv')){
     const k=Number(id), list=updates.get(k)||[]
     ok(Number.isInteger(k)&&k>=1&&k<=89&&list.length+1===+order&&
