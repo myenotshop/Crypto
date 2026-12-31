@@ -1,0 +1,106 @@
+{
+  "synthetic": true,
+  "expected": {
+    "sheet_9": 7,
+    "individual_4": 126,
+    "sheet_11": 37,
+    "sheet_12": 86,
+    "sheet_10": 27,
+    "individual_3": 14,
+    "individual_2": 11,
+    "individual_1": 4,
+    "sheet_3": 1,
+    "text_0": 44
+  },
+  "allReturned": {
+    "summary": {
+      "first_ns": 17,
+      "last_ns": 56418,
+      "union_ns": 53881,
+      "summed_ns": 53881,
+      "interior_idle_ns": 2520,
+      "peak": 1,
+      "positive_peak": 1,
+      "occupancy_ns": {
+        "1": 53881
+      }
+    },
+    "probe_ns": 281,
+    "non_probe_summed_ns": {
+      "sheet": 23750,
+      "individual": 23233,
+      "text": 6617
+    },
+    "surplus_by_class": {
+      "sheet_12": 1,
+      "text_0": 2
+    },
+    "ways": 1892,
+    "second_ns": [
+      183,
+      724
+    ],
+    "first_rejected_ns": [
+      188,
+      729
+    ],
+    "forced": [],
+    "possible": 46
+  },
+  "threeErrors": {
+    "summary": {
+      "first_ns": 17,
+      "last_ns": 56418,
+      "union_ns": 53881,
+      "summed_ns": 53881,
+      "interior_idle_ns": 2520,
+      "peak": 1,
+      "positive_peak": 1,
+      "occupancy_ns": {
+        "1": 53881
+      }
+    },
+    "probe_ns": 281,
+    "non_probe_summed_ns": {
+      "sheet": 23750,
+      "individual": 23233,
+      "text": 6617
+    },
+    "surplus_by_class": {
+      "sheet_12": 1,
+      "text_0": 2
+    },
+    "ways": 1,
+    "second_ns": [
+      388,
+      388
+    ],
+    "first_rejected_ns": [
+      403,
+      403
+    ],
+    "forced": [
+      "part-373",
+      "roll-0-0",
+      "roll-0-1"
+    ],
+    "possible": 3
+  },
+  "checkedEquivalent": 1892,
+  "onePerLocation": 357,
+  "overlap": {
+    "first_ns": 0,
+    "last_ns": 13,
+    "union_ns": 13,
+    "summed_ns": 19,
+    "interior_idle_ns": 0,
+    "peak": 3,
+    "positive_peak": 2,
+    "occupancy_ns": {
+      "1": 7,
+      "2": 6,
+      "3": 0
+    }
+  },
+  "rejections": 1467
+}
