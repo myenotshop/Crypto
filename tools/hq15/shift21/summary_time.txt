@@ -1,0 +1,21 @@
+A header line numbers 1 2 3 4 5 6 7 8 9 10
+A start missing 12 684,869,870,871,872,873,874,875,1140,1305,1586,1587 multiple 0 -
+A intersect missing 10 684,869,870,871,872,873,874,875,1305,1586 multiple 2 268,2184
+A whole missing 19 268,472,683,684,868,869,870,871,872,873,874,875,1139,1140,1305,1586,1587,1942,2184 multiple 0 -
+A positive intersection still missing after +/- 1000 ms 684,869,870,871,872,873,874
+A start minimum symmetric pad ms 9040 last restored 871 multiple at threshold 48
+A intersect minimum symmetric pad ms 7581 last restored 871 multiple at threshold 43
+A whole minimum symmetric pad ms 9040 last restored 871 multiple at threshold 43
+B header line numbers 3 5 7 9 11
+B start missing 6 1140,1542,1543,1544,1545,1546 multiple 0 -
+B intersect missing 4 1542,1543,1544,1545 multiple 2 683,2067
+B whole missing 10 683,1139,1140,1541,1542,1543,1544,1545,1546,2067 multiple 0 -
+B positive intersection still missing after +/- 1000 ms 1542,1543
+B start minimum symmetric pad ms 2901 last restored 1543 multiple at threshold 5
+B intersect minimum symmetric pad ms 2901 last restored 1543 multiple at threshold 7
+B whole minimum symmetric pad ms 4940 last restored 1543 multiple at threshold 9
+B assigned by start but in different archive section 684
+common misses 0 1140
+common misses 1 -
+common misses 2 683,1139,1140
+Archived part memberships complete. Time bands are only labels, not source boundaries.
