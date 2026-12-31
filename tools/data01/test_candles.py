@@ -105,6 +105,23 @@ class Complete(unittest.TestCase):
             self.assertEqual(e.exception.code, 'window')
 
 
+class Idle(unittest.TestCase):
+    refuse = Complete.refuse
+
+    def test_day_without_trades(self):
+        for frame, day in (('1m', 1440), ('15m', 96), ('1d', 1)):
+            n = 3 * day
+            raw = [[*r[:5], 5., r[6]] for r in make(n, frame)]
+            for at in {0, day // 2, n - day}:
+                bad = [[*r[:5], 0. if at <= i < at + day else 5., r[6]] for i, r in enumerate(raw)]
+                self.refuse('no_trades', bad, at=raw[at][0], n=n, frame=frame)
+                bad[at + day - 1][5] = .5                    # на свечу меньше суток
+                self.assertEqual(check(bad, n, frame)[1]['longest_idle_hours'], (day - 1) * C.SIZE[frame] / C.HOUR)
+        # Два простоя по полсуток не складываются.
+        split = [[*r[:5], 5. if i == 48 else 0., r[6]] for i, r in enumerate(make(97, '15m'))]
+        self.assertEqual(check(split, 97, '15m')[1]['longest_idle_hours'], 12)
+
+
 class Listing(unittest.TestCase):
     refuse = Complete.refuse
 

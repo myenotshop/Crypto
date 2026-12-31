@@ -27,6 +27,7 @@ INDEX = 'https://s3-ap-northeast-1.amazonaws.com/data.binance.vision'
 CLOSED_FROM = '2026-07'
 MINUTE = 60000
 HOUR = 60 * MINUTE
+IDLE = 24 * HOUR
 SIZE = {'1m': MINUTE, '3m': 3 * MINUTE, '5m': 5 * MINUTE, '15m': 15 * MINUTE,
         '1h': 60 * MINUTE, '4h': 240 * MINUTE, '1d': 1440 * MINUTE}
 
@@ -84,8 +85,14 @@ def complete(raw, frame, start, end, now, listed=None):
     want = rows[-1][0] + size if rows else first
     if want != end:
         raise Refused('missing', want, f'нет свечей: {(end - want) // size}')
+    quiet = longest = 0
+    for r in rows:
+        quiet = 0 if r[5] else quiet + size
+        longest = max(longest, quiet)
+        if quiet >= IDLE:                         # архив пишет пустые свечи и после конца торгов, см. IDLE.md
+            raise Refused('no_trades', r[0] + size - quiet)
     return rows, {'frame': frame, 'start': start, 'end': end, 'first': first, 'listed': listed,
-                  'bars': len(rows), 'copies_removed': copies, 'partial_listing_removed': partial}
+                  'bars': len(rows), 'longest_idle_hours': longest / HOUR, 'copies_removed': copies, 'partial_listing_removed': partial}
 
 
 def payments(raw, start, end, listed=None):
