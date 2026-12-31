@@ -45,7 +45,7 @@ def table_files(e,pcm):
     require(sha(sub)=='1f039e952c504d7fe9c0d001bf9c20628dfb6de6778c3c8dffd0201b1c77c16c','SRT')
     cues=srt(sub)
     spans=[['first','last','from_ms','until_ms','00_pcm_sha256',*header]]
-    for i,j in [(2017,2022),(2024,2030),(2036,2044),(2084,2091),(2117,2127),
+    for i,j in [(2017,2022),(2024,2030),(2036,2044),(2045,2055),(2056,2058),(2059,2068),(2084,2091),(2117,2127),
                 (2117,2119),(2120,2120),(2121,2125),(2126,2126),(2127,2127),
                 (2135,2139),(2146,2149),(2150,2150),(2151,2151),(2150,2152)]:
         a,b=cues[i-1][1],cues[j-1][2]
@@ -75,7 +75,7 @@ def tests():
 
 # These are cue addresses for teachers, never blind examples.
 # Include both ends of the argument. Restore from 00 even when E exists.
-GROUPS=((2017,2044),(2084,2091),(2116,2151))
+GROUPS=((2017,2068),(2084,2091),(2116,2151))
 def review_window(pcm,cues,n):
     require(type(n)==int,'integer cue')
     lo,hi=next(((i,j) for i,j in GROUPS if i<=n<=j),(0,0))
@@ -104,7 +104,7 @@ def routes(pcm):
             require((i,j,x,y,sha(raw))==(lo,hi,a,b,digest),'scope')
             checked+=1
         out.append([lo,hi,a,b,digest])
-    for n in (2016,2045,2083,2092,2115,2152,True,'2150',2019.0):
+    for n in (2016,2069,2083,2092,2115,2152,True,'2150',2019.0):
         try:review_window(pcm,cues,n)
         except ValueError:continue
         raise AssertionError('scope leak')
