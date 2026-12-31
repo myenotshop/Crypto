@@ -249,3 +249,24 @@ test('Д58 · одно тело завершает сразу оба счёта 
   A.deepEqual(s.events.map(e=>e.type),['start','CONF']);A.equal(only(scan(x),'CONF').length,2);
  }
 });
+
+test('Д59 · после отмены новый диапазон заново требует три тела',()=>{
+ const falling=Array.from({length:27},(_,i)=>[85-i,86-i,83-i,84-i]);
+ const bits=[...start,...falling,[58,87,57,86],[86,90,85,89],[89,92,87,91]];
+ const a=rows(...bits);
+ for(const z of [a,mirror(a)]){
+  const v=[1,2,3].map(n=>scan(z.slice(0,bits.length-3+n)));
+  A.ok(v.every(s=>only(s,'start').length===2&&only(s,'BOS').length===0));
+  A.deepEqual(v.map(s=>s.d),z===a?[-1,-1,0]:[1,1,0]);
+ }
+});
+test('Д59 · после двух одновременных сигналов даже длинное продолжение не меняет состояние',()=>{
+ const a=rows(...base,...run,...reverse.slice(0,3),[105,122,104,121],[121,122,104,105],
+ [105,106,88,89],[89,91,86,88],[88,123,84,122]);
+ for(const z of [a,mirror(a)]){
+  const before=scan(z,{allowReturn:true});
+  A.equal(before.ambiguous.length,1);
+  const after=scan(z.concat(rows(...start,...pull,...run).map(r=>[r[0]+z.length*MIN,...r.slice(1)])),{allowReturn:true});
+  A.deepEqual(after,before);
+ }
+});
