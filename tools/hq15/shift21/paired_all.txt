@@ -1,0 +1,104 @@
+{
+  "from": 1,
+  "to": 137,
+  "anchors": 137,
+  "quotes": 274,
+  "owner": [
+    106,
+    102
+  ],
+  "refs": 2088,
+  "outsideEpisode": 258,
+  "incompleteWindows": 74,
+  "byState": {
+    "шире": 12,
+    "оговорка": 34,
+    "совпало": 74,
+    "спорно": 13,
+    "расхождение": 4
+  },
+  "rejected": 2636,
+  "review": "f8a4f2dc1d462a560ea5b23827faafdec508569b096420f7708a3c3751c9ffef",
+  "address": "21fc59e8acae1d611894979106ba424046f94b0691c21f22cbeef74932b2ecb6",
+  "uniqueCues": 1862,
+  "sharedCues": 223,
+  "outsidePrimary": 66,
+  "idsOutsidePrimary": 35,
+  "crossEpisode": 40,
+  "missingWithRepeats": 420,
+  "bothComplete": 100,
+  "oneComplete": [],
+  "neitherComplete": [
+    2,
+    14,
+    18,
+    23,
+    24,
+    30,
+    34,
+    36,
+    37,
+    40,
+    42,
+    43,
+    48,
+    53,
+    59,
+    60,
+    63,
+    68,
+    71,
+    76,
+    77,
+    78,
+    79,
+    81,
+    83,
+    85,
+    88,
+    94,
+    98,
+    99,
+    104,
+    105,
+    106,
+    112,
+    114,
+    127,
+    131
+  ],
+  "byCompleteSides": {
+    "шире": [
+      3,
+      0,
+      9
+    ],
+    "оговорка": [
+      8,
+      0,
+      26
+    ],
+    "совпало": [
+      14,
+      0,
+      60
+    ],
+    "спорно": [
+      9,
+      0,
+      4
+    ],
+    "расхождение": [
+      3,
+      0,
+      1
+    ]
+  },
+  "conflicts": [
+    40,
+    59,
+    84,
+    94
+  ],
+  "rejectedFileOrArgument": 63
+}
