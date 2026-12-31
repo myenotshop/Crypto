@@ -15,6 +15,7 @@ def issue(row):
     ref=dict(archive)
     packet=a['match'](row)
     claim=stage(row,ref)
+    w['authenticated'](packet,claim,row)
     require(claim[:1]==(packet[1],) and claim[2:4]==packet[2:4] and claim[6]==packet[4][0])
     return (packet,claim)
 sealed=tuple(issue(row) for row in rows)

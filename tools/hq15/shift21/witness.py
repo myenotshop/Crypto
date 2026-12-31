@@ -41,6 +41,27 @@ def stage(row,source):
     require(body.count(phrase)==1)
     return (addr,chain[-1],target['input'],target['output'],last['input'],last['output'],
             body.index(phrase),phrase in final[field])
+# Independent snapshot of all supporting records, SRT rows and already verified spans.
+frozen_cues=tuple(m['c'][n] for n in range(1,len(m['c'])+1))
+frozen_spans=tuple(tuple(pair) for pair in m['spans'])
+def authenticated(packet,claim,row):
+    # Reconstruct the packet from the snapshot, without the live ref, c or span dictionaries.
+    source=dict(archive)
+    expected=stage(row,source)
+    require(m['strict'](claim,expected))
+    serial,s,num,level,field,phrase,cues,support,*rest=row
+    key,_,inp,out,_,_,start,_=expected
+    blocks=a['parse'](support)
+    ranges=tuple(frozen_cues[l-1:h] for l,h in blocks)
+    holes=tuple((b+1,c-1) for (_,b),(c,_) in zip(blocks,blocks[1:]) if b+1<c)
+    views=[]
+    for i,(l,h) in enumerate(frozen_spans,1):
+        seen=tuple((max(l,u),min(h,v)) if max(l,u)<=min(h,v) else () for u,v in blocks)
+        if any(seen):
+            pairs=tuple((k,source[k]) for k in address(source,s,i))
+            views.append((i,(l,h),seen,pairs))
+    wanted=(row,key,inp,out,(start,start+len(phrase)),(s,blocks,ranges,holes,tuple(views)))
+    require(m['strict'](packet,wanted))
 baseline=tuple(stage(r,dict(archive)) for r in a["rows"])
 def check(issued,packets,claims):
     expected=baseline
@@ -49,6 +70,7 @@ def check(issued,packets,claims):
     require(m['strict'](expected,claims))
     require(type(packets)==tuple and len(packets)==len(expected))
     for i,(p,r) in enumerate(zip(packets,expected,strict=True),1):
+        authenticated(p,r,a['rows'][i-1])
         require(a['check'](p,i,True))
         require(m['strict'](r,stage(p[0],issued)))
 def main():
