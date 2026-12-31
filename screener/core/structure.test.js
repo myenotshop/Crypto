@@ -219,3 +219,33 @@ test('Д57 · при сломе старые два тела CONF больше �
   A.equal(s.toward,0);
  }
 });
+test('Д58 · исходный диапазон нарушен до первой опоры. Новый поиск без ложного BOS',()=>{
+ const btc=require('./history.json');
+ for(const tf of ['1m','4h']) {
+  const a=btc[tf],s=scan(a);
+  A.equal(s.events.filter(e=>e.type==='start').length,2);
+  A.deepEqual(s.events.map(e=>e.type),['start','start','CONF']);
+  A.ok(s.marks.every((m,i)=>!i||m.i>s.marks[i-1].i));
+  for(let n=1;n<=a.length;n+=11){
+    const p=scan(a.slice(0,n));
+    A.deepEqual(p.events,s.events.filter(e=>e.at<n));
+    A.deepEqual(p.marks,s.marks.filter(m=>m.confirm<n));
+  }
+ }
+});
+test('Д58 · CONF снимает два старых тела BOS. Прокол новой опоры одним телом не ломает тренд',()=>{
+ const a=rows(...base,...run,...reverse.slice(0,3),[105,109.5,87.5,88],[88,92,87,91],
+ [91,122,90.5,121],[121,124,120.5,123],[123,126,122,125],[125,125.5,85,86]);
+ for(const x of [a,mirror(a)]){
+  const s=scan(x);A.deepEqual(s.events.map(e=>e.type),['start','CONF','CONF']);
+  A.equal(s.against,1);A.equal(s.guard,x===a?87:213);
+ }
+});
+test('Д58 · одно тело завершает сразу оба счёта в альтернативной версии',()=>{
+ const a=rows(...base,...run,...reverse.slice(0,3),[105,122,104,121],[121,122,104,105],
+ [105,106,88,89],[89,91,86,88],[88,123,84,122]);
+ for(const x of [a,mirror(a)]){
+  const s=scan(x,{allowReturn:true});A.equal(s.ambiguous.length,1);
+  A.deepEqual(s.events.map(e=>e.type),['start','CONF']);A.equal(only(scan(x),'CONF').length,2);
+ }
+});

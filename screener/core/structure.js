@@ -25,7 +25,8 @@ function direction(rows,i){
  return y.every((v,k)=>d*(v-x[k])>0)?d:0;
 }
 function scan(rows,{allowReturn=false}={}){
- const marks=[],events=[];
+ const marks=[],events=[],ambiguous=[];
+ let boundary,seekFrom=0,pending=[];
  let d=0,peak=null,edge=null,guard=null,correction=0,up=[],down=[],prior=null,lastBreak=-1;
  const extreme=(i,sign)=>({i,p:rows[i][sign>0?2:3],low:sign<0});
  function mark(a,confirm,tag,reason,extra={}){
@@ -40,12 +41,28 @@ function scan(rows,{allowReturn=false}={}){
  for(let i=0;i<rows.length;i++){
   const [,o,,,c]=rows[i];
   if(!d){
+   if(i<seekFrom+23)continue;
    d=direction(rows,i);if(!d)continue;
+   boundary=extreme(i,-d).p;
+   for(let k=i-23;k<i;k++)if(d*(extreme(k,-d).p-boundary)<0)boundary=extreme(k,-d).p;
    peak=extreme(i,d);
    for(let k=i-11;k<i;k++)if(d*(extreme(k,d).p-peak.p)>0)peak=extreme(k,d);
    events.push({type:'start',at:i,d});continue;
   }
   const hi=extreme(i,d),lo=extreme(i,-d);
+  // No protected level exists before the first CONF. Discard a failed
+  // orientation after three bodies through the far edge of its seed range.
+  // This is a restart, not a BOS. Keep the immutable history of observations.
+  if(!guard&&count(pending,i,-d,boundary)){
+   d=0;peak=null;edge=null;correction=0;up=[];down=[];pending=[];seekFrom=i;
+   continue;
+  }
+  if(allowReturn&&guard&&edge&&down.length===2&&up.length===2&&
+     Math.min(d*o,d*c)<d*guard.p&&Math.max(d*o,d*c)>d*edge.p){
+   // Neither OHLC nor a first-arrival assumption settles both confirmations.
+   ambiguous.push({at:i,guard:guard.p,level:edge.p});
+   break;
+  }
   if(guard&&count(down,i,-d,guard.p)){
    // The last pullback can contain a wick beyond the named vertex.
    // Keep the actual extreme of the move as provisional reverse protection.
@@ -83,7 +100,7 @@ function scan(rows,{allowReturn=false}={}){
   for(let k=edge.i+1;k<i;k++)if(d*(extreme(k,-d).p-peak.p)<0)peak=extreme(k,-d);
   up=[];correction=0;
  }
- return {marks,events,d,level:edge?.p,guard:guard?.p,toward:up.length,against:down.length};
+ return {marks,events,ambiguous,d,level:edge?.p,guard:guard?.p,toward:up.length,against:down.length};
 }
 // Context only. A lower-period break is NOT automatically a CHoCH (L1 1833–1846).
 // This research flag is never used to change the senior trend or trigger an order.
