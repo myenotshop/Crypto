@@ -28,9 +28,22 @@ function reviewReverse(rows,state){
    }
   }
   if(next?.type==='BOS'&&(!named||note.status==='different'&&note.question!=null))byBar.set(end,note);
-  if(named)roles.set(named,!next?'Обратная точка'+(note.status==='different'?' · спорная опора':''):
+  if(note.question!=null){
+   // A break of the named level invalidates certainty for the wick-only continuation.
+   for(let j=k+1;j<state.events.length;j++){
+    const later=state.events[j];
+    if(later.type==='start')break;
+    byBar.set(later.at,note);
+    if(later.type==='BOS')break;
+   }
+  }
+  if(named)roles.set(named,note.question!=null?'Пробой по метке · требуется проверка':!next?'Обратная точка'+(note.status==='different'?' · спорная опора':''):
     next.type==='CONF'?'Снята новым CONF':note.status==='same'?'Отработана обратным BOS':'Снята после BOS по тени · проверить');
   notes.push(note);
+ }
+ for(const e of state.events)if(e.type==='CONF'&&byBar.has(e.at)){
+  for(const m of state.marks)if(m.confirm===e.at||m.i===e.extreme&&m.tag===(e.d>0?'HH':'LL'))
+    roles.set(m,'Только по расчёту от тени · CONF требует проверки');
  }
  return {notes,byBar,roles,active:notes.at(-1)?.active?notes.at(-1):null};
 }

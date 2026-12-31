@@ -14,13 +14,19 @@ with tempfile.TemporaryDirectory(dir=src.parent) as temp:
         global t
         assert t.count(old)==1,old
         t=t.replace(old,new)
+    change('let shown=null','let keptPoint=null;\nlet shown=null')
+    change(' const keep=current[chosen];',""" const keep=current[chosen]||keptPoint;
+ keptPoint=keep&&struct&&state.marks.some(p=>rows[p.i][0]===keep.t&&p.low===keep.low)?{t:keep.t,low:keep.low}:null;""")
+    change('if(!same){chosen=-1;current=[]}', 'if(!same){chosen=-1;current=[];keptPoint=null}')
+    change("el('Study').onchange=()=>{chosen=-1;", "el('Study').onchange=()=>{keptPoint=null;chosen=-1;")
+    change('if(best!==chosen){chosen=best;mark()}', 'if(best!==chosen){keptPoint=null;chosen=best;mark()}')
     change('function mark(){',(here/'review.js').read_text().split('if(typeof module')[0]+'\nfunction mark(){')
     change(" const title=e=>flags.has(e.at)?'BOS · CHoCH?':e.type;", """ const review=state?reviewReverse(rows,state):null;
  const title=e=>review.byBar.has(e.at)?e.type+'?':flags.has(e.at)?'BOS · CHoCH?':e.type;""")
     change(" if(q)list.push", """ if(review&&view.mode==='all')for(const [at,n] of review.byBar)
   if(!state.events.some(e=>e.at===at))list.push(put(at,n.tag==='LL','#ffca77','BOS?',{shape:'square'}));
  if(q)list.push""")
-    change("(state.guard!=null?'  ·  Опора '+money(state.guard,digits):'');","""(review.active&&review.active.status!=='same'?'':state.guard!=null?'  ·  Опора '+money(state.guard,digits):'');""")
+    change("(state.guard!=null?'  ·  Опора '+money(state.guard,digits):'');","""((review.active&&review.active.status!=='same'||event&&review.byBar.has(event.at))?'':state.guard!=null?'  ·  Опора '+money(state.guard,digits):'');""")
     change(" root.dataset.marks=current", """ if(q&&review?.roles.has(q))el('Note').textContent+=' · '+review.roles.get(q);
  const r=review?.active;
  if(r&&r.status!=='same'){
@@ -28,12 +34,19 @@ with tempfile.TemporaryDirectory(dir=src.parent) as temp:
   const tail=r.question!=null?' · За меткой уже три тела, за тенью подтверждения нет.':'';
   el('Wait').textContent+=(el('Wait').textContent?'\\n':'')+first+' · крайняя тень '+money(r.wick,digits)+tail+' · Обратный BOS требует проверки.';
  }
- if(event&&review.byBar.has(event.at))el('Context').textContent+=' · Спорная опора, без оценки';
+ if(event&&review.byBar.has(event.at)){
+  el('Context').textContent+=' · Спорная опора, без оценки';
+  const disputed=review.byBar.get(event.at);
+  if(event.type==='CONF')el('Wait').textContent+=' Спорный BOS по '+disputed.tag+' '+money(disputed.named,digits)+' · CONF только по расчёту от тени '+money(disputed.wick,digits)+'.';
+ }
  root.dataset.marks=current""")
     target.write_text(t)
     page=dst/'chart.html'
-    page.write_text(page.read_text().replace('CONF отмечает продолжение.', 'BOS? и CONF? отмечают спор по обратной опоре, а не подтверждение. Непройденная точка и крайняя тень могут различаться. После нового CONF проверяем уже новую опору. CONF отмечает продолжение.'))
+    page.write_text(page.read_text().replace('CONF отмечает продолжение.', 'BOS? и CONF? отмечают спор по обратной опоре, а не подтверждение. Непройденная точка и крайняя тень могут различаться. После спорного пробоя последующие CONF по тени требуют проверки до следующего BOS модели. CONF отмечает продолжение.'))
     test=dst/'page.test.cjs'
-    test.write_text(test.read_text()+(here/'extra.cjs').read_text())
+    # File concurrency does not limit the nested suite; run serially on a shared host.
+    suite=test.read_text()
+    assert suite.count('{concurrency:4}')==1
+    test.write_text(suite.replace('{concurrency:4}','{concurrency:1}')+(here/'extra.cjs').read_text())
     subprocess.run(['node','build.cjs'],cwd=dst,check=True)
     subprocess.run(['node','--test','--test-concurrency=1','page.test.cjs'],cwd=dst,check=True)

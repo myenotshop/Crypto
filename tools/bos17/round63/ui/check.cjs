@@ -28,3 +28,26 @@ for(const l of lines){
  }
 }
 A.deepEqual(counts,{same:474,different:86,unset:13,early:11});console.log(counts);
+
+// A previously named high, a more distant wick, then a break of just the high.
+// On each prefix neither the conflict nor the eventual CONF may be revealed early.
+const setup=[...Array.from({length:24},(_,i)=>[85+i,87+i,84+i,86+i]),
+ [109,109,103,104],[104,105,100,101],[101,102,90,98],[98,107,98,106],[106,106,95,100],
+ [100,112,99,111],[111,115,110,114],[114,120,112,118],
+ [118,119,113,114],[114,115,109,110],[110,111,104,105],
+ [105,125,88,89],[89,90,86,87],[87,88,84,85],
+ [85,122,84.5,121],[121,123,120.5,122],[122,124,121,123],
+ [123,123.5,82,83],[83,83.5,81,82],[82,82.5,80,81]];
+for(const mirrored of [false,true]){
+ const bars=setup.map(([o,h,l,c],i)=>[60000*i,...mirrored?[300-o,300-l,300-h,300-c]:[o,h,l,c]]);
+ for(let i=37;i<bars.length;i++){
+  const rows=bars.slice(0,i+1),s=scan(rows),r=review(rows,s);
+  const m=s.marks.find(m=>m.i===31);
+  if(i<40)A.match(r.roles.get(m),/Обратная точка/);
+  else A.match(r.roles.get(m),/Пробой по метке/);
+  A.equal(r.byBar.has(40),i>=40);
+  A.equal(r.byBar.has(43),i>=43);
+  if(i===43)A.equal(s.events.at(-1).type,'CONF');
+ }
+}
+console.log('Disputed continuation: 14 prefixes OK');

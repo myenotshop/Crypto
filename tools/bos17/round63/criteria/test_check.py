@@ -70,7 +70,8 @@ class Tests(unittest.TestCase):
             r["expected"]=dict(label="WAIT",tf="15m")
         self.assertEqual(self.counts()["omission"],1)
         v=self.counts(send(self.c),self.a)
-        self.assertEqual((v["correct"],v["extra"],v["denominator"]),(1,1,2))
+        self.assertEqual((v["correct"],v["replacement"],v["extra"],v["denominator"]),(0,1,0,1))
+        self.assertEqual(self.counts(send(self.c))["correct"],1)
         self.assertEqual(self.counts(self.a)["replacement"],1)
 
     def test_threshold(self):

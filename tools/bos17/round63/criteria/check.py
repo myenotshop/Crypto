@@ -136,8 +136,13 @@ def check(plan, replies):
         elif not marks:
             count["omission"] = 1
         else:
-            count["correct" if expected in marks else "replacement"] = 1
-            count["extra"] = len(marks)-1
+            declarations=[m for m in marks if m[0] in ('NONE','WAIT')]
+            events=[m for m in marks if m[0] not in ('NONE','WAIT')]
+            contradiction=bool(declarations and events) or len({m[0] for m in declarations})>1
+            count["correct" if expected in marks and not contradiction else "replacement"] = 1
+            # If NONE and a false event coexist, do not give a point for NONE.
+            # When a declaration contradicts the event treat it as a single joint answer.
+            count["extra"] = len(marks)-1-int(contradiction)
         if count["correct"] != 1 or count["extra"]:
             problems.append(dict(id=i, counts=dict(count),submitted=len(marks)))
         all_rows.update(count)

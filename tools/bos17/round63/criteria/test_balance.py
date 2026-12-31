@@ -40,3 +40,11 @@ class Composition(unittest.TestCase):
             self.assertEqual((out['correct'],out['replacement'],out['extra'],out['denominator']),(99,1,n-1,99+n))
     def test_duplicate_assets_in_time(self):
         self.assertTrue(audit(plan(sample(1),sample(2)),[])['time_conflicts'])
+    def test_contradiction(self):
+        p=self.bank(['NONE'])
+        no=send(p['cases'][0])
+        yes=dict(id='0',marks=[sample()['reviews'][0]['expected']])
+        wait=send(p['cases'][0],label='WAIT')
+        for a in ([no,yes],[yes,no],[no,wait],[yes,wait],[no,yes,yes]):
+            r=audit(p,a)['total']
+            self.assertEqual((r['correct'],r['replacement'],r['extra']),(0,1,len(a)-2))
