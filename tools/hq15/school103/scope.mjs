@@ -32,7 +32,7 @@ const blobs=[
   "9f9db5d733a9182cfaa28030176df5d62597d325",
   "cf7e8c70298df49cbe730e95d3138d9400996efe"
 ]
-function compare(inputs,notes){
+function compare(inputs,notes,notesBack){
 const [skills,supplement,routes,speech,guide,srt,...written]=inputs
 const ensure=(a,k)=>{if(!a)throw Error(k)}
 const table=t=>t.trimEnd().split('\n').slice(1).map(s=>s.split('\t'))
@@ -112,14 +112,34 @@ cross.push('','## От прежнего навыка к началу участ�
 reverse.forEach((ns,j)=>{ensure(ns.length,'orphan skill');cross.push('| '+(j+1)+' | '+rows[j][1]+' | '+ns.map(n=>'['+n+'](../school102/index.tsv#L'+(n+1)+')').join(', ')+' |')})
 const back=mapTable.slice(1).flatMap(s=>expand(s.split('\t')[8]))
 ensure(list(sorted(back))===list(miss),'reverse union')
-return {'scope.tsv':mapTable.join('\n')+'\n','outside.md':cross.join('\n')+'\n'}
+const complement=sorted([...selected].filter(k=>!chosen.includes(k)))
+const common=chosen.filter(k=>selected.has(k))
+const both=sorted([...selected,...chosen])
+const noCard=complement.filter(k=>rt[k-1][3]==='-')
+ensure(complement.length===188&&ranges(complement).length===27&&both.length===1422&&common.length===727,'counts inverse')
+ensure(compact(noCard)==='48-54,157-162,1145-1148,1170,1506,1531,2116','no card')
+const via=['# Л1 · Какие 188 реплик потеряет чтение только по карте М','','[Сравнение](scope.md) · [Обратная разность](outside.md) · [Старые навыки](../../hq14/skills_l1.tsv) · [Все адреса](routes.md)','','В 915 номерах после дополнений к навыкам остаются 188 вне подборки М. Здесь номера навыков вычислены по источникам. В пределах 27 участков отдельно указаны номера без адреса письменной карточки в объединённой карте. Они сохраняют собственные записи и роли в [указателе 102](../school102/reading.md). Остальные могут иметь другие связи. Выводы Люды для сопоставления. Перепроверить текст, речь и показ отдельно.','','| Вне М | Читать вместе | Навык | Без адреса карточки | Что сохраняем |','|---|---|---|---|---|']
+const inv=notesBack.trimEnd().split('\n'),done=[]
+ensure(inv.length===27,'inverse rows')
+for(const [i,[a,b]] of ranges(complement).entries()){
+ const [n,seq,reading]=inv[i].split('|'),block=expand(seq),segment=arr(b-a+1).map(j=>a-1+j)
+ ensure(+n===a&&reading?.length>26&&segment.every(k=>block.includes(k))&&new Set(block).size===block.length,'inverse '+a)
+ const skills=parts.flatMap((set,j)=>segment.some(k=>set.has(k))?[j+1]:[])
+ const blanks=segment.filter(k=>noCard.includes(k))
+ ensure(blanks.every(k=>rt[k-1][6]!=='-'&&['Т','О'].includes(rt[k-1][7])),'address 102')
+ done.push(...segment)
+ via.push('| '+lesson(a,b)+' | '+ranges(block).map(([x,y])=>lesson(x,y)).join(', ')+' | '+list(skills)+' | '+compact(blanks)+' | '+reading+' |')
 }
-function audit(input,notes){
+ensure(list(done)===list(complement)&&list(sorted([...reset,...done,...common]))===list(both),'inverse partition')
+return {'inside.md':via.join('\n')+'\n','scope.tsv':mapTable.join('\n')+'\n','outside.md':cross.join('\n')+'\n'}
+}
+function audit(input,notes,notesBack){
  const log=['Л1 103 · преподавательская карта, V8 · без новой попытки Енота',
  '12 описаний, 89 карточек, 7 разделов, 2324 номера SRT',
  '722 уникальных адреса, 915 после дополнений, 1234 выбрано в М, 727 общих',
  '507 вне 915, 56 участков, 71 карточка М с пересечением, 13 без пересечения, 5 без М']
- const r=compare(input,notes)
+ log.push('188 вне М, 27 участков, 21 без адреса карточки, 1422 в объединении')
+ const r=compare(input,notes,notesBack)
  const reject=(f,name)=>{try{f()}catch(e){log.push('отклонено · '+name+' · '+e.message);return}throw Error('accepted '+name)}
  const check=(a,b)=>{if(a!==b)throw Error('output differs')}
  for(const [i,a,b,name] of [
@@ -142,17 +162,21 @@ function audit(input,notes){
  [-1,'2184|6,7,12','2184|6,7,13','лишний навык'],
  [-1,'1135|5,7','1136|5,7','начало'],
  [-1,'990-1014,1833-1846','990-1014','второй источник'],
+ [-2,'2116|2113','2117|2113','раннее Так'],
+ [-2,'774-810','774-796','короткое Ні'],
+ [-2,'1229|1222-1252','1229|1222-1230','роль возврата'],
+ [2,'65/11\t-\t-\t-\t11\tТ','65/11\t-\t-\t-\t11\tОШ','нет адреса 102'],
  [-1,'1352-1389|Показ','1352-1389|Вывод','роль']
  ]){
-   const cp=[...input],old=i===-1?notes:cp[i],s=old.replace(a,b)
+   const cp=[...input],old=i===-1?notes:i===-2?notesBack:cp[i],s=old.replace(a,b)
    if(s===old)throw Error('fixture '+name)
-   if(i!==-1)cp[i]=s
-   reject(()=>check(JSON.stringify(compare(cp,i===-1?s:notes)),JSON.stringify(r)),name)
+   if(i>=0)cp[i]=s
+   reject(()=>check(JSON.stringify(compare(cp,i===-1?s:notes,i===-2?s:notesBack)),JSON.stringify(r)),name)
  }
  return {...r,'scope-check.txt':log.join('\n')+'\n'}
 }
 const data=paths.map(p=>get('../../../'+p))
-const out=audit(data,get('scope-notes.txt'))
+const out=audit(data,get('scope-notes.txt'),get('inside-notes.txt'))
 for(const [i,v] of data.entries()){
  const sha=createHash('sha1').update('blob '+Buffer.byteLength(v)+'\0').update(v).digest('hex')
  if(sha!==blobs[i])throw Error('Source changed: '+paths[i])
