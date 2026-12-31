@@ -23,7 +23,7 @@ function work(job,emit){
  if(job.symbol){
   const s=JSON.parse(fs.readFileSync(path.join(job.folder,job.symbol+'.json'),'utf8'));
   for(const {tf,width} of B.versions){
-   const rows=Market.validate(B.group(s.rows,tf),tf),at=Trade.decisions(rows,width);
+   const rows=Market.validate(B.group(s.rows,tf,!!job.ended),tf),at=Trade.decisions(rows,width);
    const cuts=[];rows.forEach((r,i)=>{if(!i||new Date(r[0]).getUTCMonth()!==new Date(rows[i-1][0]).getUTCMonth())cuts.push(i)});cuts.push(rows.length);
    for(const risk of RISKS){
     emit({pack:'history',name:job.symbol,tf,width,risk,from:rows[0][0]},one(rows,tf,width,risk,at,s.funding));
@@ -43,8 +43,9 @@ if(!isMainThread&&workerData?.trials){
  for(const job of workerData.trials)work(job,(run,x)=>parentPort.postMessage({...run,...x.sum,gross:x.gross,events:workerData.keep&&(run.pack!=='months'||run.from===Date.UTC(2025,2,1))&&!(run.pack==='random'&&run.name%20)?x.events.filter(e=>e.type==='exit'||e.type==='refill'):undefined}));
 }else if(require.main===module){
  const [folder,journal]=process.argv.slice(2),sets=fs.readdirSync(folder).filter(f=>f.endsWith('.json')).sort().map(f=>f.slice(0,-5));
- B.load(folder);     // откажет, если в папке закрытый период
- const jobs=[...sets.map(symbol=>({symbol,folder})),...Array.from({length:MARKETS},(_,i)=>({seed:SEED+i*7}))],out=[],n=4;
+ // Откажет, если в папке закрытый период. ended: монету сняли с торгов, её последняя неполная свеча уже не изменится.
+ const ends=new Map(B.load(folder).map(s=>[s.symbol,s.ended]));
+ const jobs=[...sets.map(symbol=>({symbol,folder,ended:ends.get(symbol)})),...Array.from({length:MARKETS},(_,i)=>({seed:SEED+i*7}))],out=[],n=4;
  Promise.all(Array.from({length:n},(_,k)=>new Promise((ok,no)=>new Worker(__filename,{workerData:{trials:jobs.filter((_,i)=>i%n===k),keep:!!journal}}).on('message',m=>out.push(m)).once('error',no).once('exit',ok)))).then(()=>{
   const id=x=>[x.pack,x.name,x.tf,x.width,x.risk,String(x.from).padStart(14,'0')].join();
   out.sort((a,b)=>id(a)<id(b)?-1:1);
