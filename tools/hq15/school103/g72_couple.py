@@ -7,7 +7,7 @@ from hashlib import sha256
 from pathlib import Path
 import g70_gate as gate
 
-COMMIT = 'c90a8babad0da69ada39b5a0070a77296738a073'
+COMMIT = '6eaf8ad7ac08539abc18c76a06538fd03212421c'
 SERIES = json.loads((gate.HERE / 'series-g70.json').read_text(encoding='utf-8'))
 
 
@@ -39,12 +39,17 @@ def build(sample, send, plan, item, seal_first):
 
 
 def main(make, assess):
-    def run(change=None, after=None):
+    kinds = SERIES['линии_для_5']
+
+    def run(change=None, after=None, lines=None):
         p, log, seals = make()
         if change:
             change(p, log, seals)
         packs = [pack(p), pack(list(log.values())), pack(seals)]
         s = gate.filled(SERIES, *(d for _, d in packs))
+        s['виды_линий_по_заданиям'] = {f'{c}-{i:03}': kinds[i % 2] for c in ('5.1', '5.2') for i in range(100)}
+        if lines:
+            lines(s['виды_линий_по_заданиям'])
         if after:                                        # изменение после закрепления отпечатков
             after(p, log, seals)
             packs = [pack(p), pack(list(log.values())), pack(seals)]
@@ -86,6 +91,17 @@ def main(make, assess):
         assert got == want, (want, got)
         n += 1
     assert run(after=price('6-000')) == ['подсчёт остановлен: digest']
+    # вид линии: нет записи, чужой вид, только один вид
+    for lines in (lambda t: t.pop('5.1-000'), lambda t: t.update({'5.2-000': 'линия тренда'}),
+                  lambda t: t.update({k: kinds[0] for k in t if k.startswith('5.1')})):
+        assert run(lines=lines)
+        n += 1
+
+    def outside(p, log, seals):                          # откат взят из предыстории
+        for i in ('9-000', '9-001'):
+            log[i]['first']['pullback']['open'] = '2026-12-01T02:30:00Z'
+    assert run(outside) == ['вопрос 9: ниже 99%']
+    n += 1
     # готовая сводка с подделанными числами
     p, log, seals = make()
     (pr, ps), (lr, ls), (sr, ss) = pack(p), pack(list(log.values())), pack(seals)

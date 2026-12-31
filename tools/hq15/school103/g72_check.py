@@ -71,23 +71,23 @@ def criteria(rows, srt, waits):
         need(all(1 <= a <= b <= 2324 for a, b in spans), 'номера ' + code)
         joined = ' '.join(text[n] for a, b in spans for n in range(a, b + 1))
         need(probe in joined, 'речь ' + code)
-        wait = [f'{a}–{b}' if a != b else str(a) for a, b in waits if any(a <= y and x <= b for x, y in spans)]
+        got = [f'{a}–{b}' if a != b else str(a) for a, b in waits if any(a <= y and x <= b for x, y in spans)]
         srt_link = lambda a, b: f'[{a}–{b}](../../../курс-транскрипции/1.%20Лекція%20Структура%20ринку.srt#L{4 * a - 3}-L{4 * b - 1})'
         written = f'{page} «{quote}»' if page != '-' else 'прямой письменной формулировки нет'
         out.append(f'<a id="q{code.replace(".", "-")}"></a>\n\n## {code}. {gate_text(code)}\n\n'
                    f'**Решение.** {rule}\n\n**Ошибка.** {wrong}\n\n**Без балла.** {free}\n\n'
                    f'**Опора.** {written}. Речь: {", ".join(srt_link(a, b) for a, b in spans)}.\n\n'
-                   f'**Осталось.** {left}' + (f' Ждём дословно №{", ".join(wait)}.' if wait else ' Дословных запросов по этим адресам нет.'))
+                   f'**Показ, два просмотра.** {left}' + (f'\n\n**Дословно повторено слушателем.** №{", ".join(got)}.' if got else ''))
     head = ('# Г72 · Общее решение по 13 вопросам Л1\n\nСобрано из `criteria-g72.tsv` программой `g72_check.py`, руками не править.\n\n'
-            '**Проект на общую подпись.** Режим «три тела по лекции» назван в условиях серии. Письменный урок — основа, речь уточняет. '
-            'Засчитанные тела ученику не сообщаем. Показ и дословные цитаты ещё не пришли.\n\n')
+            '**Общая версия, подписана обеими для практики 31.12.2026, [решение](g73.md). Это не допуск к экзамену.** Режим «три тела по лекции» назван в условиях серии. Письменный урок — основа, речь уточняет. '
+            'Засчитанные тела ученику не сообщаем.\n\n')
     return head + '\n\n'.join(out) + '\n'
 
 
 def gate_text(code):
     import json
     q = json.loads((HERE / 'series-g70.json').read_text(encoding='utf-8'))['вопросы'][code]
-    return q.replace('{линия}', '…').replace('{вывод}', '…')
+    return q.replace('{линия}', 'продолжения или слома').replace('{вывод}', 'названный вывод')
 
 
 def main():
@@ -109,7 +109,7 @@ def main():
         need(not (1475 * 16000 <= a and b <= 16459 * 1600 and s != 'нет речи'), 'слова в тишине')
     need('близько +26с сигнал, з +27с повна тиша' in text[named['R17']] and 'від початку до +92 с' in text[named['R18']], 'тишина')
     need(all(any(a <= int(r[3]) * 16 and int(r[4]) * 16 <= b for a, b in [(0, END)]) for r in journal()), 'журнал вне дорожки')
-    waits = sorted(set(g71.A + g71.B + [(1726, 1726)]))
+    waits = sorted(set(g71.A + g71.B))
     page = criteria(table('criteria-g72.tsv'), srt, waits)
     out = HERE / 'criteria-g72.md'
     if '--write' in sys.argv:

@@ -1,4 +1,4 @@
-"""Условия серии Л1 и порог, редакция Г72. Проект преподавателей: ученика не запускает, допуск не выдаёт.
+"""Условия серии Л1 и порог, редакция Г73. Проект преподавателей: ученика не запускает, допуск не выдаёт.
 
 python3 -B g70_gate.py                                  самопроверка, STOP по незаполненным полям ожидаем
 python3 -B g70_gate.py series.json plan.json log.json seals.json ПАПКА_criteria
@@ -13,7 +13,7 @@ SKILLS = [str(n) for n in range(1, 13)]
 CODES = ['1', '2', '3', '4', '5.1', '5.2', '6', '7', '8', '9', '10', '11', '12']
 MODE = 'по правилу трёх тел из лекции'
 # слова, которые в вопросе ученику раскрыли бы счёт или ответ
-HINT = re.compile(r'засчит|считан|трет[ьи]|трёх|три |втор|перерыв|вернул|возврат|поздн|\d|HH|HL|LH|LL|CONF|BOS', re.I)
+HINT = re.compile(r'засчит|считан|трет[ьи]|трёх|\bтри\b|втор|перерыв|вернул|возврат|поздн|\d|HH|HL|LH|LL|CONF|BOS', re.I)
 COUNTS = ('correct', 'replacement', 'omission', 'extra', 'disputed', 'outside', 'unchecked')
 
 
@@ -87,9 +87,24 @@ def result_faults(s, plan_raw, r):
     return bad
 
 
+def line_faults(s, plan_raw):
+    """Вид линии закреплён за каждым заданием 5.1 и 5.2, оба вида есть среди однозначных. Доли закрепляют обе стороны."""
+    bad, table, clear, all_ids = [], s['виды_линий_по_заданиям'], {'5.1': set(), '5.2': set()}, set()
+    for c in json.loads(plan_raw)['cases']:
+        code = c['id'].rsplit('-', 1)[0]
+        if code in clear:
+            all_ids.add(c['id'])
+            if all(r['state'] == 'clear' for r in c['reviews']):
+                clear[code].add(table.get(c['id']))
+    if set(table) != all_ids or not set(table.values()) <= set(s['линии_для_5']):
+        bad.append('вид линии не закреплён за каждым заданием вопроса 5')
+    bad += [f'вопрос {k}: нужны оба вида линии' for k, v in clear.items() if v != set(s['линии_для_5'])]
+    return bad
+
+
 def judge(s, plan_raw, log_raw, seals_raw, assess):
     """Единственный путь к решению: всё пересчитать из закреплённых байтов."""
-    bad = series_faults(s)
+    bad = series_faults(s) or line_faults(s, plan_raw)
     if bad:
         return bad
     try:
