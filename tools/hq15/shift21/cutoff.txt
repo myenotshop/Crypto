@@ -1,0 +1,13 @@
+A 309 1791 1803 sample range 5422617 5428700 window end 5460680 shots 38 links 11 early 9
+A {'after last sample': 377, 'at least one link left': 355, 'complete even by own frame': 2968, 'core also late': 259, 'no explicit late link': 75, 'nonempty all links early': 57, 'own frame full window': 0, 'time compatible': 1, 'total left': 5709}
+B 309 1791 1803 sample range 5422617 5428700 window end 5460680 shots 38 links 9 early 6
+B {'after last sample': 377, 'at least one link left': 353, 'complete even by own frame': 1542, 'core also late': 259, 'no explicit late link': 93, 'nonempty all links early': 73, 'own frame full window': 0, 'time compatible': 1, 'total left': 4956}
+ms from last sample to complete inputs min/median/max 0 30955.0 35237
+compatible parts [378]
+part 60 end ms 1425467 first late cue 480 last cue 487 lead ms 23313
+part 236 end ms 4374550 first late cue 1435 last cue 1444 lead ms 30750
+part 306 end ms 5405150 first late cue 1794 last cue 1800 lead ms 33600
+part 309 end ms 5428700 first late cue 1799 last cue 1803 lead ms 31980
+part 369 end ms 6506850 first late cue 2197 last cue 2206 lead ms 27730
+part 378 end ms 6860233 first late cue None last cue 2324 lead ms 0
+Rounded timestamps only. Complete inputs at cutoff are necessary, not sufficient. Excludes selection lookahead, rollups and provenance.

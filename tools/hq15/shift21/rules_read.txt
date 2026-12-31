@@ -1,0 +1,6 @@
+A length 2274 lines 8 nonempty 8
+B length 2550 lines 37 nonempty 28
+distinct written units 91 distinct cues 827
+reading labels {"уточнить":15,"разделить":4,"вывод":8,"рамка":3,"дополнить":2,"исправить":3,"показ":1}
+negative controls 216
+Checks references and archived line identity, not semantic correctness.

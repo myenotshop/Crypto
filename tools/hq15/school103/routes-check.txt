@@ -1,0 +1,29 @@
+verified SRT 2324
+cards 89
+distinct cue/card pairs 7176
+typed references 11430
+only in 103 444
+restored pairs 307 across 231 cues in 23 passages
+rejected routes.tsv source 2089 А
+rejected lookup.md inverse
+rejected routes.tsv key
+rejected routes.tsv key
+rejected routes.tsv source 1124 Ч
+rejected routes.tsv source 1137 Ч
+rejected routes.tsv key
+rejected routes.tsv source 1491 М
+rejected routes.tsv key
+rejected lookup.md offset
+rejected lookup.md all additions
+rejected lookup.md inverse
+rejected restore.md all additions
+rejected restore.md window
+rejected restore.md target
+rejected 15/15 then restored
+source mutation rejected negation 2089–2090
+source mutation rejected SRT address 2089
+source mutation rejected SRT address 2090
+single-source mutation rejected card 18
+single-source mutation rejected mark 13
+single-source mutation rejected mark 14
+map-only 444 pairs, 337 cues, 64 ranges, 32 passages

@@ -1,0 +1,28 @@
+{"phase": 0, "why": "required_purpose_unsupported", "author": null, "observations": [{"node": 1, "move": "V", "via": ["3>1"]}], "comparison": "no_supported_definition", "phase_basis": [[3, "R"], [0, "H"]]}
+{"phase": 5, "why": "followup_conflict", "author": "Виникає низхідний тренд.", "observations": [{"node": 2, "move": "U", "via": ["5>2"]}], "comparison": "conflict", "phase_basis": [[5, "W"], [0, "G"], [3, "R"], [4, "P"], [2, "U"]]}
+{"phase": 0, "why": "small_actor", "author": null, "observations": [{"node": 2, "move": "V", "via": ["1>2"]}], "comparison": "no_supported_definition", "phase_basis": [[3, "S"], [1, "B"]]}
+{"phase": 4, "why": "build_to_resell", "author": "Виникає висхідний тренд.", "observations": [], "comparison": "not_provided", "phase_basis": [[1, "W"], [4, "G"], [5, "B"], [2, "H"]]}
+{"term":8,"reason":"against","facts":{"context":"V","change":1,"start":240,"end":268}}
+{"term":0,"reason":"no_single_direction","facts":{"context":"U","change":0,"start":77,"end":77}}
+{"term":7,"reason":"with","facts":{"context":"V","change":-1,"start":915,"end":870}}
+{"term":0,"reason":"trend_unknown","facts":{"context":"?","change":1,"start":240,"end":268}}
+{"term":8,"reason":"against","facts":{"context":"U","change":-1,"start":530,"end":522}}
+{"term":7,"reason":"with","facts":{"context":"U","change":1,"start":240,"end":268}}
+{"term":9,"reason":"whole_structure","facts":{"whole":"Y","break_confirmed":"N","renewed":"N","near_key":"N","manipulative":"N"}}
+{"term":13,"reason":"lower","facts":{"first":["L",640,1],"second":["L",611,1]}}
+{"term":0,"reason":"different_scale","facts":{"first":["H",205,5],"second":["H",219,15]}}
+{"term":10,"reason":"higher","facts":{"first":["H",412,15],"second":["H",437,15]}}
+{"term":0,"reason":"equal","facts":{"first":["L",333,3],"second":["L",333,3]}}
+{"term":11,"reason":"higher","facts":{"first":["L",88,3],"second":["L",93,3]}}
+{"term":12,"reason":"lower","facts":{"first":["H",1510,5],"second":["H",1484,5]}}
+{"term":0,"reason":"manipulation_unknown","facts":{"whole":"N","break_confirmed":"N","renewed":"N","near_key":"Y","manipulative":"?"}}
+{"term":14,"reason":"confirmed_break","facts":{"whole":"N","break_confirmed":"Y","renewed":"N","near_key":"Y","manipulative":"N"}}
+{"term":0,"reason":"break_unresolved","facts":{"whole":"N","break_confirmed":"?","renewed":"N","near_key":"Y","manipulative":"Y"}}
+{"term":16,"reason":"confirmed_renewal","facts":{"whole":"N","break_confirmed":"N","renewed":"Y","near_key":"N","manipulative":"N"}}
+{"term":0,"reason":"outside_key_area","facts":{"whole":"N","break_confirmed":"N","renewed":"N","near_key":"N","manipulative":"Y"}}
+{"term":15,"reason":"key_manipulation_without_break","facts":{"whole":"N","break_confirmed":"N","renewed":"N","near_key":"Y","manipulative":"Y"}}
+{"term":0,"reason":"role_unknown","facts":{"structural":"?","side":"L"}}
+{"term":18,"reason":"upper_point","facts":{"structural":"Y","side":"H"}}
+{"term":0,"reason":"not_structural","facts":{"structural":"N","side":"H"}}
+{"term":17,"reason":"structural_point","facts":{"structural":"Y","side":"?"}}
+{"term":19,"reason":"lower_point","facts":{"structural":"Y","side":"L"}}

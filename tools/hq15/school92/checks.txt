@@ -1,0 +1,50 @@
+A 378 parts matched
+B 378 parts matched
+captions, with any saved PNG, PNG count, no internal A or B link 35 [1706, 1707, 1708, 1709, 1710] 11 [1699, 1714, 1715]
+306817 5113617 1699 logs only
+307357 5122617 1701 logs only
+307818 5130300 1703 logs only
+308053 5134217 1704 logs only
+308916 5148600 gap logs only
+308933 5148883 1709 PNG
+309481 5158017 1712 logs only
+309600 5160000 1713 logs only
+309682 5161367 1713 logs only
+309723 5162050 1713 logs only
+309852 5164200 gap logs only
+319985 5333083 1771 logs only
+320500 5341667 1773 logs only
+321534 5358900 1780 logs only
+321598 5359967 1780 logs only
+early diagram 129662 10 9 2 18 32 253 29 472 187
+early diagram 129787 10 11 2 18 34 307 349 467 184
+early diagram 129825 10 11 2 18 33 630 400 475 183
+early diagram 129872 10 11 2 18 34 636 400 474 184
+early diagram 129976 10 7 2 18 34 636 401 474 183
+early diagram 130081 10 354 5 234 103 703 405 466 187
+early diagram 130195 6 354 5 253 119 703 403 459 187
+early diagram 130308 175 356 345 287 167 705 403 466 183
+early diagram 130337 173 354 345 365 1206 691 401 466 183
+early diagram 130401 173 354 345 349 1370 703 401 462 183
+annotation pixels 308402 1070 676 1301 12 0 0 0
+annotation pixels 308476 1070 676 1304 1123 0 0 0
+annotation pixels 308592 1069 675 1308 493 0 0 0
+annotation pixels 308599 1065 674 1306 491 0 0 0
+annotation pixels 308668 1069 0 0 0 0 0 0
+annotation pixels 308764 406 0 0 0 0 0 0
+annotation pixels 308822 412 0 0 0 0 0 0
+annotation pixels 308933 408 0 0 0 1147 0 0
+stroke x-range and y 1541 1542 676
+stroke x-range and y 1608 1611 771
+stroke x-range and y 1711 1715 476
+stroke x-range and y 1782 1786 571
+stroke x-range and y 1856 1856 146
+intersections with projected rows y480 vs y475 [1707, 1718, 1820] [1822]
+annotation pixels 309031 413 0 0 0 2497 344 0
+annotation pixels 309136 410 0 0 0 5096 389 114
+annotation pixels 309141 410 0 0 0 5179 389 114
+later levels from top 311658 [355, 409, 436, 624, 707, 819] last bar x, wick bottom 1640 817
+later levels from top 315625 [373, 426, 454, 642, 724, 837] last bar x, wick bottom 1582 835
+PASS. Naive OR gives opposite directions at the same time. No rule inferred.
+topics 89 open 8 first topic pending None
+STOP intake

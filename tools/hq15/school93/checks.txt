@@ -1,0 +1,41 @@
+A 378 parts matched
+B 378 parts matched
+all sample timestamps in intervals 310
+captions, with any saved PNG, PNG count, no internal A or B link 68 [1723, 1742, 1934, 1935, 1936, 1937, 1938, 1939] 16 [1723, 1724, 1725, 1726, 1727, 1736, 1737, 1756, 1757, 1758, 1759, 1760, 1761, 1762, 1763, 1764, 1765, 1766, 1767, 1768, 1919, 1920, 1921, 1922, 1923, 1924, 1925, 1926, 1927, 1928, 1929, 1930, 1931, 1932]
+311658 5194300 1723 PNG
+313405 5223417 gap logs only
+313536 5225600 1728 logs only
+313546 5225767 1728 logs only
+313784 5229733 1730 logs only
+314034 5233900 1731 logs only
+314053 5234217 1731 logs only
+314542 5242367 1734 logs only
+314662 5244367 1734 logs only
+315625 5260417 1742 PNG
+317784 5296400 gap logs only
+319534 5325567 gap logs only
+347284 5788067 1936 PNG
+347294 5788233 1936 PNG
+347527 5792117 1937 PNG
+347731 5795517 1939 PNG
+347737 5795617 1939 PNG
+347836 5797267 1940 logs only
+347853 5797550 1940 logs only
+347921 5798683 gap PNG
+347923 5798717 gap logs only
+347940 5799000 gap logs only
+67436 rows [704.0, 930.0, 985.0, 1023.0, 1061.0, 1156.0] top 0 wrong orientation rejected
+67436 visible low y 859 depth % 34.29
+265783 rows [271.0, 573.0, 645.0, 697.0, 748.0, 875.0] top 0 wrong orientation rejected
+265783 visible low y 546 depth % 45.53
+315625 rows [556.0, 596.0, 612.0, 628.0, 651.0, 746.0] top 1 wrong orientation rejected
+347284 blue handles L/R, red pixels near HL 0 0 0
+347294 blue handles L/R, red pixels near HL 0 0 0
+347527 blue handles L/R, red pixels near HL 0 0 0
+347731 blue handles L/R, red pixels near HL 84 59 0
+347737 blue handles L/R, red pixels near HL 87 59 0
+347921 blue handles L/R, red pixels near HL 0 0 3481
+SUI rows [100.0, 289.5, 334.5, 366.5, 400.0, 480.0] top 0 wrong orientation rejected
+SUI max residual against printed endpoints 7.25e-05
+topics 89 open 8 first topic pending None
+STOP intake

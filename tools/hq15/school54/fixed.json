@@ -1,0 +1,152 @@
+{
+  "BTC": {
+    "input_sha256": "a50a43c65f1fab8b8327b44248105d87af55f9f4dcbd2250da35f10c2ce1b087",
+    "practice": {
+      "initial": {
+        "gap": 24
+      },
+      "first_anchor": {
+        "local_only": 5,
+        "waiting": 4,
+        "too_few_counterbars": 4,
+        "irregular": 8,
+        "return": 1,
+        "practice_candidate": 2
+      },
+      "all_tracks": {
+        "waiting": 8,
+        "too_few_counterbars": 10,
+        "irregular": 10,
+        "return": 1,
+        "practice_candidate": 2
+      },
+      "strict_local_pivots": 326,
+      "examples": [
+        {
+          "start": 1724371200,
+          "known": 29,
+          "point": 25,
+          "role": "HL"
+        },
+        {
+          "start": 1729555200,
+          "known": 18,
+          "point": 14,
+          "role": "HL"
+        }
+      ]
+    },
+    "transfer": {
+      "initial": {
+        "gap": 12
+      },
+      "first_anchor": {
+        "waiting": 3,
+        "local_only": 7,
+        "too_few_counterbars": 1,
+        "irregular": 1
+      },
+      "all_tracks": {
+        "waiting": 4,
+        "too_few_counterbars": 3,
+        "irregular": 1
+      },
+      "strict_local_pivots": 155,
+      "examples": []
+    }
+  },
+  "ETH": {
+    "input_sha256": "2b5907b8295586cb7aff394bd32bff1b6fbc45678aabfd7a9698a0b18eff24a2",
+    "practice": {
+      "initial": {
+        "gap": 24
+      },
+      "first_anchor": {
+        "local_only": 9,
+        "waiting": 6,
+        "too_few_counterbars": 6,
+        "irregular": 2,
+        "practice_candidate": 1
+      },
+      "all_tracks": {
+        "waiting": 18,
+        "too_few_counterbars": 7,
+        "irregular": 5,
+        "practice_candidate": 1
+      },
+      "strict_local_pivots": 317,
+      "examples": [
+        {
+          "start": 1711411200,
+          "known": 21,
+          "point": 14,
+          "role": "LH"
+        }
+      ]
+    },
+    "transfer": {
+      "initial": {
+        "gap": 12
+      },
+      "first_anchor": {
+        "local_only": 5,
+        "too_few_counterbars": 3,
+        "irregular": 3,
+        "waiting": 1
+      },
+      "all_tracks": {
+        "too_few_counterbars": 3,
+        "waiting": 4,
+        "irregular": 4
+      },
+      "strict_local_pivots": 157,
+      "examples": []
+    }
+  },
+  "SOL": {
+    "input_sha256": "799afba2eb51fb5401475fc998b0c0d66408afc7426e14a02948bedf939cbfc8",
+    "practice": {
+      "initial": {
+        "gap": 24
+      },
+      "first_anchor": {
+        "too_few_counterbars": 10,
+        "waiting": 5,
+        "local_only": 4,
+        "practice_candidate": 1,
+        "irregular": 4
+      },
+      "all_tracks": {
+        "too_few_counterbars": 15,
+        "irregular": 9,
+        "waiting": 7,
+        "practice_candidate": 1
+      },
+      "strict_local_pivots": 308,
+      "examples": [
+        {
+          "start": 1690675200,
+          "known": 21,
+          "point": 17,
+          "role": "LH"
+        }
+      ]
+    },
+    "transfer": {
+      "initial": {
+        "gap": 12
+      },
+      "first_anchor": {
+        "waiting": 2,
+        "local_only": 5,
+        "irregular": 5
+      },
+      "all_tracks": {
+        "waiting": 4,
+        "irregular": 6
+      },
+      "strict_local_pivots": 143,
+      "examples": []
+    }
+  }
+}

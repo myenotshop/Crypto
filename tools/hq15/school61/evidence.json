@@ -1,0 +1,87 @@
+{
+  "sources": {
+    "курс-транскрипции/1. Лекція Структура ринку.srt": "1f039e952c504d7fe9c0d001bf9c20628dfb6de6778c3c8dffd0201b1c77c16c",
+    "учебная-база/уроки/02.1.md": "d004f9991205f2484b1c43ff87cc943174ef00e00f965cd8f106f7cbe52ed9e6",
+    "учебная-база/уроки/02.2.md": "b397cc9b99cd5c7c04121b0f6c1313c48920241a354d588b4194066cddc5215d",
+    "учебная-база/уроки/02.3.md": "995102cafed0cf61e71eb86b5f57bc8f34eb43c80d6dcddb054611a8b3c37863",
+    "учебная-база/уроки/02.4.md": "facf32c57ea5f15336c614ece98058b10b42fbef0f9ca107876356f638891d04",
+    "учебная-база/уроки/02.5.md": "0cafe6deedfaddcf1dcad04beb450ace7ea1b5adf89d162e479151f3b2eaee0d",
+    "учебная-база/уроки/02.6.md": "b1556aef1bb075da8ddb94a2a324dafadb2e40b36c64311d53ec5908fe2991da",
+    "учебная-база/уроки/02.7.md": "e06f934f3bdfcdd9b1fc042a9ea88873c3b0927bc77e2d29f2c7bfe2dfe8bdf5",
+    "tools/hq14/skills_l1.tsv": "b3b6dc0112b0cfe690519eb6849aa44771ffec941f31a8ac1e6832eef01abb29"
+  },
+  "review": {
+    "1": {
+      "name": "Направление",
+      "old_cues": 78,
+      "supplement": "973-978,1015-1021",
+      "new_to_row": 13
+    },
+    "2": {
+      "name": "Цена структурной точки",
+      "old_cues": 27,
+      "supplement": "",
+      "new_to_row": 0
+    },
+    "3": {
+      "name": "Появление HH или LL",
+      "old_cues": 92,
+      "supplement": "2036-2044",
+      "new_to_row": 0
+    },
+    "4": {
+      "name": "Появление HL или LH",
+      "old_cues": 56,
+      "supplement": "",
+      "new_to_row": 0
+    },
+    "5": {
+      "name": "Различие линии и события",
+      "old_cues": 92,
+      "supplement": "",
+      "new_to_row": 0
+    },
+    "6": {
+      "name": "Подтверждение продолжения",
+      "old_cues": 63,
+      "supplement": "990-1004",
+      "new_to_row": 15
+    },
+    "7": {
+      "name": "Слом структуры",
+      "old_cues": 52,
+      "supplement": "1005-1012,1015-1021",
+      "new_to_row": 15
+    },
+    "8": {
+      "name": "Перенос BOS",
+      "old_cues": 60,
+      "supplement": "",
+      "new_to_row": 0
+    },
+    "9": {
+      "name": "Классический и импульсный откат",
+      "old_cues": 89,
+      "supplement": "",
+      "new_to_row": 0
+    },
+    "10": {
+      "name": "Девиация и возврат",
+      "old_cues": 54,
+      "supplement": "1826-1829",
+      "new_to_row": 4
+    },
+    "11": {
+      "name": "Ожидание и отказ от вывода",
+      "old_cues": 60,
+      "supplement": "943-947,990-1004,1954-1958,1965-1967",
+      "new_to_row": 20
+    },
+    "12": {
+      "name": "Таймфрейм и цвет",
+      "old_cues": 54,
+      "supplement": "184-191,943-947,968-1013,1027-1034,1954-1958,2288-2308",
+      "new_to_row": 81
+    }
+  }
+}

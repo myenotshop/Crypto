@@ -1,0 +1,16 @@
+rejected deletion, duplicate, swapped cards, range overflow, shifted cue, false upgrade, fabricated link
+new 74 {'тема': 8, 'часть': 45, 'только текст': 2, 'правило': 19}
+total 89 {'тема': 10, 'часть': 54, 'только текст': 5, 'правило': 20}
+SRT 2324 specific refs 849 outside focused excerpts 1475
+no equivalent selected [6, 7, 70, 83, 87]
+source inventory only 7 19 10
+02.1 1 parts in source order
+02.2 4 parts in source order
+02.3 5 parts in source order
+02.4 7 parts in source order
+02.5 7 parts in source order
+02.6 4 parts in source order
+02.7 1 parts in source order
+topics 89 open 8 first topic pending None
+STOP intake
+expected stop checked

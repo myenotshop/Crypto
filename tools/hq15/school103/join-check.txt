@@ -1,0 +1,45 @@
+rejected ../../../курс-транскрипции/1. Лекція Структура ринку.srt source 544
+rejected ../../../курс-транскрипции/1. Лекція Структура ринку.srt source 749
+rejected ../../../курс-транскрипции/1. Лекція Структура ринку.srt source 801
+rejected ../../../курс-транскрипции/1. Лекція Структура ринку.srt source 1140
+rejected ../../../курс-транскрипции/1. Лекція Структура ринку.srt source 1250
+rejected ../../../курс-транскрипции/1. Лекція Структура ринку.srt source 1453
+rejected ../../../курс-транскрипции/1. Лекція Структура ринку.srt source 1539
+rejected ../../../курс-транскрипции/1. Лекція Структура ринку.srt source 1600
+rejected ../../../курс-транскрипции/1. Лекція Структура ринку.srt source 2166
+rejected ../school103g/speech.tsv time
+rejected ../school103g/guide.md reverse
+rejected additions.tsv addition
+rejected additions.tsv origin
+rejected remaining.tsv remainder
+rejected remaining.tsv boundary
+rejected clarify.tsv meaning 9
+rejected clarify.tsv meaning 9
+rejected clarify.tsv meaning 9
+rejected clarify.tsv meaning 9
+rejected clarify.tsv meaning 50
+rejected clarify.tsv meaning 16
+rejected clarify.tsv meaning 50
+rejected clarify.tsv meaning 69
+rejected ../shift21/force_read.tsv marker
+rejected ../shift21/paired03.tsv sample
+rejected ../../../курс-транскрипции/1. Лекція Структура ринку.srt source 2019
+rejected ../../../курс-транскрипции/1. Лекція Структура ринку.srt source 2150
+rejected clarify.tsv sound 9
+rejected clarify.tsv sound 9
+rejected clarify.tsv sound 9
+rejected clarify.tsv sound 9
+rejected clarify.tsv period 69
+rejected clarify.tsv period 15
+rejected clarify.tsv period 25
+rejected clarify.tsv period 29
+rejected clarify.tsv period 29
+rejected map-updates.tsv reviewed paragraphs
+rejected map-updates.tsv reviewed paragraphs
+rejected map-updates.tsv reviewed paragraphs
+rejected map-updates.tsv reviewed paragraphs
+rejected map-updates.tsv reviewed paragraphs
+rejected map-updates.tsv reviewed paragraphs
+rejected ../school103g/guide.md prior wording
+checks 43 / cards and cues 3617 / anchors 325 / internal references 1690
+{"main":1244,"withExtra":1381,"notes":367,"notesOnly":79,"examplesOutside":47,"examplesMoved":7,"flagsOutside":14,"flagsMoved":8,"links":651,"touched":95,"partial":33}

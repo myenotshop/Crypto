@@ -1,0 +1,18 @@
+price (5000,) reached replay boundary
+price (5001,) unavailable quote
+price (10, 0, 1) unavailable quote
+price (10, 1, 1) unavailable quote
+price (10, 0, 0, 1) incomplete market
+oi (5000,) reached replay boundary
+oi (5001,) unavailable quote
+oi (10, 0, 1) unavailable quote
+oi (10, 1, 1) unavailable quote
+oi (10, 0, 0, 1) incomplete market
+negative control price 60000: pin rejected, 5001 crossed boundary on separate mutant
+negative control oi 60000: pin rejected, 5001 crossed boundary on separate mutant
+mock handles, all released None
+mock handles, all released <class 'PermissionError'>
+mock handles, all released <class 'ValueError'>
+mock stop passed
+Windows native check NOT RUN
+posix post-hash mutation detected by final stat comparison

@@ -1,0 +1,24 @@
+resolution 1 six permutations agree, explicit order binding, ties and bad input checked
+resolution 1000 six permutations agree, explicit order binding, ties and bad input checked
+different declared order changes ranking, no proof of physical order
+8 synthetic configurations: order and tie independent; late, stale, missing excluded; reversed ranking stable, missing order rejected
+install 1 new before final 100.0 end 100.0 ['done']
+install 1 reuse before final 100.0 end 100.0 ['reused']
+install 1 stop before final 100.0 end 100.0 []
+install 1 fail before final 100.0 end 100.0 []
+install 1 resume before final 100.0 end 100.0 ['reused']
+install 9 new before final 100.0 end 100.0 ['done']
+install 9 reuse before final 100.0 end 100.0 ['reused']
+install 9 stop before final 100.0 end 100.0 []
+install 9 fail before final 100.0 end 100.0 []
+install 9 resume before final 100.0 end 100.0 ['reused']
+reserve 1 new before final 90.0 end 100.0 ['done']
+reserve 1 reuse before final 90.0 end 100.0 ['reused']
+reserve 1 stop before final 90.0 end 90.0 []
+reserve 1 fail before final 90.0 end 90.0 []
+reserve 1 resume before final 90.0 end 100.0 ['reused']
+reserve 9 new before final 95.0 end 100.0 ['done']
+reserve 9 reuse before final 95.0 end 100.0 ['reused']
+reserve 9 stop before final 95.0 end 95.0 []
+reserve 9 fail before final 95.0 end 95.0 []
+reserve 9 resume before final 95.0 end 100.0 ['reused']

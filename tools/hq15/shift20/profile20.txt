@@ -1,0 +1,3 @@
+6 scenarios: success, missing fields, invalid fields, quota, timeout, blocked before launch
+5 stub calls, 0 real calls, 0 automatic retries; 3 decoded, 2 unconfirmed, 1 gate failure
+No inference of model compute time or acceptance. No media, prompts or replies recorded.

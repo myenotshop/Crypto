@@ -1,0 +1,13 @@
+source inventory only 7 19 10
+02.1 1 parts in source order
+02.2 4 parts in source order
+02.3 5 parts in source order
+02.4 7 parts in source order
+02.5 7 parts in source order
+02.6 4 parts in source order
+02.7 1 parts in source order
+rejected missing
+rejected duplicate
+rejected foreign
+restored 7 lessons, 10 illustrations, SRT, FLAC, index and 398 selected PNG
+no independent full inventory or parts 01-08 verified. Intake remains open.

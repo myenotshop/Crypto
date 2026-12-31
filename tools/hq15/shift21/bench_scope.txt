@@ -1,0 +1,206 @@
+{
+  "changed": 12,
+  "rejected": 377,
+  "all": {
+    "parts": 378,
+    "own": 2324,
+    "available": 2324,
+    "noOwn": [
+      309
+    ],
+    "pictures": 16673,
+    "sheets": 4261,
+    "zoomA": 1501,
+    "zoomB": 1407,
+    "common": 601,
+    "zoomSizes": {
+      "4/2": 20,
+      "4/4": 315,
+      "4/3": 32,
+      "3/2": 2,
+      "0/1": 1,
+      "4/1": 3,
+      "4/0": 3,
+      "3/1": 1,
+      "0/2": 1
+    },
+    "overlap": {
+      "0": 56,
+      "1": 115,
+      "2": 140,
+      "3": 62,
+      "4": 5
+    },
+    "requests": 1507,
+    "marks": 149,
+    "full": 149
+  },
+  "focus": {
+    "parts": 57,
+    "own": 243,
+    "available": 361,
+    "noOwn": [
+      309
+    ],
+    "pictures": 2536,
+    "sheets": 647,
+    "zoomA": 228,
+    "zoomB": 221,
+    "common": 89,
+    "zoomSizes": {
+      "4/4": 50,
+      "4/3": 7
+    },
+    "overlap": {
+      "0": 11,
+      "1": 16,
+      "2": 18,
+      "3": 11,
+      "4": 1
+    },
+    "requests": 228,
+    "marks": 13,
+    "full": 11
+  },
+  "sample": {
+    "parts": 12,
+    "own": 48,
+    "available": 215,
+    "noOwn": [
+      309
+    ],
+    "pictures": 542,
+    "sheets": 138,
+    "zoomA": 48,
+    "zoomB": 48,
+    "common": 15,
+    "zoomSizes": {
+      "4/4": 12
+    },
+    "overlap": {
+      "0": 4,
+      "1": 3,
+      "2": 3,
+      "3": 2
+    },
+    "requests": 48,
+    "marks": 2,
+    "full": 1
+  },
+  "usingFileIndex": {
+    "parts": 12,
+    "own": 56,
+    "available": 226,
+    "noOwn": [],
+    "pictures": 565,
+    "sheets": 143,
+    "zoomA": 48,
+    "zoomB": 46,
+    "common": 20,
+    "zoomSizes": {
+      "4/4": 11,
+      "4/2": 1
+    },
+    "overlap": {
+      "0": 2,
+      "1": 3,
+      "2": 4,
+      "3": 3
+    },
+    "requests": 48,
+    "marks": 2,
+    "full": 2
+  },
+  "overlapsFocus": [
+    117,
+    118,
+    309,
+    364
+  ],
+  "retainedIfShifted": [
+    41,
+    118,
+    226,
+    288
+  ],
+  "checks": [
+    {
+      "id": "three_bodies",
+      "cues": 43,
+      "own": 0,
+      "seen": 1,
+      "whole": []
+    },
+    {
+      "id": "pause",
+      "cues": 24,
+      "own": 8,
+      "seen": 24,
+      "whole": [
+        118
+      ]
+    },
+    {
+      "id": "correction",
+      "cues": 34,
+      "own": 0,
+      "seen": 0,
+      "whole": []
+    },
+    {
+      "id": "impulse",
+      "cues": 13,
+      "own": 0,
+      "seen": 0,
+      "whole": []
+    },
+    {
+      "id": "body_shadow",
+      "cues": 16,
+      "own": 0,
+      "seen": 0,
+      "whole": []
+    },
+    {
+      "id": "confirm",
+      "cues": 17,
+      "own": 0,
+      "seen": 1,
+      "whole": []
+    },
+    {
+      "id": "bos",
+      "cues": 15,
+      "own": 7,
+      "seen": 15,
+      "whole": [
+        364
+      ]
+    }
+  ],
+  "chosen": [
+    792,
+    1584
+  ],
+  "missed": [
+    [
+      792,
+      [
+        804,
+        805
+      ]
+    ]
+  ],
+  "sampleTail": [
+    225,
+    226,
+    270,
+    287,
+    288,
+    309,
+    364,
+    370
+  ],
+  "tailRequests": 16,
+  "hash": "29a6956296cbf67e2be2a0e82e19dbb7ea5f65b4d7a7a3c72649d54c5b9b7bb3"
+}

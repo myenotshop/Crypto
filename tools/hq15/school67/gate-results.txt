@@ -1,0 +1,13 @@
+STOP missing subtopic
+STOP duplicate subtopic
+STOP deleted checkbox
+STOP unfounded tick
+STOP wrong reviewer
+STOP receipt from another topic
+STOP old receipt
+STOP early decision
+STOP skip by editing markdown
+STOP duplicate key
+no grade, no new pupil runs
+topics 89 open 275 first topic pending 02.1.01/S
+STOP intake

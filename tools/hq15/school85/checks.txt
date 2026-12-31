@@ -1,0 +1,59 @@
+A 378 parts matched
+B 378 parts matched
+19 scenes, 356 cues, locator source {'AB': 208, 'B': 42, '-': 32, 'A': 74}
+locator enlarged {'AB': 70, '-': 187, 'B': 41, 'A': 58}
+anchors with no shared zoom [77, 203, 265]
+40103 668383 238 journal
+40250 670833 239 journal
+77772 1296200 - journal
+140192 2336533 711 journal
+140193 2336550 711 journal
+204388 3406467 1078 journal
+204635 3410583 1079 journal
+238016 3966933 1277 journal
+238183 3969717 - journal
+238253 3970883 1279 journal
+278590 4643167 - journal
+282766 4712767 1565 journal
+283407 4723450 1570 journal
+283453 4724217 1570 journal
+284301 4738350 1575 journal
+284473 4741217 - journal
+284689 4744817 1578 E
+285484 4758067 1583 E
+285659 4760983 1585 E
+285989 4766483 1587 E
+295880 4931333 - 0
+298064 4967733 1661 journal
+298168 4969467 1661 journal
+298292 4971533 - journal
+315625 5260417 1742 E
+335984 5599733 1862 journal
+337747 5629117 1872 journal
+358182 5969700 2002 E
+389222 6487033 2188 journal
+389224 6487067 2188 journal
+JPG nominal 1000000 349 possible cues over next second [349]
+JPG nominal 1152000 403 possible cues over next second [403, 404]
+JPG nominal 4971000 1662 possible cues over next second [1662]
+JPG levels [360, 596, 653, 693, 733, 833] red tip [632, 632, 632] depth by grid 0.5750528541226215
+JPG levels [360, 609, 669, 711, 754, 858] red tip [534, 534, 533] depth by grid 0.3493975903614458
+69878 no grid, red previous low and pullback y 860,533
+295880 HH y333 | JPG LH y465 old HL y704 LL y795 | 315625 LH y426, grid inverted
+284689 y837, x1330 y843, x1408 y934, beyond by 6 97
+284689 fixed y [622, 640, 612, 707, 783, 805, 843, 934] max body residual 0.0 level above old prediction 0.0
+285989 fixed y [427, 451, 414, 537, 634, 662, 711, 828] max body residual 1.0 level above old prediction 10.286
+JPG fixed y [556, 569, 549, 617, 671, 686, 713, 778] max body residual 1.143 level above old prediction 4.714
+285484 to 285659 upward pixels, BOS, two tips, three bodies [34, 2, 1, 1, 1, 1]
+358182 one chart by visual review, size 2560x1376
+source inventory only 7 19 10
+02.1 1 parts in source order
+02.2 4 parts in source order
+02.3 5 parts in source order
+02.4 7 parts in source order
+02.5 7 parts in source order
+02.6 4 parts in source order
+02.7 1 parts in source order
+topics 89 open 8 first topic pending None
+STOP intake
+expected stop checked

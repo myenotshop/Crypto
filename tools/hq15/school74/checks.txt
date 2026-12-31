@@ -1,0 +1,88 @@
+topics 89 open 8 first topic pending None
+STOP intake
+89 written cards verified against source. Original illustration placement not inferred. No grading.
+STOP missing subtopic
+STOP duplicate subtopic
+STOP deleted checkbox
+STOP unfounded tick
+STOP wrong reviewer
+STOP receipt from another topic
+STOP old receipt
+STOP early decision
+STOP skip by editing markdown
+STOP duplicate key
+no grade, no new pupil runs
+STOP omitted не підтверджують
+STOP omitted на даний момент
+STOP omitted згодом може
+STOP omitted на меншому
+STOP omitted дочекавшись корекції
+STOP omitted старшого таймфрейму
+STOP omitted наприклад
+STOP omitted фальшивий пробій
+STOP omitted зазвичай
+STOP omitted 50-70%
+STOP omitted приблизно 20-30%
+STOP omitted попереднього сильного руху
+STOP omitted відскоках
+STOP omitted варто обережно
+STOP omitted вище за попередній мінімум
+STOP omitted після корекції ціна не падає нижче
+STOP omitted початок або продовження
+STOP omitted виходу з флета
+STOP omitted порушується логіка
+STOP omitted ключовий максимум або мінімум трендового руху
+STOP omitted тіло свічки (закриття)
+STOP omitted у новій структурі
+STOP omitted допомагаю❗
+STOP omitted для виявлення дій великих гравців
+STOP omitted потенційного розвороту
+STOP omitted вище, ніж максимуми двох сусідніх
+STOP omitted мінімум нижче, ніж у двох сусідніх
+STOP omitted часто розвертається
+STOP omitted вимагає значного досвіду
+STOP bad receipt 02.5.20/S
+STOP bad receipt 02.6.18/C
+STOP bad receipt 02.7.03/R
+source inventory only 7 19 10
+02.1 1 parts in source order
+02.2 4 parts in source order
+02.3 5 parts in source order
+02.4 7 parts in source order
+02.5 7 parts in source order
+02.6 4 parts in source order
+02.7 1 parts in source order
+8 line samples RGB 128 25 34
+02.5 ['T', 'IT', 'IT', 'IT']
+02.6 ['T', 'IT', 'T']
+02.7 ['T']
+218892 3648200 ['1159']
+218943 3649050 ['1159']
+218973 3649550 ['1159']
+219045 3650750 ['1160']
+219119 3651983 ['1160']
+219193 3653217 ['1160']
+219377 3656283 ['1161']
+219504 3658400 ['1161']
+219531 3658850 ['1162']
+219604 3660067 ['1162']
+219670 3661167 ['1162']
+219767 3662783 ['1163']
+219827 3663783 ['1163']
+219863 3664383 ['1164']
+219929 3665483 ['1164']
+219983 3666383 ['1164']
+220048 3667467 ['1165']
+220054 3667567 ['1165']
+220104 3668400 ['1166']
+220109 3668483 ['1166']
+220153 3669217 ['1167']
+220203 3670050 ['1167']
+220242 3670700 ['1167']
+220276 3671267 ['1168']
+220301 3671683 ['1169']
+220354 3672567 ['1169']
+220404 3673400 ['1169']
+220424 3673733 ['1170']
+220465 3674417 ['1170']
+addressed 150 next 1185 remaining outside old map 685

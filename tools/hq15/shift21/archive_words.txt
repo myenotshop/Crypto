@@ -1,0 +1,15 @@
+248 A zoom-247 rules 4491a91c51ba73a5
+248 B zoom-247 rules 88ffac039699c11a
+249 A zoom-248 rules cda04aef1d7d6008
+249 B zoom-248 rules 4add42a64cbd9952
+251 A zoom-250 rules 7171bb8552181dd5
+294 A zoom-293 gaps 2e0d11ae3f854ac4
+294 B zoom-293 rules fca9db74cc5bb2ab
+347 A zoom-346 rules d04e60559f3e1ee3
+350 B zoom-349 rules ded7c86324c333cd
+356 B zoom-355 rules 281cfc4baaec1de2
+358 B zoom-357 rules 302a7d96dc1ac6ca
+108 A zoom-107 rules eef4bb11e17139de
+108 B zoom-107 rules 19ee2359724d62de
+330 A zoom-329 gaps 9f5afa1e2d1af161
+1-based exact partial quotes only; no automated meaning checks

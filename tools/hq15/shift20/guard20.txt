@@ -1,0 +1,6 @@
+synthetic answers only; 20 cue addresses, 8 targets per lane, 2 simulated lanes
+logical envelopes (two lanes): 16 -> 4 identical projected records; real calls 0
+187 bad reply/request trials rejected without partial acceptance: {"address change":16,"copied lane":2,"duplicate":16,"duplicate envelope":4,"exchanged answers":42,"extra condition":16,"invented second listener":16,"lost fact":40,"missing envelope":4,"missing lane":2,"omission":16,"reversed context":4,"same false number both lanes":1,"wrong attempt type":4,"wrong revision":4}
+20 one-address changes: affected envelope invalidated on both lanes; all stale replies rejected
+cancel, stale callback after restart, clean retry, repeated commit: passed
+NOT verified: model reasoning, true reviewer independence, media completeness, runtime, crash recovery

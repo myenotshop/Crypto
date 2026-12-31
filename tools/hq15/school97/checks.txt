@@ -1,0 +1,13 @@
+A 378 parts matched
+B 378 parts matched
+SRT, journal timestamps within cues, cues with PNG, PNG, PNG in gaps 112 512 29 55 [365445, 365794]
+saved references or PNG, of which gaps 276 37
+observed states [(364896, 'Т.......'), (365094, 'ТСТ.....'), (365153, 'ТСТС....'), (365445, 'ТСТСТС..'), (365866, 'ТСТСТСТ.'), (366023, 'ТСТСТСТС')]
+May [(496, 520, 718, 973), (533, 596, 718, 775), (539, 596, 701, 822), (649, 694, 701, 764), (667, 694, 783, 896), (614, 651, 783, 791), (619, 651, 665, 725), (583, 637, 665, 681)] later [(476, 499, 697, 952), (513, 575, 697, 754), (519, 575, 681, 802), (628, 674, 681, 744), (647, 674, 763, 875), (594, 631, 762, 771), (598, 630, 645, 704), (563, 616, 645, 661)]
+late same contours, L changes >9 in crop 19 {377500: 178, 377757: 12, 378252: 109, 378500: 178}
+May strict rising high, upper, lower, low [['234'], ['234'], ['124'], ['124']]
+same reference heights for 2,3,4: [596, 694, 651]
+Feb accepted and nearby rejected [(254, 258, 351, 528), (347, 351, 496, 607), (426, 474, 496, 549), (407, 474, 547, 558)] [(269, 311, 335, 377), (303, 335, 340, 372), (249, 291, 340, 343), (275, 291, 314, 404), (211, 272, 314, 343)]
+PASS: distinct tests, no universal count inferred
+topics 89 open 8 first topic pending None
+STOP intake

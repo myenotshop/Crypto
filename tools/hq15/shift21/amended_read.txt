@@ -1,0 +1,22 @@
+{
+  "pins": 28,
+  "rows": 17,
+  "present": 186,
+  "changed": 45,
+  "added": 179,
+  "addressCount": 4090,
+  "rejected": 61,
+  "serialized": 111319277,
+  "protocol": {
+    "cues": 2324,
+    "records": 10588,
+    "extended": 66,
+    "selected": 316,
+    "own": 3,
+    "hole": 2,
+    "payload": 5357091,
+    "frozenWriteErrors": 3,
+    "rejected": 6
+  },
+  "table": "96fc0d8e21f00954ec0e6068af30c0e00da8e2d1d0a57cbd2ef23b1fe8492cfa"
+}

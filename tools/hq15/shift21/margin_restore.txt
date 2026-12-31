@@ -1,0 +1,69 @@
+{
+  "total": 1863,
+  "local": 1041,
+  "assign": 1261,
+  "stats": [
+    {
+      "level": "links",
+      "partsChanged": 325,
+      "inputsChanged": 1295,
+      "omitted": 3020,
+      "charactersSaved": 225624,
+      "lostPositions": 114,
+      "reducedQuotes": 105,
+      "noMatch": 76,
+      "uniqueToNone": 73,
+      "manyToOne": 20,
+      "markedReduced": 63,
+      "extraReduced": 2,
+      "zeroMs": 44
+    },
+    {
+      "level": "plus_quotes",
+      "partsChanged": 307,
+      "inputsChanged": 1223,
+      "omitted": 2573,
+      "charactersSaved": 192113,
+      "lostPositions": 0,
+      "reducedQuotes": 0,
+      "noMatch": 0,
+      "uniqueToNone": 0,
+      "manyToOne": 0,
+      "markedReduced": 58,
+      "extraReduced": 2,
+      "zeroMs": 32
+    },
+    {
+      "level": "plus_keys",
+      "partsChanged": 298,
+      "inputsChanged": 1187,
+      "omitted": 2321,
+      "charactersSaved": 173960,
+      "lostPositions": 0,
+      "reducedQuotes": 0,
+      "noMatch": 0,
+      "uniqueToNone": 0,
+      "manyToOne": 0,
+      "markedReduced": 0,
+      "extraReduced": 0,
+      "zeroMs": 24
+    },
+    {
+      "level": "control",
+      "partsChanged": 0,
+      "inputsChanged": 0,
+      "omitted": 0,
+      "charactersSaved": 0,
+      "lostPositions": 0,
+      "reducedQuotes": 0,
+      "noMatch": 0,
+      "uniqueToNone": 0,
+      "manyToOne": 0,
+      "markedReduced": 0,
+      "extraReduced": 0,
+      "zeroMs": 0
+    }
+  ],
+  "changed": 378,
+  "hash": "c7fdf8ae7f922868c4f44c0eccede755d8ee828cf5dac71da12f8c406dc9494e"
+}

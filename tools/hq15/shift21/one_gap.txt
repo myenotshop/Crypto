@@ -1,0 +1,25 @@
+A 1 old/max unchanged/first extra 3902 20958 17057 distinct layouts 10 first different ((0, 9), (9, 19))
+A 117 old/max unchanged/first extra 3818 14939 11122 distinct layouts 10 first different ((110, 119), (119, 129))
+A 196 old/max unchanged/first extra 4890 12216 7327 distinct layouts 11 first different ((190, 199), (199, 209))
+A 235 old/max unchanged/first extra 4446 16052 11607 distinct layouts 10 first different ((230, 239), (239, 249))
+A 302 old/max unchanged/first extra 4314 20675 16362 distinct layouts 11 first different ((300, 309), (309, 319))
+A 313 old/max unchanged/first extra 4106 17167 13062 distinct layouts 10 first different ((310, 319), (319, 329))
+A 317 old/max unchanged/first extra 4168 17229 13062 distinct layouts 10 first different ((310, 319), (319, 329))
+A 354 old/max unchanged/first extra 3771 16395 12625 distinct layouts 10 first different ((350, 359), (359, 369))
+A 358 old/max unchanged/first extra 4231 16855 12625 distinct layouts 10 first different ((350, 359), (359, 369))
+A 378 old/max unchanged/first extra 1776 22923 21148 distinct layouts 2 first different ((370, 377), (377, 378))
+A {'intervals': 5805, 'patterns': 3916} smallest extra, part, max unchanged (7327, 191, 11585) positions with >1 changed merge in unrestricted size experiment 377
+A max groups length 44674
+B 1 old/max unchanged/first extra 3425 17960 14536 distinct layouts 10 first different ((0, 9), (9, 19))
+B 117 old/max unchanged/first extra 3946 12444 8499 distinct layouts 11 first different ((110, 119), (119, 129))
+B 196 old/max unchanged/first extra 4501 10595 6095 distinct layouts 11 first different ((190, 199), (199, 209))
+B 235 old/max unchanged/first extra 4332 12065 7734 distinct layouts 10 first different ((230, 239), (239, 249))
+B 302 old/max unchanged/first extra 4473 12652 8180 distinct layouts 11 first different ((300, 309), (309, 319))
+B 313 old/max unchanged/first extra 5206 13097 7892 distinct layouts 10 first different ((310, 319), (319, 329))
+B 317 old/max unchanged/first extra 4238 12129 7892 distinct layouts 10 first different ((310, 319), (319, 329))
+B 354 old/max unchanged/first extra 3731 15280 11550 distinct layouts 10 first different ((350, 359), (359, 369))
+B 358 old/max unchanged/first extra 4216 15765 11550 distinct layouts 10 first different ((350, 359), (359, 369))
+B 378 old/max unchanged/first extra 3688 23646 19959 distinct layouts 2 first different ((370, 377), (377, 378))
+B {'intervals': 5806, 'patterns': 3930} smallest extra, part, max unchanged (1862, 151, 7847) positions with >1 changed merge in unrestricted size experiment 377
+B max groups length 50139
+Intervals include infeasible replies. Same grouping does not imply identical requests.

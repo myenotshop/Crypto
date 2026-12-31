@@ -1,0 +1,2 @@
+6 simulated completion paths: no early green status for 00
+real 00, simulated holds: fresh, reuse, forced rejection after verification passed, original unchanged

@@ -1,0 +1,118 @@
+--- a/screener/core/windows31/Collect.py
++++ b/screener/core/windows31/Collect.py
+@@ -7,6 +7,7 @@
+ import os
+ import re
+ import secrets
++import math
+ import shutil
+ import subprocess
+ import sys
+@@ -34,6 +35,24 @@
+       384886:6414767, 384941:6415683, 385126:6418767, 385228:6420467}
+ 
+ 
++# A continuous gesture is different from a gap in the selection index.
++# Include the prior state if earlier than speech and keep 250 ms margins.
++SHOW = {
++    (298064, 298292): (4964333, 4971520),  # 297860 before 1661, through 1662
++    (328255, 328660): (5469320, 5479840),  # 1806-1808
++}
++AT.update({297860: 4964333, 328255: 5470917, 328660: 5477667})
++
++
++def window(a, b):
++    if b is None:
++        return AT[a]-1, None
++    start, stop = SHOW.get((a, b), (AT[a], AT[b]))
++    start, stop = start-250, stop+250
++    cr.check(0 <= start <= AT[a] < AT[b] < stop, 'window cut')
++    return start, stop
++
++
+ def keep(z, key, raw):
+     z.writestr(key, raw)
+     return dict(file=key, bytes=len(raw), sha256=cr.sha(raw))
+@@ -127,6 +146,28 @@
+     return out
+ 
+ 
++def coverage(fp, raw, duration_ms):
++    # A container header alone can also be present on an empty/truncated cut.
++    if not fp:
++        return 'NO_PROBE'
++    env = dict(os.environ)
++    env.pop('FFREPORT', None)
++    out = subprocess.run([fp, '-v', 'error', '-protocol_whitelist', 'pipe',
++        '-show_entries', 'packet=stream_index,pts_time', '-of', 'json', 'pipe:0'],
++        input=raw, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True,
++        timeout=90, env=env, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
++    if out.stderr:
++        return 'DECODE_WARNING'
++    pts = [float(x['pts_time'])*1000 for x in json.loads(out.stdout).get('packets', [])
++           if x['stream_index']==0]
++    # 60 fps source, 1 ms muxer clock. Diagnostic only, not acceptance of sync.
++    if (not pts or not all(map(math.isfinite, pts)) or abs(pts[0])>20 or
++            abs(duration_ms-pts[-1])>20 or
++            any(not 0<b-a<=20 for a,b in zip(pts,pts[1:]))):
++        return 'CHECK_TIMES'
++    return 'TIMES_ONLY'
++
++
+ def clips(src, before, z, report):
+     ff, fp = tool('ffmpeg'), tool('ffprobe')
+     if fp:
+@@ -138,10 +179,10 @@
+         report['media'] = 'SKIPPED_NO_FFMPEG'
+         return
+     report['media'] = []
+-    tasks = [(a,b) for a,b in cr.GAPS]+[(n,None) for n in cr.TARGETS]
++    tasks = list(cr.GAPS)+list(SHOW)+[(n,None) for n in cr.TARGETS]
+     for a,b in tasks:
+         cr.check(stamp(src)==before, 'source changed')
+-        start,stop = (AT[a]-250, AT[b]+250) if b else (AT[a]-1, None)
++        start,stop = window(a, b)
+         item = dict(from_ms=start, end_ms_exclusive=stop, addresses=[a,b] if b else [a])
+         report['media'].append(item)
+         try:
+@@ -151,7 +192,11 @@
+             continue
+         cr.check(stamp(src)==before, 'source changed')
+         if b:
+-            item['status']='DERIVED_WINDOW'
++            try:
++                item['timing']=coverage(fp,raw,stop-start)
++            except (KeyError, TypeError, ValueError, OSError, subprocess.SubprocessError):
++                item['timing']='NOT_VERIFIED'
++            item['status']='DERIVED_WINDOW' if item['timing']=='TIMES_ONLY' else 'WINDOW_UNVERIFIED'
+             key=f'windows/{a}-{b}.mkv'
+         else:
+             exact=cr.sha(raw)==HASHES[a]
+@@ -163,12 +208,12 @@
+ def collect(folder=None, src=None, parts=None, destination=HERE):
+     now = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
+     output = destination/f'L1-Review-{now}-{secrets.token_hex(3)}.zip'
+-    report = dict(revision='G60-1',cache={'status':'SKIPPED'},source={'status':'SKIPPED'},
++    report = dict(revision='G60-1+103ya5',cache={'status':'SKIPPED'},source={'status':'SKIPPED'},
+                   media='SKIPPED',tracks='SKIPPED',expected_source=cr.VIDEO,expected_png=HASHES,
+                   note='Пути исключены. Исходные PNG только в cache с совпавшей суммой. '
+                        'match — повторное извлечение с той же суммой. candidates — ориентир по времени, '
+                        'не подтверждение номера. MKV — производные видео 0 и звука 0 при наличии, '
+-                       'время запроса по журналу с запасом 250 мс. Точная синхронизация и жесты не проверены. '
++                       'границы по журналу или полным фразам с запасом 250 мс. Точная синхронизация и жесты не проверены. '
+                        'Это не подтверждение полноты материалов или восстановления резервной копии.')
+     with zipfile.ZipFile(output,'x') as z:
+         if folder:
+@@ -216,9 +261,11 @@
+     output,r=collect(folder,src,parts)
+     good=sum(x['status']=='MATCH' for x in r['cache'].get('png',[]))
+     video=sum(x.get('status')=='DERIVED_WINDOW' for x in r['media'] if isinstance(x,dict))
++    if r.get('media_status') == 'NOT_VERIFIED':
++        video = 'не проверено'
+     msg.showinfo('Л1 · готов локальный архив',
+         f'{output.name}\nРядом с программой. Ничего не отправлено.\n'
+-        f'PNG из кэша {good}/7. Видеоокон {video}/6.\n'
++        f'PNG из кэша {good}/7. Окон с проверенным шагом времени {video}/{len(cr.GAPS)+len(SHOW)}.\n'
+         f'Оригинал {r["source"]["status"]}. Части {r["source"].get("parts","SKIPPED")}.\n'
+         'Состояние проверок записано в report.json. Архив содержит учебные материалы, храните его приватно.',
+         parent=root)

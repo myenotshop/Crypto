@@ -1,0 +1,140 @@
+--- a/tools/enot-eval/entry_eligibility.py
++++ b/tools/enot-eval/entry_eligibility.py
+@@ -13,18 +13,27 @@
+ import paired_order
+ 
+ 
++def needed(marks, when):
++    """Conservative completeness on the first horizon covering this decision.
++
++    Marks are upper bounds. Require evidence for the maximum bound through
++    that horizon. Never consult messages after the registered deadline.
++    """
++    end = min((t for t,_ in marks if t >= when), default=None)
++    return None if end is None else max(n for t,n in marks if t <= end)
++
++
+ def verdict(initial, events, marks, uid, attempt, *, closing=False):
+     """Events are validated and already cut at the registered receipt deadline."""
+     ordered = sorted(events.values())
+     outs = [at for at, _, kind, u in ordered if kind == "delist" and u == uid]
+     require(len(outs) <= 1, "Repeated terminal exclusion")
+-    cover = [n for w,n in marks if w >= attempt]
+-    need = min(cover,default=None)
++    need = needed(marks, attempt)
+     complete = need is not None and sum(i <= need for i in events) == need
+     if not complete:
+         if outs and outs[0] <= attempt:
+             return "denied", "delisted"
+-        return "unproven", "gap" if cover else "no_mark"
++        return "unproven", "gap" if need is not None else "no_mark"
+ 
+     active = set(initial)
+     disabled = {"entry": set(), "exit": set()}
+@@ -63,25 +72,31 @@
+ 
+ 
+ def _proof(prefix, q, uid):
+-    """First covering mark with its full sequence, in validated receipt order.
++    """First proof still complete at the cutoff, in validated receipt order.
+ 
+     Final exclusions need no covering mark. Broken guarantees have already
+     been rejected by the reader. Replays of a sequence cannot fill a gap.
+     """
+     seen = set()
+     through, need = 0, None
++    marks = []
++    proof = None
+     for index, row in enumerate(prefix):
+         if row["kind"] == "mark":
+-            if row["through_ms"] >= q:
+-                need = row["last"] if need is None else min(need, row["last"])
++            marks.append((row["through_ms"], row["last"]))
++            need = needed(marks, q)
+         else:
+             if row["kind"]=="delist" and row["uid"]==uid and row["effective_ms"]<=q:
+                 return row["got_ms"], index
+             seen.add(row["seq"])
+             while through + 1 in seen:
+                 through += 1
+-        if need is not None and through >= need:
+-            return row["got_ms"], index
++        if need is None or through < need:
++            proof = None
++        elif proof is None:
++            proof = (row["got_ms"], index)
++    if proof is not None:
++        return proof
+     raise ValueError("Verdict without evidence")
+ 
+ 
+--- a/tools/enot-eval/listing_radar.py
++++ b/tools/enot-eval/listing_radar.py
+@@ -227,14 +227,13 @@
+         require(receipt == (saved.get("prefix") if type(saved) is dict else saved),
+                 "Changed pre-filter feed")
+         events, marks, _ = _read(plan,msgs,m.deadline_ms)
+-        covers = [n for w,n in marks if w >= m.at_ms]
++        need = entry.needed(marks, m.at_ms)
+         row = dict(snapshot=m.snapshot, at_ms=m.at_ms, deadline_ms=m.deadline_ms,
+                    known=list(names), actual=None, missed=None, gone=None,
+                    prefix=receipt, status="no_mark")
+         rows.append(row)
+-        if not covers:
++        if need is None:
+             continue
+-        need = min(covers)
+         if sum(n <= need for n in events) != need:
+             row["status"] = "gap"
+             continue
+@@ -404,7 +403,7 @@
+     """
+     m, = plan.moments
+     events, marks, prefix = _read(plan, messages, cut)
+-    need = min((n for through, n in marks if through >= at), default=None)
++    need = entry.needed(marks, at)
+     if need is None:
+         return "no_mark", None, {}
+     seen = [n for n in events if n <= need]
+@@ -421,6 +420,8 @@
+     if len(prefix) > 64 or len(plan.initial) > 64:
+         return "search_limit", missing, {}
+     start = 1 + max((w for w, n in marks if n < missing), default=0)
++    if start > at:
++        return "ambiguous_mark", missing, {}
+     if start <= m.at_ms or cut <= m.at_ms:
+         return "unsealed_snapshot", missing, {}
+ 
+--- a/tools/enot-eval/case_screen.py
++++ b/tools/enot-eval/case_screen.py
+@@ -187,19 +187,26 @@
+     received = set()
+     through = 0
+     need = None
++    marks = []
++    proof = None
++    from entry_eligibility import needed
+     for event in messages:
+         got = event["got_ms"]
+         if got>M.deadline_ms:
+             break
+         if event["kind"]=="mark":
+-            if event["through_ms"]>=M.at_ms:
+-                need = event["last"] if need is None else min(need,event["last"])
++            marks.append((event["through_ms"],event["last"]))
++            need = needed(marks,M.at_ms)
+         else:
+             received.add(event["seq"])
+             while through+1 in received:
+                 through += 1
+-        if need is not None and through>=need:
+-            return turnover,got
++        if need is None or through < need:
++            proof = None
++        elif proof is None:
++            proof = (turnover,got)
++    if proof is not None:
++        return proof
+     raise ValueError("No complete listing proof")
+ 
+ 

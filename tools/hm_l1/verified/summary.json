@@ -1,0 +1,25 @@
+{
+  "adjacent_matches": 38,
+  "affected_intervals": 34,
+  "cross_part_matches": 38,
+  "cues": 2324,
+  "cues_with_global_time_match": 2324,
+  "cues_with_local_time_match": 2286,
+  "frames_shown_per_client": 16673,
+  "intervals": 137,
+  "lesson_accepted": false,
+  "parts_per_client": 378,
+  "parts_without_common_zoom": 56,
+  "right_edge_without_image": 150,
+  "semantic_quality_verified": false,
+  "unlinked_in_original_audit": 591,
+  "without_assigned_cues": [
+    309
+  ],
+  "zoom_images": {
+    "Claude Code": 1407,
+    "Codex": 1501
+  },
+  "zoom_shared": 601,
+  "zoom_union": 2307
+}

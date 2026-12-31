@@ -1,0 +1,17 @@
+rejected missing, duplicate, out of range, invented text-only link
+cards 89 old themes 74 added {'тема': 2, 'часть': 9, 'только текст': 3, 'правило': 1}
+cues 2324 additional relation 405 no assigned card 545
+outside card index {'О': 470, 'Э': 58, 'Р': 17}
+PNG 241669 ms 4027817 cue [1300] x [1051, 1062, 1073] lower wick y [724, 825, 785]
+PNG 242608 ms 4043467 cue [] x [960, 972, 984] lower wick y [891, 992, 951]
+PNG 243787 ms 4063117 cue [1313] x [977, 989, 1001] lower wick y [917, 981, 955]
+source inventory only 7 19 10
+02.1 1 parts in source order
+02.2 4 parts in source order
+02.3 5 parts in source order
+02.4 7 parts in source order
+02.5 7 parts in source order
+02.6 4 parts in source order
+02.7 1 parts in source order
+topics 89 open 8 first topic pending None
+STOP intake

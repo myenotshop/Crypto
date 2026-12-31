@@ -1,0 +1,19 @@
+A 313 zoom-312 - 2d26cbcff9275534
+A 346 zoom-345 - 21d9f9759b11803a
+A 347 zoom-346 - d04e60559f3e1ee3
+A 355 zoom-354 - ae5154728988eae2
+A 358 zoom-357 - a23be2d04e5e0af8
+A 359 zoom-358 - 276fa0f9e8cb156c
+A 365 zoom-364 - 9a2456493d50489d
+A 366 zoom-365 - f2f51d69d30ba97e
+A 367 zoom-366 - 111dacdea1417d83
+B 313 zoom-312 rules c544be002366817d
+B 346 zoom-345 rules e7c02f25b5c4c553
+B 347 zoom-346 rules bed7df32455bfc58
+B 355 zoom-354 rules 499f36f6e6dd97f8
+B 358 zoom-357 rules 302a7d96dc1ac6ca
+B 359 zoom-358 rules d99fc223277627bc
+B 365 zoom-364 rules c5f235724b2b6512
+B 366 zoom-365 rules e3efc8f2e939093f
+B 367 zoom-366 rules 705278802527c006
+exact substrings only; absence is not correctness

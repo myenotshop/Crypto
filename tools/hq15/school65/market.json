@@ -1,0 +1,41 @@
+[
+  {
+    "query": {
+      "symbol": "BINANCE:ADAUSDT.P",
+      "date_from": "2026-12-26T00:00:00Z",
+      "date_to": "2026-12-26T05:59:59Z",
+      "interval": "1m",
+      "count": 360,
+      "format": "rows"
+    },
+    "start": 1798243200,
+    "eligible": true,
+    "sha256": "7312f7673effb96657a94fc0b3958756324b815e1f98bd3d6d3177af85495db1"
+  },
+  {
+    "query": {
+      "symbol": "BINANCE:DOTUSDT.P",
+      "date_from": "2026-12-27T00:00:00Z",
+      "date_to": "2026-12-27T05:59:59Z",
+      "interval": "1m",
+      "count": 360,
+      "format": "rows"
+    },
+    "start": 1798329600,
+    "eligible": true,
+    "sha256": "04202afe7784af9960626b099b8d5fbd20a521ef34080c1944ef42c2f4cd612c"
+  },
+  {
+    "query": {
+      "symbol": "BINANCE:DOGEUSDT.P",
+      "date_from": "2026-12-28T00:00:00Z",
+      "date_to": "2026-12-28T05:59:59Z",
+      "interval": "1m",
+      "count": 360,
+      "format": "rows"
+    },
+    "start": 1798416000,
+    "eligible": true,
+    "sha256": "947c7158d0634010e2ca15bd420de0e2411ff707b99429ba501881cde6a4184c"
+  }
+]

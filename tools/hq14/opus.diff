@@ -1,0 +1,90 @@
+--- a/readers.py
++++ b/readers.py
+@@ -80,6 +80,39 @@
+     return {k:reply[k] for k in FMT}
+ 
+ 
++
++def confirmed_opus(events):
++    # Only actual assistant responses count as proof. Reject any contradictory metadata.
++    models=set()
++    for event in events:
++        if not isinstance(event,dict):
++            raise IntakeError("Не удалось прочитать сведения о модели Claude.")
++        if event.get("type")=="assistant":
++            msg=event.get("message")
++            model=msg.get("model") if isinstance(msg,dict) else None
++            if not isinstance(model,str) or not re.fullmatch(r"claude-opus(?:-[0-9]+)+(?:\[1m\])?",model):
++                raise IntakeError("Claude не подтвердил Opus. Проверка остановлена. Сохранённые части на месте.")
++            models.add(model)
++        if event.get("type")=="system" and event.get("subtype")=="init":
++            label=event.get("model")
++            if label and (not isinstance(label,str) or not re.fullmatch(r"(?:opus|claude-opus(?:-[0-9]+)+)(?:\[1m\])?",label)):
++                raise IntakeError("Клиент выбрал другую модель. Обработка остановлена.")
++        usage=event.get("modelUsage") or {}
++        if not isinstance(usage,dict) or any("fable" in k.lower() for k in usage):
++            raise IntakeError("Проверьте выбор модели Claude. Обработка остановлена.")
++    if len(models)!=1:
++        raise IntakeError("Нет однозначного подтверждения модели Opus. Проверьте клиент Claude.")
++    model=models.pop()
++    run=watch.audit.get()
++    if run is not None:
++        with run.lock:
++            used=run.raw.setdefault('claude_new_calls',{})
++            first=model not in used
++            used[model]=used.get(model,0)+1
++            if first:run.flush()
++        if first:watch.emit('log','Модель новых ответов Claude подтверждена · '+model)
++    return model
++
+ def request(side,exe,prompt,images,folder):
+     if side=="A":
+         args=[exe,"exec","--skip-git-repo-check","--ephemeral","--sandbox","read-only",
+@@ -89,7 +122,7 @@
+         args+=["-o","answer.txt","-"]
+         data=prompt.encode()
+     else:
+-        args=[exe,"-p","--input-format","stream-json","--output-format","stream-json","--verbose",
++        args=[exe,"-p","--model","opus","--input-format","stream-json","--output-format","stream-json","--verbose",
+               "--strict-mcp-config","--no-session-persistence","--tools","","--disallowedTools","mcp__*",
+               "--setting-sources","local","--max-turns","2","--permission-mode","dontAsk"]
+         content=[dict(type="image",source=dict(type="base64",media_type="image/png" if p.suffix==".png" else "image/jpeg",
+@@ -113,6 +146,7 @@
+         ev=next((e for e in reversed(events) if e.get("type")=="result"),{})
+         if ev.get("type")!="result" or ev.get("is_error") or ev.get("subtype")!="success":
+             raise IntakeError("Claude Code не подтвердил завершение.")
++        confirmed_opus(events)
+         raw=ev["result"].strip()
+     return json.loads(re.sub(r"^\x60{3}(?:json)?\s*|\s*\x60{3}$","",raw,flags=re.I))
+ 
+--- a/quick.py
++++ b/quick.py
+@@ -413,7 +413,7 @@
+     import tkinter as tk
+     from tkinter import ttk,filedialog,messagebox
+     root=tk.Tk()
+-    title='Енот · Видео 0.5.15 L1 · контрольный прогон'
++    title='Енот · Видео 0.5.15 L1 · Opus'
+     root.title(title)
+     root.geometry('740x'+str(min(785,root.winfo_screenheight()-95)))
+     root.minsize(540,450)
+@@ -469,7 +469,7 @@
+     def label(text,color='#253e55',font=('Segoe UI',11)):
+         ttk.Label(panel,text=text,wraplength=490,justify='left',foreground=color,font=font).pack(anchor='w',pady=5)
+     label('01   /   Структура рынка','#087768',('Segoe UI',18,'bold'))
+-    label('Проверка видео и 2 324 реплик, разбор графиков, передача в Штаб.')
++    label('Codex + Claude Opus · готовые части берём из кэша. Перед разбором проверяем Opus на тестовой картинке.','#087768')
+     line=ttk.Frame(panel)
+     line.pack(fill='x',pady=8)
+     ttk.Button(line,text='Выбрать видео',command=pick).pack(side='right',padx=4)
+--- a/watch.py
++++ b/watch.py
+@@ -290,7 +290,7 @@
+         tag=state.result or (f'Урок {state.index}/{len(state.names)}' if state.index else 'Очередь')
+         if waiting:tag='Пауза · лимит ИИ'
+         elif not state.result and pct is not None:tag+=f' · {pct}%'
+-        root.title('Енот · Видео 0.5.15 L1 · '+tag)
++        root.title('Енот · Видео 0.5.15 L1 · Opus · '+tag)
+         if state.result:
+             back.configure(state='normal')
+             minimize.configure(text='Закрыть',command=root.destroy)

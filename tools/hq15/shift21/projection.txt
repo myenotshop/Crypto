@@ -1,0 +1,5 @@
+A {(): 372, 'nonunique order': 358, ('links',): 6} example parts {(): 1, ('links',): 69}
+B317 output, projection 82a9d3bd847ef7f6e31b13f699bb3ceb7ea38e1f1b586db58080203917c7401f efe0c52121166d084fb483758140725166c682166596456e373f7e51a6dc14a0
+links archive [[1825, 330975], [1826, 330975], [1827, 330975], [1827, 331029], [1828, 331198], [1822, 331198], [1824, 331198], [1830, 331427]] derived [[1822, 331198], [1824, 331198], [1825, 330975], [1826, 330975], [1827, 330975], [1827, 331029], [1828, 331198], [1830, 331427]]
+B {(): 308, 'nonunique order': 357, ('links',): 70} example parts {(): 1, ('links',): 34}
+A matching projection is not evidence of archived order or of the superseded answer.

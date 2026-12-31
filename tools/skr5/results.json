@@ -1,0 +1,156 @@
+{
+  "boundaries": {
+    "different": 60,
+    "gap": 44,
+    "no_mark": 72,
+    "verified": 40
+  },
+  "entry_allowed": false,
+  "marks": {
+    "after": {
+      "after_deadline": [
+        "verified",
+        "conflict"
+      ],
+      "different_horizons": "verified",
+      "exact_repeat": "verified",
+      "on_deadline": "conflict",
+      "reverse": "conflict",
+      "simultaneous": "conflict"
+    },
+    "before": "verified",
+    "events_received": 0,
+    "original_uid": "TEST-D#1"
+  },
+  "relist": {
+    "broken_mark": [
+      "verified",
+      "conflict"
+    ],
+    "conflicting_seq": [
+      "verified",
+      "conflict"
+    ],
+    "empty": [
+      "verified",
+      "empty_universe"
+    ],
+    "late_relist": [
+      "verified",
+      "different"
+    ],
+    "later_repeat": [
+      "verified",
+      "verified"
+    ],
+    "missing_mark": [
+      "verified",
+      "no_mark"
+    ],
+    "partial": [
+      "verified",
+      "partial_listing_minute"
+    ],
+    "relist": [
+      "verified",
+      "verified"
+    ],
+    "repeated": [
+      "verified",
+      "verified"
+    ]
+  },
+  "sealed": {
+    "broken_prior_mark": {
+      "cause": "Broken mark",
+      "missing_pairs": null,
+      "roster_size": null,
+      "status": "invalid",
+      "views": [
+        "verified",
+        "verified",
+        "conflict"
+      ]
+    },
+    "changed_journal": {
+      "cause": "Listing journal changed",
+      "missing_pairs": null,
+      "roster_size": null,
+      "status": "invalid",
+      "views": []
+    },
+    "changed_scan": {
+      "cause": "Snapshot changed after capture: l1:snap",
+      "missing_pairs": null,
+      "roster_size": null,
+      "status": "invalid",
+      "views": [
+        "verified",
+        "verified",
+        "verified"
+      ]
+    },
+    "complete": {
+      "cause": null,
+      "missing_pairs": 0,
+      "roster_size": 11,
+      "status": "covered",
+      "views": [
+        "verified",
+        "verified",
+        "verified"
+      ]
+    },
+    "late_conflict": {
+      "cause": "Conflicting sequence",
+      "missing_pairs": null,
+      "roster_size": null,
+      "status": "invalid",
+      "views": [
+        "verified",
+        "verified",
+        "conflict"
+      ]
+    },
+    "lost_mark": {
+      "cause": null,
+      "missing_pairs": null,
+      "roster_size": null,
+      "status": "unverified_listing",
+      "views": [
+        "verified",
+        "verified",
+        "no_mark"
+      ]
+    },
+    "lost_scan": {
+      "cause": null,
+      "missing_pairs": 3,
+      "roster_size": 11,
+      "status": "partial",
+      "views": [
+        "verified",
+        "verified",
+        "verified"
+      ]
+    },
+    "wrong_prefix": {
+      "cause": "Changed pre-filter feed",
+      "missing_pairs": null,
+      "roster_size": null,
+      "status": "invalid",
+      "views": [
+        "verified",
+        "invalid_prefix",
+        "verified"
+      ]
+    },
+    "wrong_time": {
+      "cause": "untrusted arrival order",
+      "missing_pairs": null,
+      "roster_size": null,
+      "status": "invalid",
+      "views": []
+    }
+  }
+}

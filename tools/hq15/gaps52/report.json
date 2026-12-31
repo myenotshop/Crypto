@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "policy_recheck": false,
+  "changed": [],
+  "covered": 53,
+  "observations": {
+    "1134": {
+      "state": "review_on_file",
+      "signals": [
+        "question",
+        "missing_answer"
+      ],
+      "options": []
+    },
+    "1233": {
+      "state": "review_on_file",
+      "signals": [
+        "similar_word"
+      ],
+      "options": [
+        "двох",
+        "трьох"
+      ]
+    },
+    "1494": {
+      "state": "conflict",
+      "signals": [
+        "rule_conflict"
+      ],
+      "options": []
+    },
+    "1645": {
+      "state": "review_on_file",
+      "signals": [
+        "term_conflict"
+      ],
+      "options": []
+    },
+    "1647": {
+      "state": "review_on_file",
+      "signals": [
+        "term_conflict"
+      ],
+      "options": []
+    },
+    "2166": {
+      "state": "conflict",
+      "signals": [
+        "rule_conflict"
+      ],
+      "options": []
+    },
+    "2167": {
+      "state": "conflict",
+      "signals": [
+        "rule_conflict"
+      ],
+      "options": []
+    }
+  },
+  "evidence": [
+    "1134",
+    "1233",
+    "1645",
+    "1647"
+  ],
+  "new_author_rules": 0,
+  "exam": false
+}

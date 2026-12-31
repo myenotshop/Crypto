@@ -1,0 +1,18 @@
+cues 2324 ties 18 ties after ownership 16 ties at scoring positions 5
+weight upper bound before edit 12353 eligible boundaries 376
+local patterns 1560576 compatible 909563 DP agrees
+outside scoring 1795 in scoring but fixed 199 some 218 every 112
+potentially affected parts 205 add 191 drop 139 always add 78 always drop 34
+cue 754 owner 108 row 754	0	108	48	1	1	36	7
+cue 801 owner 120 row 801	0	120	48	1	1	40	6
+cue 1233 owner 195 row 1233	0	195	43	4096	1024	36	4
+cue 1645 owner 283 row not eligible
+cue 1647 owner 283 row 1647	1	283	41	4096	4064	36,37,38,39,40,42,43,44,45,46,47,48	7
+cue 1708 owner 294 row 1708	0	294	48	1	1	44	5
+cue 1777 owner 304 row 1777	0	304	43	2560	256	36	3
+cue 1823 owner 316 row 1823	0	316	41	8192	1024	36	5
+cue 1934 owner 330 row 1934	1	330	44	4096	3840	36,37,38,39,40,41,42,43,45,46,47,48	3
+cue 2105 owner 354 row 2105	1	354	45	3072	3072	44	4
+cue 2117 owner 356 row 2117	0	355	40	4096	0	-	3
+cue 2127 owner 356 row 2127	1	356	42	4096	0	-	5
+No scene evidence or subsequent rejoin implied.

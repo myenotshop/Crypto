@@ -1,0 +1,174 @@
+{
+  "training_memory": "65957f4ff2eae839e292ff6184a98fe7798dec1d2fe605d56ccbebcecaa2b7e8",
+  "counts": {
+    "same": 24,
+    "different_event": 48,
+    "different_time": 24,
+    "unresolved": 24
+  },
+  "unique_cases": 5,
+  "variations": 24,
+  "independent_exam": false,
+  "examples": {
+    "wick": {
+      "input": {
+        "direction": 1,
+        "upper": 110,
+        "lower": 90,
+        "bars": [
+          [
+            100,
+            111,
+            99,
+            108
+          ]
+        ]
+      },
+      "text": [
+        "WAIT",
+        null,
+        null
+      ],
+      "video": [
+        "WAIT",
+        null,
+        null
+      ],
+      "status": "same"
+    },
+    "one": {
+      "input": {
+        "direction": 1,
+        "upper": 110,
+        "lower": 90,
+        "bars": [
+          [
+            100,
+            113,
+            99,
+            112
+          ]
+        ]
+      },
+      "text": [
+        "CONF",
+        1,
+        1
+      ],
+      "video": [
+        "WAIT",
+        null,
+        null
+      ],
+      "status": "different_event"
+    },
+    "two": {
+      "input": {
+        "direction": 1,
+        "upper": 110,
+        "lower": 90,
+        "bars": [
+          [
+            100,
+            113,
+            99,
+            112
+          ],
+          [
+            112,
+            114,
+            111,
+            113
+          ]
+        ]
+      },
+      "text": [
+        "CONF",
+        1,
+        1
+      ],
+      "video": [
+        "WAIT",
+        null,
+        null
+      ],
+      "status": "different_event"
+    },
+    "three": {
+      "input": {
+        "direction": 1,
+        "upper": 110,
+        "lower": 90,
+        "bars": [
+          [
+            100,
+            113,
+            99,
+            112
+          ],
+          [
+            112,
+            114,
+            111,
+            113
+          ],
+          [
+            113,
+            115,
+            112,
+            114
+          ]
+        ]
+      },
+      "text": [
+        "CONF",
+        1,
+        1
+      ],
+      "video": [
+        "CONF",
+        3,
+        3
+      ],
+      "status": "different_time"
+    },
+    "back": {
+      "input": {
+        "direction": 1,
+        "upper": 110,
+        "lower": 90,
+        "bars": [
+          [
+            100,
+            113,
+            99,
+            112
+          ],
+          [
+            112,
+            114,
+            111,
+            113
+          ],
+          [
+            113,
+            114,
+            108,
+            109
+          ]
+        ]
+      },
+      "text": [
+        "CONF",
+        1,
+        1
+      ],
+      "video": [
+        "UNKNOWN",
+        null,
+        null
+      ],
+      "status": "unresolved"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+A links, empty cues, remote links, stages referenced by these queries 7430 774 1277 754
+stages not touched []
+B links, empty cues, remote links, stages referenced by these queries 6208 645 189 753
+stages not touched []
+4648 lookups match, rejected 22487 {'coerced': 4648, 'side': 4648, 'last missing': 4648, 'order': 4572, 'duplicate': 3229, 'far removed': 736, 'invalid id': 6}
+Retrospective link lookup only. No equivalence to a whole episode or replacement for model input.

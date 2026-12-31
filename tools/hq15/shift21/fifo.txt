@@ -1,0 +1,10 @@
+valid 48 (including permuted input and renamed lanes), rejected 2 x (3+8+7*3) = 64 formerly valid variants
+width 1 FIFO endpoints s, first 0 to 70.213 12634.107 12634.107
+width 2 FIFO endpoints s, first 0 to 70.213 6465.222 6429.953
+width 3 FIFO endpoints s, first 0 to 70.213 4442.954 4395.288
+width 4 FIFO endpoints s, first 0 to 70.213 3412.715 3359.538
+width 5 FIFO endpoints s, first 0 to 70.213 2787.722 2731.955
+width 6 FIFO endpoints s, first 0 to 70.213 2375.677 2317.366
+width 7 FIFO endpoints s, first 0 to 70.213 2084.57 2024.001
+width 8 FIFO endpoints s, first 0 to 70.213 1875.72 1814.566
+Inter-write proxies only. Same order, zero dispatch gaps, all tasks in stage ready, no contention. No actual concurrency measured.

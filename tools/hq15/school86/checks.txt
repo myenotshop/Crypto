@@ -1,0 +1,80 @@
+A 378 parts matched
+B 378 parts matched
+parts, entries A/B, different file hashes 378 754 753 16673
+tail counts {0: 192, 1: 64, 3: 65, 2: 57} 373 frames 23 PNG
+screen search o/g/r any field, original and retained A then B 55 19 270 113
+B review [353, 372, 373] with 72 assigned cues. No A/B links for these cues.
+summary [('Claude Code', 'g'), ('Codex', '-')]
+A only or joint, before/inside/after 1362 1255 2452
+B only or joint, before/inside/after 1392 1429 1026
+AB only or joint, before/inside/after 414 1431 516
+distinct cue-frame links 11277 cue IDs with zero links 591
+cue 1618 linked inside 291475,291478,291500,291558 available inside -
+cue 2001 linked inside 357889,357938,357951 available inside -
+cue 2002 linked inside - available inside 358182
+cue 2003 linked inside 358240 available inside -
+cue 2104 linked inside - available inside -
+cue 2105 linked inside - available inside 375563
+cue 2272 linked inside - available inside 402231
+6179 102983 34 journal
+24250 404167 141 journal
+290326 4838767 1612 0
+290327 4838783 1612 journal
+290436 4840600 1612 0
+290647 4844117 1613 journal
+290853 4847550 1614 journal
+291199 4853317 1616 E
+291406 4856767 1617 journal
+291500 4858333 1618 journal
+291558 4859300 1618 journal
+291663 4861050 1619 journal
+291684 4861400 1619 journal
+293369 4889483 1631 E
+355447 5924117 1984 E
+357951 5965850 2001 journal
+357952 5965867 2001 journal
+358182 5969700 2002 E
+375413 6256883 2104 journal
+375507 6258450 2104 journal
+375563 6259383 2105 E
+397847 6630783 2240 journal
+402119 6701983 2271 journal
+402231 6703850 2272 E
+three order mutations rejected
+test grid 1 [0.0, 0.001, 0.095, 0.228]
+test grid 2 [0.0, 0.003, 0.233, 0.44]
+test grid 3 [0.0, 0.023, 0.333, 0.44]
+test grid 4 [1.0, 0.036, 0.468, 0.44]
+579 PNG, min brightness fractions 0.809 0.738 0.188 0.006
+vertical under 0.35, manual review [153025, 153096, 291199]
+source inventory only 7 19 10
+02.1 1 parts in source order
+02.2 4 parts in source order
+02.3 5 parts in source order
+02.4 7 parts in source order
+02.5 7 parts in source order
+02.6 4 parts in source order
+02.7 1 parts in source order
+topics 89 open 8 first topic pending None
+STOP intake
+expected stop checked
+all cue IDs Counter({'внутри': 1586, 'нет': 591, 'вне': 147})
+w/ PNG Counter({'внутри': 205, 'нет': 22, 'вне': 17})
+review entries 39 pictures Counter({'вне': 34, 'нет': 28})
+missing, duplicate, reversed, substituted rejected
+PNG, ms, SRT, vertical x, L probes left to right (two for fifth body)
+273746 4562433 1507 1184 95 154 225 239 237 237 237
+273768 4562800 1507 1172 96 154 225 237 237 237 237
+273821 4563683 1507 1172 95 154 225 237 237 237 237
+273929 4565483 1508 1184 95 154 224 224 237 237 237
+273961 4566017 1508 1184 95 154 228 224 237 237 237
+274010 4566833 1509 1208 95 154 224 224 237 236 237
+274026 4567100 1509 None 95 154 224 224 237 237 237
+274155 4569250 1510 1208 95 154 225 223 154 157 224
+274169 4569483 1510 1220 95 154 225 223 2 154 225
+274192 4569867 1510 1196 95 154 225 227 154 154 224
+274214 4570233 1511 1208 95 154 225 224 154 153 224
+274247 4570783 1511 1208 95 154 225 224 153 249 223
+274288 4571467 1511 1279 96 154 225 224 154 156 227
+274376 4572933 1512 1161 96 154 225 224 154 154 225
+time between bounding pictures, ms 2150

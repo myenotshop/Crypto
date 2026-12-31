@@ -1,0 +1,102 @@
+{
+  "changed": 149,
+  "scan": [
+    {
+      "k": 1,
+      "count": 1414,
+      "holes": [],
+      "windowsNeeded": 91
+    },
+    {
+      "k": 2,
+      "count": 1413,
+      "holes": [],
+      "windowsNeeded": 99
+    },
+    {
+      "k": 3,
+      "count": 1412,
+      "holes": [],
+      "windowsNeeded": 107
+    },
+    {
+      "k": 4,
+      "count": 1411,
+      "holes": [],
+      "windowsNeeded": 119
+    },
+    {
+      "k": 5,
+      "count": 1410,
+      "holes": [
+        [
+          486,
+          490
+        ]
+      ],
+      "windowsNeeded": null
+    }
+  ],
+  "marked": {
+    "groups": 90,
+    "owners": 86,
+    "units": 190,
+    "whole": 76,
+    "segment": 17,
+    "four": 97,
+    "noReuse": 125,
+    "withoutOwners": 63,
+    "allWordsOnly": 7,
+    "unsatisfiedByWords": 16,
+    "affectedGroups": 10,
+    "opensWithinPool": 125,
+    "maxExtra": 3,
+    "needed": 10,
+    "total": 96,
+    "extra": [
+      62,
+      107,
+      110,
+      142,
+      147,
+      173,
+      293,
+      311,
+      333,
+      348
+    ]
+  },
+  "all": {
+    "groups": 100,
+    "owners": 91,
+    "units": 263,
+    "whole": 83,
+    "segment": 23,
+    "four": 157,
+    "noReuse": 147,
+    "withoutOwners": 66,
+    "allWordsOnly": 8,
+    "unsatisfiedByWords": 23,
+    "affectedGroups": 12,
+    "opensWithinPool": 147,
+    "maxExtra": 5,
+    "needed": 13,
+    "total": 104,
+    "extra": [
+      62,
+      107,
+      110,
+      142,
+      147,
+      153,
+      157,
+      173,
+      293,
+      311,
+      333,
+      348,
+      364
+    ]
+  },
+  "hash": "ae33363f4549dbc773da13a469a1d8e9eb7f547641add2caabcf4b42b6bc0f4c"
+}

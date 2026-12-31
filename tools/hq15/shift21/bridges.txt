@@ -1,0 +1,26 @@
+crossing cues, owners, recipients 234 234 234
+closest second boundary (1697, 2159)
+A distance distribution parts, count of links [(-4, 9), (-3, 98), (-2, 288), (-1, 741), (0, 4087), (1, 1325), (2, 660), (3, 190), (4, 30), (5, 2)]
+links crossing 220 from older replies 0 from later replies 20
+A only beyond adjacent []
+A crossing cue linked by owner, next [((False, False), 40), ((False, True), 9), ((True, False), 21), ((True, True), 164)]
+only next of the two [443, 651, 815, 1140, 1218, 1228, 1563, 2044, 2186]
+unlinked in these two but linked elsewhere []
+B distance distribution parts, count of links [(-4, 3), (-3, 25), (-2, 69), (-1, 368), (0, 5071), (1, 580), (2, 76), (3, 15), (4, 1)]
+links crossing 220 from older replies 0 from later replies 1
+B only beyond adjacent []
+B crossing cue linked by owner, next [((False, False), 26), ((False, True), 3), ((True, False), 67), ((True, True), 138)]
+only next of the two [918, 1140, 1170]
+unlinked in these two but linked elsewhere []
+0 A B intersection union neither 1530 1672 1477 1725 599
+1 A B intersection union neither 1550 1679 1496 1733 591
+2 A B intersection union neither 1550 1679 1496 1733 591
+all A B intersection union neither 1550 1679 1496 1733 591
+same two flags 158
+neither line in owner or next [11, 39, 54, 70, 99, 113, 142, 167, 195, 235, 629, 872, 963, 1683, 1723, 1883, 1916, 2082, 2105, 2211, 2272, 2301, 2322]
+no links to a crossing cue anywhere on either line [11, 39, 54, 70, 99, 113, 142, 167, 195, 235, 629, 872, 963, 1683, 1723, 1883, 1916, 2082, 2105, 2211, 2272, 2301, 2322]
+A link is an archived hypothesis. Cue intervals do not establish continuous speech.
+A lost beyond one neighbour 1277 affected cue ids 605 affected parts 254
+nearest-distance=1 only [443, 448, 449, 472, 651, 815, 1048, 1128, 1129, 1140, 1218, 1226, 1227, 1228, 1563, 1726, 2044, 2186, 2191, 2192]
+B lost beyond one neighbour 189 affected cue ids 131 affected parts 87
+nearest-distance=1 only [449, 918, 998, 1000, 1140, 1169, 1170]

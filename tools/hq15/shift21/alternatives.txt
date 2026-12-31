@@ -1,0 +1,13 @@
+rejoin 330 changed segment length 1 paths 1
+rejoin 331 changed segment length 2 paths 4
+rejoin 334 changed segment length 6 paths 114
+rejoin 335 changed segment length 7 paths 1440
+rejoin 336 changed segment length 8 paths 39608
+rejoin 338 changed segment length 10 paths 390798
+rejoin 341 changed segment length 13 paths 5284524
+rejoin 342 changed segment length 14 paths 5284524
+rejoin 343 changed segment length 15 paths 26422620
+rejoin 344 changed segment length 16 paths 21138096
+rejoin 345 changed segment length 17 paths 142484970
+sequences 201046699 possible starts before rejoin 235 edges 1005 excluding old 1004
+Distinct paths only, not distinct videos or probabilities. All same destinations shared by branches counted once per path.

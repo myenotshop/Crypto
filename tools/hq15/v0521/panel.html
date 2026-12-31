@@ -1,0 +1,41 @@
+<section id="desk" aria-label="Рабочий стол Штаба">
+<div class="row"><div class="deskTabs"><button id="ideaTab" class="main">Идеи <span id="amount">0</span></button><button id="studyTab">Спорные места Л1</button><button id="videoTab">Видеоредактор</button></div><span class="note" id="queueNote">Сначала первая идея, затем следующая</span></div>
+<div id="videoPane" hidden>
+<h3>Видеоредактор 0.5.21 · Подготовка на компьютере</h3>
+<p>Выбери несколько записей или папку. Енот сохранит кадры событий и добавит кадр в каждую доступную секунду без иллюстрации. В отчёте видно покрытие по времени и расхождения готовых субтитров с доступной местной расшифровкой. После перерыва можно продолжить с проверкой кэша.</p>
+<label><input type="checkbox" id="voiceCheck"> Сверить готовые субтитры с речью через местный Whisper Small</label>
+<p class="fine">Для новых видео по желанию. Занимает дополнительное время. Готовая сверка используется повторно. Слова и время исходника остаются без изменений.</p>
+<div class="deskTabs"><button id="vfiles" class="main">Выбрать видео</button><button id="vfolder">Папка с видео</button><button id="vresume" hidden>Продолжить очередь</button><button id="vpause" hidden>Пауза после видео</button><button id="vstop" class="halt" disabled>Стоп</button></div>
+<p class="fine">MP4, MKV и WebM. Для речи нужны SRT или установленный Whisper Small. Без передачи видео и вызовов облачных моделей. «Стоп» прервёт обработку и отменит оставшуюся очередь. Готовые материалы останутся на диске.</p>
+<progress id="videoBar" max="1" value="0"></progress><p id="videoNote" role="status"></p><div id="videoRows"></div></div>
+<div id="ideaPane">
+<div class="ideaGrid"><div>
+<label for="ideaBody">Что изучить?</label><textarea id="ideaBody" maxlength="40000" placeholder="Напиши мысль или вставь текст. Можно оставить только ссылку или файл."></textarea>
+</div><div><label for="ideaUrl">Ссылки</label><textarea id="ideaUrl" placeholder="https://…&#10;Каждая ссылка с новой строки"></textarea>
+<button id="ideaPick">＋ Прикрепить видео, фото или текст</button><div id="pendingFiles"></div></div></div>
+<div class="row"><button id="ideaPut" class="main">В очередь на изучение →</button><span class="note" id="ideaHint" role="status"></span></div>
+<p class="fine">Карточки и ответы хранятся на этом ПК. Codex получит текст, ссылки и выбранные кадры через интернет. Видео остаётся на диске. Не перемещай его до разбора. Для речи нужен локальный Whisper. Используй подписку с отключёнными доплатами. Закрытые ссылки могут не открыться.</p>
+<div id="ideaRows"></div>
+</div>
+<div id="studyPane" hidden>
+<h3>4.5 · Структура ринку · Практика Л1</h3>
+<div class="skill45">
+<strong>Учебная копия · Закрытый экзамен ещё не пройден</strong>
+<p>На открытых упражнениях Енот нашёл 2 310 локальных вершин и впадин. Такой же результат дал прежний алгоритм. Определять роль каждой точки в структуре по одному этому признаку нельзя.</p>
+<details><summary>Когда засчитать пробой? Сравнение двух трактовок</summary>
+<p>В письменном уроке 02.5 описано закрытие за уровнем. В Л1 автор показывает три тела и допускает паузу (00:43:33–00:43:44). Сравниваем только простые примеры, где линия задана заранее.</p>
+<p><b>Учебный уровень 110, последовательные закрытия 112, 113 и 114</b></p>
+<div class="gap45"><span>После 112</span><span>Одно закрытие · есть</span><span>Три закрытия · ждать</span>
+<span>После 113</span><span>Уже было на первой</span><span>Ждать</span>
+<span>После 114</span><span>Уже было на первой</span><span>Подтверждение на третьей</span></div>
+<p>Если третья свеча закрылась на 109, учебный модуль пока не даёт ответа. Важно проверить форму тела и контекст по оригиналу. Этот пример не даёт команды на сделку.</p>
+<p>Сравнение на 5 учебных ситуациях в 24 вариантах каждой. В 24 случаях ответы совпали, в 48 различались, в 24 отличался момент и в 24 данных для однозначного ответа не хватило. Это демонстрация расхождений, а не оценка точности на рынке.</p>
+</details></div>
+<h3>Спорные места · Л1</h3>
+<p>Полный проход отключён. Проверяем три отклонённые ссылки на кадры и два примера с возвратом за уровень. Используем сохранённые ответы и доступные кадры без отправки в облако.</p>
+<div class="deskTabs"><button class="main" id="audit">Сверить 5 фрагментов</button><button id="auditStop" class="halt" disabled>Стоп</button><button id="auditOpen" hidden>Открыть отчёт ↗</button></div>
+<progress id="studyBar" value="0" max="5"></progress><div id="studyInfo" role="status"></div><div id="reviewList"></div>
+<p class="fine">Недостающие кадры и неоднозначные выводы останутся открытыми. Исходные ответы не меняются.</p>
+</div>
+<div id="deskError" role="alert"></div>
+</section>

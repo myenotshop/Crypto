@@ -1,0 +1,48 @@
+topics 89 open 140 first topic pending 02.4.01/S
+STOP intake
+45 written cards verified against source. Original illustration placement not inferred. No grading.
+STOP missing subtopic
+STOP duplicate subtopic
+STOP deleted checkbox
+STOP unfounded tick
+STOP wrong reviewer
+STOP receipt from another topic
+STOP old receipt
+STOP early decision
+STOP skip by editing markdown
+STOP duplicate key
+no grade, no new pupil runs
+STOP omitted не підтверджують
+STOP omitted на даний момент
+STOP omitted згодом може
+STOP omitted на меншому
+STOP omitted дочекавшись корекції
+STOP omitted старшого таймфрейму
+STOP omitted наприклад
+STOP omitted фальшивий пробій
+STOP omitted зазвичай
+STOP omitted 50-70%
+STOP omitted приблизно 20-30%
+STOP omitted попереднього сильного руху
+STOP omitted відскоках
+STOP omitted варто обережно
+source inventory only 7 19 10
+02.1 1 parts in source order
+02.2 4 parts in source order
+02.3 5 parts in source order
+02.4 7 parts in source order
+02.5 7 parts in source order
+02.6 4 parts in source order
+02.7 1 parts in source order
+visible D columns 17
+label 70 coordinate pairs 350.5 714.0 350.5 599.0 drawing only 68.4
+label 50 coordinate pairs 208.5 599.0 208.5 451.0 drawing only 62.1
+label 30 coordinate pairs 530.5 861.5 530.5 689.0 drawing only 47.9
+label 20 coordinate pairs 276.0 689.0 260.0 397.0 drawing only 33.2
+02.2 ['T', 'IT', 'T']
+02.3 ['T', 'IT', 'IT']
+selected within two windows 0
+earlier audio check 67 397 [1125480, 1127740]
+earlier audio check 67 402 [1142580, 1148360]
+earlier audio check 67 518 [1758000, 1761480]
+addressed 54 next 1035 remaining outside old map 779

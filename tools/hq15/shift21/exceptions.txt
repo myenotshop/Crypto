@@ -1,0 +1,15 @@
+18 B part-312 rules 1255 1288 final zoom-312 outside True
+19 B zoom-312 rules 1124 1182 final zoom-312 outside True
+20 B part-234 gaps 552 619 final zoom-234 outside True
+21 B zoom-234 gaps 741 809 final zoom-234 outside True
+22 B part-234 rules 307 374 final zoom-234 outside True
+23 B zoom-234 rules 341 425 final zoom-234 outside True
+24 B part-197 rules 452 500 final zoom-197 outside True
+25 B zoom-197 rules 490 548 final zoom-197 outside True
+26 B zoom-199 rules 1237 1288 final zoom-199 outside True
+27 A part-316 rules 153 206 final zoom-316 outside True
+28 A zoom-316 rules 198 260 final zoom-316 outside True
+29 B zoom-316 rules 214 263 final zoom-316 outside True
+30 B zoom-316 rules 151 187 final zoom-316 outside True
+total 30 outside 23 unique records 21
+negative 150 {'omission': 30, 'substitution': 30, 'truncated evidence': 30, 'stage dropped side': 30, 'int for bool': 30}

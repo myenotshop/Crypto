@@ -1,0 +1,9 @@
+resolution 1 six permutations agree, explicit order binding, ties and bad input checked
+resolution 1000 six permutations agree, explicit order binding, ties and bad input checked
+different declared order changes ranking, no proof of physical order
+8 synthetic configurations: order and tie independent; late, stale, missing excluded; reversed ranking stable, missing order rejected
+1 ms: 24 permutations, 2 named ties including zero, 2 timestamps, revoked and stale price excluded
+1000 ms: 24 permutations, 2 named ties including zero, 2 timestamps, revoked and stale price excluded
+1 ms: multiway ties, three duplicate timestamps, invalid order, ineligible pairs, hidden-field changes, unlike dimensions and unbound instrument checked
+1000 ms: multiway ties, three duplicate timestamps, invalid order, ineligible pairs, hidden-field changes, unlike dimensions and unbound instrument checked
+additional controls passed: unknown price unit/scale, invalid times and inputs, explicit empty status, within-snapshot comparability

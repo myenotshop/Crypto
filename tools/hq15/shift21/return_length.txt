@@ -1,0 +1,55 @@
+{
+  "stats": [
+    {
+      "id": "A",
+      "best": 30232,
+      "maxUpper": 31486,
+      "candidates": 1,
+      "minLinks": 380,
+      "certified": 0,
+      "soft": 12,
+      "plain4200": 114,
+      "endpoints": 2
+    },
+    {
+      "id": "B",
+      "best": 26608,
+      "maxUpper": 31486,
+      "candidates": 9,
+      "minLinks": 110,
+      "certified": 0,
+      "soft": 8,
+      "plain4200": 18,
+      "endpoints": 18
+    }
+  ],
+  "smallest": {
+    "id": "B",
+    "k": 146,
+    "links": 110,
+    "stem": 25298,
+    "need": 26608,
+    "bound": 26618,
+    "stop": 32404,
+    "lo": 908,
+    "hi": 931,
+    "left": 25393,
+    "right": 19596,
+    "next": 5986,
+    "old": [
+      141,
+      150
+    ],
+    "split": [
+      145,
+      146
+    ],
+    "byBody": 23,
+    "byPlace": 0,
+    "peak": 51631
+  },
+  "controls": 20,
+  "fullComparisons": 1822,
+  "returns": 171,
+  "table": "b2b9b577ce1dc5a3f9300d07af25e2401551a1ca30b9d16dd59afad06adaaf0d"
+}

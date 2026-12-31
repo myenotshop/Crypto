@@ -1,0 +1,81 @@
+{
+  "commit": "ee772f010ef00e8f8617ea00431ab6d5afc5071b",
+  "os": "Linux",
+  "machine": "x86_64",
+  "python": "3.12.16",
+  "pinned": 45,
+  "executed_count": 37,
+  "first": {
+    "episode": "20261230-201953-583d2ff13d",
+    "paper_calls": [
+      "paper_result",
+      "variants"
+    ],
+    "executed": [
+      "build.py",
+      "source/tools/brain02/fixture.py",
+      "source/tools/brain02/journal.py",
+      "source/tools/brain02/review.py",
+      "source/tools/enot-eval/audit_schedule.py",
+      "source/tools/enot-eval/capital.py",
+      "source/tools/enot-eval/case_desktop.py",
+      "source/tools/enot-eval/case_export.py",
+      "source/tools/enot-eval/case_pairs.py",
+      "source/tools/enot-eval/case_screen.py",
+      "source/tools/enot-eval/costs.py",
+      "source/tools/enot-eval/efficiency.py",
+      "source/tools/enot-eval/entry_eligibility.py",
+      "source/tools/enot-eval/equity_grid.py",
+      "source/tools/enot-eval/exit_eligibility.py",
+      "source/tools/enot-eval/filter_evidence.py",
+      "source/tools/enot-eval/linked.py",
+      "source/tools/enot-eval/listing_radar.py",
+      "source/tools/enot-eval/m1_horizon.py",
+      "source/tools/enot-eval/m1_turnover.py",
+      "source/tools/enot-eval/memory.py",
+      "source/tools/enot-eval/minute_chart.py",
+      "source/tools/enot-eval/paired_order.py",
+      "source/tools/enot-eval/panel.py",
+      "source/tools/enot-eval/partial_results.py",
+      "source/tools/enot-eval/radar_rehearsal.py",
+      "source/tools/enot-eval/test_intent.py",
+      "source/tools/enot-eval/test_listing_radar.py",
+      "source/tools/enot-eval/test_m1_turnover.py",
+      "source/tools/enot-eval/test_trial.py",
+      "source/tools/enot-eval/test_verified_radar.py",
+      "source/tools/enot-eval/tick_horizon.py",
+      "source/tools/enot-eval/trial.py",
+      "source/tools/enot-eval/volume_scan.py",
+      "source/tools/scout-ui/manifest_check.py",
+      "source/tools/scout-ui/training_paper.py",
+      "source/tools/scout-ui/training_start.py"
+    ],
+    "hashes": {
+      "decision.json": "3f2da54cfe95dbb24e549a0906a94f24da017a89fe25e2a94fc4d4bc0f2f24ae",
+      "result.json": "8f303a43ca6638834713fb10dfc7af866a8cc8807ab642122687317bff3259a9",
+      "output.html": "2ce836785fd7f27b477d8852894177802946cbe3fcdc4b502b2147be2d4f1ca9"
+    },
+    "roster": {
+      "TEST-A#1": 230,
+      "TEST-B#1": 287,
+      "TEST-C#1": 98
+    },
+    "quote_ms": 1798200000220,
+    "snapshot_ms": 1798200001000,
+    "decision_ms": 1798200001500,
+    "locked": 60,
+    "fee": 1,
+    "free": 40,
+    "total": 107
+  },
+  "restarted_identically": true,
+  "wrong_id": {
+    "rejected": "missing or changed original"
+  },
+  "same_id_roster": {
+    "rejected": "Changed episode"
+  },
+  "u02": {
+    "rejected": "implementation removed before profile creation"
+  }
+}

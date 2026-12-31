@@ -1,0 +1,14 @@
+all rows 2325 internal Counter({('same', 'gap'): 1019, ('same', 'join'): 863, ('change', 'gap'): 408, ('change', 'join'): 33})
+prior distinct 30 plus shift17 19 total explicitly indexed 49
+source would miss with change-only [249, 491, 493, 634, 1505, 1669, 1719, 2128]
+in00 would miss with change-only [1483, 1808, 1873, 2140, 2288]
+now would miss with change-only []
+58 2939520 3009120 65/13 65/14 change gap 80/3 shift17 open
+1134 57308160 57322240 74/14 74/15 change gap 74/1 in00 open
+2039 97005120 97037760 66/61 66/62 change gap 66/13,79/1 in00 open
+2140 101458880 101476800 66/63 66/63 same gap 66/14,79/1 in00 open
+2288 108218720 108230240 66/64 66/64 same gap 66/15,79/1 in00 open
+pad 1 input_s 6326.4686875 union_s 5377.6496875 windows 1228 avoided_pct 15.0
+pad 2 input_s 10974.4686875 union_s 6668.4116875 windows 206 avoided_pct 39.24
+pad 3 input_s 15622.4686875 union_s 6840.5326875 windows 24 avoided_pct 56.21
+rejected dropped edge, duplicate, shortened interval

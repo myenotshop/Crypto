@@ -1,0 +1,7 @@
+target 32
+[346514, 346692, 346775, 346776, 346777, 346799, 346800, 346816, 346817, 346818, 346819, 346864, 346866, 346948, 346949, 346950, 346951, 347025, 347038, 347039, 347040, 347052, 347069, 347070, 347072, 347073, 347074, 347155, 347176, 347177, 347284, 347294]
+score 347070 1.8 identical inside picks 32 mask 0 old 44 edited 48
+score 347070 2.499 identical inside picks 32 mask 0 old 44 edited 48
+score 347070 2.5 identical inside picks 32 mask 1024 old 44 edited 46
+score 347070 3.0 identical inside picks 32 mask 1024 old 44 edited 46
+Synthetic local timeline only. No claim of recovering the full historical selection or RGB changes.

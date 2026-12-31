@@ -1,0 +1,19 @@
+set tasks cues views internal_gaps individual_JSON_bytes views_without_links
+episode 274 4648 1922 0 16090351 103
+residual 62 1328 768 44 6453587 11
+skill 24 2054 1022 130 8546618 18
+text 60 1290 740 68 6234669 14
+comment 30 742 295 6 2515648 5
+dictionary cues 2324 bodies 756 cases 450
+expanded JSON array bytes 39841324 largest single case 497805 indexed JSON bytes 6566760
+indexed components cues=247636 bodies=6062678 index=256418
+index SHA256 f6279a7d9c4e5dff4685daf8c8427e12a3cd53090646ab38758559a961559d72
+subset cues bodies indexed_JSON_bytes
+episode 2324 756 6416929
+residual 491 438 3648036
+skill 915 642 5328657
+text 496 404 3385895
+comment 214 106 908924
+writes refused 5
+rejected {"inventory":2,"count":1,"dictionary":9,"case":7,"scope":10}
+Only terminal v2 fields. No draft evidence, no model, no latency estimate.

@@ -1,0 +1,12 @@
+targets 615 through 618 expected context 615 618
+targets 619 through 634 expected context 619 634
+targets 733 through 757 expected context 733 757
+targets 758 through 773 expected context 758 773
+targets 774 through 810 expected context 774 810
+targets 890 through 891 expected context 890 891
+targets 981 through 1002 expected context 981 1002
+targets 1035 through 1038 expected context 1035 1038
+targets 2084 through 2091 expected context 2084 2091
+targets 2170 through 2173 expected context 2170 2173
+checked 2324 SRT addresses, 138 single targets, 3 intervals, rejected 6468 packet changes plus altered SRT
+after cue 1220: do not infer missing question. No automated answer grading or model calls.

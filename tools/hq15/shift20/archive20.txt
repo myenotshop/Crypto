@@ -1,0 +1,9 @@
+A boards 378 zoom 376 unique archive input hashes 754 of 754
+text fields unchanged 0 of 1128 text bytes raw 2409285 oracle shortest patch or raw 2019976 fields smaller 1128 oracle saving % 16.16
+zoom groups of 1 or 2, by count only 189 control failures caught 1319
+B boards 378 zoom 375 unique archive input hashes 753 of 753
+text fields unchanged 0 of 1125 text bytes raw 2628178 oracle shortest patch or raw 2018911 fields smaller 1125 oracle saving % 23.18
+zoom groups of 1 or 2, by count only 188 control failures caught 1314
+archived parts+zoom 1507 count-only grouping 1133 upper reduction % 24.82
+combined oracle text-byte saving % 19.82
+No real requests. Archive checksum comparison is an offline oracle only. Image sizes, token budgets, quality and latency not inferred.

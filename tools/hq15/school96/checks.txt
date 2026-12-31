@@ -1,0 +1,17 @@
+A 378 parts matched
+B 378 parts matched
+355447 before 1985 523 ms, in 1984
+358182 before 2003 420 ms, in 2002
+journal transition 352924 352925 5882067 5882083 -
+journal transition 354314 354315 5905233 5905250 1977
+journal transition 355273 355274 5921217 5921233 1983
+journal transition 357951 357952 5965850 5965867 2001
+SRT, timestamps inside, SRT with PNG, SRT without internal links 76 365 [1984, 2002] [1941, 1950, 1960, 1961, 1963, 1984, 1985, 1986, 2002, 2005, 2006, 2008, 2012, 2013, 2014, 2015, 2016]
+ifvg in observations [(333, 'A', 'zoom'), (333, 'B', 'zoom'), (334, 'A', 'zoom'), (334, 'B', 'zoom'), (335, 'A', 'zoom'), (335, 'B', 'zoom'), (336, 'B', 'zoom'), (337, 'A', 'zoom'), (337, 'B', 'zoom'), (338, 'A', 'zoom'), (338, 'B', 'zoom')]
+journal only, offsets from two baselines 234.82 -93.44 ratios 1.00 1.36 1.24 2.24
+unique scene timestamps, in gaps, PNG 109 20 2
+zone rows 846 941 turn 867 middle 894 895 guide 906
+prefix before f [2, 2, 0, 3, 3, 1, 2, 2, 2, 2]
+PASS: five alternatives rejected for this illustration only
+topics 89 open 8 first topic pending None
+STOP intake

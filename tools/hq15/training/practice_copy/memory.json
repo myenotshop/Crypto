@@ -1,0 +1,18 @@
+{
+  "learner_sha256": "0bf8bf04770eeb60e396d3391468fb79893ecf9bbab024a1b597dff617abd718",
+  "lesson_sha256": "aa03c376949a5b8fbf49e442d57a5466fa4a84b61a360cb7e964095f0b85e570",
+  "rule": [
+    "close",
+    3,
+    1
+  ],
+  "scope": "L1-known-levels-clean-only",
+  "survivors": [
+    20,
+    10,
+    10,
+    1,
+    1,
+    1
+  ]
+}

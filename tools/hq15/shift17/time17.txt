@@ -1,0 +1,3 @@
+resolution 1 six permutations agree, explicit order binding, ties and bad input checked
+resolution 1000 six permutations agree, explicit order binding, ties and bad input checked
+different declared order changes ranking, no proof of physical order

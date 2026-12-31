@@ -1,0 +1,17 @@
+price (5000,) reached replay boundary
+price (5001,) unavailable quote
+price (10, 0, 1) unavailable quote
+price (10, 1, 1) unavailable quote
+price (10, 0, 0, 1) incomplete market
+oi (5000,) reached replay boundary
+oi (5001,) unavailable quote
+oi (10, 0, 1) unavailable quote
+oi (10, 1, 1) unavailable quote
+oi (10, 0, 0, 1) incomplete market
+negative control price 60000: pin rejected, 5001 crossed boundary on separate mutant
+negative control oi 60000: pin rejected, 5001 crossed boundary on separate mutant
+decision minus snapshot -1 incomplete market
+decision minus snapshot 0 reached replay boundary
+decision minus snapshot 1 reached replay boundary
+strict comparison caught at equality
+removed guard caught by refusal reason, fallback still refused: Invalid integer amount or time

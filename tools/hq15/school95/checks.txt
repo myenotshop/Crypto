@@ -1,0 +1,16 @@
+A 378 parts matched
+B 378 parts matched
+744-756 SRT / journal timestamps within speech 13 207
+996-1024 SRT / journal timestamps within speech 29 93
+1833-1918 SRT / journal timestamps within speech 86 407
+SRT, timestamps inside, SRT with PNG, SRT without internal links 128 707 [1898] [749, 750, 996, 1000, 1001, 1002, 1003, 1004, 1015, 1017, 1018, 1019, 1021, 1022, 1833, 1834, 1836, 1837, 1841, 1845, 1846, 1847, 1848, 1849, 1853, 1854, 1855, 1866, 1867, 1872, 1882, 1883, 1893, 1911, 1912, 1913, 1914, 1915, 1916, 1917, 1918]
+unique scene timestamps, in gaps, PNG 92 11 1
+pointer 1381.5 936.5 marker 1384 756.5 body floor 658
+341091 scale landmarks 216 432 457 658 515 445 636 CONF 422 wick or marker 756.5 right ink /140 47
+315625 scale landmarks 655 727 736 803 754 731 795 CONF 724 wick or marker 835 right ink /140 0
+map to 315625 max fit residual 0.739 projected marker 835.408 observed y 835 difference 0.408
+347731 scale landmarks 717 808 819 903 842 813 893 CONF 804 wick or marker 945 right ink /140 140
+map to 347731 max fit residual 0.735 projected marker 943.955 observed y 945 difference 1.045
+PASS: 14 omissions, 8 wrong anchors. Historical chart, no signals or candle rules generated.
+topics 89 open 8 first topic pending None
+STOP intake

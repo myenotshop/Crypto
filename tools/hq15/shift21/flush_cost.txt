@@ -1,0 +1,16 @@
+run progress used forecast ends firstModel reportWrites answerFiles both
+1 383 770 1 2 0 1156 766 1922
+2 421 77 1 2 0 501 75 576
+3 549 305 1 2 0 857 300 1157
+4 598 100 1 2 1 702 97 799
+5 756 361 1 2 1 1121 357 1478
+sum 4337 1595 5932
+early count, upper elapsed ms, equal-duration upper ms 380 29908 78.705263
+all equal ms, report s, with answer writes s, ideal total seconds
+1.000000 1.121000 1.478000 12632.629000
+5.000000 5.605000 7.390000 12626.717000
+10.000000 11.210000 14.780000 12619.327000
+50.000000 56.050000 73.900000 12560.207000
+78.705263 88.228600 116.326379 12517.780621
+loss required per counted write for 1800s, ms 7330.248
+Accounting assumes the selected code, complete events, exact admission counters and saved files. No measured cost.

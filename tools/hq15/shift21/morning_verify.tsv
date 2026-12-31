@@ -1,0 +1,20 @@
+result	bytes	sha256	command
+bench_scope.txt	2964	961780cc6ed3c450266375d7d8d35e87ab45f231b7d90a375c1e3a0137b26a66	node bench_scope.js "$SRT" "$MANIFEST" "$CHUNKS" "$WORK/readers.py" test
+bench_scope.tsv	1541	29a6956296cbf67e2be2a0e82e19dbb7ea5f65b4d7a7a3c72649d54c5b9b7bb3	node bench_scope.js "$SRT" "$MANIFEST" "$CHUNKS" "$WORK/readers.py" table
+margin_input.txt	3011	851972cc4098924f6431ef3c1c339118326f0f0404fd7cd3d98f3cb4a61ccd90	node margin_input.js "$SRT" "$MANIFEST" "$CHUNKS" "$WORK/readers.py" test
+margin_input.tsv	1391	e212be692c99bcb791053afa88fee6decd84f8aaef9fcf9eed22fbc7aed406bf	node margin_input.js "$SRT" "$MANIFEST" "$CHUNKS" "$WORK/readers.py" table
+margin_restore.txt	1527	b77635651b8578f35fb7462e8673c1696500566ccf7cd8d24cc128d0ee496f00	node margin_restore.js "$SRT" "$MANIFEST" "$CHUNKS" "$WORK/readers.py"
+margin_restore.tsv	108836	c7fdf8ae7f922868c4f44c0eccede755d8ee828cf5dac71da12f8c406dc9494e	node margin_restore.js "$SRT" "$MANIFEST" "$CHUNKS" "$WORK/readers.py" table
+ask_read.txt	928	bcc6fb31d5f1223671ba2128248801e1e60c18e009b076855e3c559118bc70c1	node ask_read.js "$SRT" "$MANIFEST" "$CHUNKS" test
+ask_routes.tsv	8894	e942689346ce4a2b414af59c29397987c68a208269fe88fb34d98d44319f3e64	node ask_read.js "$SRT" "$MANIFEST" "$CHUNKS" table
+ask_reuse.txt	1593	f7dcd4ca574b266ae197675c5c9a14bf4994f21ddc0cbbff1b54d75126b84d5d	node ask_reuse.js "$SRT" "$MANIFEST" "$CHUNKS" test
+ask_reuse.tsv	14357	ae33363f4549dbc773da13a469a1d8e9eb7f547641add2caabcf4b42b6bc0f4c	node ask_reuse.js "$SRT" "$MANIFEST" "$CHUNKS" table
+shift_read.txt	2004	611d2fdafce0b5c8833dd61084669d22bb6704767eba6f5ac629eb6c9bb0be52	node shift_read.js "$SRT" "$MANIFEST" "$CHUNKS"
+shift_read.tsv	9189	b7b1e69f1779f0ba1e97e3e3e506a577fb11aa75045ee9065fa6afdf20e6c607	node shift_read.js "$SRT" "$MANIFEST" "$CHUNKS" table
+morning_read.txt	468	b20ef1306960e8088bf51fec2725253a4272eb97701f41f64de10b938fd024c6	node morning_read.js "$SRT" "$MANIFEST" "$CHUNKS" test
+morning_routes.tsv	48901	3e44c3ae49821f9aed5706080fb16d3e1aa6adfc36087d5a20891c41ed076c7e	node morning_read.js "$SRT" "$MANIFEST" "$CHUNKS" table
+morning_batch.txt	785	eba862445733995004cd7567418e0ad2915ec44f273ee8334d6ca23e9c1c4dd1	node morning_batch.js "$SRT" "$MANIFEST" "$CHUNKS" test
+full_bound.txt	2350	4960aa471640cf335269eaa4df4e8f019765f323a7a26ae1d85d99425d545002	node full_bound.js "$WORK/readers.py"
+full_bound.tsv	1532	b7d1db1d63951e90038821e3a29c2154589aa7a0e91f4cefa8fdce0bc1777af9	node full_bound.js "$WORK/readers.py" table
+meter_test.txt	1868	e3f510791c00b75825403fb5f74dbae084c9f40fc16f7ede3939411cd8fefd43	node meter_test.js "$REPORT" "$WORK/readers.py" "$MANIFEST" "$CHUNKS"
+meter_scope.txt	1269	f5a33041a08c8a39e1e249ce7ea7dbf5a3178151b632c780a68321acd1c9610c	node meter_scope.js "$REPORT" ../../l1_speed/meter.py "$WORK" "$MANIFEST" "$CHUNKS"

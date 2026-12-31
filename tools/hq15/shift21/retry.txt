@@ -1,0 +1,12 @@
+pause stub attempts [0, 1]
+bad stub attempts [0, 1]
+timeout stub attempts [0]
+lost stub attempts []
+disconnect stub attempts [0]
+range stub attempts [0, 1]
+cancel stub attempts [0]
+missing stub attempts [0]
+row stub attempts [0]
+marker stub attempts [0]
+swapped stub attempts [0]
+No external calls. Assumes single lesson and item, fixed trusted audit folder, fails closed on divergence.

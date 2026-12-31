@@ -1,0 +1,35 @@
+A cues 1550 groups 1414 complete 887 mixed 42 empty 485 missing in mixed 56 missing in empty 718
+B cues 1679 groups 1414 complete 987 mixed 32 empty 395 missing in mixed 41 missing in empty 604
+both cues 1496 groups 1414 complete 856 mixed 49 empty 509 missing in mixed 66 missing in empty 762
+either cues 1733 groups 1414 complete 1020 mixed 23 empty 371 missing in mixed 31 missing in empty 560
+32–33 lost 32
+62–63 lost 63
+71–76 lost 71,72,75
+243–244 lost 244
+247–248 lost 248
+250–252 lost 251,252
+724–726 lost 725
+786–787 lost 786
+949–951 lost 949
+955–956 lost 956
+957–959 lost 958,959
+999–1002 lost 1001,1002
+1003–1004 lost 1004
+1015–1019 lost 1015,1017,1019
+1020–1021 lost 1021
+1124–1127 lost 1125
+1845–1846 lost 1846
+1848–1849 lost 1849
+1959–1962 lost 1960,1961
+2018–2020 lost 2019
+2089–2090 lost 2089
+2117–2119 lost 2119
+2121–2122 lost 2122
+radius 0 still missing 591 first 1 last 2324 in 2092-2115 24
+radius 1 still missing 486 first 1 last 2324 in 2092-2115 22
+radius 2 still missing 439 first 1 last 2324 in 2092-2115 20
+radius 3 still missing 404 first 1 last 2324 in 2092-2115 18
+radius 4 still missing 371 first 1 last 2324 in 2092-2115 16
+radius 5 still missing 341 first 1 last 2324 in 2092-2115 14
+radius 10 still missing 234 first 1 last 2324 in 2092-2115 4
+exact repeat 1124,1125,1126,1127 1131,1132,1133,1134

@@ -1,0 +1,10 @@
+{
+ "A":["UP","abstain",null,"unresolved_return"],
+ "B":["DOWN","CONF",5,"three_clear"],
+ "C":["DOWN","wait",null,"inside"],
+ "D":["DOWN","BOS",6,"three_clear"],
+ "E":["UP","wait",null,"wick"],
+ "F":["UNKNOWN","abstain",null,"unknown_direction"],
+ "G":["DOWN","wait",null,"insufficient_bodies"],
+ "H":["UP","BOS",4,"three_clear"]
+}

@@ -1,0 +1,9 @@
+A archived summary timestamps by level 38 + 5 + 1, no corresponding bodies
+A first merges 38 potentially touched under fixed grouping [15, 19, 27, 28] higher labels only 6
+same length changes 4 unaffected 34
+max changed keys after synthetic 3 x 4200 expansion at one selected part (19, 196, [19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37])
+B archived summary timestamps by level 38 + 5 + 1, no corresponding bodies
+B first merges 38 potentially touched under fixed grouping [15, 19, 27, 28] higher labels only 6
+same length changes 4 unaffected 34
+max changed keys after synthetic 3 x 4200 expansion at one selected part (23, 152, [15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37])
+indices start at zero; no original summary replies, no automatic reuse, no model calls

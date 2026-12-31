@@ -1,0 +1,23 @@
+{
+  "approved": false,
+  "best_by_extremes_colors_last_three": 288,
+  "correct_by_shortcut": {
+    "last_three_closes": 288,
+    "strict_three_closes": 288
+  },
+  "events_by_suffix": {
+    "3": 96,
+    "7": 96,
+    "11": 96
+  },
+  "exam": false,
+  "labels": {
+    "BOS": 144,
+    "CONF": 144,
+    "WAIT": 288
+  },
+  "prefixes": 16224,
+  "rows": 576,
+  "student_ran": false,
+  "twin_pairs": 288
+}

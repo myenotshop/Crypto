@@ -1,0 +1,32 @@
+{
+  "A": {
+    "symbol": "BNB",
+    "start": "2022-01-20",
+    "digest": "b945c04756fee52b5bc546d57843e78456b491ee20b0b2d7f53d72e199cf8caa"
+  },
+  "B": {
+    "symbol": "ADA",
+    "start": "2022-03-02",
+    "digest": "6ab8a2e9661b639a156b174450364e26c1e8826eafed6a1239854c2035c84cd7"
+  },
+  "C": {
+    "symbol": "LTC",
+    "start": "2022-05-28",
+    "digest": "2c801032b6d85a1f89aae5b14922638b5bb4c0f5927b6181f13bf8f0b6ba0465"
+  },
+  "D": {
+    "symbol": "BNB",
+    "start": "2022-07-21",
+    "digest": "176057697f4e91aa340d52f34e4a16ad015ea1cfcc941ccfb74e3acc0629ca6b"
+  },
+  "E": {
+    "symbol": "ADA",
+    "start": "2022-10-10",
+    "digest": "869311d1b7685f4f13ff115ec83c7f10f28c8fc55c54e1bb4d0e30b84c6f5681"
+  },
+  "F": {
+    "symbol": "LTC",
+    "start": "2022-11-05",
+    "digest": "f1dcfdaf88f15b057a8982aa82dbca33a9e417a8e6d7f48e6ddb5d94051ea548"
+  }
+}

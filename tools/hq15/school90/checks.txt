@@ -1,0 +1,76 @@
+A 378 parts matched
+B 378 parts matched
+frame, ms, SRT, note, cards 154097 2568283 784 ('70/16', '-')
+frame, ms, SRT, note, cards 154281 2571350 784 ('70/16', '-')
+frame, ms, SRT, note, cards 154591 2576517 785 ('70/16', '-')
+frame, ms, SRT, note, cards 156852 2614200 799 ('70/21', '69')
+frame, ms, SRT, note, cards 157166 2619433 801 ('70/21', '69')
+frame, ms, SRT, note, cards 157364 2622733 803 ('70/21', '69')
+frame, ms, SRT, note, cards 254407 4240117 1385 ('76/9', '-')
+frame, ms, SRT, note, cards 254482 4241367 1386 ('76/9', '-')
+frame, ms, SRT, note, cards 257444 4290733 1403 ('76/11', '-')
+frame, ms, SRT, note, cards 258271 4304517 1409 ('76/12', '-')
+frame, ms, SRT, note, cards 270566 4509433 1490 ('76/24', '-')
+frame, ms, SRT, note, cards 270612 4510200 None ()
+frame, ms, SRT, note, cards 270811 4513517 1491 ('76/24', '-')
+frame, ms, SRT, note, cards 270856 4514267 1492 ('76/24', '-')
+frame, ms, SRT, note, cards 270869 4514483 1492 ('76/24', '-')
+frame, ms, SRT, note, cards 270936 4515600 1493 ('76/24', '-')
+frame, ms, SRT, note, cards 271125 4518750 1494 ('76/24', '-')
+frame, ms, SRT, note, cards 271127 4518783 1494 ('76/24', '-')
+frame, ms, SRT, note, cards 271178 4519633 1494 ('76/24', '-')
+frame, ms, SRT, note, cards 271281 4521350 1494 ('76/24', '-')
+frame, ms, SRT, note, cards 271385 4523083 1495 ('76/25', '-')
+frame, ms, SRT, note, cards 271906 4531767 1498 ('76/25', '-')
+frame, ms, SRT, note, cards 273254 4554233 1505 ('76/26', '-')
+frame, ms, SRT, note, cards 384566 6409433 2164 ('79/72', '64,75')
+log only, ms, SRT 253564 4226067 None
+log only, ms, SRT 253581 4226350 None
+log only, ms, SRT 253722 4228700 None
+log only, ms, SRT 253741 4229017 1380
+log only, ms, SRT 254849 4247483 1388
+log only, ms, SRT 255003 4250050 1388
+log only, ms, SRT 255230 4253833 1390
+log only, ms, SRT 271933 4532217 1498
+log only, ms, SRT 272088 4534800 1499
+log only, ms, SRT 272132 4535533 1499
+log only, ms, SRT 272221 4537017 None
+log only, ms, SRT 272222 4537033 None
+log only, ms, SRT 272429 4540483 None
+log only, ms, SRT 272430 4540500 None
+log only, ms, SRT 272490 4541500 None
+log only, ms, SRT 272771 4546183 1502
+body 2 / body 3 green +1 red -1 152883 777 [1, 1]
+body 2 / body 3 green +1 red -1 153293 779 [-1, 1]
+body 2 / body 3 green +1 red -1 154097 784 [-1, -1]
+body 2 / body 3 green +1 red -1 154591 785 [-1, -1]
+body 2 / body 3 green +1 red -1 157166 801 [-1, -1]
+body 2 / body 3 green +1 red -1 157364 803 [-1, -1]
+drawing 154591 [(486, 623), (480, 621), (614, 757), None]
+drawing 156852 [(486, 623), (480, 621), (614, 757), (452, 591)]
+drawing 157364 [(486, 623), (480, 621), (614, 757), (452, 591)]
+red ink windows 154281 [[(1024, 1176), (474, 595)]]
+red ink windows 157166 [[(1015, 1179), (428, 599)], [(1492, 1649), (403, 607)]]
+green 254482 995 None
+green 254482 721 1618.5
+green 258271 934 1072.5
+green 271906 757 None
+green 273254 659 1158.5
+cursor 270856 1359
+cursor 270869 1359
+cursor 270936 1371
+cursor 271125 1307
+cursor 271127 1307
+cursor 271178 1286
+cursor 271281 1286
+low 254482 2021-01-22 1115 995 runner up 981
+low 270869 2021-02-28 1199 654 runner up 629
+254482 open/close [(629, 350), (350, 348), (348, 409)] beyond line at close / some body 3 3
+270869 open/close [(326, 235), (235, 286), (286, 364)] beyond line at close / some body 2 3
+271385 open/close [(755, 493), (493, 640), (640, 863)] beyond line at close / some body 2 3
+384566 open/close [(681, 729), (729, 778), (778, 545)] beyond line at close / some body 2 3
+drawing before open/close [(623, 486), (480, 621), (614, 757)] beyond line at close / some body 1 2
+drawing after open/close [(623, 486), (480, 621), (614, 757), (591, 452)] beyond line at close / some body 2 3
+PASS. Teacher evidence only. No inference about new charts.
+topics 89 open 8 first topic pending None
+STOP intake

@@ -1,0 +1,46 @@
+758 830 episodes [38, 39, 40, 41, 42] C [1, 2, 13]
+876 894 episodes [46, 47] C [13, 14]
+890 891 episodes [46, 47] C [13, 14]
+890 894 episodes [46, 47] C [13, 14]
+916 926 episodes [48] C [14]
+941 948 episodes [50] C [14]
+957 967 episodes [52] C [15]
+981 1002 episodes [54, 55] C [15]
+1025 1038 episodes [57, 58] C [2, 16]
+1064 1104 episodes [60, 61, 62] C [16]
+C001 [36, 37, 38, 39, 40]
+C002 [41, 58, 64, 71, 76]
+C013 [42, 43, 44, 45, 46]
+C014 [47, 48, 49, 50, 51]
+simulated primary records unchanged 274 omissions and swaps each 40 cutoffs 36
+old internal packet reveals group and primary fingerprints even before start
+retrospective only 38 1 [(758, 830)]
+retrospective only 39 1 [(758, 830)]
+retrospective only 40 1 [(758, 830)]
+retrospective only 41 2 [(758, 830)]
+retrospective only 42 13 [(758, 830)]
+retrospective only 46 13 [(876, 894)]
+retrospective only 47 14 [(876, 894)]
+758 830 future replacement invariant 74 visible change detected 73
+876 894 future replacement invariant 20 visible change detected 19
+1057 1106 future replacement invariant 51 visible change detected 50
+1222 1228 future replacement invariant 8 visible change detected 7
+1233 1252 future replacement invariant 21 visible change detected 20
+primary 39 765 795
+primary 40 777 810
+primary 46 865 899
+primary 47 878 914
+primary 57 1015 1041
+primary 58 1025 1051
+primary 60 1045 1078
+primary 61 1059 1097
+primary 62 1076 1116
+primary 70 1213 1242
+primary 71 1220 1260
+primary 72 1236 1271
+primary 75 1274 1316
+primary 76 1293 1334
+primary 77 1309 1353
+primary 78 1330 1369
+primary 79 1344 1390
+source only; no A/B, packet, future group ID or digests returned by at_time

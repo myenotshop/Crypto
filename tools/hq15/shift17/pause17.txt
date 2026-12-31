@@ -1,0 +1,11 @@
+stop 1 ('InterruptedError', 1, 0) => ('InterruptedError', 1, 0) clean restart
+stop 197 ('InterruptedError', 197, 0) => ('InterruptedError', 197, 0) clean restart
+stop 399 ('InterruptedError', 399, 0) => ('InterruptedError', 399, 0) clean restart
+stop 400 ('ok', 400, 1) => ('InterruptedError', 400, 0) clean restart
+fail 1 ('PermissionError', 0, 0) => ('PermissionError', 0, 0) clean restart
+fail 200 ('PermissionError', 199, 0) => ('PermissionError', 199, 0) clean restart
+fail 400 ('PermissionError', 399, 0) => ('PermissionError', 399, 0) clean restart
+close 400 ('ok', 400, 1) => ('InterruptedError', 400, 1) clean restart
+close 1 ('ok', 400, 1) => ('InterruptedError', 400, 1) clean restart
+add 1 ('ok', 400, 1) => ('ValueError', 400, 1) clean restart
+mock only, Windows acceptance open

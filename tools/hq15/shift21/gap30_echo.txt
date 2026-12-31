@@ -1,0 +1,9 @@
+SRT word stem [2150]
+SRT repeated phrase [2117, 2150]
+archive 1507 [('A', 'part-360', ['gaps', 'observations']), ('A', 'zoom-360', ['gaps']), ('B', 'part-360', ['rules']), ('B', 'zoom-360', ['gaps', 'rules'])]
+fields 6
+final 756 [('A', 361, ['gaps']), ('B', 361, ['gaps', 'rules'])]
+fields 3
+parts reaching cues (355, 356, 357) (359, 360, 361, 362, 363, 364) shared []
+manifest contains stem False
+Both surrounding passages verified for A and B. Literal search cannot decide what was spoken.

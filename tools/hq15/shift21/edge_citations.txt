@@ -1,0 +1,57 @@
+{
+  "parts": 129,
+  "numbers": 141,
+  "edges": 147,
+  "fields": 239,
+  "fieldEdges": 256,
+  "counts": {
+    "rules": 161,
+    "observations": 12,
+    "gaps": 83
+  },
+  "total": 267,
+  "discardedTimes": [
+    [
+      "23Ao",
+      300
+    ],
+    [
+      "49Ao",
+      400
+    ],
+    [
+      "81Ao",
+      650
+    ],
+    [
+      "113Bo",
+      783
+    ]
+  ],
+  "phrases": 120,
+  "dual": 22,
+  "hole": [
+    [
+      "328-331",
+      329
+    ],
+    [
+      "1159-1163",
+      1160
+    ]
+  ],
+  "touch": 9,
+  "intersect": 11,
+  "same": [
+    "378-380",
+    "733-736",
+    "737-741",
+    "767-771",
+    "812-816",
+    "1312-1314"
+  ],
+  "candidates": 301,
+  "changed": 120,
+  "rowsHash": "0ddac32bae3acdb7132c084314a67b6fb963c73e6e60eec9ef15dc50e42f0dbc",
+  "phraseHash": "57cc1e28eb9790c32eec68028112eee141a4e3ff79fca35201c4171e41cf1c69"
+}

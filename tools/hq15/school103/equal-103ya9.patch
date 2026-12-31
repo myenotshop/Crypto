@@ -1,0 +1,64 @@
+--- a/tools/bos17/round63/ui/review.js
++++ b/tools/bos17/round63/ui/review.js
+@@ -1,6 +1,27 @@
+ 'use strict';
+ // Only CLOSED rows, same indexing as StructureL1.scan. No change to the trade engine.
+ function reviewReverse(rows,state){
++ // Equal prices are a separate question about the source bar, not a second BOS.
++ // Use the last event *before confirmation*, never future retests or the next BOS.
++ const equalAt=new Map();
++ let previous,k0=0;
++ for(const m of state.marks){
++  if(m.tag!=='HH'&&m.tag!=='LL')continue;
++  while(k0<state.events.length&&state.events[k0].at<m.confirm)previous=state.events[k0++];
++  if(!previous)continue;
++  let begin=previous.type==='start'?previous.at-11:previous.point+1;
++  // After BOS the provisional guard is the prior move's extreme, possibly at the BOS itself.
++  if(previous.type==='BOS'){
++   let old=previous.at;
++   const col=previous.d>0?3:2;
++   for(let j=previous.from+1;j<previous.at;j++)
++    if(previous.d*(rows[j][col]-rows[old][col])<0)old=j;
++   begin=Math.max(old+1,previous.bodies[0]);
++  }
++  const bars=[];
++  for(let j=begin;j<=m.confirm;j++)if(rows[j][m.low?3:2]===m.p)bars.push(j);
++  if(bars.length>1&&bars.includes(m.i))equalAt.set(m,bars);
++ }
+  const notes=[],byBar=new Map(),roles=new Map();
+  for(const m of state.marks)if(m.tag==='HH'||m.tag==='LL')roles.set(m,'Ранее отмеченная точка');
+  if(state.level!=null)roles.set(state.marks.findLast(m=>m.tag===(state.d>0?'HH':'LL')),'Ждёт CONF');
+@@ -19,6 +40,7 @@
+   let wick=rows[e.at][d>0?2:3];
+   for(let i=e.from+1;i<e.at;i++)if(d*(rows[i][d>0?2:3]-wick)>0)wick=rows[i][d>0?2:3];
+   const note={at:e.at,tag,named:named?.p,wick,active:!next,hits:0,status:!named?'unset':named.p===wick?'same':'different'};
++  if(equalAt.has(named))note.equalBars=equalAt.get(named);
+   if(note.status==='different')for(let i=e.at+1;i<=end;i++){
+    const [,o,,,c]=rows[i];
+    if(o===c||Math.max(d*(o-named.p),d*(c-named.p))<=0)continue;
+@@ -45,6 +67,7 @@
+   for(const m of state.marks)if(m.confirm===e.at||m.i===e.extreme&&m.tag===(e.d>0?'HH':'LL'))
+     roles.set(m,'Только по расчёту от тени · CONF требует проверки');
+  }
+- return {notes,byBar,roles,active:notes.at(-1)?.active?notes.at(-1):null};
++ for(const [m,bars] of equalAt)roles.set(m,(roles.get(m)||'')+' · Равных экстремумов к подтверждению '+bars.length+' · исходная свеча требует проверки');
++ return {notes,byBar,roles,equalAt,active:notes.at(-1)?.active?notes.at(-1):null};
+ }
+ if(typeof module!=='undefined')module.exports=reviewReverse;
+--- a/tools/bos17/round63/ui/try.py
++++ b/tools/bos17/round63/ui/try.py
+@@ -29,6 +29,14 @@
+     change("(state.guard!=null?'  ·  Опора '+money(state.guard,digits):'');","""((review.active&&review.active.status!=='same'||event&&review.byBar.has(event.at))?'':state.guard!=null?'  ·  Опора '+money(state.guard,digits):'');""")
+     change(" root.dataset.marks=current", """ if(q&&review?.roles.has(q))el('Note').textContent+=' · '+review.roles.get(q);
+  const r=review?.active;
++ if(r?.equalBars){
++  el('Wait').textContent+=(el('Wait').textContent?'\\n':'')+r.tag+' · Цена '+money(r.named,digits)+' встречается на нескольких свечах. Начало линии без оценки.';
++ }
++ if(q&&review?.equalAt.has(q)){
++  const bars=review.equalAt.get(q);
++  el('Note').textContent=el('Note').textContent.replace('подтверждено ✓','расчёт на')+
++   ' · '+bars.slice(0,4).map(i=>stamp(rows[i][0])).join(', ')+(bars.length>4?' …':'');
++ }
+  if(r&&r.status!=='same'){
+   const first=r.status==='unset'?'Нет действующей точки '+r.tag:r.tag+' '+money(r.named,digits);
+   const tail=r.question!=null?' · За меткой уже три тела, за тенью подтверждения нет.':'';

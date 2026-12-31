@@ -1,0 +1,25 @@
+topics 89 open 250 first topic pending 02.1.01/C
+STOP intake
+PNG 129662 2161033 SRT ['656'] 5fb0a75e3890320b85b5b6556c59ce6e496115e3fb1df9d91e16576216154df4
+PNG 129787 2163117 SRT ['656'] d7b98d170b91fe64d26baedf0da728bf28cccd53635f7f2c178b7aa863685d10
+PNG 129825 2163750 SRT ['657'] a8d0b22640c4993b780a9f0cfc11cc3cec6b6faa1c806f76a32b418dd700075d
+PNG 129872 2164533 SRT ['657'] 30e6afd39137615511cef262ae9f8834ab5ab255496566439128fed9ac3d958a
+PNG 129976 2166267 SRT ['658'] b03fde8804c8f85a5257b399f19b0eeae7225fd525a78b8bd34363ca7d522c5e
+PNG 130081 2168017 SRT ['658'] 73894e23a2b491a939fc4e645c81683952551c43676b9a1bb4e72fddd40b7d51
+PNG 130195 2169917 SRT ['658'] 88eb474945a471055f8c047a35320664372da738b711ba2a9d394cc7056dcfe5
+PNG 130308 2171800 SRT ['659'] ed38b9646d752bf7aa65b4a2a27ca96ae53bff5df5d6c6ebebcecb44e27a5f71
+PNG 130337 2172283 SRT ['659'] e13c4418267e556f6235d5e47551d00f6442a6092d8f89471dac27973c4120fc
+Selected frames only. No full recording verification.
+new ms across this series 148000 unique ms in 65-67 and 69 924000
+no pupil run, no grade
+STOP missing subtopic
+STOP duplicate subtopic
+STOP deleted checkbox
+STOP unfounded tick
+STOP wrong reviewer
+STOP receipt from another topic
+STOP old receipt
+STOP early decision
+STOP skip by editing markdown
+STOP duplicate key
+no grade, no new pupil runs

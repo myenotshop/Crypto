@@ -1,0 +1,29 @@
+area shown zoomA zoomB terminalA terminalB anchorsA anchorsB
+all 16673 1501 1407 1556 1542 4690 4887
+181250..184729 35 1 0 1 0 13 10 B terminal IDs -
+193836..197724 33 2 0 2 0 17 11 B terminal IDs -
+332750..335389 37 2 0 2 0 12 13 B terminal IDs -
+343263..346798 27 0 0 0 0 8 1 B terminal IDs -
+349000..352781 75 6 1 6 1 15 17 B terminal IDs 350532
+strict interiors 207 11 1 11 1 65 52
+B@1440..1620 61 3 4 44 4 11 6
+B@1975..2076 46 3 1 3 1 12 3
+A@5021..5053 33 2 1 2 1 8 3
+A@5548..5577 17 1 0 1 0 6 9
+A@5702..5780 53 0 3 0 3 16 12
+A@6360..6480 315 30 29 30 29 76 89
+A SRT interval 5032..5052 s overlaps in ms 1679/5032000-5032310
+adjacent SRT 1678/5025550/5028610 1679/5028610/5032310 1680/5052830/5054210 1681/5054310/5055770
+134619 part - 0 0 0 0 0 0 0
+134620 part 91 1 0 1 0 1 1 1
+215986 part - 0 0 0 0 0 0 0
+215987 part 181 1 1 0 1 0 1 1
+216094 part 181 1 0 1 0 1 0 1
+279208 part - 0 0 0 0 0 0 0
+279209 part 261 1 0 0 0 0 1 1
+368408 part - 0 0 0 0 0 0 0
+368409 part 351 1 1 1 1 1 1 1
+381719 part 361 1 0 0 0 0 1 1
+411613 part 378 1 0 1 1 1 1 1
+B anchor outside terminal 3467 terminal outside anchors 122
+Manifest positions only. No statement about image bytes, visibility or speech quality.

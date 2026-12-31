@@ -1,0 +1,24 @@
+{
+  "ai02_sha256": "d40bac78ed5a66e66ba0352f2314ec1e180bbfa6aaa3f5820998524d86674720",
+  "cards_sha256": "a8f50b94d02789a6be1c00fe4f8c0ffc910da3655df8538e46f7d7195b9d592d",
+  "previous_memory_sha256": "65957f4ff2eae839e292ff6184a98fe7798dec1d2fe605d56ccbebcecaa2b7e8",
+  "rule": [
+    "wick",
+    "wick",
+    "both",
+    1
+  ],
+  "scope": "two approved highs and lows only",
+  "trace": [
+    24,
+    12,
+    6,
+    6,
+    6,
+    3,
+    3,
+    1,
+    1,
+    1
+  ]
+}

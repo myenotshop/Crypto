@@ -1,0 +1,81 @@
+{
+  "stats": [
+    {
+      "label": "A",
+      "total": 7430,
+      "noise": [],
+      "selectedCues": 201,
+      "base": {
+        "records": 129,
+        "cues": 108,
+        "pairs": 227,
+        "allForLinkedCue": 24
+      },
+      "with_four": {
+        "records": 133,
+        "cues": 116,
+        "pairs": 248,
+        "allForLinkedCue": 25
+      },
+      "with_owner": {
+        "records": 175,
+        "cues": 161,
+        "pairs": 665,
+        "allForLinkedCue": 82
+      },
+      "all": {
+        "records": 378,
+        "cues": 163,
+        "pairs": 840,
+        "allForLinkedCue": 163
+      },
+      "rows": 211,
+      "otherOnlyWouldMissAll": 59,
+      "otherOnlyWouldMissSome": 87,
+      "omittedCountingRows": 647,
+      "extraBodiesBeyondFour": 82
+    },
+    {
+      "label": "B",
+      "total": 6208,
+      "noise": [
+        [
+          237,
+          "23→22"
+        ]
+      ],
+      "selectedCues": 198,
+      "base": {
+        "records": 130,
+        "cues": 83,
+        "pairs": 214,
+        "allForLinkedCue": 38
+      },
+      "with_four": {
+        "records": 134,
+        "cues": 90,
+        "pairs": 232,
+        "allForLinkedCue": 45
+      },
+      "with_owner": {
+        "records": 176,
+        "cues": 176,
+        "pairs": 610,
+        "allForLinkedCue": 144
+      },
+      "all": {
+        "records": 378,
+        "cues": 176,
+        "pairs": 655,
+        "allForLinkedCue": 176
+      },
+      "rows": 209,
+      "otherOnlyWouldMissAll": 96,
+      "otherOnlyWouldMissSome": 47,
+      "omittedCountingRows": 468,
+      "extraBodiesBeyondFour": 58
+    }
+  ],
+  "rejected": 2692,
+  "table": "c035afc1b9808129e1edb3539d4dcee27e47b779e3de1de573c4d40678fd6566"
+}

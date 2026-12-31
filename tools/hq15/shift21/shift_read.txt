@@ -1,0 +1,137 @@
+{
+  "speech": [
+    [
+      751,
+      "шифта"
+    ],
+    [
+      1009,
+      "shift"
+    ],
+    [
+      1009,
+      "choch"
+    ],
+    [
+      1009,
+      "локальний босс"
+    ],
+    [
+      1833,
+      "ЧОЧ"
+    ],
+    [
+      1835,
+      "ЧОЧ"
+    ],
+    [
+      1837,
+      "ЧОЧ"
+    ],
+    [
+      1841,
+      "ЧОЧ"
+    ],
+    [
+      1842,
+      "ранній БОС"
+    ],
+    [
+      1844,
+      "локальний БОС"
+    ],
+    [
+      1845,
+      "ЧОЧ"
+    ],
+    [
+      1904,
+      "shift"
+    ],
+    [
+      1905,
+      "shift"
+    ]
+  ],
+  "inventory": {
+    "line": {
+      "fields": 27,
+      "terms": 29,
+      "shift": 29,
+      "choch": 0,
+      "alias": 0,
+      "whole": 17
+    },
+    "local": {
+      "fields": 12,
+      "terms": 35,
+      "shift": 12,
+      "choch": 12,
+      "alias": 11,
+      "whole": 8
+    },
+    "label": {
+      "fields": 6,
+      "terms": 6,
+      "shift": 0,
+      "choch": 6,
+      "alias": 0
+    },
+    "caution": {
+      "fields": 1,
+      "terms": 1,
+      "shift": 0,
+      "choch": 1,
+      "alias": 0
+    },
+    "withdrawn": {
+      "fields": 2,
+      "terms": 3,
+      "shift": 0,
+      "choch": 3,
+      "alias": 0
+    },
+    "distinct": {
+      "fields": 13,
+      "terms": 40,
+      "shift": 0,
+      "choch": 30,
+      "alias": 10,
+      "whole": 6
+    },
+    "align": {
+      "fields": 18,
+      "terms": 26,
+      "shift": 26,
+      "choch": 0,
+      "alias": 0,
+      "whole": 15
+    },
+    "tip": {
+      "fields": 1,
+      "terms": 1,
+      "shift": 1,
+      "choch": 0,
+      "alias": 0
+    },
+    "summaryDistinction": {
+      "fields": 1,
+      "terms": 1,
+      "shift": 0,
+      "choch": 1,
+      "alias": 0
+    },
+    "summaryKey": {
+      "fields": 2,
+      "terms": 3,
+      "shift": 3,
+      "choch": 0,
+      "alias": 0
+    }
+  },
+  "fields": 83,
+  "terms": 145,
+  "withoutTermInPassage": [],
+  "changed": 83,
+  "hash": "b7b1e69f1779f0ba1e97e3e3e506a577fb11aa75045ee9065fa6afdf20e6c607"
+}

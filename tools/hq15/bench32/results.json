@@ -1,0 +1,155 @@
+{
+  "system": "Linux",
+  "python": "3.12.16",
+  "ffmpeg": "ffmpeg version 7.1.6-0+deb13u1 Copyright (c) 2000-2026 the FFmpeg developers",
+  "source_png": 71,
+  "sheets": 19,
+  "zoom": 3,
+  "set_ids": [
+    39,
+    71,
+    96,
+    129
+  ],
+  "signature": "6b7da88d45c3330453cf04d1c3cfb6287ac46409e26992111964b311c77057ff",
+  "pause_s_per_set": 0.25,
+  "model_calls": 0,
+  "checks": [
+    "flip",
+    "truncated",
+    "trailing",
+    "source",
+    "zoom",
+    "time",
+    "order",
+    "renderer"
+  ],
+  "warmup": [
+    {
+      "mode": "A",
+      "seconds": 3.2131,
+      "render_seconds": 2.2023,
+      "log": []
+    },
+    {
+      "mode": "D",
+      "seconds": 3.6608,
+      "render_seconds": 3.4074,
+      "log": [
+        "render",
+        "render",
+        "render",
+        "render"
+      ]
+    }
+  ],
+  "trials": [
+    {
+      "mode": "A",
+      "seconds": 4.4463,
+      "render_seconds": 3.4329,
+      "log": []
+    },
+    {
+      "mode": "B",
+      "seconds": 2.7443,
+      "render_seconds": 2.4915,
+      "log": []
+    },
+    {
+      "mode": "C",
+      "seconds": 1.0372,
+      "render_seconds": 0.0549,
+      "log": [
+        "hit",
+        "hit",
+        "hit",
+        "hit"
+      ]
+    },
+    {
+      "mode": "C",
+      "seconds": 1.0282,
+      "render_seconds": 0.0513,
+      "log": [
+        "hit",
+        "hit",
+        "hit",
+        "hit"
+      ]
+    },
+    {
+      "mode": "B",
+      "seconds": 2.8376,
+      "render_seconds": 2.5836,
+      "log": []
+    },
+    {
+      "mode": "A",
+      "seconds": 3.4382,
+      "render_seconds": 2.4264,
+      "log": []
+    },
+    {
+      "mode": "A",
+      "seconds": 3.5987,
+      "render_seconds": 2.5808,
+      "log": []
+    },
+    {
+      "mode": "B",
+      "seconds": 2.9075,
+      "render_seconds": 2.6511,
+      "log": []
+    },
+    {
+      "mode": "C",
+      "seconds": 1.0306,
+      "render_seconds": 0.0485,
+      "log": [
+        "hit",
+        "hit",
+        "hit",
+        "hit"
+      ]
+    },
+    {
+      "mode": "C",
+      "seconds": 1.0329,
+      "render_seconds": 0.0649,
+      "log": [
+        "hit",
+        "hit",
+        "hit",
+        "hit"
+      ]
+    },
+    {
+      "mode": "B",
+      "seconds": 2.8913,
+      "render_seconds": 2.6382,
+      "log": []
+    },
+    {
+      "mode": "A",
+      "seconds": 3.2814,
+      "render_seconds": 2.2712,
+      "log": []
+    }
+  ],
+  "median": {
+    "A": {
+      "seconds": 3.51845,
+      "render_seconds": 2.5036
+    },
+    "B": {
+      "seconds": 2.86445,
+      "render_seconds": 2.6109
+    },
+    "C": {
+      "seconds": 1.03175,
+      "render_seconds": 0.053099999999999994
+    }
+  },
+  "cache_bytes": 5267410
+}

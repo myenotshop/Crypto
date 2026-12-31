@@ -1,0 +1,7 @@
+clean batch before and after: passed
+batch entries covered 30 distinct archive records 211
+A part 46
+A zoom 46
+B part 249
+B zoom 247
+single missing nested records rejected as Incomplete 588

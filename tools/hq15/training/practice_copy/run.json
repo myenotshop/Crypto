@@ -1,0 +1,211 @@
+{
+  "anonymous_stream_sha256": "0477a96222533b36ce65159afb0068d78c8942472ff5f3fa86dafc2a1fbe2824",
+  "empty": {
+    "early_sequences": 0,
+    "false_events": 0,
+    "final_abstain": 192,
+    "final_exact_with_time": 0,
+    "final_label_correct": 0,
+    "matrix": {
+      "BOS→UNKNOWN": 48,
+      "CONF→UNKNOWN": 48,
+      "WAIT→UNKNOWN": 96
+    },
+    "prefix_exact": 0,
+    "responses_sha256": "f563c529817a93ddfd2d1a8439e0a3b0d0a1696e8ff29d47afeec56901873648"
+  },
+  "examples": {
+    "BOS": {
+      "answers": [
+        [
+          25,
+          "WAIT",
+          null,
+          null
+        ],
+        [
+          26,
+          "WAIT",
+          null,
+          null
+        ],
+        [
+          27,
+          "BOS",
+          27,
+          27
+        ]
+      ],
+      "context": {
+        "direction": -1,
+        "lower": 6085,
+        "upper": 6277
+      },
+      "last_three": [
+        [
+          6141,
+          6329,
+          6133,
+          6321
+        ],
+        [
+          6321,
+          6369,
+          6249,
+          6357
+        ],
+        [
+          6357,
+          6365,
+          6337,
+          6345
+        ]
+      ]
+    },
+    "CONF": {
+      "answers": [
+        [
+          7,
+          "WAIT",
+          null,
+          null
+        ],
+        [
+          8,
+          "WAIT",
+          null,
+          null
+        ],
+        [
+          9,
+          "CONF",
+          9,
+          9
+        ]
+      ],
+      "context": {
+        "direction": -1,
+        "lower": 7707,
+        "upper": 7899
+      },
+      "last_three": [
+        [
+          7835,
+          7843,
+          7651,
+          7659
+        ],
+        [
+          7659,
+          7739,
+          7607,
+          7619
+        ],
+        [
+          7619,
+          7639,
+          7611,
+          7631
+        ]
+      ]
+    },
+    "WAIT": {
+      "answers": [
+        [
+          22,
+          "WAIT",
+          null,
+          null
+        ],
+        [
+          23,
+          "WAIT",
+          null,
+          null
+        ],
+        [
+          24,
+          "WAIT",
+          null,
+          null
+        ]
+      ],
+      "context": {
+        "direction": 1,
+        "lower": 2056,
+        "upper": 2344
+      },
+      "last_three": [
+        [
+          2176,
+          2188,
+          1972,
+          2098
+        ],
+        [
+          2098,
+          2110,
+          1924,
+          1942
+        ],
+        [
+          1942,
+          1972,
+          1930,
+          1960
+        ]
+      ]
+    }
+  },
+  "inputs": {
+    "learner.py": "0bf8bf04770eeb60e396d3391468fb79893ecf9bbab024a1b597dff617abd718",
+    "lesson.json": "aa03c376949a5b8fbf49e442d57a5466fa4a84b61a360cb7e964095f0b85e570",
+    "practice.py": "9235806e70613f8b160aab0875d07ca876a21b486eb21ebd9e594147ff50167a",
+    "reference/enot.py": "d40bac78ed5a66e66ba0352f2314ec1e180bbfa6aaa3f5820998524d86674720",
+    "reference/paired_l1.py": "cd42b04cd38dba1ceffb50af8457e6ba9c4dfad803959e4f36517c1ccd18b4f8"
+  },
+  "journal_sha256": "9a6f68a6cc76b23f7afeb7eb29957dec1cda60801de8ac8815bb16d618541149",
+  "open_set": {
+    "always_wait": 96,
+    "best_with_length": 96,
+    "best_without_two_fields": 96,
+    "contrasts": 96,
+    "counts": {
+      "BOS": 48,
+      "CONF": 48,
+      "WAIT": 96
+    },
+    "exam": false,
+    "prefix_checks": 4064,
+    "sets": 192
+  },
+  "trained": {
+    "early_sequences": 0,
+    "false_events": 0,
+    "final_abstain": 0,
+    "final_exact_with_time": 192,
+    "final_label_correct": 192,
+    "matrix": {
+      "BOS→BOS": 48,
+      "CONF→CONF": 48,
+      "WAIT→WAIT": 96
+    },
+    "prefix_exact": 4064,
+    "responses_sha256": "71dcdf75fa1766a09f18d710e62536a9e5e67892243d1084d3d2aa755fe4225c"
+  },
+  "two_body_control": {
+    "early_sequences": 96,
+    "false_events": 96,
+    "final_abstain": 0,
+    "final_exact_with_time": 0,
+    "final_label_correct": 96,
+    "matrix": {
+      "BOS→BOS": 48,
+      "CONF→CONF": 48,
+      "WAIT→BOS": 48,
+      "WAIT→CONF": 48
+    },
+    "prefix_exact": 3776,
+    "responses_sha256": "5ffa20db2d77f7e97c4038679f379a717ea1c57cf4afb1886ed63f17175c7100"
+  }
+}

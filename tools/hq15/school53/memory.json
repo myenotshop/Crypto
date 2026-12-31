@@ -1,0 +1,88 @@
+{
+  "hypothesis": [
+    "XBR",
+    3,
+    false
+  ],
+  "trace": [
+    40,
+    34,
+    30,
+    24,
+    6,
+    2,
+    2,
+    1
+  ],
+  "counter": [
+    3,
+    false,
+    "against"
+  ],
+  "counter_trace": [
+    20,
+    16,
+    2,
+    1,
+    1
+  ],
+  "counter_cues": [
+    "1410-1426",
+    "2116-2125"
+  ],
+  "cards": [
+    [
+      "SSS",
+      "wait",
+      "1576-1581"
+    ],
+    [
+      "X",
+      "wait",
+      "1582-1586"
+    ],
+    [
+      "XB",
+      "wait",
+      "1638-1640"
+    ],
+    [
+      "XBB",
+      "event",
+      "1587-1589,2156-2159"
+    ],
+    [
+      "XBR",
+      "event",
+      "1491-1496"
+    ],
+    [
+      "XBR",
+      "event",
+      "2164-2171"
+    ],
+    [
+      "XPXB",
+      "event",
+      "2084-2091"
+    ]
+  ],
+  "scope": "L1 practice only. A surviving hypothesis is not a universal author rule.",
+  "abstain_on": [
+    "unresolved_return",
+    "pause_duration",
+    "gap",
+    "tie",
+    "overlap",
+    "unknown_direction"
+  ],
+  "dependencies": {
+    "training34/structure.py": "ab4b89131e1cc9335cd0b078494c17d371a9f40492d3ee695611e285e277b8af",
+    "training34/practice_copy/memory.json": "bd90afc233de4a74c37f9f116cfaa334476038da2523b1e4dd449f24ef4195ea",
+    "training/reference/enot.py": "d40bac78ed5a66e66ba0352f2314ec1e180bbfa6aaa3f5820998524d86674720",
+    "training35/local_points.py": "5620f70f62e8eaf10724a2a7758c5ae51bad91adc46a08142b9d52fb5c6cbceb",
+    "training35/practice_copy/memory.json": "c574f283bd74c8314bfa4d91001aa740f74ad1b2856da0d21c44c592d6837a0c",
+    "gaps52/gaps.py": "7482d1387c798990be0dc0ffffd9d7abf2f9bc319e07e4b091678ba9240a0c95",
+    "gaps52/lesson.py": "7af7cf92ad64e6152ec34072217d376ee0f207b8b2b84d6eaae3c7a6eb917e5a"
+  }
+}
