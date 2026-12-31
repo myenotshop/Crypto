@@ -13,9 +13,21 @@ def when(rows, k):
     return None if k is None else rows[k][0]
 
 
+def hours(rows):
+    """Часовые свечи только из четырёх закрытых M15 одного часа UTC. Незакрытый час не используется."""
+    out = []
+    for i in range(len(rows) - 3):
+        part = rows[i:i + 4]
+        if part[0][0] % 3600 == 0 and part[3][0] == part[0][0] + 2700:
+            out.append([part[0][0], part[0][1], max(r[2] for r in part), min(r[3] for r in part), part[3][4]])
+    return out
+
+
 def solve(task):
     q, series, kind = task['вопрос'], task['ряды'], task.get('вид')
     if q == '12':
+        (name, rows), = series.items()
+        series = {name: rows, '1h': hours(rows)}
         out = {tf: side(pupil.read(rows)) for tf, rows in series.items()}
         big = max(series, key=lambda tf: series[tf][1][0] - series[tf][0][0])
         return {'периоды': out, 'старший': out[big]}
