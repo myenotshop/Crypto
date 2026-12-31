@@ -12,7 +12,7 @@ class Line{                                                   // линия и �
 // Один счёт. opt.moving: вершина переезжает за тенью; opt.first: из равных краёв берётся первый; opt.any: любые три встречные.
 class Count{
  constructor(opt={}){
-  Object.assign(this,{opt,bars:[],log:[],side:0,lead:null,guard:null,tip:null,base:null,start:0,tips:[],bases:[],legs:[],sure:false});
+  Object.assign(this,{opt,bars:[],log:[],side:0,lead:null,guard:null,tip:null,base:null,start:0,tips:[],bases:[],legs:[],fakes:[],sure:false});
  }
  far(k,s){return s*this.bars[k][s>0?2:3];}
  near(k,s){return s*this.bars[k][s>0?3:2];}
@@ -44,10 +44,15 @@ class Count{
  step(o,c){
   const i=this.bars.length-1;
   if(!this.side)return this.begin(i);
+  for(const [name,x] of [['CONF',this.lead],['BOS',this.guard]])this.fake(name,x,i,o,c);
   const go=this.lead?.feed(o,c),broke=this.guard?.feed(o,c);
   if(go)return this.confirm(i);
   if(broke)return this.reverse(i);
   if(!this.tip||this.opt.moving)this.look(i);
+ }
+ fake(name,x,i,o,c){                                        // ложный пробой: за линией только тень. Первый по каждой линии
+  if(!x||x.fake||Math.max(x.side*o,x.side*c)>x.side*x.price||this.far(i,x.side)<=x.side*x.price)return;
+  x.fake=true;this.fakes.push({name,k:i,side:x.side,line:x.price});
  }
  begin(i){
   const found=[1,-1].map(s=>[s,this.turned(0,s)]).filter(x=>x[1]);
@@ -80,6 +85,7 @@ class Count{
    const e=this.edge(this.start,i,j=>this.far(j,s));
    this.base={...e,price:s*this.far(e.k,s)};
   }
+  Object.assign(this.log.at(-1),{base:{k:this.base.k,price:this.base.price}});
   this.side=-s;this.bases=[this.base.price];this.start=this.base.k;
   this.tip=this.lead=null;this.tips=[];this.legs=[];
  }
@@ -108,6 +114,16 @@ class Count{
  }
 }
 const ROLE={'точка1':'HH','точка-1':'LL','продолжение1':'HL','продолжение-1':'LH'};
+// Swing High и Swing Low, 02.6: средняя из трёх свечей выше или ниже обеих соседних. Известен после третьей свечи.
+const swings=rows=>rows.flatMap((r,k)=>{
+ const a=rows[k-1],b=rows[k+1];if(!a||!b)return [];
+ return [...(r[2]>a[2]&&r[2]>b[2]?[{k,high:true}]:[]),...(r[3]<a[3]&&r[3]<b[3]?[{k,high:false}]:[])];
+});
+// Часовые свечи из четырёх закрытых М15 одного часа UTC. Неполный час не берётся.
+const hours=rows=>rows.flatMap((r,i)=>{
+ const p=rows.slice(i,i+4),H=3600000;
+ return r[0]%H===0&&p.length===4&&p[3][0]===r[0]+H*3/4?[[r[0],r[1],Math.max(...p.map(x=>x[2])),Math.min(...p.map(x=>x[3])),p[3][4]]]:[];
+});
 const role=e=>ROLE[e.kind+e.side]||null;
 const SHADOW='тень ушла за вершину или минимум, лектор не сказал, переносить ли точку';
 const DOUBTS=[
@@ -142,6 +158,6 @@ class Enot{
   return {direction:why?0:d,why,doubt,plain:d,agree:[...this.others.map(([,o])=>o),...this.mixed].every(o=>(o.sure?o.direction():0)===d)};
  }
 }
-return {Count,Enot,role};
+return {Count,Enot,role,swings,hours};
 })();
 if(typeof module!=='undefined')module.exports=Lesson1;

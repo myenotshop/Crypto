@@ -196,11 +196,24 @@ test('структура урока 1: на экране то же, что да�
    const rows=history[f].slice(0,n),e=new Enot();for(const r of rows)e.add([r[0],...r.slice(1,5).map(v=>Math.round(v*100))]);
    const say=e.say(),marks=e.main.log.filter(role).sort((a,b)=>a.k-b.k).map(x=>role(x)+':'+rows[x.k][0]).join(' ');
    A.equal(await s.d('marks'),marks,f+n);A.equal(await s.d('say'),String(say.direction));
+   const log=e.main.log,events=log.filter(x=>x.line!=null).map(x=>(x.kind==='слом'?'BOS':'CONF')+':'+rows[x.from][0]+':'+rows[x.at][0]).join(' ');
+   A.equal(await s.d('events'),events);A.equal(await s.d('fakes'),e.main.fakes.map(x=>x.name+':'+rows[x.k][0]).join(' '));
    const text=await s.page.locator('#chSay').textContent();
    if(say.direction)A.match(text,/^(▲ Рост|▼ Снижение)$/);else A.ok(text.startsWith('Жду · '+say.why));
   }
  }
  await s.page.click('#chBack');A.match(await s.page.locator('#chNote').textContent(),/^(HH|HL|LL|LH) · (Вершина|Минимум|Точка).*подтверждено/);
+ // Подписи на графике: есть CONF, BOS и точки, друг на друга не ложатся ни при каком масштабе.
+ A.equal(await s.d('swings'),'');await s.page.click('#chSwings');A.match(await s.d('swings'),/H:\d+.*L:\d+/);
+ A.match(await s.page.locator('#chWait').textContent(),/Последнее: (BOS|CONF).*\n.*BOS\?.*CONF\?.*\nДвижение/);
+ const box=await s.page.locator('#chPlot').boundingBox();await s.page.mouse.move(box.x+box.width/2,box.y+box.height/2);const all=new Set();
+ for(const n of [132,250])for(const turn of [0,300,300,300,-300,-300,-300,-300,-300]){
+  if(!turn)await s.page.evaluate(n=>{const r=document.getElementById('chRange');r.value=n;r.dispatchEvent(new Event('input'))},n);
+  if(turn)await s.page.mouse.wheel(0,turn);await s.page.waitForTimeout(120);
+  const {labels}=await s.page.evaluate(()=>EnotChart.picture());
+  for(const a of labels){all.add(a.text);for(const b of labels)if(a!==b)A.ok(a.x+a.w<=b.x||b.x+b.w<=a.x||a.y+a.h<=b.y||b.y+b.h<=a.y,a.text+' на '+b.text)}
+ }
+ for(const t of ['CONF','BOS','HH','HL','LL','LH'])A.ok(all.has(t),t);
  await s.page.selectOption('#chMode','low');A.ok((await s.d('marks')).split(' ').every(x=>/^(HL|LL):/.test(x)));
  await s.page.click('#chLayer');A.equal(await s.d('marks'),'');A.equal(await s.page.locator('#chSay').textContent(),'');
  await s.done();

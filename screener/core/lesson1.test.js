@@ -1,6 +1,6 @@
 'use strict';
 // Правила урока 1 на коротких рядах. Полная сверка со сданным Енотом: tools/hq15/lesson1/check.py.
-const {test}=require('node:test'),A=require('node:assert/strict'),{Count,Enot,role}=require('./lesson1.js');
+const {test}=require('node:test'),A=require('node:assert/strict'),{Count,Enot,role,swings,hours}=require('./lesson1.js');
 const run=(rows,opt)=>{const c=new Count(opt);rows.forEach((r,i)=>c.add([i,...r]));return c};
 const up=(o,c)=>[o,Math.max(o,c)+1,Math.min(o,c)-1,c];
 const noise=n=>{let s=7,p=1000;const r=()=>(s=s*48271%2147483647)/2147483647;return Array.from({length:n},()=>{const o=p,c=p=Math.max(50,Math.round(o+(r()-.5)*40));return [o,Math.max(o,c)+Math.round(r()*15),Math.min(o,c)-Math.round(r()*15),c]})};
@@ -44,4 +44,15 @@ test('ACT, 25.10.2025: слом без признанной вершины, дв
   [234500,234900,233100,233300],[233300,238700,230200,235800],[235700,235800,233100,235400],[235400,236900,234000,236600],[236600,236700,234600,235300],
   [235400,239300,235100,238000],[238100,239700,236200,236400],[236300,236600,235700,236100],[236100,236200,233200,233300]]);
  A.equal(c.log.at(-1).kind,'слом');A.equal(c.base.k,11);A.equal(c.base.price,239700);
+});
+
+test('ложный пробой: только тень за линией, один раз на линию',()=>{
+ const c=run([...rise.slice(0,8),[115,140,110,116],[116,141,110,117],[117,120,80,118]]);
+ A.deepEqual(c.fakes,[{name:'CONF',k:8,side:1,line:131},{name:'BOS',k:10,side:-1,line:89}]);
+ A.equal(run(rise).fakes.length,0);
+});
+test('свинг: средняя свеча строго дальше обеих соседних; час собирается только из четырёх закрытых М15',()=>{
+ A.deepEqual(swings([[0,5,6,4,5],[1,5,9,4,5],[2,5,8,3,5],[3,5,8,4,5]]),[{k:1,high:true},{k:2,high:false}]);
+ const q=900000,r=k=>[k*q,k+1,k+3,k,k+2];
+ A.deepEqual(hours([1,2,3,4,5,6,7,8,9].map(r)),[[4*q,5,10,4,9]]);
 });

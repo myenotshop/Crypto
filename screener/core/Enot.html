@@ -99,11 +99,12 @@ body[data-screen=radar] main>:is(#enotChart,#trial,#proof,#paper){display:none!i
 <div id="chLesson">
 <div id="chSay" role="status"></div>
 <div class="row"><select id="chRule" aria-label="Какие правила"><option value="lesson">Структура урока 1</option><option value="simple">Простые точки</option></select>
+<button type="button" id="chSwings" aria-pressed="false">Свинги</button>
 <select id="chMode" aria-label="Какие точки показывать"><option value="all">Лои и хаи</option><option value="low">Лои · HL / LL</option><option value="high">Хаи · HH / LH</option></select>
 <label id="chWidthBox">Свечей с каждой стороны <select id="chWidth"><option>1</option><option selected>2</option><option>3</option></select></label>
 <button type="button" id="chBack" aria-label="Предыдущая метка">‹ метка</button><button type="button" id="chForward" aria-label="Следующая метка">метка ›</button></div>
-<div id="chNote" aria-live="polite"></div><div id="chWait"></div>
-<details><summary>Структура урока 1</summary><p>HH и HL · вершина и точка отката в росте. LL и LH · минимум и точка отката в снижении. Вершину или минимум Енот признаёт после трёх встречных свечей, продолжение и слом — когда три свечи зашли за линию телом. Метка после этого не меняется. Правила сданы на экзамене Э81, проверила одна сторона.</p><p>«Жду» с пометкой «спорное место» значит, что при другом прочтении урока ответ был бы другим. Такое бывает часто. Это не совет и не сигнал. Пробная сделка пока работает по простым точкам.</p></details>
+<div id="chNote" aria-live="polite"></div><div id="chWait"></div><small id="chHidden"></small>
+<details><summary>Структура урока 1</summary><p>HH и HL · вершина и точка отката в росте. LL и LH · минимум и точка отката в снижении. Вершину или минимум Енот признаёт после трёх встречных свечей.</p><p>CONF · конфирм, продолжение тренда: три свечи прошли телом за последнюю вершину в росте или за минимум в снижении. BOS · слом структуры: три свечи прошли телом за последнюю точку отката. CONF? и BOS? · линии, которые цена ещё не пробила. Fake · ложный пробой: за линию вышла только тень, подписан первый по каждой линии. Свинги · средняя из трёх свечей выше или ниже соседних.</p><p>CHoCH здесь нет: это не BOS, а ранняя смена характера, её правило в другой лекции.</p><p>Метка после закрытия своей свечи не меняется. Правила сданы на экзамене Э81, проверила одна сторона.</p><p>«Жду» с пометкой «спорное место» значит, что при другом прочтении урока ответ был бы другим. Такое бывает часто. Это не совет и не сигнал. Пробная сделка пока работает по простым точкам.</p></details>
 <details><summary>Простые точки</summary><p>HL и LL · минимум выше или ниже предыдущего минимума. HH и LH · максимум выше или ниже предыдущего максимума. L и H · первые точки, сравнивать не с чем. EQL и EQH · равные цены. Берутся тени закрытых свечей. Метка появляется после того, как справа закроется выбранное число свечей, и больше не меняется. Вопросительный знак · кандидат, который ещё может отпасть.</p><p>Это локальные точки. Важные для тренда выбирает структура урока 1.</p></details>
 </div>
 <details><summary>О графике</summary><p>Свечи Binance USDT-M, публичные данные без ключей. Время киевское, у дневных и более крупных свечей дата по UTC. Архив собран из открытых файлов data.binance.vision.</p>
@@ -4093,7 +4094,7 @@ class Line{                                                   // линия и �
 // Один счёт. opt.moving: вершина переезжает за тенью; opt.first: из равных краёв берётся первый; opt.any: любые три встречные.
 class Count{
  constructor(opt={}){
-  Object.assign(this,{opt,bars:[],log:[],side:0,lead:null,guard:null,tip:null,base:null,start:0,tips:[],bases:[],legs:[],sure:false});
+  Object.assign(this,{opt,bars:[],log:[],side:0,lead:null,guard:null,tip:null,base:null,start:0,tips:[],bases:[],legs:[],fakes:[],sure:false});
  }
  far(k,s){return s*this.bars[k][s>0?2:3];}
  near(k,s){return s*this.bars[k][s>0?3:2];}
@@ -4125,10 +4126,15 @@ class Count{
  step(o,c){
   const i=this.bars.length-1;
   if(!this.side)return this.begin(i);
+  for(const [name,x] of [['CONF',this.lead],['BOS',this.guard]])this.fake(name,x,i,o,c);
   const go=this.lead?.feed(o,c),broke=this.guard?.feed(o,c);
   if(go)return this.confirm(i);
   if(broke)return this.reverse(i);
   if(!this.tip||this.opt.moving)this.look(i);
+ }
+ fake(name,x,i,o,c){                                        // ложный пробой: за линией только тень. Первый по каждой линии
+  if(!x||x.fake||Math.max(x.side*o,x.side*c)>x.side*x.price||this.far(i,x.side)<=x.side*x.price)return;
+  x.fake=true;this.fakes.push({name,k:i,side:x.side,line:x.price});
  }
  begin(i){
   const found=[1,-1].map(s=>[s,this.turned(0,s)]).filter(x=>x[1]);
@@ -4161,6 +4167,7 @@ class Count{
    const e=this.edge(this.start,i,j=>this.far(j,s));
    this.base={...e,price:s*this.far(e.k,s)};
   }
+  Object.assign(this.log.at(-1),{base:{k:this.base.k,price:this.base.price}});
   this.side=-s;this.bases=[this.base.price];this.start=this.base.k;
   this.tip=this.lead=null;this.tips=[];this.legs=[];
  }
@@ -4189,6 +4196,16 @@ class Count{
  }
 }
 const ROLE={'точка1':'HH','точка-1':'LL','продолжение1':'HL','продолжение-1':'LH'};
+// Swing High и Swing Low, 02.6: средняя из трёх свечей выше или ниже обеих соседних. Известен после третьей свечи.
+const swings=rows=>rows.flatMap((r,k)=>{
+ const a=rows[k-1],b=rows[k+1];if(!a||!b)return [];
+ return [...(r[2]>a[2]&&r[2]>b[2]?[{k,high:true}]:[]),...(r[3]<a[3]&&r[3]<b[3]?[{k,high:false}]:[])];
+});
+// Часовые свечи из четырёх закрытых М15 одного часа UTC. Неполный час не берётся.
+const hours=rows=>rows.flatMap((r,i)=>{
+ const p=rows.slice(i,i+4),H=3600000;
+ return r[0]%H===0&&p.length===4&&p[3][0]===r[0]+H*3/4?[[r[0],r[1],Math.max(...p.map(x=>x[2])),Math.min(...p.map(x=>x[3])),p[3][4]]]:[];
+});
 const role=e=>ROLE[e.kind+e.side]||null;
 const SHADOW='тень ушла за вершину или минимум, лектор не сказал, переносить ли точку';
 const DOUBTS=[
@@ -4223,9 +4240,68 @@ class Enot{
   return {direction:why?0:d,why,doubt,plain:d,agree:[...this.others.map(([,o])=>o),...this.mixed].every(o=>(o.sure?o.direction():0)===d)};
  }
 }
-return {Count,Enot,role};
+return {Count,Enot,role,swings,hours};
 })();
 if(typeof module!=='undefined')module.exports=Lesson1;
+</script><script>
+'use strict';
+// Рисунок урока 1 поверх свечей, вид как на рисунках 02.5: кружки точек, линии CONF и BOS с подписью, ход и откат ломаной.
+// Подпись ищет свободное место: не на свечах, не на линиях и не на другой подписи. Места нет — подпись скрыта и посчитана.
+const Lesson1View=(()=>{
+const UP='#65e2bf',DOWN='#ff9988',BOS='#facc80',FAKE='#a2b0c7',FONT='700 12px system-ui,sans-serif',SMALL='600 11px system-ui,sans-serif';
+function create(chart,series,hidden=()=>{}){
+ let data=null,last={labels:[],hidden:0},request=()=>{};
+ const X=i=>chart.timeScale().logicalToCoordinate(i),Y=p=>series.priceToCoordinate(p);
+ const hit=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
+ function paint(c,size){
+  last={labels:[],hidden:0};
+  if(!data)return;
+  const {rows,points,lines,fakes,path,swings,chosen}=data,wide=Math.max(1,X(1)-X(0)),half=wide/2,W=size.width,H=size.height*.84;
+  const from=Math.max(0,Math.floor(chart.timeScale().coordinateToLogical(0)??0)),to=Math.min(rows.length-1,Math.ceil(chart.timeScale().coordinateToLogical(W)??0));
+  const bars=[];for(let i=from;i<=to;i++)bars.push({x:X(i)-half,w:wide,y:Y(rows[i][2])-1,h:Y(rows[i][3])-Y(rows[i][2])+2});
+  last.bars=bars;
+  const taken=[],rails=lines.map(l=>({x:X(l.from),w:X(l.to)-X(l.from),y:Y(l.price)-1,h:2}));
+  const stroke=(color,width,dash,...p)=>{c.beginPath();c.strokeStyle=color;c.lineWidth=width;c.setLineDash(dash);p.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke();c.setLineDash([])};
+  const dot=(x,y,r,color)=>{c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=color;c.fill()};
+  c.globalAlpha=.45;
+  path.forEach((p,n)=>{const a=path[n-1];if(a&&a.k<p.k&&p.k>=from&&a.k<=to)stroke(p.price>a.price?UP:DOWN,1.5,[],[X(a.k),Y(a.price)],[X(p.k),Y(p.price)])});
+  c.globalAlpha=1;
+  for(const s of swings)if(s.k>=from&&s.k<=to)dot(X(s.k),Y(rows[s.k][s.high?2:3])+(s.high?-4:4),1.7,FAKE);
+  for(const l of lines)if(l.to>=from&&l.from<=to)stroke(l.color,l.name==='BOS'?2:1.4,[],[X(l.from),Y(l.price)],[X(l.to),Y(l.price)]);
+  for(const p of points)if(p.i>=from&&p.i<=to){dot(X(p.i),Y(p.p),4.5,p.color);taken.push({x:X(p.i)-5,y:Y(p.p)-5,w:10,h:10})}
+  const free=b=>b.x>=2&&b.x+b.w<=W-2&&b.y>=2&&b.y+b.h<=H&&![...bars,...taken,...rails].some(o=>hit(b,o));
+  // spots: места по порядку предпочтения, каждое — левый верхний угол подписи.
+  const write=(text,font,color,spots,x,line=null)=>{
+   if(x<0||x>W)return;                                        // сама метка за краем экрана
+   c.font=font;const w=Math.ceil(c.measureText(text).width),h=13;
+   for(const [sx,sy] of spots(w,h)){const b={x:sx,y:sy,w,h};if(!free(b))continue;
+    c.fillStyle=color;c.textBaseline='top';c.textAlign='left';c.fillText(text,sx,sy);taken.push(b);last.labels.push({text,line,...b});return}
+   last.hidden++;
+  };
+  const away=(x,y,up)=>(w,h)=>{const out=[];for(let d=7;d<=61;d+=6)for(const s of [0,-.4,.4])out.push([x-w/2+s*w,up?y-d-h:y+d]);return out};
+  // Сначала точки, потом события, потом ложные пробои.
+  for(const p of points)if(p.i>=from&&p.i<=to)write(p.tag,FONT,p.color,away(X(p.i),Y(p.p),!p.low),X(p.i));
+  for(const l of lines)if(l.to>=from&&l.from<=to){
+   const y=Y(l.price),a=Math.max(X(l.from),0),b=Math.min(X(l.to),W);
+   // Подпись стоит только у своей линии, не дальше 24 точек: вдали её примут за другую метку.
+   write(l.name,FONT,l.color,(w,h)=>{const out=[];
+    for(let d=3;d<=24;d+=7)for(let x=b-w-3;x>=a-w/2;x-=6)out.push([x,y-h-d],[x,y+d+1]);
+    for(let d=0;d<=24;d+=6)out.push([b+4,y-h/2-d],[b+4,y-h/2+d]);
+    return out},b,y);
+  }
+  for(const f of fakes)if(f.k>=from&&f.k<=to)write('Fake',SMALL,FAKE,away(X(f.k),Y(rows[f.k][f.side>0?2:3])-(f.side>0?-2:2),f.side>0),X(f.k));
+  if(chosen){c.beginPath();c.arc(X(chosen.i),Y(chosen.p),8,0,7);c.strokeStyle='#ffffff';c.lineWidth=2;c.stroke();
+   stroke('#8db6ff',1,[2,3],[X(chosen.confirm),0],[X(chosen.confirm),H]);
+   write('✓',FONT,'#8db6ff',()=>[[X(chosen.confirm)+4,4],[X(chosen.confirm)-14,4],[X(chosen.confirm)+4,20]],X(chosen.confirm));}
+ }
+ series.attachPrimitive({
+  attached(p){request=p.requestUpdate},updateAllViews(){},
+  paneViews:()=>[{zOrder:()=>'top',renderer:()=>({draw:t=>t.useMediaCoordinateSpace(s=>{paint(s.context,s.mediaSize);hidden(last.hidden)})})}]
+ });
+ return {set(d){data=d;request()},last:()=>last,UP,DOWN,BOS};
+}
+return {create};
+})();
 </script><script>
 'use strict';
 // Экран графика. get и pins берутся из радара: запросы идут через его общую паузу при лимите Binance.
@@ -4241,7 +4317,7 @@ function screen(name){
 }
 for(const b of $('screens').children)b.onclick=()=>screen(b.dataset.screen);
 
-const KEY='enot-chart-v1',view={symbol:'BTCUSDT',tf:'15m',layer:false,trades:false,mode:'all',width:2,rule:'lesson'};
+const KEY='enot-chart-v1',view={symbol:'BTCUSDT',tf:'15m',layer:false,trades:false,mode:'all',width:2,rule:'lesson',swings:false};
 try{
  const s=JSON.parse(localStorage.getItem(KEY))||{};
  if(Market.ticker(s.symbol||'')===s.symbol)view.symbol=s.symbol;
@@ -4249,7 +4325,7 @@ try{
  if(['all','low','high'].includes(s.mode))view.mode=s.mode;
  if([1,2,3].includes(s.width))view.width=s.width;
  if(s.rule==='simple')view.rule='simple';
- view.layer=s.layer===true;view.trades=s.trades===true;
+ view.layer=s.layer===true;view.swings=s.swings===true;view.trades=s.trades===true;
 }catch{}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(view))}catch{}};
 
@@ -4294,9 +4370,9 @@ const candles=chart.addSeries(L.CandlestickSeries,{upColor:'#38ceb2',downColor:'
 const volume=chart.addSeries(L.HistogramSeries,{priceScaleId:'v',priceFormat:{type:'volume'},priceLineVisible:false,lastValueVisible:false});
 volume.priceScale().applyOptions({scaleMargins:{top:.85,bottom:0}});
 const link=chart.addSeries(L.LineSeries,{color:'#facc80',lineWidth:2,lineStyle:L.LineStyle.Dashed,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
-// Линии урока 1: слом сплошная, продолжение пунктиром. Масштаб графика не меняют.
+// Линии, которых цена ещё не пробила. Масштаб графика не меняют.
 const rail=(title,lineStyle)=>chart.addSeries(L.LineSeries,{color:'#e7edf7',lineWidth:1,lineStyle,title,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
-const guard=rail('слом',L.LineStyle.Solid),lead=rail('продолжение',L.LineStyle.Dashed);
+const guard=rail('BOS?',L.LineStyle.Dashed),lead=rail('CONF?',L.LineStyle.Dashed),picture=Lesson1View.create(chart,candles,n=>{const t=n?'Подписей без места: '+n+'. Приблизь график, чтобы их увидеть.':'';if(el('Hidden').textContent!==t)el('Hidden').textContent=t});
 const labels=L.createSeriesMarkers(candles,[]);
 const colors={HL:'#65e2bf',HH:'#65e2bf',LL:'#ff9988',LH:'#ff9988'};
 const names={L:'Первый минимум',H:'Первый максимум',HL:'Минимум выше предыдущего',LL:'Минимум ниже предыдущего',LH:'Максимум ниже предыдущего',HH:'Максимум выше предыдущего',EQL:'Равные минимумы',EQH:'Равные максимумы'};
@@ -4309,14 +4385,16 @@ function lesson(rows){
  const places=Math.max(...rows.map(r=>Math.max(...r.slice(1,5).map(v=>{const [m,e]=String(v).split('e');return (m.split('.')[1]||'').length-(Number(e)||0)}))),0);
  const same=memo&&places<=memo.places&&memo.rows.slice(0,rows.length).every((r,i)=>r.every((v,k)=>k>4||v===rows[i][k]));
  if(!same)memo={places,rows:[],states:[],enot:new Lesson1.Enot()};
- const unit=10**memo.places,line=x=>x&&{price:x.price/unit,k:x.k};
+ const unit=10**memo.places,line=x=>x&&{price:x.price/unit,k:x.k,bodies:x.bodies};
  for(let i=memo.rows.length;i<rows.length;i++){
   memo.enot.add([rows[i][0],...rows[i].slice(1,5).map(v=>Math.round(v*unit))]);memo.rows.push(rows[i]);
   const c=memo.enot.main;
-  memo.states.push({...memo.enot.say(),lead:line(c.lead),guard:line(c.guard),n:c.log.length});
+  memo.states.push({...memo.enot.say(),lead:line(c.lead),guard:line(c.guard),n:c.log.length,f:c.fakes.length,move:c.move(),pull:pullback(c)});
  }
- const now=memo.states[rows.length-1],log=memo.enot.main.log.slice(0,now.n);
- return {...now,events:log.filter(e=>e.line!=null).map(e=>({i:e.at,name:e.kind,up:(e.kind==='слом'?-1:1)*e.side>0})),
+ const now=memo.states[rows.length-1],log=memo.enot.main.log.slice(0,now.n),path=[];
+ for(const e of log){const p=e.base||e;if(p.k!=null&&path.at(-1)?.k!==p.k)path.push({k:p.k,price:p.price/unit})}
+ return {...now,path,fakes:memo.enot.main.fakes.slice(0,now.f).map(x=>({...x,line:x.line/unit})),
+  events:log.filter(e=>e.line!=null).map(e=>{const bos=e.kind==='слом',up=(bos?-1:1)*e.side>0;return {name:bos?'BOS':'CONF',from:e.from,to:e.at,price:e.line/unit,up,color:bos?picture.BOS:up?picture.UP:picture.DOWN}}),
   marks:log.filter(Lesson1.role).map(e=>{const tag=Lesson1.role(e);return {low:tag[1]==='L',i:e.k,p:e.price/unit,tag,confirm:e.at,prev:null}}).sort((a,b)=>a.i-b.i)};
 }
 // Пары на экране нет: прежний вывод, метки и счётчик под новым названием не оставляем.
@@ -4324,8 +4402,33 @@ function blank(){
  shown=null;current=[];chosen=-1;
  for(const id of ['Price','Say','Wait','Count'])el(id).textContent='';
  el('Note').textContent='Свечей пока нет.';
- for(const k of ['price','say','marks','symbol','tf','source','closed','last','open'])root.dataset[k]='';
+ for(const k of ['price','say','marks','events','fakes','swings','symbol','tf','source','closed','last','open'])root.dataset[k]='';
  tell();
+}
+// Текущий откат от последней вершины или минимума, доля хода.
+function pullback(c){
+ if(!c.tip||c.tip.k>=c.bars.length-1)return null;
+ let far=Infinity;for(let k=c.tip.k+1;k<c.bars.length;k++)far=Math.min(far,c.near(k,c.side));
+ return Math.max(0,(c.side*c.tip.price-far)/Math.abs(c.tip.price-c.base.price));
+}
+// Старший период, 02.2: на М15 те же правила по часам, собранным из закрытых М15.
+let elder=null;
+function senior(rows){
+ if(shown.tf!=='15m')return null;
+ const h=Lesson1.hours(rows),unit=10**memo.places,key=rows[0][0]+' '+h.length+' '+h.at(-1)?.join();
+ if(elder?.key!==key){const e=new Lesson1.Enot();for(const r of h)e.add([r[0],...r.slice(1).map(v=>Math.round(v*unit))]);elder={key,say:e.say()}}
+ return elder.say;
+}
+function facts(s,rows){
+ const pct=v=>Math.round(v*100)+'%',m=s.move,e=s.events.at(-1),big=senior(rows),out=[];
+ const line=(name,x)=>name+' '+(x?money(x.price,digits)+(x.bodies?' · за линией '+x.bodies+' из 3':''):'пока нет');
+ if(e)out.push('Последнее: '+e.name+(e.up?' вверх':' вниз')+' '+stamp(rows[e.to][0])+', линия '+money(e.price,digits));
+ out.push(line('BOS?',s.guard)+' · '+line('CONF?',s.lead));
+ if(m.edges)out.push('Движение: боковик между линиями');
+ else if(m.type)out.push('Движение: последний откат '+pct(m.part)+' · '+(m.type==='импульсное'?'импульсный тренд':m.type==='классическое'?'классический тренд':m.type==='без названия'?'между импульсным и классическим, лектор названия не дал':'глубже 75%, лектор названия не дал'));
+ if(s.pull!=null)out.push('Сейчас откат '+pct(s.pull)+' последнего хода');
+ if(big)out.push('Старший период, 1 ч: '+(big.direction?saying(big):'жду · '+big.why));
+ return out.join('\n');
 }
 function saying(s){
  const word=d=>d>0?'рост':'снижение';
@@ -4349,7 +4452,7 @@ function draw(fresh=false){
  digits=Market.decimals(shown.rows);
  candles.applyOptions({priceFormat:{type:'price',precision:digits,minMove:10**-digits}});
  // Метки и линии прошлого момента длиннее нового ряда: библиотека падает, поэтому снимаем их до свечей. mark() поставит свои.
- labels.setMarkers([]);link.setData([]);guard.setData([]);lead.setData([]);
+ labels.setMarkers([]);picture.set(null);link.setData([]);guard.setData([]);lead.setData([]);
  candles.setData(bars.map(([t,open,high,low,close],i)=>({time:t/1000,open,high,low,close,
   // Незакрытая свеча бледнее: в разметке она не участвует.
   ...(i===rows.length?{color:close>=open?'#38ceb270':'#f3788070'}:{})})));
@@ -4368,9 +4471,9 @@ function mark(){
  if(!shown)return;
  const rows=visible(),on=view.layer,wanted=low=>view.mode==='all'||low===(view.mode==='low');
  el('Layer').setAttribute('aria-pressed',String(on));
- for(const id of ['Rule','Mode','Width','Back','Forward'])el(id).disabled=!on;
+ for(const id of ['Rule','Swings','Mode','Width','Back','Forward'])el(id).disabled=!on;
  const taught=view.rule==='lesson',s=on&&taught?lesson(rows):null;
- el('WidthBox').hidden=taught;el('Say').textContent=s?saying(s):'';root.dataset.say=s?String(s.direction):'';
+ el('WidthBox').hidden=taught;el('Swings').hidden=!taught;el('Swings').setAttribute('aria-pressed',String(view.swings));el('Say').textContent=s?saying(s):'';root.dataset.say=s?String(s.direction):'';
  for(const [series,x] of [[guard,s?.guard],[lead,s?.lead]])series.setData(!x?[]:[...new Set([x.k,rows.length-1])].map(i=>({time:rows[i][0]/1000,value:x.price})));
  const keep=current[chosen];
  current=on?(s?s.marks:Market.marks(rows,view.width)).filter(m=>wanted(m.low)):[];
@@ -4378,13 +4481,19 @@ function mark(){
  for(const m of current)m.t=rows[m.i][0];
  const wait=on&&!taught?[true,false].filter(wanted).map(low=>Market.waiting(rows,view.width,low)).filter(Boolean):[];
  const q=current[chosen],put=(i,low,color,text,extra)=>({time:rows[i][0]/1000,position:low?'belowBar':'aboveBar',color,shape:'circle',size:.5,text,...extra});
- const list=current.map((m,k)=>put(m.i,m.low,k===chosen?'#ffffff':colors[m.tag]||'#e7c679',m.tag));
+ const list=s?[]:current.map((m,k)=>put(m.i,m.low,k===chosen?'#ffffff':colors[m.tag]||'#e7c679',m.tag));
  for(const w of wait)list.push(put(w.i,w.low,'#ffc36c','?'));
- for(const e of s?.events||[])list.push(put(e.i,e.up,'#a2b0c7',e.name==='слом'?'слом':'прод.',{shape:e.up?'arrowUp':'arrowDown'}));
- if(q)list.push(put(q.confirm,!q.low,'#8db6ff','✓',{shape:'square'}));
+
+ // Структуру рисует marks.js: подписи сами ищут свободное место.
+ const sw=s&&view.swings?Lesson1.swings(rows).filter(x=>wanted(!x.high)):[];
+ picture.set(s&&{rows,points:current.map(m=>({...m,color:m.tag==='HH'||m.tag==='HL'?picture.UP:picture.DOWN})),lines:s.events,fakes:s.fakes,path:s.path,swings:sw,chosen:q});
+ root.dataset.events=(s?.events||[]).map(e=>e.name+':'+rows[e.from][0]+':'+rows[e.to][0]).join(' ');
+ root.dataset.fakes=(s?.fakes||[]).map(f=>f.name+':'+rows[f.k][0]).join(' ');
+ root.dataset.swings=sw.map(x=>(x.high?'H':'L')+':'+rows[x.k][0]).join(' ');
+ if(q&&!s)list.push(put(q.confirm,!q.low,'#8db6ff','✓',{shape:'square'}));
  labels.setMarkers(list.sort((a,b)=>a.time-b.time));
  link.setData(q?.prev?[q.prev,q].map(m=>({time:rows[m.i][0]/1000,value:m.p})):[]);
- el('Wait').textContent=s?[['Линия слома',s.guard],['Линия продолжения',s.lead]].map(([name,x])=>name+': '+(x?money(x.price,digits):'пока нет')).join('\n'):wait.map(w=>'? '+(w.low?'Минимум ':'Максимум ')+money(w.p,digits)+' · справа закрыто '+w.have+' из '+w.need).join('\n');
+ el('Wait').textContent=s?facts(s,rows):wait.map(w=>'? '+(w.low?'Минимум ':'Максимум ')+money(w.p,digits)+' · справа закрыто '+w.have+' из '+w.need).join('\n');
  el('Note').textContent=!on?'Включи разметку, и Енот отметит минимумы и максимумы.':!current.length?'На этом участке подтверждённых точек нет.':
   !q?'Меток на графике '+current.length+(s?'. Нажми на любую, чтобы увидеть цену и когда она подтверждена.':'. Нажми на любую, чтобы увидеть, с чем Енот её сравнил.'):
   q.tag+' · '+(s?roles:names)[q.tag]+' · '+(q.prev?money(q.prev.p,digits)+' ('+stamp(rows[q.prev.i][0])+') → ':'')+money(q.p,digits)+' ('+stamp(q.t)+') · подтверждено ✓ закрытием в '+stamp(Market.next(rows[q.confirm][0],shown.tf));
@@ -4497,6 +4606,7 @@ el('Archive').onclick=()=>{live=false;open('BTCUSDT',view.tf)};
 el('Layer').onclick=()=>{view.layer=!view.layer;chosen=-1;save();mark()};
 function trades(on){view.trades=on;el('Trades').setAttribute('aria-pressed',String(on));save();tell()}
 el('Trades').onclick=()=>trades(!view.trades);el('Trades').setAttribute('aria-pressed',String(view.trades));
+el('Swings').onclick=()=>{view.swings=!view.swings;save();mark()};
 el('Mode').value=view.mode;el('Width').value=view.width;el('Rule').value=view.rule;
 el('Rule').onchange=()=>{view.rule=el('Rule').value;chosen=-1;save();mark()};
 el('Mode').onchange=()=>{view.mode=el('Mode').value;save();mark()};
@@ -4541,7 +4651,7 @@ setInterval(()=>{
  el('Left').textContent=o?'до закрытия '+(s>=86400?Math.floor(s/86400)+' д ':'')+(s>=3600?String(Math.floor(s%86400/3600)).padStart(2,'0')+':':'')+String(Math.floor(s%3600/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'):'';
 },500);
 // Для пробной сделки: свечи на экране, рисование и общий формат чисел.
-window.EnotChart={candles,fresh,trades,clock,stamp:t=>{const p=parts(t);return p.day+'.'+p.month+' '+p.hour+':'+p.minute},money,
+window.EnotChart={picture:()=>picture.last(),candles,fresh,trades,clock,stamp:t=>{const p=parts(t);return p.day+'.'+p.month+' '+p.hour+':'+p.minute},money,
  onDraw(f){watchers.push(f);tell()},open(symbol,tf){live=true;screen('chart');open(symbol,tf)}};
 screen('chart');open(view.symbol,view.tf);
 })();
