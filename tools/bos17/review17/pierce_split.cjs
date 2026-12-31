@@ -11,6 +11,7 @@ function select(b,coin,period){
    assert.equal(e.s.close3===2,e.direction*(b.c[e.j+2]-e.ref)>0)
    // Reset busy state. Other rules are locked separately and cannot affect these keys.
    for(const k of keys)e.orders[k]=order(b,e,e.s[k])
+   assert.deepEqual(e.orders.delay,order(b,e,e.s.close2,1),'invalid lag e.orders.delay')
  }
  return lock(es)
 }
@@ -74,6 +75,20 @@ if(process.argv[2]==='--test'){
  console.log('synthetic checks passed',es.length)
 }else{
  const fs=require('node:fs'),path=require('node:path')
+ const diagnostic=process.argv.includes('--synthetic-test')
+ const hash=require('node:crypto').createHash
+ if(!diagnostic){
+   const registry=fs.readFileSync(path.resolve(__dirname,'../round2/out18/sources.csv'),'utf8').trim().split(/\r?\n/).slice(1)
+   assert.equal(registry.length,18)
+   const names=registry.map(row=>row.split(',')[0])
+   assert.deepEqual(fs.readdirSync(process.argv[2]).filter(n=>n.endsWith('.json')).sort(),names.sort(),'need exact 18 files')
+   for(const row of registry){
+     const [filename,,,,expected]=row.split(',')
+     assert.equal(hash('sha256').update(fs.readFileSync(path.join(process.argv[2],filename))).digest('hex'),expected,filename)
+   }
+   fs.mkdirSync(process.argv[3],{recursive:true})
+   assert.equal(fs.readdirSync(process.argv[3]).length,0,'use a new results folder')
+ }
  const {primary}=require('../round2/report.cjs')
  const pool=[]
  for(let period of ['older','recent'])for(let coin of ['BTC','ETH','SOL','XRP','LINK']){
@@ -87,7 +102,17 @@ if(process.argv[2]==='--test'){
  const out=['block,cost_side_bp,n,past,confirmed,rejected,filled2,filledWait,filled3,bp2,bpWait,bp3,time,filter,skip,rematch,total']
  for(const p of ['older','recent','combined']){
    const es=pool.filter(e=>p==='combined'||e.block===p)
-   if(es.length)for(let row of split(es,p))out.push(row.join(','))
+   if(!es.length){assert(diagnostic);continue}
+   const rows=split(es,p)
+   if(!diagnostic){
+     const expected={older:[55,13,24,18],recent:[82,11,55,16],combined:[137,24,79,34]}
+     assert.deepEqual(rows[1].slice(2,6),expected[p])
+     if(p==='combined'){
+       assert.equal(rows[1][6],136);assert.equal(rows[1][8],79)
+       assert(Math.abs(+rows[1][9]+19.8037)<.0001 && Math.abs(+rows[1][11]+6.35286)<.0001)
+     }
+   }
+   for(let row of rows)out.push(row.join(','))
  }
- fs.writeFileSync(path.join(process.argv[3],'pierce_split.csv'),out.join('\n')+'\n')
+ fs.writeFileSync(path.join(process.argv[3],diagnostic?'synthetic_split.csv':'pierce_split.csv'),out.join('\n')+'\n')
 }

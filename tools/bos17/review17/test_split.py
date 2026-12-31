@@ -40,9 +40,9 @@ fs.writeFileSync(path.join(process.argv[3],'ledger.json'),JSON.stringify(rows.ma
 }))))
 """)
     for script in [here/'pierce_split.cjs',oracle]:
-        subprocess.run(['node',script,dest,dest,'--partial'],check=True)
+        subprocess.run(['node',script,dest,dest,'--partial','--synthetic-test'],check=True)
     pairs={(r['scope'],r['test']):r for r in read(dest/'first_pair.csv') if r['tf']=='15m'}
-    out=read(dest/'pierce_split.csv')
+    out=read(dest/'synthetic_split.csv')
     assert len(out)==9
     ledger=json.loads((dest/'ledger.json').read_text())
     assert len(ledger)==320
@@ -82,8 +82,11 @@ fs.writeFileSync(path.join(process.argv[3],'ledger.json'),JSON.stringify(rows.ma
     for old,new in [('order(b,e,e.s[k])',"order(b,e,k==='delay'?e.s.close3:e.s[k])"),('return lock(es)','return es')]:
         assert source.count(old)==1
         altered.write_text(source.replace(old,new))
-        subprocess.run(['node',altered,dest,dest,'--partial'],check=True)
-        try: verify(read(dest/'pierce_split.csv'))
+        proc=subprocess.run(['node',altered,dest,dest,'--partial','--synthetic-test'],capture_output=True,text=True)
+        if proc.returncode:
+            assert 'AssertionError' in proc.stderr and 'e.orders.delay' in proc.stderr,proc.stderr
+            continue
+        try: verify(read(dest/'synthetic_split.csv'))
         except AssertionError: pass
         else: raise AssertionError('undetected alteration '+new)
     print('OK, 9 rows, 27 comparisons, nonzero rematch, 2 alterations rejected')
