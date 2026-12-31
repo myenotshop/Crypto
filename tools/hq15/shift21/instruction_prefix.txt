@@ -1,0 +1,20 @@
+side firstPart mode count characters prefixAll prefixMax repeatedInTrie
+A 1 board-old 378 771220 42 46 16596
+A 1 board-reordered 378 771220 1733 1737 654103
+A 1 zoom-old 376 647950 42 46 16510
+A 1 zoom-reordered 376 647950 1416 1420 531760
+A 1 combined-old 754 1419170 42 1175 458122
+A 1 combined-reordered 754 1419170 824 1737 1186687
+B 1 board-old 378 771220 42 46 16596
+B 1 board-reordered 378 771220 1733 1737 654103
+B 1 zoom-old 375 646222 42 46 16464
+B 1 zoom-reordered 375 646222 1416 1420 530340
+B 1 combined-old 753 1417442 42 1175 456943
+B 1 combined-reordered 753 1417442 824 1737 1185267
+B 221 board-old 158 322478 42 45 6928
+B 221 board-reordered 158 322478 1733 1736 272415
+B 221 zoom-old 155 267220 42 45 6796
+B 221 zoom-reordered 155 267220 1416 1419 218392
+B 221 combined-old 313 589698 42 1175 189053
+B 221 combined-reordered 313 589698 824 1736 491631
+Instructions only, excluding retries, attachments, CLI/system framing and lower-level tokens.
