@@ -131,7 +131,7 @@ if(require.main===module){
  const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto')
  const [report,reader,meta,chunks,log]=process.argv.slice(2)
  const read=f=>fs.readFileSync(f,'utf8')
- const model=scenario(read(report),read(path.join(__dirname,'../../../l1_speed/meter.py')),read(reader),
+ const model=scenario(read(report),read(path.join(__dirname,'../../l1_speed/meter.py')),read(reader),
    f=>read(f==='meta.json'?meta:path.join(chunks,f)),s=>crypto.createHash('sha256').update(s).digest('hex'))
  const input=decode(read(log))
  const result=compare(input,model)

@@ -39,9 +39,9 @@ const equal=(x,y)=>JSON.stringify(x)===JSON.stringify(y)
 
 const pins={
   "readers.py": "bf06201debba01f15dd27bff185b600e41c6a7e150ed6b5547988b01254722d7",
-  "../../../l1_speed/README.md": "17ed9e934cfdba522dbee1e07e33c2a3d0baeaad2415877a3f86bd93afc4e98b",
-  "../../../l1_speed/review.py": "8eb92fa31d0802c62cd3299af09a43c3a5ffe9dacb37d76f4bc9f063e885766d",
-  "../../../l1_speed/verified/results.json": "48d7dcef1cb38eda66f97278fe9af25476fd7b6322ddae4b87d9702294b72372",
+  "../../l1_speed/README.md": "17ed9e934cfdba522dbee1e07e33c2a3d0baeaad2415877a3f86bd93afc4e98b",
+  "../../l1_speed/review.py": "8eb92fa31d0802c62cd3299af09a43c3a5ffe9dacb37d76f4bc9f063e885766d",
+  "../../l1_speed/verified/results.json": "48d7dcef1cb38eda66f97278fe9af25476fd7b6322ddae4b87d9702294b72372",
   "bottleneck.txt": "741adf135bb5a88887e4cd61c08a6fc19748f1d4272ae9adb9e97db184d423b5"
 }
 const range=(l,h)=>Array.from({length:h-l+1},(_,i)=>l+i)
@@ -52,10 +52,10 @@ function prepare(read,chunk,digest){
  for(const [f,x]of Object.entries(pins))check(digest(read(f))===x,'version '+f)
  const reader=read('readers.py'),tail=read('bottleneck.txt')
  check(reader.includes('list(enumerate(blocks))')&&reader.includes("ask(f'part-{n}'")&&reader.includes("ask(f'zoom-{n}'"),'file names')
- const doc=read('../../../l1_speed/README.md')
+ const doc=read('../../l1_speed/README.md')
  const selected=doc.match(/на частях ([0-9, ]+)\. Критерий для четырёх/)[1].split(', ').map(Number)
- const reference=JSON.parse(read('../../../l1_speed/verified/results.json'))
- const look=read('../../../l1_speed/review.py').split('CASES = [')[1].split(']')[0]
+ const reference=JSON.parse(read('../../l1_speed/verified/results.json'))
+ const look=read('../../l1_speed/review.py').split('CASES = [')[1].split(']')[0]
  const cases=[...look.matchAll(/\('(\w+)',(\d+),(\d+)\)/g)].map(([,id,a,b])=>({id,nums:range(+a,+b)}))
  check(cases.length===7&&selected.length===12&&reference.parts.length===57,'controls')
  const q=require('./ask_read.js').prepare(read,chunk,digest),parts=frozen(chunk,digest)

@@ -54,7 +54,7 @@ if(require.main===module){
  const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),lib=require('./meter_check.js')
  const [report,reader,meta,chunks,log]=process.argv.slice(2)
  const read=f=>fs.readFileSync(f,'utf8')
- const model=lib.scenario(read(report),read(path.join(__dirname,'../../../l1_speed/meter.py')),read(reader),
+ const model=lib.scenario(read(report),read(path.join(__dirname,'../../l1_speed/meter.py')),read(reader),
    f=>read(f==='meta.json'?meta:path.join(chunks,f)),s=>crypto.createHash('sha256').update(s).digest('hex'))
  process.stdout.write(JSON.stringify(match(lib.decode(read(log)),model,lib),null,2)+'\n')
 }
