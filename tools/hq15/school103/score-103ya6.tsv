@@ -1,0 +1,9 @@
+test	first_plus_extras	old_hits	old_n	old_threshold	hits	wrong	missing	extra	n	unresolved	all_hits	all_n	new_threshold
+first	A	100	100	1	100	0	0	0	100	0	200	200	1
+option	B	100	100	1	100	0	0	0	100	0	200	200	1
+missing	-	99	100	1	99	0	1	0	100	0	199	200	1
+replace	C	99	100	1	99	1	0	0	100	0	199	200	1
+extra1	A,A	99	100	1	100	0	0	1	101	0	200	201	1
+extra2	A,A,A	99	100	1	100	0	0	2	102	0	200	202	0
+replace_extra	C,A	99	100	1	99	1	0	1	101	0	199	201	0
+option_extra	B,A,B	99	100	1	100	0	0	2	102	0	200	202	0
