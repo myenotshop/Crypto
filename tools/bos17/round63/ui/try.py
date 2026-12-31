@@ -44,9 +44,11 @@ with tempfile.TemporaryDirectory(dir=src.parent) as temp:
     page=dst/'chart.html'
     page.write_text(page.read_text().replace('CONF отмечает продолжение.', 'BOS? и CONF? отмечают спор по обратной опоре, а не подтверждение. Непройденная точка и крайняя тень могут различаться. После спорного пробоя последующие CONF по тени требуют проверки до следующего BOS модели. CONF отмечает продолжение.'))
     test=dst/'page.test.cjs'
-    # File concurrency does not limit the nested suite; run serially on a shared host.
+    # Wait for the separate journal job before making a simulated clock jump.
     suite=test.read_text()
-    assert suite.count('{concurrency:4}')==1
-    test.write_text(suite.replace('{concurrency:4}','{concurrency:1}')+(here/'extra.cjs').read_text())
+    needle='const go=async()=>{m.stale=0;m.now+=30*H;'
+    assert suite.count(needle)==1
+    ready="await s.page.waitForFunction(()=>['live','lost'].includes(document.getElementById('trFeed').dataset.state),null,{timeout:9000});"
+    test.write_text(suite.replace(needle,needle.replace('m.stale=0;',ready+'m.stale=0;'))+(here/'extra.cjs').read_text())
     subprocess.run(['node','build.cjs'],cwd=dst,check=True)
     subprocess.run(['node','--test','--test-concurrency=1','page.test.cjs'],cwd=dst,check=True)
