@@ -1,0 +1,74 @@
+{
+  "units": "one request, including probe and root",
+  "historicalAssumption": [
+    "side",
+    "width",
+    "barrier",
+    "early",
+    "partsFirst"
+  ],
+  "previous": [
+    [
+      "Codex",
+      1,
+      798,
+      798,
+      798
+    ],
+    [
+      "Codex",
+      2,
+      400,
+      418,
+      400
+    ],
+    [
+      "Codex",
+      4,
+      202,
+      217,
+      201
+    ],
+    [
+      "Codex",
+      8,
+      103,
+      112,
+      102
+    ],
+    [
+      "Claude Code",
+      1,
+      797,
+      797,
+      797
+    ],
+    [
+      "Claude Code",
+      2,
+      400,
+      418,
+      400
+    ],
+    [
+      "Claude Code",
+      4,
+      202,
+      217,
+      201
+    ],
+    [
+      "Claude Code",
+      8,
+      103,
+      112,
+      102
+    ]
+  ],
+  "verified": 88200,
+  "stepTests": 22050,
+  "families": 3675,
+  "needs37": 420,
+  "needs38": 3255,
+  "table": "469733b963ba8c6de6cef673ec8139aa75c8faccb6fc6ace8bfa07373a4a821b"
+}
