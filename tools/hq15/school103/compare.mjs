@@ -1,4 +1,4 @@
-function compare(read){
+function compare(read,extra=false){
  const ok=(x,s)=>{if(!x)throw Error(s)},eq=(a,b,s)=>ok(JSON.stringify(a)===JSON.stringify(b),s)
  const lines=f=>read(f).trimEnd().split('\n'),tab=f=>lines(f).map(s=>s.split('\t'))
  const old=lines('../school87/checks.txt'), other=lines('../school88/checks.txt')
@@ -63,7 +63,15 @@ function compare(read){
  eq(cases.F1.map(a=>a[4]),JSON.parse(one(old,"260623 [").slice(7)).map(x=>+(x>200)),'Feb order')
  const names=['максимум','верх','низ','минимум','открытие','закрытие','середина тела','середина диапазона']
  const values=([h,t,b,l,c])=>[h,t,b,l,c?b:t,c?t:b,(t+b)/2,h===null?null:(h+l)/2]
- const order=['J','F0','F1','M','A','Y','F0R','F1R']
+ const order=['J','F0','F1','M','A','Y']
+ if(extra){
+   const edge=tab('sequence-edges.tsv').slice(1)
+   for(let [key,f,x] of [['J',245754,1065],['F0',259555,1214],['F1',260623,1182],['M',274288,1149]]){
+     let row=edge.filter(a=>+a[0]===f&&+a[1]===x)
+     ok(row.length===1&&row[0][6]==='1','prior')
+     cases[key].unshift(row[0].slice(2).map(Number))
+   }
+ }else order.push('F0R','F1R')
  const out=[['перенос','база','признак_при_росте',...order,'J_F1_A','F0_отказ','май_слова','март_строго']]
  for(let mirror of [true,false])for(let near of [false,true])for(let m=0;m<8;m++){
    const deltas=order.map(id=>{
@@ -71,7 +79,9 @@ function compare(read){
      const positions=a.map((v,i)=>v[4]===+up?i:-1).filter(i=>i>=0)
      const metric=mirror&&!up?[3,2,1,0,4,5,6,7][m]:m
      const ds=positions.slice(1).map((i,j)=>{
-       const ref=near?i-1:positions[j],x=values(a[i])[metric],y=values(a[ref])[metric]
+       const ref=extra?(near?a.slice(0,i).findLastIndex(v=>v[4]!==+up):positions[0]):near?i-1:positions[j]
+       ok(ref>=0&&ref<i,'earlier')
+       const x=values(a[i])[metric],y=values(a[ref])[metric]
        if(x===null||y===null)return null
        const diff=up?y-x:x-y
        const means=a.map(([h,t,b,l,c])=>[h,t,b,l,c?b:t,close([h,t,b,l,c]),t+b,h===null?null:h+l][metric])
@@ -83,8 +93,8 @@ function compare(read){
    })
    const strict=a=>a.includes(null)?'?':a.every(d=>d>0)?'да':'нет'
    const groups=deltas.map(ds=>ds.map(x=>x===null?'?':x).join(','))
-   for(let [i,j] of [[1,6],[2,7]])if(!deltas[j].includes(null))eq(deltas[i].map(Math.sign),deltas[j].map(Math.sign),'second scale')
-   out.push([mirror?'зеркально':'буквально',near?'сосед':'встречная',names[m],...groups,strict([0,2,4].flatMap(i=>deltas[i])),strict(deltas[1])==='нет'?'да':'нет',deltas[5].map(Math.sign).join()==='-1,1,1'?'да':'нет',strict(deltas[3])])
+   if(!extra)for(let [i,j] of [[1,6],[2,7]])if(!deltas[j].includes(null))eq(deltas[i].map(Math.sign),deltas[j].map(Math.sign),'second scale')
+   out.push([mirror?'зеркально':'буквально',extra?(near?'последняя по тренду':'первая встречная'):near?'сосед':'встречная',names[m],...groups,strict([0,2,4].flatMap(i=>deltas[i])),strict(deltas[1])==='нет'?'да':'нет',deltas[5].map(Math.sign).join()==='-1,1,1'?'да':'нет',strict(deltas[3])])
  }
  return out.map(r=>r.join('\t')).join('\n')+'\n'
 }
@@ -144,4 +154,15 @@ const {log,sensitivity}=testN(read,out)
 for(const [name,value] of Object.entries({'compare.tsv':out,'sensitivity.tsv':sensitivity,'compare-check.txt':log})){
   if(value!==read(name))throw Error(name)
 }
-console.log(log.trimEnd())
+const extra=compare(read,true)
+if(process.argv[2]==='extra.tsv')process.stdout.write(extra)
+else{
+ if(read('extra.tsv')!==extra)throw Error('extra.tsv')
+ for(const s of [out,extra]){
+   let rows=s.trim().split('\n').slice(1).map(x=>x.split('\t'))
+   let pass=rows.filter(a=>a.slice(-4,-1).every(v=>v==='да'))
+   let unique=new Set(pass.map(r=>r.slice(3,9).join('|')))
+   console.log(rows.length,pass.length,unique.size,pass.filter(a=>a.at(-1)==='да').map(a=>a.slice(0,3)))
+ }
+ console.log(log.trimEnd())
+}
