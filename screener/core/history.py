@@ -5,18 +5,23 @@ python3 history.py months BTCUSDT,ETHUSDT 2024-01 2026-06 НОВАЯ_ПАПКА 
 
 Каждый файл сверяется с его контрольной суммой SHA256. Ключи не нужны.
 Строка: [начало UTC мс, open, high, low, close, оборот USDT].
-Июль–декабрь 2026 закреплены за однократной итоговой проверкой (BT-LEVEL-01), отсюда они не скачиваются.
+Июль–декабрь 2026 закрыты для разработки, отсюда они не скачиваются. Итоговой проверкой они уже не станут:
+исходы видели в других опытах. После загрузки печатается, что по этим монетам и месяцам уже видели (папка seen).
 """
 import concurrent.futures as futures
 import datetime as dt
 import hashlib
 import io
 import json
+import os
 import sys
 import urllib.request
 import zipfile
 
 import candles
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'seen'))
+import seen
 
 ROOT = 'https://data.binance.vision/data/futures/um/'
 KEEP = 500
@@ -97,6 +102,21 @@ def months(symbols, first, last, folder):
         candles.main(symbols, '15m', first, last, folder)
     except candles.Refused as e:
         raise SystemExit('ОТКАЗ ' + str(e))
+    print(known(symbols, first, last))
+
+
+def known(symbols, first, last):
+    """Что уже видели в этих месяцах: по строке на монету. Реестр не загрузился — так и сказать, свечи при этом целы."""
+    y, m = map(int, last.split('-'))
+    a, b = first + '-01', f'{y + m // 12}-{m % 12 + 1:02d}-01'
+    try:
+        rows, out = seen.load(), []
+        for s in symbols.split(','):
+            r = seen.ask(rows, s, a, b)
+            out.append(f"{s} · {r['verdict']}" + (f" · {r['level']} · записей {len(r['seen'])}" if r['seen'] else ''))
+    except (OSError, ValueError, KeyError) as e:
+        return f'Реестр просмотренного не прочитан: {e}. Считать период виденным.'
+    return '\n'.join(['Что уже видели до этой загрузки:'] + out + ['Запиши эту загрузку строкой в seen/registry.csv.'])
 
 
 if __name__ == '__main__':

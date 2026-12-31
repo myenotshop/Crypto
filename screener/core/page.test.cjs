@@ -73,6 +73,12 @@ async function start(m,{size={width:1360,height:900},touch=false,context}={}){
  return {ctx,page,d,until,feed,async done(){A.deepEqual(errors,[]);A.deepEqual(outside,[]);await ctx.close()}};
 }
 const floor=(t,s)=>Math.floor(t/s)*s;
+// Енот пропускает сигнал «вкладка открыта», пока прошлый запрос не закончен, и сам просыпается позже, чем ждёт тест.
+// Поэтому сигнал повторяем, пока журнал не дойдёт до нужной свечи.
+const reach=(page,t)=>page.waitForFunction(t=>{
+ if(JSON.parse(localStorage.getItem('enot-trial-v1')).state.cursor===t)return true;
+ document.dispatchEvent(new Event('visibilitychange'));return false;
+},t,{timeout:9000,polling:50});
 describe('страница',{concurrency:4},()=>{
 const test=(name,fn)=>one(name,{timeout:45000},fn);
 test('рынок сам включается, цена обновляется, закрытие свечи и устойчивость меток',async()=>{
@@ -216,7 +222,7 @@ test('пробная сделка: журнал равен движку, пер�
  await s.page.waitForFunction(()=>localStorage.getItem('enot-trial-v1'));
  const from=(await book()).state.cursor;A.equal(from,floor(m.now,size)-size);A.equal((await book()).events.length,0);
  const tick=async()=>{await s.page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));};
- const sync=()=>s.page.waitForFunction(t=>JSON.parse(localStorage.getItem('enot-trial-v1')).state.cursor===t,floor(m.now,size)-size,{timeout:9000,polling:50});
+ const sync=()=>reach(s.page,floor(m.now,size)-size);
  // Движок идёт теми же шагами, что и программа: от времени показа зависит, можно ли ещё войти.
  const e={state:Trade.create(1000,from),events:[]},follow=()=>{
   const q=new URLSearchParams({symbol:'BTCUSDT',interval:'1h',startTime:from-250*size,limit:1000});
@@ -436,7 +442,7 @@ test('новая монета: короткая история принимае�
  const before=await raw(),tick=()=>s.page.evaluate(()=>{document.getElementById('trFeed').textContent='';document.dispatchEvent(new Event('visibilitychange'))});
  await s.page.waitForFunction(()=>document.getElementById('trFeed').dataset.state==='live');
  m.now+=5*H;m.cut=r=>r.slice(1);await tick();await s.page.waitForFunction(()=>/не все свечи/.test(document.getElementById('trFeed').textContent));A.equal(await raw(),before);
- m.cut=null;await tick();await s.page.waitForFunction(t=>JSON.parse(localStorage.getItem('enot-trial-v1')).state.cursor===t,floor(m.now,H)-H);
+ m.cut=null;await reach(s.page,floor(m.now,H)-H);
  await s.done();
 });
 test('начало журнала: смена часа между запросами, прежний журнал без initialCursor',async()=>{
@@ -449,9 +455,7 @@ test('начало журнала: смена часа между запроса
  m.stale=1010;await s.page.click('#trStart');
  await s.page.waitForFunction(()=>localStorage.getItem('enot-trial-v1'));let b=await book();
  A.equal(b.since,B-10);A.equal(b.initialCursor,B-H);A.equal(b.state.cursor,B-H);
- // Сигнал повторяем: первый теряется, если программа как раз заканчивает прежний запрос.
- const go=async()=>{m.stale=0;m.now+=30*H;
-  await s.page.waitForFunction(t=>{if(JSON.parse(localStorage.getItem('enot-trial-v1')).state.cursor===t)return true;document.dispatchEvent(new Event('visibilitychange'))},floor(m.now,H)-H,{timeout:9000,polling:300})};
+ const go=async()=>{m.stale=0;m.now+=30*H;await reach(s.page,floor(m.now,H)-H)};
  await go();b=await book();A.equal(b.initialCursor,B-H);A.ok(b.events.length>3);A.ok(b.events.every(e=>e.t>=B));
  // Прежний журнал продолжается, поле задним числом не придумывается.
  await s.page.evaluate(()=>{const k='enot-trial-v1',j=JSON.parse(localStorage.getItem(k));delete j.initialCursor;localStorage.setItem(k,JSON.stringify(j))});
