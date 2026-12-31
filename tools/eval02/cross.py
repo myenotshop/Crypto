@@ -21,14 +21,14 @@ def main():
     data = [(d, decision(d[0], d[1], Budget(d[2], d[3], 'shared')) == 1) for d in rows()]
     n, wins = sum(len(w) for _, w in data), sum(int(w.sum()) for _, w in data)
     assert agree(attack.verdict, data); print(f'{n} решений, «есть» {wins}, расхождений 0')
-    src = inspect.getsource(attack.verdict); missed = 0
+    src = inspect.getsource(attack.score); missed = 0
     # Условие «без лучшего периода» не порчу: оно следует из capital > 40. По ln(1+x) ≤ x сумма не меньше
     # b·ln 40/ставка + 0,1·n, а лучший период не больше noise + 8 + возврат. Доказательство числами — в README.
     for a, b in ((" - charge * gone", ""), ("charge = 100 / b", "charge = 100."), ("< -4 * at", "< -3 * at"), ("* 20 > at", "* 20 >= at"), (".any(1)", "[:, -1]"), (".96 /", ".5 /"), ("- .1)", ")"),
                  ("growth[:, 0] -= stake * 5 / b", "pass"), ("capital > 40", "capital > 20"), ("~halted & ", ""), ("growth.sort(1)", "pass"), ("+ 5 / b)", ")")):
         assert a in src, a
         env = {'np': np}; exec(src.replace(a, b, 1), env)
-        with np.errstate(all='ignore'): ok = agree(env['verdict'], data)
+        with np.errstate(all='ignore'): ok = agree((lambda *a: env["score"](*a)[0]), data)
         missed += ok; print('ПРОПУЩЕНА' if ok else 'поймана', '·', a, '→', b) if ok else None
     print(12 - missed, 'из 12 порч поймано')
 
