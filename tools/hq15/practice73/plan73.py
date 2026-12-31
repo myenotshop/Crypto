@@ -110,7 +110,8 @@ def main(folder):
             tasks.append({'id': i, 'вопрос': q, 'файл': name, 'с': t0, 'срез': cut, 'вид': kind})
             keys.append({'id': i, 'группа': tag, 'ответ': answer})
             break
-    write = lambda n, rows: (HERE / n).write_text('\n'.join(json.dumps(r, ensure_ascii=False, sort_keys=True) for r in rows) + '\n', encoding='utf-8')
+    (HERE / sys.argv[2]).mkdir(exist_ok=True)
+    write = lambda n, rows: (HERE / sys.argv[2] / n).write_text('\n'.join(json.dumps(r, ensure_ascii=False, sort_keys=True) for r in rows) + '\n', encoding='utf-8')
     write('tasks.jsonl', tasks)
     write('expected.jsonl', keys)
     print('окон', len(jobs), 'заданий', len(tasks))

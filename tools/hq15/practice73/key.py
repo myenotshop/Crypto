@@ -11,7 +11,7 @@ def e_base(log, e):
 
 
 def solve(rows, start=0, reasons=False, counter='подряд', count='закрытие'):
-    """counter: 'подряд' три встречных подряд, каждая дальше; 'дальше' каждая дальше прежней встречной, перерыв разрешён;
+    """counter: 'подряд' три встречных подряд, каждая закрылась дальше; 'и тени' ещё и тень дальше; 'дальше' каждая дальше прежней встречной, перерыв разрешён;
     'любые' три встречных без условия дальности. count: 'закрытие' третье закрытие, 'тело' третье тело за линией."""
     n = len(rows)
     O, H, L, C = ([r[j] for r in rows] for j in (1, 2, 3, 4))
@@ -37,7 +37,7 @@ def solve(rows, start=0, reasons=False, counter='подряд', count='закр�
     def edge(first, s, after):
         """Первое признание края в сторону s на свече позже after."""
         for i in range(max(after + 1, first + 3), n):
-            if counter != 'подряд':
+            if counter in ('дальше', 'любые'):
                 span = ext(s)[first:i + 1]
                 best = max(span) if s > 0 else min(span)
                 top = first + len(span) - 1 - span[::-1].index(best)
@@ -51,7 +51,7 @@ def solve(rows, start=0, reasons=False, counter='подряд', count='закр�
             tri = range(i - 2, i + 1)
             if not all((C[k] - O[k]) * s < 0 for k in tri):
                 continue
-            if not all((C[k] - C[k - 1]) * s < 0 and (ext(-s)[k] - ext(-s)[k - 1]) * s < 0 for k in (i - 1, i)):
+            if not all((C[k] - C[k - 1]) * s < 0 and (counter == 'подряд' or (ext(-s)[k] - ext(-s)[k - 1]) * s < 0) for k in (i - 1, i)):
                 continue
             span = ext(s)[first:i + 1]
             best = max(span) if s > 0 else min(span)
@@ -130,7 +130,7 @@ def solve(rows, start=0, reasons=False, counter='подряд', count='закр�
             log[-1]['from_price'] = st['base'][1]
             st.update(side=-s, tip=None, lead=None, tips=[], bases=[st['base'][1]])
             first = st['base'][0]
-            if counter == 'подряд' and any(i == now for i, *_ in [next(edge(first, -s, now - 1), (None,))]):
+            if counter in ('подряд', 'и тени') and any(i == now for i, *_ in [next(edge(first, -s, now - 1), (None,))]):
                 raise ValueError('слом и край на одной свече: разобрать вручную')
     for e in log:
         if not e.get('single', True):

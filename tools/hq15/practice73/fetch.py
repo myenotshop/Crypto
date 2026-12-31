@@ -1,12 +1,13 @@
 """Открытые свечи Binance USD-M с data.binance.vision, месяцами. Только чтение публичных файлов, без ключей и заявок.
 
-python3 -B fetch.py ПАПКА   сырые ряды в репозиторий не класть
+python3 -B fetch.py ПАПКА a|b   сырые ряды в репозиторий не класть
 """
 import sys, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-SYMBOLS = 'NEAR APT ATOM FIL ARB OP SUI UNI AAVE INJ TIA SEI'.split()
+SETS = {'a': 'NEAR APT ATOM FIL ARB OP SUI UNI AAVE INJ TIA SEI', 'b': 'CRV LDO GALA ALGO VET ICP ETC XLM HBAR RUNE STX DYDX'}
+SYMBOLS = SETS[sys.argv[2]].split()
 JOBS = [(s + 'USDT', tf, m) for s in SYMBOLS for tf in ('15m', '1h') for m in ('2026-08', '2026-09', '2026-10', '2026-11')]
 
 

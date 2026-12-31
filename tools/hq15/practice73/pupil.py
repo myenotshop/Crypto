@@ -63,7 +63,7 @@ class Pupil:
             if body(k) >= 0:
                 return None
         for a, b in ((last - 2, last - 1), (last - 1, last)):
-            if s * (self.bars[b][4] - self.bars[a][4]) >= 0 or self.near(b, s) >= self.near(a, s):
+            if s * (self.bars[b][4] - self.bars[a][4]) >= 0:
                 return None
         against = sum(body(k) < 0 for k in range(where[0], last + 1))
         ok = against == 3 and len(where) == 1

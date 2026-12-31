@@ -1,11 +1,11 @@
 """Сверка первых ответов с эталоном одной стороны. Это практика: зачёт не ставится, второй стороны нет."""
-import json
+import json, sys
 from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-rows = lambda n: [json.loads(l) for l in (HERE / n).read_text(encoding='utf-8').splitlines()]
-key, first = rows('expected.jsonl'), {r['id']: r for r in rows('first.jsonl')}
+rows = lambda n: [json.loads(l) for l in (HERE / sys.argv[1] / n).read_text(encoding='utf-8').splitlines()]
+key, first = rows('expected.jsonl'), {r['id']: r for r in rows(sys.argv[2] if len(sys.argv) > 2 else 'first.jsonl')}
 assert len(key) == len(first) == len({k['id'] for k in key}) and all(k['id'] in first for k in key)
 good, total = Counter(), Counter()
 for k in key:
