@@ -38,7 +38,7 @@ def audit(side):
     assert tuple(b-a for a,b in base)==(10,)*37+(8,)
     ids=list(enumerate(raws))
     totals=collections.Counter()
-    over_one=collections.Counter()
+    multiple=set()
     minchange=[]
     def revised(j,n):
         vals=sizes.copy()
@@ -65,13 +65,13 @@ def audit(side):
             totals['intervals']+=1
             currents=[pos for pos,(l,h) in enumerate(groups) if h-l>1]
             invalid=[pos for pos in currents if pos>=len(base) or base[pos]!=groups[pos] or pos==g]
-            if len(invalid)>1 and x<=12600:over_one[j+1]+=1
+            if len(invalid)>1:multiple.add(j+1)
         totals['patterns']+=len(patterns)
         if j+1 in (1,117,196,235,302,313,317,354,358,378):
             print(side,j+1,'old/max unchanged/first extra',sizes[j],boundary,margin+1,
                   'distinct layouts',len(patterns),'first different',revised(j,boundary+1)[g:g+2])
     print(side,dict(totals),'smallest extra, part, max unchanged',min(minchange),
-          'positions possibly affecting >1 merge at length <=12600',len(over_one))
+          'positions with >1 changed merge in unrestricted size experiment',len(multiple))
     print(side,'max groups length',max(sum(sizes[a:b]) for a,b in base))
     return notes
 if __name__=='__main__':
