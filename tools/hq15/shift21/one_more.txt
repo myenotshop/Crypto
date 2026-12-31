@@ -1,0 +1,21 @@
+A summary time to overlapping rows 1507,1508,1509,1510,1511,1512
+1507 1514 full 251,252,253,254,255 partial 250,256,257
+1506 1522 full 254,255 partial 249,250,251,252,253,256,257,258,259
+A 251 rules 1139 1185
+B 251 rules 809 846
+A 252 rules 1200 1238
+B 252 rules 775 811
+A 253 observations 404 432
+A 253 rules 116 144
+A 253 gaps 483 524
+B 253 rules 58 92
+B 253 rules 747 798
+A 254 rules 444 480
+B 254 rules 43 75
+B 254 rules 126 159
+A 255 rules 60 100
+B 255 rules 0 30
+B 255 rules 84 111
+A summary gaps 1312 1368
+B summary rules 2053 2110
+one more at 800 1031 1507 2048 2051
