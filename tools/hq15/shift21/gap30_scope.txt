@@ -1,0 +1,12 @@
+623 to 624 gap ms 899
+adding A 603 634 rows 32 parts (78, 79, 80, 81, 82, 83) right cuts valid alone but rejected by topic 31
+adding B 603 634 rows 32 parts (78, 79, 80, 81, 82, 83) right cuts valid alone but rejected by topic 31
+correction A 2017 2068 rows 52 parts (340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352) right cuts valid alone but rejected by topic 51
+short A parts (340, 341, 342, 343, 344, 345) omitted rows 43
+correction B 2017 2068 rows 52 parts (340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352) right cuts valid alone but rejected by topic 51
+short B parts (340, 341, 342, 343, 344, 345) omitted rows 43
+engulfing A 2092 2115 rows 24 parts (352, 353, 354, 355, 356, 357) right cuts valid alone but rejected by topic 23
+engulfing B 2092 2115 rows 24 parts (352, 353, 354, 355, 356, 357) right cuts valid alone but rejected by topic 23
+visibility A 2287 2308 rows 22 parts (375, 376, 377) right cuts valid alone but rejected by topic 21
+visibility B 2287 2308 rows 22 parts (375, 376, 377) right cuts valid alone but rejected by topic 21
+Only the specified bounds have been checked. No automatic claim of semantic completeness.
