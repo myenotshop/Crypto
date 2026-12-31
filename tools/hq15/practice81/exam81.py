@@ -1,4 +1,4 @@
-"""Экзамен урока 1.  python3 -B exam81.py fetch|plan|run|score ПАПКА_ЦЕН ИМЯ_СЕРИИ   Условия в spec.md"""
+"""Экзамен урока 1.  python3 -B exam81.py fetch|plan|run|score|mutate ПАПКА_ЦЕН ИМЯ_СЕРИИ   Условия в spec.md"""
 import hashlib, json, random, sys, urllib.request
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
@@ -167,6 +167,13 @@ def score(folder, home):
         print(s, f'{ok[s]} из {all_[s]}', 'мало данных' if not good_ else 'сдан' if 100 * ok[s] >= 99 * all_[s] else 'НЕ СДАН')
     print('всего', sum(ok.values()), 'из', sum(all_.values()), '· вопросы', dict(sorted(by.items())), '· мало', thin)
     print('второй счёт разошёлся с ключом', len(twin), twin)
+
+
+def mutate(folder, home):
+    """«Одна серия» на 02.3. Остальные подмены запускаются mutate из series77, 78 и 79 на папках e/77, e/78, e/79."""
+    tasks, keys = read(home / '77/tasks.jsonl'), read(home / '77/expected.jsonl')
+    got = series77.answers(folder, tasks, series78.BROKEN['направление по одной серии'])
+    print('направление по одной серии, 02.3: ошибок', sum(k['ответ'] != a for k, a in zip(keys, got)), 'из', len(keys))
 
 
 if __name__ == '__main__':

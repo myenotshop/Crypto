@@ -1,6 +1,6 @@
 """Чтение 12 графиков глазами до ключа.
 python3 -B eye81.py draw ПАПКА_ЦЕН e ПАПКА_КАРТИНОК   рисует без ответов
-python3 -B eye81.py check ПАПКА_ЦЕН e                 сверяет e/eye-first.tsv с ключом
+python3 -B eye81.py check ПАПКА_ЦЕН e                 сверяет e/79/eye-first.tsv с ключом
 """
 import random, sys
 from pathlib import Path
@@ -36,7 +36,7 @@ if how == 'draw':
             plt.close(fig)
 else:
     want = {r['id']: r['ответ'] for r in read(home / '79/expected.jsonl')}
-    said = dict(l.split('\t')[:2] for l in (home / 'eye-first.tsv').read_text(encoding='utf-8').splitlines()[1:])
+    said = dict(l.split('\t')[:2] for l in (home / '79/eye-first.tsv').read_text(encoding='utf-8').splitlines()[1:])
     word = lambda x: {1: 'рост', -1: 'снижение'}.get(x.get('направление'), 'ждать')
     same = total = extra = 0
     for t in charts:
