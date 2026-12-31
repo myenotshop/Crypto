@@ -1,7 +1,7 @@
 // Teacher index only. No network, media, learner, model client or assessment keys.
 import {readFileSync,writeFileSync} from 'node:fs'
 const get=p=>readFileSync(new URL(p,import.meta.url),'utf8')
-const names=["78/cue_notes.json","81/frames.tsv","89/extrema.tsv","89/README.md","102/index.tsv","103g/edges.tsv","103g/impact.tsv","103/routes.tsv"]
+const names=["78/cue_notes.json","81/frames.tsv","89/extrema.tsv","89/README.md","102/index.tsv","103g/edges.tsv","103g/impact.tsv","103/routes.tsv","103/between-show.tsv"]
 const order='up1 min1 high1 target line1 up2 min2 high2 line2 shadow downBodies down oldTop alternative counter low open level test two word three point aside top line3 ifUp stillDown'
 const preconditions={min1:'up1',target:'high1',line1:'min1',up2:'target',min2:'up2',line2:'min2',shadow:'line2',downBodies:'line2',down:'downBodies',oldTop:'down high2',alternative:'down oldTop',counter:'down',low:'counter',open:'low',level:'low',test:'level',two:'level',word:'level',three:'two',point:'three',top:'three',line3:'top',ifUp:'line3',stillDown:'three'}
 const source="https://github.com/myenotshop/Crypto/blob/1edc9690eceee9edcc1c8ee45c59e0323a350ebe/%D0%BA%D1%83%D1%80%D1%81-%D1%82%D1%80%D0%B0%D0%BD%D1%81%D0%BA%D1%80%D0%B8%D0%BF%D1%86%D0%B8%D0%B8/1.%20%D0%9B%D0%B5%D0%BA%D1%86%D1%96%D1%8F%20%D0%A1%D1%82%D1%80%D1%83%D0%BA%D1%82%D1%83%D1%80%D0%B0%20%D1%80%D0%B8%D0%BD%D0%BA%D1%83.srt?plain=1#L"
@@ -31,6 +31,10 @@ function evidence(f){
   })
   check(frames.length===579&&frames.every((q,i)=>!i||q.t>frames[i-1].t),'frame order')
   const at=k=>frames.find(q=>q.id===k)
+  const transition=tab(f['103/between-show.tsv']).filter(r=>[294693,294800].includes(+r[0]))
+  check(transition.length===2&&transition.every(([id,time,part,page,cell,zoom,y,x,count],i)=>
+      +id===[294693,294800][i]&&at(+id)?.t===+time&&at(+id)?.n===1639+i&&+y===671&&+count===2+i)
+      &&at(294800).t-at(294693).t===1783&&frames.indexOf(at(294693))+1===frames.indexOf(at(294800)),'two to three')
   const notes=JSON.parse(f['78/cue_notes.json'])
   for(let [id,n,part] of [[290072,1609,''],[290073,1609,''],[294138,1635,'тень ниже'],[294627,1638,'два тела'],[294831,1640,'третье'],[295207,1642,'обведены']]){
     check(at(id)?.n===n,'match '+id)
@@ -180,10 +184,10 @@ function build(f,raw){
     'Добавление к [карточке 68](lookup.md#k68) — '+tag(1666,1667)+' с условием '+tag(1663,1665)+' перед ним. Это отдельное дополнение к трём прежним подборкам. В исходной таблице маршрутов его нет.',
     'Сверено с [разбором №1507 Штаба 1.6](../shift21/one_more.md). Автору достаточно увиденного. Фраза «ще одна» не позволяет установить, сколько встречных свечей он уже учитывал. При переносе в упражнение нельзя задавать по этой реплике порог в одну свечу.',
     '## Что видно по изображениям',
-    'В [описи](../school81/frames.tsv) проверены время и попадание в реплику для '+frames.length+' отметок. Для №1644–1647 см. [отдельную проверку 65 снимков](gesture.md). Сверены прежние [наблюдения](../school78/cue_notes.json) и [замеры](../school89/README.md). Нового просмотра непрерывного видео не было. На 294627 отмечены два тела, на 294831 третье, на 295207 отмечен участок. Реплика №1639 со словом confirma не устанавливает момент, когда автор принял продолжение.',
+    'В [описи](../school81/frames.tsv) проверены время и попадание в реплику для '+frames.length+' отметок. Для №1644–1647 см. [отдельную проверку 65 снимков](gesture.md). Сверены прежние [наблюдения](../school78/cue_notes.json) и [замеры](../school89/README.md). Нового просмотра непрерывного видео не было. По [более точной сверке](between-show.tsv#L10-L11) на 294693 в №1639 ещё два тела, на 294800 в №1640 уже три. Между этими соседними адресами отбора 1783 мс по округлённым меткам. Прежние 294627 и 294831 давали более широкий интервал. На 295207 отмечен участок. Реплика №1639 со словом confirma не устанавливает момент, когда автор принял продолжение.',
     '| Кадр | Свечей в замере | Высший пик участка | Последний локальный пик |\n|---|---|---|---|\n'+peaks.map(r=>'| '+r.join(' | ')+' |').join('\n'),
     'На трёх видах одного участка верхняя точка (минимальная экранная координата y) отличается от последней локальной вершины. Сравнение соседей выполнено только для уже отобранного изображения. Нельзя переносить знание правого соседа на время самой вершины. Даты принадлежат показу автора. Эти кадры не образуют три новых задачи и не задают рабочий таймфрейм.',
-    'На '+before.id+' ('+show(before.t)+') видна прежняя линия, на '+after.id+' ('+show(after.t)+') другая. Интервал между наблюдениями '+((after.t-before.t)/1000).toFixed(3).replace(".",",")+' с. Это предел разрешения подборки. Время рисования линии и задержку относительно речи по этим точкам определить нельзя.',
+    'На '+before.id+' ('+show(before.t)+') видна прежняя линия, на '+after.id+' ('+show(after.t)+') другая. Интервал между наблюдениями '+((after.t-before.t)/1000).toFixed(3).replace(".",",")+' с. [Г49](../shift21/g49_show.md) уточняет, что у LH есть линия BOS, у последнего зелёного HH её уже нет, а историческая у HL сохранилась. Это предел разрешения подборки. Время рисования линии и задержку относительно речи по этим точкам определить нельзя.',
     '## Память пробелов',
     'Владелец проверки — Люда. Нужна независимая сверка Светы по исходному фрагменту с указанием времени, кадра и расхождений. До неё все четыре вопроса открыты. При расхождении сохранить обе версии и перепроверить перечисленные ниже зависимые шаги.',
     ...[
@@ -216,6 +220,8 @@ function build(f,raw){
   for(const [k,s,v,reason] of [
     ['srt','01:20:38,270\nкорекція.','01:20:38,270\nструктура.','split phrase'],['srt','і нашу точку lower high.','і нашу точку lower high,','unfinished point'],
     ['srt','01:19:31,760','01:19:31,761','index 1589'],['srt','Якщо зараз','Зараз','wording ifUp'],
+    ['103/between-show.tsv','671\t1474\t2\t-\n294800','671\t1474\t3\t-\n294800','two to three'],
+    ['103/between-show.tsv','294800\t4913333','294800\t4913334','two to three'],
     ['81/frames.tsv','294831\t4913850\t0E\t1640','294831\t4913850\t0E\t1639','frame 294831'],
     ['81/frames.tsv','303211\t5053517','303211\t5053518','frame 303211']
   ])reject(reason,{...f,[k]:f[k].replace(s,v)},list,reason)
