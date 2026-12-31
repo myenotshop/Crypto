@@ -77,14 +77,17 @@ def state(rows, reading, first, main):
         return 'без оценки', 'начало хода не установлено'
     spots = tuple((when(g[k][0]), g[k][1]) for k in ('begin', 'end', 'pull'))
     kind, scored = name(abs(g['end'][1] - g['pull'][1]), abs(g['end'][1] - g['begin'][1]))
-    return ('відкат', spots, kind, scored and not g['first'] and all(x[0] is not None for x in spots))   # редакция 3: первый откат хода без балла + ((not g['why'],) if main else ())
+    return ('відкат', spots, kind, scored and not g['first'] and all(x[0] is not None for x in spots)) + ((not g['why'],) if main else ())   # редакция 3: первый откат хода без балла
 
 
 def expected(rows, shifts=(0, 20, 40)):
     """Общий ответ и признак оценки. None, если прочтения расходятся."""
     assert len(rows) == SIZE
-    first = state(rows, READINGS[0], 0, True)
-    rest = [state(rows, r, f, False) for r in READINGS for f in shifts if (r, f) != (READINGS[0], 0)]
+    try:
+        first = state(rows, READINGS[0], 0, True)
+        rest = [state(rows, r, f, False) for r in READINGS for f in shifts if (r, f) != (READINGS[0], 0)]
+    except ValueError:                                      # слом и край на одной свече: эталон не считает, срез без оценки
+        return None
     if any(x != first[:4] for x in rest):
         return None
     if first[0] == 'ждать':
