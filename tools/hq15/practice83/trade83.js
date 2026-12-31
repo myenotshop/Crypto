@@ -25,7 +25,7 @@ function read(rows){
    if(e.kind!=='слом'&&e.kind!=='продолжение')continue;
    // В записи о сломе side ещё прежняя, новый ход идёт в другую сторону от base.
    const cut=e.kind==='слом',p=cut?e.base:e;
-   events.push({i,kind:e.kind,d:cut?-e.side:e.side,k:p.k,p:p.price,clear:enot.main.sure&&!s.doubt.length});
+   events.push({i,kind:e.kind,d:cut?-e.side:e.side,k:p.k,p:p.price,clear:enot.main.sure&&!s.doubt.length,before:say[i-1]?.[2]||0});
   }
  });
  return {rows,say,events};
@@ -34,14 +34,14 @@ function read(rows){
 function seen(young,old,yf,of){
  let k=-1;return young.map(r=>{const now=Market.next(r[0],yf);while(k+1<old.length&&Market.next(old[k+1][0],of)<=now)k++;return k});
 }
-const FILTERS={along:(s,d)=>s===d,against:(s,d)=>s===-d,any:()=>true};
+const FILTERS={along:(s,d)=>s===d,against:(s,d)=>s===-d,any:()=>true,strict:(s,d,before)=>s===d&&before===-d};
 // Решения для Trade.advance. other: почему нет, если нет.
 function decisions(young,old,v,filter='along'){
  const at=new Map(),last=seen(young.rows,old.rows,v.young,v.old);
  for(const e of young.events){
   if(e.kind!==v.kind)continue;
   const s=last[e.i]<0?[0]:old.say[last[e.i]];
-  const fine=e.clear&&FILTERS[filter](s[0],e.d);
+  const fine=e.clear&&FILTERS[filter](s[0],e.d,e.before);
   at.set(e.i,[{d:e.d,p:e.p,t:young.rows[e.k][0],tag:e.kind,other:fine?'да':!e.clear?'младший: спорно или не складывался':s[0]?'старший против':'старший ждёт',trend:fine}]);
  }
  return at;
@@ -49,6 +49,14 @@ function decisions(young,old,v,filter='along'){
 const sum=a=>a.reduce((s,x)=>s+x,0),mean=a=>a.length?sum(a)/a.length:null;
 const quantile=(a,q)=>{const s=[...a].sort((x,y)=>x-y),k=(s.length-1)*q,i=Math.floor(k);return s[i]+((s[i+1]??s[i])-s[i])*(k-i)};
 // Разница средних A − B: одни и те же недели для обоих рядов.
+// Вывод по порядку из поправки 2 к условиям.
+function verdict(a){
+ const both=k=>a.coin[k]>=.95&&a.same[k]>=.95;
+ if(a.trades<100)return 'Мало сделок';
+ if(a.interval[1]<0)return 'Теряет'+(both('grossBeaten')?', до расходов лучше монеток':', до расходов не лучше монеток');
+ if(a.interval[0]>0&&both('beaten'))return 'Повод проверить на других данных';
+ return both('grossBeaten')?'Направление что-то даёт, расходы съедают':'Не видно';
+}
 function gap(a,b,key,first,weeks,seed){
  const tally=list=>{const n=new Float64Array(weeks),r=new Float64Array(weeks);for(const x of list){const w=Math.floor((x.opened-first)/WEEK);n[w]++;r[w]+=x[key]}return [n,r]};
  const [an,ar]=tally(a),[bn,br]=tally(b),rnd=B.random(seed),out=[];
@@ -62,17 +70,28 @@ function gap(a,b,key,first,weeks,seed){
 // sets: [{symbol,rows,at,funding}]. Те же формулы, что study в backtest.js, это сверяется на простых точках.
 function study(sets,tf,{seed,coins=COINS,cfg=Trade.base}){
  const first=sets[0].rows[0][0],last=sets[0].rows.at(-1)[0],weeks=Math.floor((last-first)/WEEK)+1,half=first+(last-first)/2;
- const run=flip=>sets.map(s=>{const state=Trade.create();return {state,symbol:s.symbol,events:Trade.advance(state,s.rows,tf,cfg,{at:s.at,funding:s.funding,flip})}});
+ const run=(flip,at)=>sets.map(s=>{const state=Trade.create();return {state,symbol:s.symbol,s,events:Trade.advance(state,s.rows,tf,cfg,{at:at?at(s):s.at,funding:s.funding,flip})}});
  const real=run(null),exits=real.flatMap(x=>x.events.filter(e=>e.type==='exit').map(e=>({...e,symbol:x.symbol}))).sort((a,b)=>a.t-b.t);
  const why={},skips={},nets=exits.map(e=>e.netR),gross=exits.map(e=>e.r),net=mean(nets),grossR=mean(gross),coin=[],coinGross=[];
  for(const x of real)for(const e of x.events){if(e.type==='exit')why[e.why]=(why[e.why]||0)+1;if(e.type==='skip'){const k=e.why==='trend'?e.other:e.why;skips[k]=(skips[k]||0)+1}}
  for(let k=0;k<coins;k++){const r=B.random(seed*1e4+k),out=run(()=>r()<.5).flatMap(x=>x.events.filter(e=>e.type==='exit'));coin.push(mean(out.map(e=>e.netR)));coinGross.push(mean(out.map(e=>e.r)))}
+ // Монетка с той же долей лонгов по каждой монете. Движок спрашивает сторону сразу после решения, поэтому помним последнее.
+ const share=new Map(sets.map(s=>[s.symbol,mean(exits.filter(e=>e.symbol===s.symbol).map(e=>+(e.d>0)))??.5])),same=[],sameGross=[];
+ for(let k=0;k<coins;k++){
+  const r=B.random(seed*1e4+5000+k);let now,p;
+  const out=run(()=>(r()<p?1:-1)!==now,s=>({get:i=>{const x=s.at.get(i);if(x){now=x[0].d;p=share.get(s.symbol)}return x}})).flatMap(x=>x.events.filter(e=>e.type==='exit'));
+  same.push(mean(out.map(e=>e.netR)));sameGross.push(mean(out.map(e=>e.r)));
+ }
+ // Открытые в конце: оценка по последней цене, в средние не входят.
+ const left=real.filter(x=>x.state.pos).map(x=>{const q=x.state.pos,c=x.s.rows.at(-1)[4];return +(q.d*(c-q.entry)/q.risk).toFixed(3)});
  const money=k=>sum(exits.map(k));
  return {trades:exits.length,open:real.filter(x=>x.state.pos).length,netR:net,interval:B.interval(exits,first,weeks,seed),grossR,
   grossInterval:B.interval(exits.map(e=>({...e,netR:e.r})),first,weeks,seed),
   costR:mean(exits.map(e=>e.costs/(Math.abs(e.entry-e.stop)*e.qty))),fundingR:mean(exits.map(e=>e.funding/(Math.abs(e.entry-e.stop)*e.qty))),
   wins:mean(exits.map(e=>+(e.net>0))),halves:[mean(exits.filter(e=>e.opened<half).map(e=>e.netR)),mean(exits.filter(e=>e.opened>=half).map(e=>e.netR))],
-  ...(coins?{coin:{mean:mean(coin),low:quantile(coin,.025),high:quantile(coin,.975),beaten:coin.filter(x=>x<net).length/coins,grossMean:mean(coinGross),grossBeaten:coinGross.filter(x=>x<grossR).length/coins}}:{}),
+  ...(coins?{coin:{mean:mean(coin),low:quantile(coin,.025),high:quantile(coin,.975),beaten:coin.filter(x=>x<net).length/coins,grossMean:mean(coinGross),grossBeaten:coinGross.filter(x=>x<grossR).length/coins},
+   same:{longs:mean(exits.map(e=>+(e.d>0))),mean:mean(same),beaten:same.filter(x=>x<net).length/coins,grossMean:mean(sameGross),grossBeaten:sameGross.filter(x=>x<grossR).length/coins}}:{}),
+  left,days:mean(exits.map(e=>(e.t-e.opened)/DAY)),
   usdt:{earned:money(e=>Math.max(0,e.net)),lost:money(e=>Math.max(0,-e.net)),gross:money(e=>e.gross),costs:money(e=>e.costs),funding:money(e=>e.funding||0),net:money(e=>e.net)},
   why,skips,symbols:Object.fromEntries(real.map(x=>[x.symbol,{trades:x.events.filter(e=>e.type==='exit').length,netR:mean(x.events.filter(e=>e.type==='exit').map(e=>e.netR)),equity:x.state.equity}])),
   digest:crypto.createHash('sha256').update(JSON.stringify(exits)).digest('hex').slice(0,16),exits};
@@ -89,22 +108,23 @@ function job(folder,young,opt={}){
   out.push({...v,along:strip(along),against:strip(against),any:strip(any),
    gapPlain:[along.netR-plain.netR,...gap(along.exits,plain.exits,'netR',first,weeks,900+v.n)],gapPlainGross:[along.grossR-plain.grossR,...gap(along.exits,plain.exits,'r',first,weeks,900+v.n)],
    gapAgainst:[along.grossR-against.grossR,...gap(along.exits,against.exits,'r',first,weeks,920+v.n)],
-   ...(v.main?{list:along.exits.map(e=>[e.symbol,new Date(e.opened).toISOString().slice(0,16),e.d,e.entry,e.stop,e.target,new Date(e.t).toISOString().slice(0,16),e.price,e.why,+e.r.toFixed(4),+e.netR.toFixed(4)])}:{})});
+   ...(v.main?{strict:strip(make('strict',0)),list:along.exits.map(e=>[e.symbol,new Date(e.opened).toISOString().slice(0,16),e.d,e.entry,e.stop,e.target,new Date(e.t).toISOString().slice(0,16),e.price,e.why,+e.r.toFixed(4),+e.netR.toFixed(4)])}:{})});
  }
  const {exits,...p}=plain;
  return {versions:out,plain:{young,...p},senior:Object.fromEntries(frames.slice(1).map(f=>[f,data.map(s=>[s.symbol,mean(s[f].say.map(x=>+(x[0]!==0)))])]))};
 }
-module.exports={group,read,seen,decisions,study,gap,job,versions,FILTERS};
+module.exports={group,read,seen,decisions,study,gap,verdict,job,versions,FILTERS};
 if(!isMainThread&&workerData?.e83)parentPort.postMessage(job(workerData.folder,workerData.young,workerData.opt));
 else if(require.main===module){
  const [folder,target,from]=process.argv.slice(2),opt=from?{from:Date.parse(from+'T00:00Z'),coins:0}:{};
  Promise.all(['1h','15m'].map(young=>new Promise((ok,no)=>new Worker(__filename,{workerData:{e83:true,folder,young,opt}}).once('message',ok).once('error',no)))).then(parts=>{
   const hash=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex').slice(0,12);
-  const all=parts.flatMap(p=>p.versions).sort((a,b)=>a.n-b.n),main=all.find(v=>v.main),trades=main.list;delete main.list;
+  const all=parts.flatMap(p=>p.versions).sort((a,b)=>a.n-b.n),main=all.find(v=>v.main),trades=main.list;delete main.list;if(main.along.coin)main.verdict=verdict(main.along);
   fs.writeFileSync(target,JSON.stringify({engine:hash(CORE+'/trade.js'),marks:hash(CORE+'/market.js'),lesson:hash(CORE+'/lesson1.js'),code:hash(__filename),from:from||null,versions:all,plain:parts.map(p=>p.plain),senior:Object.assign({},...parts.map(p=>p.senior))},null,1)+'\n');
   if(!from)fs.writeFileSync(target.replace(/\.json$/,'-main.csv'),['монета,вход,сторона,цена,стоп,цель,выход,цена выхода,почему,R до расходов,R после',...trades.map(t=>t.join())].join('\n')+'\n');
   const f=(x,n=3)=>x==null?'—':(x>=0?'+':'')+x.toFixed(n);
   for(const v of all){const a=v.along;console.log(`${v.main?'*':' '} ${v.old}→${v.young} ${v.kind.padEnd(11)} сделок ${String(a.trades).padStart(5)}  до ${f(a.grossR)}  после ${f(a.netR)} [${a.interval.map(x=>f(x)).join(' ')}]${a.coin?`  монетка ${f(a.coin.mean)} лучше ${(a.coin.beaten*100).toFixed(0)}% (до расх. ${(a.coin.grossBeaten*100).toFixed(0)}%)`:''}  против ${f(v.against.grossR)}/${v.against.trades}  без ${f(v.any.grossR)}/${v.any.trades}  −точки ${v.gapPlain.map(x=>f(x)).join(' ')}  USDT ${f(a.usdt.net,0)}`)}
+  if(main.verdict)console.log('  вывод по главной:',main.verdict,'· монетка с той же долей лонгов: до',main.along.same.grossBeaten,'после',main.along.same.beaten,'· строгое чтение',main.strict.trades,f(main.strict.grossR),f(main.strict.netR));
   for(const p of parts)console.log('  простые точки',p.plain.young,'сделок',p.plain.trades,'до',f(p.plain.grossR),'после',f(p.plain.netR),'USDT',f(p.plain.usdt.net,0));
  });
 }

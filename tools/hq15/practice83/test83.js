@@ -54,6 +54,17 @@ test('«спорно» у события то же, что Енот говори
  for(const s of sets){const r=T.read(T.group(s.rows,'15m').slice(0,30000));for(const e of r.events){const why=r.say[e.i][1]||'';n++;bad+=!e.clear;A.equal(e.clear,!/^(спорное место|направление ещё ни разу|первой точки)/.test(why))}}
  A.ok(bad>50&&bad<n/2,bad+' из '+n);
 });
+test('монетка с долей лонгов: всегда лонг остаётся лонгом, движок не меняется',()=>{
+ // Правило из одних лонгов: доля 1, значит монетка обязана повторить само правило.
+ const data=short(9000).map(s=>{const rows=B.group(s.rows,'1h'),at=new Map([...Trade.decisions(rows,1)].map(([i,l])=>[i,l.filter(x=>x.d>0)]).filter(([,l])=>l.length));return {...s,rows,at}});
+ const x=T.study(data,'1h',{seed:7,coins:3});A.equal(x.same.longs,1);A.ok(Math.abs(x.same.mean-x.netR)<1e-12);A.ok(Math.abs(x.coin.mean-x.netR)>1e-6);
+});
+test('порядок выводов',()=>{
+ const a=(trades,interval,net,gross,same=1)=>T.verdict({trades,interval,coin:{beaten:net,grossBeaten:gross},same:{beaten:same*net,grossBeaten:same*gross}});
+ A.equal(a(99,[1,2],1,1),'Мало сделок');A.match(a(200,[-2,-1],0,1),/^Теряет, до расходов лучше/);A.match(a(200,[-2,-1],0,.5),/не лучше/);
+ A.equal(a(200,[.1,1],1,1),'Повод проверить на других данных');A.equal(a(200,[.1,1],1,1,.9),'Не видно');
+ A.equal(a(200,[-1,1],.5,.97),'Направление что-то даёт, расходы съедают');A.equal(a(200,[-1,1],.9,.9),'Не видно');
+});
 test('будущее не меняет прошлых решений: обрезка и чужой хвост',()=>{
  const rnd=B.random(83);let n=0;
  for(const s of short(12000)){
