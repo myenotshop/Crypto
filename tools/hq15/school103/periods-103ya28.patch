@@ -1,0 +1,57 @@
+--- a/tools/hq15/school65/terms.py
++++ b/tools/hq15/school65/terms.py
+@@ -3,6 +3,7 @@
+ from pathlib import Path
+ import json,sys
+ memory=json.loads(Path(__file__).with_name('memory.json').read_bytes())
++PERIODS = (1, 3, 5, 15, 60)
+ def price(x):
+     if type(x) not in (str,int):raise ValueError('positive decimal as text or integer')
+     p=Decimal(x)
+@@ -25,7 +26,7 @@
+         return reply(memory['leg'+str(relation)],'with' if relation==1 else 'against',**facts)
+     if kind=='pair':
+         left,a,ta,right,b,tb=args
+-        if any(s not in ('H','L') for s in (left,right)) or any(t not in (1,3,5,15) for t in (ta,tb)):raise ValueError(row)
++        if any(s not in ('H','L') for s in (left,right)) or any(type(t) is not int or t not in PERIODS for t in (ta,tb)):raise ValueError(row)
+         facts=dict(first=[left,a,ta],second=[right,b,tb])
+         if ta!=tb:return reply(0,'different_scale',**facts)
+         if left!=right:return reply(0,'different_roles',**facts)
+--- a/tools/hq15/school65/prices.py
++++ b/tools/hq15/school65/prices.py
+@@ -3,7 +3,7 @@
+ from decimal import Decimal
+ from pathlib import Path
+ sys.path.insert(0,str(Path(__file__).resolve().parent))
+-from terms import classify
++from terms import classify, PERIODS
+ def check(m,alignment=15):
+     if not m or m[0][0]%(alignment*60):raise ValueError('unaligned')
+     for i,row in enumerate(m):
+@@ -15,7 +15,7 @@
+     price=(max if p=='H' else min)(values)
+     return str(price),[i+1 for i,v in enumerate(values) if v==price]
+ def snapshot(minutes,tf):
+-    if tf not in (1,3,5,15):raise ValueError('scope')
++    if type(tf) is not int or tf not in PERIODS:raise ValueError('scope')
+     if len(minutes)!=tf*8:raise ValueError('length')
+     check(minutes,tf)
+     def compare(side,j,op):
+@@ -24,9 +24,14 @@
+         x=classify(['pair',side,a,tf,side,b,tf])
+         return [ia,[i+4 for i in ib],x['term'],x['reason']]
+     return [tf,minutes[-1][0]+60,compare('H',2,max),compare('L',3,min)]
+-def stream(m):
+-    check(m)
+-    for tf in (1,3,5,15):
++def stream(m, *, periods=(1,3,5,15)):
++    # Validate all requested scales before yielding anything. Never shift an input.
++    if (not isinstance(periods, (tuple, list)) or not periods or
++        any(type(t) is not int or t not in PERIODS for t in periods) or
++        len(set(periods)) != len(periods)):
++        raise ValueError('periods')
++    check(m, 60 if 60 in periods else 15)
++    for tf in periods:
+         width=tf*8
+         for j in range(0,len(m)-width+1,width):yield snapshot(m[j:j+width],tf)
+ if __name__=='__main__':
