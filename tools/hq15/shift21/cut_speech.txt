@@ -10,6 +10,7 @@ right added lines [(1, 117), (2, 34), (3, 18), (4, 4), (5, 1), (6, 1), (8, 1)] l
 no direct neighbour [(43, 399, 403, (45, 46, 47, 48)), (104, 753, 757, (106, 107, 108, 109, 110)), (131, 855, 863, (133, 134, 135, 136)), (143, 923, 926, (145, 146, 147, 148, 149)), (167, 1092, 1096, (169, 170, 171, 172, 173, 174)), (208, 1312, 1314, (210, 211, 212, 213, 214))]
 left added lines [(1, 73), (2, 26), (3, 7), (4, 6), (5, 3), (7, 1)] largest (7, 137, 855, 863)
 no direct neighbour [(37, 343, 348, (32, 33, 34, 35)), (40, 350, 354, (34, 35, 36, 37, 38)), (50, 399, 403, (45, 46, 47, 48)), (107, 737, 741, (102, 103, 104, 105)), (183, 1135, 1141, (180, 181))]
+meaning review 855 866 windows fully containing (134, 135, 136) all hits 7 archived records [14, 14]
 meaning review 1088 1104 windows fully containing (170, 171, 172, 173) all hits 12 archived records [24, 24]
 meaning review 1092 1096 windows fully containing (169, 170, 171, 172, 173, 174) all hits 9 archived records [18, 18]
 meaning review 1099 1104 windows fully containing (170, 171, 172, 173, 174, 175, 176) all hits 9 archived records [18, 18]
