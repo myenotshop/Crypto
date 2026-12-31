@@ -29,5 +29,10 @@ rejected clarify.tsv sound 9
 rejected clarify.tsv sound 9
 rejected clarify.tsv sound 9
 rejected clarify.tsv sound 9
-checks 31 / cards and cues 3617 / anchors 325 / internal references 1680
+rejected clarify.tsv period 69
+rejected clarify.tsv period 15
+rejected clarify.tsv period 25
+rejected clarify.tsv period 29
+rejected clarify.tsv period 29
+checks 36 / cards and cues 3617 / anchors 325 / internal references 1680
 {"main":1244,"withExtra":1381,"notes":367,"notesOnly":79,"examplesOutside":47,"examplesMoved":7,"flagsOutside":14,"flagsMoved":8,"links":651,"touched":95,"partial":33}
