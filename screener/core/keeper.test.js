@@ -152,3 +152,19 @@ test('копия: восстановление ставит паузу, преж
 test('отозванное устройство остаётся отозванным после перезапуска',async()=>{
  const w=world();await w.go(60000);A.equal(w.k.revoked('d2'),false);A.ok(w.k.revoke('d2'));A.ok(w.k.revoked('d2'));w.open();A.ok(w.k.revoked('d2'));A.equal(w.k.revoked('d1'),false);
 });
+// Журнал заново из первых n записей: суммы верны.
+const part=(log,n,more=[])=>{let prev='',text='';for(const r of [...log.slice(0,n),...more]){const x=Keeper.line(prev,r);prev=x.hash;text+=x.text}return text};
+test('пропущенный номер записи и ответ старше уже виденного не проходят и после перезапуска',async()=>{
+ const w=world();await w.go(3*H,30000);const log=w.log();w.f.text=part(log,5,[{...log[5],n:9}]);w.open();A.match(w.k.view().dead,/повреждён/);
+ w.f.text=part(log,log.length);w.m.now+=5000;w.open();w.m.fail='stale';w.m.stale=80000;const a=await w.k.look();A.equal(a.ok,false);A.match(a.why,/устаревший/);A.equal(w.k.view().protection==='ok',false);
+});
+test('ждущее «Закрыть» не трогает план, появившийся в той же записи, что и выход',async()=>{
+ let seen=0;
+ for(let seed=1;seed<60&&seen<2;seed++){
+  const w=world(seed,{at:START+30000});await w.go(100*H,H/2);const log=w.log(),i=log.findIndex(r=>r.k==='step'&&r.bars===1&&r.events.some(e=>e.type==='exit')&&r.events.some(e=>e.type==='plan'));if(i<0)continue;
+  const step=log[i],old=log.slice(0,i).findLast(r=>r.state).state,plan=step.events.find(e=>e.type==='plan');if(!old.pos)continue;seen++;
+  w.f.text=part(log,i);w.m.now=step.now-60000;w.open();w.m.fail='offline';A.ok(w.send(own,'close').ok);w.m.now=step.now;w.m.fail='';await w.k.look();
+  let v=w.k.view();A.equal(v.deal,plan.t);A.equal(v.closing,false);await w.go(120000);v=w.k.view();A.equal(v.deal,plan.t);A.equal(v.events.filter(e=>e.why==='stas').length,0);
+ }
+ A.ok(seen);
+});

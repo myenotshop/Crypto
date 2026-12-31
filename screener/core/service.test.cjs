@@ -66,10 +66,13 @@ test('права по сети: адрес, страница, ключ, код; 
  const [a,b]=await Promise.all([w.ask('command',c),w.ask('command',command(v,'close'),{token:two})]);A.ok(a.x.ok&&b.x.ok);
  await until(async()=>(await w.state()).deal!==v.deal,'закрытие');
  A.equal((await w.ask('command',c,{token:two})).status,409);
- const me=(await w.ask('state',{},{token:two})).x.me.id;A.ok((await w.ask('revoke',{id:me})).x.ok);A.equal((await w.ask('state',{},{token:two})).status,401);
+ const me=(await w.ask('state',{},{token:two})).x.me.id;fs.mkdirSync(path.join(w.dir,'devices.json.tmp'));A.ok((await w.ask('revoke',{id:me})).x.ok);A.equal((await w.ask('state',{},{token:two})).status,401);
  w.p.kill('SIGKILL');await w.p.gone;await w.start([]);
  A.deepEqual((await w.ask('command',c)).x,{ok:a.x.ok,why:a.x.why,repeat:true});A.equal((await w.ask('state',{},{token:two})).status,401);A.equal((await w.ask('state',{},{token:eye})).status,200);
  A.equal((await w.state()).events.filter(e=>e.type==='exit'&&e.opened===v.deal).length,1);
+ // Срок ключа вышел: подменяем дату в файле устройств.
+ fs.rmdirSync(path.join(w.dir,'devices.json.tmp'));const file=path.join(w.dir,'devices.json'),kept=fs.readFileSync(file,'utf8'),list=JSON.parse(kept);
+ w.p.kill('SIGKILL');await w.p.gone;fs.writeFileSync(file,JSON.stringify(list.map(d=>d.role==='view'?{...d,until:Date.now()-1}:d)));await w.start([]);A.equal((await w.ask('state',{},{token:eye})).status,401);A.equal((await w.ask('state')).status,200);
  const all=w.journal()+fs.readFileSync(path.join(w.dir,'devices.json'),'utf8')+fs.readdirSync(path.join(w.dir,'copies')).map(f=>fs.readFileSync(path.join(w.dir,'copies',f),'utf8')).join('');
  for(const t of [w.token,eye,two,code])A.ok(!all.includes(t));A.ok(!w.journal().includes(JSON.parse(fs.readFileSync(path.join(w.dir,'devices.json')))[0].key));
 });
