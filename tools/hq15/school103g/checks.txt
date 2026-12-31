@@ -67,6 +67,7 @@ chains 699 max 43
 review after change 62 65,74 71 3
 review after change 69 12,16,67,68 30,48,49,51,52,53,54,55,57,61,62,63,65,66,71,74,86,88,89 23
 review after change 18 46,77,80 12,30,47,48,49,50,51,52,53,54,55,57,61,62,63,65,66,67,68,71,74,78,79,81,82,83,85,86,87,88,89 34
+103G follow-up: HH LL before CONF, HL LH after, confluence, frame attribution
 8 required and 3 additional corrections checked for presence. Further review pending.
 rejected roles.txt ValueError: stale edges.tsv
 rejected roles.txt ValueError: circular support
@@ -89,6 +90,9 @@ rejected speech.tsv ValueError: SRT order
 rejected links.tsv ValueError: edges
 rejected examples.txt ValueError: unique frames
 rejected examples.txt KeyError: 385001
+rejected bridges.txt ValueError: bridge 5
+rejected guide.md ValueError: factors
+rejected timing.md ValueError: attribution
 rejected bridges.txt ValueError: bridge
 rejected bridges.txt ValueError: bridges.md
 restored

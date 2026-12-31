@@ -32,6 +32,9 @@ with tempfile.TemporaryDirectory() as d:
         ('verify.py','links.tsv','10,21\t','10,22\t'),
         ('examples.py','examples.txt','290072,290073','290073,290072'),
         ('examples.py','examples.txt','385000','385001'),
+        ('delta.py','bridges.txt','Роль HL или LH назначают','Роль HH или LL назначают'),
+        ('delta.py','guide.md','Требуется больше одного','Требуется один'),
+        ('delta.py','timing.md','271385','271384'),
         ('bridges.py','bridges.txt','11|26,27','12|26,27'),
         ('bridges.py','bridges.txt','не следует','следует')]:
         file=this/f

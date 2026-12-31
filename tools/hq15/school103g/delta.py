@@ -37,8 +37,12 @@ def validate():
     g=(root/'timing.md').read_text().split('id="tG"')[1].split('id="tH"')[0]
     check(all(t in g for t in ['1035–1038','1491–1496','2165–2168']),'timing')
     bridges=(root/'bridges.txt').read_text().splitlines()
-    for n,phrase in [(1,'отсутствие выраженного'),(5,'после CONF'),(6,'внутри тела'),(9,'9|12,16,48|64,65,67|')]:
+    for n,phrase in [(1,'отсутствие выраженного'),(5,'Роль HL или LH назначают после CONF. HH и LL отмечают раньше, после начала коррекции'),(6,'внутри тела'),(9,'9|12,16,48|64,65,67|')]:
         check(phrase in bridges[n-1],'bridge '+str(n))
+    check('Требуется больше одного' in cards[30] and 'фиксированного минимума нет' not in cards[30],'factors')
+    check('формувалося вище' in g and '271385' in g and 'school90/README.md#L41' in g,'attribution')
+    check('Роль структурной опоры назначают после CONF' not in bridges[4],'timing scope')
+    print('103G follow-up: HH LL before CONF, HL LH after, confluence, frame attribution')
     examples=(root/'examples.md').read_text()
     check(all(s in examples for s in ['271906','вне таблицы','Цього достатньо','294213, 294380 и 295855','295207 и 295240']),'examples')
     print('8 required and 3 additional corrections checked for presence. Further review pending.')
