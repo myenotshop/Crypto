@@ -23,4 +23,4 @@
 
 Старый код мог показать явный убыток как «неясно» только из-за имени монеты. Прежний бэктест это не задело: девять версий и все поля `progress.json` после правки совпали.
 
-В `claude/enot-core` не внесено. Применить из корня той ветки: `git apply backtest.patch`. Проверить: `node check.js ПУТЬ/screener/core`.
+Внесено в копию `claude/enot-core-data-copy`, в `claude/enot-core` нет. Применить из корня той ветки: `git apply backtest.patch`. Проверить: `node check.js ПУТЬ/screener/core`.

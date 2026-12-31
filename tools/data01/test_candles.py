@@ -325,6 +325,10 @@ class Files(unittest.TestCase):
                 return str(e) + '\n' + text.getvalue(), folder
         return '', folder
 
+    def report(self, folder):
+        with open(os.path.join(folder, 'check.jsonl'), encoding='utf8') as f:
+            return json.loads(f.readline())
+
     def test_written(self):
         self.coin('AUSDT')
         error, folder = self.run_main('AUSDT')
@@ -332,7 +336,9 @@ class Files(unittest.TestCase):
         with open(os.path.join(folder, 'AUSDT.json'), encoding='utf8') as f:
             got = json.load(f)
         self.assertEqual(len(got['rows']), 60 * 96)
-        self.assertEqual(got['check']['funding'], {'payments': 180, 'copies_removed': 0, 'interval_change_unsure': []})
+        self.assertEqual(sorted(got), ['funding', 'rows', 'symbol'])
+        self.assertEqual(sorted(os.listdir(folder)), ['AUSDT.json', 'check.jsonl'])
+        self.assertEqual(self.report(folder)['funding'], {'payments': 180, 'copies_removed': 0, 'interval_change_unsure': []})
         self.assertEqual(os.listdir(self.dir), ['out'])
 
     def test_one_bad_coin_writes_nothing(self):
@@ -355,8 +361,7 @@ class Files(unittest.TestCase):
         self.coin('NEWUSDT', ('2024-02',), born)
         error, folder = self.run_main('NEWUSDT')
         self.assertEqual(error, '')
-        with open(os.path.join(folder, 'NEWUSDT.json'), encoding='utf8') as f:
-            report = json.load(f)['check']
+        report = self.report(folder)
         self.assertEqual((report['listed'], report['first'], report['partial_listing_removed']), (born, born + 5 * M, 1))
         # Потерян первый день M15, минуты на месте.
         size = 15 * M

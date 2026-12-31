@@ -2,7 +2,8 @@
 
 python3 candles.py BTCUSDT,ENAUSDT 15m 2024-01 2026-06 НОВАЯ_ПАПКА
 
-Папка появляется, только если проверку прошли все монеты. Формат тот же, что у history.py months.
+Папка появляется, только если проверку прошли все монеты. Файлы монет те же, что были у history.py months,
+отчёт о проверке рядом в check.jsonl.
 Время в миллисекундах UTC. Июль–декабрь 2026 закрыты.
 """
 import concurrent.futures as futures
@@ -274,7 +275,9 @@ def main(symbols, frame, first, last, folder):
     try:
         for d in done:
             with open(os.path.join(temp, d['symbol'] + '.json'), 'w', encoding='utf8') as f:
-                json.dump(d, f, separators=(',', ':'))
+                json.dump({k: d[k] for k in ('symbol', 'rows', 'funding')}, f, separators=(',', ':'))
+        with open(os.path.join(temp, 'check.jsonl'), 'w', encoding='utf8') as f:
+            f.writelines(json.dumps({'symbol': d['symbol'], **d['check']}) + '\n' for d in done)
         os.rename(temp, folder)
     finally:
         shutil.rmtree(temp, ignore_errors=True)
