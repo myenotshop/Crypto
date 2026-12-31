@@ -1,0 +1,6 @@
+block,coin,bars,min_observed_step_bps,median_range_bps,flat_body,zero_volume,flat_range,equal_high,equal_low,strict_swings,plateau_edges,active,no_pierce,no_close,ended,edge,eligible,eligible_per_1000
+recent,BTC,8000,0.02042,6.71316,35,0,0,201,225,3441,500,417,219,44,62,0,92,11.5
+recent,ETH,8000,0.06358,7.13425,71,0,0,178,207,3512,448,427,238,34,75,1,79,9.875
+recent,LINK,8000,1.30599,7.96443,727,0,4,928,999,2702,1793,266,150,11,43,1,61,7.625
+recent,SOL,8000,1.66861,8.31393,981,0,0,1376,1378,2369,2388,179,98,15,27,0,39,4.875
+recent,XRP,8000,1.28361,7.47338,828,0,0,1083,1211,2530,2081,219,107,20,40,2,50,6.25
