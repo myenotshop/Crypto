@@ -23,13 +23,15 @@ class Table(unittest.TestCase):
         r = ask([row()], a='2023-01-01', b='2024-01-01')
         self.assertEqual((r['verdict'], len(r['near'])), ('нет записи', 1)); self.assertIn('790.0 дн.', seen.report('BTC', '2023-01-01', '2024-01-01', r))
     def test_other_coin(self): self.assertEqual(ask([row()], 'ETHUSDT')['verdict'], 'видели другую монету за это время')
+    def test_other_coin_nearby(self): self.assertEqual(ask([row('ETH', '2026-03-21')])['near'], [])
     def test_no_record(self): self.assertEqual(ask([row('ETH')], a='2023-01-01', b='2023-02-01')['verdict'], 'нет записи')
     def test_unknown_dates(self):
         self.assertEqual(ask([row(start='', end='')])['verdict'], 'возможно видели, даты неизвестны')
-        self.assertEqual(ask([row(start='', end='2026-03-05')])['verdict'], 'нет записи')
+        r = ask([row(start='', end='2026-03-05')]); self.assertEqual((r['verdict'], r['near'][0][1]), ('видели соседнее', 5))
+        self.assertIn('граница неизвестна', seen.report('BTC', '2026-03-10', '2026-03-20', r))
         self.assertEqual(ask([row(start='', end='2026-03-15')])['verdict'], 'возможно видели, даты неизвестны')
         self.assertEqual(ask([row(start='2026-03-15', end='')])['verdict'], 'возможно видели, даты неизвестны')
-        self.assertEqual(ask([row(start='2026-03-25', end='')])['verdict'], 'нет записи')
+        self.assertEqual(ask([row(start='2026-03-25', end='')])['near'][0][1], 5)
     def test_empty(self): self.assertEqual(ask([])['verdict'], 'нет записи')
     def test_all_coins(self): self.assertEqual(ask([row('*')], 'FIGHTUSDT')['verdict'], 'видели')
     def test_names(self):
@@ -38,11 +40,12 @@ class Table(unittest.TestCase):
             self.assertEqual(ask([row(have)], want)['verdict'], 'видели', want)
         self.assertEqual(ask([row('1INCH')], 'INCHUSDT')['verdict'], 'видели другую монету за это время')
         with self.assertRaises(ValueError): ask([row()], 'BTCUSD')
-        self.assertEqual([seen.plain(x) for x in ('1M', '1000', '1000PEPE', '42')], ['1M', '1000', 'PEPE', '42'])
+        self.assertEqual([seen.plain(x) for x in ('1M', '1000', '1000PEPE', '42', '1000X', 'MATIC', '1000LUNC', 'LUNA')], ['1M', '1000', 'PEPE', '42', 'X', 'POL', 'LUNC', 'LUNC'])
     def test_refuse(self):
         for a, b in (('2026-03-20', '2026-03-10'), ('2026-03-10', '2026-03-10'), ('10.03.2026', '2026-03-20'), ('2026-02-30', '2026-03-20')):
             with self.assertRaises(ValueError): ask([row()], a=a, b=b)
-        with self.assertRaises(ValueError): ask([row()], 'монета')
+        for s in ('монета', 'BTCUSD', 'BTCPERP', 'BTC/EUR', 'BTC-PERP', 'BTCUSDTUSDT', '--foo', '2025-01-01', '', 'USDT/'):
+            with self.assertRaises(ValueError, msg=s): ask([row()], s)
 
 class Rules(unittest.TestCase):
     def test_utc(self): self.assertEqual(seen.when('2026-01-01').timestamp(), 1767225600)
@@ -51,7 +54,14 @@ class Rules(unittest.TestCase):
             r = ask(rows, a='2020-01-01', b='2020-02-01'); self.assertIs(r['clean'], False)
             self.assertIn('Чистота не доказана', seen.report('BTC', '2020-01-01', '2020-02-01', r))
     def test_future(self):
-        self.assertEqual(ask([], a='2027-01-01', b='2027-02-01')['verdict'], 'ещё не наступило')
+        f = lambda rows, now='2026-12-31', a='2027-01-01': seen.ask(rows, 'BTC', a, '2027-02-01', '2027-01-01', now)
+        self.assertEqual(f([])['verdict'], 'ещё не наступило')
+        self.assertEqual((f([], '2027-01-05')['verdict'], f([], '2027-01-05', '2027-01-05')['verdict']), ('реестр устарел', 'ещё не наступило'))
+        self.assertIn('Дополни реестр', seen.report('BTC', '2027-01-01', '2027-02-01', f([], '2027-01-05')))
+        self.assertEqual(f([row(start='2027-01-05', end='2027-01-20')])['verdict'], 'видели')
+        r = f([row(start='2026-12-20', end='2026-12-31'), row(start='2026-12-26', end='', id='V')])
+        self.assertEqual((r['verdict'], sorted(x[1] for x in r['near'])), ('ещё не наступило', [0, 1]))
+        self.assertIn('в 1.0 дн.', seen.report('BTC', '2027-01-01', '2027-02-01', r))
         r = ask([], a='2026-12-31', b='2027-02-01')
         self.assertEqual((r['verdict'], r['future']), ('нет записи', True))
         self.assertIn('Часть окна позже', seen.report('BTC', '2026-12-31', '2027-02-01', r))
@@ -62,16 +72,28 @@ class Rules(unittest.TestCase):
         self.assertEqual(r['level'], 'исход'); self.assertIn('видели · исход', seen.report('BTC', '2026-03-10', '2026-03-20', r))
         self.assertEqual(ask([row(level='качество')])['level'], 'качество'); self.assertIsNone(ask([row('ETH')])['level'])
     def test_order(self):
-        rows = [row(start='2026-01-20', end='2026-03-01'), row('ETH'), row(start='', end='')]
-        self.assertEqual(ask(rows)['verdict'], 'видели соседнее')
+        rows = [row(start='', end=''), row('ETH'), row(start='2026-01-20', end='2026-03-01')]
+        self.assertEqual(ask(rows)['verdict'], 'возможно видели, даты неизвестны')
+        self.assertEqual(ask(rows[1:])['verdict'], 'видели соседнее')
         self.assertEqual(ask(rows + [row()])['verdict'], 'видели')
-        self.assertEqual(ask(rows[1:])['verdict'], 'возможно видели, даты неизвестны')
+        self.assertEqual(ask([row('ETH', start='', end='')])['verdict'], 'нет записи')
+    def test_report(self):
+        text = lambda rows, s='BTC', a='2026-03-10', b='2026-03-20': seen.report(s, a, b, ask(rows, s, a, b))
+        self.assertIn('Проверь написание', text([row(), row('*')], 'BTTC')); self.assertNotIn('Проверь написание', text([row()]))
+        self.assertIn('и ещё 3', text([row(start='', end='', id=str(i)) for i in range(12)]))
+        self.assertNotIn('и ещё', text([row(start='', end='', id=str(i)) for i in range(9)]))
+        self.assertIn('в 29.9 дн.', text([row()], a='2026-04-30T23:59', b='2026-05-10'))
     def test_nearest(self):
         rows = [row(start='2026-01-01', end='2026-01-05', id='F'), row(start='2026-03-22', end='2026-03-25', id='N')]
         self.assertEqual([(x[0]['id'], x[1]) for x in ask(rows)['near']], [('N', 2), ('F', 64)])
     def test_overlap(self):
         rows = [row('BTC ETH', id='A'), row('ETH SOL', '2026-03-15', '2026-05-01', id='B'), row('BTC', '2026-04-11', '2026-05-01', id='C'), row('*', id='D')]
         o = seen.overlap(rows, 'A', 'B'); self.assertEqual((o['coins'], o['start'], o['end']), (['ETH'], seen.when('2026-03-15'), seen.when('2026-04-01')))
+        rows += [row(start='2026-03-20', end='', id='E'), row(start='', end='2026-01-01', id='F')]
+        self.assertTrue(seen.overlap(rows, 'A', 'E')['maybe']); self.assertTrue(seen.overlap(rows, 'E', 'A')['maybe'])
+        for x in (('F', 'A'), ('A', 'F')): self.assertEqual((seen.overlap(rows, *x)['maybe'], seen.overlap(rows, *x)['gap']), (False, 59))
+        rows.append(row(start='2026-04-01', end='2026-04-02', id='G')); self.assertEqual((seen.overlap(rows, 'A', 'G')['gap'], seen.overlap(rows, 'G', 'A')['start']), (0, None))
+        with self.assertRaises(ValueError): seen.overlap(rows, 'A', 'нет')
         o = seen.overlap(rows, 'A', 'C'); self.assertEqual((o['start'], o['gap']), (None, 10))
         self.assertEqual(seen.overlap(rows, 'D', 'B')['coins'], ['ETH', 'SOL'])
         self.assertEqual(seen.overlap(rows, 'B', 'D')['coins'], ['ETH', 'SOL'])
@@ -82,19 +104,21 @@ class Rules(unittest.TestCase):
     def test_map(self):
         rows = [row(start='2026-03-31T23:59', end='2026-05-01'), row(start='2026-06-01', end='2026-12-31', level='цена'), row(start='2026-05-10', end='2026-05-11', level='качество'), row(start='', end='', id='V')]
         m = seen.month_map(rows, 'BTC'); self.assertEqual((list(m)[0], list(m)[-1]), (2020, 2026))
+        self.assertEqual(seen.month_map([row(level='неизвестно')], 'BTC')[2026], '··?·········')
+        self.assertEqual(list(seen.month_map([row(start='2018-05-01')], 'BTC'))[0], 2018)
         self.assertEqual((m[2025], m[2026]), ('·' * 12, '··ИИкЦЦЦЦЦЦЦ'))
 
 class File(unittest.TestCase):
     def load(self, *rows):
         with tempfile.TemporaryDirectory() as d:
-            p, l = Path(d) / 'r.csv', Path(d) / 'l.json'; l.write_text('{"m":["AAA"]}')
+            p, l = Path(d) / 'r.csv', Path(d) / 'l.json'; l.write_text('{"m":["AAA"],"e":[],"s":"BTC"}')
             with open(p, 'w', encoding='utf8', newline='') as f:
                 w = csv.writer(f); w.writerow('id who symbols series start end level role purpose source note'.split()); w.writerows(rows)
             return seen.load(p, l)
     def good(self, **k): return list({**dict(id='A', who='', symbols='BTC', series='', start='2026-01-01', end='2026-02-01', level='исход', role='', purpose='', source='док', note=''), **k}.values())
     def test_bad_rows(self):
         self.assertEqual(self.load(self.good(symbols='@m'))[0]['coins'], {'AAA'})
-        for k in (dict(level='чисто'), dict(source=''), dict(symbols=''), dict(end='2026-01-01'), dict(end='2025-01-01'), dict(start='01.01.2026')):
+        for k in (dict(level='чисто'), dict(source=''), dict(symbols=''), dict(end='2026-01-01'), dict(end='2025-01-01'), dict(start='01.01.2026'), dict(symbols=' '), dict(symbols='@e'), dict(symbols='@s'), dict(symbols='@нет'), dict(symbols='BTCUSDT'), dict(symbols='BTCUSDC'), dict(source=' '), dict(end='2027-01-02'), dict(start='2027-01-02', end='')):
             with self.assertRaises(ValueError, msg=k): self.load(self.good(**k))
         with self.assertRaises(ValueError): self.load(self.good(), self.good())
     def test_registry(self):
