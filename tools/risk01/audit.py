@@ -4,6 +4,7 @@ Money comes only from raw facts, in fractions, by another route: equity is cash
 flow plus the open quantity at the last price, without lots or reserves.
 Decisions are re-tested against the limits. Usage: python3 audit.py journal.jsonl
 """
+from datetime import datetime, timedelta, timezone
 from fractions import Fraction as F
 import json
 import sys
@@ -17,6 +18,9 @@ def recount(rows):
     start = rows[0]['event']
     initial = F(start['cash'])
     limits = {k: None if v is None else F(v) for k, v in start['limits'].items()}
+    shift = start['limits']['day_offset_min']
+    zone = None if shift is None else timezone(timedelta(minutes=shift))
+    known_equity, today, base, banned = [], None, None, False   # known_equity: (date, amount)
     spec, price, orders, fills, fee, charge, credited, owner = ({} for _ in range(8))
     cancelled, unbooked, halted = set(), False, False
     peak = low = F(0)
@@ -44,6 +48,11 @@ def recount(rows):
     for n, row in enumerate(rows, 1):
         e, out, kind = row['event'], row['outcome'], row['event']['type']
         result = out['outcome']
+        if zone and result != 'conflict':
+            moment = datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(milliseconds=e['received_ms'])
+            date = moment.astimezone(zone).date()
+            if date != today:
+                today, banned = date, False
         before = dict(state) if n > 1 else None
         if result == 'conflict':
             unbooked = True
@@ -130,10 +139,23 @@ def recount(rows):
         equity = top if len(fee) == len(fills) else None
         if equity is not None:
             peak = max(peak, equity)
+            known_equity.append((today, equity))
+        # Larger of the last amount before today and the first one today.
+        here = [i for i, (d, _) in enumerate(known_equity) if d == today]
+        base = None
+        if zone and known_equity:
+            i = here[0] if here else len(known_equity)
+            base = max(x for _, x in known_equity[max(i - 1, 0):i + 1])
+        ban_before = banned
+        if base is not None and top is not None and limits['day_loss'] is not None:
+            banned = banned or base - top >= limits['day_loss']
+        if banned != row['state']['day_halted']:
+            bad.append((n, 'day ban', str(row['state']['day_halted']), str(banned)))
         if top is not None:
             low = max(low, peak - top)
         state = dict(realized=realized, held=held, reserved=reserved, costs=costs, due=due, risk=risk,
-                     equity=equity, peak=peak, max_drawdown=low)
+                     equity=equity, peak=peak, day_start=base,
+                     day_loss=None if equity is None or base is None else base - equity, max_drawdown=low)
         stored = row['state']
         for k, v in state.items():
             if (None if stored[k] is None else F(stored[k])) != v:
@@ -149,7 +171,7 @@ def recount(rows):
         if halted and not stored['halted']:
             bad.append((n, 'halt disappeared', None, None))
         if kind == 'order' and result == 'accepted':
-            if halted:
+            if halted or ban_before:
                 bad.append((n, 'entry after halt', None, None))
             if None in limits.values() or before['equity'] is None:
                 bad.append((n, 'entry with an unknown limit or equity', None, None))
@@ -161,6 +183,8 @@ def recount(rows):
                     bad.append((n, 'risk above limit', str(own), str(risk)))
                 if peak - equity + to_stop >= limits['drawdown']:
                     bad.append((n, 'no room before drawdown limit', None, None))
+                if base - equity + to_stop >= limits['day_loss']:
+                    bad.append((n, 'no room before day limit', None, None))
         halted = bool(stored['halted'])
     return bad
 

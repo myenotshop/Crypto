@@ -9,7 +9,9 @@ from pathlib import Path
 from account import Account, Book, TornTail, canon
 from audit import recount
 
-LIMITS = dict(order_risk='50', total_risk='80', drawdown='100', mark_age_ms=1000)
+LIMITS = dict(order_risk='50', total_risk='80', drawdown='100', mark_age_ms=1000,
+              day_loss='100', day_offset_min=0)
+DAY = 86_400_000
 
 
 class Feed:
@@ -103,7 +105,7 @@ class Checks(unittest.TestCase):
 
     def test_same_numbers_as_the_earlier_fixed_case(self):
         # reserve() in tools/hq13/risk.py at 85949ae3: end 20086, drawdown 70.
-        f = feed('20100', order_risk='10000', total_risk='20000', drawdown='20000')
+        f = feed('20100', order_risk='10000', total_risk='20000', drawdown='20000', day_loss='20000')
         for c in 'AB':
             f.order(c, price='10000', stop='9000', fee_rate='0.0007')
         self.state(f, free='86', reserved='20014')
@@ -366,6 +368,90 @@ class Checks(unittest.TestCase):
         self.assertEqual(f.mark('50', occurred_ms=5)['outcome'], 'late')
         self.state(f, equity='999.9')
 
+    # R12
+    def test_day_limit_boundary(self):
+        for price, banned in (('80.11', False), ('80.1', True), ('80.09', True)):
+            f = feed(day_loss='20')
+            f.order()
+            f.fill('x1')
+            f.mark(price)
+            self.state(f, day_halted=banned, halted=[])
+        f.mark('100')
+        self.state(f, day_halted=True, day_loss='0.1')
+        self.assertEqual(f.order('B')['reason'], 'day_halted')
+        self.assertEqual(f.close('c1')['outcome'], 'accepted')
+        self.assertEqual(feed(day_loss='11.19').order()['outcome'], 'accepted')
+        self.assertEqual(feed(day_loss='11.189').order()['reason'], 'day_room')
+
+    # R13
+    def test_day_changes_exactly_on_time(self):
+        for offset in (0, 120, -300):
+            f = feed(day_loss='20', day_offset_min=offset, mark_age_ms=DAY)
+            f.order()
+            f.fill('x1')
+            f.mark('75')
+            midnight = -offset * 60_000 % DAY or DAY
+            f.t = midnight - 2
+            self.assertEqual(f.order('B', qty='0.1')['reason'], 'day_halted')
+            self.assertEqual(f.t, midnight - 1)
+            self.assertEqual(f.order('C', qty='0.1')['outcome'], 'accepted')
+            self.state(f, day_halted=False, day_start='974.9', day_loss='0')
+
+    # R14
+    def test_gap_over_midnight(self):
+        f = feed(day_loss='20')
+        f.order()
+        f.fill('x1')
+        f.t = DAY
+        f.mark('75')
+        self.state(f, day_start='999.9', day_loss='25', day_halted=True, halted=[])
+
+    # R15
+    def test_day_loss_is_from_day_start(self):
+        f = feed(day_loss='20')
+        f.order()
+        f.fill('x1')
+        f.mark('130')
+        f.mark('100.1')
+        self.state(f, day_loss='0', day_halted=False, max_drawdown='29.9')
+
+    # R16
+    def test_new_day_keeps_the_general_halt(self):
+        f = feed(day_loss='20', drawdown='20')
+        f.order()
+        f.fill('x1', qty='0.8', fee='0.08')
+        f.mark('70')
+        self.state(f, day_halted=True, halted=['drawdown'], working={'A': ['0.2', 'cancelling']})
+        f.t = DAY
+        f.mark('70')
+        self.state(f, day_halted=False, halted=['drawdown'])
+        self.assertEqual(f.order('B')['reason'], 'halted')
+
+    def test_day_ban_cancels_working_orders(self):
+        f = feed(day_loss='20')
+        f.order(qty='1')
+        f.fill('x1', qty='0.8', fee='0.08')
+        f.mark('70')
+        self.state(f, halted=[], day_halted=True, working={'A': ['0.2', 'cancelling']})
+
+    # R17
+    def test_price_unknown_at_midnight(self):
+        f = feed(day_loss='20')
+        f.order()
+        f.fill('x1')
+        f.mark(None)
+        f.t = DAY
+        self.assertEqual(f.order('B')['reason'], 'unknown_equity')
+        f.mark('90')
+        self.state(f, day_start='999.9', day_loss='10', day_halted=False)
+
+    def test_day_breach_through_unknown_fee(self):
+        f = feed(day_loss='15')
+        f.order()
+        f.fill('x1', fee=None)
+        f.mark('85')
+        self.state(f, equity=None, day_halted=True, halted=[])
+
     # R7
     def test_halt_is_latched_and_exit_stays_open(self):
         f = feed(drawdown='20')
@@ -547,12 +633,13 @@ def random_rows(seed):
     rows = []
 
     def go(kind, **x):
-        e = f.make(kind, **x)
+        e = f.make(kind, after=DAY // 3 if r.random() < .05 else 1, **x)
         out = a.apply(e)
         rows.append(dict(event=e, outcome=out, state=a.view()))
         return out
     limits = dict(order_risk=r.choice(['12', '30', '60']), total_risk=r.choice(['20', '60', '120']),
-                  drawdown=r.choice(['25', '60', '150']), mark_age_ms=r.choice([5, 30]))
+                  drawdown=r.choice(['25', '60', '150']), mark_age_ms=r.choice([5, 30, DAY]),
+                  day_loss=r.choice(['15', '40', '500']), day_offset_min=r.choice([0, 120, -300]))
     go('open', account='r', currency='U', cash=r.choice(['300', '1000']), limits=limits)
     mult = dict(X='1', Y='0.5')
     for s in mult:
@@ -619,16 +706,18 @@ class Recount(unittest.TestCase):
             self.assertEqual(recount(rows), [], seed)
             for row in rows:
                 out = row['outcome']
-                for k in (out['outcome'], out.get('reason'), *out.get('halt', ())):
+                for k in (out['outcome'], out.get('reason'), *out.get('halt', ()), *(['day_ban'] if 'halt_day' in out else [])):
                     seen[k] = seen.get(k, 0) + 1
         # The histories must really reach these cases.
         for k in ('accepted', 'filled', 'credited', 'booked', 'drawdown', 'halted', 'cash', 'total_risk',
-                  'order_risk', 'drawdown_room', 'unknown_equity', 'stale_mark', 'fill_after_cancel'):
+                  'order_risk', 'drawdown_room', 'unknown_equity', 'stale_mark', 'fill_after_cancel',
+                  'day_ban', 'day_halted', 'day_room'):
             self.assertGreater(seen.get(k, 0), 5, k)
 
     def test_recount_notices_wrong_numbers(self):
         rows = random_rows(1)
-        for key in ('free', 'reserved', 'held', 'due', 'realized', 'costs', 'equity', 'peak', 'max_drawdown', 'risk'):
+        for key in ('free', 'reserved', 'held', 'due', 'realized', 'costs', 'equity', 'peak', 'max_drawdown', 'risk',
+                    'day_start', 'day_loss'):
             broken = json.loads(json.dumps(rows))
             n = next(i for i in range(len(rows) - 1, -1, -1) if rows[i]['state'][key] is not None)
             broken[n]['state'][key] = str(D(broken[n]['state'][key]) + D('0.01'))

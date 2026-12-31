@@ -17,7 +17,9 @@ D = Decimal
 ZERO = D(0)
 EXACT = Context(prec=200, traps=[Inexact, InvalidOperation])
 NUMBER = re.compile(r'-?\d{1,15}(\.\d{1,12})?')
-LIMITS = ('order_risk', 'total_risk', 'drawdown', 'mark_age_ms')
+AMOUNTS = ('order_risk', 'total_risk', 'drawdown', 'day_loss')
+LIMITS = (*AMOUNTS, 'mark_age_ms', 'day_offset_min')
+DAY_MS = 86_400_000
 FIELDS = {
     'open': 'account currency cash limits',
     'instrument': 'symbol multiplier tick qty_step',
@@ -155,6 +157,9 @@ class State:
         self.peak = self.max_dd = ZERO
         self.dd_complete = True
         self.clock = 0
+        self.last_equity = None     # last known one, survives a gap in prices
+        self.day = self.day_start = None
+        self.day_halted = False
 
     @property
     def reserved(self):
@@ -188,6 +193,16 @@ class State:
     def equity(self):
         return None if self.unknown_fee else self.ceiling()
 
+    def roll_day(self):
+        """A new day lifts only the day ban. Offset is local time minus UTC."""
+        offset = self.limits['day_offset_min']
+        day = None if offset is None else (self.clock + offset * 60_000) // DAY_MS
+        if day != self.day:
+            self.day, self.day_start, self.day_halted = day, None, False
+
+    def day_base(self):
+        return self.last_equity if self.day_start is None else self.day_start
+
 
 class Account:
     """apply(event) -> outcome. The state changes completely or not at all."""
@@ -211,7 +226,10 @@ class Account:
                 need(event['occurred_ms'] <= event['received_ms'], 'fact from the future')
                 need((event['type'] == 'open') == (s.limits is None), 'open must come first and once')
                 s.clock = event['received_ms']
+                if s.limits is not None:
+                    s.roll_day()
                 outcome = getattr(self, '_' + event['type'])(s, event)
+                s.roll_day()
             self._settle(s, outcome)
             self.s = s
             if not old:
@@ -231,11 +249,15 @@ class Account:
     def _halt(s, why, outcome):
         if why not in s.halted:
             s.halted.append(why)
+        Account._stop_entries(s)
+        outcome['halt'] = list(s.halted)
+        return outcome
+
+    @staticmethod
+    def _stop_entries(s):
         for e in s.entries.values():
             if e.status == 'open' and e.left:
                 e.status = 'cancelling'
-        outcome['halt'] = list(s.halted)
-        return outcome
 
     def _settle(self, s, outcome):
         """After every event: identity, negative cash, drawdown."""
@@ -248,6 +270,10 @@ class Account:
             s.dd_complete = False
         else:
             s.peak = max(s.peak, equity)
+            if s.day_start is None:
+                # A gap over midnight belongs to the new day.
+                s.day_start = equity if s.last_equity is None else max(s.last_equity, equity)
+            s.last_equity = equity
         if top is not None:
             # With an unknown fee this is a lower bound, enough to prove a breach.
             fall = s.peak - top
@@ -255,6 +281,11 @@ class Account:
             limit = s.limits['drawdown']
             if limit is not None and fall >= limit:
                 self._halt(s, 'drawdown', outcome)
+            limit = s.limits['day_loss']
+            if limit is not None and s.day is not None and s.day_base() - top >= limit:
+                s.day_halted = True
+                self._stop_entries(s)
+                outcome['halt_day'] = True
 
     # Setup and prices
 
@@ -262,9 +293,11 @@ class Account:
         need(type(e['limits']) is dict and set(e['limits']) == set(LIMITS), 'limits')
         s.name, s.currency = ident(e['account']), ident(e['currency'])
         s.initial = s.cash = s.peak = num(e['cash'], 0, True)
-        age = e['limits']['mark_age_ms']
-        s.limits = {k: num(e['limits'][k], 0, True, null=True) for k in LIMITS[:3]}
+        age, offset = e['limits']['mark_age_ms'], e['limits']['day_offset_min']
+        need(offset is None or (type(offset) is int and -720 <= offset <= 840), 'day offset')
+        s.limits = {k: num(e['limits'][k], 0, True, null=True) for k in AMOUNTS}
         s.limits['mark_age_ms'] = None if age is None else ms(age)
+        s.limits['day_offset_min'] = offset
         return dict(outcome='opened')
 
     def _instrument(self, s, e):
@@ -311,6 +344,8 @@ class Account:
             return 'terms', None
         if s.halted:
             return 'halted', None
+        if s.day_halted:
+            return 'day_halted', None
         if e['received_ms'] >= new.expires:
             return 'expired', None
         for k in LIMITS:
@@ -330,6 +365,8 @@ class Account:
         worst = equity - new.risk - sum((x.to_stop(s.marks[x.symbol][1]) for x in active), ZERO)
         if s.peak - worst >= s.limits['drawdown']:
             return 'drawdown_room', None
+        if s.day_base() - worst >= s.limits['day_loss']:
+            return 'day_room', None
         if new.reserve > s.free:
             return 'cash', None
         return None, new
@@ -504,6 +541,7 @@ class Account:
         with localcontext(EXACT):
             s = self.s
             equity = s.equity()
+            base = s.day_base() if s.day is not None else None
             return dict(
                 free=text(s.free), reserved=text(s.reserved), held=text(s.held), due=text(s.owed),
                 realized=text(s.realized), costs=text(s.costs), equity=text(equity),
@@ -512,6 +550,8 @@ class Account:
                 risk=text(sum((e.risk for e in s.entries.values()), ZERO)),
                 positions={k: text(e.held_qty) for k, e in sorted(s.entries.items()) if e.lots},
                 working={k: [text(e.left), e.status] for k, e in sorted(s.entries.items()) if e.working},
+                day=s.day, day_start=text(base), day_halted=s.day_halted,
+                day_loss=None if equity is None or base is None else text(base - equity),
                 halted=list(s.halted), unresolved=list(s.unresolved))
 
 
@@ -532,7 +572,7 @@ class Book:
         return book
 
     def _line(self, event, outcome, account):
-        row = dict(schema=1, journal_id=self.id, seq=self.seq + 1, prev=self.head,
+        row = dict(schema=2, journal_id=self.id, seq=self.seq + 1, prev=self.head,
                    event=event, outcome=outcome, state=account.view())
         row['hash'] = hashlib.sha256(canon(row).encode()).hexdigest()
         return row
