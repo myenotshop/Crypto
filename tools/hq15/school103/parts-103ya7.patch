@@ -1,0 +1,196 @@
+--- a/screener/core/windows31/Collect.py
++++ b/screener/core/windows31/Collect.py
+@@ -1,5 +1,6 @@
+ """Л1, локальный сбор для преподавателей. Python 3.10+. Без отправки и установки."""
+ from pathlib import Path
++from contextlib import contextmanager
+ import datetime
+ import hashlib
+ import importlib.util
+@@ -78,7 +79,83 @@
+                        for pair,(v,pos) in peaks.items()])
+ 
+ 
++def local_root(root):
++    cr.check(root.is_absolute() and '|' not in str(root) and
++             not str(root).startswith(('//', chr(92)*2)), 'local path required')
++    if os.name == 'nt':
++        import ctypes
++        cr.check(ctypes.windll.kernel32.GetDriveTypeW(root.anchor) in (2, 3), 'local drive')
++    cr.regular(root, True)
++
++
++def remembered():
++    """Use only the explicit L1 preference of the 4.3 coordinator."""
++    try:
++        home = Path(os.environ['LOCALAPPDATA'])
++        local_root(home)
++        pref = home/'EnotStudy'/'0518'/'folder.json'
++        cr.check(0 < cr.regular(pref).st_size <= 65536, 'bad preference')
++        name = json.loads(cr.read(pref))
++        cr.check(isinstance(name,str) and '\0' not in name, 'invalid folder')
++        saved = Path(name)
++        local_root(saved)
++        choices = []
++        for folder in (saved, saved/'L1-Unpacked'):
++            try:
++                cr.regular(folder,True)
++                for n in range(1,9):
++                    cr.regular(folder/f'L1-{n:02d}-of-08'/'video.bin')
++            except FileNotFoundError:
++                continue
++            choices.append(folder)
++        return choices[0] if len(choices)==1 else None
++    except (OSError,ValueError,TypeError,KeyError,RecursionError):
++        return None
++
++
++class Parts:
++    """Verified, seekable FFmpeg input. Never substitutes for comparing two copies."""
++    def __init__(self, root):
++        local_root(root)
++        self.root = root
++        self.paths = tuple(root/f'L1-{n:02d}-of-08'/'video.bin' for n in range(1,9))
++        self.before = self.snapshot()
++        digest = hashlib.sha256()
++        for i, path in enumerate(self.paths, 1):
++            with path.open('rb') as f:
++                for block in iter(lambda: f.read(4194304), b''):
++                    digest.update(block)
++            print(f'Проверено частей {i}/8', flush=True)
++        cr.check(digest.hexdigest() == cr.VIDEO and self.snapshot() == self.before,
++                 'incorrect or unstable parts')
++
++    def snapshot(self):
++        cr.regular(self.root, True)
++        entries = []
++        for path in self.paths:
++            cr.regular(path.parent, True)
++            cr.check(list(path.parent.iterdir()) == [path], 'unexpected part contents')
++            s = cr.regular(path)
++            entries.append((s.st_dev,s.st_ino,s.st_size,s.st_mtime_ns,s.st_ctime_ns))
++        cr.check(len({s[:2] for s in entries}) == 8, 'reused part')
++        cr.check(all(s[2] == cr.LIMIT for s in entries[:7]) and
++                 0 < entries[7][2] <= cr.LIMIT, 'incorrect size')
++        return tuple(entries)
++
++    def input(self):
++        cr.check(self.snapshot() == self.before, 'parts changed')
++        return 'concat:' + '|'.join('file:' + p.as_posix() for p in self.paths)
++
++
++def media_input(src):
++    if isinstance(src, Parts):
++        return 'concat,file,pipe', src.input()
++    return 'file,pipe', src
++
++
+ def stamp(src):
++    if isinstance(src, Parts):
++        return src.snapshot()
+     info = cr.regular(src)
+     return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
+ 
+@@ -125,14 +202,16 @@
+ 
+ 
+ def probe(exe, src):
++    protocols, src = media_input(src)
+     fields = 'format=duration,start_time:stream=index,codec_type,codec_name,width,height,sample_rate,channels,avg_frame_rate,start_time,duration'
+-    data = invoke([exe,'-v','error','-protocol_whitelist','file,pipe',
++    data = invoke([exe,'-v','error','-protocol_whitelist',protocols,
+                    '-show_entries',fields,'-of','json',src])
+     return json.loads(data)
+ 
+ 
+ def extract(exe, src, start, stop=None):
+-    command = [exe,'-v','error','-nostdin','-xerror','-protocol_whitelist','file,pipe',
++    protocols, src = media_input(src)
++    command = [exe,'-v','error','-nostdin','-xerror','-protocol_whitelist',protocols,
+                '-ss',f'{start/1000:.3f}','-i',src,'-map','0:v:0',
+                '-map_metadata','-1','-map_chapters','-1','-vsync','0']
+     if stop is None:
+@@ -205,17 +284,30 @@
+         item.update(keep(z,key,raw))
+ 
+ 
++@contextmanager
++def archive(output):
++    with output.open('xb') as handle:
++        try:
++            with zipfile.ZipFile(handle,'w') as z:
++                yield z
++        except BaseException:
++            handle.close()
++            output.unlink(missing_ok=True)
++            raise
++
++
+ def collect(folder=None, src=None, parts=None, destination=HERE):
+     now = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
+     output = destination/f'L1-Review-{now}-{secrets.token_hex(3)}.zip'
+-    report = dict(revision='G60-1+103ya5',cache={'status':'SKIPPED'},source={'status':'SKIPPED'},
++    report = dict(revision='G60-1+103ya5+103ya7',cache={'status':'SKIPPED'},source={'status':'SKIPPED'},
+                   media='SKIPPED',tracks='SKIPPED',expected_source=cr.VIDEO,expected_png=HASHES,
+-                  note='Пути исключены. Исходные PNG только в cache с совпавшей суммой. '
++                  note='MATCH_STREAM означает только совпадение суммы потока 01–08. '
++                       'Пути исключены. Исходные PNG только в cache с совпавшей суммой. '
+                        'match — повторное извлечение с той же суммой. candidates — ориентир по времени, '
+                        'не подтверждение номера. MKV — производные видео 0 и звука 0 при наличии, '
+                        'границы по журналу или полным фразам с запасом 250 мс. Точная синхронизация и жесты не проверены. '
+                        'Это не подтверждение полноты материалов или восстановления резервной копии.')
+-    with zipfile.ZipFile(output,'x') as z:
++    with archive(output) as z:
+         if folder:
+             try:
+                 report['cache']=cached(folder,z)
+@@ -234,6 +326,17 @@
+                     clips(src,before,z,report)
+                 except (OSError,cr.Invalid):
+                     report['media_status']='NOT_VERIFIED'
++        elif parts:
++            try:
++                stream = Parts(parts)
++            except (cr.Invalid, OSError):
++                report['source']['parts'] = 'NOT_VERIFIED'
++            else:
++                report['source'].update(parts='MATCH_STREAM', stream_sha256=cr.VIDEO,
++                    stream_bytes=sum(s[2] for s in stream.before))
++                # Any change invalidates all output derived from the parts.
++                clips(stream,stream.before,z,report)
++                cr.check(stamp(stream)==stream.before, 'parts changed')
+         z.writestr('report.json',json.dumps(report,ensure_ascii=False,indent=2).encode())
+     with zipfile.ZipFile(output) as z:
+         cr.check(z.testzip() is None and 'report.json' in z.namelist(),'zip check failed')
+@@ -253,9 +356,20 @@
+         folder=cr.locate()
+     except (OSError,cr.Invalid,KeyError):
+         folder=ask(fd.askdirectory,'Папка кэша с lesson.json. Если неизвестна, нажмите «Отмена»')
+-    src=ask(fd.askopenfilename,'Выберите исходное видео первого урока. Отмена — только кэш')
+-    parts=ask(fd.askdirectory,'Выберите L1-Unpacked. Отмена — пропустить проверку частей') if src else None
+-    if not folder and not src:
++    parts=remembered()
++    src=None
++    if parts:
++        reuse=msg.askyesnocancel('Л1 · найдены части 01–08',
++            'Взять части из ранее выбранной папки?\nДа — проверить сумму и собрать фрагменты.\n'
++            'Нет — выбрать файлы вручную для сравнения. Отмена — выйти.',parent=root)
++        if reuse is None:
++            return
++        if not reuse:
++            parts=None
++    if not parts:
++        src=ask(fd.askopenfilename,'Оригинал Л1 для сравнения. Отмена — перейти к выбору частей')
++        parts=ask(fd.askdirectory,'Выберите L1-Unpacked. Отмена — пропустить проверку частей')
++    if not folder and not src and not parts:
+         msg.showinfo('Л1','Файлы не выбраны. Архив не создавался.',parent=root)
+         return
+     output,r=collect(folder,src,parts)
+@@ -267,6 +381,7 @@
+         f'{output.name}\nРядом с программой. Ничего не отправлено.\n'
+         f'PNG из кэша {good}/7. Окон с проверенным шагом времени {video}/{len(cr.GAPS)+len(SHOW)}.\n'
+         f'Оригинал {r["source"]["status"]}. Части {r["source"].get("parts","SKIPPED")}.\n'
++        'MATCH_STREAM — сумма восьми частей верна, сравнения с отдельным оригиналом нет.\n'
+         'Состояние проверок записано в report.json. Архив содержит учебные материалы, храните его приватно.',
+         parent=root)
+ 
