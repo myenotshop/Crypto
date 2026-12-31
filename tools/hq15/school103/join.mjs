@@ -131,7 +131,7 @@ function compile(read){
   for(const [id,c] of index)lines.push('**'+id+'** · '+c.join(' / '))
   // Keep reviewed paragraphs separate from the generated output.
   const updates=new Map(), raw=read('map-updates.tsv')
-  ok(createHash('sha256').update(raw).digest('hex')==='9bc1c6ab7a95327887519a494b6956245a5ca34928b3cfc041bb7b2ae63d4fb7','reviewed paragraphs')
+  ok(createHash('sha256').update(raw).digest('hex')==='fa76154e1d656c1bee2564f72f06e260c17b5c0d843f9f758094d03330ab7818','reviewed paragraphs')
   for(const [id,order,paragraph,...tail] of tab('map-updates.tsv')){
     const k=Number(id), list=updates.get(k)||[]
     ok(Number.isInteger(k)&&k>=1&&k<=89&&list.length+1===+order&&
@@ -144,6 +144,7 @@ function compile(read){
   for(let i=1;i<=89;i++){
     const {main:core,extra,force,sample,note}=byCard[i]
     let block=('<a id="r'+cards[i]).trimEnd().replaceAll('](guide.md#r','](lesson.md#r').replaceAll('](timing.md#','](../school103g/timing.md#')
+    if(i===32)block=edit(block,'в речи около половины. Это не строгое равенство.','в речи около половины, допускается и глубже, в №472 названо 70%. Это не строгое равенство.')
     if(i===49)block=edit(block,'**Изменение условия**','[Семь вершин мая и апреля](lh-window.md#peaks) · Последний локальный пик переместился с 12 на 14 мая. Наибольший верх остался 10 мая. Различать день вершины и момент, когда автор признал её LH.\n\n**Изменение условия**')
     if(i===63)block=edit(block,'**Изменение условия**','[Перенос ориентира](lh-window.md#voice) · В №1661–1667 BOS переносят на LH. Автор говорит об условии будущего слома вверх. На тот момент он оставляет продолжение вниз.\n\n**Изменение условия**')
     if(i===68)block=edit(block,'**Изменение условия**','[Что видно до слов о двух телах](lh-window.md#steps) · Между кадрами с тенью и двумя закрытиями пропуск 2150 мс. Оба вида попали на один лист. Закрыть его правый край при обсуждении первого вида.\n\n**Изменение условия**')
@@ -287,6 +288,8 @@ function checkJoin(read){
   test('map-updates.tsv','[Проверка опоры A](prior-point-103ya3.md)','пропуск','reviewed paragraphs')
   test('map-updates.tsv','[Два объяснения](terms-103ya4.md#scale)','пропуск','reviewed paragraphs')
   test('map-updates.tsv','[Поправка на слух](voice-103ya6.md#close)','пропуск','reviewed paragraphs')
+  test('map-updates.tsv','[Закрытие завершающей свечи](g68.md#close3)','пропуск','reviewed paragraphs')
+  test('../school103g/guide.md','в речи около половины. Это не','в речи ровно половина. Это не','prior wording')
   const rows=result['lesson.tsv'].trim().split('\n').slice(1).map(l=>l.split('\t'))
   ensure(rows.every((a,i)=>a.length===12&&+a[0]===i+1&&a.slice(4).some(v=>v!=='-')&&((a[11]==='-')===a.slice(4,11).some(v=>v!=='-'))),'full')
   const parts=result['lesson.md'].split('<a id="r')
