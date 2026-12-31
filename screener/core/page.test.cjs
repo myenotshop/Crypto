@@ -272,8 +272,13 @@ test('виртуальный счёт: риск 2%, пополнение в жу
  await s.page.click('[data-screen=proof]');A.ok(await s.page.locator('#virtual').isVisible());A.ok(await s.page.locator('#proof').isVisible());const T=require('./trials.json'),rows=s.page.locator('#vaRows tr');A.equal(await rows.count(),T.packs.length);
  for(let i=0;i<T.packs.length;i++){
   const p=T.packs[i],cells=await rows.nth(i).locator('td').allTextContents(),n=x=>+x.split('·')[0].replace(/−/,'-').replace(/[^\d-]/g,'');
-  A.equal(cells[1],p.pack==='random'?'Придумано':'История');A.equal(n(cells[2]),Math.round(p.deposited));A.equal(n(cells[4]),Math.round(p.equity));A.equal(n(cells[7]),Math.round(p.net));A.ok(Math.abs(n(cells[4])-n(cells[2])-n(cells[7]))<=1);A.equal(n(cells[8]),p.trades);
+  A.equal(cells[1],p.pack==='random'?'Придумано':'История');A.equal(n(cells[2]),Math.round(p.deposited));A.equal(n(cells[3]),Math.round(p.equity));A.equal(n(cells[6]),Math.round(p.net));A.ok(Math.abs(n(cells[3])-n(cells[2])-n(cells[6]))<=1);A.equal(n(cells[10]),p.trades);
+  A.equal(n(cells[5]),-Math.round(p.costs));A.ok(Math.abs(n(cells[4])+n(cells[5])-n(cells[6]))<=1);
  }
+ // По интервалам: сумма трёх строк равна общей. «Итог» виден без прокрутки таблицы.
+ const F=await s.page.locator('#vaFrames tr').evaluateAll(a=>a.map(r=>[...r.cells].map(c=>c.textContent)));A.equal(F.length,6);
+ for(const p of T.packs.filter(p=>p.pack==='history')){const f=F.filter(r=>r[1]===p.risk*100+'%').map(r=>r.map(x=>+x.replace(/−/,'-').replace(/[^\d-]/g,'')));for(const [i,v] of [[3,p.net+p.costs],[4,-p.costs],[5,p.net],[6,p.trades]])A.ok(Math.abs(f.reduce((a,r)=>a+r[i],0)-v)<=2)}
+ A.ok(await rows.first().evaluate(r=>r.cells[6].getBoundingClientRect().right<=r.closest('.frame').getBoundingClientRect().right));A.match(await s.page.locator('#virtual').textContent(),/не участвует/);
  A.match(await s.page.locator('#vaVerdict').textContent(),/теряет деньги/);
  for(const width of [1360,390]){await s.page.setViewportSize({width,height:844});A.ok(await s.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),String(width))}
  await s.done();
