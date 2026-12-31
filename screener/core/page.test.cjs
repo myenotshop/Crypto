@@ -300,6 +300,18 @@ test('сделки на архиве: до выбранной свечи, вкл
  await s.page.locator('#pfPlot [data-v="3"]').click();A.match(await s.page.locator('#pfTip').textContent(),/^1 ч · точка ±1/);A.ok(!await s.page.locator('#trial').isVisible());
  await s.done();
 });
+test('BRAIN-07: пропала ли польза, ответ на экране и журнал не тронут',async()=>{
+ const m=exchange();m.fail='offline';const s=await start(m),R=require('./drift.json'),live=s.page.locator('#drLive');A.ok(!await s.page.locator('#drift').isVisible());
+ await s.page.click('#screens [data-screen=proof]');A.ok(await s.page.locator('#drift').isVisible());for(const x of ['chart','radar','paper']){await s.page.click('[data-screen='+x+']');A.ok(!await s.page.locator('#drift').isVisible(),x)}
+ A.ok(R.net.interval[0]<=0);A.match(await s.page.locator('#drVerdict').textContent(),/Польза не доказана/);A.equal(await s.page.locator('#drRows tr').count(),4);A.match(await live.textContent(),/не включена/);
+ // Две закрытые сделки и одна открытая: только чтение, «держится» и «пропала» говорить нельзя.
+ const engine=(await s.page.content()).match(/log\.engine==='(\w{12})'/)[1],put=(engine,symbol)=>s.page.evaluate(([engine,symbol])=>{const raw=JSON.stringify({v:1,engine,symbol,tf:'1h',since:0,events:[{type:'exit',opened:1,t:2,netR:-1.1,r:-1},{type:'refill',t:3},{type:'exit',opened:3,t:4,netR:1.8,r:2}],state:{pos:{t:5}}});localStorage.setItem('enot-trial-v1',raw);return raw},[engine,symbol]);
+ for(const x of [['old','BTCUSDT'],[engine,'PEPEUSDT']]){await put(...x);await s.page.click('#screens [data-screen=proof]');A.match(await live.textContent(),/польза не проверялась/)}
+ const raw=await put(engine,'BTCUSDT');
+ await s.page.click('#screens [data-screen=proof]');A.match(await live.textContent(),/закрыто 2, открыто 1\. Ответ: сравнивать не с чем/);A.equal(await s.page.evaluate(()=>localStorage.getItem('enot-trial-v1')),raw);
+ await s.page.evaluate(()=>localStorage.setItem('enot-trial-v1','{битый'));await s.page.click('#screens [data-screen=proof]');A.match(await live.textContent(),/не читается/);
+ await s.page.evaluate(()=>localStorage.removeItem('enot-trial-v1'));await s.done();
+});
 // Восстановление: журнал обязан сам объяснять открытую позицию, поэтому подставляем и план, и вход.
 const entered=p=>[{type:'plan',t:p.t,d:p.d,stop:p.stop,tag:'HL',other:'HH',point:p.t,price:p.entry,share:.1,seen:p.t,intime:true},{type:'enter',...p,seen:p.t,intime:true}];
 const whole=s=>({...Trade.create(1000,s.cursor),...s});
