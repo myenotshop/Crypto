@@ -1,0 +1,71 @@
+../school100/map.tsv: OK
+../school100/02.1.md: OK
+../school100/02.2.md: OK
+../school100/02.3.md: OK
+../school100/02.4.md: OK
+../school100/02.5.md: OK
+../school100/02.6.md: OK
+../school100/02.7.md: OK
+../school102/index.tsv: OK
+../school81/frames.tsv: OK
+../school89/extrema.tsv: OK
+../school89/README.md: OK
+../school90/README.md: OK
+../school88/followup.md: OK
+../school98/conclusion.md: OK
+../school74/swing.md: OK
+../school99/final.md: OK
+changes.txt: OK
+roles.txt: OK
+first.md: OK
+before.txt: OK
+fixes.txt: OK
+extra.txt: OK
+timing.txt: OK
+examples.txt: OK
+bridges.txt: OK
+bridges.py: OK
+compose.py: OK
+controls.py: OK
+examples.py: OK
+impact.py: OK
+verify.py: OK
+check.sh: OK
+topics 89 open 7 intake,audio,screen,relations,issues,summary,decision
+STOP intake
+old 321 all 88 77 typed 358 Counter({'Н': 120, 'У': 76, 'П': 69, 'О': 58, 'С': 35}) grounds 134 max descendants 39
+cards 89 directed links 358 without incoming [30, 44, 70, 73, 76] timing 89 selected cues 1234
+before/after total possible reviews 6779 611
+direct and reverse 358 within 195 across 163 directions 34
+speech and reverse 2649 unique cues 1234 time links 128
+294213 19 uppermost 2021-05-10 latest local 2021-05-12
+294380 19 uppermost 2021-05-10 latest local 2021-05-12
+295855 23 uppermost 2021-05-10 latest local 2021-05-14
+six teacher examples 21 frame times
+cross-section questions 11 sections 7
+rejected roles.txt ValueError: stale edges.tsv
+rejected roles.txt ValueError: circular support
+rejected roles.txt ValueError: missing grounds
+rejected changes.txt ValueError: stale guide.md
+rejected guide.md ValueError: direction
+rejected edges.tsv ValueError: role flag
+rejected impact.tsv ValueError: reach
+rejected before.txt ValueError: lost old edges
+rejected before.txt ValueError: lost old edges
+rejected before.txt ValueError: lost old edges
+rejected before.txt ValueError: bounds
+rejected before.txt ValueError: stale guide.md
+rejected fixes.txt ValueError: stale guide.md
+rejected timing.txt ValueError: stale timing.md
+rejected extra.txt ValueError: stale guide.md
+rejected guide.md ValueError: edges
+rejected timing.md ValueError: timing
+rejected speech.tsv ValueError: SRT order
+rejected links.tsv ValueError: edges
+rejected examples.txt ValueError: unique frames
+rejected examples.txt KeyError: 385001
+rejected bridges.txt ValueError: bridge
+rejected bridges.txt ValueError: bridges.md
+restored
+topics 89 open 7 intake,audio,screen,relations,issues,summary,decision
+STOP intake
