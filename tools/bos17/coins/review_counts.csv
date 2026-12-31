@@ -1,0 +1,13 @@
+block,basket,source,illustrations,events,days_C1,charts,kinds,minimum_events,days_at_minimum,kinds_one_per_day_any_cuts,kinds_one_per_event,days_one_per_event,kinds_one_per_event_day,kinds_intrinsic_only,kinds_disjoint32h
+train,ETH+XRP,cases,21,16,12,21,10,8,7,9,10,9,9,5,8
+train,ETH+XRP,full,35,28,18,35,10,7,6,9,10,9,9,6,9
+train,BTC+LINK,cases,15,13,9,15,9,7,6,8,9,8,8,6,7
+train,BTC+LINK,full,39,32,20,39,9,5,4,8,9,8,8,6,8
+train,five,cases,42,34,20,42,10,7,7,10,10,10,10,8,10
+train,five,full,91,74,32,91,10,6,6,10,10,10,10,8,10
+control,ETH+XRP,cases,20,14,13,20,8,5,5,8,8,8,8,4,8
+control,ETH+XRP,full,37,27,17,37,8,5,5,8,8,8,8,4,8
+control,BTC+LINK,cases,22,16,14,22,10,6,6,10,10,10,10,7,9
+control,BTC+LINK,full,35,25,20,35,10,6,6,10,10,10,10,7,9
+control,five,cases,47,35,24,47,10,6,6,10,10,10,10,7,10
+control,five,full,85,62,30,85,10,5,5,10,10,10,10,7,10
