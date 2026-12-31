@@ -40,6 +40,8 @@ function make(get,{checked=fresh(),local=Date.now}={}){
    if(!(at>start))throw Error(GAP);
   }
   const shift=serverTime-local(),d=M.parse(raw,tf,serverTime);
+  // Без следующей свечи последняя закрыта только по часам: свечи могли отстать от времени биржи. Ждём подтверждения.
+  if(!d.open)d.closed.pop();
   if(!d.closed.length)throw Error(GAP);
   return {now:serverTime,shift,...d};
  }
