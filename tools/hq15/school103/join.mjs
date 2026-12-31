@@ -131,7 +131,7 @@ function compile(read){
   for(const [id,c] of index)lines.push('**'+id+'** · '+c.join(' / '))
   // Keep reviewed paragraphs separate from the generated output.
   const updates=new Map(), raw=read('map-updates.tsv')
-  ok(createHash('sha256').update(raw).digest('hex')==='6459e62ad9c9202ab57c1923916b53f1044efd6237110d141ad20eac67c0074e','reviewed paragraphs')
+  ok(createHash('sha256').update(raw).digest('hex')==='393970842ee2344a2fdc4dd13b95f355c80e645dbb56e6bba0180772db809e2e','reviewed paragraphs')
   for(const [id,order,paragraph,...tail] of tab('map-updates.tsv')){
     const k=Number(id), list=updates.get(k)||[]
     ok(Number.isInteger(k)&&k>=1&&k<=89&&list.length+1===+order&&
@@ -284,6 +284,7 @@ function checkJoin(read){
   test('map-updates.tsv','43\t1\t','44\t1\t','reviewed paragraphs')
   test('map-updates.tsv','[Слух и кадры](cursor.md)','', 'reviewed paragraphs')
   test('map-updates.tsv','[Проверка опоры A](prior-point-103ya3.md)','пропуск','reviewed paragraphs')
+  test('map-updates.tsv','[Два объяснения](terms-103ya4.md#scale)','пропуск','reviewed paragraphs')
   const rows=result['lesson.tsv'].trim().split('\n').slice(1).map(l=>l.split('\t'))
   ensure(rows.every((a,i)=>a.length===12&&+a[0]===i+1&&a.slice(4).some(v=>v!=='-')&&((a[11]==='-')===a.slice(4,11).some(v=>v!=='-'))),'full')
   const parts=result['lesson.md'].split('<a id="r')

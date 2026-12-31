@@ -37,5 +37,6 @@ rejected clarify.tsv period 29
 rejected map-updates.tsv reviewed paragraphs
 rejected map-updates.tsv reviewed paragraphs
 rejected map-updates.tsv reviewed paragraphs
-checks 39 / cards and cues 3617 / anchors 325 / internal references 1685
+rejected map-updates.tsv reviewed paragraphs
+checks 40 / cards and cues 3617 / anchors 325 / internal references 1689
 {"main":1244,"withExtra":1381,"notes":367,"notesOnly":79,"examplesOutside":47,"examplesMoved":7,"flagsOutside":14,"flagsMoved":8,"links":651,"touched":95,"partial":33}
