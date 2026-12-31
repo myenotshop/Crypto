@@ -1,0 +1,26 @@
+A 378 parts matched
+B 378 parts matched
+missing by cue 1115 with joint same-time locator 657 Counter({'AB': 657, 'A': 217, 'B': 153, '-': 88})
+cards 89 with theme 74 scenes 112 screen scenes without PNG 22
+cues 2324 images in cue 540 in gaps 39
+{'Р': 537, 'Р PNG': 26, '00': 139, 'PNG': 244, 'same': 104, 'no link': 591, 'neither link nor PNG': 569, 'О': 470, 'О PNG': 16, 'link or PNG': 1755, 'Э': 1317, 'Э PNG': 202}
+both cite a common image (regardless of time or availability) 1228
+285831 level 770 verified landmarks [(1375, 711, 739), (1397, 739, 787)]
+285989 level 693 verified landmarks [(1288, 634, 662), (1312, 662, 710), (1334, 710, 758), (1358, 528, 758)]
+286805 level 785 verified landmarks [(1293, 739, 760), (1309, 760, 798), (1324, 798, 836), (1341, 655, 836)]
+384566 level 712 verified landmarks [(1538, 652, 681), (1552, 681, 729), (1566, 729, 778), (1580, 545, 778)]
+384079 guide 1555
+384284 guide 1555
+384392 guide 1569
+384566 guide 1583
+384691 guide 1583
+384885 guide 1597
+385126 guide 1583
+385346 guide 1555
+Evidence ledger only. No student, pass or new video job.
+topics 89 open 8 first topic pending None
+STOP intake
+rejected index or duplicate
+rejected receipt
+rejected source ID
+rejected pair mismatch A 2

@@ -1,0 +1,6 @@
+selected cluster [(347025, 5783750), (347038, 5783967), (347039, 5783983), (347040, 5784000), (347052, 5784200), (347069, 5784483)]
+No nearest-cue or 5s midpoint can account for the central four.
+If 347052 strong then 347040..347052 strong. Paired triple feasible in 0 of 9 cases for 347038,347039.
+remaining relaxed offsets [36, 37, 38, 39, 40, 41, 42, 43, 45, 46, 47, 48]
+six-digit frame field, max saved core, tentative upper bound, max saved context (4956, 13883, 2342)
+Conditional on pinned choose, complete archived selection, same cue times and local split model. No original MAFD or actual new split inferred.

@@ -1,0 +1,48 @@
+{
+  "open_exercise": true,
+  "closed_exam": false,
+  "states": 56,
+  "controls": 5,
+  "results": {
+    "original_yes": {
+      "state": "candidate",
+      "point": 10,
+      "price": 106,
+      "local_at": 11,
+      "line_candidate": 118,
+      "line_known_at": 11,
+      "role": "HL",
+      "confirmed_at": 14
+    },
+    "original_no": {
+      "state": "unresolved",
+      "point": 10,
+      "price": 106,
+      "local_at": 11,
+      "line_candidate": 118,
+      "line_known_at": 11,
+      "role": null,
+      "confirmed_at": null
+    },
+    "mirror_yes": {
+      "state": "candidate",
+      "point": 10,
+      "price": 194,
+      "local_at": 11,
+      "line_candidate": 182,
+      "line_known_at": 11,
+      "role": "LH",
+      "confirmed_at": 14
+    },
+    "mirror_no": {
+      "state": "unresolved",
+      "point": 10,
+      "price": 194,
+      "local_at": 11,
+      "line_candidate": 182,
+      "line_known_at": 11,
+      "role": null,
+      "confirmed_at": null
+    }
+  }
+}

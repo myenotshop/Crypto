@@ -1,0 +1,268 @@
+{
+  "training": false,
+  "model_calls": 0,
+  "concurrency_verified": false,
+  "quota_wait_s": null,
+  "saved_by_run": [
+    766,
+    75,
+    300,
+    97,
+    357
+  ],
+  "readers": {
+    "Codex": {
+      "serial_compatible": true,
+      "saved": 798,
+      "runs": [
+        {
+          "count": 713,
+          "last": "zoom-356",
+          "tail_approx_s": 32.7
+        },
+        {
+          "count": 38,
+          "last": "zoom-375",
+          "tail_approx_s": 0.2
+        },
+        {
+          "count": 47,
+          "last": "roll-2-0",
+          "tail_approx_s": 0
+        },
+        {
+          "count": 0,
+          "last": null,
+          "tail_approx_s": null
+        },
+        {
+          "count": 0,
+          "last": null,
+          "tail_approx_s": null
+        }
+      ],
+      "inter_write": {
+        "part": {
+          "n": 375,
+          "median_s": 31.963,
+          "mean_s": 32.206,
+          "elapsed_s": 12077.411,
+          "max_s": 163.653
+        },
+        "zoom": {
+          "n": 376,
+          "median_s": 30.139,
+          "mean_s": 30.101,
+          "elapsed_s": 11318.015,
+          "max_s": 43.949
+        },
+        "roll": {
+          "n": 44,
+          "median_s": 39.902,
+          "mean_s": 41.181,
+          "elapsed_s": 1811.959,
+          "max_s": 67.617
+        }
+      },
+      "estimated_first_writes": 3,
+      "text": {
+        "observations": {
+          "before": 9584,
+          "after": 9431,
+          "not_repeated": 9329,
+          "added": 9176,
+          "changed": 376
+        },
+        "rules": {
+          "before": 3491,
+          "after": 4295,
+          "not_repeated": 3440,
+          "added": 4244,
+          "changed": 376
+        },
+        "gaps": {
+          "before": 3107,
+          "after": 3598,
+          "not_repeated": 3059,
+          "added": 3550,
+          "changed": 376
+        }
+      },
+      "proxy_review_s": {
+        "1": 25303.274,
+        "2": 12721.814,
+        "4": 6436.376,
+        "6": 4315.66,
+        "8": 3261.544
+      }
+    },
+    "Claude Code": {
+      "serial_compatible": true,
+      "saved": 797,
+      "runs": [
+        {
+          "count": 53,
+          "last": "part-26",
+          "tail_approx_s": 1.5
+        },
+        {
+          "count": 37,
+          "last": "zoom-44",
+          "tail_approx_s": 0.1
+        },
+        {
+          "count": 253,
+          "last": "part-171",
+          "tail_approx_s": 1.1
+        },
+        {
+          "count": 97,
+          "last": "zoom-219",
+          "tail_approx_s": 24.6
+        },
+        {
+          "count": 357,
+          "last": "roll-2-0",
+          "tail_approx_s": 1.0
+        }
+      ],
+      "inter_write": {
+        "part": {
+          "n": 375,
+          "median_s": 37.824,
+          "mean_s": 38.73,
+          "elapsed_s": 14523.839,
+          "max_s": 192.182
+        },
+        "zoom": {
+          "n": 373,
+          "median_s": 33.221,
+          "mean_s": 33.51,
+          "elapsed_s": 12499.353,
+          "max_s": 63.443
+        },
+        "roll": {
+          "n": 44,
+          "median_s": 35.847,
+          "mean_s": 36.388,
+          "elapsed_s": 1601.069,
+          "max_s": 56.124
+        }
+      },
+      "estimated_first_writes": 5,
+      "text": {
+        "observations": {
+          "before": 7499,
+          "after": 8719,
+          "not_repeated": 7406,
+          "added": 8626,
+          "changed": 375
+        },
+        "rules": {
+          "before": 4071,
+          "after": 4760,
+          "not_repeated": 3717,
+          "added": 4406,
+          "changed": 375
+        },
+        "gaps": {
+          "before": 4507,
+          "after": 5444,
+          "not_repeated": 4366,
+          "added": 5303,
+          "changed": 375
+        }
+      },
+      "proxy_review_s": {
+        "1": 28804.175,
+        "2": 14441.555,
+        "4": 7292.723,
+        "6": 4888.687,
+        "8": 3707.231
+      }
+    }
+  },
+  "forecasts": [
+    {
+      "prep_s": 1862.729,
+      "lanes_per_reader": 1,
+      "proxy_wall_s": 30732.3,
+      "proxy_factor": 3.61,
+      "headroom_s": -25178.0
+    },
+    {
+      "prep_s": 1862.729,
+      "lanes_per_reader": 2,
+      "proxy_wall_s": 16369.7,
+      "proxy_factor": 6.79,
+      "headroom_s": -10815.4
+    },
+    {
+      "prep_s": 1862.729,
+      "lanes_per_reader": 4,
+      "proxy_wall_s": 9220.8,
+      "proxy_factor": 12.05,
+      "headroom_s": -3666.5
+    },
+    {
+      "prep_s": 1862.729,
+      "lanes_per_reader": 6,
+      "proxy_wall_s": 6816.8,
+      "proxy_factor": 16.3,
+      "headroom_s": -1262.5
+    },
+    {
+      "prep_s": 1862.729,
+      "lanes_per_reader": 8,
+      "proxy_wall_s": 5635.3,
+      "proxy_factor": 19.71,
+      "headroom_s": -81.0
+    },
+    {
+      "prep_s": 900,
+      "lanes_per_reader": 1,
+      "proxy_wall_s": 29769.6,
+      "proxy_factor": 3.73,
+      "headroom_s": -24215.3
+    },
+    {
+      "prep_s": 900,
+      "lanes_per_reader": 2,
+      "proxy_wall_s": 15406.9,
+      "proxy_factor": 7.21,
+      "headroom_s": -9852.6
+    },
+    {
+      "prep_s": 900,
+      "lanes_per_reader": 4,
+      "proxy_wall_s": 8258.1,
+      "proxy_factor": 13.45,
+      "headroom_s": -2703.8
+    },
+    {
+      "prep_s": 900,
+      "lanes_per_reader": 6,
+      "proxy_wall_s": 5854.1,
+      "proxy_factor": 18.98,
+      "headroom_s": -299.8
+    },
+    {
+      "prep_s": 900,
+      "lanes_per_reader": 8,
+      "proxy_wall_s": 4672.6,
+      "proxy_factor": 23.77,
+      "headroom_s": 881.7
+    }
+  ],
+  "png_entries": 16673,
+  "unique_png_receipts": 16673,
+  "frames": 192,
+  "audio": 35,
+  "unmatched_counter": [
+    4,
+    2,
+    5,
+    3,
+    4
+  ]
+}

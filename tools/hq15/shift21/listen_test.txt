@@ -1,0 +1,9 @@
+{
+  "windows": 4,
+  "edges": 8,
+  "focus": 8,
+  "enclosed": 30,
+  "samples": 1101280,
+  "seconds": 68.83,
+  "refused": 4
+}

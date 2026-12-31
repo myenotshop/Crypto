@@ -1,0 +1,5 @@
+756 retrospective bundles, 1507 unique full immutable records. Bad transfers rejected 6794
+A board only, 1-based [62, 378]
+B board only, 1-based [354, 373, 374]
+No fallback from missing zoom. Selected distant dependencies are illustrative, not a completeness proof.
+Trusted reference and expected layout required. Semantic quality and provenance of model execution unknown.

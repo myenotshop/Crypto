@@ -1,0 +1,247 @@
+{
+  "training": false,
+  "approved": false,
+  "model_calls": 0,
+  "inputs": {
+    "overview": 756,
+    "enlargement": 751,
+    "peer": 6,
+    "pilot_zoom": 6,
+    "model_calls": 0,
+    "rolls_tested": false,
+    "accepted": false
+  },
+  "audio_review": [
+    178,
+    179,
+    180
+  ],
+  "previous_review": [
+    152,
+    193,
+    194,
+    195,
+    196,
+    279,
+    280,
+    281,
+    282,
+    283,
+    284,
+    285,
+    286
+  ],
+  "review": [
+    152,
+    178,
+    179,
+    180,
+    193,
+    194,
+    195,
+    196,
+    279,
+    280,
+    281,
+    282,
+    283,
+    284,
+    285,
+    286
+  ],
+  "counts": {
+    "outside_edit_scope": 1443,
+    "A_links_without_reinspection": 2618,
+    "A_merged_links": 7430,
+    "A_with_cues_only_in_overview": 92,
+    "review": 64,
+    "B_links_without_reinspection": 3281,
+    "B_merged_links": 6208,
+    "B_with_cues_only_in_overview": 134
+  },
+  "pilot": {
+    "A280": {
+      "overview": "d49305a1cefe5bf9f7ff5c3ac4da3aeb2b4e9a46107e3272595238374785a3a5",
+      "zoom": "9b64677ed853271eb285ce34b2640e481c1344252f7e9c9f29145512e21c24c7",
+      "overview_input": "55b3a9b257afbfba36e9fa5ed650fe7d935b4b4d73dadfd7f06c487a8508f42e",
+      "zoom_input": "d115a796ddd9eeb1bb7e59ceb48dac5ed32867010fc3dc238537b041c6bb33a5",
+      "detail": [
+        294380,
+        294626,
+        294682,
+        294800
+      ],
+      "old_links": 11,
+      "total": 28,
+      "overview_only_cues": [
+        1637,
+        1643
+      ]
+    },
+    "A281": {
+      "overview": "ed4f9a42d4aaaf848ef1b04d5e4bd7bc899c207f157434f96a37d1660690bd6f",
+      "zoom": "8bd2ea96bef56ee560f1a70424f0d468bbc4f57ad886ad99e96c9365b70bc702",
+      "overview_input": "a0b2140c3d6ff38921582c91a251051ad50ebf11b8d2d49526d46e598acfb319",
+      "zoom_input": "c619bb3f0f1580a3547f6d844e2ff4ab1409580ff33a96e84a71eb13d866b6e8",
+      "detail": [
+        294900,
+        295207,
+        295240,
+        295435
+      ],
+      "old_links": 6,
+      "total": 23,
+      "overview_only_cues": []
+    },
+    "A282": {
+      "overview": "f0158e4098486b42425f7a9ed82df1826c8f36175f5203f966ad880204c8e1f4",
+      "zoom": "64a8901b8f1c5fa0951de5fbfe2e714604bd2fe1de992da0d3ee3afde6bad995",
+      "overview_input": "c861b6b15163b0f47132ff98fb690fb8005f565433c3ed0fe6fbd387cd6c3e3e",
+      "zoom_input": "776454ec93e5326ca2e2ebf25fdf52e488195b8cb3479e13726b1b65ede19687",
+      "detail": [
+        295436,
+        295615,
+        295705,
+        295786
+      ],
+      "old_links": 3,
+      "total": 8,
+      "overview_only_cues": []
+    },
+    "B280": {
+      "overview": "003b405f5f9ea2f51b976d94ffc302ee63574fc61070da42a37864da15ec9060",
+      "zoom": "786c439e0536d011e6330089c3735e5d722057ea7e20ec3cb8da0ed7c0da7096",
+      "overview_input": "471e096ec79ed1f51cbe2dbde793f831dc091eb943945a3438a6eb87e03f2059",
+      "zoom_input": "0f4f789bf28aa4bb10d5997dae518eeb615490d56fe3cf16a4ade2c965099e5a",
+      "detail": [
+        294361,
+        294633,
+        294831,
+        294898
+      ],
+      "old_links": 16,
+      "total": 24,
+      "overview_only_cues": []
+    },
+    "B281": {
+      "overview": "d7a61cbfc90afb95824d7dfb36929a7ad9cec4f6a7237e1de59fb48147a9c537",
+      "zoom": "36b49f665edcf6ec19a6a63d9f2fb6729125fddbfc93bc8acb725c54438e18c5",
+      "overview_input": "8b899a478465602bacf5f2c23689686798780d1391217dc657b8a7b66b78dac2",
+      "zoom_input": "96938a4f8c8103ecefda5e44147245cfa94637f0ba708df2a557ea0ac050723f",
+      "detail": [
+        295060,
+        295207,
+        295288,
+        295401
+      ],
+      "old_links": 16,
+      "total": 23,
+      "overview_only_cues": [
+        1641
+      ]
+    },
+    "B282": {
+      "overview": "86f50639cca99cad98c5cfc6f6879435195972683f1f3d00e4df6c8ea28bb916",
+      "zoom": "b73ce02d70c139b259bd4fd7e4a317784e5d850c87c3ad4dac1f4248fb93790f",
+      "overview_input": "faf0c5875ac3ad8f3205c120cdd75f02cd7c00ebb51096a30d6722115de4e068",
+      "zoom_input": "9fa7087a8ea901706a9dd7845a0d6afc4addb1dc83e966fbe2fb39e4cf9f14ca",
+      "detail": [
+        295615,
+        295705,
+        295750,
+        295880
+      ],
+      "old_links": 7,
+      "total": 11,
+      "overview_only_cues": [
+        1644
+      ]
+    }
+  },
+  "frames": 579,
+  "missing": 16094,
+  "intervals_with_frames": 63,
+  "projection_only": [
+    {
+      "width_each": 4,
+      "prep_saving_s": 0,
+      "reading_s": 7292.723,
+      "margin_s": -3666.531,
+      "required_reading_factor": 2.0111,
+      "slack_with_10pct_slowdown_s": -4395.803,
+      "slack_after_10min_wait_s": -4266.531
+    },
+    {
+      "width_each": 4,
+      "prep_saving_s": 345,
+      "reading_s": 7292.723,
+      "margin_s": -3321.531,
+      "required_reading_factor": 1.8364,
+      "slack_with_10pct_slowdown_s": -4050.803,
+      "slack_after_10min_wait_s": -3921.531
+    },
+    {
+      "width_each": 4,
+      "prep_saving_s": 380,
+      "reading_s": 7292.723,
+      "margin_s": -3286.531,
+      "required_reading_factor": 1.8204,
+      "slack_with_10pct_slowdown_s": -4015.803,
+      "slack_after_10min_wait_s": -3886.531
+    },
+    {
+      "width_each": 6,
+      "prep_saving_s": 0,
+      "reading_s": 4888.687,
+      "margin_s": -1262.495,
+      "required_reading_factor": 1.3482,
+      "slack_with_10pct_slowdown_s": -1751.364,
+      "slack_after_10min_wait_s": -1862.495
+    },
+    {
+      "width_each": 6,
+      "prep_saving_s": 345,
+      "reading_s": 4888.687,
+      "margin_s": -917.495,
+      "required_reading_factor": 1.231,
+      "slack_with_10pct_slowdown_s": -1406.364,
+      "slack_after_10min_wait_s": -1517.495
+    },
+    {
+      "width_each": 6,
+      "prep_saving_s": 380,
+      "reading_s": 4888.687,
+      "margin_s": -882.495,
+      "required_reading_factor": 1.2203,
+      "slack_with_10pct_slowdown_s": -1371.364,
+      "slack_after_10min_wait_s": -1482.495
+    },
+    {
+      "width_each": 8,
+      "prep_saving_s": 0,
+      "reading_s": 3707.231,
+      "margin_s": -81.039,
+      "required_reading_factor": 1.0223,
+      "slack_with_10pct_slowdown_s": -451.762,
+      "slack_after_10min_wait_s": -681.039
+    },
+    {
+      "width_each": 8,
+      "prep_saving_s": 345,
+      "reading_s": 3707.231,
+      "margin_s": 263.961,
+      "required_reading_factor": 0.9335,
+      "slack_with_10pct_slowdown_s": -106.762,
+      "slack_after_10min_wait_s": -336.039
+    },
+    {
+      "width_each": 8,
+      "prep_saving_s": 380,
+      "reading_s": 3707.231,
+      "margin_s": 298.961,
+      "required_reading_factor": 0.9254,
+      "slack_with_10pct_slowdown_s": -71.762,
+      "slack_after_10min_wait_s": -301.039
+    }
+  ]
+}

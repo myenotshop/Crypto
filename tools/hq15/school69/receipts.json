@@ -1,0 +1,942 @@
+{
+ "intake": null,
+ "text": {
+  "file": "evidence.md",
+  "sha256": "9ae1c0245e10ede9b947890cf15b78eb0b55d1c2a4479aab8f55bec25a08659b",
+  "line": 3,
+  "reviewer": "Люда"
+ },
+ "audio": null,
+ "screen": null,
+ "relations": null,
+ "issues": null,
+ "summary": null,
+ "improve": null,
+ "decision": null,
+ "02.1.01/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 1,
+  "reviewer": "Люда"
+ },
+ "02.1.01/S": {
+  "file": "reading.md",
+  "line": 6,
+  "reviewer": "Света",
+  "sha256": "82d997017ca77d78d8f3989167bdbc7755061510a5234d67682700806bef50e7"
+ },
+ "02.1.01/C": null,
+ "02.1.01/R": null,
+ "02.1.03/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 2,
+  "reviewer": "Люда"
+ },
+ "02.1.03/S": {
+  "file": "reading.md",
+  "line": 8,
+  "reviewer": "Света",
+  "sha256": "82d997017ca77d78d8f3989167bdbc7755061510a5234d67682700806bef50e7"
+ },
+ "02.1.03/C": null,
+ "02.1.03/R": null,
+ "02.1.05/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 3,
+  "reviewer": "Люда"
+ },
+ "02.1.05/S": {
+  "file": "reading.md",
+  "line": 10,
+  "reviewer": "Света",
+  "sha256": "82d997017ca77d78d8f3989167bdbc7755061510a5234d67682700806bef50e7"
+ },
+ "02.1.05/C": null,
+ "02.1.05/R": null,
+ "02.1.07/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 4,
+  "reviewer": "Люда"
+ },
+ "02.1.07/S": {
+  "file": "reading.md",
+  "line": 12,
+  "reviewer": "Света",
+  "sha256": "82d997017ca77d78d8f3989167bdbc7755061510a5234d67682700806bef50e7"
+ },
+ "02.1.07/C": null,
+ "02.1.07/R": null,
+ "02.1.09/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 5,
+  "reviewer": "Люда"
+ },
+ "02.1.09/S": {
+  "file": "reading.md",
+  "line": 14,
+  "reviewer": "Света",
+  "sha256": "82d997017ca77d78d8f3989167bdbc7755061510a5234d67682700806bef50e7"
+ },
+ "02.1.09/C": null,
+ "02.1.09/R": null,
+ "02.1.11/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 6,
+  "reviewer": "Люда"
+ },
+ "02.1.11/S": {
+  "file": "reading.md",
+  "line": 16,
+  "reviewer": "Света",
+  "sha256": "82d997017ca77d78d8f3989167bdbc7755061510a5234d67682700806bef50e7"
+ },
+ "02.1.11/C": null,
+ "02.1.11/R": null,
+ "02.1.13/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 7,
+  "reviewer": "Люда"
+ },
+ "02.1.13/S": {
+  "file": "reading.md",
+  "line": 18,
+  "reviewer": "Света",
+  "sha256": "82d997017ca77d78d8f3989167bdbc7755061510a5234d67682700806bef50e7"
+ },
+ "02.1.13/C": null,
+ "02.1.13/R": null,
+ "02.1.15/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 8,
+  "reviewer": "Люда"
+ },
+ "02.1.15/S": {
+  "file": "reading.md",
+  "line": 20,
+  "reviewer": "Света",
+  "sha256": "82d997017ca77d78d8f3989167bdbc7755061510a5234d67682700806bef50e7"
+ },
+ "02.1.15/C": null,
+ "02.1.15/R": null,
+ "02.1.17/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 9,
+  "reviewer": "Люда"
+ },
+ "02.1.17/S": {
+  "file": "reading.md",
+  "line": 22,
+  "reviewer": "Света",
+  "sha256": "82d997017ca77d78d8f3989167bdbc7755061510a5234d67682700806bef50e7"
+ },
+ "02.1.17/C": null,
+ "02.1.17/R": null,
+ "02.1.19/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 10,
+  "reviewer": "Люда"
+ },
+ "02.1.19/S": {
+  "file": "reading.md",
+  "line": 24,
+  "reviewer": "Света",
+  "sha256": "82d997017ca77d78d8f3989167bdbc7755061510a5234d67682700806bef50e7"
+ },
+ "02.1.19/C": null,
+ "02.1.19/R": null,
+ "02.1.21/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 11,
+  "reviewer": "Люда"
+ },
+ "02.1.21/S": {
+  "file": "reading.md",
+  "line": 26,
+  "reviewer": "Света",
+  "sha256": "82d997017ca77d78d8f3989167bdbc7755061510a5234d67682700806bef50e7"
+ },
+ "02.1.21/C": null,
+ "02.1.21/R": null,
+ "02.1.23/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 12,
+  "reviewer": "Люда"
+ },
+ "02.1.23/S": {
+  "file": "reading.md",
+  "line": 28,
+  "reviewer": "Света",
+  "sha256": "82d997017ca77d78d8f3989167bdbc7755061510a5234d67682700806bef50e7"
+ },
+ "02.1.23/C": null,
+ "02.1.23/R": null,
+ "02.1.25/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 13,
+  "reviewer": "Люда"
+ },
+ "02.1.25/S": {
+  "file": "reading.md",
+  "line": 30,
+  "reviewer": "Света",
+  "sha256": "82d997017ca77d78d8f3989167bdbc7755061510a5234d67682700806bef50e7"
+ },
+ "02.1.25/C": null,
+ "02.1.25/R": null,
+ "02.1.27/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 14,
+  "reviewer": "Люда"
+ },
+ "02.1.27/S": {
+  "file": "reading.md",
+  "line": 32,
+  "reviewer": "Света",
+  "sha256": "82d997017ca77d78d8f3989167bdbc7755061510a5234d67682700806bef50e7"
+ },
+ "02.1.27/C": null,
+ "02.1.27/R": null,
+ "02.1.29/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 15,
+  "reviewer": "Люда"
+ },
+ "02.1.29/S": {
+  "file": "reading.md",
+  "line": 34,
+  "reviewer": "Света",
+  "sha256": "82d997017ca77d78d8f3989167bdbc7755061510a5234d67682700806bef50e7"
+ },
+ "02.1.29/C": null,
+ "02.1.29/R": null,
+ "02.1.31/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 16,
+  "reviewer": "Люда"
+ },
+ "02.1.31/S": {
+  "file": "reading.md",
+  "line": 36,
+  "reviewer": "Света",
+  "sha256": "82d997017ca77d78d8f3989167bdbc7755061510a5234d67682700806bef50e7"
+ },
+ "02.1.31/C": null,
+ "02.1.31/R": null,
+ "02.1.33/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 17,
+  "reviewer": "Люда"
+ },
+ "02.1.33/S": {
+  "file": "reading.md",
+  "line": 38,
+  "reviewer": "Света",
+  "sha256": "82d997017ca77d78d8f3989167bdbc7755061510a5234d67682700806bef50e7"
+ },
+ "02.1.33/C": null,
+ "02.1.33/R": null,
+ "02.1.35/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 18,
+  "reviewer": "Люда"
+ },
+ "02.1.35/S": {
+  "file": "reading.md",
+  "line": 40,
+  "reviewer": "Света",
+  "sha256": "82d997017ca77d78d8f3989167bdbc7755061510a5234d67682700806bef50e7"
+ },
+ "02.1.35/C": null,
+ "02.1.35/R": null,
+ "02.1.37/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 19,
+  "reviewer": "Люда"
+ },
+ "02.1.37/S": {
+  "file": "reading.md",
+  "line": 42,
+  "reviewer": "Света",
+  "sha256": "82d997017ca77d78d8f3989167bdbc7755061510a5234d67682700806bef50e7"
+ },
+ "02.1.37/C": null,
+ "02.1.37/R": null,
+ "02.1.39/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 20,
+  "reviewer": "Люда"
+ },
+ "02.1.39/S": {
+  "file": "reading.md",
+  "line": 44,
+  "reviewer": "Света",
+  "sha256": "82d997017ca77d78d8f3989167bdbc7755061510a5234d67682700806bef50e7"
+ },
+ "02.1.39/C": null,
+ "02.1.39/R": null,
+ "02.2.01/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 21,
+  "reviewer": "Люда"
+ },
+ "02.2.01/S": {
+  "file": "reading.md",
+  "line": 46,
+  "reviewer": "Света",
+  "sha256": "82d997017ca77d78d8f3989167bdbc7755061510a5234d67682700806bef50e7"
+ },
+ "02.2.01/C": null,
+ "02.2.01/R": null,
+ "02.2.04/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 22,
+  "reviewer": "Люда"
+ },
+ "02.2.04/S": null,
+ "02.2.04/C": null,
+ "02.2.04/R": null,
+ "02.2.05/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 23,
+  "reviewer": "Люда"
+ },
+ "02.2.05/S": {
+  "file": "reading.md",
+  "line": 48,
+  "reviewer": "Света",
+  "sha256": "82d997017ca77d78d8f3989167bdbc7755061510a5234d67682700806bef50e7"
+ },
+ "02.2.05/C": null,
+ "02.2.05/R": null,
+ "02.2.06/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 24,
+  "reviewer": "Люда"
+ },
+ "02.2.06/S": {
+  "file": "reading.md",
+  "line": 50,
+  "reviewer": "Света",
+  "sha256": "82d997017ca77d78d8f3989167bdbc7755061510a5234d67682700806bef50e7"
+ },
+ "02.2.06/C": null,
+ "02.2.06/R": null,
+ "02.2.07/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 25,
+  "reviewer": "Люда"
+ },
+ "02.2.07/S": {
+  "file": "reading.md",
+  "line": 52,
+  "reviewer": "Света",
+  "sha256": "82d997017ca77d78d8f3989167bdbc7755061510a5234d67682700806bef50e7"
+ },
+ "02.2.07/C": null,
+ "02.2.07/R": null,
+ "02.2.08/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 26,
+  "reviewer": "Люда"
+ },
+ "02.2.08/S": null,
+ "02.2.08/C": null,
+ "02.2.08/R": null,
+ "02.2.10/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 27,
+  "reviewer": "Люда"
+ },
+ "02.2.10/S": {
+  "file": "reading.md",
+  "line": 54,
+  "reviewer": "Света",
+  "sha256": "82d997017ca77d78d8f3989167bdbc7755061510a5234d67682700806bef50e7"
+ },
+ "02.2.10/C": null,
+ "02.2.10/R": null,
+ "02.2.11/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 28,
+  "reviewer": "Люда"
+ },
+ "02.2.11/S": null,
+ "02.2.11/C": null,
+ "02.2.11/R": null,
+ "02.2.13/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 29,
+  "reviewer": "Люда"
+ },
+ "02.2.13/S": null,
+ "02.2.13/C": null,
+ "02.2.13/R": null,
+ "02.2.14/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 30,
+  "reviewer": "Люда"
+ },
+ "02.2.14/S": null,
+ "02.2.14/C": null,
+ "02.2.14/R": null,
+ "02.3.01/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 31,
+  "reviewer": "Люда"
+ },
+ "02.3.01/S": null,
+ "02.3.01/C": null,
+ "02.3.01/R": null,
+ "02.3.04/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 32,
+  "reviewer": "Люда"
+ },
+ "02.3.04/S": null,
+ "02.3.04/C": null,
+ "02.3.04/R": null,
+ "02.3.06/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 33,
+  "reviewer": "Люда"
+ },
+ "02.3.06/S": null,
+ "02.3.06/C": null,
+ "02.3.06/R": null,
+ "02.3.07/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 34,
+  "reviewer": "Люда"
+ },
+ "02.3.07/S": null,
+ "02.3.07/C": null,
+ "02.3.07/R": null,
+ "02.3.09/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 35,
+  "reviewer": "Люда"
+ },
+ "02.3.09/S": null,
+ "02.3.09/C": null,
+ "02.3.09/R": null,
+ "02.3.10/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 36,
+  "reviewer": "Люда"
+ },
+ "02.3.10/S": null,
+ "02.3.10/C": null,
+ "02.3.10/R": null,
+ "02.3.12/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 37,
+  "reviewer": "Люда"
+ },
+ "02.3.12/S": null,
+ "02.3.12/C": null,
+ "02.3.12/R": null,
+ "02.3.13/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 38,
+  "reviewer": "Люда"
+ },
+ "02.3.13/S": null,
+ "02.3.13/C": null,
+ "02.3.13/R": null,
+ "02.3.14/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 39,
+  "reviewer": "Люда"
+ },
+ "02.3.14/S": null,
+ "02.3.14/C": null,
+ "02.3.14/R": null,
+ "02.3.16/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 40,
+  "reviewer": "Люда"
+ },
+ "02.3.16/S": null,
+ "02.3.16/C": null,
+ "02.3.16/R": null,
+ "02.3.17/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 41,
+  "reviewer": "Люда"
+ },
+ "02.3.17/S": null,
+ "02.3.17/C": null,
+ "02.3.17/R": null,
+ "02.3.18/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 42,
+  "reviewer": "Люда"
+ },
+ "02.3.18/S": null,
+ "02.3.18/C": null,
+ "02.3.18/R": null,
+ "02.3.19/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 43,
+  "reviewer": "Люда"
+ },
+ "02.3.19/S": null,
+ "02.3.19/C": null,
+ "02.3.19/R": null,
+ "02.3.20/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 44,
+  "reviewer": "Люда"
+ },
+ "02.3.20/S": null,
+ "02.3.20/C": null,
+ "02.3.20/R": null,
+ "02.3.22/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 45,
+  "reviewer": "Люда"
+ },
+ "02.3.22/S": null,
+ "02.3.22/C": null,
+ "02.3.22/R": null,
+ "02.4.01/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 46,
+  "reviewer": "Люда"
+ },
+ "02.4.01/S": null,
+ "02.4.01/C": null,
+ "02.4.01/R": null,
+ "02.4.03/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 47,
+  "reviewer": "Люда"
+ },
+ "02.4.03/S": null,
+ "02.4.03/C": null,
+ "02.4.03/R": null,
+ "02.4.07/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 48,
+  "reviewer": "Люда"
+ },
+ "02.4.07/S": null,
+ "02.4.07/C": null,
+ "02.4.07/R": null,
+ "02.4.11/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 49,
+  "reviewer": "Люда"
+ },
+ "02.4.11/S": null,
+ "02.4.11/C": null,
+ "02.4.11/R": null,
+ "02.4.15/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 50,
+  "reviewer": "Люда"
+ },
+ "02.4.15/S": null,
+ "02.4.15/C": null,
+ "02.4.15/R": null,
+ "02.4.19/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 51,
+  "reviewer": "Люда"
+ },
+ "02.4.19/S": null,
+ "02.4.19/C": null,
+ "02.4.19/R": null,
+ "02.4.21/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 52,
+  "reviewer": "Люда"
+ },
+ "02.4.21/S": null,
+ "02.4.21/C": null,
+ "02.4.21/R": null,
+ "02.4.22/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 53,
+  "reviewer": "Люда"
+ },
+ "02.4.22/S": null,
+ "02.4.22/C": null,
+ "02.4.22/R": null,
+ "02.4.23/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 54,
+  "reviewer": "Люда"
+ },
+ "02.4.23/S": null,
+ "02.4.23/C": null,
+ "02.4.23/R": null,
+ "02.4.25/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 55,
+  "reviewer": "Люда"
+ },
+ "02.4.25/S": null,
+ "02.4.25/C": null,
+ "02.4.25/R": null,
+ "02.4.26/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 56,
+  "reviewer": "Люда"
+ },
+ "02.4.26/S": null,
+ "02.4.26/C": null,
+ "02.4.26/R": null,
+ "02.4.27/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 57,
+  "reviewer": "Люда"
+ },
+ "02.4.27/S": null,
+ "02.4.27/C": null,
+ "02.4.27/R": null,
+ "02.4.28/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 58,
+  "reviewer": "Люда"
+ },
+ "02.4.28/S": null,
+ "02.4.28/C": null,
+ "02.4.28/R": null,
+ "02.4.30/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 59,
+  "reviewer": "Люда"
+ },
+ "02.4.30/S": null,
+ "02.4.30/C": null,
+ "02.4.30/R": null,
+ "02.4.32/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 60,
+  "reviewer": "Люда"
+ },
+ "02.4.32/S": null,
+ "02.4.32/C": null,
+ "02.4.32/R": null,
+ "02.5.01/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 61,
+  "reviewer": "Люда"
+ },
+ "02.5.01/S": null,
+ "02.5.01/C": null,
+ "02.5.01/R": null,
+ "02.5.05/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 62,
+  "reviewer": "Люда"
+ },
+ "02.5.05/S": null,
+ "02.5.05/C": null,
+ "02.5.05/R": null,
+ "02.5.06/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 63,
+  "reviewer": "Люда"
+ },
+ "02.5.06/S": null,
+ "02.5.06/C": null,
+ "02.5.06/R": null,
+ "02.5.07/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 64,
+  "reviewer": "Люда"
+ },
+ "02.5.07/S": null,
+ "02.5.07/C": null,
+ "02.5.07/R": null,
+ "02.5.08/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 65,
+  "reviewer": "Люда"
+ },
+ "02.5.08/S": null,
+ "02.5.08/C": null,
+ "02.5.08/R": null,
+ "02.5.09/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 66,
+  "reviewer": "Люда"
+ },
+ "02.5.09/S": null,
+ "02.5.09/C": null,
+ "02.5.09/R": null,
+ "02.5.12/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 67,
+  "reviewer": "Люда"
+ },
+ "02.5.12/S": null,
+ "02.5.12/C": null,
+ "02.5.12/R": null,
+ "02.5.13/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 68,
+  "reviewer": "Люда"
+ },
+ "02.5.13/S": null,
+ "02.5.13/C": null,
+ "02.5.13/R": null,
+ "02.5.14/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 69,
+  "reviewer": "Люда"
+ },
+ "02.5.14/S": null,
+ "02.5.14/C": null,
+ "02.5.14/R": null,
+ "02.5.15/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 70,
+  "reviewer": "Люда"
+ },
+ "02.5.15/S": null,
+ "02.5.15/C": null,
+ "02.5.15/R": null,
+ "02.5.17/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 71,
+  "reviewer": "Люда"
+ },
+ "02.5.17/S": null,
+ "02.5.17/C": null,
+ "02.5.17/R": null,
+ "02.5.20/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 72,
+  "reviewer": "Люда"
+ },
+ "02.5.20/S": null,
+ "02.5.20/C": null,
+ "02.5.20/R": null,
+ "02.5.21/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 73,
+  "reviewer": "Люда"
+ },
+ "02.5.21/S": null,
+ "02.5.21/C": null,
+ "02.5.21/R": null,
+ "02.5.22/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 74,
+  "reviewer": "Люда"
+ },
+ "02.5.22/S": null,
+ "02.5.22/C": null,
+ "02.5.22/R": null,
+ "02.5.25/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 75,
+  "reviewer": "Люда"
+ },
+ "02.5.25/S": null,
+ "02.5.25/C": null,
+ "02.5.25/R": null,
+ "02.5.27/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 76,
+  "reviewer": "Люда"
+ },
+ "02.5.27/S": null,
+ "02.5.27/C": null,
+ "02.5.27/R": null,
+ "02.6.01/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 77,
+  "reviewer": "Люда"
+ },
+ "02.6.01/S": null,
+ "02.6.01/C": null,
+ "02.6.01/R": null,
+ "02.6.05/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 78,
+  "reviewer": "Люда"
+ },
+ "02.6.05/S": null,
+ "02.6.05/C": null,
+ "02.6.05/R": null,
+ "02.6.06/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 79,
+  "reviewer": "Люда"
+ },
+ "02.6.06/S": null,
+ "02.6.06/C": null,
+ "02.6.06/R": null,
+ "02.6.08/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 80,
+  "reviewer": "Люда"
+ },
+ "02.6.08/S": null,
+ "02.6.08/C": null,
+ "02.6.08/R": null,
+ "02.6.11/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 81,
+  "reviewer": "Люда"
+ },
+ "02.6.11/S": null,
+ "02.6.11/C": null,
+ "02.6.11/R": null,
+ "02.6.13/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 82,
+  "reviewer": "Люда"
+ },
+ "02.6.13/S": null,
+ "02.6.13/C": null,
+ "02.6.13/R": null,
+ "02.6.16/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 83,
+  "reviewer": "Люда"
+ },
+ "02.6.16/S": null,
+ "02.6.16/C": null,
+ "02.6.16/R": null,
+ "02.6.18/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 84,
+  "reviewer": "Люда"
+ },
+ "02.6.18/S": null,
+ "02.6.18/C": null,
+ "02.6.18/R": null,
+ "02.6.19/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 85,
+  "reviewer": "Люда"
+ },
+ "02.6.19/S": null,
+ "02.6.19/C": null,
+ "02.6.19/R": null,
+ "02.6.22/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 86,
+  "reviewer": "Люда"
+ },
+ "02.6.22/S": null,
+ "02.6.22/C": null,
+ "02.6.22/R": null,
+ "02.6.24/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 87,
+  "reviewer": "Люда"
+ },
+ "02.6.24/S": null,
+ "02.6.24/C": null,
+ "02.6.24/R": null,
+ "02.7.01/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 88,
+  "reviewer": "Люда"
+ },
+ "02.7.01/S": null,
+ "02.7.01/C": null,
+ "02.7.01/R": null,
+ "02.7.03/L": {
+  "file": "written.tsv",
+  "sha256": "80ae091bdf37e9842095f72d40bb9146e573575b9b8c841d09e163167ef308e8",
+  "line": 89,
+  "reviewer": "Люда"
+ },
+ "02.7.03/S": null,
+ "02.7.03/C": null,
+ "02.7.03/R": null
+}

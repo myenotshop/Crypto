@@ -1,0 +1,164 @@
+{
+  "source": "03b92f8fc18f1c7aead924192f6cfd53bc34ba2b2600c944d9481070b7a224ea",
+  "projection_only": true,
+  "full_run_proven": false,
+  "training": false,
+  "target_s": 5554.305,
+  "prep_s": 1862.729,
+  "tail_s": 65.384,
+  "available_s": 3626.192,
+  "streams": {
+    "Codex": {
+      "board": 378,
+      "zoom": 376,
+      "first_groups": [
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        8
+      ],
+      "lower_bound_calls": 798,
+      "widths": [
+        {
+          "width": 1,
+          "barrier": 798,
+          "pipeline": 798,
+          "barrier_ceiling_s": 4.544,
+          "pipeline_ceiling_s": 4.544
+        },
+        {
+          "width": 2,
+          "barrier": 400,
+          "pipeline": 418,
+          "barrier_ceiling_s": 9.065,
+          "pipeline_ceiling_s": 8.675
+        },
+        {
+          "width": 4,
+          "barrier": 202,
+          "pipeline": 217,
+          "barrier_ceiling_s": 17.951,
+          "pipeline_ceiling_s": 16.711
+        },
+        {
+          "width": 8,
+          "barrier": 103,
+          "pipeline": 112,
+          "barrier_ceiling_s": 35.206,
+          "pipeline_ceiling_s": 32.377
+        }
+      ]
+    },
+    "Claude Code": {
+      "board": 378,
+      "zoom": 375,
+      "first_groups": [
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        10,
+        8
+      ],
+      "lower_bound_calls": 797,
+      "widths": [
+        {
+          "width": 1,
+          "barrier": 797,
+          "pipeline": 797,
+          "barrier_ceiling_s": 4.55,
+          "pipeline_ceiling_s": 4.55
+        },
+        {
+          "width": 2,
+          "barrier": 400,
+          "pipeline": 418,
+          "barrier_ceiling_s": 9.065,
+          "pipeline_ceiling_s": 8.675
+        },
+        {
+          "width": 4,
+          "barrier": 202,
+          "pipeline": 217,
+          "barrier_ceiling_s": 17.951,
+          "pipeline_ceiling_s": 16.711
+        },
+        {
+          "width": 8,
+          "barrier": 103,
+          "pipeline": 112,
+          "barrier_ceiling_s": 35.206,
+          "pipeline_ceiling_s": 32.377
+        }
+      ]
+    }
+  },
+  "min_calls": 1595,
+  "max_avoidable_vs_observed": 18
+}

@@ -1,0 +1,7 @@
+clear suffix at cue 1934, unchanged split at 44 iff flags from offsets 44..47 are 1000 in shot order
+local combinations (not probabilities) {False: 3840, True: 256}
+offset 44 frame 347052 ms 5784200 counterexample if flipped to 0 new split 48
+offset 45 frame 347069 ms 5784483 counterexample if flipped to 1 new split 45
+offset 46 frame 347070 ms 5784500 counterexample if flipped to 1 new split 46
+offset 47 frame 347072 ms 5784533 counterexample if flipped to 1 new split 47
+Only for terminal punctuation edit, fixed picks and rounded times. Not a request to generate or change frames.

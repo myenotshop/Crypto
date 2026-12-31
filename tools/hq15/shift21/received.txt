@@ -1,0 +1,2 @@
+13 boundaries with synthetic 1750 ms lag, unopened unseen payloads; 52 bad rows rejected
+requires an ordered trusted arrival channel; no sentence or chart event inference

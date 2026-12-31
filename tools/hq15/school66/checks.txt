@@ -1,0 +1,11 @@
+cards, required links, newly routed cues (27, 13, 385)
+blocked dropcue cue inventory
+blocked dropcard card inventory
+blocked dropedge missing link
+blocked wording cards.md changed, review required
+blocked reverse missing link
+blocked lost unaddressed
+blocked move cue_index.json changed, review required
+revisit if 03 changes ['03', '06', '08', '18', '24']
+sampled frames only [(4558883, '273533'), (4559333, '273560'), (4562800, '273768'), (4563683, '273821'), (4565483, '273929'), (4566017, '273961'), (4566833, '274010'), (4567100, '274026'), (4569483, '274169'), (4569867, '274192'), (4570783, '274247'), (4571467, '274288')]
+source_complete=false exam=false

@@ -1,0 +1,30 @@
+SRT lexical matches only [(526, 'рейдах'), (752, 'свіп'), (1153, 'фейковий'), (1154, 'пробій'), (1184, 'фейковий'), (1192, 'Девіація'), (1223, 'фейк'), (1228, 'фейк'), (1239, 'фейковий'), (1244, 'девіацію'), (1254, 'винос'), (1489, 'виноси'), (1576, 'Фейковий'), (1580, 'винос'), (1636, 'фейковий'), (1783, 'фейковий'), (1807, 'фейковий'), (1822, 'фейковий'), (1828, 'Девіація')]
+2 A zoom-1 rules a0e5abf2b26f
+2 B zoom-1 rules d2bfe9228474
+61 B zoom-60 gaps 650863da0a9b
+186 B zoom-185 rules 080b6b92265e
+187 B zoom-186 rules 35b598340f51
+196 B zoom-195 rules 591e676952c3
+198 B zoom-197 rules 4a2943462300
+238 B zoom-237 rules 0dffb613c373
+239 B zoom-238 gaps b1f7d72cfaa0
+267 A zoom-266 rules 7770cb6c20fe
+268 B zoom-267 rules 92a16244ede6
+280 A zoom-279 rules eb25181b43fd
+280 B zoom-279 rules d93c63b104c8
+281 B zoom-280 rules 786c439e0536
+313 B zoom-312 rules c544be002366
+316 B zoom-315 rules 6691a8f59516
+318 A zoom-317 rules bc4a95e00853
+369 A zoom-368 rules 73ae35307ef0
+372 B zoom-371 rules 1f2d40dff5b0
+1152 1184 complete windows []
+1181 1194 complete windows [187, 188, 189, 190]
+1222 1252 complete windows []
+1233 1252 complete windows [196, 197]
+1576 1589 complete windows [268, 269, 270, 271]
+1634 1643 complete windows [280, 281, 282, 283]
+1783 1832 complete windows []
+1807 1824 complete windows [314, 315, 316]
+1807 1832 complete windows [315, 316]
+2184 2206 complete windows [369]

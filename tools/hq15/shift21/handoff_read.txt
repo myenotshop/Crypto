@@ -1,0 +1,45 @@
+{
+  "checks": 2834,
+  "full": 2324,
+  "rejects": 2764,
+  "byType": {
+    "G": {
+      "total": 62,
+      "focus": 3,
+      "overlap": 3,
+      "beyond": []
+    },
+    "P": {
+      "total": 137,
+      "focus": 18,
+      "overlap": 28,
+      "beyond": [
+        "P37",
+        "P59",
+        "P76",
+        "P81",
+        "P89",
+        "P93",
+        "P94",
+        "P98",
+        "P119",
+        "P128"
+      ]
+    },
+    "S": {
+      "total": 18,
+      "focus": 2,
+      "overlap": 4,
+      "beyond": [
+        "S1422",
+        "S1661"
+      ]
+    }
+  },
+  "directNumbers": 188,
+  "earlier": 138,
+  "appearances": 419,
+  "viaSelected": 410,
+  "onlyAdjacent": 222,
+  "hash": "2b4696d2f8be1db81aa737aedc232a75faec301901228dda8155f9cec79c6250"
+}

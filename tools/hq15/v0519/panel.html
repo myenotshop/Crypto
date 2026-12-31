@@ -1,0 +1,27 @@
+<section id="desk" aria-label="Рабочий стол Штаба">
+<div class="row"><div class="deskTabs"><button id="ideaTab" class="main">Идеи <span id="amount">0</span></button><button id="studyTab">Изучить Л1</button><button id="videoTab">Видеоредактор</button></div><span class="note" id="queueNote">Сначала первая идея, затем следующая</span></div>
+<div id="videoPane" hidden>
+<h3>Видеоредактор 0.5.19 · Подготовка на компьютере</h3>
+<p>Выбери несколько записей или папку. Енот по очереди подготовит кадры, журнал изменений и поиск по субтитрам. После перерыва можно продолжить с проверкой кэша.</p>
+<div class="deskTabs"><button id="vfiles" class="main">Выбрать видео</button><button id="vfolder">Папка с видео</button><button id="vresume" hidden>Продолжить очередь</button><button id="vstop" hidden>Пауза после видео</button></div>
+<p class="fine">MP4, MKV и WebM. Для речи нужны SRT или установленный Whisper Small. Без передачи видео и вызовов облачных моделей. Для архивов Л1 используй вкладку «Изучить Л1».</p>
+<p id="videoNote" role="status"></p><div id="videoRows"></div></div>
+<div id="ideaPane">
+<div class="ideaGrid"><div>
+<label for="ideaBody">Что изучить?</label><textarea id="ideaBody" maxlength="40000" placeholder="Напиши мысль или вставь текст. Можно оставить только ссылку или файл."></textarea>
+</div><div><label for="ideaUrl">Ссылки</label><textarea id="ideaUrl" placeholder="https://…&#10;Каждая ссылка с новой строки"></textarea>
+<button id="ideaPick">＋ Прикрепить видео, фото или текст</button><div id="pendingFiles"></div></div></div>
+<div class="row"><button id="ideaPut" class="main">В очередь на изучение →</button><span class="note" id="ideaHint" role="status"></span></div>
+<p class="fine">Карточки и ответы хранятся на этом ПК. Codex получит текст, ссылки и выбранные кадры через интернет. Видео остаётся на диске. Не перемещай его до разбора. Для речи нужен локальный Whisper. Используй подписку с отключёнными доплатами. Закрытые ссылки могут не открыться.</p>
+<div id="ideaRows"></div>
+</div>
+<div id="studyPane" hidden>
+<h3>4.3 · Хомяк · Л1 «Структура ринку»</h3>
+<p>Если папка уже выбрана, нажми «Продолжить Л1». Для первого запуска подойдёт папка с архивами 01–08 или L1-Unpacked. Сначала Енот проверит исходник и кэш. Дальше Codex и Claude Opus независимо сверят 137 эпизодов. Сохранённый ответ проверяется без повторной отправки. Итог появится здесь.</p>
+<p class="fine">При запуске выбранные кадры и текст уходят в облачные сервисы OpenAI и Anthropic через установленные клиенты. Архивы и звук остаются на ПК. До 302 запросов за полный проход без повторов. Используются лимиты подписок. Запускай с отключёнными доплатами.</p>
+<label class="share"><input type="checkbox" id="share" checked> Передавать выводы без медиа в отдельную ветку закрытого myenotshop/Crypto</label>
+<div class="deskTabs"><button class="main" id="studyResume" hidden>Продолжить Л1</button><button id="studyStart">Выбрать папку и начать</button><button id="studyStop" hidden>Пауза</button><button id="studyOpen" hidden>Отчёт Л1 ↗</button></div>
+<progress id="studyBar" value="0" max="302"></progress><div id="studyInfo" role="status"></div><div id="streams"></div><div id="reviewList"></div><div id="studyDelivery" class="note"></div><div id="studyQuestions"></div>
+</div>
+<div id="deskError" role="alert"></div>
+</section>

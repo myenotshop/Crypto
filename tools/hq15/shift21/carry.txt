@@ -1,0 +1,17 @@
+singleton, all, last may be small with unescaped text 0 1645 1281
+example (2, 6, 10, 10, 10) sum chars [50000, 49998, 50000, 50000, 50000]
+example (4, 4, 10, 10, 10) sum chars [50000, 50000, 50000, 50000, 50000]
+example (10, 10, 10, 6, 2) sum chars [50000, 50000, 50000, 49998, 50000]
+singleton, all, last may be small with unescaped text 1 2030 1330
+example (2, 5, 10, 10, 10, 1) sum chars [50000, 50000, 50000, 50000, 50000, 5000]
+example (4, 4, 9, 10, 10, 1) sum chars [50000, 50000, 49995, 50000, 50000, 5000]
+example (10, 10, 9, 4, 4, 1) sum chars [50000, 50000, 49995, 50000, 50000, 5000]
+0 carry 0 unescaped only False min max <=1800 total 1844.301 1862.106 0 1645
+0 carry 0 unescaped only True min max <=1800 total 1844.301 1862.106 0 1281
+0 carry 1 unescaped only False min max <=1800 total 1844.301 1848.275 0 2030
+0 carry 1 unescaped only True min max <=1800 total 1844.301 1844.301 0 1330
+70.213 carry 0 unescaped only False min max <=1800 total 1783.203 1801.003 1625 1645
+70.213 carry 0 unescaped only True min max <=1800 total 1783.203 1801.003 1261 1281
+70.213 carry 1 unescaped only False min max <=1800 total 1783.203 1787.649 2030 2030
+70.213 carry 1 unescaped only True min max <=1800 total 1783.203 1783.203 1330 1330
+Artificial lengths. Inputs to group_notes only. Counts are neither probability nor throughput.

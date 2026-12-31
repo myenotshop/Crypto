@@ -1,0 +1,41 @@
+topics 89 open 95 first topic pending 02.5.01/S
+STOP intake
+60 written cards verified against source. Original illustration placement not inferred. No grading.
+STOP missing subtopic
+STOP duplicate subtopic
+STOP deleted checkbox
+STOP unfounded tick
+STOP wrong reviewer
+STOP receipt from another topic
+STOP old receipt
+STOP early decision
+STOP skip by editing markdown
+STOP duplicate key
+no grade, no new pupil runs
+STOP omitted не підтверджують
+STOP omitted на даний момент
+STOP omitted згодом може
+STOP omitted на меншому
+STOP omitted дочекавшись корекції
+STOP omitted старшого таймфрейму
+STOP omitted наприклад
+STOP omitted фальшивий пробій
+STOP omitted зазвичай
+STOP omitted 50-70%
+STOP omitted приблизно 20-30%
+STOP omitted попереднього сильного руху
+STOP omitted відскоках
+STOP omitted варто обережно
+STOP omitted вище за попередній мінімум
+STOP omitted після корекції ціна не падає нижче
+STOP omitted початок або продовження
+STOP omitted виходу з флета
+STOP omitted порушується логіка
+source inventory only 7 19 10
+02.1 1 parts in source order
+02.2 4 parts in source order
+02.3 5 parts in source order
+02.4 7 parts in source order
+02.5 7 parts in source order
+02.6 4 parts in source order
+02.7 1 parts in source order

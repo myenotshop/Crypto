@@ -1,0 +1,37 @@
+{
+  "sources": 25,
+  "ranges": 98,
+  "added": 33,
+  "filled": 231,
+  "overlap": [
+    223,
+    224,
+    225,
+    226,
+    227,
+    228,
+    285,
+    306,
+    1668
+  ],
+  "count": {
+    "primary": {
+      "cues": 2324,
+      "refs": 2333,
+      "lines": 130
+    },
+    "review": {
+      "cues": 406,
+      "refs": 577,
+      "lines": 48
+    },
+    "mention": {
+      "cues": 691,
+      "refs": 1180,
+      "lines": 79
+    }
+  },
+  "reverse": 2324,
+  "rejected": 55,
+  "tsv": "57a15cefb7bb4eb26e9cd7b976ef656ab5aa00d578c48a0abb05d70df6706f24"
+}

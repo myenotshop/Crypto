@@ -1,0 +1,109 @@
+{
+  "limit": 2800,
+  "cap": 4200,
+  "result": [
+    {
+      "side": "Codex",
+      "pre": 0,
+      "post": 0,
+      "maxRaw": [
+        2150,
+        1693,
+        1205
+      ],
+      "maxFinal": [
+        2450,
+        1693,
+        1215
+      ],
+      "pairs": 7430,
+      "without": 19,
+      "textLoss": 0,
+      "lostPairs": 0,
+      "partial": 0,
+      "whole": 0
+    },
+    {
+      "side": "Claude Code",
+      "pre": 2,
+      "post": 8,
+      "maxRaw": [
+        2952,
+        1762,
+        1802
+      ],
+      "maxFinal": [
+        3220,
+        1762,
+        1802
+      ],
+      "pairs": 6208,
+      "without": 21,
+      "textLoss": 255,
+      "lostPairs": 73,
+      "partial": 4,
+      "whole": 2
+    }
+  ],
+  "upper": [
+    [
+      "Codex",
+      [
+        [
+          "raw",
+          []
+        ],
+        [
+          "assembled",
+          []
+        ]
+      ]
+    ],
+    [
+      "Claude Code",
+      [
+        [
+          "raw",
+          [
+            14,
+            15
+          ]
+        ],
+        [
+          "assembled",
+          [
+            14,
+            15,
+            16,
+            17
+          ]
+        ]
+      ]
+    ]
+  ],
+  "affected": [
+    136,
+    138,
+    142,
+    148,
+    151,
+    157,
+    160,
+    170
+  ],
+  "alsoA": 34,
+  "affectedCues": 39,
+  "noOtherB": [
+    867,
+    868,
+    926,
+    927,
+    928,
+    929,
+    951,
+    955,
+    957,
+    1043
+  ],
+  "rejects": 175
+}

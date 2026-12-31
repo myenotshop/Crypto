@@ -1,0 +1,83 @@
+{
+  "controls": 6144,
+  "count": 120,
+  "split": [
+    "328-331",
+    "399-403",
+    "842-843",
+    "1092-1096"
+  ],
+  "owners": 117,
+  "switched": 0,
+  "info": {
+    "count": {
+      "prior": [
+        0,
+        0
+      ],
+      "missing": 120,
+      "newParts": 61,
+      "newAnswers": 122,
+      "bytes": 934427,
+      "selected": 61,
+      "ownMissing": 120,
+      "ownParts": 117,
+      "ownAnswers": 234,
+      "ownBytes": 1912452
+    },
+    "bytes": {
+      "prior": [
+        0,
+        0
+      ],
+      "missing": 120,
+      "newParts": 61,
+      "newAnswers": 122,
+      "bytes": 934427,
+      "selected": 61,
+      "ownMissing": 120,
+      "ownParts": 117,
+      "ownAnswers": 234,
+      "ownBytes": 1912452
+    },
+    "after137": {
+      "prior": [
+        129,
+        130
+      ],
+      "missing": 5,
+      "newParts": 5,
+      "newAnswers": 9,
+      "bytes": 68925,
+      "selected": 70,
+      "ownMissing": 85,
+      "ownParts": 80,
+      "ownAnswers": 157,
+      "ownBytes": 1286533,
+      "add": [
+        20,
+        31,
+        45,
+        95,
+        123
+      ]
+    },
+    "after195": {
+      "prior": [
+        180,
+        180
+      ],
+      "missing": 0,
+      "newParts": 0,
+      "newAnswers": 0,
+      "bytes": 0,
+      "selected": 66,
+      "ownMissing": 63,
+      "ownParts": 57,
+      "ownAnswers": 112,
+      "ownBytes": 920902,
+      "add": []
+    }
+  },
+  "hash": "344b77d2364ad0e49378dc31304f5b2903fe9d6cc9778330f5331493ea0fa7cb"
+}

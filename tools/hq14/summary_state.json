@@ -1,0 +1,64 @@
+{
+  "candidate": "03b92f8fc18f1c7aead924192f6cfd53bc34ba2b2600c944d9481070b7a224ea",
+  "observed_now": true,
+  "proves_original_lineage": false,
+  "readers": {
+    "Codex": {
+      "input_root": "c7b6251e2878d9a52701ba7adab336e8eff6782dcc700e2d1021ccea93953f7a",
+      "summary_hash": "60ccf8783656e0c17a60a9882656b7c6244c307cbb8e90e2a0dcc6822379f3ce",
+      "mutations": 378,
+      "original": {
+        "changed": [],
+        "root_same": true,
+        "final_same": true,
+        "pending": [
+          152,
+          193,
+          194,
+          195,
+          196,
+          279,
+          280,
+          281,
+          282,
+          283,
+          284,
+          285,
+          286
+        ],
+        "unverified_merges": true,
+        "approved": false,
+        "training": false
+      }
+    },
+    "Claude Code": {
+      "input_root": "44ca22642550167ec5e853cdf3c09e40df6f9eb9212e5460acd0585a3ebc120b",
+      "summary_hash": "e799778f88ec1bc1460857c9ca1cbddf38396148c2019efa22478004aeef8862",
+      "mutations": 378,
+      "original": {
+        "changed": [],
+        "root_same": true,
+        "final_same": true,
+        "pending": [
+          152,
+          193,
+          194,
+          195,
+          196,
+          279,
+          280,
+          281,
+          282,
+          283,
+          284,
+          285,
+          286
+        ],
+        "unverified_merges": true,
+        "approved": false,
+        "training": false
+      }
+    }
+  },
+  "editor": false
+}

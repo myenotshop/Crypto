@@ -1,0 +1,20 @@
+V8 · teacher cross-check, no student or closed data
+112 scenes, 2324 notes-to-cues, 326 original pairs, 578 routed pairs, 244 shared
+82 missing pairs in 47 scenes on 45 cards: 20 readings, 30 context, 5 disputed, 27 exclusions
+19 windows for card 29, 304 tagged cues
+all 660 address rows re-read, 82 paired links and roles checked both ways
+rejected phrase 990 на годинку або 15 М
+rejected phrase 1451 Якщо це класичний трендовий рух
+rejected phrase 1551 можна було
+rejected phrase 1609 і є третя. Тепер я точно знаю, що це в мене корекція.
+rejected phrase 2089 не обов'язково
+rejected lesson
+rejected split
+rejected cut
+rejected row 1547
+rejected scene 1544
+rejected choice 1601
+rejected window 1547-1550
+rejected address
+rejected period backlink
+rejected ranges

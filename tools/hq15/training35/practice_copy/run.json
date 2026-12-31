@@ -1,0 +1,101 @@
+{
+  "first": {
+    "ai02": {
+      "exact_points": 1278,
+      "exact_prefixes": 4064,
+      "false": 0,
+      "false_between": 0,
+      "missed": 0,
+      "one_bar_later": 1278,
+      "plateau_picks": 0,
+      "premature": 0
+    },
+    "before": {
+      "exact_points": 0,
+      "exact_prefixes": 614,
+      "false": 0,
+      "false_between": 0,
+      "missed": 1278,
+      "one_bar_later": 0,
+      "plateau_picks": 0,
+      "premature": 0
+    },
+    "distinct_ohlc": 192,
+    "left_only": {
+      "exact_points": 1278,
+      "exact_prefixes": 536,
+      "false": 2060,
+      "false_between": 1190,
+      "missed": 0,
+      "one_bar_later": 1278,
+      "plateau_picks": 444,
+      "premature": 0
+    },
+    "plateaus": 444,
+    "points": 1278,
+    "prefixes": 4064,
+    "rows": 192,
+    "trained": {
+      "exact_points": 1278,
+      "exact_prefixes": 4064,
+      "false": 0,
+      "false_between": 0,
+      "missed": 0,
+      "one_bar_later": 1278,
+      "plateau_picks": 0,
+      "premature": 0
+    }
+  },
+  "journal_sha256": "8c59a06d5406ec2515f60380b4296078e2b3c40e0d10e0d37f2fa04153651395",
+  "payload_sha256": "7dd7875dbc52422eb32edc2d9d6b7fbd8e4d8d1b6587aa6dba7403a79e911f61",
+  "practice_sha256": "f35bf5957fd719605c2180bfec31b4b85eccaddf4b8cfa5043f1a3f2d0d7bfad",
+  "second": {
+    "ai02": {
+      "exact_points": 1032,
+      "exact_prefixes": 4356,
+      "false": 0,
+      "false_between": 0,
+      "missed": 0,
+      "one_bar_later": 1032,
+      "plateau_picks": 0,
+      "premature": 0
+    },
+    "before": {
+      "exact_points": 0,
+      "exact_prefixes": 660,
+      "false": 0,
+      "false_between": 0,
+      "missed": 1032,
+      "one_bar_later": 0,
+      "plateau_picks": 0,
+      "premature": 0
+    },
+    "distinct_ohlc": 240,
+    "left_only": {
+      "exact_points": 1032,
+      "exact_prefixes": 4236,
+      "false": 24,
+      "false_between": 0,
+      "missed": 0,
+      "one_bar_later": 1032,
+      "plateau_picks": 24,
+      "premature": 0
+    },
+    "local_only": 24,
+    "marked_missing": 0,
+    "plateaus": 24,
+    "points": 1032,
+    "prefixes": 4356,
+    "rows": 264,
+    "trained": {
+      "exact_points": 1032,
+      "exact_prefixes": 4356,
+      "false": 0,
+      "false_between": 0,
+      "missed": 0,
+      "one_bar_later": 1032,
+      "plateau_picks": 0,
+      "premature": 0
+    }
+  }
+}

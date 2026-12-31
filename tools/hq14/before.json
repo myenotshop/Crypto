@@ -1,0 +1,48 @@
+{
+  "examples": {
+    "same": [
+      "verified",
+      "allowed",
+      "allowed"
+    ],
+    "earlier": [
+      "verified",
+      "allowed",
+      "allowed"
+    ],
+    "later": [
+      "verified",
+      "allowed",
+      "allowed"
+    ],
+    "reverse": [
+      "verified",
+      "allowed",
+      "allowed"
+    ],
+    "late": [
+      "verified",
+      "allowed",
+      "allowed"
+    ],
+    "repeat": [
+      "verified",
+      "allowed",
+      "allowed"
+    ]
+  },
+  "proof_after_recovery": [
+    101,
+    0
+  ],
+  "proof_while_missing": [
+    101,
+    0
+  ],
+  "policy_cases": 3072,
+  "unproven": 672,
+  "unexpected_allow": 960,
+  "unexpected_block": 0,
+  "benchmark": "conservative policy on synthetic records",
+  "approved": false
+}

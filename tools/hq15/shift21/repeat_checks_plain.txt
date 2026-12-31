@@ -1,0 +1,31 @@
+{
+  "checked": [
+    "paired_guard.txt",
+    "obs_read.txt",
+    "obs_frames.tsv",
+    "obs_speech.tsv",
+    "modality.txt",
+    "modality_parts.tsv",
+    "examples.txt",
+    "examples_parts.tsv",
+    "force_read.txt",
+    "force_scope.tsv",
+    "summary_index.txt",
+    "summary_index.tsv",
+    "summary_margin.txt",
+    "quote_edges.txt",
+    "quote_edges_routes.tsv"
+  ],
+  "counts": {
+    "reads": 200,
+    "uniqueStrings": 68,
+    "requests": 250,
+    "evaluations": 250,
+    "hits": 0,
+    "inputUnits": 49072831,
+    "computedUnits": 49072831,
+    "keptUnits": 0,
+    "entries": 0
+  },
+  "rejected": 3
+}

@@ -1,0 +1,5 @@
+verify median ms 155.38 range 150.17 203.37 rejected 15
+parse median ms 74.25 range 68.28 82.94 rejected 15
+clone median ms 62.59 range 57.1 67.32 rejected 15
+setup once ms 188.97 1507 full rows; order and nested fields equal. Copies independent from trusted in-process reference.
+6 permutations. Warm bytes only, no IO included. No permission to skip initial verification or use prior model output.

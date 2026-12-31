@@ -1,0 +1,11 @@
+{
+  "cues": 2324,
+  "records": 10588,
+  "extended": 66,
+  "selected": 316,
+  "own": 3,
+  "hole": 2,
+  "payload": 5342178,
+  "frozenWriteErrors": 3,
+  "rejected": 6
+}

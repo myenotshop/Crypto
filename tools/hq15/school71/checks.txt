@@ -1,0 +1,22 @@
+topics 89 open 187 first topic pending 02.2.06/C
+STOP intake
+30 written cards verified against source. 02.2.06 open. No grading.
+STOP missing subtopic
+STOP duplicate subtopic
+STOP deleted checkbox
+STOP unfounded tick
+STOP wrong reviewer
+STOP receipt from another topic
+STOP old receipt
+STOP early decision
+STOP skip by editing markdown
+STOP duplicate key
+no grade, no new pupil runs
+STOP omitted не підтверджують
+STOP omitted на даний момент
+STOP omitted згодом може
+STOP omitted на меншому
+STOP omitted дочекавшись корекції
+STOP omitted старшого таймфрейму
+STOP omitted наприклад
+STOP omitted фальшивий пробій

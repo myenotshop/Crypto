@@ -1,0 +1,19 @@
+378 378
+mismatches []
+at 330 True parts,lost,new,first,last (378, 0, 0, [], [])
+at 330 False parts,lost,new,first,last (378, 2, 2, [329, 330], [330])
+possible first lengths [36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48]
+first rejoined block starts [330, 331, 334, 335, 336, 338, 341, 342, 343, 344, 345]
+verified witness first rejoin 330 layouts (378, 0, 0) changed by content and position 3 3
+verified witness first rejoin 331 layouts (378, 2, 2) changed by content and position 3 3
+verified witness first rejoin 334 layouts (379, 5, 6) changed by content and position 6 50
+verified witness first rejoin 335 layouts (379, 6, 7) changed by content and position 7 50
+verified witness first rejoin 336 layouts (379, 7, 8) changed by content and position 8 50
+verified witness first rejoin 338 layouts (379, 9, 10) changed by content and position 10 50
+verified witness first rejoin 341 layouts (379, 12, 13) changed by content and position 13 50
+verified witness first rejoin 342 layouts (379, 13, 14) changed by content and position 14 50
+verified witness first rejoin 343 layouts (379, 14, 15) changed by content and position 15 50
+verified witness first rejoin 344 layouts (379, 15, 16) changed by content and position 16 50
+verified witness first rejoin 345 layouts (379, 16, 17) changed by content and position 17 50
+variants by rejoin and number of splits 11 max new input signatures, positional misses, total (17, 50, 379)
+Assumes archived rounded times, fixed captions and picks except suffix at 1934. Jump flags free subject to old layout, not a physical reconstruction.

@@ -1,0 +1,51 @@
+{
+  "synthetic": true,
+  "part": 38.109286624203826,
+  "extra": 31.17562580645161,
+  "controls": [
+    12,
+    12
+  ],
+  "results": [
+    {
+      "variant": "mean",
+      "read_s": 10853.489,
+      "paired": 154,
+      "starts": 0,
+      "unchanged": 158,
+      "worse": 154,
+      "maxJump": 6021.267,
+      "meanErrorAtZoom": [
+        306.594,
+        87.091
+      ]
+    },
+    {
+      "variant": "early",
+      "read_s": 10853.489,
+      "paired": 154,
+      "starts": 0,
+      "unchanged": 158,
+      "worse": 154,
+      "maxJump": 9031.901,
+      "meanErrorAtZoom": [
+        1837.1,
+        1544.918
+      ]
+    },
+    {
+      "variant": "late",
+      "read_s": 10853.489,
+      "paired": 154,
+      "starts": 0,
+      "unchanged": 158,
+      "worse": 2,
+      "maxJump": 3010.634,
+      "meanErrorAtZoom": [
+        1266.416,
+        1372.107
+      ]
+    }
+  ],
+  "hash": "c991bbecb1b19ba79a3330c28d83eef4d66e7a33e72072ba99c79c47e7691b88"
+}

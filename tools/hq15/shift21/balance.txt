@@ -1,0 +1,10 @@
+allocatable s 0 floor 1846.367 old 1875.72 swaps 1846.455 margin to 1800 -46.455
+allocatable s 20 floor 1828.867 old 1858.69 swaps 1828.952 margin to 1800 -28.952
+allocatable s 40 floor 1811.367 old 1841.497 swaps 1811.453 margin to 1800 -11.453
+allocatable s 50 floor 1802.617 old 1832.075 swaps 1802.697 margin to 1800 -2.697
+allocatable s 55 floor 1798.242 old 1827.636 swaps 1798.326 margin to 1800 1.674
+allocatable s 60 floor 1793.867 old 1823.369 swaps 1793.958 margin to 1800 6.042
+allocatable s 65 floor 1789.492 old 1819.425 swaps 1789.571 margin to 1800 10.429
+allocatable s 70 floor 1785.117 old 1814.779 swaps 1785.199 margin to 1800 14.801
+allocatable s 70.213 floor 1784.931 old 1814.566 swaps 1785.019 margin to 1800 14.981
+Hindsight workload only. Costs are unknown at dispatch. No real requests or evidence of actual speedup.

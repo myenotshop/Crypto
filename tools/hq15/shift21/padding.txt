@@ -1,0 +1,23 @@
+A 151 ordinary chars left 8324 threshold 8383 max changed 1 first at 1
+A 151 escaped chars left 8324 threshold 8383 max changed 23 first at 8383
+A 191 ordinary chars left 8719 threshold 7327 max changed 19 first at 7327
+A 191 escaped chars left 8719 threshold 7327 max changed 19 first at 7327
+A 196 ordinary chars left 8270 threshold 7327 max changed 19 first at 7327
+A 196 escaped chars left 8270 threshold 7327 max changed 19 first at 7327
+A 317 ordinary chars left 8940 threshold 13062 max changed 1 first at 1
+A 317 escaped chars left 8940 threshold 13062 max changed 7 first at 13062
+A 378 ordinary chars left 10946 threshold 21148 max changed 1 first at 1
+A 378 escaped chars left 10946 threshold 21148 max changed 1 first at 1
+A {'ordinary constructions': 808, 'escaped boundary': 370, 'escaped constructions': 2454, 'escaped multiple': 369, 'ordinary boundary': 18, 'ordinary multiple': 18} largest changed count {'ordinary': 23, 'escaped': 38}
+B 151 ordinary chars left 7099 threshold 1862 max changed 23 first at 1862
+B 151 escaped chars left 7099 threshold 1862 max changed 23 first at 1862
+B 191 ordinary chars left 8469 threshold 6095 max changed 19 first at 6095
+B 191 escaped chars left 8469 threshold 6095 max changed 19 first at 6095
+B 196 ordinary chars left 8495 threshold 6095 max changed 19 first at 6095
+B 196 escaped chars left 8495 threshold 6095 max changed 19 first at 6095
+B 317 ordinary chars left 8749 threshold 7892 max changed 7 first at 7892
+B 317 escaped chars left 8749 threshold 7892 max changed 7 first at 7892
+B 378 ordinary chars left 9031 threshold 19959 max changed 1 first at 1
+B 378 escaped chars left 9031 threshold 19959 max changed 1 first at 1
+B {'ordinary constructions': 1342, 'escaped boundary': 370, 'escaped constructions': 2784, 'escaped multiple': 370, 'ordinary boundary': 193, 'ordinary multiple': 193} largest changed count {'ordinary': 36, 'escaped': 38}
+Existing input lengths, existing links, append only. No model output or speed measurements.

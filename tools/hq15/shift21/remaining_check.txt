@@ -1,0 +1,21 @@
+{
+  "rows": 62,
+  "selected": 1877,
+  "more": 447,
+  "read": 464,
+  "own": 303,
+  "tests": 314,
+  "hash": "daaf931eeae2c4bbc1fb9d125b812ffa72d1e665b965828596d7d037bd634cea",
+  "positions": "fe8ed7cb14b4df70b96c264d022ad3fda7fe1e20a6913992eb507688f5b4de27",
+  "cues": 25,
+  "end1618": [
+    1357,
+    1357
+  ],
+  "start1658": [
+    -570,
+    13
+  ],
+  "shown1684to1690": 26,
+  "catalogue": "0f53eb8183a66b23ee769f609e8c5b78bc1d5ae02a0dd69f945feed48876aec7"
+}

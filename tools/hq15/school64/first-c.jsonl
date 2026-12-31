@@ -1,0 +1,12 @@
+{"term":2,"reason":"up","references":[[2,"A"],[1,"U"],[0,"D"]],"relations":["1>0","2>1"]}
+{"term":0,"reason":"reversed_cause","references":[[2,"V"],[4,"R"]],"relations":["0:1","0:4","1+6","2+4","2>5","3:4","5:1"]}
+{"term":0,"reason":"small_actor","references":[[3,"S"],[4,"R"]],"relations":["2:4","3:4","4/0"]}
+{"term":6,"reason":"causal_sequence","references":[[2,"A"],[4,"G"],[6,"B"],[1,"U"],[3,"D"],[4,"G"],[0,"R"],[5,"V"]],"relations":["0+5","1>3","2:6","3:0","4:0","4:6","6+1"]}
+{"term":4,"reason":"build_to_resell","references":[[2,"W"],[3,"G"],[1,"B"],[0,"H"]],"relations":["1/0","2:1","3:1"]}
+{"term":1,"reason":"between","references":[[1,"D"],[3,"M"],[2,"A"]],"relations":["2~3","3~1"]}
+{"term":0,"reason":"missing_end","references":[[2,"D"],[1,"V"]],"relations":["2>1"]}
+{"term":0,"reason":"unknown_cause","references":[[1,"B"],[0,"U"]],"relations":["1?0","2:1","2:6","3:6","4>5","5:1","6+4"]}
+{"term":0,"reason":"direction_conflict","references":[[1,"A"],[2,"V"],[0,"D"]],"relations":["1>2","2>0"]}
+{"term":3,"reason":"down","references":[[3,"D"],[0,"V"],[2,"A"]],"relations":["0>2","3>0"]}
+{"term":0,"reason":"cause_excluded","references":[[5,"R"],[4,"V"]],"relations":["0:5","1>0","2:5","2:6","3:6","5!4","6+1"]}
+{"term":5,"reason":"release_for_profit","references":[[4,"W"],[0,"G"],[3,"R"],[2,"P"]],"relations":["0:3","3/2","4:3"]}

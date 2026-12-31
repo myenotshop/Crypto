@@ -1,0 +1,32 @@
+1 0.0 12634.107 saved s vs FIFO [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+1 70.213 12634.107 saved s vs FIFO [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+2 0.0 6465.222 saved s vs FIFO [0.0, -4.976, -9.163, -6.367, -1.077, -9.683, -4.163]
+2 70.213 6429.953 saved s vs FIFO [0.0, -4.843, -14.236, -5.968, -5.113, -9.654, -2.027]
+4 0.0 3412.715 saved s vs FIFO [0.0, -3.539, 5.368, -10.61, -7.795, -10.527, 8.111]
+4 70.213 3359.538 saved s vs FIFO [0.0, -4.473, 1.917, -10.448, -2.136, -8.633, -8.253]
+6 0.0 2375.677 saved s vs FIFO [0.0, -10.706, -14.684, -17.446, -14.027, -10.306, -14.36]
+6 70.213 2317.366 saved s vs FIFO [0.0, -10.968, -16.78, -16.764, -13.25, -10.838, -24.19]
+8 0.0 1875.72 saved s vs FIFO [0.0, -9.444, 1.431, -14.916, -10.473, -3.709, -8.087]
+8 70.213 1814.566 saved s vs FIFO [0.0, -6.779, 4.478, -16.071, -5.525, -5.331, -4.418]
+columns ['FIFO', 'characters16', 'characters158', 'pictures16', 'pictures158', 'sheets16', 'sheets158']
+f 0.0 random orders relative to FIFO, seconds saved min median max -155.165 -16.74 7.404
+random orders finishing earlier [('FIFO', 15), ('characters16', 213), ('characters158', 6), ('pictures16', 423), ('pictures158', 256), ('sheets16', 66), ('sheets158', 165)]
+Pearson input vs pair durations -0.0431 0.2412 0.2277
+f 70.213 random orders relative to FIFO, seconds saved min median max -154.26 -16.591 8.028
+random orders finishing earlier [('FIFO', 25), ('characters16', 148), ('characters158', 2), ('pictures16', 481), ('pictures158', 119), ('sheets16', 118), ('sheets158', 93)]
+Pearson input vs pair durations -0.0512 0.193 0.1717
+4 FIFO local savings s [0.0, 0.0, 0.0, 0.0, 0.0]
+4 characters16 local savings s [-18.112, 9.477, -3.447, -17.114, -9.914]
+4 characters158 local savings s [-23.7, 0.337, -5.003, -9.208, 5.511]
+4 pictures16 local savings s [-17.077, 4.678, -6.778, -16.28, -17.622]
+4 pictures158 local savings s [-35.511, 8.509, -13.012, -6.887, -7.648]
+4 sheets16 local savings s [-6.764, 5.194, -6.437, -14.346, -18.266]
+4 sheets158 local savings s [-25.203, 6.314, -18.701, 2.98, -3.691]
+8 FIFO local savings s [0.0, 0.0, 0.0, 0.0, 0.0]
+8 characters16 local savings s [-1.022, -2.482, 11.682, 7.431, -0.451]
+8 characters158 local savings s [9.369, 0.606, 12.08, -1.38, 0.114]
+8 pictures16 local savings s [-0.744, 6.163, 4.986, 3.969, -10.133]
+8 pictures158 local savings s [-14.061, 2.783, 6.658, 3.885, -1.34]
+8 sheets16 local savings s [-3.67, 2.355, 4.276, 0.963, 1.803]
+8 sheets158 local savings s [-14.061, -4.522, 6.025, 1.75, 6.428]
+All permutations are synthetic. Same requests and a barrier between levels. Reassembling by part ID is essential.

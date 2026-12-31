@@ -1,0 +1,1 @@
+306..574: 269 seams, 50 different notes, 219 same note, both cues covered by window unions including measured zero spans; 9 shifted boundaries rejected; no second listener

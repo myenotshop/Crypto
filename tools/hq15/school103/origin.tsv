@@ -1,0 +1,8 @@
+unit	message_count	text_parts	kept_utf16_before_newline_normalization	excluded_utf16	images	bytes	image_lines_in_md
+02.1	1	1	1443	489	0	0	-
+02.2	3	3	1148	0	1	102052	7
+02.3	3	3	2372	21	2	365255	7,11
+02.4	4	4	2050	12	3	497952	7,11,15
+02.5	4	4	2169	0	3	532573	7,11,15
+02.6	3	3	1993	0	1	74413	7
+02.7	1	1	331	0	0	0	-

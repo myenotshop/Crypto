@@ -1,0 +1,14 @@
+{
+  "cuts": 24,
+  "total": 40,
+  "spoken": 24,
+  "empty": 4,
+  "noText": 16,
+  "overlapping": 27,
+  "lastInGaps": 16,
+  "allRead": 269,
+  "missingWindows": 9,
+  "missingUnion": 2,
+  "missingRowsWithRepeats": 36,
+  "hash": "813cbede009f8207d870fc3ab6c3e1dd8dd6bcab2875180ac15ed33d6a6f9724"
+}

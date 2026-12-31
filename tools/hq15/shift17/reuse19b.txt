@@ -1,0 +1,7 @@
+real 00 Linux, simulated holds, warm cache, seconds AB BA AB
+[1.2967, 1.015, 0.9904]
+[0.7454, 0.7578, 0.8053]
+medians 1.015 0.7578 speedup 1.34
+post-install verification veto honoured
+no module rebuild on reuse
+4 stop/busy paths, 3 same-size disk changes, extra file, ZIP flip rejected; successful restart

@@ -1,0 +1,6 @@
+received2 ordering mutant distinguished; malformed future arrival disrupts past read
+lag_ms 0 boundaries 2324 before/after ok
+lag_ms 1750 boundaries 2324 before/after ok
+lag_ms 7000 boundaries 2324 before/after ok
+11 bad events blocked, past snapshots intact; backdating after read blocked, simultaneous arrivals accepted in order
+trusted external time and sealed rows required. No true live feed or semantic check

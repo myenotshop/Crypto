@@ -1,0 +1,16 @@
+context bound and max gap ms 5943 8334
+754 108 48 to 36 then never -8
+801 120 48 to 40 then always 0
+1233 195 43 to 36 then never -12
+1647 283 41 to 36,37,38,39,40,42,43,44,45,46,47,48 then sometimes -15,-14,-13,-12,-11,-10,-9,-8,-7,-6,-5,-4,-3,-2,-1,0
+1708 294 48 to 44 then never -16,-15,-14,-13,-4
+1777 304 43 to 36 then never -9
+1823 316 41 to 36 then never -15,-14,-13,-12,-11,-10,-9,-8,-7,-6,-5,-4,-3
+1934 330 44 to 36,37,38,39,40,41,42,43,45,46,47,48 then sometimes -19,-18,-17,-16,-15,-14,-13,-12,-11,-10,-9,-8,-7,-6,-5,0
+2105 354 45 to 44 then always 0
+rows 1503 distinct part+newWidth 1435 all verified both ways
+always 55 of which forced first move 26
+sometimes 145 of which forced first move 15
+never 130 of which forced first move 71
+2105 next offsets 0
+Conditional on a changed first split. Not modeled beyond the next part.

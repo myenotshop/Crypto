@@ -1,0 +1,41 @@
+[
+  {
+    "q": {
+      "symbol": "BINANCE:AVAXUSDT.P",
+      "date_from": "2026-12-20T06:00:00Z",
+      "date_to": "2026-12-20T11:59:59Z",
+      "interval": "1m",
+      "format": "rows",
+      "count": 360
+    },
+    "id": "AVAX1m.json",
+    "eligible": true,
+    "digest": "d51d41dc28d1c6cee51be68a54a8886e797037465bc38832cdbd28b200494569"
+  },
+  {
+    "q": {
+      "symbol": "BINANCE:TRXUSDT.P",
+      "date_from": "2026-12-21T06:00:00Z",
+      "date_to": "2026-12-21T11:59:59Z",
+      "interval": "1m",
+      "format": "rows",
+      "count": 360
+    },
+    "id": "TRX1m.json",
+    "eligible": true,
+    "digest": "a112b13332f1f0c2388d543f73044d4ddcf43b00c08a5acf078025a15bf42a40"
+  },
+  {
+    "q": {
+      "symbol": "BINANCE:BCHUSDT.P",
+      "date_from": "2026-12-29T06:00:00Z",
+      "date_to": "2026-12-29T11:59:59Z",
+      "interval": "1m",
+      "format": "rows",
+      "count": 360
+    },
+    "id": "BCH1m.json",
+    "eligible": true,
+    "digest": "6f64f2623bed55e7558684629d44f5179a713a97c840995f3f3a2a34ad5bfba7"
+  }
+]

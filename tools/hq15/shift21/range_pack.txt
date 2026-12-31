@@ -1,0 +1,42 @@
+{
+  "equal": 2525,
+  "rejected": 27,
+  "stats": {
+    "one": {
+      "cues": 1,
+      "refs": 4,
+      "unique": 4,
+      "expanded": 73138,
+      "packed": 73143
+    },
+    "question": {
+      "cues": 7,
+      "refs": 31,
+      "unique": 10,
+      "expanded": 557749,
+      "packed": 219289
+    },
+    "change": {
+      "cues": 186,
+      "refs": 768,
+      "unique": 81,
+      "expanded": 13156527,
+      "packed": 1991198
+    },
+    "repeat": {
+      "cues": 7,
+      "refs": 31,
+      "unique": 17,
+      "expanded": 555950,
+      "packed": 330568
+    },
+    "all": {
+      "cues": 2324,
+      "refs": 10588,
+      "unique": 378,
+      "expanded": 174431359,
+      "packed": 10207835
+    }
+  },
+  "exampleHash": "4e0a6c39ec9eca7ceac4b38d60dc0571fb90a24161f7a580959dcd42c4278015"
+}

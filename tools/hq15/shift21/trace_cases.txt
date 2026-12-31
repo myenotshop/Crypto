@@ -1,0 +1,15 @@
+523 first part 67 width 47 last old 202 old 136 new 137 shift 1 ties 1078
+widths 47 36 36 45 42 41 46 46 38 40 47 38 47 36 47 47 47 36 46 36 43 47 41 38 46 43 47 48 48 48 48 48 47 42 40 39 43 46 48 48 41 43 48 36 42 48 48 48 41 47 42 37 48 48 48 40 48 48 36 38 47 48 48 48 48 44 47 48 48 47 46 48 47 44 36 45 42 48 44 47 48 48 38 48 47 36 43 45 36 48 47 46 40 43 36 36 48 48 39 44 48 48 47 42 48 38 48 48 36 47 45 46 48 42 43 46 39 45 47 41 45 44 38 47 48 48 48 42 46 36 47 45 39 41 45 47 36
+754 first part 108 width 36 last old 202 old 95 new 96 shift 1 ties 1078
+801 first part 120 width 40 last old 121 old 2 new 2 shift 0 ties -
+1233 first part 195 width 36 last old 202 old 8 new 9 shift 1 ties -
+widths 36 41 36 39 39 41 45 47 36
+1647 first part 283 width 36 last old 331 old 49 new 50 shift 1 ties 1657
+1708 first part 294 width 44 last old 297 old 4 new 4 shift 0 ties -
+1777 first part 304 width 36 last old 331 old 28 new 29 shift 1 ties -
+1823 first part 316 width 36 last old 331 old 16 new 17 shift 1 ties -
+1934 first part 330 width 36 last old 345 old 16 new 17 shift 1 ties -
+2105 first part 354 width 44 last old 355 old 2 new 2 shift 0 ties -
+verified 330 using stored ms without tie moves 255 length differences {"0":136,"1":194}
+ordered traces 833c6ebe6bfc68fa94a97671a7ca7025289f460501be8a05584745163b2eac53
+Compatible indicator assignments only. Neither historical pixels nor actual time savings.

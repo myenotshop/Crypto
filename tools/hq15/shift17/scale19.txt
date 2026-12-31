@@ -1,0 +1,12 @@
+1 done ok 90.0 100.0
+1 done fail 90.0 90.0
+1 done stop 90.0 90.0
+1 reused ok 90.0 100.0
+1 reused fail 90.0 90.0
+1 reused stop 90.0 90.0
+9 done ok 99.444 100.0
+9 done fail 99.444 99.444
+9 done stop 99.444 99.444
+9 reused ok 99.444 100.0
+9 reused fail 99.444 99.444
+9 reused stop 99.444 99.444

@@ -1,0 +1,2 @@
+1081 times; identical for prefix, complete input, and sentinel on the first unfinished cue
+cue end only; no sentence completion, future plan, group IDs, answers or decision times

@@ -1,0 +1,8 @@
+cue affected by moving start of 642 one slot earlier (None = unchanged) {641: (('different', [40]), ('different', [39]))}
+780 earlier slot incompatible with saved owner
+1392 earlier slot incompatible with saved owner
+cue affected by moving start of 1824 one slot earlier (None = unchanged) {1823: (('variable', [36, 41]), None)}
+cue affected by moving start of 2134 one slot earlier (None = unchanged) {2133: (('variable', [44, 47]), ('variable', [44, 46]))}
+potential differences in edited length sets [641, 1823, 2133]
+pooled {'same': 1994, 'different': 112, 'variable': 218}
+Conditional on the archived selection, existing owners, fixed starts of speech, jump flags unconstrained by choose.

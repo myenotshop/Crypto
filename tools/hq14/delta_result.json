@@ -1,0 +1,44 @@
+{
+  "source": "03b92f8fc18f1c7aead924192f6cfd53bc34ba2b2600c944d9481070b7a224ea",
+  "proposals": [
+    1233,
+    1645,
+    1647
+  ],
+  "context_added": {
+    "152": [
+      957,
+      958,
+      959,
+      960
+    ]
+  },
+  "parts_with_changes": [
+    152,
+    193,
+    194,
+    195,
+    196,
+    279,
+    280,
+    281,
+    282,
+    283,
+    284,
+    285,
+    286
+  ],
+  "unchanged_parts": 365,
+  "core_cues": 2324,
+  "original_reader_records": {
+    "unchanged": 1455,
+    "review": 52,
+    "new_zoom_unknown": 26
+  },
+  "identities_sha256": "88a0aab89f5aee0407f9fe381d05749039b8545a2c5f1d186595e6f373971775",
+  "summary_records_pending": 88,
+  "auto_reuse": false,
+  "model_calls": 0,
+  "training": false,
+  "editor_run": false
+}

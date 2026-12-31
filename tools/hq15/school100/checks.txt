@@ -1,0 +1,30 @@
+7 sections, 89 cards, 157 text units, 10 image references, 27 separate records
+27 missing, 27 doubled, 27 wrong classes, 27 wrong participants rejected
+89 isolated, 445 mutations rejected, 89 cores identical without registry, bidirectional links 196
+anchor cases present, tampered SRT rejected
+proposals.txt P01|Люда  participant
+lines.txt P06 28 52 source or method changed
+cautions.txt 64| source or method changed
+cautions.txt 12|Обычны source or method changed
+4 altered builds stopped, no writes
+rejected deletion, duplicate, swapped cards, range overflow, shifted cue, false upgrade, fabricated link
+new 74 {'тема': 8, 'часть': 45, 'только текст': 2, 'правило': 19}
+total 89 {'тема': 10, 'часть': 54, 'только текст': 5, 'правило': 20}
+SRT 2324 specific refs 849 outside focused excerpts 1475
+no equivalent selected [6, 7, 70, 83, 87]
+6 controls passed, reviews Counter({'=': 49, '+': 22, '!': 18})
+84 cues 849 links 2244
+99 cues 882 links 2307
+92-98 cues 394 links 1068
+left only 137
+left only 200
+left only 805
+unchanged sets 52
+cards 89 amendments 11 additional context cues 40
+topics 89 open 8 first topic pending None
+STOP intake
+8 out of scope changes rejected
+4 invalid receipts rejected, 1 changed box
+89 references intact, teacher stop preserved
+topics 89 open 7 intake,audio,screen,relations,issues,summary,decision
+STOP intake

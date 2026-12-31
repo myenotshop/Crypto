@@ -1,0 +1,28 @@
+{
+  "pins": {
+    "training/reference/enot.py": "d40bac78ed5a66e66ba0352f2314ec1e180bbfa6aaa3f5820998524d86674720",
+    "training/reference/paired_l1.py": "cd42b04cd38dba1ceffb50af8457e6ba9c4dfad803959e4f36517c1ccd18b4f8",
+    "training34/practice.py": "686fc5437da192be871856745bc8dee874c1c08ac602a47fb41d3db8785dfcdc",
+    "training34/practice_copy/memory.json": "bd90afc233de4a74c37f9f116cfaa334476038da2523b1e4dd449f24ef4195ea",
+    "training34/structure.py": "ab4b89131e1cc9335cd0b078494c17d371a9f40492d3ee695611e285e277b8af",
+    "training35/cards.json": "6f647b853cf3cce8fe04571b2683e942efb214b99ed17061094a41f2edc26234",
+    "training35/local_points.py": "5620f70f62e8eaf10724a2a7758c5ae51bad91adc46a08142b9d52fb5c6cbceb",
+    "training35/protocol.md": "dd40c947bb00c6eb73f860f743f1c2fe30d69dc2dc508790e1020c98b67ecf0a"
+  },
+  "rule": [
+    1,
+    -1,
+    "strict",
+    "strict"
+  ],
+  "scope": "local only",
+  "trace": [
+    36,
+    20,
+    12,
+    6,
+    4,
+    2,
+    1
+  ]
+}

@@ -1,0 +1,8 @@
+A {'zoom': 376, 'sort changes': 1, 'reverse changes': 357, 'same marginal lists different mapping': 351, 'different final given same zoom': 290, 'no zoom': 2, 'unsorted boards': 1}
+sorting changes zoom at parts [100]
+from 221 to 378 0
+B {'zoom': 375, 'sort changes': 36, 'reverse changes': 352, 'same marginal lists different mapping': 343, 'different final given same zoom': 311, 'unsorted boards': 36, 'no zoom': 3}
+sorting changes zoom at parts [34, 35, 50, 70, 72, 79, 89, 91, 101, 104, 107, 110, 111, 117, 118, 152, 171, 176, 196, 219, 226, 227, 259, 268, 276, 286, 288, 291, 296, 308, 316, 317, 327, 334, 360, 368]
+from 221 to 378 16
+Existing zoom output held fixed only to isolate final assembly. Actual response to a changed input is unknown.
+B tail only, preceding write intervals count, sum seconds 16 506.165

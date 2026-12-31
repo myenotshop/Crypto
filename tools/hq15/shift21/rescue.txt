@@ -1,0 +1,14 @@
+intent no match answer present False
+reserve-insert interrupted, retain all answer present False
+reserve-marker interrupted, retain all answer present False
+reserve-commit unknown answer present False
+before unknown answer present False
+after unknown answer present False
+partial unverified file answer present True
+saved unverified file answer present True
+paired saved, review required answer present True
+finish-insert interrupted, retain all answer present True
+finish-marker interrupted, retain all answer present True
+finish-commit recorded, review required answer present True
+complete recorded, review required answer present True
+No sending or acceptance. Linux process loss only, no power loss. Synthetic body is known to the test oracle.

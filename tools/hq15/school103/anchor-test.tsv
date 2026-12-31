@@ -1,0 +1,17 @@
+tf	trend	bar3_extreme	bar1_extreme	bar8_extreme	active	events	ref	goal
+15m	up	94	80	90	1	1	90	80
+15m	up	88	80	90	1	1	90	88
+15m	up	90	80	90	0	0	-	-
+15m	up	92	80	90	0	0	-	-
+15m	down	206	220	210	1	1	210	220
+15m	down	212	220	210	1	1	210	212
+15m	down	210	220	210	0	0	-	-
+15m	down	208	220	210	0	0	-	-
+1h	up	94	80	90	1	1	90	80
+1h	up	88	80	90	1	1	90	88
+1h	up	90	80	90	0	0	-	-
+1h	up	92	80	90	0	0	-	-
+1h	down	206	220	210	1	1	210	220
+1h	down	212	220	210	1	1	210	212
+1h	down	210	220	210	0	0	-	-
+1h	down	208	220	210	0	0	-	-

@@ -1,0 +1,6 @@
+('A', 'part-300') gaps rejected rejected
+('A', 'part-300') input rejected rejected
+('A', 'part-300') images rejected rejected
+('A', 'part-302') gaps rejected rejected
+('B', 'zoom-316') order rejected rejected
+changed cue 1740 rejected rejected

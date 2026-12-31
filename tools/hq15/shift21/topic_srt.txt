@@ -1,0 +1,20 @@
+same-size shifts refused before opening 8
+altered parser row rejected at issue, receiver retained original bytes
+receiver refused altered bytes and mutable input with sender parser replaced
+21 note changes rejected on new open and after issue, old reads unchanged
+missing note or note field refused 10
+empty notes refused at opening, verification and display 3
+string subclasses refused at opening, verification and display 7
+display refused wrong topic and missing bridge
+adding 603 634 32 00:32:58,780 00:34:55,449
+correction 2017 2068 52 01:40:06,580 01:42:22,020
+bos 2084 2091 8 01:43:26,270 01:43:41,950
+engulfing 2092 2115 24 01:43:44,250 01:44:47,440
+echo 2117 2128 12 01:44:51,560 01:45:12,180
+echo 2131 2151 21 01:45:19,020 01:46:17,130
+bridge 2129 2130 2 01:45:16,100 01:45:18,820
+visibility 2287 2308 22 01:52:40,150 01:53:31,150
+cue lookups, full display rows and individual omissions checked 173
+single field replacements refused 519
+left or right cuts refused 330
+two-window controls, separate bridge and BOS, invalid requests and changed SRT passed

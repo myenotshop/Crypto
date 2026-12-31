@@ -1,0 +1,24 @@
+cut 167 1093 span 1092 1096 complete windows (169, 170, 171, 172, 173, 174)
+cut 168 1095 span 1092 1096 complete windows (169, 170, 171, 172, 173, 174)
+cut 169 1099 span 1099 1104 complete windows (170, 171, 172, 173, 174, 175, 176)
+cut 235 1441 span 1441 1444 complete windows (236, 237, 238, 239, 240, 241)
+cut 272 1603 span 1603 1605 complete windows (273, 274, 275, 276)
+cut 313 1822 span 1822 1824 complete windows (314, 315, 316, 317, 318)
+cut 342 2037 span 2036 2039 complete windows (343, 344, 345, 346, 347)
+cuts {'right': 176, 'right adjacent': 170, 'right any': 176, 'left': 116, 'left adjacent': 111, 'left any': 116}
+right added lines [(1, 117), (2, 34), (3, 18), (4, 4), (5, 1), (6, 1), (8, 1)] largest (8, 131, 855, 863)
+no direct neighbour [(43, 399, 403, (45, 46, 47, 48)), (104, 753, 757, (106, 107, 108, 109, 110)), (131, 855, 863, (133, 134, 135, 136)), (143, 923, 926, (145, 146, 147, 148, 149)), (167, 1092, 1096, (169, 170, 171, 172, 173, 174)), (208, 1312, 1314, (210, 211, 212, 213, 214))]
+left added lines [(1, 73), (2, 26), (3, 7), (4, 6), (5, 3), (7, 1)] largest (7, 137, 855, 863)
+no direct neighbour [(37, 343, 348, (32, 33, 34, 35)), (40, 350, 354, (34, 35, 36, 37, 38)), (50, 399, 403, (45, 46, 47, 48)), (107, 737, 741, (102, 103, 104, 105)), (183, 1135, 1141, (180, 181))]
+meaning review 855 866 windows fully containing (134, 135, 136) all hits 7 archived records [14, 14]
+meaning review 1088 1104 windows fully containing (170, 171, 172, 173) all hits 12 archived records [24, 24]
+meaning review 1092 1096 windows fully containing (169, 170, 171, 172, 173, 174) all hits 9 archived records [18, 18]
+meaning review 1099 1104 windows fully containing (170, 171, 172, 173, 174, 175, 176) all hits 9 archived records [18, 18]
+meaning review 1600 1612 windows fully containing (274, 275, 276) all hits 9 archived records [18, 18]
+meaning review 1603 1611 windows fully containing (274, 275, 276) all hits 7 archived records [14, 14]
+meaning review 2027 2045 windows fully containing (345,) all hits 8 archived records [16, 16]
+meaning review 2036 2044 windows fully containing (344, 345, 346, 347) all hits 7 archived records [14, 14]
+meaning review 782 810 windows fully containing () all hits 12 archived records [24, 24]
+meaning review 1416 1446 windows fully containing () all hits 14 archived records [28, 28]
+meaning review 1807 1824 windows fully containing (314, 315, 316) all hits 9 archived records [18, 18]
+meaning review 2131 2148 windows fully containing (358, 359, 360) all hits 7 archived records [14, 14]

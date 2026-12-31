@@ -1,0 +1,7 @@
+samples 109763243 rate 16000 seconds 6860.2026875
+zero_spans_at_least_5s [(1364.34125, 1381.856625, 17.515375), (1474.783625, 1645.9783125, 171.1946875)]
+prior 4941.0 added listening 1919.2026875
+outside registered listening []
+prior wholly covered 1735 new 589 total 2324
+cues with timed sample 139 cues with no frame 2185
+audio reviewer 2 pending, uncaptioned speech inventory pending, no learner admission

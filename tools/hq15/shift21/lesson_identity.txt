@@ -1,0 +1,12 @@
+Raw, normalized, lesson 1f039e952c504d7fe9c0d001bf9c20628dfb6de6778c3c8dffd0201b1c77c16c c82c18d8cafd3f4974945a0584457c06ffae876bc6a9530257bd9107bd64465c 03b92f8fc18f1c7aead924192f6cfd53bc34ba2b2600c944d9481070b7a224ea
+Candidate summary text reconstructed. Seven byte representations, one normalized caption. Name changes local preparation key. Inner space changes lesson key.
+cue ids / historical windows, 1-based / board + zoom / same local SRT passages / normalized identity equals pilot
+- - 0 + 0 1507 true
+1233 194,195,196,197 8 + 8 1491 false
+1645 280,281,282,283,284,285,286 14 + 14 1479 false
+1233,1645 194,195,196,197,280,281,282,283,284,285,286 22 + 22 1463 false
+1647 281,282,283,284,285,286,287 14 + 14 1479 false
+1233,1647 194,195,196,197,281,282,283,284,285,286,287 22 + 22 1463 false
+1645,1647 280,281,282,283,284,285,286,287 16 + 16 1475 false
+1233,1645,1647 194,195,196,197,280,281,282,283,284,285,286,287 24 + 24 1459 false
+Historical windows only. No new lesson plan, client call or approval.

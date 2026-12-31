@@ -1,0 +1,22 @@
+A one missing old file among 798
+overview with zoom checked hits 752 uninspected existing 45 scenarios 376
+zoom checked hits 753 uninspected existing 44 scenarios 376
+overview alone checked hits 753 uninspected existing 44 scenarios 2
+roll 0 checked hits 791 uninspected existing 6 scenarios 38
+roll 1 checked hits 796 uninspected existing 1 scenarios 5
+roll 2 checked hits 797 uninspected existing 0 scenarios 1
+sum complete ten-part groups before missing leaf across 754 separate tests 13869
+B one missing old file among 797
+overview with zoom checked hits 751 uninspected existing 45 scenarios 375
+zoom checked hits 752 uninspected existing 44 scenarios 375
+overview alone checked hits 752 uninspected existing 44 scenarios 3
+roll 0 checked hits 790 uninspected existing 6 scenarios 38
+roll 1 checked hits 795 uninspected existing 1 scenarios 5
+roll 2 checked hits 796 uninspected existing 0 scenarios 1
+sum complete ten-part groups before missing leaf across 753 separate tests 13803
+same inspection when missing 158 or 357 hits 440 miss 158 uninspected 199
+unchanged responses only, possible new records 158 357 other old records reused 639 440
+constructed matching aggregate counts, distinct label totals 178
+with 361 responses under the stated assumptions, labels 180 357 retries 3 180
+full lower groups before 221 22
+individual omissions 1595 absence only, no disk I/O or real service

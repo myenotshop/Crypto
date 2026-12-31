@@ -1,0 +1,9 @@
+canonical temporary files and bytes 1507 10964694
+first checked pass ms (excludes preparation of the archive) 242.635
+verify ms min median max 147.048 152.953 155.863
+parse ms min median max 72.848 75.457 160.156
+clone ms min median max 62.536 64.56 67.327
+snapshot ms min median max 47.142 50.277 52.476
+same size, same mtime, updated internal checksum; fresh reads rejected 18
+frozen pass deliberately returns old data in 6/6 replacements; cannot claim current disk state
+Warm local files only. No request construction, upper summaries, model time or Windows measurements.

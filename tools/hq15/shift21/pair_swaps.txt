@@ -1,0 +1,11 @@
+A {'zooms': 376, 'changed_swaps': 24812, 'masked_swaps': 5807, 'v2_swappable': 350, 'first_change': 290, 'board_swappable': 351, 'all_changed': 7, 'mixed': 334, 'all_masked': 10}
+mixed example: 1-based part, changed, masked (8, 2, 1)
+board/v2 difference (1-based part, possible only in) [(290, 'v2'), (298, 'board'), (351, 'board')]
+sort changed 1 [100]
+B {'zooms': 375, 'changed_swaps': 26985, 'masked_swaps': 2102, 'v2_swappable': 343, 'first_change': 311, 'board_swappable': 343, 'all_changed': 27, 'mixed': 316}
+mixed example: 1-based part, changed, masked (19, 86, 3)
+board/v2 difference (1-based part, possible only in) [(7, 'board'), (63, 'board'), (145, 'v2'), (289, 'board'), (303, 'v2'), (324, 'v2')]
+sort changed 36 [34, 35, 50, 70, 72, 79, 89, 91, 101, 104, 107, 110, 111, 117, 118, 152, 171, 176, 196, 219, 226, 227, 259, 268, 276, 286, 288, 291, 296, 308, 316, 317, 327, 334, 360, 368]
+B221-378 intervals 16 ns 506164960600 seconds 506.1649606
+Exhaustive swaps verified independently by frame differences. Restored order recovers every original board used for zoom.
+matched 1507 archived input and output fingerprints. Final assembly holds zoom response fixed.

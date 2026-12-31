@@ -1,0 +1,39 @@
+{
+  "tokens": 65,
+  "forms": 8,
+  "cues": 65,
+  "notes": 51,
+  "read": 739,
+  "memberships": 330,
+  "full": 144,
+  "pivotsOnly": 24,
+  "missingPivots": 162,
+  "completeOwner": 42,
+  "pivotOwner": 45,
+  "incomplete": [
+    329,
+    338,
+    366,
+    394,
+    759,
+    764,
+    1068,
+    1804,
+    1807,
+    1956,
+    2040,
+    2045
+  ],
+  "unavailable": [
+    366,
+    394,
+    1068,
+    1804,
+    1807,
+    1956,
+    2040,
+    2045
+  ],
+  "failed": 3006,
+  "table": "5f56ebafad9b23183f1959534d94180f63df6d9f49ecd59fba8d610c8510c636"
+}

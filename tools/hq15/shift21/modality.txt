@@ -1,0 +1,23 @@
+{
+  "tokens": 89,
+  "forms": 19,
+  "cues": 84,
+  "notes": 70,
+  "read": 776,
+  "memberships": 385,
+  "full": 217,
+  "pivotsOnly": 75,
+  "missingPivots": 93,
+  "completeOwner": 75,
+  "pivotOwner": 78,
+  "incomplete": [
+    742,
+    1426,
+    2044
+  ],
+  "unavailable": [
+    2044
+  ],
+  "failed": 2843,
+  "table": "3de41704f318163aab136daeacfbc8f56910a57286644535869446486747d31e"
+}

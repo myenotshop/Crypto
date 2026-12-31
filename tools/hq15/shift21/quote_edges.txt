@@ -1,0 +1,84 @@
+{
+  "rows": 462,
+  "empty": 36,
+  "runs": 687,
+  "cuts": 76,
+  "editedRows": 62,
+  "already": 0,
+  "edges": 78,
+  "distinctEdges": 56,
+  "before": 8630,
+  "after": 8757,
+  "extra": 127,
+  "distinctExtra": 91,
+  "rejected": 381,
+  "byFile": {
+    "force_read.tsv": {
+      "rows": 59,
+      "empty": 0,
+      "changed": 9,
+      "cuts": 9
+    },
+    "examples.tsv": {
+      "rows": 51,
+      "empty": 0,
+      "changed": 0,
+      "cuts": 0
+    },
+    "modality.tsv": {
+      "rows": 70,
+      "empty": 0,
+      "changed": 0,
+      "cuts": 0
+    },
+    "rules_read.tsv": {
+      "rows": 36,
+      "empty": 3,
+      "changed": 7,
+      "cuts": 7
+    },
+    "gaps_read.tsv": {
+      "rows": 30,
+      "empty": 13,
+      "changed": 12,
+      "cuts": 22
+    },
+    "obs_read.tsv": {
+      "rows": 79,
+      "empty": 20,
+      "changed": 16,
+      "cuts": 20
+    },
+    "paired01.tsv": {
+      "rows": 30,
+      "empty": 0,
+      "changed": 7,
+      "cuts": 7
+    },
+    "paired02.tsv": {
+      "rows": 30,
+      "empty": 0,
+      "changed": 8,
+      "cuts": 8
+    },
+    "paired03.tsv": {
+      "rows": 30,
+      "empty": 0,
+      "changed": 0,
+      "cuts": 0
+    },
+    "paired04.tsv": {
+      "rows": 25,
+      "empty": 0,
+      "changed": 3,
+      "cuts": 3
+    },
+    "paired05.tsv": {
+      "rows": 22,
+      "empty": 0,
+      "changed": 0,
+      "cuts": 0
+    }
+  },
+  "table": "d8f894f0f236bdbe2595ee87b02d11e4019a61800fc1906b976cf2c37dc868c3"
+}

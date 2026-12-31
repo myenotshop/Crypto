@@ -1,0 +1,11 @@
+records A B outside if only B active 798 797 798 440
+forecast hits 1238 matches outside 1238
+tail board zoom roll0 roll1 roll2 158 155 38 5 1
+confirmed B CLI responses 361 B records 357
+if one clean client, one lesson and no other writes: probes 1 retries 3
+possible counts by stage 30 possible label subsets 7519610
+all retries in boards 644956 subsets
+all retries in zooms 608685 subsets
+all retries in merges 13244 subsets
+seconds outside review 147.445713 including before review 82.062 residual using stage timestamps 0.668713 transfer 35.997135 unallocated tail using transfer stage timestamp 28.717865
+Counters constrain totals only. Neither timing nor location of retries is measured.

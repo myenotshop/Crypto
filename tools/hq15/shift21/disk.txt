@@ -1,0 +1,6 @@
+legacy: image replaced with same key, stale result, calls 0
+scoped: cold 13 warm 0, changed ['board', 'zoom', 'merge'] same as cold modified
+model/client/source/side isolated, three missing or invalid identities blocked
+crash ('TimeoutError', ['board']) ('FileExistsError', [])
+bad ('IntakeError', ['board']) ('FileExistsError', [])
+0 real requests. Fake pictures and declared identities. No process kill, concurrency or quality claim.

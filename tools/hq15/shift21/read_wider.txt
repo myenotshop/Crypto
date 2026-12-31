@@ -1,0 +1,39 @@
+{
+  "round": 58,
+  "rejected": 256,
+  "references": 366,
+  "additionalPairs": 18,
+  "additionalFields": 36,
+  "numbers": 58,
+  "own": 29,
+  "withoutExistingPair": 2,
+  "selectedNew": 12,
+  "beyond": [
+    [
+      42,
+      [
+        397,
+        402
+      ]
+    ],
+    [
+      232,
+      [
+        1441,
+        1442,
+        1443,
+        1444,
+        1445
+      ]
+    ],
+    [
+      308,
+      [
+        1803,
+        1804
+      ]
+    ]
+  ],
+  "covered": 2324,
+  "table": "a60e93059221bddf895a8f10a609dec2a0dd1b1a7775796a9249cadab88ae1fa"
+}

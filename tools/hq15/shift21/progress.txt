@@ -1,0 +1,22 @@
+attempt A B linksA linksB common different unlinked no_linksA no_linksB
+1 357 26 7140 168 52 7204 827 16 11
+2 376 45 7428 544 206 7560 747 18 11
+3 378 171 7430 2742 1098 7976 700 19 15
+4 378 220 7430 3690 1407 8306 672 19 15
+5 378 378 7430 6208 2361 8916 591 19 21
+increment steps Aadded Badded newCommon newOneSide netDifferent newCues newDual newDualWithCommon
+1-2 288 376 154 510 356 80 82 69
+common entirely new 0 previously single 154
+2-3 2 2198 892 1308 416 47 510 442
+common entirely new 0 previously single 892
+3-4 0 948 309 639 330 28 219 163
+common entirely new 0 previously single 309
+4-5 0 2518 954 1564 610 81 643 525
+common entirely new 0 previously single 954
+suffix no pairs 6 290 354 355 373 374 378
+suffix no B-only pairs 7 290 354 355 373 374 377 378
+suffix no first cue 120 discarded pairs 1823 including common 752
+suffix all cues already linked by A 118
+changed relations despite identical counters 1507→274376 1508→274026
+individual deletions detected 10 of 10
+Compatibility only. No reconstruction of model inputs or speed gain.

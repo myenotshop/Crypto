@@ -1,0 +1,10 @@
+simulated seconds, 2 4 8 places, first task assigned 0 and 70.213 s of remainder; max regret vs original
+original 6465.22 6429.95 3412.72 3359.54 1875.72 1814.57 0.0
+pictures 6466.3 6435.07 3420.51 3361.67 1886.19 1820.09 10.47
+sheets 6469.39 6431.98 3404.6 3367.79 1883.81 1818.98 8.25
+cues 6479.83 6444.7 3412.88 3356.73 1886.19 1824.17 14.75
+chars 6462.63 6432.58 3423.61 3369.7 1885.3 1825.08 10.89
+duration 6473.29 6440.82 3419.86 3369.19 1899.27 1837.41 23.55
+order sensitivity at 8 (min/median/max, count <=1800) 1867.99 1890.81 2016.81 0
+order sensitivity at 8 (min/median/max, count <=1800) 1806.65 1830.17 1954.14 0
+Only last 158 parts, 155 with zoom, historical merge order retained. No ranking uses duration of a call or model output.

@@ -1,0 +1,12 @@
+A {'zooms': 376, 'all three differ': 376, 'full': 1472348, 'delta': 1375621, 'oracle': 1375615, 'longer or equal': 1}
+identical {}
+oracle fraction saved 0.0657 median reduction 248.5
+largest reduction, part, full, delta [(761, 80, 4451, 3690), (692, 374, 3958, 3266), (579, 345, 4606, 4027), (572, 170, 4040, 3468)]
+identical rules at parts []
+B {'zooms': 375, 'all three differ': 375, 'full': 1605165, 'delta': 1408001, 'oracle': 1407977, 'longer or equal': 4, 'tail full': 659862, 'tail oracle': 583264}
+identical {}
+oracle fraction saved 0.122846 median reduction 493
+largest reduction, part, full, delta [(1765, 151, 5874, 4109), (1471, 139, 4335, 2864), (1183, 171, 5145, 3962), (1127, 161, 4919, 3792)]
+identical rules at parts []
+tail oracle fraction 0.116082
+Retrospective word matching only. Not an optimal encoding, tokenizer, model experiment or permission to omit any zoom.

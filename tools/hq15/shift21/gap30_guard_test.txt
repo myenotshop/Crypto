@@ -1,0 +1,23 @@
+before snapshot 1740 refused inside witness.clean_inputs
+adding A 603 634 parts 78 83 records 12 cues 32
+adding B 603 634 parts 78 83 records 12 cues 32
+correction A 2017 2068 parts 340 352 records 26 cues 52
+correction B 2017 2068 parts 340 352 records 26 cues 52
+engulfing A 2092 2115 parts 352 357 records 12 cues 24
+engulfing B 2092 2115 parts 352 357 records 11 cues 24
+visibility A 2287 2308 parts 375 377 records 6 cues 22
+visibility B 2287 2308 parts 375 377 records 6 cues 22
+right cuts refused 252
+part 340 old shared accepted, issue refused, original retained, transfer refused
+part 352 old shared accepted, issue refused, original retained, transfer refused
+hidden A zoom-344 old shared accepted, issue refused, original retained, transfer refused
+hidden A zoom-345 old shared accepted, issue refused, original retained, transfer refused
+changed A part-347 old shared accepted, issue refused, original retained, transfer refused
+changed A zoom-347 old shared accepted, issue refused, original retained, transfer refused
+changed A part-348 old shared accepted, issue refused, original retained, transfer refused
+changed A zoom-348 old shared accepted, issue refused, original retained, transfer refused
+cue 2062 old shared accepted, issue refused, original retained, transfer refused
+topic cut 2025 old shared accepted, issue refused, original retained, transfer refused
+direct post-assembly substitutions refused 10
+paired key and payload omissions refused 111
+all 8 clean packets accepted before and after

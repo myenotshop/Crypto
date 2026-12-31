@@ -1,0 +1,41 @@
+{
+  "result": {
+    "single": {
+      "cues": 1,
+      "occurrences": 11,
+      "unique": 11,
+      "bytesBefore": 94299,
+      "bytesAfter": 94217
+    },
+    "twice": {
+      "cues": 12,
+      "occurrences": 113,
+      "unique": 51,
+      "bytesBefore": 721549,
+      "bytesAfter": 306225
+    },
+    "revised": {
+      "cues": 529,
+      "occurrences": 3237,
+      "unique": 249,
+      "bytesBefore": 19311206,
+      "bytesAfter": 2764289
+    },
+    "query": {
+      "cues": 1149,
+      "occurrences": 4813,
+      "unique": 385,
+      "bytesBefore": 33179421,
+      "bytesAfter": 5123221
+    },
+    "all": {
+      "cues": 2324,
+      "occurrences": 9193,
+      "unique": 636,
+      "bytesBefore": 61012789,
+      "bytesAfter": 8037504
+    }
+  },
+  "checked": 4015,
+  "failures": 33
+}

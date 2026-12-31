@@ -1,0 +1,8 @@
+Codex tested orders, exact groups, rejected attempts including after failure (10, 38, 756)
+expanded on copies only (10, 38, 756)
+Claude Code tested orders, exact groups, rejected attempts including after failure (10, 38, 756)
+expanded on copies only (10, 39, 756)
+sum first five 51999 lengths [5, 1]
+sum first five 52000 lengths [5, 1]
+sum first five 52001 lengths [4, 2]
+Byte-identical note bodies only. Singleton must bypass merge. No original upper summaries, dispatch, service time or quality measurement.

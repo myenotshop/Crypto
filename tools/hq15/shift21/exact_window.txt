@@ -1,0 +1,10 @@
+309 cue 1798 5418420 5425280 selected inside [start,end) 17 last inside 5424367 next 5425533 first timestamp of next part 5428717
+A cue 1798 links inside/after 2 4
+B cue 1798 links inside/after 2 2
+exact inputs 1507 changed windows rejected at first mismatch 1132 invalid time values blocked 2268
+end equals final pick 228 selected images on cue boundary 33
+last pick {'defined': 378, 'full': 1, 'all cues': 1, 'core ended': 118, 'images complete': 378, 'no core': 1}
+core end {'defined': 377, 'full': 0, 'all cues': 1, 'core ended': 377, 'images complete': 259}
+next pick {'defined': 377, 'full': 0, 'all cues': 0, 'core ended': 142, 'images complete': 377, 'no core': 1}
+next cue {'defined': 376, 'full': 0, 'all cues': 0, 'core ended': 375, 'images complete': 376, 'no core': 1}
+Assigned cue times only. No speech activity detection or causal inference.

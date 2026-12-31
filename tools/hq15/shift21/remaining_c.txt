@@ -1,0 +1,34 @@
+{
+  "baseline": 1877,
+  "totalGroups": 61,
+  "chosen": [
+    54,
+    55,
+    56,
+    57
+  ],
+  "rows": 4,
+  "added": 23,
+  "read": 25,
+  "own": 17,
+  "used": 4,
+  "existingBoth": 1,
+  "moreA": [
+    266,
+    277,
+    286
+  ],
+  "moreB": [
+    266,
+    277,
+    286
+  ],
+  "topics": {
+    "граница": 2,
+    "разное чтение": 1,
+    "ограничение": 1
+  },
+  "tests": 24,
+  "input": "7d6e3df2d6acd980dee1a5adc3175bc9108f93ae22fddc93c2344f4fc458faae",
+  "result": "69cb33c1bc57cef766a03e4cc0b412a0d8a631056e8802c1299a82005ffc52c2"
+}

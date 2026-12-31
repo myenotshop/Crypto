@@ -1,0 +1,35 @@
+A 378 parts matched
+B 378 parts matched
+frame, ms, SRT, note, cards 259189 4319817 1415 ('76/12', '47')
+frame, ms, SRT, note, cards 259240 4320667 1416 ('76/13', '47')
+frame, ms, SRT, note, cards 259316 4321933 1416 ('76/13', '47')
+frame, ms, SRT, note, cards 259400 4323333 1417 ('76/13', '47')
+frame, ms, SRT, note, cards 259555 4325917 1418 ('76/13', '47')
+frame, ms, SRT, note, cards 294213 4903550 1635 ('78/22', '50,66,68,74,75')
+frame, ms, SRT, note, cards 294380 4906333 1636 ('78/22', '50,66,68,74,75')
+frame, ms, SRT, note, cards 295207 4920117 1642 ('78/24', '13,49')
+frame, ms, SRT, note, cards 295240 4920667 1643 ('78/24', '13,49')
+frame, ms, SRT, note, cards 295855 4930917 1647 ('78/25', '13,49')
+frame, ms, SRT, note, cards 298292 4971533 None ()
+frame, ms, SRT, note, cards 305000 5083333 1691 ('78/33', '-')
+HH, LH, reference y 295880 4931333 None [333] [] [412]
+HH, LH, reference y 303211 5053517 1680 [] [450] [390]
+HH, LH, reference y 304250 5070833 1688 [] [450] [390]
+HH, LH, reference y 305000 5083333 1691 [] [450] [390]
+cursor 259316 1275
+cursor 295207 1276
+cursor 295240 1298
+February 259189 tops [269, 253, 287] closes [295, 319, 324]
+February 259240 tops [269, 253, 287, 232] closes [295, 319, 324, 274]
+February 259555 tops [285, 269, 303, 249, 275, 211] closes [311, 335, 340, 291, 314, 272]
+May 294213 8 vs 10 gap 2 local peak indices [3, 6, 8, 13, 15, 17]
+May 294380 8 vs 10 gap 1 local peak indices [3, 6, 8, 13, 15, 17]
+May 295855 8 vs 10 gap 2 local peak indices [3, 6, 8, 13, 15, 17, 19]
+LL y 802, closes 8,9,10 and 13-17 May [490, 507, 570, 730, 725, 805, 815, 889]
+marker x, bar x, BOS y, alternate x 1278.5 1279 450 1257
+marker x, bar x, BOS y, alternate x 1278.5 1279 450 1257
+marker x, bar x, BOS y, alternate x 1278.5 1279 450 1257
+marker x, bar x, BOS y, alternate x 1289.5 1290 465 1268
+PASS 61 bar views. Teacher evidence only.
+topics 89 open 8 first topic pending None
+STOP intake

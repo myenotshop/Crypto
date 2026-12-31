@@ -1,0 +1,1 @@
+398 original frames verified; all same-size post-read changes and deletions rejected at next use; index and unknown ID rejected; max bytes 789247

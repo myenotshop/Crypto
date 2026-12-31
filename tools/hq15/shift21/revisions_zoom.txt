@@ -1,0 +1,23 @@
+A {'added': 2420, 'added parts': 356, 'anchors after all removed': 10, 'board': 5166, 'board parts': 358, 'final': 7430, 'final parts': 359, 'images empty both': 128, 'images new only': 99, 'images partial': 926, 'images reassigned': 22, 'images removed all': 10, 'images unchanged nonempty': 316, 'removed': 156, 'removed parts': 106, 'repeated': 2392, 'repeated parts': 357, 'retained': 2618, 'retained parts': 345, 'zooms': 376}
+cues linked before/after, disappeared, appeared, affected by removal, affected by addition 1563 1550 19 6 146 1168
+empty zoom losing links 0
+empty zoom retaining links 0
+no final but had links 0
+equal changed count 6 [(26, 8, 8), (79, 21, 21)]
+image same count 30 [(20, 45412, [265, 266, 269], [264, 265, 266]), (53, 73737, [430, 438, 444], [426, 427, 430])]
+same ids different links 165 [(3, 3, 6), (4, 3, 7)]
+lost last link (first 20) [722, 860, 1001, 1012, 1158, 1169, 1170, 1282, 1785, 1820, 1976, 2011, 2019, 2031, 2068, 2086, 2090, 2149, 2291]
+first link added (first 20) [264, 472, 972, 1226, 1227, 2002]
+B {'added': 1520, 'added parts': 345, 'anchors after all removed': 16, 'board': 4817, 'board parts': 354, 'final': 6208, 'final parts': 357, 'images empty both': 85, 'images new only': 113, 'images partial': 723, 'images reassigned': 59, 'images removed all': 16, 'images unchanged nonempty': 411, 'removed': 129, 'removed parts': 94, 'repeated': 1407, 'repeated parts': 350, 'retained': 3281, 'retained parts': 350, 'zooms': 375}
+cues linked before/after, disappeared, appeared, affected by removal, affected by addition 1655 1679 2 26 122 1055
+empty zoom losing links 0
+empty zoom retaining links 0
+no final but had links 0
+equal changed count 15 [(22, 7, 7), (63, 6, 6)]
+image same count 40 [(34, 59332, [346, 353], [342, 346]), (42, 65153, [383], [382])]
+same ids different links 177 [(3, 1, 2), (4, 6, 10)]
+lost last link (first 20) [786, 2303]
+first link added (first 20) [242, 267, 302, 306, 918, 957, 968, 976, 979, 998, 1000, 1018, 1057, 1768, 2004, 2006, 2007, 2008, 2116, 2118]
+lost last link on both sides []
+first gained on both sides []
+A and B independent. Absence after zoom is not a proof that the pair is false.

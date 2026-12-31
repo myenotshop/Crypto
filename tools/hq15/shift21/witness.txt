@@ -1,0 +1,19 @@
+1 ('B', 'part-116') ('B', 'zoom-116') 693 prior literal in final False
+2 ('B', 'zoom-116') ('B', 'zoom-116') 727 terminal literal in final True
+3 ('B', 'part-116') ('B', 'zoom-116') 882 prior literal in final True
+4 ('B', 'zoom-116') ('B', 'zoom-116') 894 terminal literal in final True
+5 ('B', 'zoom-357') ('B', 'zoom-357') 580 terminal literal in final True
+6 ('B', 'zoom-357') ('B', 'zoom-357') 643 terminal literal in final True
+7 ('B', 'zoom-301') ('B', 'zoom-301') 1271 terminal literal in final True
+8 ('A', 'part-300') ('A', 'zoom-300') 364 prior literal in final True
+9 ('A', 'zoom-300') ('A', 'zoom-300') 355 terminal literal in final True
+10 ('B', 'zoom-300') ('B', 'zoom-300') 1724 terminal literal in final True
+11 ('B', 'zoom-329') ('B', 'zoom-329') 221 terminal literal in final True
+12 ('B', 'part-353') ('B', 'part-353') 127 terminal literal in final True
+13 ('B', 'part-353') ('B', 'part-353') 446 terminal literal in final True
+14 ('B', 'part-187') ('B', 'zoom-187') 495 prior literal in final True
+15 ('B', 'zoom-187') ('B', 'zoom-187') 469 terminal literal in final True
+16 ('A', 'zoom-316') ('A', 'zoom-316') 1351 terminal literal in final True
+17 ('B', 'zoom-316') ('B', 'zoom-316') 741 terminal literal in final True
+previous rows 4 including still literal 3
+233 {'missing': 17, 'duplicate': 17, 'field': 136, 'stage lost': 21, 'changed manifest and data input': 21, 'changed manifest and data reply': 21}
