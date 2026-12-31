@@ -1,5 +1,5 @@
 // Для check.py: ряды свечей из stdin, ответы модуля в stdout. Режим: tasks (ответ в конце ряда) или steps (на каждой свече).
-const {Count,Enot,role}=require('./lesson1.js');
+const {Count,Enot,role}=require('../../../screener/core/lesson1.js');
 const line=x=>x&&[x.price,x.k];
 const point=p=>p&&[p.one?p.k:null,p.price];
 const move=m=>m.wait?m:m.edges?[m.type,m.edges]:[m.type,...['begin','end','pull'].map(k=>point(m[k]))];

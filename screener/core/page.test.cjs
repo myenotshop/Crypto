@@ -79,7 +79,7 @@ test('рынок сам включается, цена обновляется, �
  const m=exchange();m.now=floor(m.now,MIN)+40000;const s=await start(m);
  await s.until('source','live');A.equal(await s.d('symbol'),'BTCUSDT');A.equal(await s.d('tf'),'15m');
  A.match(await s.feed(),/Живой рынок/);A.equal(await s.d('marks'),'');
- await s.page.click('[data-tf="1m"]');await s.until('tf','1m');await s.page.click('#chLayer');
+ await s.page.click('[data-tf="1m"]');await s.until('tf','1m');await s.page.click('#chLayer');await s.page.selectOption('#chRule','simple');
  const before=(await s.d('marks')).split(' '),closed=+await s.d('closed'),open=+await s.d('open');
  A.ok(before.length>50);A.equal(closed,999);
  m.price=177.77;m.trades=51;await s.until('price','177.77');A.equal(+await s.d('closed'),closed);
@@ -148,7 +148,7 @@ test('запрет доступа и лимит Binance останавливаю
 test('архив подписан, работает без сети, на всех интервалах, рынок возвращается',async()=>{
  const m=exchange();m.fail='offline';const s=await start(m);
  await s.page.click('#chArchive');await s.until('source','archive');A.match(await s.feed(),/архив/i);
- const n=m.calls.length;await s.page.click('#chLayer');
+ const n=m.calls.length;await s.page.click('#chLayer');await s.page.selectOption('#chRule','simple');
  for(const f of ['1m','3m','5m','1h','4h','1d','1w','1M','15m']){
   await s.page.click(`[data-tf="${f}"]`);A.equal(await s.d('tf'),f);
   for(const mode of ['low','high','all'])for(const w of ['1','2','3']){
@@ -163,7 +163,7 @@ test('архив подписан, работает без сети, на все
  await s.done();
 });
 test('повтор истории не показывает будущее, рынок ждёт',async()=>{
- const m=exchange(),s=await start(m);await s.until('source','live');await s.page.click('#chLayer');
+ const m=exchange(),s=await start(m);await s.until('source','live');await s.page.click('#chLayer');await s.page.selectOption('#chRule','simple');
  const all=(await s.d('marks')).split(' '),n=m.calls.length;
  await s.page.evaluate(()=>{const r=document.getElementById('chRange');r.value=600;r.dispatchEvent(new Event('input'))});
  A.equal(await s.d('closed'),'600');A.equal(await s.d('open'),'');A.equal(await s.d('price'),'');
@@ -174,7 +174,7 @@ test('повтор истории не показывает будущее, ры
  await s.page.click('#chLive');await s.until('closed','999');await s.done();
 });
 test('нажатие на метку сравнивает две точки, кнопки листают',async()=>{
- const m=exchange(),s=await start(m);await s.until('source','live');await s.page.click('#chLayer');
+ const m=exchange(),s=await start(m);await s.until('source','live');await s.page.click('#chLayer');await s.page.selectOption('#chRule','simple');
  await s.page.click('#chBack');const text=await s.page.locator('#chNote').textContent();
  A.match(text,/^(HL|LL|HH|LH|EQL|EQH) · .*→.*подтверждено/);
  const box=await s.page.locator('#chPlot').boundingBox();let hit='';
@@ -182,6 +182,36 @@ test('нажатие на метку сравнивает две точки, к�
   await s.page.mouse.click(x,box.y+box.height*.4);const t=await s.page.locator('#chNote').textContent();if(/подтверждено/.test(t)&&t!==text)hit=t;
  }
  A.ok(hit);await s.done();
+});
+test('структура урока 1: на экране то же, что даёт модуль по видимым свечам, и причина у каждого «жду»',async()=>{
+ const {Enot,role}=require('./lesson1.js'),history=JSON.parse(require('node:fs').readFileSync(path.join(__dirname,'history.json'),'utf8'));
+ const m=exchange();m.fail='offline';const s=await start(m);
+ await s.page.click('#chArchive');await s.until('source','archive');await s.page.click('#chLayer');
+ A.equal(await s.page.inputValue('#chRule'),'lesson');A.ok(!await s.page.locator('#chWidthBox').isVisible());
+ for(const f of ['15m','1h']){
+  await s.page.click(`[data-tf="${f}"]`);
+  // Назад и вперёд по истории: порядок просмотра не меняет ответ.
+  for(const n of [500,300,301,450,120,500]){
+   await s.page.evaluate(n=>{const r=document.getElementById('chRange');r.value=n;r.dispatchEvent(new Event('input'))},n);
+   const rows=history[f].slice(0,n),e=new Enot();for(const r of rows)e.add([r[0],...r.slice(1,5).map(v=>Math.round(v*100))]);
+   const say=e.say(),marks=e.main.log.filter(role).sort((a,b)=>a.k-b.k).map(x=>role(x)+':'+rows[x.k][0]).join(' ');
+   A.equal(await s.d('marks'),marks,f+n);A.equal(await s.d('say'),String(say.direction));
+   const text=await s.page.locator('#chSay').textContent();
+   if(say.direction)A.match(text,/^(▲ Рост|▼ Снижение)$/);else A.ok(text.startsWith('Жду · '+say.why));
+  }
+ }
+ await s.page.click('#chBack');A.match(await s.page.locator('#chNote').textContent(),/^(HH|HL|LL|LH) · (Вершина|Минимум|Точка).*подтверждено/);
+ await s.page.selectOption('#chMode','low');A.ok((await s.d('marks')).split(' ').every(x=>/^(HL|LL):/.test(x)));
+ await s.page.click('#chLayer');A.equal(await s.d('marks'),'');A.equal(await s.page.locator('#chSay').textContent(),'');
+ await s.done();
+});
+test('структура урока 1 на живом рынке: новые свечи добавляются, старые метки на месте, выбор сохраняется',async()=>{
+ const m=exchange(),s=await start(m);await s.until('source','live');await s.page.click('[data-tf="1m"]');await s.until('tf','1m');await s.page.click('#chLayer');
+ const before=(await s.d('marks')).split(' '),closed=+await s.d('closed');A.ok(before[0]);
+ m.now+=20*MIN;await s.until('closed',closed+20);
+ A.deepEqual((await s.d('marks')).split(' ').slice(0,before.length-1),before.slice(0,-1));
+ await s.page.selectOption('#chRule','simple');await s.page.reload();await s.until('source','live');A.equal(await s.page.inputValue('#chRule'),'simple');
+ await s.done();
 });
 test('радар работает рядом с графиком, монета открывается на графике',async()=>{
  const m=exchange();m.now=floor(Date.now(),MIN)+20000;const base=Date.now();
@@ -199,7 +229,7 @@ test('радар работает рядом с графиком, монета �
 });
 test('телефон: без вылета вбок, касание выбирает метку',async()=>{
  const m=exchange(),s=await start(m,{size:{width:390,height:844},touch:true});await s.until('source','live');
- await s.page.tap('#chLayer');
+ await s.page.tap('#chLayer');A.ok(await s.page.locator('#chSay').isVisible());await s.page.selectOption('#chRule','simple');
  for(const name of ['chart','radar','paper','proof']){
   await s.page.tap(`[data-screen=${name}]`);
   A.ok(await s.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name);

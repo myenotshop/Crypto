@@ -12,13 +12,14 @@ function screen(name){
 }
 for(const b of $('screens').children)b.onclick=()=>screen(b.dataset.screen);
 
-const KEY='enot-chart-v1',view={symbol:'BTCUSDT',tf:'15m',layer:false,trades:false,mode:'all',width:2};
+const KEY='enot-chart-v1',view={symbol:'BTCUSDT',tf:'15m',layer:false,trades:false,mode:'all',width:2,rule:'lesson'};
 try{
  const s=JSON.parse(localStorage.getItem(KEY))||{};
  if(Market.ticker(s.symbol||'')===s.symbol)view.symbol=s.symbol;
  if(Object.hasOwn(frames,s.tf))view.tf=s.tf;
  if(['all','low','high'].includes(s.mode))view.mode=s.mode;
  if([1,2,3].includes(s.width))view.width=s.width;
+ if(s.rule==='simple')view.rule='simple';
  view.layer=s.layer===true;view.trades=s.trades===true;
 }catch{}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(view))}catch{}};
@@ -64,10 +65,36 @@ const candles=chart.addSeries(L.CandlestickSeries,{upColor:'#38ceb2',downColor:'
 const volume=chart.addSeries(L.HistogramSeries,{priceScaleId:'v',priceFormat:{type:'volume'},priceLineVisible:false,lastValueVisible:false});
 volume.priceScale().applyOptions({scaleMargins:{top:.85,bottom:0}});
 const link=chart.addSeries(L.LineSeries,{color:'#facc80',lineWidth:2,lineStyle:L.LineStyle.Dashed,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
+// Линии урока 1: слом сплошная, продолжение пунктиром. Масштаб графика не меняют.
+const rail=(title,lineStyle)=>chart.addSeries(L.LineSeries,{color:'#e7edf7',lineWidth:1,lineStyle,title,priceLineVisible:false,lastValueVisible:true,crosshairMarkerVisible:false,autoscaleInfoProvider:()=>null});
+const guard=rail('слом',L.LineStyle.Solid),lead=rail('продолжение',L.LineStyle.Dashed);
 const labels=L.createSeriesMarkers(candles,[]);
 const colors={HL:'#65e2bf',HH:'#65e2bf',LL:'#ff9988',LH:'#ff9988'};
 const names={L:'Первый минимум',H:'Первый максимум',HL:'Минимум выше предыдущего',LL:'Минимум ниже предыдущего',LH:'Максимум ниже предыдущего',HH:'Максимум выше предыдущего',EQL:'Равные минимумы',EQH:'Равные максимумы'};
 
+const roles={HH:'Вершина роста',HL:'Точка отката в росте',LL:'Минимум снижения',LH:'Точка отката в снижении'};
+// Структура урока 1 на последней видимой свече. Свечи подаются по одной, правее видимой ничего не считается.
+// Цены переводятся в целые шаги, чтобы сравнения были точными.
+let memo=null;
+function lesson(rows){
+ const places=Math.max(...rows.map(r=>Math.max(...r.slice(1,5).map(v=>{const [m,e]=String(v).split('e');return (m.split('.')[1]||'').length-(Number(e)||0)}))),0);
+ const same=memo&&places<=memo.places&&memo.rows.slice(0,rows.length).every((r,i)=>r.every((v,k)=>k>4||v===rows[i][k]));
+ if(!same)memo={places,rows:[],states:[],enot:new Lesson1.Enot()};
+ const unit=10**memo.places,line=x=>x&&{price:x.price/unit,k:x.k};
+ for(let i=memo.rows.length;i<rows.length;i++){
+  memo.enot.add([rows[i][0],...rows[i].slice(1,5).map(v=>Math.round(v*unit))]);memo.rows.push(rows[i]);
+  const c=memo.enot.main;
+  memo.states.push({...memo.enot.say(),lead:line(c.lead),guard:line(c.guard),n:c.log.length});
+ }
+ const now=memo.states[rows.length-1],log=memo.enot.main.log.slice(0,now.n);
+ return {...now,events:log.filter(e=>e.line!=null).map(e=>({i:e.at,name:e.kind,up:(e.kind==='слом'?-1:1)*e.side>0})),
+  marks:log.filter(Lesson1.role).map(e=>{const tag=Lesson1.role(e);return {low:tag[1]==='L',i:e.k,p:e.price/unit,tag,confirm:e.at,prev:null}}).sort((a,b)=>a.i-b.i)};
+}
+function saying(s){
+ const word=d=>d>0?'рост':'снижение';
+ if(s.direction)return (s.direction>0?'▲ Рост':'▼ Снижение');
+ return 'Жду · '+s.why+(!s.doubt.length||!s.plain?'':s.agree?'. При любом прочтении это '+word(s.plain)+', спорно место линии':'. Сданный счёт говорит «'+word(s.plain)+'», другой иначе');
+}
 const visible=()=>end===null?shown.rows:shown.rows.slice(0,end);
 const watchers=[];
 const tell=()=>{const v=shown&&{symbol:shown.symbol,tf:shown.tf,source:shown.source,rows:visible(),live:shown.source==='live'&&end===null,trades:view.trades};for(const f of watchers)f(v)};
@@ -84,6 +111,8 @@ function draw(fresh=false){
  const scale=chart.timeScale(),range=scale.getVisibleLogicalRange(),behind=!fresh&&scale.scrollPosition()<0;
  digits=Market.decimals(shown.rows);
  candles.applyOptions({priceFormat:{type:'price',precision:digits,minMove:10**-digits}});
+ // Метки и линии прошлого момента длиннее нового ряда: библиотека падает, поэтому снимаем их до свечей. mark() поставит свои.
+ labels.setMarkers([]);link.setData([]);guard.setData([]);lead.setData([]);
  candles.setData(bars.map(([t,open,high,low,close],i)=>({time:t/1000,open,high,low,close,
   // Незакрытая свеча бледнее: в разметке она не участвует.
   ...(i===rows.length?{color:close>=open?'#38ceb270':'#f3788070'}:{})})));
@@ -102,22 +131,26 @@ function mark(){
  if(!shown)return;
  const rows=visible(),on=view.layer,wanted=low=>view.mode==='all'||low===(view.mode==='low');
  el('Layer').setAttribute('aria-pressed',String(on));
- for(const id of ['Mode','Width','Back','Forward'])el(id).disabled=!on;
+ for(const id of ['Rule','Mode','Width','Back','Forward'])el(id).disabled=!on;
+ const taught=view.rule==='lesson',s=on&&taught?lesson(rows):null;
+ el('WidthBox').hidden=taught;el('Say').textContent=s?saying(s):'';root.dataset.say=s?String(s.direction):'';
+ for(const [series,x] of [[guard,s?.guard],[lead,s?.lead]])series.setData(!x?[]:[...new Set([x.k,rows.length-1])].map(i=>({time:rows[i][0]/1000,value:x.price})));
  const keep=current[chosen];
- current=on?Market.marks(rows,view.width).filter(m=>wanted(m.low)):[];
+ current=on?(s?s.marks:Market.marks(rows,view.width)).filter(m=>wanted(m.low)):[];
  chosen=keep?current.findIndex(m=>rows[m.i][0]===keep.t&&m.low===keep.low):-1;
  for(const m of current)m.t=rows[m.i][0];
- const wait=on?[true,false].filter(wanted).map(low=>Market.waiting(rows,view.width,low)).filter(Boolean):[];
+ const wait=on&&!taught?[true,false].filter(wanted).map(low=>Market.waiting(rows,view.width,low)).filter(Boolean):[];
  const q=current[chosen],put=(i,low,color,text,extra)=>({time:rows[i][0]/1000,position:low?'belowBar':'aboveBar',color,shape:'circle',size:.5,text,...extra});
  const list=current.map((m,k)=>put(m.i,m.low,k===chosen?'#ffffff':colors[m.tag]||'#e7c679',m.tag));
  for(const w of wait)list.push(put(w.i,w.low,'#ffc36c','?'));
+ for(const e of s?.events||[])list.push(put(e.i,e.up,'#a2b0c7',e.name==='слом'?'слом':'прод.',{shape:e.up?'arrowUp':'arrowDown'}));
  if(q)list.push(put(q.confirm,!q.low,'#8db6ff','✓',{shape:'square'}));
  labels.setMarkers(list.sort((a,b)=>a.time-b.time));
  link.setData(q?.prev?[q.prev,q].map(m=>({time:rows[m.i][0]/1000,value:m.p})):[]);
  el('Wait').textContent=wait.map(w=>'? '+(w.low?'Минимум ':'Максимум ')+money(w.p,digits)+' · справа закрыто '+w.have+' из '+w.need).join('\n');
  el('Note').textContent=!on?'Включи разметку, и Енот отметит минимумы и максимумы.':!current.length?'На этом участке подтверждённых точек нет.':
   !q?'Меток на графике '+current.length+'. Нажми на любую, чтобы увидеть, с чем Енот её сравнил.':
-  q.tag+' · '+names[q.tag]+' · '+(q.prev?money(q.prev.p,digits)+' ('+stamp(rows[q.prev.i][0])+') → ':'')+money(q.p,digits)+' ('+stamp(q.t)+') · подтверждено ✓ закрытием в '+stamp(Market.next(rows[q.confirm][0],shown.tf));
+  q.tag+' · '+(s?roles:names)[q.tag]+' · '+(q.prev?money(q.prev.p,digits)+' ('+stamp(rows[q.prev.i][0])+') → ':'')+money(q.p,digits)+' ('+stamp(q.t)+') · подтверждено ✓ закрытием в '+stamp(Market.next(rows[q.confirm][0],shown.tf));
  root.dataset.marks=current.map(m=>m.tag+':'+m.t).join(' ');
  tell();
 }
@@ -227,7 +260,8 @@ el('Archive').onclick=()=>{live=false;open('BTCUSDT',view.tf)};
 el('Layer').onclick=()=>{view.layer=!view.layer;chosen=-1;save();mark()};
 function trades(on){view.trades=on;el('Trades').setAttribute('aria-pressed',String(on));save();tell()}
 el('Trades').onclick=()=>trades(!view.trades);el('Trades').setAttribute('aria-pressed',String(view.trades));
-el('Mode').value=view.mode;el('Width').value=view.width;
+el('Mode').value=view.mode;el('Width').value=view.width;el('Rule').value=view.rule;
+el('Rule').onchange=()=>{view.rule=el('Rule').value;chosen=-1;save();mark()};
 el('Mode').onchange=()=>{view.mode=el('Mode').value;save();mark()};
 el('Width').onchange=()=>{view.width=Number(el('Width').value);chosen=-1;save();mark()};
 el('Back').onclick=()=>step(-1);el('Forward').onclick=()=>step(1);

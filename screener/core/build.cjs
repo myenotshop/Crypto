@@ -29,7 +29,7 @@ function build(){
  if(progress.engine!==hash('trade.js')||progress.marks!==hash('market.js'))throw Error('Движок изменился после бэктеста. Запусти backtest.js заново.');
  for(const v of progress.versions){delete v.curve;delete v.digest;delete v.symbols}
  const trader=read('trader.js').replace('/* ENGINE_ID */',id).replace('/* PROGRESS */null',()=>JSON.stringify(progress));
- put('</body>',[read('vendor','lightweight-charts-5.4.0.js'),read('market.js'),read('trade.js'),chart,trader].map(s=>'<script>\n'+s.trim()+'\n</script>').join('')+'</body>');
+ put('</body>',[read('vendor','lightweight-charts-5.4.0.js'),read('market.js'),read('trade.js'),read('lesson1.js'),chart,trader].map(s=>'<script>\n'+s.trim()+'\n</script>').join('')+'</body>');
  for(const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(m[1]);
  return html;
 }

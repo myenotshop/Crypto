@@ -1,0 +1,33 @@
+'use strict';
+// Правила урока 1 на коротких рядах. Полная сверка со сданным Енотом: tools/hq15/lesson1/check.py.
+const {test}=require('node:test'),A=require('node:assert/strict'),{Count,Enot,role}=require('./lesson1.js');
+const run=(rows,opt)=>{const c=new Count(opt);rows.forEach((r,i)=>c.add([i,...r]));return c};
+const up=(o,c)=>[o,Math.max(o,c)+1,Math.min(o,c)-1,c];
+const noise=n=>{let s=7,p=1000;const r=()=>(s=s*48271%2147483647)/2147483647;return Array.from({length:n},()=>{const o=p,c=p=Math.max(50,Math.round(o+(r()-.5)*40));return [o,Math.max(o,c)+Math.round(r()*15),Math.min(o,c)-Math.round(r()*15),c]})};
+// Минимум 89, три встречные вверх, вершина 131, три встречные вниз, три свечи за вершиной.
+const rise=[up(100,90),up(90,100),up(100,110),up(110,120),up(120,130),up(130,125),up(125,120),up(120,115),up(115,132),up(132,135),up(135,140)];
+test('первая точка, вершина, продолжение и точка отката',()=>{
+ const c=run(rise);
+ A.deepEqual(c.log.map(e=>[role(e)||e.kind,e.at,e.price]),[['начало',3,89],['HH',7,131],['HL',10,114]]);
+ A.equal(c.guard.price,114);A.equal(c.lead,null);
+});
+test('одна тень за линией не событие, свеча без тела не считается',()=>{
+ const flat=[...rise.slice(0,8),[115,140,110,116],[116,141,110,117],[140,141,110,140],[117,141,110,118]];
+ A.deepEqual(run(flat).log.map(e=>e.kind),['начало','точка']);
+});
+test('слом: три тела за линией, линия слома переходит на вершину',()=>{
+ const c=run([...rise.slice(0,8),up(115,88),up(88,86),up(86,84)]);
+ const e=c.log.at(-1);A.equal(e.kind,'слом');A.equal(e.line,89);A.equal(c.side,-1);A.equal(c.guard.price,131);A.equal(c.direction(),0);
+});
+test('сказанное не меняется от будущих свечей, метки не двигаются',()=>{
+ const rows=noise(600),a=new Enot(),b=new Enot(),said=[];
+ rows.forEach((r,i)=>{a.add([i,...r]);said.push(JSON.stringify([a.say(),a.main.log.length]))});
+ rows.slice(0,300).forEach((r,i)=>b.add([i,...r]));
+ A.equal(JSON.stringify([b.say(),b.main.log.length]),said[299]);
+ A.deepEqual(a.main.log.slice(0,b.main.log.length),b.main.log);A.ok(a.main.log.length>20);
+});
+test('«жду» всегда с причиной, направление всегда без неё',()=>{
+ const e=new Enot(),seen=new Set();
+ noise(3000).forEach((r,i)=>{e.add([i,...r]);const s=e.say();A.equal(!!s.why,!s.direction);seen.add(s.direction);if(s.doubt.length&&e.main.sure)A.equal(s.direction,0)});
+ A.deepEqual([...seen].sort(),[-1,0,1]);
+});
