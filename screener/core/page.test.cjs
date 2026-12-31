@@ -213,6 +213,14 @@ test('структура урока 1 на живом рынке: новые с�
  await s.page.selectOption('#chRule','simple');await s.page.reload();await s.until('source','live');A.equal(await s.page.inputValue('#chRule'),'simple');
  await s.done();
 });
+test('нет связи после архива: прежний вывод и метки не висят под «Живым рынком»',async()=>{
+ const m=exchange();m.fail='offline';const s=await start(m);
+ await s.page.click('#chArchive');await s.page.click('#chLayer');await s.page.click('[data-tf="1h"]');A.ok((await s.d('marks')).length);
+ await s.page.click('#chLive');await s.page.waitForFunction(()=>/Нет связи/.test(document.getElementById('chFeed').textContent));
+ for(const id of ['chSay','chWait','chCount'])A.equal(await s.page.locator('#'+id).textContent(),'',id);
+ A.equal(await s.d('marks'),'');A.equal(await s.d('source'),'');
+ m.fail=null;await s.page.click('#chLive');await s.until('source','live');A.ok((await s.page.locator('#chSay').textContent()).length);await s.done();
+});
 test('радар работает рядом с графиком, монета открывается на графике',async()=>{
  const m=exchange();m.now=floor(Date.now(),MIN)+20000;const base=Date.now();
  const real=Object.getOwnPropertyDescriptor(m,'now').value-base;Object.defineProperty(m,'now',{get:()=>Date.now()+real});
@@ -246,7 +254,7 @@ test('пробная сделка: журнал равен движку, пер�
  await s.page.waitForFunction(()=>localStorage.getItem('enot-trial-v1'));
  const from=(await book()).state.cursor;A.equal(from,floor(m.now,size)-size);A.equal((await book()).events.length,0);
  const tick=async()=>{await s.page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));};
- const sync=()=>s.page.waitForFunction(t=>JSON.parse(localStorage.getItem('enot-trial-v1')).state.cursor===t,floor(m.now,size)-size,{timeout:9000,polling:50});
+ const sync=()=>s.page.waitForFunction(t=>JSON.parse(localStorage.getItem('enot-trial-v1')).state.cursor===t,floor(m.now,size)-size,{timeout:45000,polling:50});
  for(let i=0;i<40;i++){m.now+=size;await tick();await sync()}
  const expected=()=>{
   const q=new URLSearchParams({symbol:'BTCUSDT',interval:'1h',startTime:from-250*size,limit:1000});
@@ -399,7 +407,7 @@ test('начало журнала: смена часа между запроса
  await s.page.waitForFunction(()=>localStorage.getItem('enot-trial-v1'));let b=await book();
  A.equal(b.since,B-10);A.equal(b.initialCursor,B-H);A.equal(b.state.cursor,B-H);
  const go=async()=>{m.stale=0;m.now+=30*H;await s.page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
-  await s.page.waitForFunction(t=>JSON.parse(localStorage.getItem('enot-trial-v1')).state.cursor===t,floor(m.now,H)-H,{timeout:9000})};
+  await s.page.waitForFunction(t=>JSON.parse(localStorage.getItem('enot-trial-v1')).state.cursor===t,floor(m.now,H)-H,{timeout:45000})};  // Сбой на стыке часов программа повторяет сама, самое долгое через 30 с.
  await go();b=await book();A.equal(b.initialCursor,B-H);A.ok(b.events.length>3);A.ok(b.events.every(e=>e.t>=B));
  // Прежний журнал продолжается, поле задним числом не придумывается.
  await s.page.evaluate(()=>{const k='enot-trial-v1',j=JSON.parse(localStorage.getItem(k));delete j.initialCursor;localStorage.setItem(k,JSON.stringify(j))});

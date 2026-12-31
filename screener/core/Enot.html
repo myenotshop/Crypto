@@ -4190,17 +4190,27 @@ class Count{
 }
 const ROLE={'точка1':'HH','точка-1':'LL','продолжение1':'HL','продолжение-1':'LH'};
 const role=e=>ROLE[e.kind+e.side]||null;
+const SHADOW='тень ушла за вершину или минимум, лектор не сказал, переносить ли точку';
 const DOUBTS=[
- ['тень ушла за вершину, лектор не сказал, переносить ли её',{moving:true}],
+ [SHADOW,{moving:true}],
  ['равные края, неясно, какая свеча считается',{first:true}],
  ['встречные свечи считаются двумя способами',{any:true}]];
+// Два и три прочтения сразу: причина называется, только если по одному они ничего не меняют.
+const MIXED=[{moving:true,first:true},{moving:true,any:true},{first:true,any:true},{moving:true,first:true,any:true}];
 class Enot{
- constructor(){this.main=new Count();this.others=DOUBTS.map(([why,opt])=>[why,new Count(opt)]);}
- add(bar){this.main.add(bar);for(const [,c] of this.others)c.add(bar);}
+ constructor(){this.main=new Count();this.others=DOUBTS.map(([why,opt])=>[why,new Count(opt)]);this.mixed=MIXED.map(opt=>new Count(opt));this.past=false;}
+ add(bar){
+  const c=this.main,tip=c.tip,n=c.log.length;c.add(bar);
+  for(const x of [...this.others.map(([,o])=>o),...this.mixed])x.add(bar);
+  // Тень уже за признанной точкой, а другой счёт ещё ждёт трёх встречных: место спорное сразу.
+  if(c.tip!==tip||c.log.length>n){this.past=false;if(c.tip)for(let k=c.tip.k+1;k<c.bars.length;k++)this.past||=c.far(k,c.side)>c.side*c.tip.price;}
+  else if(tip)this.past||=c.far(c.bars.length-1,c.side)>c.side*tip.price;
+ }
  doubt(){                                                     // причины, по которым другой счёт сейчас даёт другой ответ
   const key=c=>[c.sure&&c.direction(),c.side,c.lead?.price,c.lead?.k,c.guard?.price,c.guard?.k].join();
   const mine=key(this.main);
-  return this.others.filter(([,c])=>key(c)!==mine).map(([why])=>why);
+  const out=this.others.filter(([why,c])=>key(c)!==mine||why===SHADOW&&this.past).map(([why])=>why);
+  return out.length||this.mixed.every(c=>key(c)===mine)?out:['при сочетании двух прочтений ответ другой'];
  }
  say(){                                                       // 1 рост, -1 снижение, 0 жду с причиной
   const c=this.main,d=c.sure?c.direction():0,doubt=this.doubt();
@@ -4209,8 +4219,8 @@ class Enot{
   else if(!c.sure)why='направление ещё ни разу не сложилось';
   else if(doubt.length)why='спорное место: '+doubt.join('; ');
   else if(!d)why=c.tips.length<2||c.bases.length<2?'после слома новые вершины и минимумы ещё не сложились':'вершины и минимумы пошли в разные стороны';
-  // plain: ответ сданного счёта; agree: направление у всех четырёх счётов одно, спорна только линия
-  return {direction:why?0:d,why,doubt,plain:d,agree:this.others.every(([,o])=>(o.sure?o.direction():0)===d)};
+  // plain: ответ сданного счёта; agree: направление у всех счётов одно, спорна только линия
+  return {direction:why?0:d,why,doubt,plain:d,agree:[...this.others.map(([,o])=>o),...this.mixed].every(o=>(o.sure?o.direction():0)===d)};
  }
 }
 return {Count,Enot,role};
@@ -4309,6 +4319,14 @@ function lesson(rows){
  return {...now,events:log.filter(e=>e.line!=null).map(e=>({i:e.at,name:e.kind,up:(e.kind==='слом'?-1:1)*e.side>0})),
   marks:log.filter(Lesson1.role).map(e=>{const tag=Lesson1.role(e);return {low:tag[1]==='L',i:e.k,p:e.price/unit,tag,confirm:e.at,prev:null}}).sort((a,b)=>a.i-b.i)};
 }
+// Пары на экране нет: прежний вывод, метки и счётчик под новым названием не оставляем.
+function blank(){
+ shown=null;current=[];chosen=-1;
+ for(const id of ['Price','Say','Wait','Count'])el(id).textContent='';
+ el('Note').textContent='Свечей пока нет.';
+ for(const k of ['price','say','marks','symbol','tf','source','closed','last','open'])root.dataset[k]='';
+ tell();
+}
 function saying(s){
  const word=d=>d>0?'рост':'снижение';
  if(s.direction)return (s.direction>0?'▲ Рост':'▼ Снижение');
@@ -4366,9 +4384,9 @@ function mark(){
  if(q)list.push(put(q.confirm,!q.low,'#8db6ff','✓',{shape:'square'}));
  labels.setMarkers(list.sort((a,b)=>a.time-b.time));
  link.setData(q?.prev?[q.prev,q].map(m=>({time:rows[m.i][0]/1000,value:m.p})):[]);
- el('Wait').textContent=wait.map(w=>'? '+(w.low?'Минимум ':'Максимум ')+money(w.p,digits)+' · справа закрыто '+w.have+' из '+w.need).join('\n');
+ el('Wait').textContent=s?[['Линия слома',s.guard],['Линия продолжения',s.lead]].map(([name,x])=>name+': '+(x?money(x.price,digits):'пока нет')).join('\n'):wait.map(w=>'? '+(w.low?'Минимум ':'Максимум ')+money(w.p,digits)+' · справа закрыто '+w.have+' из '+w.need).join('\n');
  el('Note').textContent=!on?'Включи разметку, и Енот отметит минимумы и максимумы.':!current.length?'На этом участке подтверждённых точек нет.':
-  !q?'Меток на графике '+current.length+'. Нажми на любую, чтобы увидеть, с чем Енот её сравнил.':
+  !q?'Меток на графике '+current.length+(s?'. Нажми на любую, чтобы увидеть цену и когда она подтверждена.':'. Нажми на любую, чтобы увидеть, с чем Енот её сравнил.'):
   q.tag+' · '+(s?roles:names)[q.tag]+' · '+(q.prev?money(q.prev.p,digits)+' ('+stamp(rows[q.prev.i][0])+') → ':'')+money(q.p,digits)+' ('+stamp(q.t)+') · подтверждено ✓ закрытием в '+stamp(Market.next(rows[q.confirm][0],shown.tf));
  root.dataset.marks=current.map(m=>m.tag+':'+m.t).join(' ');
  tell();
@@ -4418,7 +4436,7 @@ function lost(e,symbol,tf){
  const here=shown?.symbol===symbol&&shown.tf===tf&&shown.source==='live';
  if(here&&shown.open){shown.open=null;draw()}
  price();
- if(!here&&shown){shown=null;el('Price').textContent=''}
+ if(!here)blank();
  const why=e.http===400?'Binance не знает пару '+symbol+'.':e.http===451||e.http===403?'Binance закрыл доступ из этой сети.':
   e instanceof TypeError||e.name==='AbortError'?'Нет связи с Binance. Проверь интернет и доступ к fapi.binance.com.':e.message;
  const stop=e.fatal||e.http===400,wait=Math.min(60,5*2**failures++);
@@ -4434,7 +4452,7 @@ function open(symbol,tf){
  if(!live){halt();past()}
  else{
   // Чужие свечи под новым названием не оставляем.
-  if(!same||shown?.source!=='live'){shown=null;price();el('Empty').hidden=false;el('Empty').textContent='Загружаю '+symbol.slice(0,-4)+' · '+frames[tf]+'…'}
+  if(!same||shown?.source!=='live'){blank();el('Empty').hidden=false;el('Empty').textContent='Загружаю '+symbol.slice(0,-4)+' · '+frames[tf]+'…'}
   el('Name').textContent=symbol.slice(0,-4)+' / USDT · '+frames[tf];
   feedText('wait','Загружаю свечи Binance…');poll();
  }

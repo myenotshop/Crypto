@@ -31,3 +31,11 @@ test('«жду» всегда с причиной, направление все
  noise(3000).forEach((r,i)=>{e.add([i,...r]);const s=e.say();A.equal(!!s.why,!s.direction);seen.add(s.direction);if(s.doubt.length&&e.main.sure)A.equal(s.direction,0)});
  A.deepEqual([...seen].sort(),[-1,0,1]);
 });
+test('тень за признанной вершиной: спорно сразу, без ожидания новых встречных',()=>{
+ const e=new Enot();let checked=0;
+ noise(3000).forEach((r,i)=>{e.add([i,...r]);const c=e.main;
+  if(!c.tip||!c.sure)return;
+  let past=false;for(let k=c.tip.k+1;k<=i;k++)past||=c.far(k,c.side)>c.side*c.tip.price;
+  if(past){checked++;A.equal(e.say().direction,0);A.match(e.say().why,/тень/)}
+ });A.ok(checked>50);
+});

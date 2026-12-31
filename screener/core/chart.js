@@ -90,6 +90,14 @@ function lesson(rows){
  return {...now,events:log.filter(e=>e.line!=null).map(e=>({i:e.at,name:e.kind,up:(e.kind==='слом'?-1:1)*e.side>0})),
   marks:log.filter(Lesson1.role).map(e=>{const tag=Lesson1.role(e);return {low:tag[1]==='L',i:e.k,p:e.price/unit,tag,confirm:e.at,prev:null}}).sort((a,b)=>a.i-b.i)};
 }
+// Пары на экране нет: прежний вывод, метки и счётчик под новым названием не оставляем.
+function blank(){
+ shown=null;current=[];chosen=-1;
+ for(const id of ['Price','Say','Wait','Count'])el(id).textContent='';
+ el('Note').textContent='Свечей пока нет.';
+ for(const k of ['price','say','marks','symbol','tf','source','closed','last','open'])root.dataset[k]='';
+ tell();
+}
 function saying(s){
  const word=d=>d>0?'рост':'снижение';
  if(s.direction)return (s.direction>0?'▲ Рост':'▼ Снижение');
@@ -147,9 +155,9 @@ function mark(){
  if(q)list.push(put(q.confirm,!q.low,'#8db6ff','✓',{shape:'square'}));
  labels.setMarkers(list.sort((a,b)=>a.time-b.time));
  link.setData(q?.prev?[q.prev,q].map(m=>({time:rows[m.i][0]/1000,value:m.p})):[]);
- el('Wait').textContent=wait.map(w=>'? '+(w.low?'Минимум ':'Максимум ')+money(w.p,digits)+' · справа закрыто '+w.have+' из '+w.need).join('\n');
+ el('Wait').textContent=s?[['Линия слома',s.guard],['Линия продолжения',s.lead]].map(([name,x])=>name+': '+(x?money(x.price,digits):'пока нет')).join('\n'):wait.map(w=>'? '+(w.low?'Минимум ':'Максимум ')+money(w.p,digits)+' · справа закрыто '+w.have+' из '+w.need).join('\n');
  el('Note').textContent=!on?'Включи разметку, и Енот отметит минимумы и максимумы.':!current.length?'На этом участке подтверждённых точек нет.':
-  !q?'Меток на графике '+current.length+'. Нажми на любую, чтобы увидеть, с чем Енот её сравнил.':
+  !q?'Меток на графике '+current.length+(s?'. Нажми на любую, чтобы увидеть цену и когда она подтверждена.':'. Нажми на любую, чтобы увидеть, с чем Енот её сравнил.'):
   q.tag+' · '+(s?roles:names)[q.tag]+' · '+(q.prev?money(q.prev.p,digits)+' ('+stamp(rows[q.prev.i][0])+') → ':'')+money(q.p,digits)+' ('+stamp(q.t)+') · подтверждено ✓ закрытием в '+stamp(Market.next(rows[q.confirm][0],shown.tf));
  root.dataset.marks=current.map(m=>m.tag+':'+m.t).join(' ');
  tell();
@@ -199,7 +207,7 @@ function lost(e,symbol,tf){
  const here=shown?.symbol===symbol&&shown.tf===tf&&shown.source==='live';
  if(here&&shown.open){shown.open=null;draw()}
  price();
- if(!here&&shown){shown=null;el('Price').textContent=''}
+ if(!here)blank();
  const why=e.http===400?'Binance не знает пару '+symbol+'.':e.http===451||e.http===403?'Binance закрыл доступ из этой сети.':
   e instanceof TypeError||e.name==='AbortError'?'Нет связи с Binance. Проверь интернет и доступ к fapi.binance.com.':e.message;
  const stop=e.fatal||e.http===400,wait=Math.min(60,5*2**failures++);
@@ -215,7 +223,7 @@ function open(symbol,tf){
  if(!live){halt();past()}
  else{
   // Чужие свечи под новым названием не оставляем.
-  if(!same||shown?.source!=='live'){shown=null;price();el('Empty').hidden=false;el('Empty').textContent='Загружаю '+symbol.slice(0,-4)+' · '+frames[tf]+'…'}
+  if(!same||shown?.source!=='live'){blank();el('Empty').hidden=false;el('Empty').textContent='Загружаю '+symbol.slice(0,-4)+' · '+frames[tf]+'…'}
   el('Name').textContent=symbol.slice(0,-4)+' / USDT · '+frames[tf];
   feedText('wait','Загружаю свечи Binance…');poll();
  }

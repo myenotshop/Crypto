@@ -109,17 +109,27 @@ class Count{
 }
 const ROLE={'точка1':'HH','точка-1':'LL','продолжение1':'HL','продолжение-1':'LH'};
 const role=e=>ROLE[e.kind+e.side]||null;
+const SHADOW='тень ушла за вершину или минимум, лектор не сказал, переносить ли точку';
 const DOUBTS=[
- ['тень ушла за вершину, лектор не сказал, переносить ли её',{moving:true}],
+ [SHADOW,{moving:true}],
  ['равные края, неясно, какая свеча считается',{first:true}],
  ['встречные свечи считаются двумя способами',{any:true}]];
+// Два и три прочтения сразу: причина называется, только если по одному они ничего не меняют.
+const MIXED=[{moving:true,first:true},{moving:true,any:true},{first:true,any:true},{moving:true,first:true,any:true}];
 class Enot{
- constructor(){this.main=new Count();this.others=DOUBTS.map(([why,opt])=>[why,new Count(opt)]);}
- add(bar){this.main.add(bar);for(const [,c] of this.others)c.add(bar);}
+ constructor(){this.main=new Count();this.others=DOUBTS.map(([why,opt])=>[why,new Count(opt)]);this.mixed=MIXED.map(opt=>new Count(opt));this.past=false;}
+ add(bar){
+  const c=this.main,tip=c.tip,n=c.log.length;c.add(bar);
+  for(const x of [...this.others.map(([,o])=>o),...this.mixed])x.add(bar);
+  // Тень уже за признанной точкой, а другой счёт ещё ждёт трёх встречных: место спорное сразу.
+  if(c.tip!==tip||c.log.length>n){this.past=false;if(c.tip)for(let k=c.tip.k+1;k<c.bars.length;k++)this.past||=c.far(k,c.side)>c.side*c.tip.price;}
+  else if(tip)this.past||=c.far(c.bars.length-1,c.side)>c.side*tip.price;
+ }
  doubt(){                                                     // причины, по которым другой счёт сейчас даёт другой ответ
   const key=c=>[c.sure&&c.direction(),c.side,c.lead?.price,c.lead?.k,c.guard?.price,c.guard?.k].join();
   const mine=key(this.main);
-  return this.others.filter(([,c])=>key(c)!==mine).map(([why])=>why);
+  const out=this.others.filter(([why,c])=>key(c)!==mine||why===SHADOW&&this.past).map(([why])=>why);
+  return out.length||this.mixed.every(c=>key(c)===mine)?out:['при сочетании двух прочтений ответ другой'];
  }
  say(){                                                       // 1 рост, -1 снижение, 0 жду с причиной
   const c=this.main,d=c.sure?c.direction():0,doubt=this.doubt();
@@ -128,8 +138,8 @@ class Enot{
   else if(!c.sure)why='направление ещё ни разу не сложилось';
   else if(doubt.length)why='спорное место: '+doubt.join('; ');
   else if(!d)why=c.tips.length<2||c.bases.length<2?'после слома новые вершины и минимумы ещё не сложились':'вершины и минимумы пошли в разные стороны';
-  // plain: ответ сданного счёта; agree: направление у всех четырёх счётов одно, спорна только линия
-  return {direction:why?0:d,why,doubt,plain:d,agree:this.others.every(([,o])=>(o.sure?o.direction():0)===d)};
+  // plain: ответ сданного счёта; agree: направление у всех счётов одно, спорна только линия
+  return {direction:why?0:d,why,doubt,plain:d,agree:[...this.others.map(([,o])=>o),...this.mixed].every(o=>(o.sure?o.direction():0)===d)};
  }
 }
 return {Count,Enot,role};
