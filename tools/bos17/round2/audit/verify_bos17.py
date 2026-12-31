@@ -108,7 +108,7 @@ def generate(rows,d):
             hits['two']=1
             if j>=20:
                 cut=statistics.median(abs(o[i]-c[i]) for i in range(j-20,j))*1.5
-                if all(c[i]>o[i] and c[i]-o[i]>=cut for i in (j,j+1)):
+                if cut>0 and all(c[i]>o[i] and c[i]-o[i]>=cut for i in (j,j+1)):
                     hits['strong']=1
             if c[j+2]>B:
                 hits['three']=2

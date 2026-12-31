@@ -27,6 +27,7 @@ function processOne(b,coin,tf,block){
    e.dist=atr?d*(goal-c[j+1])/atr:null
    e.risk=atr?d*(c[j+1]-stop)/atr:null
    e.vol=atr?atr/c[j-1]:null
+   e.noScale=e.warm&&o.slice(j-20,j).filter((v,i)=>v===c[j-20+i]).length>=11
    e.day=Math.floor(e.t/86400)
 
    const ix=[]

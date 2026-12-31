@@ -261,3 +261,14 @@ for(const d of [1,-1]){
  equal(short.big1,undefined)
  equal(short.big15,undefined)
 }
+// D48. If the reference median vanishes, the size multiple is undefined.
+for(const d of [1,-1])for(let zeros of [10,11,20]){
+ const seq=[bar(92,99,90,97),bar(97,103,96,102),...Array(4).fill(mid)]
+ const base=[...Array(zeros).fill(mid),...Array(20-zeros).fill(initial)]
+ const b=barsArray(base.concat(seq).map(x=>d===1?x:mirror(x)))
+ const got=sim.signals(b,{j:20,ref:d===1?95:105,direction:d})
+ for(let k of ['big1','big15','big2']){
+   equal(got[k],zeros===10?1:undefined)
+   equal(got[k+'third'],zeros===10?2:undefined)
+ }
+}

@@ -1,0 +1,5 @@
+tf,cohort,unmatched_strong,pct_unmatched,median_days_between,max_days_between,weeks_either_role,cross_week_pairs,min_leave_week_delta,max_leave_week_delta,zero_median,cold,zero_atr_after_warmup
+15m,main,19,57.57576,20.77604,66.96875,13,13,14.45795,55.47253,0,0,0
+1h,main,11,61.11111,116.83333,259.95833,14,7,-41.28258,-12.41811,0,0,0
+3m,main,2,50,1.57708,2.80417,2,1,,,0,0,0
+1m,main,7,43.75,1.06944,2.7,2,3,1.2769,3.08694,0,1,0

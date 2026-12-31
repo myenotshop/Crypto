@@ -49,7 +49,7 @@ function protectedTest(b,coin,tf,block){
     }
     let sizes=open.slice(j-20,j).map((x,k)=>Math.abs(x-close[j-20+k])).sort((x,y)=>x-y)
     let cut=j>=20?0.75*(sizes[9]+sizes[10]):Infinity
-    let big=k=>open[k]>close[k]&&open[k]-close[k]>=cut
+    let big=k=>cut>0&&open[k]>close[k]&&open[k]-close[k]>=cut
     let hits={}
     if(close[j+1]<B){
       hits.two=1
@@ -102,7 +102,7 @@ function signals(b,e){
  if(shut(1)){
    set('delay',2)
    for(let [name,m] of [['big1',1],['big15',1.5],['big2',2]]){
-     if([0,1].every(k=>d*(c[j+k]-o[j+k])>0&&size(k)>=m*med)){
+     if(med>0&&[0,1].every(k=>d*(c[j+k]-o[j+k])>0&&size(k)>=m*med)){
        set(name,1)
        if(shut(2))set(name+'third',2)
      }

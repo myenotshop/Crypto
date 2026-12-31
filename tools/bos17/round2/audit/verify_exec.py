@@ -26,7 +26,7 @@ def choices(rows,e):
         if j>=20:
             med=statistics.median(abs(x[1]-x[4]) for x in rows[j-20:j])
             for ratio,key in [(1,'big1'),(1.5,'big15'),(2,'big2')]:
-                if min(c-o for o,c in seq[:2])>=ratio*med and all(c>o for o,c in seq[:2]):
+                if med>0 and min(c-o for o,c in seq[:2])>=ratio*med and all(c>o for o,c in seq[:2]):
                     b[key]=1
                     if 2 in cc:b[key+'third']=2
         if 2 not in cc and len(cc)>=3:b['retry']=cc[2]
