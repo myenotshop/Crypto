@@ -25,9 +25,13 @@ def cautions(topic):
     if topic == 'echo':
         return (
             (2120, 2120, 'Конец вопроса и принадлежность реплики не установлены.'),
+            (2126, 2127, 'Направление расходится с прежними примерами №1441–1444 и №2036–2055. Нужна сверка.'),
             (2128, 2128, 'Переход к следующему фрагменту.'),
             (2129, 2129, 'По этой фразе нельзя уверенно установить, какое именно условие выделено.'),
+            (2150, 2150, 'Вероятно, повтор вопроса №2117. Окончание неясно. Отдельный термин не подтверждён.'),
         )
+    if topic == 'bos':
+        return ((2084, 2091, 'Небольшая пауза относится к примеру BOS или CONF. На определение коррекции это разрешение автоматически не переносится.'),)
     if topic == 'correction':
         return ((2059, 2068, 'Опыт и движение после минимума. Сопоставить запил, лёгкий откат и сильное встречное движение. Нет основания переносить это на любую свечу.'),)
     return ()
@@ -71,14 +75,24 @@ def same(actual, expected):
     return actual == expected
 
 
+def check_receiver_bytes(raw):
+    # Do not trust the sender's parser, including its digest check.
+    import hashlib
+    if type(raw) is not bytes or hashlib.sha256(raw).hexdigest() != (
+        '1f039e952c504d7fe9c0d001bf9c20628dfb6de6778c3c8dffd0201b1c77c16c'
+    ):
+        raise Incomplete('receiver rejected SRT bytes')
+
+
 def open_lesson(raw):
     """Freeze school notes and build a separate reference from original bytes once."""
     rows = source(raw)
     inventory = pin(scopes(), '1547bc284121d9f11c1e0d969f62669ae6a5889bb9c38bf9a430086fc0ae2b6d')
     notes = pin(tuple((name, cautions(name)) for name, _, _ in inventory),
-                '9cb499f1d271ebc19ec91730fc3132dca9ea7ba49ff5c083aff5b8d8dc9f047d')
+                '82ef09903cfa9193de109ede82184344321544499dfbb6731000a26b370b2f26')
 
     # The receiver indexes the numbered raw blocks, never calling read() or source().
+    check_receiver_bytes(raw)
     index = {}
     for block in raw.removesuffix(b'\n').split(b'\n\n'):
         num, time, text = block.split(b'\n', 2)
@@ -92,6 +106,7 @@ def open_lesson(raw):
     del index
 
     def verify(request, incoming):
+        check_receiver_bytes(raw)
         for ref in pool:
             if (type(request) is str and request == ref[0]) or (
                 type(request) is int and any(r[0] == request for _, _, part in ref[1]+ref[3] for r in part)
@@ -117,16 +132,21 @@ def open_lesson(raw):
     return read, verify
 
 
-def display(packet, show=False):
+def display(raw, request, packet, show=False):
+    """Return rows only after verifying the complete packet for an external request."""
+    _, verify = open_lesson(raw)
+    verify(request, packet)
+    result = []
     topic, groups, notes, bridge = packet
     for lo, hi, caution in notes:
-        yield f'[Редакционная пометка] {lo} {hi} {caution}'
+        result.append(f'[Редакционная пометка] {lo} {hi} {caution}')
     for lo, hi, rows in sorted(groups + bridge):
         label = '[Связующий контекст]' if (lo, hi, rows) in bridge else topic
-        yield f'{label} {lo} {hi} {len(rows)} {rows[0][1][:12]} {rows[-1][1][-12:]}'
+        result.append(f'{label} {lo} {hi} {len(rows)} {rows[0][1][:12]} {rows[-1][1][-12:]}')
         if show:
             for n, timing, words in rows:
-                yield f'{n}\t{timing}\t{words}'
+                result.append(f'{n}\t{timing}\t{words}')
+    return tuple(result)
 
 
 def test(raw):
@@ -162,14 +182,45 @@ def test(raw):
         check(2150, read(2150))
     print('altered parser row rejected at issue, receiver retained original bytes')
 
-    substitutions = missing = 0
+    # Before the fix, source() was the sole gate on raw bytes. Reproduce a
+    # parser that accepts a modified cue and builds its own matching record.
+    clean = source(raw)
+    blocks = raw.split(b'\n\n')
+    modified = b'\n\n'.join(blocks[:2149]+[blocks[2149]+b'!']+blocks[2150:])
+    altered_rows = swap(clean, 2149, clean[2149][:-1]+(clean[2149][-1]+'!',))
+    with patch.dict(globals(), source=lambda _: altered_rows):
+        reject(open_lesson, modified)
+        reject(open_lesson, bytearray(raw))
+        reject(display, modified, 2150, read(2150), True)
+    print('receiver refused altered bytes and mutable input with sender parser replaced')
+
+    class Note(str):
+        pass
+
+    substitutions = missing = subclasses = absent = 0
     old_notes = cautions
-    for key in (2120, 2062):
+    for key in (2120, 2062, 2084):
         packet = read(key)
         topic, _, notes, _ = packet
         reject(verify, key, packet[:2] + packet[3:])
         missing += 1
-        for j, (lo, hi, _) in enumerate(notes):
+        empty = swap(packet, 2, ())
+        with patch.dict(globals(), cautions=lambda t: () if t == topic else old_notes(t)):
+            reject(open_lesson, raw)
+        reject(verify, key, empty)
+        reject(display, raw, key, empty, True)
+        reject(display, raw, key, packet[:2] + packet[3:], True)
+        absent += 1
+        for j, (lo, hi, note) in enumerate(notes):
+            # Same content and same repr; exact type must still be checked.
+            fake = swap(notes, j, (lo, hi, Note(note)))
+            if repr(fake) != repr(notes):
+                raise AssertionError('subclass control')
+            with patch.dict(globals(), cautions=lambda t: fake if t == topic else old_notes(t)):
+                reject(open_lesson, raw)
+            reject(verify, key, swap(packet, 2, fake))
+            reject(display, raw, key, swap(packet, 2, fake), True)
+            subclasses += 1
             missing += 1
             reject(verify, key, swap(packet, 2, notes[:j] + notes[j+1:]))
             for bad in ('question', 'teacher', 'rule'):
@@ -185,6 +236,11 @@ def test(raw):
                     substitutions += 1
     print(substitutions, 'note changes rejected on new open and after issue, old reads unchanged')
     print('missing note or note field refused', missing)
+    print('empty notes refused at opening, verification and display', absent)
+    print('string subclasses refused at opening, verification and display', subclasses)
+    reject(display, raw, 2150, read(2084), True)
+    reject(display, raw, 2150, swap(read(2150), 3, ()), False)
+    print('display refused wrong topic and missing bridge')
 
     def block(lo, hi):
         return lo, hi, tuple((n, *lines[n-1].split('\n', 2)[1:]) for n in range(lo, hi+1))
@@ -193,7 +249,7 @@ def test(raw):
     total = cuts = 0
     for topic, main, bridge in original:
         packet = read(topic)
-        rendered = [r.replace('\t','\n') for r in display(packet, True) if '\t' in r]
+        rendered = [r.replace('\t','\n') for r in display(raw, topic, packet, True) if '\t' in r]
         if rendered != [lines[n-1] for lo, hi in sorted(main+bridge) for n in range(lo, hi+1)]:
             raise AssertionError('render mismatch')
         for pos in (1, 3):
@@ -251,5 +307,5 @@ if __name__ == '__main__':
     else:
         key = int(args.request) if args.request.isdecimal() else args.request
         read, verify = open_lesson(raw)
-        for line in display(read(key), args.show):
+        for line in display(raw, key, read(key), args.show):
             print(line)
