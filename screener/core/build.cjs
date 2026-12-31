@@ -20,7 +20,7 @@ function build(){
  put('<title>Енот · Радар объёма</title>','<title>Енот</title>');
  put('<body>','<body data-screen="chart">');
  put('<button id="run">Запустить радар</button></header>','<nav id="screens" aria-label="Экраны"><button type="button" data-screen="chart">График</button><button type="button" data-screen="radar">Радар</button><button type="button" data-screen="paper">Сделки</button><button type="button" data-screen="proof">Проверка</button></nav><button id="run">Запустить радар</button></header>\n'+
-  read('chart.html').replace('<!-- LICENSES -->',()=>escape(licenses)).trim()+'\n'+read('trader.html').trim());
+  read('chart.html').replace('<!-- LICENSES -->',()=>escape(licenses)).trim()+'\n'+read('service.html').trim()+'\n'+read('trader.html').trim());
  const chart=read('chart.js').replace('/* HISTORY */{}',()=>read('history.json').trim());
  // Номер правил меняется вместе с движком: старый журнал не смешивается с новым.
  const id=crypto.createHash('sha256').update(read('trade.js')+read('market.js')+read('account.js')).digest('hex').slice(0,12);
@@ -33,7 +33,7 @@ function build(){
  const guard=JSON.parse(read('guard.json'));
  if(guard.engine!==hash('guard.js')||guard.broken)throw Error('Защита изменилась после проверки обрывами. Запусти storm.cjs заново.');
  const trader=read('trader.js').replace('/* ENGINE_ID */',id).replace('/* TRIALS */null',()=>JSON.stringify(trials)).replace('/* PROGRESS */null',()=>JSON.stringify(progress));
- put('</body>',[read('vendor','lightweight-charts-5.4.0.js'),read('market.js'),read('trade.js'),read('account.js'),read('guard.js'),chart,trader,read('drill.js').replace('/* GUARD */null',()=>JSON.stringify(guard))].map(s=>'<script>\n'+s.trim()+'\n</script>').join('')+'</body>');
+ put('</body>',[read('vendor','lightweight-charts-5.4.0.js'),read('market.js'),read('trade.js'),read('account.js'),read('guard.js'),read('source.js'),chart,trader,read('service.js'),read('drill.js').replace('/* GUARD */null',()=>JSON.stringify(guard))].map(s=>'<script>\n'+s.trim()+'\n</script>').join('')+'</body>');
  for(const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(m[1]);
  return html;
 }

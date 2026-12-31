@@ -1,10 +1,10 @@
 'use strict';
 // Живая пробная сделка. Считает trade.js, здесь только данные, запись и показ. Запросы идут через get радара.
 (()=>{
-const el=id=>document.getElementById('tr'+id),KEY='enot-trial-v1',ENGINE='/* ENGINE_ID */',FRAMES=['5m','15m','1h','4h'],BACK=250,EVERY=15000;
-const {frames}=Market,{clock,stamp,money}=EnotChart,checked=EnotChart.fresh();
+const el=id=>document.getElementById('tr'+id),KEY='enot-trial-v1',ENGINE='/* ENGINE_ID */',FRAMES=['5m','15m','1h','4h'],EVERY=15000;
+const {frames}=Market,{clock,stamp,money}=EnotChart,{size,BACK}=Source,{pull,since,rates}=Source.make(get);
 let log=null,open=null,timer=0,job=null,writer=false,shift=0,bad='',view=null,checkedAt=0,sure=false;
-const size=tf=>Market.next(0,tf),name=s=>s.slice(0,-4),num=(x,d=2)=>(x>0?'+':x<0?'−':'')+Math.abs(x).toFixed(d).replace('.',',');
+const name=s=>s.slice(0,-4),num=(x,d=2)=>(x>0?'+':x<0?'−':'')+Math.abs(x).toFixed(d).replace('.',',');
 function read(){
  let raw=null;
  try{raw=localStorage.getItem(KEY)}catch{bad='Браузер не даёт сохранить журнал.';return}
@@ -25,68 +25,17 @@ function write(x){
 const words={
  trend:e=>e.d>0?'Есть HL, но последний максимум '+(e.other||'ещё не найден')+'. Тренда вверх нет.':'Есть LH, но последний минимум '+(e.other||'ещё не найден')+'. Тренда вниз нет.',
  cost:e=>'Стоп слишком близко: расходы заберут '+Math.round(e.share*100)+'% риска.',busy:()=>'Прежняя сделка ещё открыта.',
- gap:()=>'Свеча открылась уже за стопом.',short:()=>'Мало свечей для расчёта стопа.',money:()=>'Денег не хватает даже после пополнения.',late:()=>'Увидел решение поздно, задним числом не вхожу.'};
-const outs={stop:'Стоп',target:'Цель',gap:'Открытие за стопом',both:'В одной свече и стоп, и цель, считаю стоп',delisted:'Монету сняли с торгов, последняя цена',end:'Конец данных'};
+ gap:()=>'Свеча открылась уже за стопом.',short:()=>'Мало свечей для расчёта стопа.',money:()=>'Денег не хватает даже после пополнения.',late:()=>'Увидел решение поздно, задним числом не вхожу.',
+ pause:()=>'Пауза, новых входов нет.',manual:()=>'Управляет Стас, новых входов нет.',stas:()=>'Стас отменил план до открытия свечи.'};
+const outs={stop:'Стоп',target:'Цель',gap:'Открытие за стопом',both:'В одной свече и стоп, и цель, считаю стоп',delisted:'Монету сняли с торгов, последняя цена',end:'Конец данных',stas:'Закрыл Стас'};
 const way=d=>d>0?'Лонг':'Шорт';
-const GAP='Binance прислал не все свечи. Ничего не записываю.',births=new Map();
-// Самая первая свеча пары. Нужна, только если история началась позже запроса: монета новая или ответ обрезан.
-// Запоминаем только совпавший ответ, чтобы одна ошибка биржи не мешала восстановлению.
-async function born(symbol,tf,start,signal){
- const key=symbol+' '+tf;
- if(births.get(key)===start)return true;
- if((await get('klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf+'&startTime=0&limit=1',signal))?.[0]?.[0]!==start)return false;
- births.set(key,start);return true;
-}
-// Все свечи с first до текущей. Каждая страница обязана начаться ровно там, где кончилась прежняя.
-async function pull(symbol,tf,first,signal){
- const {serverTime}=await get('time',signal);checked(serverTime,Date.now());
- let raw=[],at=first;
- // Страница короче запрошенной не означает конец данных, поэтому идём до времени биржи.
- for(let left=Math.ceil((serverTime-first)/size(tf)/500)+2;at<=serverTime;left--){
-  if(!left)throw Error(GAP);
-  const part=await get('klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf+'&startTime='+at+'&limit=1000',signal);
-  if(!Array.isArray(part))throw Error(GAP);
-  if(!part.length)break;
-  const start=part[0]?.[0];
-  if(start!==at&&(raw.length||!(start>at)||!await born(symbol,tf,start,signal)))throw Error(GAP);
-  raw=raw.concat(part);at=Market.next(part.at(-1)?.[0],tf);
-  if(!(at>start))throw Error(GAP);
- }
- shift=serverTime-Date.now();
- const d=Market.parse(raw,tf,serverTime);
- if(!d.closed.length)throw Error(GAP);
- return {now:serverTime,...d};
-}
-// Свечи для продолжения журнала: сама последняя записанная и всё до неё, что нужно расчёту.
-async function since(symbol,tf,from,cursor,signal){
- const d=await pull(symbol,tf,from-BACK*size(tf),signal);
- if(d.closed[0][0]>from||d.closed.at(-1)[0]<cursor)throw Error(GAP);
- return d;
-}
-// Ставки финансирования от начала позиции до открытия последней закрытой свечи. Перерыв между списаниями не больше 8 часов.
-async function rates(symbol,from,until,signal){
- const HOUR=3600000,GAP8=8*HOUR,out=[],fail=()=>{throw Error('Binance прислал не все ставки финансирования. Ничего не записываю.')};
- for(let at=from-GAP8-60000;;at=out.at(-1)[0]+1){
-  const part=await get('fundingRate?symbol='+encodeURIComponent(symbol)+'&startTime='+at+'&limit=1000',signal);
-  if(!Array.isArray(part))fail();
-  for(const x of part){
-   const t=Number(x?.fundingTime),r=x?.fundingRate===''||x?.fundingRate==null?NaN:Number(x.fundingRate);
-   if(!Number.isSafeInteger(t)||!Number.isFinite(r)||t<at||out.length&&t<=out.at(-1)[0])fail();
-   out.push([t,r]);
-  }
-  if(part.length<1000)break;
- }
- const slots=out.map(x=>Math.round(x[0]/HOUR)*HOUR);
- if(!slots.length||slots[0]>from||until-slots.at(-1)>=GAP8||slots.some((t,i)=>i&&t-slots[i-1]>GAP8))fail();
- return out;
-}
 async function step(){
  clearTimeout(timer);job?.abort();
  if(!log||!writer||bad)return paint();
  const ctrl=job=new AbortController(),{symbol,tf}=log;let wait=EVERY;
  try{
   const {cursor,pos}=log.state,from=Math.min(pos?.t??cursor,cursor);
-  let d=await since(symbol,tf,cursor,cursor,ctrl.signal);
+  let d=await since(symbol,tf,cursor,cursor,ctrl.signal);shift=d.shift;
   if(job!==ctrl)return;
   if(d.closed.at(-1)[0]>cursor){
    // Старой позиции нужны свечи с её открытия: по ним считается цена каждого списания.
@@ -129,6 +78,20 @@ function shield(p,hit,dig){
  if(!p)return show('none',log.state.plan?'Жду открытия свечи, стоп задан заранее: '+money(log.state.plan.stop,dig)+'.':'Позиции нет, защищать нечего.');
  show(hit?'hit':'ok',(hit?'Стоп задет: ':'Защита стоит: виртуальный стоп ')+money(p.stop,dig)+', сверено в '+clock(checkedAt)+'.');
 }
+// Итоги и строки журнала. Ими же пользуется экран службы.
+function stats(sum,skips,meanR){
+ const usd=x=>money(x,2)+' USDT',part=x=>' ('+(x*100).toFixed(1).replace('.',',')+'%)',sign=x=>x>0?'+':x<0?'−':'';
+ return [['Внесено',usd(sum.deposited)],['Из них пополнений',sum.refills?sum.refills+' на '+usd(sum.deposited-sum.start):'0'],['Стало',usd(sum.equity)],['Заработано',usd(sum.earned)+part(sum.earnedShare)],['Потеряно',usd(sum.lost)+part(sum.lostShare)],['Итог',sign(sum.net)+usd(Math.abs(sum.net))+part(Math.abs(sum.netShare)).replace('(','('+sign(sum.net))],['Закрыто сделок',sum.trades],['В плюсе',sum.trades?sum.wins:'—'],['В среднем после расходов',sum.trades?num(meanR)+' R':'—'],['Отказов',skips]];
+}
+function rows(events,dig){
+ return events.slice(-60).reverse().map(e=>{
+  const tr=document.createElement('tr'),late=e.type!=='enter'&&!e.intime?' Досчитано позже по свечам.':'';
+  const cells=e.type==='skip'?['Отказ','',words[e.why](e)]:e.type==='plan'?['План: '+way(e.d).toLowerCase(),'',(e.d>0?'HL после HH':'LH после LL')+', расходы '+Math.round(e.share*100)+'% риска.']:
+   e.type==='refill'?['Пополнение',money(e.amount,0)+' USDT','Денег не хватало на заявку. Внесено всего '+money(e.deposited,0)+' USDT. Это не заработок.']:
+   e.type==='enter'?[way(e.d)+' · вход','',money(e.entry,dig)+', стоп '+money(e.stop,dig)+', цель '+money(e.target,dig)]:[way(e.d)+' · выход',num(e.netR)+' R',outs[e.why]+', '+money(e.price,dig)+'. Чистыми '+num(e.net)+' USDT.'];
+  [stamp(e.t),...cells.slice(0,2),cells[2]+late].forEach(x=>{const td=document.createElement('td');td.textContent=x;tr.append(td)});return tr;
+ });
+}
 function paint(){
  const idle=!log,v=view,can=v&&v.live&&FRAMES.includes(v.tf);
  el('Start').hidden=el('RiskBox').hidden=!idle;el('Start').disabled=!can||!writer||!!bad;
@@ -148,16 +111,8 @@ function paint(){
   const c=open?.[4],r=c?p.d*(c-p.entry)/p.risk:null,hit=open&&(p.d>0?open[3]<=p.stop:open[2]>=p.stop),goal=open&&(p.d>0?open[2]>=p.target:open[3]<=p.target);
   el('Now').textContent=way(p.d)+' от '+money(p.entry,dig)+' · стоп '+money(p.stop,dig)+' · цель '+money(p.target,dig)+(hit?' · стоп задет, запишу после закрытия свечи':goal?' · цель задета, запишу после закрытия свечи':r===null?'':' · сейчас '+num(r)+' R до расходов');
  }else el('Now').textContent=log.state.plan?'План: '+way(log.state.plan.d).toLowerCase()+' по открытию свечи.':!last?'Жду первую структурную точку. Пока не вхожу.':last.type==='skip'?'Не вхожу. '+words[last.why](last):last.type==='exit'?outs[last.why]+' · '+num(last.netR)+' R после расходов. Жду следующую точку.':'Жду следующую точку.';
- const sum=Virtual.summary(log.events),usd=x=>money(x,2)+' USDT',part=x=>' ('+(x*100).toFixed(1).replace('.',',')+'%)',sign=x=>x>0?'+':x<0?'−':'';
- const stats=[['Внесено',usd(sum.deposited)],['Из них пополнений',sum.refills?sum.refills+' на '+usd(sum.deposited-sum.start):'0'],['Стало',usd(sum.equity)],['Заработано',usd(sum.earned)+part(sum.earnedShare)],['Потеряно',usd(sum.lost)+part(sum.lostShare)],['Итог',sign(sum.net)+usd(Math.abs(sum.net))+part(Math.abs(sum.netShare)).replace('(','('+sign(sum.net))],['Закрыто сделок',done.length],['В плюсе',done.length?done.filter(e=>e.net>0).length:'—'],['В среднем после расходов',done.length?num(done.reduce((s,e)=>s+e.netR,0)/done.length)+' R':'—'],['Отказов',log.events.filter(e=>e.type==='skip').length+(log.forgotten||0)]];
- el('Stats').replaceChildren(...stats.map(([k,x])=>{const d=document.createElement('div'),a=document.createElement('small'),b=document.createElement('b');a.textContent=k+' ';b.textContent=x;d.append(a,b);return d}));
- el('Rows').replaceChildren(...log.events.slice(-60).reverse().map(e=>{
-  const tr=document.createElement('tr'),late=e.type!=='enter'&&!e.intime?' Досчитано позже по свечам.':'';
-  const cells=e.type==='skip'?['Отказ','',words[e.why](e)]:e.type==='plan'?['План: '+way(e.d).toLowerCase(),'',(e.d>0?'HL после HH':'LH после LL')+', расходы '+Math.round(e.share*100)+'% риска.']:
-   e.type==='refill'?['Пополнение',money(e.amount,0)+' USDT','Денег не хватало на заявку. Внесено всего '+money(e.deposited,0)+' USDT. Это не заработок.']:
-   e.type==='enter'?[way(e.d)+' · вход','',money(e.entry,dig)+', стоп '+money(e.stop,dig)+', цель '+money(e.target,dig)]:[way(e.d)+' · выход',num(e.netR)+' R',outs[e.why]+', '+money(e.price,dig)+'. Чистыми '+num(e.net)+' USDT.'];
-  [stamp(e.t),...cells.slice(0,2),cells[2]+late].forEach(x=>{const td=document.createElement('td');td.textContent=x;tr.append(td)});return tr;
- }));
+ el('Stats').replaceChildren(...stats(Virtual.summary(log.events),log.events.filter(e=>e.type==='skip').length+(log.forgotten||0),done.reduce((s,e)=>s+e.netR,0)/done.length).map(([k,x])=>{const d=document.createElement('div'),a=document.createElement('small'),b=document.createElement('b');a.textContent=k+' ';b.textContent=x;d.append(a,b);return d}));
+ el('Rows').replaceChildren(...rows(log.events,dig));
  draw();
 }
 // Стрелки и уровни на графике. На архиве те же правила считаются по видимым свечам, будущее скрыто.
@@ -179,12 +134,14 @@ function draw(){
   lines.push(EnotChart.candles.createPriceLine({price,color,title,lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true}));
  document.getElementById('trial').dataset.pins=pins.length;
 }
+window.EnotTrial={way,num,stats,rows};
 EnotChart.onDraw(v=>{view=v;paint()});
 el('Start').onclick=async()=>{
  if(!view||!writer||log)return;
  const {symbol,tf}=view;el('Start').disabled=true;feed('wait','Проверяю свечи…');
  try{
   const d=await pull(symbol,tf,(Math.floor((Date.now()+shift)/size(tf))-BACK)*size(tf),new AbortController().signal);
+  shift=d.shift;
   if(d.closed.length<100)throw Error('У этой пары мало истории.');
   // Решения только с этой минуты: прошлое в журнал не попадает.
   // initialCursor нужен сверке: если час сменился между запросами времени и свечей, по since его не восстановить.
