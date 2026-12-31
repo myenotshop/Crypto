@@ -65,8 +65,8 @@ main{padding-top:0}#back{color:var(--blue)}#back[hidden]{display:none}
 <style>
 body[data-screen=chart] main>:not(header,#enotChart,#trial),
 body[data-screen=paper] main>:not(header,#trial,#msg,#pauseWarning,#paper),
-body[data-screen=proof] main>:not(header,#proof),
-body[data-screen=radar] main>:is(#enotChart,#trial,#proof,#paper){display:none!important}
+body[data-screen=proof] main>:not(header,#proof,#virtual),
+body[data-screen=radar] main>:is(#enotChart,#trial,#proof,#virtual,#paper){display:none!important}
 #screens{margin:0;gap:4px}
 #screens button{border-color:transparent;background:none;color:var(--muted)}
 #screens button[aria-pressed=true]{color:var(--ink);background:var(--panel);border-color:var(--border);font-weight:650}
@@ -318,8 +318,8 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 </article>
 <article id="trial">
 <style>
-#trial,#proof{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px 16px;margin:14px 0}
-#trial .row,#proof .row{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;margin:6px 0}
+#trial,#proof,#virtual{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:12px 16px;margin:14px 0}
+#trial .row,#proof .row,#virtual .row{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;margin:6px 0}
 #trial button{padding:7px 11px}#trial .push{margin-left:auto}
 #trStart{background:var(--mint);color:#09221e;font-weight:700;border:0}
 #trNow{font-size:16px;margin:8px 0 4px}#trFeed{font-size:13px;color:var(--muted)}#trFeed[data-state=lost]{color:var(--amber)}
@@ -327,13 +327,22 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 #trial .frame{max-height:320px}#trial td,#trial th{padding:7px 10px;font-size:13px}#trial td:last-child{white-space:normal;text-align:left;min-width:220px}
 #proof td,#proof th{padding:8px 10px;font-size:13px}#proof svg{width:100%;height:auto;display:block;margin:10px 0}
 #pfTip{min-height:3em;font-size:13px;color:var(--ink)}
-#proof tr[data-main] td{font-weight:650}
+#virtual td,#virtual th{padding:8px 10px;font-size:13px}
+@media(max-width:700px){#virtual td:first-child,#virtual th:first-child{white-space:normal;width:118px;min-width:118px}}
+#proof tr[data-main] td,#virtual tr[data-main] td{font-weight:650}
 </style>
-<div class="row"><strong>ПРОБНАЯ СДЕЛКА · УРОК 1</strong><small id="trWhere"></small><span class="row push" style="margin-block:0"><button type="button" id="trStart"></button><button type="button" id="trShow" hidden>На графике</button><button type="button" id="trFile" hidden>Журнал JSON</button><button type="button" id="trStop" hidden>Закончить</button></span></div>
+<div class="row"><strong>ПРОБНАЯ СДЕЛКА · УРОК 1</strong><small id="trWhere"></small><span class="row push" style="margin-block:0"><label id="trRiskBox"><small>Риск на сделку</small> <select id="trRisk"><option value="0.01">1%</option><option value="0.02">2%</option></select></label><button type="button" id="trStart"></button><button type="button" id="trShow" hidden>На графике</button><button type="button" id="trFile" hidden>Журнал JSON</button><button type="button" id="trStop" hidden>Закончить</button></span></div>
 <div id="trNow" aria-live="polite"></div><div id="trFeed" role="status"></div>
 <div id="trStats" hidden></div>
 <details id="trBox" hidden><summary>Журнал решений</summary><div class="frame"><table><thead><tr><th>Время</th><th>Решение</th><th>Результат</th><th>Почему</th></tr></thead><tbody id="trRows"></tbody></table></div></details>
-<details><summary>По каким правилам Енот входит</summary><p>Лонг, когда подтверждён HL, а последний максимум HH. Шорт, когда подтверждён LH, а последний минимум LL. Точка определяется тремя свечами, как в уроке 02.6. Вход по открытию следующей свечи, стоп за точкой, цель в два раза дальше стопа. Если расходы больше четверти риска, Енот отказывается.</p><p>Счёт виртуальный, 1000 USDT, риск на сделку до 1%, без плеча. Комиссия, проскальзывание и финансирование вычитаются. Настоящих заявок нет. На истории это правило после расходов теряет, смотри вкладку «Проверка».</p></details>
+<details><summary>По каким правилам Енот входит</summary><p>Лонг, когда подтверждён HL, а последний максимум HH. Шорт, когда подтверждён LH, а последний минимум LL. Точка определяется тремя свечами, как в уроке 02.6. Вход по открытию следующей свечи, стоп за точкой, цель в два раза дальше стопа. Если расходы больше четверти риска, Енот отказывается.</p><p>Счёт виртуальный, 1000 USDT, риск на сделку 1% или 2%, без плеча. Кончились деньги — счёт сам пополняется на 1000 USDT, это не считается заработком. Комиссия, проскальзывание и финансирование вычитаются. Настоящих заявок нет. На истории это правило после расходов теряет, смотри вкладку «Проверка».</p></details>
+</article>
+<article id="virtual">
+<div class="row"><strong>ВИРТУАЛЬНЫЙ СЧЁТ · ИСПЫТАНИЯ</strong><small>суммы в USDT, после всех расходов</small></div>
+<h2 id="vaVerdict" style="font-size:20px;margin:8px 0"></h2>
+<p id="vaWhy"></p>
+<div class="frame"><table><thead><tr><th>Испытание</th><th>Данные</th><th>Внесено</th><th>Из них пополнений</th><th>Стало</th><th>Заработано</th><th>Потеряно</th><th>Итог</th><th>Сделок</th><th>Прогонов в плюсе</th><th>Наибольшая просадка</th></tr></thead><tbody id="vaRows"></tbody></table></div>
+<details><summary>Как читать</summary><p>В строке сумма по всем прогонам, а не лучший из них. На каждую монету и версию правила свой счёт, начало 1000 USDT. Проценты считаются от всех внесённых денег. Итог равен «стало» минус «внесено», поэтому пополнение не выглядит заработком.</p><p>«История» — свечи Binance за январь 2024 — июнь 2026, шесть монет. «Придумано» — случайный рынок без пользы, он проверяет сам счёт. Первые три пачки разбирают одну и ту же историю, складывать их нельзя. Сделки на истории виртуальные: настоящих заявок не было.</p></details>
 </article>
 <article id="proof">
 <div class="row"><strong>ПРОВЕРКА НА ИСТОРИИ</strong><small id="pfScope"></small></div>
@@ -3982,8 +3991,10 @@ if(typeof module!=='undefined')module.exports=Market;
 // Решение принимается на закрытии свечи, исполнение начинается со следующей. Настоящих заявок нет.
 const Trade=(()=>{
 const M=typeof Market==='undefined'?require('./market.js'):Market;
-const base={width:1,target:2,buffer:.1,atr:14,fee:.0005,slip:.0002,maxCost:.25,risk:.01,leverage:1};
-const create=(equity=1000,cursor=-1)=>({cursor,equity,pos:null,plan:null});
+const base={width:1,target:2,buffer:.1,atr:14,fee:.0005,slip:.0002,maxCost:.25,risk:.01,leverage:1,refill:true,least:5};
+// stake: если задан, риск считается от него, а не от текущего счёта.
+// refill: когда денег не хватает на заявку в least USDT, счёт пополняется на начальную сумму start. Правила в VIRTUAL.md.
+const create=(equity=1000,cursor=-1,start=equity)=>({cursor,start,equity,deposited:equity,refills:0,pos:null,plan:null});
 // Все структурные решения заранее по индексу подтверждающей свечи. Метка известна только с этой свечи.
 function decisions(rows,width){
  const at=new Map(),tag={};
@@ -4026,6 +4037,22 @@ function close(state,rows,i,tf,cfg,opt,price,why){
  state.equity+=net;state.pos=null;
  return {type:'exit',t:M.next(rows[i][0],tf),bar:rows[i][0],d:p.d,opened:p.t,entry:p.entry,stop:p.stop,target:p.target,price,why,qty:p.qty,gross,costs,funding:paid,net,r:gross/money,netR:net/money,equity:state.equity};
 }
+const amount=(equity,price,stop,cfg)=>Math.min((cfg.stake||equity)*cfg.risk/(Math.abs(price-stop)+side(cfg)*(price+stop)),equity*cfg.leverage/price);
+const enough=(equity,price,stop,cfg)=>amount(equity,price,stop,cfg)*price>=cfg.least*(1-1e-9)&&equity>=(cfg.stake||0)*cfg.risk*(1-1e-9);
+// Конец данных. why 'delisted': монету сняли с торгов. bad: худшая цена последних суток или стоп, что хуже.
+function finish(state,rows,tf,cfg=base,opt={},why='delisted',bad=false){
+ state.plan=null;
+ const p=state.pos;let i=rows.length-1;
+ if(!p)return [];
+ // После снятия архив ещё пишет пустые свечи, цены в них нет.
+ while(rows[i][5]===0&&rows[i][0]>p.t)i--;
+ let price=rows[i][4];
+ if(bad){
+  const day=rows.slice(0,i+1).filter(r=>r[0]>=M.next(rows[i][0],tf)-864e5);
+  price=p.d>0?Math.min(p.stop,...day.map(r=>r[3])):Math.max(p.stop,...day.map(r=>r[2]));
+ }
+ return [close(state,rows,i,tf,cfg,opt,price,why)];
+}
 // Обработать закрытые свечи после state.cursor. Состояние обычный JSON, его можно сохранить и продолжить.
 function advance(state,rows,tf,cfg=base,opt={}){
  const at=opt.at||decisions(rows,cfg.width),out=[];
@@ -4034,12 +4061,13 @@ function advance(state,rows,tf,cfg=base,opt={}){
  for(;i<rows.length;i++){
   const [t,o,h,l,c]=rows[i];
   if(state.plan){
-   const p=state.plan;state.plan=null;
-   const risk=p.d*(o-p.stop);
+   const p=state.plan,risk=p.d*(o-p.stop);
    if(t!==p.bar)throw Error('Пропущена свеча входа.');
+   state.plan=null;
    if(risk<=0)out.push({type:'skip',t,d:p.d,why:'gap'});
+   else if(!enough(state.equity,o,p.stop,cfg))out.push({type:'skip',t,d:p.d,why:'money'});
    else{
-    const qty=Math.min(state.equity*cfg.risk/(risk+side(cfg)*(o+p.stop)),state.equity*cfg.leverage/o);
+    const qty=amount(state.equity,o,p.stop,cfg);
     state.pos={d:p.d,t,entry:o,stop:p.stop,target:o+p.d*cfg.target*risk,risk,qty};
     out.push({type:'enter',...state.pos});
    }
@@ -4063,7 +4091,14 @@ function advance(state,rows,tf,cfg=base,opt={}){
    if(opt.flip?.()){const far=Math.abs(c-stop);d=-d;stop=c-d*far}
    const share=side(cfg)*2*c/Math.abs(c-stop);
    if(!(share<=cfg.maxCost)){skip('cost',{share});continue}
-   if(state.equity<=0){skip('money');continue}
+   // Вносим столько раз, сколько нужно на заявку. Если не помогут и десять, не вносим ничего.
+   let times=0;
+   while(times<=10&&!enough(state.equity+times*state.start,c,stop,cfg))times++;
+   if(times>(cfg.refill?10:0)){skip('money');continue}
+   for(;times;times--){
+    state.equity+=state.start;state.deposited+=state.start;state.refills++;
+    out.push({type:'refill',t:known,amount:state.start,equity:state.equity,deposited:state.deposited,count:state.refills});
+   }
    state.plan={d,stop,bar:known};
    out.push({type:'plan',t:known,d,stop,tag:s.tag,other:s.other,point:s.t,price:c,share});
   }
@@ -4071,9 +4106,42 @@ function advance(state,rows,tf,cfg=base,opt={}){
  }
  return out;
 }
-return {base,create,decisions,advance,atr};
+return {base,create,decisions,advance,finish,atr};
 })();
 if(typeof module!=='undefined')module.exports=Trade;
+</script><script>
+'use strict';
+// Итог виртуального счёта по журналу. Пополнение не считается заработком. Правила в VIRTUAL.md.
+const Virtual=(()=>{
+function summary(events,start=1000){
+ const s={start,deposited:start,refills:0,equity:start,earned:0,lost:0,trades:0,wins:0,costs:0,drop:0,dropShare:0};
+ let peak=start;
+ for(const e of events){
+  if(e.type==='refill'){s.deposited+=e.amount;s.refills++;s.equity+=e.amount;peak+=e.amount}
+  if(e.type!=='exit')continue;
+  s.trades++;s.equity+=e.net;s.costs+=e.costs+(e.funding||0);
+  if(e.net>0){s.earned+=e.net;s.wins++}else s.lost-=e.net;
+  peak=Math.max(peak,s.equity);
+  s.drop=Math.max(s.drop,peak-s.equity);s.dropShare=Math.max(s.dropShare,(peak-s.equity)/peak);
+ }
+ return finish(s);
+}
+// Проценты всегда от всех внесённых денег.
+function finish(s){
+ s.net=s.equity-s.deposited;
+ for(const k of ['net','earned','lost'])s[k+'Share']=s.deposited?s[k]/s.deposited:0;
+ return s;
+}
+// Общий итог по многим прогонам. Просадка берётся наибольшая, остальное складывается.
+function total(list){
+ const s={runs:list.length,broke:0,drop:0,dropShare:0};
+ for(const k of ['start','deposited','refills','equity','earned','lost','trades','wins','costs'])s[k]=list.reduce((a,x)=>a+x[k],0);
+ for(const x of list){s.broke+=x.refills>0;s.drop=Math.max(s.drop,x.drop);s.dropShare=Math.max(s.dropShare,x.dropShare)}
+ return finish(s);
+}
+return {summary,total};
+})();
+if(typeof module!=='undefined')module.exports=Virtual;
 </script><script>
 'use strict';
 // Экран графика. get и pins берутся из радара: запросы идут через его общую паузу при лимите Binance.
@@ -4355,7 +4423,7 @@ screen('chart');open(view.symbol,view.tf);
 'use strict';
 // Живая пробная сделка. Считает trade.js, здесь только данные, запись и показ. Запросы идут через get радара.
 (()=>{
-const el=id=>document.getElementById('tr'+id),KEY='enot-trial-v1',ENGINE='cd62582ebb12',FRAMES=['5m','15m','1h','4h'],BACK=250,EVERY=15000;
+const el=id=>document.getElementById('tr'+id),KEY='enot-trial-v1',ENGINE='e5011571b08e',FRAMES=['5m','15m','1h','4h'],BACK=250,EVERY=15000;
 const {frames}=Market,{clock,stamp,money}=EnotChart,checked=EnotChart.fresh();
 let log=null,open=null,timer=0,job=null,writer=false,shift=0,bad='',view=null;
 const size=tf=>Market.next(0,tf),name=s=>s.slice(0,-4),num=(x,d=2)=>(x>0?'+':x<0?'−':'')+Math.abs(x).toFixed(d).replace('.',',');
@@ -4378,8 +4446,8 @@ function write(x){
 const words={
  trend:e=>e.d>0?'Есть HL, но последний максимум '+(e.other||'ещё не найден')+'. Тренда вверх нет.':'Есть LH, но последний минимум '+(e.other||'ещё не найден')+'. Тренда вниз нет.',
  cost:e=>'Стоп слишком близко: расходы заберут '+Math.round(e.share*100)+'% риска.',busy:()=>'Прежняя сделка ещё открыта.',
- gap:()=>'Свеча открылась уже за стопом.',short:()=>'Мало свечей для расчёта стопа.',money:()=>'Виртуальный счёт пуст.'};
-const outs={stop:'Стоп',target:'Цель',gap:'Открытие за стопом',both:'В одной свече и стоп, и цель, считаю стоп'};
+ gap:()=>'Свеча открылась уже за стопом.',short:()=>'Мало свечей для расчёта стопа.',money:()=>'Денег не хватает даже после пополнения.'};
+const outs={stop:'Стоп',target:'Цель',gap:'Открытие за стопом',both:'В одной свече и стоп, и цель, считаю стоп',delisted:'Монету сняли с торгов, последняя цена',end:'Конец данных'};
 const way=d=>d>0?'Лонг':'Шорт';
 const GAP='Binance прислал не все свечи. Ничего не записываю.',births=new Map();
 // Самая первая свеча пары. Нужна, только если история началась позже запроса: монета новая или ответ обрезан.
@@ -4447,7 +4515,7 @@ async function step(){
    const paid=await rates(symbol,from,d.closed.at(-1)[0],ctrl.signal);
    if(job!==ctrl)return;
    const x=JSON.parse(JSON.stringify(log));
-   for(const e of Trade.advance(x.state,d.closed,tf,Trade.base,{funding:paid})){
+   for(const e of Trade.advance(x.state,d.closed,tf,{...Trade.base,risk:x.risk},{funding:paid})){
     // Решение записано вовремя, если следующая свеча тогда ещё не закрылась.
     x.events.push({...e,seen:d.now,intime:d.now-e.t<size(tf)});
    }
@@ -4475,12 +4543,12 @@ function holding(){
 }
 function paint(){
  const idle=!log,v=view,can=v&&v.live&&FRAMES.includes(v.tf);
- el('Start').hidden=!idle;el('Start').disabled=!can||!writer||!!bad;
+ el('Start').hidden=el('RiskBox').hidden=!idle;el('Start').disabled=!can||!writer||!!bad;
  el('Start').textContent=can?'Включить на '+name(v.symbol)+' · '+frames[v.tf]:'Включить';
  for(const id of ['Stop','File'])el(id).hidden=idle&&!bad;
  el('Show').hidden=idle||v?.symbol===log.symbol&&v?.tf===log.tf&&v.live;
  el('Stats').hidden=el('Box').hidden=idle;
- el('Where').textContent=idle?'':name(log.symbol)+' · '+frames[log.tf]+' · с '+stamp(log.since);
+ el('Where').textContent=idle?'':name(log.symbol)+' · '+frames[log.tf]+' · риск '+Math.round((log.risk||Trade.base.risk)*100)+'% · с '+stamp(log.since);
  if(bad){el('Now').textContent=bad;return draw()}
  if(idle){
   el('Now').textContent=!writer?'Енот уже наблюдает в другой вкладке.':can?'Енот будет сам решать на каждой закрытой свече, входить или нет, и записывать причину.':'Включи живой рынок и интервал 5 м, 15 м, 1 ч или 4 ч.';
@@ -4491,11 +4559,13 @@ function paint(){
   const c=open?.[4],r=c?p.d*(c-p.entry)/p.risk:null,hit=open&&(p.d>0?open[3]<=p.stop:open[2]>=p.stop),goal=open&&(p.d>0?open[2]>=p.target:open[3]<=p.target);
   el('Now').textContent=way(p.d)+' от '+money(p.entry,dig)+' · стоп '+money(p.stop,dig)+' · цель '+money(p.target,dig)+(hit?' · стоп задет, запишу после закрытия свечи':goal?' · цель задета, запишу после закрытия свечи':r===null?'':' · сейчас '+num(r)+' R до расходов');
  }else el('Now').textContent=log.state.plan?'План: '+way(log.state.plan.d).toLowerCase()+' по открытию свечи.':!last?'Жду первую структурную точку. Пока не вхожу.':last.type==='skip'?'Не вхожу. '+words[last.why](last):last.type==='exit'?outs[last.why]+' · '+num(last.netR)+' R после расходов. Жду следующую точку.':'Жду следующую точку.';
- const stats=[['Счёт',money(log.state.equity,2)+' USDT'],['Закрыто сделок',done.length],['В плюсе',done.length?done.filter(e=>e.net>0).length:'—'],['В среднем после расходов',done.length?num(done.reduce((s,e)=>s+e.netR,0)/done.length)+' R':'—'],['Отказов',log.events.filter(e=>e.type==='skip').length+(log.forgotten||0)]];
+ const sum=Virtual.summary(log.events),usd=x=>money(x,2)+' USDT',part=x=>' ('+(x*100).toFixed(1).replace('.',',')+'%)',sign=x=>x>0?'+':x<0?'−':'';
+ const stats=[['Внесено',usd(sum.deposited)],['Из них пополнений',sum.refills?sum.refills+' на '+usd(sum.deposited-sum.start):'0'],['Стало',usd(sum.equity)],['Заработано',usd(sum.earned)+part(sum.earnedShare)],['Потеряно',usd(sum.lost)+part(sum.lostShare)],['Итог',sign(sum.net)+usd(Math.abs(sum.net))+part(Math.abs(sum.netShare)).replace('(','('+sign(sum.net))],['Закрыто сделок',done.length],['В плюсе',done.length?done.filter(e=>e.net>0).length:'—'],['В среднем после расходов',done.length?num(done.reduce((s,e)=>s+e.netR,0)/done.length)+' R':'—'],['Отказов',log.events.filter(e=>e.type==='skip').length+(log.forgotten||0)]];
  el('Stats').replaceChildren(...stats.map(([k,x])=>{const d=document.createElement('div'),a=document.createElement('small'),b=document.createElement('b');a.textContent=k+' ';b.textContent=x;d.append(a,b);return d}));
  el('Rows').replaceChildren(...log.events.slice(-60).reverse().map(e=>{
   const tr=document.createElement('tr'),late=e.type!=='enter'&&!e.intime?' Досчитано позже по свечам.':'';
   const cells=e.type==='skip'?['Отказ','',words[e.why](e)]:e.type==='plan'?['План: '+way(e.d).toLowerCase(),'',(e.d>0?'HL после HH':'LH после LL')+', расходы '+Math.round(e.share*100)+'% риска.']:
+   e.type==='refill'?['Пополнение',money(e.amount,0)+' USDT','Денег не хватало на заявку. Внесено всего '+money(e.deposited,0)+' USDT. Это не заработок.']:
    e.type==='enter'?[way(e.d)+' · вход','',money(e.entry,dig)+', стоп '+money(e.stop,dig)+', цель '+money(e.target,dig)]:[way(e.d)+' · выход',num(e.netR)+' R',outs[e.why]+', '+money(e.price,dig)+'. Чистыми '+num(e.net)+' USDT.'];
   [stamp(e.t),...cells.slice(0,2),cells[2]+late].forEach(x=>{const td=document.createElement('td');td.textContent=x;tr.append(td)});return tr;
  }));
@@ -4530,7 +4600,7 @@ el('Start').onclick=async()=>{
   // Решения только с этой минуты: прошлое в журнал не попадает.
   // initialCursor нужен сверке: если час сменился между запросами времени и свечей, по since его не восстановить.
   const initialCursor=d.closed.at(-1)[0];
-  write({v:1,engine:ENGINE,symbol,tf,since:d.now,initialCursor,state:Trade.create(1000,initialCursor),events:[]});EnotChart.trades(true);step();
+  write({v:1,engine:ENGINE,symbol,tf,risk:Number(el('Risk').value),since:d.now,initialCursor,state:Trade.create(1000,initialCursor),events:[]});EnotChart.trades(true);step();
  }catch(e){feed('lost',e instanceof TypeError?'Нет связи с Binance.':e.message);paint()}
 };
 el('Show').onclick=()=>EnotChart.open(log.symbol,log.tf);
@@ -4558,9 +4628,23 @@ if(navigator.locks)navigator.locks.request('enot-trial',{ifAvailable:true},lock=
  read();log=null;paint();
 });else begin();
 })();
+// Вкладка «Проверка», виртуальный счёт: числа из trials.json, без пересчёта.
+(()=>{
+const T={"engine":"7484953f3525","account":"80ecebd1eb9c","marks":"07f61183c0dd","symbols":["BNBUSDT","BTCUSDT","DOGEUSDT","ETHUSDT","SOLUSDT","XRPUSDT"],"packs":[{"pack":"history","risk":0.01,"plus":8,"runs":54,"broke":0,"drop":1017.3879,"dropShare":0.963303,"start":54000,"deposited":54000,"refills":0,"equity":30576.672144,"earned":151015.173799,"lost":174438.501656,"trades":49908,"wins":17129,"costs":28659.619096,"net":-23423.327856,"netShare":-0.433765,"earnedShare":2.796577,"lostShare":3.230343},{"pack":"history","risk":0.02,"plus":10,"runs":54,"broke":0,"drop":1083.437417,"dropShare":0.982682,"start":54000,"deposited":54000,"refills":0,"equity":28822.045497,"earned":204822.672536,"lost":230000.627039,"trades":49908,"wins":17129,"costs":32901.438622,"net":-25177.954503,"netShare":-0.466258,"earnedShare":3.793012,"lostShare":4.259271},{"pack":"fixed","risk":0.01,"plus":8,"runs":54,"broke":20,"drop":3267.864698,"dropShare":0.997191,"start":54000,"deposited":81000,"refills":27,"equity":35917.846095,"earned":274033.638082,"lost":319115.791987,"trades":49908,"wins":17129,"costs":57437.836507,"net":-45082.153905,"netShare":-0.55657,"earnedShare":3.383131,"lostShare":3.939701},{"pack":"fixed","risk":0.02,"plus":8,"runs":54,"broke":29,"drop":6085.416718,"dropShare":0.996725,"start":54000,"deposited":123000,"refills":69,"equity":35713.664199,"earned":527483.012186,"lost":614769.347987,"trades":49908,"wins":17129,"costs":109466.178122,"net":-87286.335801,"netShare":-0.709645,"earnedShare":4.28848,"lostShare":4.998125},{"pack":"months","risk":0.01,"plus":583,"runs":1620,"broke":0,"drop":324.659689,"dropShare":0.314452,"start":1620000,"deposited":1620000,"refills":0,"equity":1578266.864797,"earned":266890.658327,"lost":308623.79353,"trades":51571,"wins":17777,"costs":54428.040048,"net":-41733.135203,"netShare":-0.025761,"earnedShare":0.164747,"lostShare":0.190509},{"pack":"months","risk":0.02,"plus":585,"runs":1620,"broke":0,"drop":458.279855,"dropShare":0.402048,"start":1620000,"deposited":1620000,"refills":0,"equity":1571430.948982,"earned":376300.710385,"lost":424869.761403,"trades":51571,"wins":17777,"costs":66675.17677,"net":-48569.051018,"netShare":-0.029981,"earnedShare":0.232284,"lostShare":0.262265},{"pack":"random","risk":0.01,"plus":72,"runs":600,"broke":0,"drop":994.605938,"dropShare":0.895305,"start":600000,"deposited":600000,"refills":0,"equity":398377.963604,"earned":1013789.277614,"lost":1215411.31401,"trades":284758,"wins":95457,"costs":205189.906031,"net":-201622.036396,"netShare":-0.336037,"earnedShare":1.689649,"lostShare":2.025686},{"pack":"random","risk":0.02,"plus":70,"runs":600,"broke":0,"drop":1132.877649,"dropShare":0.923144,"start":600000,"deposited":600000,"refills":0,"equity":360417.871238,"earned":1344096.013797,"lost":1583678.142558,"trades":284758,"wins":95457,"costs":239886.865925,"net":-239582.128762,"netShare":-0.399304,"earnedShare":2.24016,"lostShare":2.639464}],"control":{"mean":0.005109,"error":0.002895}},$=id=>document.getElementById(id),whole=x=>Math.round(x).toLocaleString('ru-RU'),part=x=>(x*100).toFixed(1).replace('.',',')+'%',sign=x=>x>0?'+':x<0?'−':'';
+const names={history:'30 месяцев подряд',fixed:'Постоянный риск, плечо 10',months:'Каждый месяц новый счёт',random:'Случайный рынок'};
+const main=T.packs.filter(p=>p.pack==='history');
+$('vaVerdict').textContent=T.packs.some(p=>p.pack!=='random'&&p.net>0)?'Есть пачки с плюсом, нужна новая проверка':'Сейчас виртуальный счёт теряет деньги';
+$('vaWhy').textContent=main.map(p=>'Риск '+p.risk*100+'% на сделку: внесли '+whole(p.deposited)+' USDT, стало '+whole(p.equity)+', итог '+sign(p.net)+whole(Math.abs(p.net))+' USDT, '+sign(p.net)+part(Math.abs(p.netShare))+'.').join(' ');
+for(const p of T.packs){
+ const tr=document.createElement('tr');if(p.pack==='history')tr.dataset.main='';
+ const cells=[names[p.pack]+' · риск '+p.risk*100+'%',p.pack==='random'?'Придумано':'История',whole(p.deposited),p.refills+(p.refills?' на '+whole(p.deposited-p.start):''),whole(p.equity),'+'+whole(p.earned)+' · '+part(p.earnedShare),'−'+whole(p.lost)+' · '+part(p.lostShare),sign(p.net)+whole(Math.abs(p.net))+' · '+sign(p.net)+part(Math.abs(p.netShare)),whole(p.trades),p.plus+' из '+p.runs,part(p.dropShare)];
+ for(const c of cells){const td=document.createElement('td');td.textContent=c;tr.append(td)}
+ tr.children[7].style.color=p.net>0?'var(--mint)':'var(--amber)';$('vaRows').append(tr);
+}
+})();
 // Вкладка «Проверка»: числа из progress.json, без пересчёта.
 (()=>{
-const P={"engine":"f55a2ed3a276","marks":"07f61183c0dd","from":1704067200000,"to":1782864000000,"symbols":["BNBUSDT","BTCUSDT","DOGEUSDT","ETHUSDT","SOLUSDT","XRPUSDT"],"data":{"BNBUSDT":"1faceca5c2a235a2","BTCUSDT":"f66fb27f986c0711","DOGEUSDT":"2ad479cd5ffda8c8","ETHUSDT":"ff27cdcde00df96a","SOLUSDT":"e24788980ef7d5f4","XRPUSDT":"2d4e9f023cafa042"},"coins":200,"versions":[{"tf":"15m","width":1,"main":false,"trades":12837,"open":2,"netR":-0.12960593023418435,"interval":[-0.16240850315984318,-0.09712318317275442],"grossR":0.03295162421126432,"costR":0.16218295448786013,"fundingR":0.0003745999575889589,"wins":0.34431720807042143,"halves":[-0.1392637986185351,-0.11740974318932486],"coin":{"mean":-0.16280201409638,"low":-0.18728359078132342,"high":-0.1421714684441952,"beaten":1},"totalR":-1663.7513264162246,"dropR":1687.0255579802579,"why":{"stop":8400,"target":4420,"both":17},"skips":{"cost":30398,"trend":54159,"busy":26152,"short":2}},{"tf":"15m","width":2,"main":false,"trades":10365,"open":3,"netR":-0.12741906577670173,"interval":[-0.16098516811072838,-0.09488319821573465],"grossR":0.025759768451519525,"costR":0.15265090035182316,"fundingR":0.0005279338763974737,"wins":0.3419199228171732,"halves":[-0.1281806451895483,-0.12646609900923533],"coin":{"mean":-0.13961060611577825,"low":-0.162111890016375,"high":-0.11562662683076616,"beaten":0.84},"totalR":-1320.6986167755135,"dropR":1336.1402370289984,"why":{"stop":6812,"target":3544,"both":9},"skips":{"cost":14079,"trend":33022,"busy":16587}},{"tf":"15m","width":3,"main":false,"trades":8395,"open":4,"netR":-0.12610825828240343,"interval":[-0.1658347204033983,-0.09153644651051433],"grossR":0.019535437760571768,"costR":0.14484509379229965,"fundingR":0.0007986022506754589,"wins":0.3398451459201906,"halves":[-0.12717937441435162,-0.12468712942330246],"coin":{"mean":-0.1516701281391501,"low":-0.18207474085082195,"high":-0.12366912624019379,"beaten":0.95},"totalR":-1058.6788282807768,"dropR":1068.7581528440649,"why":{"target":2853,"stop":5537,"both":5},"skips":{"trend":23890,"cost":7936,"busy":12854}},{"tf":"1h","width":1,"main":true,"trades":6362,"open":6,"netR":-0.08826291282194607,"interval":[-0.13348668811603526,-0.04315937073485999],"grossR":0.041653568060358366,"costR":0.12864423232599181,"fundingR":0.0012722485563126285,"wins":0.34721785602011945,"halves":[-0.0783181877544593,-0.09944284247210622],"coin":{"mean":-0.13175118056170415,"low":-0.1583445307542229,"high":-0.09961812970371968,"beaten":0.995},"totalR":-561.5286513732209,"dropR":609.083680295507,"why":{"target":2209,"stop":4123,"both":30},"skips":{"trend":14386,"cost":2799,"busy":8022,"short":2}},{"tf":"1h","width":2,"main":false,"trades":4426,"open":6,"netR":-0.0976413364097239,"interval":[-0.15925984322426218,-0.029997625461613983],"grossR":0.018075011296882063,"costR":0.11413213785847875,"fundingR":0.0015842098481271471,"wins":0.3393583370989607,"halves":[-0.1099433331075902,-0.08536155550724855],"coin":{"mean":-0.10454017953164929,"low":-0.13974561504465158,"high":-0.06884813844734071,"beaten":0.64},"totalR":-432.160554949438,"dropR":458.4084405782938,"why":{"stop":2913,"target":1502,"both":11},"skips":{"trend":8461,"cost":1169,"busy":4841}},{"tf":"1h","width":3,"main":false,"trades":3394,"open":4,"netR":-0.07386988580093402,"interval":[-0.14300407432978943,-0.0038079586387681254],"grossR":0.03152622274602239,"costR":0.10360384489497,"fundingR":0.0017922636519868247,"wins":0.34384207424867413,"halves":[-0.0791113145318736,-0.06841413526981208],"coin":{"mean":-0.09244302096454675,"low":-0.13444008369421914,"high":-0.04930137236140736,"beaten":0.815},"totalR":-250.7143924083701,"dropR":282.5630907101293,"why":{"stop":2216,"target":1167,"both":11},"skips":{"trend":6125,"busy":3331,"cost":648}},{"tf":"4h","width":1,"main":false,"trades":1914,"open":3,"netR":-0.04189748408373519,"interval":[-0.12259045820630544,0.03822841196490062],"grossR":0.0438871473354232,"costR":0.08464750978756343,"fundingR":0.0011371216315949554,"wins":0.34796238244514105,"halves":[-0.05423035372634526,-0.028738871549287396],"coin":{"mean":-0.07351984183777575,"low":-0.12897728177137105,"high":-0.021098763460996327,"beaten":0.865},"totalR":-80.19178453626915,"dropR":113.46188460747209,"why":{"stop":1235,"target":666,"both":13},"skips":{"trend":3556,"busy":2314,"cost":134,"short":3}},{"tf":"4h","width":2,"main":false,"trades":1273,"open":5,"netR":-0.06337850194400435,"interval":[-0.1508518589961137,0.03256779905265413],"grossR":0.01099764336213668,"costR":0.07229296358197039,"fundingR":0.0020831817241706656,"wins":0.33699921445404557,"halves":[-0.05677592356512198,-0.07078439402565068],"coin":{"mean":-0.03497831604405508,"low":-0.10745747290298496,"high":0.047515072586975994,"beaten":0.235},"totalR":-80.68083297471753,"dropR":99.88306746039129,"why":{"stop":836,"target":429,"both":8},"skips":{"trend":2125,"busy":1246,"cost":49}},{"tf":"4h","width":3,"main":false,"trades":904,"open":5,"netR":-0.01598773840713842,"interval":[-0.12730893693711015,0.0997022425757922],"grossR":0.04867256637168143,"costR":0.06310328963211587,"fundingR":0.0015570151467039553,"wins":0.3495575221238938,"halves":[-0.013750905872785891,-0.018600058417281396],"coin":{"mean":-0.07155494727529367,"low":-0.14812886685261478,"high":0.011876932346323534,"beaten":0.935},"totalR":-14.452915520053134,"dropR":85.08974613518643,"why":{"both":4,"stop":584,"target":316},"skips":{"trend":1554,"busy":906,"cost":22}}]},$=id=>document.getElementById(id),V=P.versions,main=V.find(v=>v.main);
+const P={"engine":"7484953f3525","marks":"07f61183c0dd","from":1704067200000,"to":1782864000000,"symbols":["BNBUSDT","BTCUSDT","DOGEUSDT","ETHUSDT","SOLUSDT","XRPUSDT"],"data":{"BNBUSDT":"1faceca5c2a235a2","BTCUSDT":"f66fb27f986c0711","DOGEUSDT":"2ad479cd5ffda8c8","ETHUSDT":"ff27cdcde00df96a","SOLUSDT":"e24788980ef7d5f4","XRPUSDT":"2d4e9f023cafa042"},"coins":200,"versions":[{"tf":"15m","width":1,"main":false,"trades":12837,"open":2,"netR":-0.12960593023418435,"interval":[-0.16240850315984318,-0.09712318317275442],"grossR":0.03295162421126432,"costR":0.16218295448786013,"fundingR":0.0003745999575889589,"wins":0.34431720807042143,"halves":[-0.1392637986185351,-0.11740974318932486],"coin":{"mean":-0.16280201409638,"low":-0.18728359078132342,"high":-0.14217146844419523,"beaten":1},"totalR":-1663.7513264162246,"dropR":1687.0255579802579,"why":{"stop":8400,"target":4420,"both":17},"skips":{"cost":30398,"trend":54159,"busy":26152,"short":2}},{"tf":"15m","width":2,"main":false,"trades":10365,"open":3,"netR":-0.12741906577670173,"interval":[-0.16098516811072838,-0.09488319821573465],"grossR":0.025759768451519525,"costR":0.15265090035182316,"fundingR":0.0005279338763974737,"wins":0.3419199228171732,"halves":[-0.1281806451895483,-0.12646609900923533],"coin":{"mean":-0.13961060611577825,"low":-0.16211189001637497,"high":-0.11562662683076616,"beaten":0.84},"totalR":-1320.6986167755135,"dropR":1336.1402370289984,"why":{"stop":6812,"target":3544,"both":9},"skips":{"cost":14079,"trend":33022,"busy":16587}},{"tf":"15m","width":3,"main":false,"trades":8395,"open":4,"netR":-0.12610825828240343,"interval":[-0.1658347204033983,-0.09153644651051433],"grossR":0.019535437760571768,"costR":0.14484509379229965,"fundingR":0.0007986022506754589,"wins":0.3398451459201906,"halves":[-0.12717937441435162,-0.12468712942330246],"coin":{"mean":-0.1516701281391501,"low":-0.18207474085082195,"high":-0.12366912624019379,"beaten":0.95},"totalR":-1058.6788282807768,"dropR":1068.7581528440649,"why":{"target":2853,"stop":5537,"both":5},"skips":{"trend":23890,"cost":7936,"busy":12854}},{"tf":"1h","width":1,"main":true,"trades":6362,"open":6,"netR":-0.08826291282194607,"interval":[-0.13348668811603526,-0.04315937073485999],"grossR":0.041653568060358366,"costR":0.12864423232599181,"fundingR":0.0012722485563126285,"wins":0.34721785602011945,"halves":[-0.0783181877544593,-0.09944284247210622],"coin":{"mean":-0.13175118056170415,"low":-0.1583445307542229,"high":-0.09961812970371968,"beaten":0.995},"totalR":-561.5286513732209,"dropR":609.083680295507,"why":{"target":2209,"stop":4123,"both":30},"skips":{"trend":14386,"cost":2799,"busy":8022,"short":2}},{"tf":"1h","width":2,"main":false,"trades":4426,"open":6,"netR":-0.0976413364097239,"interval":[-0.15925984322426218,-0.029997625461613983],"grossR":0.018075011296882063,"costR":0.11413213785847875,"fundingR":0.0015842098481271471,"wins":0.3393583370989607,"halves":[-0.1099433331075902,-0.08536155550724855],"coin":{"mean":-0.10454017953164929,"low":-0.13974561504465158,"high":-0.06884813844734071,"beaten":0.64},"totalR":-432.160554949438,"dropR":458.4084405782938,"why":{"stop":2913,"target":1502,"both":11},"skips":{"trend":8461,"cost":1169,"busy":4841}},{"tf":"1h","width":3,"main":false,"trades":3394,"open":4,"netR":-0.07386988580093402,"interval":[-0.14300407432978943,-0.0038079586387681254],"grossR":0.03152622274602239,"costR":0.10360384489497,"fundingR":0.0017922636519868247,"wins":0.34384207424867413,"halves":[-0.0791113145318736,-0.06841413526981208],"coin":{"mean":-0.09244302096454675,"low":-0.13444008369421914,"high":-0.04930137236140736,"beaten":0.815},"totalR":-250.7143924083701,"dropR":282.5630907101293,"why":{"stop":2216,"target":1167,"both":11},"skips":{"trend":6125,"busy":3331,"cost":648}},{"tf":"4h","width":1,"main":false,"trades":1914,"open":3,"netR":-0.04189748408373519,"interval":[-0.12259045820630544,0.03822841196490062],"grossR":0.0438871473354232,"costR":0.08464750978756343,"fundingR":0.0011371216315949554,"wins":0.34796238244514105,"halves":[-0.05423035372634526,-0.028738871549287396],"coin":{"mean":-0.07351984183777575,"low":-0.12897728177137105,"high":-0.021098763460996327,"beaten":0.865},"totalR":-80.19178453626915,"dropR":113.46188460747209,"why":{"stop":1235,"target":666,"both":13},"skips":{"trend":3556,"busy":2314,"cost":134,"short":3}},{"tf":"4h","width":2,"main":false,"trades":1273,"open":5,"netR":-0.06337850194400435,"interval":[-0.1508518589961137,0.03256779905265413],"grossR":0.01099764336213668,"costR":0.07229296358197039,"fundingR":0.0020831817241706656,"wins":0.33699921445404557,"halves":[-0.05677592356512198,-0.07078439402565068],"coin":{"mean":-0.03497831604405508,"low":-0.10745747290298496,"high":0.047515072586975994,"beaten":0.235},"totalR":-80.68083297471753,"dropR":99.88306746039129,"why":{"stop":836,"target":429,"both":8},"skips":{"trend":2125,"busy":1246,"cost":49}},{"tf":"4h","width":3,"main":false,"trades":904,"open":5,"netR":-0.01598773840713842,"interval":[-0.12730893693711015,0.0997022425757922],"grossR":0.04867256637168143,"costR":0.06310328963211587,"fundingR":0.0015570151467039553,"wins":0.3495575221238938,"halves":[-0.013750905872785891,-0.018600058417281396],"coin":{"mean":-0.07155494727529367,"low":-0.14812886685261478,"high":0.011876932346323534,"beaten":0.935},"totalR":-14.452915520053134,"dropR":85.08974613518643,"why":{"both":4,"stop":584,"target":316},"skips":{"trend":1554,"busy":906,"cost":22}}]},$=id=>document.getElementById(id),V=P.versions,main=V.find(v=>v.main);
 const names={'15m':'15 м','1h':'1 ч','4h':'4 ч'},f=(x,d=3)=>(x>0?'+':x<0?'−':'')+Math.abs(x).toFixed(d).replace('.',','),label=v=>names[v.tf]+' · точка ±'+v.width;
 const good=V.filter(v=>v.interval[0]>0),day=t=>new Date(t).toLocaleDateString('ru-RU',{timeZone:'UTC',month:'2-digit',year:'numeric'});
 $('pfScope').textContent=P.symbols.map(s=>s.slice(0,-4)).join(', ')+' · '+day(P.from)+' — '+day(P.to-1);

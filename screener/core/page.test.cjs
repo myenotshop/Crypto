@@ -1,7 +1,7 @@
 'use strict';
 // Настоящий Chromium, ответы Binance имитируются. Нужен Playwright: node --test page.test.cjs
 const {test:one,describe,before,after}=require('node:test'),A=require('node:assert/strict'),path=require('node:path'),{pathToFileURL}=require('node:url');
-const {chromium}=require('playwright'),{next,parse}=require('./market.js'),Trade=require('./trade.js');
+const {chromium}=require('playwright'),{next,parse}=require('./market.js'),Trade=require('./trade.js'),V=require('./account.js');
 const url=pathToFileURL(process.env.ENOT_PAGE||path.join(__dirname,'Enot.html')).href,MIN=60000;
 let browser;
 before(async()=>{browser=await chromium.launch()});
@@ -242,6 +242,36 @@ test('пробная сделка: журнал равен движку, пер�
  A.match(file.suggestedFilename(),/^enot-trial-BTC-1h/);A.equal(await book(),null);A.ok(await s.page.locator('#trStart').isVisible());
  await s.done();
 });
+test('виртуальный счёт: риск 2%, пополнение в журнале и в итогах, испытания на экране',async()=>{
+ const m=exchange(),size=36e5;m.now=floor(Date.now(),size)+1000;const s=await start(m);
+ await s.until('source','live');await s.page.click('[data-tf="1h"]');await s.until('tf','1h');
+ // Настройка риска видна на вкладке «Сделки» до запуска и попадает в журнал.
+ await s.page.click('[data-screen=paper]');await s.page.selectOption('#trRisk','0.02');await s.page.click('#trStart');
+ const KEY='enot-trial-v1',book=()=>s.page.evaluate(k=>JSON.parse(localStorage.getItem(k)),KEY);
+ await s.page.waitForFunction(k=>localStorage.getItem(k),KEY);let b=await book();A.equal(b.risk,.02);A.ok(!await s.page.locator('#trRisk').isVisible());
+ // Почти пустой счёт: было внесено 1000, осталось 3.
+ const from=b.state.cursor,lost={type:'exit',t:from,bar:from,d:1,opened:from-size,entry:100,stop:99,target:102,price:99,why:'stop',qty:1,gross:-996,costs:1,funding:0,net:-997,r:-1,netR:-1.1,equity:3,seen:from,intime:true};
+ await s.page.evaluate(([k,e])=>{const j=JSON.parse(localStorage.getItem(k));j.state.equity=3;j.events=[e];localStorage.setItem(k,JSON.stringify(j))},[KEY,lost]);await s.page.reload();
+ const tick=()=>s.page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+ for(let i=0;i<40;i++){m.now+=size;await tick();await s.page.waitForFunction(([k,t])=>JSON.parse(localStorage.getItem(k)).state.cursor===t,[KEY,floor(m.now,size)-size],{timeout:9000,polling:50})}
+ b=await book();A.equal(b.events.filter(e=>e.type==='refill').length,1);A.equal(b.state.deposited,2000);A.equal(b.state.refills,1);
+ const q=new URLSearchParams({symbol:'BTCUSDT',interval:'1h',startTime:from-250*size,limit:1000}),state={...Trade.create(1000,from),equity:3};
+ const events=Trade.advance(state,parse(m.klines(q),'1h',m.now).closed,'1h',{...Trade.base,risk:.02});A.deepEqual(b.events.slice(1).map(e=>[e.type,e.t,e.qty]),JSON.parse(JSON.stringify(events)).map(e=>[e.type,e.t,e.qty]));
+ await s.page.click('[data-screen=paper]');const text=await s.page.locator('#trStats').textContent(),sum=V.summary(b.events);
+ A.match(text,/Внесено 2.000,00 USDT/);A.match(text,/Из них пополнений 1 на 1.000,00 USDT/);A.ok(sum.net<-900);
+ A.match(text,new RegExp('Итог −'+Math.abs(sum.net).toFixed(2).replace(/(\d)(\d{3}\.)/,'$1.$2').replace(/\.(\d\d)$/,',$1')));
+ await s.page.locator('#trBox summary').click();A.match(await s.page.locator('#trRows').textContent(),/Пополнение1.000 USDTДенег не хватало/);
+ // Испытания: строки равны trials.json, риск основной пачки первым.
+ A.ok(!await s.page.locator('#virtual').isVisible());for(const x of ['chart','radar']){await s.page.click('[data-screen='+x+']');A.ok(!await s.page.locator('#virtual').isVisible(),x)}
+ await s.page.click('[data-screen=proof]');A.ok(await s.page.locator('#virtual').isVisible());A.ok(await s.page.locator('#proof').isVisible());const T=require('./trials.json'),rows=s.page.locator('#vaRows tr');A.equal(await rows.count(),T.packs.length);
+ for(let i=0;i<T.packs.length;i++){
+  const p=T.packs[i],cells=await rows.nth(i).locator('td').allTextContents(),n=x=>+x.split('·')[0].replace(/−/,'-').replace(/[^\d-]/g,'');
+  A.equal(cells[1],p.pack==='random'?'Придумано':'История');A.equal(n(cells[2]),Math.round(p.deposited));A.equal(n(cells[4]),Math.round(p.equity));A.equal(n(cells[7]),Math.round(p.net));A.ok(Math.abs(n(cells[4])-n(cells[2])-n(cells[7]))<=1);A.equal(n(cells[8]),p.trades);
+ }
+ A.match(await s.page.locator('#vaVerdict').textContent(),/теряет деньги/);
+ for(const width of [1360,390]){await s.page.setViewportSize({width,height:844});A.ok(await s.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),String(width))}
+ await s.done();
+});
 test('журнал не сохраняется или повреждён: наблюдение останавливается, старое не стирается',async()=>{
  const m=exchange(),s=await start(m);await s.until('source','live');
  await s.page.evaluate(()=>{const f=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='enot-trial-v1')throw Error('full');return f.call(this,k,v)}});
@@ -368,8 +398,9 @@ test('начало журнала: смена часа между запроса
  m.stale=1010;await s.page.click('#trStart');
  await s.page.waitForFunction(()=>localStorage.getItem('enot-trial-v1'));let b=await book();
  A.equal(b.since,B-10);A.equal(b.initialCursor,B-H);A.equal(b.state.cursor,B-H);
- const go=async()=>{m.stale=0;m.now+=30*H;await s.page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
-  await s.page.waitForFunction(t=>JSON.parse(localStorage.getItem('enot-trial-v1')).state.cursor===t,floor(m.now,H)-H,{timeout:9000})};
+ // Сигнал повторяем: первый теряется, если программа как раз заканчивает прежний запрос.
+ const go=async()=>{m.stale=0;m.now+=30*H;
+  await s.page.waitForFunction(t=>{if(JSON.parse(localStorage.getItem('enot-trial-v1')).state.cursor===t)return true;document.dispatchEvent(new Event('visibilitychange'))},floor(m.now,H)-H,{timeout:9000,polling:300})};
  await go();b=await book();A.equal(b.initialCursor,B-H);A.ok(b.events.length>3);A.ok(b.events.every(e=>e.t>=B));
  // Прежний журнал продолжается, поле задним числом не придумывается.
  await s.page.evaluate(()=>{const k='enot-trial-v1',j=JSON.parse(localStorage.getItem(k));delete j.initialCursor;localStorage.setItem(k,JSON.stringify(j))});

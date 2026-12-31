@@ -46,8 +46,8 @@ class Points:
         return None
 
 
-def replay(rows, tf, cursor, funding=(), equity=1000., width=1):
-    size, out = MS[tf], []
+def replay(rows, tf, cursor, funding=(), equity=1000., width=1, risk=RISK, start=1000., least=5.):
+    size, out, deposited = MS[tf], [], equity
     lows, highs = Points(1, width), Points(-1, width)
     # inside: HL или LH, beyond: LL или HH.
     trend = {1: None, -1: None}
@@ -78,12 +78,14 @@ def replay(rows, tf, cursor, funding=(), equity=1000., width=1):
         if live and plan:
             d, stop = plan
             plan = None
-            risk = d * (o - stop)
-            if risk <= 0:
+            room = d * (o - stop)
+            if room <= 0:
                 out.append(dict(type='skip', t=t, d=d, why='gap'))
+            elif o * min(equity * risk / (room + SIDE * (o + stop)), equity / o) < least * (1 - 1e-9):
+                out.append(dict(type='skip', t=t, d=d, why='money'))
             else:
-                qty = min(equity * RISK / (risk + SIDE * (o + stop)), equity / o)
-                pos = dict(d=d, t=t, entry=o, stop=stop, target=o + d * TARGET * risk, qty=qty)
+                qty = min(equity * risk / (room + SIDE * (o + stop)), equity / o)
+                pos = dict(d=d, t=t, entry=o, stop=stop, target=o + d * TARGET * room, qty=qty)
                 out.append(dict(type='enter', **pos))
         if live and pos:
             d, stop, target = pos['d'], pos['stop'], pos['target']
@@ -115,9 +117,17 @@ def replay(rows, tf, cursor, funding=(), equity=1000., width=1):
                 room = abs(c - stop)
                 if room == 0 or SIDE * 2 * c / room > MAX_COST:
                     skip('cost')
-                elif equity <= 0:
+                    continue
+                # VIRTUAL.md: заявка меньше least USDT значит, что деньги кончились.
+                value = lambda money: c * min(money * risk / (room + SIDE * (c + stop)), money / c)
+                times = next((k for k in range(11) if value(equity + k * start) >= least * (1 - 1e-9)), None)
+                if times is None:
                     skip('money')
                 else:
+                    for _ in range(times):
+                        equity += start
+                        deposited += start
+                        out.append(dict(type='refill', t=t + size, amount=start, equity=equity, deposited=deposited))
                     plan = d, stop
                     out.append(dict(type='plan', t=t + size, d=d, stop=stop, price=c))
     return out, equity, pos, plan
@@ -127,6 +137,8 @@ FIELDS = ('stop', 'entry', 'target', 'price', 'qty', 'net', 'equity')
 
 
 def line(e):
+    if e['type'] == 'refill':
+        return f"refill {e['t']} {e['amount']:.5f} {e['equity']:.5f} {e['deposited']:.5f}"
     return ' '.join([e['type'], str(e['t']), str(e['d']), e.get('why') or '-']
                     + [f'{e[k]:.5f}' if e.get(k) is not None else '-' for k in FIELDS])
 
@@ -158,6 +170,14 @@ def selftest():
                 events, *_ = replay(rows, tf, rows[249][0], fund, width=width)
                 total += len(events)
                 print(tf, width, seed, 'скачки' if wild else 'обычный', len(events), hashlib.sha256('\n'.join(map(line, events)).encode()).hexdigest()[:16])
+    # Почти пустой счёт: здесь работает пополнение.
+    for risk in (.01, .02):
+        for seed in (7, 77):
+            rows = market(seed, 3000, '15m', True)
+            events, *_ = replay(rows, '15m', rows[249][0], (), 6., risk=risk)
+            total += len(events)
+            print('пополнение', risk, seed, sum(e['type'] == 'refill' for e in events), len(events),
+                  hashlib.sha256('\n'.join(map(line, events)).encode()).hexdigest()[:16])
     print('событий', total)
 
 
@@ -250,7 +270,7 @@ def main(path):
         print('Старый журнал. Первая граница восстановлена по часам и может отличаться на стыке свечей.')
     rows = checked_history(symbol, tf, cursor, end)
     fund = checked_rates(symbol, cursor, end)
-    mine, equity, pos, plan = replay(rows, tf, cursor, fund)
+    mine, equity, pos, plan = replay(rows, tf, cursor, fund, risk=log.get('risk', RISK))
     theirs = log['events']
     if log.get('forgotten'):
         raise SystemExit('Журнал уже сокращал старые отказы, полная сверка невозможна.')
@@ -266,6 +286,10 @@ def main(path):
     if abs(log['state']['equity'] - equity) > 1e-6:
         bad += 1
         print('РАСХОЖДЕНИЕ счёт: журнал', log['state']['equity'], 'расчёт', equity)
+    paid = 1000 + sum(e['amount'] for e in mine if e['type'] == 'refill')
+    if abs(log['state'].get('deposited', 1000) - paid) > 1e-6:
+        bad += 1
+        print('РАСХОЖДЕНИЕ внесено: журнал', log['state'].get('deposited'), 'расчёт', paid)
     if bool(log['state']['pos']) != bool(pos) or bool(log['state']['plan']) != bool(plan):
         bad += 1
         print('РАСХОЖДЕНИЕ открытая позиция или план')
