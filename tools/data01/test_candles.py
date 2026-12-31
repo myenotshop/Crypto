@@ -1,5 +1,6 @@
 """python3 -m unittest test_candles — без сети."""
 import contextlib
+import functools
 import hashlib
 import io
 import json
@@ -16,7 +17,12 @@ M = C.MINUTE
 T0 = C.edge('2024-01')[0]
 
 
-def make(n, frame='1m', start=T0, seed=1):
+def make(*args, **kw):
+    return [list(r) for r in fixed(*args, **kw)]
+
+
+@functools.lru_cache(None)
+def fixed(n, frame='1m', start=T0, seed=1):
     r, price, out, size = random.Random(seed), 100., [], C.SIZE[frame]
     for i in range(n):
         o, c = price, price + r.randint(-9, 9) / 10
@@ -122,6 +128,26 @@ class Idle(unittest.TestCase):
         self.assertEqual(check(split, 97, '15m')[1]['longest_idle_hours'], 12)
 
 
+class Ended(unittest.TestCase):
+    def test_end(self):
+        size, raw = 15 * M, [[*r[:5], 5., r[6]] for r in make(300, '15m')]
+        end = T0 + 300 * size
+        for k in (1, 40, 299):
+            for into in (M, size - M, size):                 # конец внутри свечи k-1 и на её границе
+                ended = T0 + (k - 1) * size + into
+                dead = raw[:k] + [[*r[:5], 0., r[6]] for r in raw[k:]]
+                rows, report = C.complete(dead, '15m', T0, end, end, None, ended)
+                self.assertEqual((len(rows), report['dead_removed'], report['ended']), (k, 300 - k, ended))
+                C.complete(dead[:k + 3], '15m', T0, end, end, None, ended)      # архив оборван после конца
+                for bad, code, at in ((dead[:-1] + [raw[-1]], 'after_end', raw[-1][0]), (dead[:k - 1] + dead[k:], 'missing', raw[k - 1][0])):
+                    with self.assertRaises(C.Refused) as e:
+                        C.complete(bad, '15m', T0, end, end, None, ended)
+                    self.assertEqual((e.exception.code, e.exception.at), (code, at))
+        with self.assertRaises(C.Refused) as e:
+            C.complete(raw, '15m', T0, end, end, T0 + size, T0 + size)
+        self.assertEqual(e.exception.code, 'ended_before')
+
+
 class Listing(unittest.TestCase):
     refuse = Complete.refuse
 
@@ -217,7 +243,11 @@ class Payments(unittest.TestCase):
     def test_every_loss_copy_conflict(self):
         raw = self.make()
         for i, item in enumerate(raw):
-            self.refuse('missing', raw[:i] + raw[i + 1:])
+            lost = raw[:i] + raw[i + 1:]
+            if item[0] // C.HOUR * C.HOUR == T0 + 55 * C.HOUR:    # перед удлинением шага потерю не отличить: пометка
+                self.assertIn(T0 + 56 * C.HOUR, C.payments(lost, T0, self.END)[1]['interval_change_unsure'])
+            else:
+                self.refuse('missing', lost)
             rows, report = C.payments(raw[:i + 1] + [list(item)] + raw[i + 1:], T0, self.END)
             self.assertEqual((len(rows), report['copies_removed']), (len(raw), 1))
             twin = [item[0], item[1], item[2] + 1e-6]
@@ -255,6 +285,13 @@ class Payments(unittest.TestCase):
         self.assertEqual(C.payments(big, T0, T0 + 16 * h)[1]['interval_change_unsure'], [T0 + 8 * h])
         small = [[T0, 8, 0.], [T0 + 4 * h, 4, 0.], [T0 + 8 * h, 4, 0.]]
         self.assertEqual(C.payments(small, T0, T0 + 12 * h)[1]['interval_change_unsure'], [])
+        # Шаг стал длиннее: платёж встаёт на ближайшую точку новой сетки, но не дальше.
+        for was in range(1, 4):
+            raw = [[T0 + i * h, 1, 0.] for i in range(was + 1)] + [[T0 + 4 * h, 4, 0.]]
+            self.assertEqual(C.payments(raw, T0, T0 + 8 * h)[1]['interval_change_unsure'], [] if was == 3 else [T0 + 4 * h])
+            self.refuse('missing', raw[:-1] + [[T0 + 8 * h, 4, 0.]], at=T0 + (was + 1) * h)
+        # Шаг стал короче не в точке прежней сетки: отказ.
+        self.refuse('missing', [[T0, 8, 0.], [T0 + 4 * h, 1, 0.]], at=T0 + h)
 
 
 class Files(unittest.TestCase):
@@ -271,9 +308,9 @@ class Files(unittest.TestCase):
 
     def read(self, url):
         if url.startswith(C.INDEX):
-            keys = sorted(u.split('vision/')[1] for u in self.web if '/1m/' in u and u.endswith('.zip'))
-            name = url.split('klines%2F')[1].split('%2F')[0]
-            return ''.join(f'<Key>{k}</Key>' for k in keys if f'/{name}/' in k).encode()
+            keys = sorted(u.split('vision/')[1] for u in self.web if u.endswith('.zip'))
+            name, frame = url.split('klines%2F')[1].split('%2F')[:2]
+            return ''.join(f'<Key>{k}</Key>' for k in keys if f'/{name}/{frame}/' in k).encode()
         if url not in self.web:
             raise C.Refused('file', None, '404 ' + url)
         return self.web[url]
@@ -368,6 +405,56 @@ class Files(unittest.TestCase):
         start = born // size * size + 96 * size
         self.put('NEWUSDT', '15m', '2024-02', make((C.edge('2024-02')[1] - start) // size, '15m', start))
         self.assertIn('missing', self.run_main('NEWUSDT', name='two')[0])
+
+    def stopped(self, bar, extra=None, cut=None):
+        """Последняя сделка во второй минуте свечи bar февраля, дальше пустые свечи."""
+        self.coin('OLDUSDT')
+        a, b = C.edge('2024-02')
+        ended = a + bar * 15 * M + 2 * M
+        for frame in ('1m', '15m'):
+            size = C.SIZE[frame]
+            rows = [[*r[:5], 7. if r[0] < ended or r[0] // size * size == extra else 0., r[6]] for r in make((b - a) // size, frame, a)]
+            self.put('OLDUSDT', frame, '2024-02', [r for r in rows if cut is None or r[0] < cut])
+        self.rates('OLDUSDT', '2024-02', range(a, ended, 8 * C.HOUR))
+        return ended
+
+    def test_delisted(self):
+        day = 1440 * M
+        ended = self.stopped(1000)
+        error, folder = self.run_main('OLDUSDT')
+        self.assertEqual(error, '')
+        report = self.report(folder)
+        self.assertEqual((report['ended'], report['bars'], report['dead_removed']), (ended, 31 * 96 + 1001, 29 * 96 - 1001))
+        # Архив оборван ровно через сутки и на минуту раньше.
+        self.stopped(1000, cut=ended + day)
+        self.assertEqual(self.run_main('OLDUSDT', name='two')[0], '')
+        self.stopped(1000, cut=ended + day - M)
+        self.assertIn('missing', self.run_main('OLDUSDT', name='three')[0])
+
+    def test_delisted_needs_proof(self):
+        a, b = C.edge('2024-02')
+        ended = self.stopped(1000, extra=b - 15 * M)                 # торги возобновились
+        self.assertIn('no_trades', self.run_main('OLDUSDT')[0])
+        self.stopped(1000)
+        size = 15 * M                                                 # сделка в M15, которой нет в M1
+        rows = [[*r[:5], 7. if r[0] < ended or r[0] == b - size else 0., r[6]] for r in make((b - a) // size, '15m', a)]
+        self.put('OLDUSDT', '15m', '2024-02', rows)
+        self.assertIn('after_end', self.run_main('OLDUSDT')[0])
+        self.stopped(1000)
+        self.put('OLDUSDT', '15m', '2024-02', [[*r[:5], 7. if r[0] < ended else 0., r[6]] for i, r in enumerate(make((b - a) // size, '15m', a)) if i != 500])
+        self.assertIn('missing', self.run_main('OLDUSDT')[0])
+        self.stopped(1000)
+        minutes = [[*r[:5], 7. if r[0] < ended else 0., r[6]] for i, r in enumerate(make((b - a) // M, '1m', a)) if i != 20000]
+        self.put('OLDUSDT', '1m', '2024-02', minutes)                 # дыра в минутах, которыми доказан конец
+        self.assertIn('no_trades', self.run_main('OLDUSDT')[0])
+        self.assertEqual(os.listdir(self.dir), [])
+
+    def test_delisted_archive_stops(self):
+        """Файлов за последний месяц нет вовсе."""
+        self.stopped(1000)
+        self.assertEqual(self.run_main('OLDUSDT', last='2024-03')[0], '')
+        self.coin('AUSDT')                                            # живая монета без последнего файла
+        self.assertIn('missing', self.run_main('AUSDT', last='2024-03', name='two')[0])
 
     def test_old_coin_needs_every_month(self):
         self.coin('AUSDT', ('2023-12', '2024-02'))
