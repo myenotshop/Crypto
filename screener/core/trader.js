@@ -3,7 +3,7 @@
 (()=>{
 const el=id=>document.getElementById('tr'+id),KEY='enot-trial-v1',ENGINE='/* ENGINE_ID */',FRAMES=['5m','15m','1h','4h'],BACK=250,EVERY=15000;
 const {frames}=Market,{clock,stamp,money}=EnotChart,checked=EnotChart.fresh();
-let log=null,open=null,timer=0,job=null,writer=false,shift=0,bad='',view=null;
+let log=null,open=null,timer=0,job=null,writer=false,shift=0,bad='',view=null,checkedAt=0,sure=false;
 const size=tf=>Market.next(0,tf),name=s=>s.slice(0,-4),num=(x,d=2)=>(x>0?'+':x<0?'−':'')+Math.abs(x).toFixed(d).replace('.',',');
 function read(){
  let raw=null;
@@ -13,6 +13,7 @@ function read(){
   const x=JSON.parse(raw);
   if(x.v!==1||!FRAMES.includes(x.tf)||Market.ticker(x.symbol)!==x.symbol||!Array.isArray(x.events)||!Number.isFinite(x.state?.equity)||!Number.isSafeInteger(x.state.cursor))throw 0;
   log=x;
+  if(x.engine===ENGINE&&!Virtual.agree(x.events,x.state))bad='Журнал не сходится со своим счётом, продолжать нельзя. Скачай его и начни новый.';
  }catch{bad='Журнал повреждён. Скачай его и начни новый.'}
 }
 function write(x){
@@ -24,8 +25,8 @@ function write(x){
 const words={
  trend:e=>e.d>0?'Есть HL, но последний максимум '+(e.other||'ещё не найден')+'. Тренда вверх нет.':'Есть LH, но последний минимум '+(e.other||'ещё не найден')+'. Тренда вниз нет.',
  cost:e=>'Стоп слишком близко: расходы заберут '+Math.round(e.share*100)+'% риска.',busy:()=>'Прежняя сделка ещё открыта.',
- gap:()=>'Свеча открылась уже за стопом.',short:()=>'Мало свечей для расчёта стопа.',money:()=>'Виртуальный счёт пуст.'};
-const outs={stop:'Стоп',target:'Цель',gap:'Открытие за стопом',both:'В одной свече и стоп, и цель, считаю стоп'};
+ gap:()=>'Свеча открылась уже за стопом.',short:()=>'Мало свечей для расчёта стопа.',money:()=>'Денег не хватает даже после пополнения.',late:()=>'Увидел решение поздно, задним числом не вхожу.'};
+const outs={stop:'Стоп',target:'Цель',gap:'Открытие за стопом',both:'В одной свече и стоп, и цель, считаю стоп',delisted:'Монету сняли с торгов, последняя цена',end:'Конец данных'};
 const way=d=>d>0?'Лонг':'Шорт';
 const GAP='Binance прислал не все свечи. Ничего не записываю.',births=new Map();
 // Самая первая свеча пары. Нужна, только если история началась позже запроса: монета новая или ответ обрезан.
@@ -93,7 +94,7 @@ async function step(){
    const paid=await rates(symbol,from,d.closed.at(-1)[0],ctrl.signal);
    if(job!==ctrl)return;
    const x=JSON.parse(JSON.stringify(log));
-   for(const e of Trade.advance(x.state,d.closed,tf,Trade.base,{funding:paid})){
+   for(const e of Trade.advance(x.state,d.closed,tf,{...Trade.base,risk:x.risk},{funding:paid,now:d.now})){
     // Решение записано вовремя, если следующая свеча тогда ещё не закрылась.
     x.events.push({...e,seen:d.now,intime:d.now-e.t<size(tf)});
    }
@@ -101,11 +102,11 @@ async function step(){
    if(skips.length>300){const old=new Set(skips.slice(0,skips.length-300));x.events=x.events.filter(e=>!old.has(e));x.forgotten=(x.forgotten||0)+old.size}
    write(x);
   }
-  open=d.open;feed('live','Обновлено в '+clock(d.now)+'. Следующее решение после '+clock(Market.next(d.open?d.open[0]:d.closed.at(-1)[0],tf))+'. Держи программу открытой.');
+  open=d.open;checkedAt=d.now;sure=true;feed('live','Обновлено в '+clock(d.now)+'. Следующее решение после '+clock(Market.next(d.open?d.open[0]:d.closed.at(-1)[0],tf))+'. Держи программу открытой.');
   const left=Market.next(d.open?d.open[0]:d.closed.at(-1)[0],tf)-d.now+1500;if(left>0)wait=Math.min(wait,left);
  }catch(e){
   if(job!==ctrl)return;
-  open=null;wait=e.fatal?300000:30000;
+  open=null;sure=false;wait=e.fatal?300000:30000;
   if(!writer||/сохранился/.test(e.message)){bad=e.message}
   feed('lost',(e instanceof TypeError||e.name==='AbortError'?'Нет связи с Binance.':e.message)+(bad?'':' Повторю сам, пропущенные свечи досчитаю.'));
  }
@@ -119,29 +120,41 @@ function holding(){
  if(s.plan&&open&&open[0]===s.plan.bar){const risk=s.plan.d*(open[1]-s.plan.stop);return risk>0?{d:s.plan.d,t:open[0],entry:open[1],stop:s.plan.stop,risk,target:open[1]+s.plan.d*Trade.base.target*risk}:null}
  return null;
 }
+// Что известно о защите. Без свежей сверки уверенности нет, даже если в журнале стоит стоп.
+function shield(p,hit,dig){
+ const box=el('Guard'),show=(state,text)=>{box.hidden=!text;box.dataset.state=state;box.textContent=text};
+ if(!log)return show('','');
+ const last=checkedAt?' Последняя сверка в '+clock(checkedAt)+'.':'';
+ if(bad||!sure)return show('unknown',(log.state.pos||log.state.plan?'Защита неизвестна.':'Сверки с биржей нет.')+last+' Новых входов нет.');
+ if(!p)return show('none',log.state.plan?'Жду открытия свечи, стоп задан заранее: '+money(log.state.plan.stop,dig)+'.':'Позиции нет, защищать нечего.');
+ show(hit?'hit':'ok',(hit?'Стоп задет: ':'Защита стоит: виртуальный стоп ')+money(p.stop,dig)+', сверено в '+clock(checkedAt)+'.');
+}
 function paint(){
  const idle=!log,v=view,can=v&&v.live&&FRAMES.includes(v.tf);
- el('Start').hidden=!idle;el('Start').disabled=!can||!writer||!!bad;
+ el('Start').hidden=el('RiskBox').hidden=!idle;el('Start').disabled=!can||!writer||!!bad;
  el('Start').textContent=can?'Включить на '+name(v.symbol)+' · '+frames[v.tf]:'Включить';
  for(const id of ['Stop','File'])el(id).hidden=idle&&!bad;
  el('Show').hidden=idle||v?.symbol===log.symbol&&v?.tf===log.tf&&v.live;
  el('Stats').hidden=el('Box').hidden=idle;
- el('Where').textContent=idle?'':name(log.symbol)+' · '+frames[log.tf]+' · с '+stamp(log.since);
- if(bad){el('Now').textContent=bad;return draw()}
- if(idle){
+ el('Where').textContent=idle?'':name(log.symbol)+' · '+frames[log.tf]+' · риск '+Math.round((log.risk||Trade.base.risk)*100)+'% · с '+stamp(log.since);
+ if(bad){el('Now').textContent=bad;shield();return draw()}
+ if(idle){shield();
   el('Now').textContent=!writer?'Енот уже наблюдает в другой вкладке.':can?'Енот будет сам решать на каждой закрытой свече, входить или нет, и записывать причину.':'Включи живой рынок и интервал 5 м, 15 м, 1 ч или 4 ч.';
   return draw();
  }
  const p=holding(),dig=Math.max(2,Market.decimals([[0,...(p?[p.entry]:[1])]])),done=log.events.filter(e=>e.type==='exit'),last=log.events.at(-1);
+ shield(p,p&&open&&(p.d>0?open[3]<=p.stop:open[2]>=p.stop),dig);
  if(p){
   const c=open?.[4],r=c?p.d*(c-p.entry)/p.risk:null,hit=open&&(p.d>0?open[3]<=p.stop:open[2]>=p.stop),goal=open&&(p.d>0?open[2]>=p.target:open[3]<=p.target);
   el('Now').textContent=way(p.d)+' от '+money(p.entry,dig)+' · стоп '+money(p.stop,dig)+' · цель '+money(p.target,dig)+(hit?' · стоп задет, запишу после закрытия свечи':goal?' · цель задета, запишу после закрытия свечи':r===null?'':' · сейчас '+num(r)+' R до расходов');
  }else el('Now').textContent=log.state.plan?'План: '+way(log.state.plan.d).toLowerCase()+' по открытию свечи.':!last?'Жду первую структурную точку. Пока не вхожу.':last.type==='skip'?'Не вхожу. '+words[last.why](last):last.type==='exit'?outs[last.why]+' · '+num(last.netR)+' R после расходов. Жду следующую точку.':'Жду следующую точку.';
- const stats=[['Счёт',money(log.state.equity,2)+' USDT'],['Закрыто сделок',done.length],['В плюсе',done.length?done.filter(e=>e.net>0).length:'—'],['В среднем после расходов',done.length?num(done.reduce((s,e)=>s+e.netR,0)/done.length)+' R':'—'],['Отказов',log.events.filter(e=>e.type==='skip').length+(log.forgotten||0)]];
+ const sum=Virtual.summary(log.events),usd=x=>money(x,2)+' USDT',part=x=>' ('+(x*100).toFixed(1).replace('.',',')+'%)',sign=x=>x>0?'+':x<0?'−':'';
+ const stats=[['Внесено',usd(sum.deposited)],['Из них пополнений',sum.refills?sum.refills+' на '+usd(sum.deposited-sum.start):'0'],['Стало',usd(sum.equity)],['Заработано',usd(sum.earned)+part(sum.earnedShare)],['Потеряно',usd(sum.lost)+part(sum.lostShare)],['Итог',sign(sum.net)+usd(Math.abs(sum.net))+part(Math.abs(sum.netShare)).replace('(','('+sign(sum.net))],['Закрыто сделок',done.length],['В плюсе',done.length?done.filter(e=>e.net>0).length:'—'],['В среднем после расходов',done.length?num(done.reduce((s,e)=>s+e.netR,0)/done.length)+' R':'—'],['Отказов',log.events.filter(e=>e.type==='skip').length+(log.forgotten||0)]];
  el('Stats').replaceChildren(...stats.map(([k,x])=>{const d=document.createElement('div'),a=document.createElement('small'),b=document.createElement('b');a.textContent=k+' ';b.textContent=x;d.append(a,b);return d}));
  el('Rows').replaceChildren(...log.events.slice(-60).reverse().map(e=>{
   const tr=document.createElement('tr'),late=e.type!=='enter'&&!e.intime?' Досчитано позже по свечам.':'';
   const cells=e.type==='skip'?['Отказ','',words[e.why](e)]:e.type==='plan'?['План: '+way(e.d).toLowerCase(),'',(e.d>0?'HL после HH':'LH после LL')+', расходы '+Math.round(e.share*100)+'% риска.']:
+   e.type==='refill'?['Пополнение',money(e.amount,0)+' USDT','Денег не хватало на заявку. Внесено всего '+money(e.deposited,0)+' USDT. Это не заработок.']:
    e.type==='enter'?[way(e.d)+' · вход','',money(e.entry,dig)+', стоп '+money(e.stop,dig)+', цель '+money(e.target,dig)]:[way(e.d)+' · выход',num(e.netR)+' R',outs[e.why]+', '+money(e.price,dig)+'. Чистыми '+num(e.net)+' USDT.'];
   [stamp(e.t),...cells.slice(0,2),cells[2]+late].forEach(x=>{const td=document.createElement('td');td.textContent=x;tr.append(td)});return tr;
  }));
@@ -176,7 +189,7 @@ el('Start').onclick=async()=>{
   // Решения только с этой минуты: прошлое в журнал не попадает.
   // initialCursor нужен сверке: если час сменился между запросами времени и свечей, по since его не восстановить.
   const initialCursor=d.closed.at(-1)[0];
-  write({v:1,engine:ENGINE,symbol,tf,since:d.now,initialCursor,state:Trade.create(1000,initialCursor),events:[]});EnotChart.trades(true);step();
+  write({v:1,engine:ENGINE,symbol,tf,risk:Number(el('Risk').value),since:d.now,initialCursor,state:Trade.create(1000,initialCursor),events:[]});EnotChart.trades(true);step();
  }catch(e){feed('lost',e instanceof TypeError?'Нет связи с Binance.':e.message);paint()}
 };
 el('Show').onclick=()=>EnotChart.open(log.symbol,log.tf);
@@ -190,7 +203,7 @@ el('Stop').onclick=()=>{
  if(!confirm('Закончить наблюдение и начать с чистого счёта? Журнал сначала скачается файлом.'))return;
  save();clearTimeout(timer);job?.abort();job=null;
  try{localStorage.removeItem(KEY)}catch{}
- log=null;open=null;bad='';feed('wait','');paint();
+ log=null;open=null;bad='';checkedAt=0;sure=false;feed('wait','');paint();
 };
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&log&&writer&&!job)step()});
 function begin(){
@@ -203,6 +216,20 @@ if(navigator.locks)navigator.locks.request('enot-trial',{ifAvailable:true},lock=
  if(lock){begin();return new Promise(()=>{})}
  read();log=null;paint();
 });else begin();
+})();
+// Вкладка «Проверка», виртуальный счёт: числа из trials.json, без пересчёта.
+(()=>{
+const T=/* TRIALS */null,$=id=>document.getElementById(id),whole=x=>Math.round(x).toLocaleString('ru-RU'),part=x=>(x*100).toFixed(1).replace('.',',')+'%',sign=x=>x>0?'+':x<0?'−':'';
+const names={history:'30 месяцев подряд',fixed:'Постоянный риск, плечо 10',months:'Каждый месяц новый счёт',random:'Случайный рынок'};
+const main=T.packs.filter(p=>p.pack==='history');
+$('vaVerdict').textContent=T.packs.some(p=>p.pack!=='random'&&p.net>0)?'Есть пачки с плюсом, нужна новая проверка':'Сейчас виртуальный счёт теряет деньги';
+$('vaWhy').textContent=main.map(p=>'Риск '+p.risk*100+'% на сделку: внесли '+whole(p.deposited)+' USDT, стало '+whole(p.equity)+', итог '+sign(p.net)+whole(Math.abs(p.net))+' USDT, '+sign(p.net)+part(Math.abs(p.netShare))+'.').join(' ');
+for(const p of T.packs){
+ const tr=document.createElement('tr');if(p.pack==='history')tr.dataset.main='';
+ const cells=[names[p.pack]+' · риск '+p.risk*100+'%',p.pack==='random'?'Придумано':'История',whole(p.deposited),p.refills+(p.refills?' на '+whole(p.deposited-p.start):''),whole(p.equity),'+'+whole(p.earned)+' · '+part(p.earnedShare),'−'+whole(p.lost)+' · '+part(p.lostShare),sign(p.net)+whole(Math.abs(p.net))+' · '+sign(p.net)+part(Math.abs(p.netShare)),whole(p.trades),p.plus+' из '+p.runs,part(p.dropShare)];
+ for(const c of cells){const td=document.createElement('td');td.textContent=c;tr.append(td)}
+ tr.children[7].style.color=p.net>0?'var(--mint)':'var(--amber)';$('vaRows').append(tr);
+}
 })();
 // Вкладка «Проверка»: числа из progress.json, без пересчёта.
 (()=>{

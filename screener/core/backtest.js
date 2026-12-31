@@ -5,11 +5,11 @@ const Market=require('./market.js'),Trade=require('./trade.js');
 const WEEK=7*864e5,CLOSED=Date.UTC(2026,6,1),COINS=200,BOOT=2000;
 const versions=['15m','1h','4h'].flatMap(tf=>[1,2,3].map(width=>({tf,width,main:tf==='1h'&&width===1})));
 function random(seed){return ()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296}}
-// Только полные старшие свечи, границы UTC.
-function group(rows,tf){
+// Только полные старшие свечи, границы UTC. ended: монету сняли с торгов, её последняя неполная свеча уже не изменится и остаётся.
+function group(rows,tf,ended=false){
  if(tf==='15m')return rows;
  const step={'1h':4,'4h':16}[tf],size=step*900000,out=[];
- for(let i=rows.findIndex(r=>r[0]%size===0);i>=0&&i+step<=rows.length;i+=step){
+ for(let i=rows.findIndex(r=>r[0]%size===0);i>=0&&(i+step<=rows.length||ended&&i<rows.length);i+=step){
   const g=rows.slice(i,i+step);
   out.push([g[0][0],g[0][1],Math.max(...g.map(r=>r[2])),Math.min(...g.map(r=>r[3])),g.at(-1)[4],g.reduce((s,r)=>s+r[5],0)]);
  }
@@ -32,9 +32,15 @@ function study(v,sets){
  // Порядок монет задаём сами: от него зависят монетки и просадка при выходах в одно время.
  sets=[...sets].sort((a,b)=>a.symbol<b.symbol?-1:a.symbol>b.symbol?1:0);
  const cfg={...Trade.base,width:v.width},first=Math.min(...sets.map(s=>s.rows[0][0])),last=Math.max(...sets.map(s=>s.rows.at(-1)[0])),weeks=Math.floor((last-first)/WEEK)+1;
- const data=sets.map(s=>{const rows=Market.validate(group(s.rows,v.tf),v.tf);return {...s,rows,at:Trade.decisions(rows,v.width)}});
- const run=flip=>data.map(s=>{const state=Trade.create();return {state,symbol:s.symbol,events:Trade.advance(state,s.rows,v.tf,cfg,{at:s.at,funding:s.funding,flip})}});
+ const data=sets.map(s=>{const rows=Market.validate(group(s.rows,v.tf,!!s.ended),v.tf);return {...s,rows,at:Trade.decisions(rows,v.width)}});
+ // Сделку, открытую при снятии монеты, закрывает Trade.finish. bad: рядом плохой исход, правила в VIRTUAL.md.
+ const run=(flip,bad=false)=>data.map(s=>{
+  const state=Trade.create(),opt={at:s.at,funding:s.funding,flip},events=Trade.advance(state,s.rows,v.tf,cfg,opt);
+  if(s.ended)events.push(...Trade.finish(state,s.rows,v.tf,cfg,opt,'delisted',bad));
+  return {state,symbol:s.symbol,events};
+ });
  const real=run(null),exits=real.flatMap(x=>x.events.filter(e=>e.type==='exit').map(e=>({...e,symbol:x.symbol}))).sort((a,b)=>a.t-b.t);
+ const dead=exits.filter(e=>e.why==='delisted'),worst=dead.length?run(null,true).flatMap(x=>x.events.filter(e=>e.type==='exit')):[];
  const why={},skips={};
  for(const x of real)for(const e of x.events){if(e.type==='exit')why[e.why]=(why[e.why]||0)+1;if(e.type==='skip')skips[e.why]=(skips[e.why]||0)+1}
  let peak=0,total=0,drop=0;const curve=new Array(weeks).fill(0);
@@ -48,14 +54,32 @@ function study(v,sets){
   costR:mean(exits.map(e=>e.costs/(Math.abs(e.entry-e.stop)*e.qty))),fundingR:mean(exits.map(e=>e.funding/(Math.abs(e.entry-e.stop)*e.qty))),
   wins:mean(exits.map(e=>+(e.net>0))),halves:[mean(exits.filter(e=>e.opened<half).map(e=>e.netR)),mean(exits.filter(e=>e.opened>=half).map(e=>e.netR))],
   coin:{mean:mean(coin),low:quantile(coin,.025),high:quantile(coin,.975),beaten:coin.filter(x=>x<net).length/COINS},
+  ...(dead.length?{delisted:{trades:dead.length,netR:mean(dead.map(e=>e.netR)),badNetR:mean(worst.filter(e=>e.why==='delisted').map(e=>e.netR)),allBadNetR:mean(worst.map(e=>e.netR))}}:{}),
   totalR:total,dropR:drop,why,skips,symbols:Object.fromEntries(real.map(x=>[x.symbol,{trades:x.events.filter(e=>e.type==='exit').length,netR:mean(x.events.filter(e=>e.type==='exit').map(e=>e.netR)),equity:x.state.equity}])),
   curve:curve.map(x=>+x.toFixed(2)),digest:crypto.createHash('sha256').update(JSON.stringify(exits)).digest('hex')};
 }
+// Конец торгов из check.jsonl загрузчика: минута последней сделки. Файла нет — ничего не знаем, сделка остаётся открытой.
+function endings(folder){
+ const file=path.join(folder,'check.jsonl'),out=new Map();
+ if(!fs.existsSync(file))return null;
+ for(const line of fs.readFileSync(file,'utf8').split('\n').filter(Boolean)){
+  const {symbol,ended=null}=JSON.parse(line);
+  if(!symbol||out.has(symbol)||ended!==null&&!Number.isSafeInteger(ended))throw Error('Непонятная строка в check.jsonl: '+symbol);
+  out.set(symbol,ended);
+ }
+ return out;
+}
 function load(folder){
+ const ends=endings(folder);
  return fs.readdirSync(folder).filter(f=>f.endsWith('.json')).sort().map(f=>{
   const s=JSON.parse(fs.readFileSync(path.join(folder,f),'utf8'));
   if(s.rows.at(-1)[0]>=CLOSED)throw Error('В данных закрытый период: '+f);
-  Market.validate(s.rows,'15m');return s;
+  Market.validate(s.rows,'15m');
+  if(!ends)return s;
+  if(!ends.has(s.symbol))throw Error('В check.jsonl нет монеты '+s.symbol);
+  const ended=ends.get(s.symbol),last=s.rows.at(-1)[0];
+  if(ended!==null&&!(ended>last&&ended<=last+900000))throw Error('Конец торгов не совпал с последней свечой: '+s.symbol);
+  return {...s,ended};
  });
 }
 module.exports={group,interval,study,load,versions,random};
@@ -71,5 +95,6 @@ else if(require.main===module){
   const f=(x,n=3)=>(x>=0?'+':'')+x.toFixed(n);
   console.log('версия     сделок  до расх.  чистый R  [95%]               монетка [95%]        лучше монеток  выигр.  половины');
   for(const v of out)console.log(`${(v.tf+' ×'+v.width+(v.main?' *':'')).padEnd(10)} ${String(v.trades).padStart(6)}  ${f(v.grossR)}   ${f(v.netR)}   [${v.interval.map(x=>f(x)).join(' ')}]   ${f(v.coin.mean)} [${f(v.coin.low)} ${f(v.coin.high)}]  ${(v.coin.beaten*100).toFixed(0).padStart(3)}%   ${(v.wins*100).toFixed(1)}%  ${v.halves.map(x=>f(x)).join(' ')}`);
+  for(const v of out)if(v.delisted)console.log(`${v.tf} ×${v.width}: закрыто при снятии монеты ${v.delisted.trades}, в среднем ${f(v.delisted.netR)} R, при плохом исходе ${f(v.delisted.badNetR)} R. Все сделки тогда ${f(v.delisted.allBadNetR)} R вместо ${f(v.netR)} R`);
  });
 }

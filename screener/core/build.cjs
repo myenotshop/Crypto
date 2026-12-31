@@ -23,13 +23,17 @@ function build(){
   read('chart.html').replace('<!-- LICENSES -->',()=>escape(licenses)).trim()+'\n'+read('trader.html').trim());
  const chart=read('chart.js').replace('/* HISTORY */{}',()=>read('history.json').trim());
  // Номер правил меняется вместе с движком: старый журнал не смешивается с новым.
- const id=crypto.createHash('sha256').update(read('trade.js')+read('market.js')).digest('hex').slice(0,12);
+ const id=crypto.createHash('sha256').update(read('trade.js')+read('market.js')+read('account.js')).digest('hex').slice(0,12);
  const progress=JSON.parse(read('progress.json'));
  const hash=f=>crypto.createHash('sha256').update(read(f)).digest('hex').slice(0,12);
  if(progress.engine!==hash('trade.js')||progress.marks!==hash('market.js'))throw Error('Движок изменился после бэктеста. Запусти backtest.js заново.');
  for(const v of progress.versions){delete v.curve;delete v.digest;delete v.symbols}
- const trader=read('trader.js').replace('/* ENGINE_ID */',id).replace('/* PROGRESS */null',()=>JSON.stringify(progress));
- put('</body>',[read('vendor','lightweight-charts-5.4.0.js'),read('market.js'),read('trade.js'),chart,trader].map(s=>'<script>\n'+s.trim()+'\n</script>').join('')+'</body>');
+ const trials=JSON.parse(read('trials.json'));
+ if(trials.engine!==hash('trade.js')||trials.account!==hash('account.js')||trials.marks!==hash('market.js'))throw Error('Движок изменился после испытаний счёта. Запусти trials.js заново.');
+ const guard=JSON.parse(read('guard.json'));
+ if(guard.engine!==hash('guard.js')||guard.broken)throw Error('Защита изменилась после проверки обрывами. Запусти storm.cjs заново.');
+ const trader=read('trader.js').replace('/* ENGINE_ID */',id).replace('/* TRIALS */null',()=>JSON.stringify(trials)).replace('/* PROGRESS */null',()=>JSON.stringify(progress));
+ put('</body>',[read('vendor','lightweight-charts-5.4.0.js'),read('market.js'),read('trade.js'),read('account.js'),read('guard.js'),chart,trader,read('drill.js').replace('/* GUARD */null',()=>JSON.stringify(guard))].map(s=>'<script>\n'+s.trim()+'\n</script>').join('')+'</body>');
  for(const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(m[1]);
  return html;
 }

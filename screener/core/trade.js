@@ -3,8 +3,11 @@
 // Решение принимается на закрытии свечи, исполнение начинается со следующей. Настоящих заявок нет.
 const Trade=(()=>{
 const M=typeof Market==='undefined'?require('./market.js'):Market;
-const base={width:1,target:2,buffer:.1,atr:14,fee:.0005,slip:.0002,maxCost:.25,risk:.01,leverage:1};
-const create=(equity=1000,cursor=-1)=>({cursor,equity,pos:null,plan:null});
+const base={width:1,target:2,buffer:.1,atr:14,fee:.0005,slip:.0002,maxCost:.25,risk:.01,leverage:1,refill:true,least:5,late:120000};
+// stake: если задан, риск считается от него, а не от текущего счёта.
+// late: решение, увиденное позже чем через столько мс после закрытия свечи, в сделку не превращается. Нужен opt.now, правила в GUARD.md.
+// refill: когда денег не хватает на заявку в least USDT, счёт пополняется на начальную сумму start. Правила в VIRTUAL.md.
+const create=(equity=1000,cursor=-1,start=equity)=>({cursor,start,equity,deposited:equity,refills:0,pos:null,plan:null});
 // Все структурные решения заранее по индексу подтверждающей свечи. Метка известна только с этой свечи.
 function decisions(rows,width){
  const at=new Map(),tag={};
@@ -47,6 +50,22 @@ function close(state,rows,i,tf,cfg,opt,price,why){
  state.equity+=net;state.pos=null;
  return {type:'exit',t:M.next(rows[i][0],tf),bar:rows[i][0],d:p.d,opened:p.t,entry:p.entry,stop:p.stop,target:p.target,price,why,qty:p.qty,gross,costs,funding:paid,net,r:gross/money,netR:net/money,equity:state.equity};
 }
+const amount=(equity,price,stop,cfg)=>Math.min((cfg.stake||equity)*cfg.risk/(Math.abs(price-stop)+side(cfg)*(price+stop)),equity*cfg.leverage/price);
+const enough=(equity,price,stop,cfg)=>amount(equity,price,stop,cfg)*price>=cfg.least*(1-1e-9)&&equity>=(cfg.stake||0)*cfg.risk*(1-1e-9);
+// Конец данных. why 'delisted': монету сняли с торгов. bad: худшая цена последних суток или стоп, что хуже.
+function finish(state,rows,tf,cfg=base,opt={},why='delisted',bad=false){
+ state.plan=null;
+ const p=state.pos;let i=rows.length-1;
+ if(!p)return [];
+ // После снятия архив ещё пишет пустые свечи, цены в них нет.
+ while(rows[i][5]===0&&rows[i][0]>p.t)i--;
+ let price=rows[i][4];
+ if(bad){
+  const day=rows.slice(0,i+1).filter(r=>r[0]>=M.next(rows[i][0],tf)-864e5);
+  price=p.d>0?Math.min(p.stop,...day.map(r=>r[3])):Math.max(p.stop,...day.map(r=>r[2]));
+ }
+ return [close(state,rows,i,tf,cfg,opt,price,why)];
+}
 // Обработать закрытые свечи после state.cursor. Состояние обычный JSON, его можно сохранить и продолжить.
 function advance(state,rows,tf,cfg=base,opt={}){
  const at=opt.at||decisions(rows,cfg.width),out=[];
@@ -55,12 +74,13 @@ function advance(state,rows,tf,cfg=base,opt={}){
  for(;i<rows.length;i++){
   const [t,o,h,l,c]=rows[i];
   if(state.plan){
-   const p=state.plan;state.plan=null;
-   const risk=p.d*(o-p.stop);
+   const p=state.plan,risk=p.d*(o-p.stop);
    if(t!==p.bar)throw Error('Пропущена свеча входа.');
+   state.plan=null;
    if(risk<=0)out.push({type:'skip',t,d:p.d,why:'gap'});
+   else if(!enough(state.equity,o,p.stop,cfg))out.push({type:'skip',t,d:p.d,why:'money'});
    else{
-    const qty=Math.min(state.equity*cfg.risk/(risk+side(cfg)*(o+p.stop)),state.equity*cfg.leverage/o);
+    const qty=amount(state.equity,o,p.stop,cfg);
     state.pos={d:p.d,t,entry:o,stop:p.stop,target:o+p.d*cfg.target*risk,risk,qty};
     out.push({type:'enter',...state.pos});
    }
@@ -84,7 +104,15 @@ function advance(state,rows,tf,cfg=base,opt={}){
    if(opt.flip?.()){const far=Math.abs(c-stop);d=-d;stop=c-d*far}
    const share=side(cfg)*2*c/Math.abs(c-stop);
    if(!(share<=cfg.maxCost)){skip('cost',{share});continue}
-   if(state.equity<=0){skip('money');continue}
+   if(opt.now-known>cfg.late){skip('late');continue}
+   // Вносим столько раз, сколько нужно на заявку. Если не помогут и десять, не вносим ничего.
+   let times=0;
+   while(times<=10&&!enough(state.equity+times*state.start,c,stop,cfg))times++;
+   if(times>(cfg.refill?10:0)){skip('money');continue}
+   for(;times;times--){
+    state.equity+=state.start;state.deposited+=state.start;state.refills++;
+    out.push({type:'refill',t:known,amount:state.start,equity:state.equity,deposited:state.deposited,count:state.refills});
+   }
    state.plan={d,stop,bar:known};
    out.push({type:'plan',t:known,d,stop,tag:s.tag,other:s.other,point:s.t,price:c,share});
   }
@@ -92,6 +120,6 @@ function advance(state,rows,tf,cfg=base,opt={}){
  }
  return out;
 }
-return {base,create,decisions,advance,atr};
+return {base,create,decisions,advance,finish,atr};
 })();
 if(typeof module!=='undefined')module.exports=Trade;
