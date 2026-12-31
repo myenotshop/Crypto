@@ -30,16 +30,18 @@ class Table(unittest.TestCase):
     def test_all_coins(self): self.assertEqual(ask([row('*')], 'FIGHTUSDT')['verdict'], 'видели')
     def test_names(self):
         for s in ('BTC', 'btcusdt', 'BTC/USDT', 'BTCUSDT.P', 'BTC-USDT'): self.assertEqual(ask([row()], s)['verdict'], 'видели', s)
-        for have, want in (('1000PEPE', 'PEPEUSDT'), ('PEPE', '1000PEPEUSDT'), ('BABYDOGE', '1MBABYDOGEUSDT'), ('PERP', 'PERPUSDT'), ('RLUSD', 'RLUSDUSDT'), ('USDC', 'USDCUSDT'), ('1INCH', '1INCHUSDT'), ('42', '42USDT')):
+        for have, want in (('1000PEPE', 'PEPEUSDT'), ('PEPE', '1000PEPEUSDT'), ('BABYDOGE', '1MBABYDOGEUSDT'), ('PERP', 'PERPUSDT'), ('RLUSD', 'RLUSDUSDT'), ('USDC', 'USDCUSDT'), ('1INCH', '1INCHUSDT'), ('1M', '1MUSDT'), ('USDC', 'USDC'), ('USDT', 'USDT'), ('BTC', 'BTCUSDC'), ('42', '42USDT')):
             self.assertEqual(ask([row(have)], want)['verdict'], 'видели', want)
         self.assertEqual(ask([row('1INCH')], 'INCHUSDT')['verdict'], 'видели другую монету за это время')
         with self.assertRaises(ValueError): ask([row()], 'BTCUSD')
+        self.assertEqual([seen.plain(x) for x in ('1M', '1000', '1000PEPE', '42')], ['1M', '1000', 'PEPE', '42'])
     def test_refuse(self):
         for a, b in (('2026-03-20', '2026-03-10'), ('2026-03-10', '2026-03-10'), ('10.03.2026', '2026-03-20'), ('2026-02-30', '2026-03-20')):
             with self.assertRaises(ValueError): ask([row()], a=a, b=b)
         with self.assertRaises(ValueError): ask([row()], 'монета')
 
 class Rules(unittest.TestCase):
+    def test_utc(self): self.assertEqual(seen.when('2026-01-01').timestamp(), 1767225600)
     def test_never_clean(self):
         for rows in ([], [row()], [row('ETH')], [row(start='', end='')]):
             r = ask(rows, a='2020-01-01', b='2020-02-01'); self.assertIs(r['clean'], False)
@@ -69,6 +71,14 @@ class Rules(unittest.TestCase):
         o = seen.overlap(rows, 'A', 'C'); self.assertEqual((o['start'], o['gap']), (None, 10))
         self.assertEqual(seen.overlap(rows, 'D', 'B')['coins'], ['ETH', 'SOL'])
         self.assertEqual(seen.overlap(rows, 'B', 'D')['coins'], ['ETH', 'SOL'])
+
+    def test_map_edges(self):
+        m = seen.month_map([row(start='2025-12-31T12:00', end='2026-01-01')], 'BTC')
+        self.assertEqual((m[2025], m[2026]), ('·' * 11 + 'И', '·' * 12))
+    def test_map(self):
+        rows = [row(start='2026-03-31T23:59', end='2026-05-01'), row(start='2026-06-01', end='2026-12-31', level='цена'), row(start='2026-05-10', end='2026-05-11', level='качество'), row(start='', end='', id='V')]
+        m = seen.month_map(rows, 'BTC'); self.assertEqual((list(m)[0], list(m)[-1]), (2020, 2026))
+        self.assertEqual((m[2025], m[2026]), ('·' * 12, '··ИИкЦЦЦЦЦЦЦ'))
 
 class File(unittest.TestCase):
     def load(self, *rows):

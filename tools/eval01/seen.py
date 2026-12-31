@@ -2,6 +2,7 @@
 
 python3 seen.py BTCUSDT 2026-07-01 2026-10-01      начало включено, конец исключён, UTC
 python3 seen.py --overlap HQ-ZEC-TEST BT-LEVEL-02   общие монеты и общее время двух записей
+python3 seen.py --map BTC ETH LINK                  по месяцам: И исход, Ц цена, к полнота, · нет записи
 
 Ответа «чисто» нет. Сильнее всего бывает «ещё не наступило на дату реестра»."""
 import csv, datetime as dt, json, re, sys
@@ -78,6 +79,13 @@ def overlap(rows, x, y):
     gap = max(0, (a - b).total_seconds() / 86400)
     return dict(coins=None if both is None else sorted(both), start=a if a < b else None, end=b if a < b else None, gap=gap)
 
+def month_map(rows, symbol):
+    out = {}
+    for y in range(2020, int(ASOF[:4])):
+        edge = [f'{y}-{m:02d}-01' for m in range(1, 13)] + [f'{y + 1}-01-01']
+        out[y] = ''.join({'исход': 'И', 'цена': 'Ц', 'качество': 'к'}.get(ask(rows, symbol, a, b)['level'], '·') for a, b in zip(edge, edge[1:]))
+    return out
+
 def line(r, gap=None):
     span = f"{r['start'] or 'неизвестно'} … {r['end'] or 'неизвестно'}"
     return f"  {r['id']} · {r['who']} · {r['series']} · {span} · {r['level']} · {r['source']}" + ('' if gap is None else f' · в {gap:.1f} дн.')
@@ -99,6 +107,9 @@ def main(a):
     if len(a) == 3 and a[0] == '--overlap':
         o = overlap(rows, a[1], a[2]); coins = 'неизвестно' if o['coins'] is None else ' '.join(o['coins']) or 'нет'
         print(f"Общие монеты: {coins}\nОбщее время:", f"{o['start']:%Y-%m-%d %H:%M} … {o['end']:%Y-%m-%d %H:%M}" if o['start'] else f"нет, между окнами {o.get('gap', 0):.1f} дн.")
+    elif len(a) > 1 and a[0] == '--map':
+        for c in a[1:]: print(coin(c).ljust(9), ' '.join(f'{y} {v}' for y, v in month_map(rows, c).items()))
+        print('И исход · Ц цена · к полнота · точка — нет записи, чистота не доказана')
     elif len(a) == 3: print(report(*a, ask(rows, *a)))
     else: raise SystemExit(__doc__)
 
