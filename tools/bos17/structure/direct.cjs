@@ -9,6 +9,7 @@ const modulePath=path.resolve(moduleFile);
 const {scan,context}=require(modulePath);
 assert.equal(hash(fs.readFileSync(modulePath)),fs.readFileSync(path.join(__dirname,'structure.sha256'),'utf8').trim());
 const manifest=new Map(fs.readFileSync(path.join(__dirname,'../binance/manifest.csv'),'utf8').trim().split(/\r?\n/).slice(1).map(s=>{const r=s.split(',');return [r[0],r[4]]}));
+const points=[['asset','tf','period','touch_s','break_direction','past24','pilot','new','pilot_A','pilot_B','prior_confirmed_A','prior_known_s','current_B','current_known_s','comparison']];
 const reports=[],coverage=[['variant','asset','tf','period','bars','HH_LL','HL_LH','BOS','localCandidates','pilot','samePierceLevel','firstOrNoTarget','noPierce','noClose','ended','edge','episodes']];
 function processSeries(b,asset,tf,period,allowReturn){
  validate(b,tf);
@@ -52,6 +53,27 @@ function processSeries(b,asset,tf,period,allowReturn){
   assert.ok(e.at<p&&p<=j&&d*(goal-ref)>0&&d*(stop-ref)<0);
   events.push(e);
  }
+ if(!allowReturn){
+  const step=t[1]-t[0];
+  const key=e=>e.p+':'+e.direction;
+  const byKey=es=>new Map(es.map(e=>[key(e),e]));
+  const left=byKey(pilot),right=byKey(events);
+  assert.equal(left.size,pilot.length);assert.equal(right.size,events.length);
+  for(const k of new Set([...left.keys(),...right.keys()])){
+   const x=left.get(k),y=right.get(k),e=x||y,p=e.p;
+   // Replay to BEFORE the first touched bar, including only completed CONF.
+   const view=scan(a.slice(0,p)),last=view.events.at(-1);
+   const current=last?.type==='CONF'&&last.d===-e.direction?last:null;
+   const prev=current?view.events.at(-2):null;
+   const prior=prev?.type==='CONF'&&prev.d===current.d?prev:null;
+   if(y){assert.equal(current?.ref,y.ref);assert.equal(prior?.ref,y.goal);assert.equal(current.at,y.at)}
+   const label=!current?'no_same_guard':!prior?'first_after_start_or_BOS':!x?'new_only':
+      x.ref!==current.ref?'other_B':x.goal!==prior.ref?'other_A':'same_AB';
+   const trend=require(modulePath).direction(a,p-1);
+   points.push([asset,tf,period,t[p],e.direction,p<24?'unknown':trend===1?'up':trend===-1?'down':'unclear',+!!x,+!!y,
+    x?.goal,x?.ref,prior?.ref,prior?t[prior.at]+step:'',current?.ref,current?t[current.at]+step:'',label]);
+  }
+ }
  const same=events.filter(e=>old.has([e.p,e.direction,e.ref].join('/'))).length;
  const local=allowReturn?'':context(a,tf,s).flags.length;
  coverage.push([variant,asset,tf,period,n,s.marks.length-support.length,support.length,s.events.filter(e=>e.type==='BOS').length,local,pilot.length,same,...Object.values(nr),events.length]);
@@ -70,6 +92,7 @@ for(const period of ['older','recent'])for(const asset of ['BTC','ETH','SOL','XR
 fs.mkdirSync(out,{recursive:true});
 const write=(name,rows)=>fs.writeFileSync(path.join(out,name+'.csv'),rows.map(r=>r.join(',')).join('\n')+'\n');
 write('selection',coverage);
+write('prior',points);
 const sums=[['variant','tf','period','signal','episodes','signals','filled','net6_bp_per_entry','net6_bp_per_episode']];
 for(const variant of ['held','thirdReturn'])for(const tf of ['15m','1h','1m','3m'])for(const period of ['older','recent','both']){
  const es=reports.filter(e=>e.variant===variant&&e.tf===tf&&(period==='both'||period===e.period));
