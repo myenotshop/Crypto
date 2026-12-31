@@ -1,0 +1,20 @@
+{
+  "clean": 2324,
+  "changed": 529,
+  "original": 4314,
+  "addresses": 861,
+  "rejected": 4080,
+  "base": "787326072b19226829c69604ed18757ec5c351ec",
+  "peer": "c5a626388ee47f5ea1dfeb1a3abf20616b615c67",
+  "covered": 2324,
+  "sources": 53,
+  "visible": 529,
+  "records": 861,
+  "oldTouched": 73,
+  "oldRefs": 95,
+  "actualChanges": 73,
+  "added": 508,
+  "anchors": 149,
+  "joined": 1149,
+  "hash": "3e44c3ae49821f9aed5706080fb16d3e1aa6adfc36087d5a20891c41ed076c7e"
+}
