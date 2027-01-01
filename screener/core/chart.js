@@ -141,9 +141,9 @@ function pullback(c){
  const far=c.pulled();
  return Math.max(0,(c.side*c.tip.price-far)/Math.abs(c.tip.price-c.base.price));
 }
-// Направление на четырёх периодах, 02.2 и №984–1022: каждый считается сам по своим закрытым свечам до одного момента.
+// Направление на пяти периодах, 02.2, №970–975, 984–1022 и 1952–1957 (день и неделя прежде всего): каждый считается сам по своим закрытым свечам до одного момента.
 // Слом на младшем старший не меняет. Чужие периоды берутся с биржи, когда у них закрылась новая свеча.
-const LADDER=['1d','4h','1h','15m'];
+const LADDER=['1w','1d','4h','1h','15m'];
 let extra={symbol:'',rows:{},note:{},short:{},busy:null,wait:0};
 function ladder(rows){
  const T=Market.next(rows.at(-1)[0],shown.tf);
@@ -251,7 +251,7 @@ function mark(){
  const sw=s&&view.swings?Lesson1.swings(rows).filter(x=>wanted(!x.high)):[];
  picture.set(s&&{rows,points:current.map(m=>({...m,color:m.tag==='HH'||m.tag==='HL'?picture.UP:picture.DOWN})),lines:s.events,fakes:s.fakes,path:s.path,swings:sw,chosen:q});
  const steps=s?ladder(rows):[],show1=x=>!x.say?'нет данных':x.say.direction>0?'▲ рост':x.say.direction<0?'▼ снижение':'жду';
- el('Ladder').replaceChildren(...steps.map(x=>{const b=document.createElement('span');b.textContent=({'1d':'День','4h':'4 ч','1h':'1 ч','15m':'15 м'})[x.tf]+': '+show1(x);b.title=[x.say?.why,x.note].filter(Boolean).join('. ');if(x.tf===shown.tf)b.className='now';return b}));
+ el('Ladder').replaceChildren(...steps.map(x=>{const b=document.createElement('span');b.textContent=({'1w':'Неделя','1d':'День','4h':'4 ч','1h':'1 ч','15m':'15 м'})[x.tf]+': '+show1(x);b.title=[x.say?.why,x.note].filter(Boolean).join('. ');if(x.tf===shown.tf)b.className='now';return b}));
  el('Ladder').hidden=el('LadderNote').hidden=!s;
  root.dataset.ladder=steps.map(x=>x.tf+':'+(x.say?x.say.direction:'?')).join(' ');
  if(s)others();
