@@ -1,0 +1,2267 @@
+{
+  "node": "v24.24.0",
+  "digest": {
+    "keeper.js": "5d18ecf3874bb7b2360a24f0544fbe2b1a20a9b2668eb157891030350c1b4199",
+    "source.js": "f21176ec9872b83e14c86e9a9ea15a3061cd6fe919b07573f76db020a77c97a2",
+    "market.js": "07f61183c0ddd9bd82c485475559ab4346b04ade1da7256a60c7e55938c3f87e",
+    "account.js": "560de4b7cbd8435a8b85b8de91d825b356f8850cfaa42a571ab16a603ed78132",
+    "trade.js": "68cacc8ba378401bb8e21ac970b30c9c40919f43351a84bb41587d9ac49c9dea"
+  },
+  "total": 29,
+  "failed": [
+    "lag-45001",
+    "lag-50000",
+    "lag-85000",
+    "lag-89999",
+    "lag-90000",
+    "cold-45001",
+    "cold-90000",
+    "restart-85s",
+    "long-gap-72h",
+    "outer-limit-running",
+    "lag-plus-idle",
+    "stale-clock-and-flat-klines"
+  ],
+  "results": [
+    {
+      "name": "lag-0",
+      "repeat": true,
+      "samples": [
+        {
+          "ms": 45000,
+          "accepted": true,
+          "reason": "",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 0,
+          "displayedAgeMs": 0,
+          "steady": true,
+          "gaps": []
+        },
+        {
+          "ms": 45001,
+          "accepted": true,
+          "reason": "",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 0,
+          "displayedAgeMs": 0,
+          "steady": true,
+          "gaps": []
+        },
+        {
+          "ms": 314999,
+          "accepted": true,
+          "reason": "",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 0,
+          "displayedAgeMs": 0,
+          "steady": true,
+          "gaps": []
+        },
+        {
+          "ms": 315000,
+          "accepted": true,
+          "reason": "",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 0,
+          "displayedAgeMs": 0,
+          "steady": true,
+          "gaps": []
+        },
+        {
+          "ms": 315001,
+          "accepted": true,
+          "reason": "",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 0,
+          "displayedAgeMs": 0,
+          "steady": true,
+          "gaps": []
+        },
+        {
+          "ms": 330000,
+          "accepted": true,
+          "reason": "",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 0,
+          "displayedAgeMs": 0,
+          "steady": true,
+          "gaps": []
+        }
+      ],
+      "resume": {
+        "ms": 345000,
+        "accepted": true,
+        "reason": "",
+        "protection": "ok",
+        "alive": true,
+        "seenOffsetMs": 0,
+        "displayedAgeMs": 0,
+        "steady": true,
+        "gaps": []
+      },
+      "ok": true
+    },
+    {
+      "name": "lag-45000",
+      "repeat": true,
+      "samples": [
+        {
+          "ms": 45000,
+          "accepted": false,
+          "reason": "Источник отстаёт или замер.",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 45000,
+          "displayedAgeMs": 45000,
+          "steady": true,
+          "gaps": []
+        },
+        {
+          "ms": 45001,
+          "accepted": false,
+          "reason": "Источник отстаёт или замер.",
+          "protection": "unknown",
+          "alive": false,
+          "seenOffsetMs": 45001,
+          "displayedAgeMs": 45001,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": null,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        },
+        {
+          "ms": 314999,
+          "accepted": false,
+          "reason": "Источник отстаёт или замер.",
+          "protection": "unknown",
+          "alive": false,
+          "seenOffsetMs": 314999,
+          "displayedAgeMs": 314999,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": null,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        },
+        {
+          "ms": 315000,
+          "accepted": true,
+          "reason": "",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 45000,
+          "displayedAgeMs": 0,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": 1735717770000,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        },
+        {
+          "ms": 315001,
+          "accepted": true,
+          "reason": "",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 45000,
+          "displayedAgeMs": 0,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": 1735717770000,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        },
+        {
+          "ms": 330000,
+          "accepted": true,
+          "reason": "",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 45000,
+          "displayedAgeMs": 0,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": 1735717770000,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        }
+      ],
+      "resume": {
+        "ms": 375000,
+        "accepted": true,
+        "reason": "",
+        "protection": "ok",
+        "alive": true,
+        "seenOffsetMs": 0,
+        "displayedAgeMs": 0,
+        "steady": false,
+        "gaps": [
+          {
+            "from": 1735717500000,
+            "to": 1735717770000,
+            "why": [
+              "source"
+            ],
+            "trade": true
+          },
+          {
+            "from": 1735717785000,
+            "to": 1735717875000,
+            "why": [
+              "source"
+            ],
+            "trade": true
+          }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "name": "lag-45001",
+      "repeat": true,
+      "samples": [
+        {
+          "ms": 45000,
+          "accepted": false,
+          "reason": "Источник отстаёт или замер.",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 45000,
+          "displayedAgeMs": 45000,
+          "steady": true,
+          "gaps": []
+        },
+        {
+          "ms": 45001,
+          "accepted": false,
+          "reason": "Источник отстаёт или замер.",
+          "protection": "unknown",
+          "alive": false,
+          "seenOffsetMs": 45001,
+          "displayedAgeMs": 45001,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": null,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        },
+        {
+          "ms": 314999,
+          "accepted": false,
+          "reason": "Источник отстаёт или замер.",
+          "protection": "unknown",
+          "alive": false,
+          "seenOffsetMs": 314999,
+          "displayedAgeMs": 314999,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": null,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        },
+        {
+          "ms": 315000,
+          "accepted": true,
+          "reason": "",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 45001,
+          "displayedAgeMs": 0,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": 1735717769999,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        },
+        {
+          "ms": 315001,
+          "accepted": true,
+          "reason": "",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 45001,
+          "displayedAgeMs": 0,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": 1735717769999,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        },
+        {
+          "ms": 330000,
+          "accepted": true,
+          "reason": "",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 45001,
+          "displayedAgeMs": 0,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": 1735717769999,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        }
+      ],
+      "resume": {
+        "ms": 375000,
+        "accepted": true,
+        "reason": "",
+        "protection": "ok",
+        "alive": true,
+        "seenOffsetMs": 0,
+        "displayedAgeMs": 0,
+        "steady": false,
+        "gaps": [
+          {
+            "from": 1735717500000,
+            "to": 1735717769999,
+            "why": [
+              "source"
+            ],
+            "trade": true
+          },
+          {
+            "from": 1735717784999,
+            "to": 1735717875000,
+            "why": [
+              "source"
+            ],
+            "trade": true
+          }
+        ]
+      },
+      "ok": false,
+      "error": "ложное подтверждение в 315000 мс",
+      "at": "109:7"
+    },
+    {
+      "name": "lag-50000",
+      "repeat": true,
+      "samples": [
+        {
+          "ms": 45000,
+          "accepted": false,
+          "reason": "Источник отстаёт или замер.",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 45000,
+          "displayedAgeMs": 45000,
+          "steady": true,
+          "gaps": []
+        },
+        {
+          "ms": 45001,
+          "accepted": false,
+          "reason": "Источник отстаёт или замер.",
+          "protection": "unknown",
+          "alive": false,
+          "seenOffsetMs": 45001,
+          "displayedAgeMs": 45001,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": null,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        },
+        {
+          "ms": 314999,
+          "accepted": false,
+          "reason": "Источник отстаёт или замер.",
+          "protection": "unknown",
+          "alive": false,
+          "seenOffsetMs": 314999,
+          "displayedAgeMs": 314999,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": null,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        },
+        {
+          "ms": 315000,
+          "accepted": true,
+          "reason": "",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 50000,
+          "displayedAgeMs": 0,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": 1735717765000,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        },
+        {
+          "ms": 315001,
+          "accepted": true,
+          "reason": "",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 50000,
+          "displayedAgeMs": 0,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": 1735717765000,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        },
+        {
+          "ms": 330000,
+          "accepted": true,
+          "reason": "",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 50000,
+          "displayedAgeMs": 0,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": 1735717765000,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        }
+      ],
+      "resume": {
+        "ms": 375000,
+        "accepted": true,
+        "reason": "",
+        "protection": "ok",
+        "alive": true,
+        "seenOffsetMs": 0,
+        "displayedAgeMs": 0,
+        "steady": false,
+        "gaps": [
+          {
+            "from": 1735717500000,
+            "to": 1735717765000,
+            "why": [
+              "source"
+            ],
+            "trade": true
+          },
+          {
+            "from": 1735717780000,
+            "to": 1735717875000,
+            "why": [
+              "source"
+            ],
+            "trade": true
+          }
+        ]
+      },
+      "ok": false,
+      "error": "ложное подтверждение в 315000 мс",
+      "at": "109:7"
+    },
+    {
+      "name": "lag-85000",
+      "repeat": true,
+      "samples": [
+        {
+          "ms": 45000,
+          "accepted": false,
+          "reason": "Источник отстаёт или замер.",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 45000,
+          "displayedAgeMs": 45000,
+          "steady": true,
+          "gaps": []
+        },
+        {
+          "ms": 45001,
+          "accepted": false,
+          "reason": "Источник отстаёт или замер.",
+          "protection": "unknown",
+          "alive": false,
+          "seenOffsetMs": 45001,
+          "displayedAgeMs": 45001,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": null,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        },
+        {
+          "ms": 314999,
+          "accepted": false,
+          "reason": "Источник отстаёт или замер.",
+          "protection": "unknown",
+          "alive": false,
+          "seenOffsetMs": 314999,
+          "displayedAgeMs": 314999,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": null,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        },
+        {
+          "ms": 315000,
+          "accepted": true,
+          "reason": "",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 85000,
+          "displayedAgeMs": 0,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": 1735717730000,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        },
+        {
+          "ms": 315001,
+          "accepted": true,
+          "reason": "",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 85000,
+          "displayedAgeMs": 0,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": 1735717730000,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        },
+        {
+          "ms": 330000,
+          "accepted": true,
+          "reason": "",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 85000,
+          "displayedAgeMs": 0,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": 1735717730000,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        }
+      ],
+      "resume": {
+        "ms": 375000,
+        "accepted": true,
+        "reason": "",
+        "protection": "ok",
+        "alive": true,
+        "seenOffsetMs": 0,
+        "displayedAgeMs": 0,
+        "steady": false,
+        "gaps": [
+          {
+            "from": 1735717500000,
+            "to": 1735717730000,
+            "why": [
+              "source"
+            ],
+            "trade": true
+          },
+          {
+            "from": 1735717745000,
+            "to": 1735717875000,
+            "why": [
+              "source"
+            ],
+            "trade": true
+          }
+        ]
+      },
+      "ok": false,
+      "error": "ложное подтверждение в 315000 мс",
+      "at": "109:7"
+    },
+    {
+      "name": "lag-89999",
+      "repeat": true,
+      "samples": [
+        {
+          "ms": 45000,
+          "accepted": false,
+          "reason": "Источник отстаёт или замер.",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 45000,
+          "displayedAgeMs": 45000,
+          "steady": true,
+          "gaps": []
+        },
+        {
+          "ms": 45001,
+          "accepted": false,
+          "reason": "Источник отстаёт или замер.",
+          "protection": "unknown",
+          "alive": false,
+          "seenOffsetMs": 45001,
+          "displayedAgeMs": 45001,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": null,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        },
+        {
+          "ms": 314999,
+          "accepted": false,
+          "reason": "Источник отстаёт или замер.",
+          "protection": "unknown",
+          "alive": false,
+          "seenOffsetMs": 314999,
+          "displayedAgeMs": 314999,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": null,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        },
+        {
+          "ms": 315000,
+          "accepted": true,
+          "reason": "",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 89999,
+          "displayedAgeMs": 0,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": 1735717725001,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        },
+        {
+          "ms": 315001,
+          "accepted": true,
+          "reason": "",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 89999,
+          "displayedAgeMs": 0,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": 1735717725001,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        },
+        {
+          "ms": 330000,
+          "accepted": true,
+          "reason": "",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 89999,
+          "displayedAgeMs": 0,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": 1735717725001,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        }
+      ],
+      "resume": {
+        "ms": 375000,
+        "accepted": true,
+        "reason": "",
+        "protection": "ok",
+        "alive": true,
+        "seenOffsetMs": 0,
+        "displayedAgeMs": 0,
+        "steady": false,
+        "gaps": [
+          {
+            "from": 1735717500000,
+            "to": 1735717725001,
+            "why": [
+              "source"
+            ],
+            "trade": true
+          },
+          {
+            "from": 1735717740001,
+            "to": 1735717875000,
+            "why": [
+              "source"
+            ],
+            "trade": true
+          }
+        ]
+      },
+      "ok": false,
+      "error": "ложное подтверждение в 315000 мс",
+      "at": "109:7"
+    },
+    {
+      "name": "lag-90000",
+      "repeat": true,
+      "samples": [
+        {
+          "ms": 45000,
+          "accepted": false,
+          "reason": "Источник отстаёт или замер.",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 45000,
+          "displayedAgeMs": 45000,
+          "steady": true,
+          "gaps": []
+        },
+        {
+          "ms": 45001,
+          "accepted": false,
+          "reason": "Источник отстаёт или замер.",
+          "protection": "unknown",
+          "alive": false,
+          "seenOffsetMs": 45001,
+          "displayedAgeMs": 45001,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": null,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        },
+        {
+          "ms": 314999,
+          "accepted": false,
+          "reason": "Источник отстаёт или замер.",
+          "protection": "unknown",
+          "alive": false,
+          "seenOffsetMs": 314999,
+          "displayedAgeMs": 314999,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": null,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        },
+        {
+          "ms": 315000,
+          "accepted": true,
+          "reason": "",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 90000,
+          "displayedAgeMs": 0,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": 1735717725000,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        },
+        {
+          "ms": 315001,
+          "accepted": true,
+          "reason": "",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 90000,
+          "displayedAgeMs": 0,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": 1735717725000,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        },
+        {
+          "ms": 330000,
+          "accepted": true,
+          "reason": "",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 90000,
+          "displayedAgeMs": 0,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": 1735717725000,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        }
+      ],
+      "resume": {
+        "ms": 375000,
+        "accepted": true,
+        "reason": "",
+        "protection": "ok",
+        "alive": true,
+        "seenOffsetMs": 0,
+        "displayedAgeMs": 0,
+        "steady": false,
+        "gaps": [
+          {
+            "from": 1735717500000,
+            "to": 1735717725000,
+            "why": [
+              "source"
+            ],
+            "trade": true
+          },
+          {
+            "from": 1735717740000,
+            "to": 1735717875000,
+            "why": [
+              "source"
+            ],
+            "trade": true
+          }
+        ]
+      },
+      "ok": false,
+      "error": "ложное подтверждение в 315000 мс",
+      "at": "109:7"
+    },
+    {
+      "name": "lag-90001",
+      "repeat": true,
+      "samples": [
+        {
+          "ms": 45000,
+          "accepted": false,
+          "reason": "Источник отстаёт или замер.",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 45000,
+          "displayedAgeMs": 45000,
+          "steady": true,
+          "gaps": []
+        },
+        {
+          "ms": 45001,
+          "accepted": false,
+          "reason": "Источник отстаёт или замер.",
+          "protection": "unknown",
+          "alive": false,
+          "seenOffsetMs": 45001,
+          "displayedAgeMs": 45001,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": null,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        },
+        {
+          "ms": 314999,
+          "accepted": false,
+          "reason": "Источник отстаёт или замер.",
+          "protection": "unknown",
+          "alive": false,
+          "seenOffsetMs": 314999,
+          "displayedAgeMs": 314999,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": null,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        },
+        {
+          "ms": 315000,
+          "accepted": false,
+          "reason": "Источник отстаёт или замер.",
+          "protection": "unknown",
+          "alive": false,
+          "seenOffsetMs": 315000,
+          "displayedAgeMs": 315000,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": null,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        },
+        {
+          "ms": 315001,
+          "accepted": false,
+          "reason": "Источник отстаёт или замер.",
+          "protection": "unknown",
+          "alive": false,
+          "seenOffsetMs": 315001,
+          "displayedAgeMs": 315001,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": null,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        },
+        {
+          "ms": 330000,
+          "accepted": false,
+          "reason": "Источник отстаёт или замер.",
+          "protection": "unknown",
+          "alive": false,
+          "seenOffsetMs": 330000,
+          "displayedAgeMs": 330000,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": null,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        }
+      ],
+      "resume": {
+        "ms": 345000,
+        "accepted": true,
+        "reason": "",
+        "protection": "ok",
+        "alive": true,
+        "seenOffsetMs": 0,
+        "displayedAgeMs": 0,
+        "steady": false,
+        "gaps": [
+          {
+            "from": 1735717500000,
+            "to": 1735717845000,
+            "why": [
+              "source"
+            ],
+            "trade": true
+          }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "name": "offline-45s",
+      "samples": [
+        {
+          "ms": 15000,
+          "accepted": false,
+          "reason": "Нет связи с источником.",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 15000,
+          "displayedAgeMs": 15000,
+          "steady": true,
+          "gaps": []
+        },
+        {
+          "ms": 30000,
+          "accepted": false,
+          "reason": "Нет связи с источником.",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 30000,
+          "displayedAgeMs": 30000,
+          "steady": true,
+          "gaps": []
+        },
+        {
+          "ms": 44999,
+          "accepted": false,
+          "reason": "Нет связи с источником.",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 44999,
+          "displayedAgeMs": 44999,
+          "steady": true,
+          "gaps": []
+        },
+        {
+          "ms": 45000,
+          "accepted": false,
+          "reason": "Нет связи с источником.",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 45000,
+          "displayedAgeMs": 45000,
+          "steady": true,
+          "gaps": []
+        },
+        {
+          "ms": 45001,
+          "accepted": false,
+          "reason": "Нет связи с источником.",
+          "protection": "unknown",
+          "alive": false,
+          "seenOffsetMs": 45001,
+          "displayedAgeMs": 45001,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": null,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        },
+        {
+          "ms": 60000,
+          "accepted": false,
+          "reason": "Нет связи с источником.",
+          "protection": "unknown",
+          "alive": false,
+          "seenOffsetMs": 60000,
+          "displayedAgeMs": 60000,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": null,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        }
+      ],
+      "recovered": [
+        {
+          "from": 1735717500000,
+          "to": 1735717575000,
+          "why": [
+            "source"
+          ],
+          "trade": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "name": "repeat-packet",
+      "last": {
+        "ms": 360000,
+        "accepted": false,
+        "reason": "Источник отстаёт или замер.",
+        "protection": "unknown",
+        "alive": false,
+        "seenOffsetMs": 360000,
+        "displayedAgeMs": 360000,
+        "steady": false,
+        "gaps": [
+          {
+            "from": 1735717500000,
+            "to": null,
+            "why": [
+              "source"
+            ],
+            "trade": true
+          }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "name": "flat-klines",
+      "samples": [
+        {
+          "ms": 30000,
+          "accepted": true,
+          "reason": "",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 0,
+          "displayedAgeMs": 0,
+          "steady": true,
+          "gaps": []
+        },
+        {
+          "ms": 45000,
+          "accepted": true,
+          "reason": "",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 0,
+          "displayedAgeMs": 0,
+          "steady": true,
+          "gaps": []
+        },
+        {
+          "ms": 60000,
+          "accepted": true,
+          "reason": "",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 0,
+          "displayedAgeMs": 0,
+          "steady": true,
+          "gaps": []
+        },
+        {
+          "ms": 60001,
+          "accepted": false,
+          "reason": "Свечи не меняются: нет сделок или источник замер.",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 1,
+          "displayedAgeMs": 1,
+          "steady": true,
+          "gaps": []
+        },
+        {
+          "ms": 75000,
+          "accepted": false,
+          "reason": "Свечи не меняются: нет сделок или источник замер.",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 15000,
+          "displayedAgeMs": 15000,
+          "steady": true,
+          "gaps": []
+        },
+        {
+          "ms": 90000,
+          "accepted": false,
+          "reason": "Свечи не меняются: нет сделок или источник замер.",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 30000,
+          "displayedAgeMs": 30000,
+          "steady": true,
+          "gaps": []
+        },
+        {
+          "ms": 105000,
+          "accepted": false,
+          "reason": "Свечи не меняются: нет сделок или источник замер.",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 45000,
+          "displayedAgeMs": 45000,
+          "steady": true,
+          "gaps": []
+        },
+        {
+          "ms": 105001,
+          "accepted": false,
+          "reason": "Свечи не меняются: нет сделок или источник замер.",
+          "protection": "unknown",
+          "alive": false,
+          "seenOffsetMs": 45001,
+          "displayedAgeMs": 45001,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717560000,
+              "to": null,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        },
+        {
+          "ms": 120000,
+          "accepted": false,
+          "reason": "Свечи не меняются: нет сделок или источник замер.",
+          "protection": "unknown",
+          "alive": false,
+          "seenOffsetMs": 60000,
+          "displayedAgeMs": 60000,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717560000,
+              "to": null,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ]
+        }
+      ],
+      "ok": true
+    },
+    {
+      "name": "cold-45001",
+      "next": {
+        "ms": 45001,
+        "accepted": true,
+        "reason": "",
+        "protection": "ok",
+        "alive": true,
+        "seenOffsetMs": 45001,
+        "displayedAgeMs": 0,
+        "steady": true,
+        "gaps": []
+      },
+      "started": true,
+      "ok": false,
+      "error": "устаревшая лента допускает вход",
+      "at": "156:13"
+    },
+    {
+      "name": "cold-90000",
+      "next": {
+        "ms": 90000,
+        "accepted": true,
+        "reason": "",
+        "protection": "ok",
+        "alive": true,
+        "seenOffsetMs": 90000,
+        "displayedAgeMs": 0,
+        "steady": true,
+        "gaps": []
+      },
+      "started": true,
+      "ok": false,
+      "error": "устаревшая лента допускает вход",
+      "at": "156:13"
+    },
+    {
+      "name": "cold-90001",
+      "started": false,
+      "ok": true
+    },
+    {
+      "name": "restart-85s",
+      "last": {
+        "ms": 100000,
+        "accepted": true,
+        "reason": "",
+        "protection": "ok",
+        "alive": true,
+        "seenOffsetMs": 85000,
+        "displayedAgeMs": 0,
+        "steady": true,
+        "gaps": []
+      },
+      "journal": [
+        {
+          "n": 1,
+          "k": "open",
+          "t": 1735717485000
+        },
+        {
+          "n": 2,
+          "k": "start",
+          "t": 1735717485000
+        },
+        {
+          "n": 3,
+          "k": "step"
+        },
+        {
+          "n": 4,
+          "k": "watch",
+          "from": 1735717485000,
+          "to": 1735717500000
+        },
+        {
+          "n": 5,
+          "k": "lost",
+          "t": 1735717590000,
+          "why": "source"
+        },
+        {
+          "n": 6,
+          "k": "start",
+          "t": 1735717590000
+        }
+      ],
+      "ok": false,
+      "error": "перезапуск скрыл отставание либо разрыв",
+      "at": "164:3"
+    },
+    {
+      "name": "long-gap-72h",
+      "last": {
+        "ms": 259200000,
+        "accepted": true,
+        "reason": "",
+        "protection": "none",
+        "alive": true,
+        "seenOffsetMs": 50000,
+        "displayedAgeMs": 0,
+        "steady": false,
+        "gaps": [
+          {
+            "from": 1735717500000,
+            "to": 1735976650000,
+            "why": [
+              "source"
+            ],
+            "trade": true
+          }
+        ]
+      },
+      "ok": false,
+      "error": "после 72 часов отставший на 50 с ответ признан свежим",
+      "at": "170:3"
+    },
+    {
+      "name": "outer-limit-running",
+      "last": {
+        "ms": 330000,
+        "accepted": true,
+        "reason": "",
+        "protection": "ok",
+        "alive": true,
+        "seenOffsetMs": 90001,
+        "displayedAgeMs": 0,
+        "steady": false,
+        "gaps": [
+          {
+            "from": 1735717500000,
+            "to": 1735717725000,
+            "why": [
+              "source"
+            ],
+            "trade": true
+          }
+        ]
+      },
+      "ok": false,
+      "error": "принят ответ старше 90 с после смены точки отсчёта",
+      "at": "177:3"
+    },
+    {
+      "name": "lag-plus-idle",
+      "age": 45001,
+      "status": "ok",
+      "ok": false,
+      "error": "задержка источника и время после приёма не суммируются",
+      "at": "186:3"
+    },
+    {
+      "name": "stale-clock-and-flat-klines",
+      "samples": [
+        {
+          "ms": 330000,
+          "accepted": true,
+          "reason": "",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 85000,
+          "displayedAgeMs": 0,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": 1735717730000,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ],
+          "candleAgeMs": 100000
+        },
+        {
+          "ms": 345000,
+          "accepted": true,
+          "reason": "",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 85000,
+          "displayedAgeMs": 0,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": 1735717730000,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ],
+          "candleAgeMs": 115000
+        },
+        {
+          "ms": 360000,
+          "accepted": true,
+          "reason": "",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 85000,
+          "displayedAgeMs": 0,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": 1735717730000,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ],
+          "candleAgeMs": 130000
+        },
+        {
+          "ms": 375000,
+          "accepted": false,
+          "reason": "Свечи не меняются: нет сделок или источник замер.",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 100000,
+          "displayedAgeMs": 15000,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": 1735717730000,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ],
+          "candleAgeMs": 145000
+        },
+        {
+          "ms": 390000,
+          "accepted": false,
+          "reason": "Свечи не меняются: нет сделок или источник замер.",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 115000,
+          "displayedAgeMs": 30000,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": 1735717730000,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ],
+          "candleAgeMs": 160000
+        },
+        {
+          "ms": 405000,
+          "accepted": false,
+          "reason": "Свечи не меняются: нет сделок или источник замер.",
+          "protection": "ok",
+          "alive": true,
+          "seenOffsetMs": 130000,
+          "displayedAgeMs": 45000,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": 1735717730000,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ],
+          "candleAgeMs": 175000
+        },
+        {
+          "ms": 405001,
+          "accepted": false,
+          "reason": "Свечи не меняются: нет сделок или источник замер.",
+          "protection": "unknown",
+          "alive": false,
+          "seenOffsetMs": 130001,
+          "displayedAgeMs": 45001,
+          "steady": false,
+          "gaps": [
+            {
+              "from": 1735717500000,
+              "to": 1735717730000,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            },
+            {
+              "from": 1735717775000,
+              "to": null,
+              "why": [
+                "source"
+              ],
+              "trade": true
+            }
+          ],
+          "candleAgeMs": 175001
+        }
+      ],
+      "ok": false,
+      "error": "старая лента и замершие свечи",
+      "at": "197:3"
+    },
+    {
+      "name": "reject-hole",
+      "last": {
+        "ms": 60000,
+        "accepted": false,
+        "reason": "Разрыв или ошибка в свечах.",
+        "protection": "unknown",
+        "alive": false,
+        "seenOffsetMs": 60000,
+        "displayedAgeMs": 60000,
+        "steady": false,
+        "gaps": [
+          {
+            "from": 1735717500000,
+            "to": null,
+            "why": [
+              "source"
+            ],
+            "trade": true
+          }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "name": "reject-noRates",
+      "last": {
+        "ms": 900000,
+        "accepted": false,
+        "reason": "Binance прислал не все ставки финансирования. Ничего не записываю.",
+        "protection": "unknown",
+        "alive": false,
+        "seenOffsetMs": 900000,
+        "displayedAgeMs": 900000,
+        "steady": false,
+        "gaps": [
+          {
+            "from": 1735717500000,
+            "to": null,
+            "why": [
+              "source"
+            ],
+            "trade": true
+          }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "name": "damaged-journal",
+      "reason": "Журнал повреждён.",
+      "ok": true
+    },
+    {
+      "120000": [
+        [
+          "plan",
+          null
+        ]
+      ],
+      "120001": [
+        [
+          "skip",
+          "late"
+        ]
+      ],
+      "name": "late-entry",
+      "ok": true
+    },
+    {
+      "name": "deal-none",
+      "deal": {
+        "events": [
+          {
+            "type": "plan",
+            "t": 1735717500000,
+            "d": 1,
+            "stop": 97.73571428571428,
+            "tag": "HL",
+            "other": "HH",
+            "point": 1735715700000,
+            "price": 100,
+            "share": 0.06182965299684528,
+            "seen": 1735717500000,
+            "intime": true
+          },
+          {
+            "type": "enter",
+            "d": 1,
+            "t": 1735717500000,
+            "entry": 100,
+            "stop": 97.73571428571428,
+            "target": 104.52857142857144,
+            "risk": 2.2642857142857196,
+            "qty": 4.1619831968846865,
+            "seen": 1735718400000,
+            "intime": true
+          },
+          {
+            "type": "exit",
+            "t": 1735719300000,
+            "bar": 1735718400000,
+            "d": 1,
+            "opened": 1735717500000,
+            "entry": 100,
+            "stop": 97.73571428571428,
+            "target": 104.52857142857144,
+            "price": 97.73571428571428,
+            "why": "stop",
+            "qty": 4.1619831968846865,
+            "gross": -9.423919095803205,
+            "costs": 0.5760809041967938,
+            "funding": 0,
+            "net": -9.999999999999998,
+            "r": -1,
+            "netR": -1.0611296529968453,
+            "equity": 990,
+            "seen": 1735719300000,
+            "intime": true
+          }
+        ],
+        "fee": 0.411486360140567,
+        "slip": 0.16459454405622684,
+        "summary": {
+          "start": 1000,
+          "deposited": 1000,
+          "refills": 0,
+          "equity": 990,
+          "earned": 0,
+          "lost": 9.999999999999998,
+          "trades": 1,
+          "wins": 0,
+          "costs": 0.5760809041967938,
+          "drop": 10,
+          "dropShare": 0.01,
+          "net": -10,
+          "netShare": -0.01,
+          "earnedShare": 0,
+          "lostShare": 0.009999999999999998
+        },
+        "crashes": 0,
+        "stops": 1,
+        "gaps": []
+      },
+      "ok": true
+    },
+    {
+      "name": "deal-before",
+      "torn": false,
+      "deal": {
+        "events": [
+          {
+            "type": "plan",
+            "t": 1735717500000,
+            "d": 1,
+            "stop": 97.73571428571428,
+            "tag": "HL",
+            "other": "HH",
+            "point": 1735715700000,
+            "price": 100,
+            "share": 0.06182965299684528,
+            "seen": 1735717500000,
+            "intime": true
+          },
+          {
+            "type": "enter",
+            "d": 1,
+            "t": 1735717500000,
+            "entry": 100,
+            "stop": 97.73571428571428,
+            "target": 104.52857142857144,
+            "risk": 2.2642857142857196,
+            "qty": 4.1619831968846865,
+            "seen": 1735718400000,
+            "intime": true
+          },
+          {
+            "type": "exit",
+            "t": 1735719300000,
+            "bar": 1735718400000,
+            "d": 1,
+            "opened": 1735717500000,
+            "entry": 100,
+            "stop": 97.73571428571428,
+            "target": 104.52857142857144,
+            "price": 97.73571428571428,
+            "why": "stop",
+            "qty": 4.1619831968846865,
+            "gross": -9.423919095803205,
+            "costs": 0.5760809041967938,
+            "funding": 0,
+            "net": -9.999999999999998,
+            "r": -1,
+            "netR": -1.0611296529968453,
+            "equity": 990,
+            "seen": 1735719375000,
+            "intime": true
+          }
+        ],
+        "fee": 0.411486360140567,
+        "slip": 0.16459454405622684,
+        "summary": {
+          "start": 1000,
+          "deposited": 1000,
+          "refills": 0,
+          "equity": 990,
+          "earned": 0,
+          "lost": 9.999999999999998,
+          "trades": 1,
+          "wins": 0,
+          "costs": 0.5760809041967938,
+          "drop": 10,
+          "dropShare": 0.01,
+          "net": -10,
+          "netShare": -0.01,
+          "earnedShare": 0,
+          "lostShare": 0.009999999999999998
+        },
+        "crashes": 1,
+        "stops": 1,
+        "gaps": [
+          {
+            "from": 1735719285000,
+            "to": 1735719375000,
+            "why": [
+              "crashed"
+            ],
+            "trade": true
+          }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "name": "deal-mid",
+      "torn": true,
+      "deal": {
+        "events": [
+          {
+            "type": "plan",
+            "t": 1735717500000,
+            "d": 1,
+            "stop": 97.73571428571428,
+            "tag": "HL",
+            "other": "HH",
+            "point": 1735715700000,
+            "price": 100,
+            "share": 0.06182965299684528,
+            "seen": 1735717500000,
+            "intime": true
+          },
+          {
+            "type": "enter",
+            "d": 1,
+            "t": 1735717500000,
+            "entry": 100,
+            "stop": 97.73571428571428,
+            "target": 104.52857142857144,
+            "risk": 2.2642857142857196,
+            "qty": 4.1619831968846865,
+            "seen": 1735718400000,
+            "intime": true
+          },
+          {
+            "type": "exit",
+            "t": 1735719300000,
+            "bar": 1735718400000,
+            "d": 1,
+            "opened": 1735717500000,
+            "entry": 100,
+            "stop": 97.73571428571428,
+            "target": 104.52857142857144,
+            "price": 97.73571428571428,
+            "why": "stop",
+            "qty": 4.1619831968846865,
+            "gross": -9.423919095803205,
+            "costs": 0.5760809041967938,
+            "funding": 0,
+            "net": -9.999999999999998,
+            "r": -1,
+            "netR": -1.0611296529968453,
+            "equity": 990,
+            "seen": 1735719375000,
+            "intime": true
+          }
+        ],
+        "fee": 0.411486360140567,
+        "slip": 0.16459454405622684,
+        "summary": {
+          "start": 1000,
+          "deposited": 1000,
+          "refills": 0,
+          "equity": 990,
+          "earned": 0,
+          "lost": 9.999999999999998,
+          "trades": 1,
+          "wins": 0,
+          "costs": 0.5760809041967938,
+          "drop": 10,
+          "dropShare": 0.01,
+          "net": -10,
+          "netShare": -0.01,
+          "earnedShare": 0,
+          "lostShare": 0.009999999999999998
+        },
+        "crashes": 1,
+        "stops": 1,
+        "gaps": [
+          {
+            "from": 1735719285000,
+            "to": 1735719375000,
+            "why": [
+              "crashed"
+            ],
+            "trade": true
+          }
+        ]
+      },
+      "journal": "83774046973ae9f0 {\"n\":1,\"k\":\"open\",\"v\":1,\"engine\":\"fixture\",\"source\":\"synthetic\",\"account\":\"demo\",\"symbol\":\"DEMOUSDT\",\"tf\":\"15m\",\"risk\":0.01,\"t\":1735717485000,\"shift\":0,\"state\":{\"cursor\":1735715700000,\"start\":1000,\"equity\":1000,\"deposited\":1000,\"refills\":0,\"pos\":null,\"plan\":null}}\n1b4c6cfe2f135b92 {\"n\":2,\"k\":\"start\",\"t\":1735717485000}\n070f1a12dc7907a2 {\"n\":3,\"k\":\"step\",\"now\":1735717500000,\"bars\":1,\"late\":0,\"events\":[{\"type\":\"plan\",\"t\":1735717500000,\"d\":1,\"stop\":97.73571428571428,\"tag\":\"HL\",\"other\":\"HH\",\"point\":1735715700000,\"price\":100,\"share\":0.06182965299684528,\"seen\":1735717500000,\"intime\":true}],\"state\":{\"cursor\":1735716600000,\"start\":1000,\"equity\":1000,\"deposited\":1000,\"refills\":0,\"pos\":null,\"plan\":{\"d\":1,\"stop\":97.73571428571428,\"bar\":1735717500000}}}\n48d036c069f3bf0f {\"n\":4,\"k\":\"watch\",\"from\":1735717485000,\"to\":1735717545000,\"looks\":5,\"shift\":0}\nbae15c9b46332ab5 {\"n\":5,\"k\":\"watch\",\"from\":1735717545000,\"to\":1735717605000,\"looks\":4,\"shift\":0}\n8d2b3a453f05d09a {\"n\":6,\"k\":\"watch\",\"from\":1735717605000,\"to\":1735717665000,\"looks\":4,\"shift\":0}\n0d6d2a644f0d4269 {\"n\":7,\"k\":\"watch\",\"from\":1735717665000,\"to\":1735717725000,\"looks\":4,\"shift\":0}\n926949ad7a91727e {\"n\":8,\"k\":\"watch\",\"from\":1735717725000,\"to\":1735717785000,\"looks\":4,\"shift\":0}\n71a0df7acaec2583 {\"n\":9,\"k\":\"watch\",\"from\":1735717785000,\"to\":1735717845000,\"looks\":4,\"shift\":0}\n67864d9882c195a4 {\"n\":10,\"k\":\"watch\",\"from\":1735717845000,\"to\":1735717905000,\"looks\":4,\"shift\":0}\n152daad1ce105cc6 {\"n\":11,\"k\":\"watch\",\"from\":1735717905000,\"to\":1735717965000,\"looks\":4,\"shift\":0}\nbdb94f4d986ffba9 {\"n\":12,\"k\":\"watch\",\"from\":1735717965000,\"to\":1735718025000,\"looks\":4,\"shift\":0}\n56f7e8fbb5191d54 {\"n\":13,\"k\":\"watch\",\"from\":1735718025000,\"to\":1735718085000,\"looks\":4,\"shift\":0}\ne1202db4a527a54c {\"n\":14,\"k\":\"watch\",\"from\":1735718085000,\"to\":1735718145000,\"looks\":4,\"shift\":0}\nac6b15cbbf7298ab {\"n\":15,\"k\":\"watch\",\"from\":1735718145000,\"to\":1735718205000,\"looks\":4,\"shift\":0}\n53306d20a0f859a9 {\"n\":16,\"k\":\"watch\",\"from\":1735718205000,\"to\":1735718265000,\"looks\":4,\"shift\":0}\nd9320392dbc70e42 {\"n\":17,\"k\":\"watch\",\"from\":1735718265000,\"to\":1735718325000,\"looks\":4,\"shift\":0}\n5fd74302e69c115b {\"n\":18,\"k\":\"watch\",\"from\":1735718325000,\"to\":1735718385000,\"looks\":4,\"shift\":0}\n4732df10812f7341 {\"n\":19,\"k\":\"step\",\"now\":1735718400000,\"bars\":1,\"late\":0,\"events\":[{\"type\":\"enter\",\"d\":1,\"t\":1735717500000,\"entry\":100,\"stop\":97.73571428571428,\"target\":104.52857142857144,\"risk\":2.2642857142857196,\"qty\":4.1619831968846865,\"seen\":1735718400000,\"intime\":true}],\"state\":{\"cursor\":1735717500000,\"start\":1000,\"equity\":1000,\"deposited\":1000,\"refills\":0,\"pos\":{\"d\":1,\"t\":1735717500000,\"entry\":100,\"stop\":97.73571428571428,\"target\":104.52857142857144,\"risk\":2.2642857142857196,\"qty\":4.1619831968846865},\"plan\":null}}\n96878aef03289c9a {\"n\":20,\"k\":\"watch\",\"from\":1735718385000,\"to\":1735718445000,\"looks\":4,\"shift\":0}\n9b8948219b58009b {\"n\":21,\"k\":\"watch\",\"from\":1735718445000,\"to\":1735718505000,\"looks\":4,\"shift\":0}\nca26828c6b57a968 {\"n\":22,\"k\":\"watch\",\"from\":1735718505000,\"to\":1735718565000,\"looks\":4,\"shift\":0}\n9aa4c28f4c2a7599 {\"n\":23,\"k\":\"watch\",\"from\":1735718565000,\"to\":1735718625000,\"looks\":4,\"shift\":0}\nde016166ca336d08 {\"n\":24,\"k\":\"watch\",\"from\":1735718625000,\"to\":1735718685000,\"looks\":4,\"shift\":0}\n5d124fe0113c5122 {\"n\":25,\"k\":\"watch\",\"from\":1735718685000,\"to\":1735718745000,\"looks\":4,\"shift\":0}\n3940c467fff91042 {\"n\":26,\"k\":\"watch\",\"from\":1735718745000,\"to\":1735718805000,\"looks\":4,\"shift\":0}\n83e180620a628521 {\"n\":27,\"k\":\"watch\",\"from\":1735718805000,\"to\":1735718865000,\"looks\":4,\"shift\":0}\n734837f836a5579b {\"n\":28,\"k\":\"watch\",\"from\":1735718865000,\"to\":1735718925000,\"looks\":4,\"shift\":0}\ndc5bc004316409b4 {\"n\":29,\"k\":\"watch\",\"from\":1735718925000,\"to\":1735718985000,\"looks\":4,\"shift\":0}\nf526810e4156606c {\"n\":30,\"k\":\"watch\",\"from\":1735718985000,\"to\":1735719045000,\"looks\":4,\"shift\":0}\nb45953f87c695350 {\"n\":31,\"k\":\"watch\",\"from\":1735719045000,\"to\":1735719105000,\"looks\":4,\"shift\":0}\n88958ee6d161ad16 {\"n\":32,\"k\":\"watch\",\"from\":1735719105000,\"to\":1735719165000,\"looks\":4,\"shift\":0}\n556cb2021709062c {\"n\":33,\"k\":\"watch\",\"from\":1735719165000,\"to\":1735719225000,\"looks\":4,\"shift\":0}\n25f9ce835783acfd {\"n\":34,\"k\":\"watch\",\"from\":1735719225000,\"to\":1735719285000,\"looks\":4,\"shift\":0}\n4ba7c5bf1ab2fedd {\"n\":35,\"k\":\"start\",\"t\":1735719375000}\n536ab179bfc93266 {\"n\":36,\"k\":\"watch\",\"from\":1735719375000,\"to\":1735719375000,\"looks\":1,\"shift\":0}\n8c6fc970c1daabf1 {\"n\":37,\"k\":\"step\",\"now\":1735719375000,\"bars\":1,\"late\":0,\"events\":[{\"type\":\"exit\",\"t\":1735719300000,\"bar\":1735718400000,\"d\":1,\"opened\":1735717500000,\"entry\":100,\"stop\":97.73571428571428,\"target\":104.52857142857144,\"price\":97.73571428571428,\"why\":\"stop\",\"qty\":4.1619831968846865,\"gross\":-9.423919095803205,\"costs\":0.5760809041967938,\"funding\":0,\"net\":-9.999999999999998,\"r\":-1,\"netR\":-1.0611296529968453,\"equity\":990,\"seen\":1735719375000,\"intime\":true}],\"state\":{\"cursor\":1735718400000,\"start\":1000,\"equity\":990,\"deposited\":1000,\"refills\":0,\"pos\":null,\"plan\":null}}\n55dc8b92bb13c93a {\"n\":38,\"k\":\"watch\",\"from\":1735719375000,\"to\":1735719390000,\"looks\":2,\"shift\":0}\n6474d0bdb1ec5362 {\"n\":39,\"k\":\"stop\",\"t\":1735719390000}\nf448e89ef5b7a0d7 {\"n\":40,\"k\":\"start\",\"t\":1735719390000}\n",
+      "ok": true
+    },
+    {
+      "name": "deal-after",
+      "torn": false,
+      "deal": {
+        "events": [
+          {
+            "type": "plan",
+            "t": 1735717500000,
+            "d": 1,
+            "stop": 97.73571428571428,
+            "tag": "HL",
+            "other": "HH",
+            "point": 1735715700000,
+            "price": 100,
+            "share": 0.06182965299684528,
+            "seen": 1735717500000,
+            "intime": true
+          },
+          {
+            "type": "enter",
+            "d": 1,
+            "t": 1735717500000,
+            "entry": 100,
+            "stop": 97.73571428571428,
+            "target": 104.52857142857144,
+            "risk": 2.2642857142857196,
+            "qty": 4.1619831968846865,
+            "seen": 1735718400000,
+            "intime": true
+          },
+          {
+            "type": "exit",
+            "t": 1735719300000,
+            "bar": 1735718400000,
+            "d": 1,
+            "opened": 1735717500000,
+            "entry": 100,
+            "stop": 97.73571428571428,
+            "target": 104.52857142857144,
+            "price": 97.73571428571428,
+            "why": "stop",
+            "qty": 4.1619831968846865,
+            "gross": -9.423919095803205,
+            "costs": 0.5760809041967938,
+            "funding": 0,
+            "net": -9.999999999999998,
+            "r": -1,
+            "netR": -1.0611296529968453,
+            "equity": 990,
+            "seen": 1735719300000,
+            "intime": true
+          }
+        ],
+        "fee": 0.411486360140567,
+        "slip": 0.16459454405622684,
+        "summary": {
+          "start": 1000,
+          "deposited": 1000,
+          "refills": 0,
+          "equity": 990,
+          "earned": 0,
+          "lost": 9.999999999999998,
+          "trades": 1,
+          "wins": 0,
+          "costs": 0.5760809041967938,
+          "drop": 10,
+          "dropShare": 0.01,
+          "net": -10,
+          "netShare": -0.01,
+          "earnedShare": 0,
+          "lostShare": 0.009999999999999998
+        },
+        "crashes": 1,
+        "stops": 1,
+        "gaps": [
+          {
+            "from": 1735719285000,
+            "to": 1735719375000,
+            "why": [
+              "crashed"
+            ],
+            "trade": false
+          }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "name": "deal-disk",
+      "deal": {
+        "events": [
+          {
+            "type": "plan",
+            "t": 1735717500000,
+            "d": 1,
+            "stop": 97.73571428571428,
+            "tag": "HL",
+            "other": "HH",
+            "point": 1735715700000,
+            "price": 100,
+            "share": 0.06182965299684528,
+            "seen": 1735717500000,
+            "intime": true
+          },
+          {
+            "type": "enter",
+            "d": 1,
+            "t": 1735717500000,
+            "entry": 100,
+            "stop": 97.73571428571428,
+            "target": 104.52857142857144,
+            "risk": 2.2642857142857196,
+            "qty": 4.1619831968846865,
+            "seen": 1735718400000,
+            "intime": true
+          },
+          {
+            "type": "exit",
+            "t": 1735719300000,
+            "bar": 1735718400000,
+            "d": 1,
+            "opened": 1735717500000,
+            "entry": 100,
+            "stop": 97.73571428571428,
+            "target": 104.52857142857144,
+            "price": 97.73571428571428,
+            "why": "stop",
+            "qty": 4.1619831968846865,
+            "gross": -9.423919095803205,
+            "costs": 0.5760809041967938,
+            "funding": 0,
+            "net": -9.999999999999998,
+            "r": -1,
+            "netR": -1.0611296529968453,
+            "equity": 990,
+            "seen": 1735719360000,
+            "intime": true
+          }
+        ],
+        "fee": 0.411486360140567,
+        "slip": 0.16459454405622684,
+        "summary": {
+          "start": 1000,
+          "deposited": 1000,
+          "refills": 0,
+          "equity": 990,
+          "earned": 0,
+          "lost": 9.999999999999998,
+          "trades": 1,
+          "wins": 0,
+          "costs": 0.5760809041967938,
+          "drop": 10,
+          "dropShare": 0.01,
+          "net": -10,
+          "netShare": -0.01,
+          "earnedShare": 0,
+          "lostShare": 0.009999999999999998
+        },
+        "crashes": 0,
+        "stops": 1,
+        "gaps": [
+          {
+            "from": 1735719285000,
+            "to": 1735719360000,
+            "why": [
+              "disk"
+            ],
+            "trade": true
+          }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "name": "deal-funding",
+      "deal": {
+        "events": [
+          {
+            "type": "plan",
+            "t": 1735717500000,
+            "d": 1,
+            "stop": 97.73571428571428,
+            "tag": "HL",
+            "other": "HH",
+            "point": 1735715700000,
+            "price": 100,
+            "share": 0.06182965299684528,
+            "seen": 1735717500000,
+            "intime": true
+          },
+          {
+            "type": "enter",
+            "d": 1,
+            "t": 1735717500000,
+            "entry": 100,
+            "stop": 97.73571428571428,
+            "target": 104.52857142857144,
+            "risk": 2.2642857142857196,
+            "qty": 4.1619831968846865,
+            "seen": 1735718400000,
+            "intime": true
+          },
+          {
+            "type": "exit",
+            "t": 1735719300000,
+            "bar": 1735718400000,
+            "d": 1,
+            "opened": 1735717500000,
+            "entry": 100,
+            "stop": 97.73571428571428,
+            "target": 104.52857142857144,
+            "price": 97.73571428571428,
+            "why": "stop",
+            "qty": 4.1619831968846865,
+            "gross": -9.423919095803205,
+            "costs": 0.5760809041967938,
+            "funding": 0.04161983196884687,
+            "net": -10.041619831968845,
+            "r": -1,
+            "netR": -1.065546056782334,
+            "equity": 989.9583801680311,
+            "seen": 1735719300000,
+            "intime": true
+          }
+        ],
+        "fee": 0.411486360140567,
+        "slip": 0.16459454405622684,
+        "summary": {
+          "start": 1000,
+          "deposited": 1000,
+          "refills": 0,
+          "equity": 989.9583801680311,
+          "earned": 0,
+          "lost": 10.041619831968845,
+          "trades": 1,
+          "wins": 0,
+          "costs": 0.6177007361656407,
+          "drop": 10.041619831968887,
+          "dropShare": 0.010041619831968888,
+          "net": -10.041619831968887,
+          "netShare": -0.010041619831968888,
+          "earnedShare": 0,
+          "lostShare": 0.010041619831968844
+        },
+        "crashes": 0,
+        "stops": 1,
+        "gaps": []
+      },
+      "ok": true
+    }
+  ]
+}
