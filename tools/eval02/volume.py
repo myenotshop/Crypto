@@ -23,8 +23,8 @@ def rate(x, m, wins, seed): return wins(x[np.random.default_rng([seed, m]).integ
 def shortest(x, wins, top=int(100 * YEAR)):
     lo, hi = 1, 2
     while rate(x, hi, wins, 5) < POWER:
-        lo, hi = hi, hi * 2
-        if hi > top: return None
+        if hi >= top: return None
+        lo, hi = hi, min(hi * 2, top)      # последний шаг — сам предел, а не мимо него
     while hi - lo > 1:
         mid = (lo + hi) // 2; lo, hi = (lo, mid) if rate(x, mid, wins, 5) >= POWER else (mid, hi)
     return hi
