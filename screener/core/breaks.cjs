@@ -238,8 +238,10 @@ const run=([name,file,from,to])=>new Promise(ok=>{
  if(file){const text=fs.readFileSync(path.join(dir,file),'utf8');if(text.split(from).length!==2){fs.rmSync(dir,{recursive:true});return ok([name,'место не найдено'])}fs.writeFileSync(path.join(dir,file),text.replace(from,()=>to))}
  // Долгие обрывы в каждой точке запускаем, только если быстрые тесты поломку пропустили.
  // Первая упавшая проверка уже ловит поломку, остальных не ждём.
- const go=(more,done)=>{let bad=false,left=tests.length;const all=tests.map(t=>spawn(process.execPath,['--test','--test-reporter=tap',...more,t],{cwd:dir}));
-  for(const p of all){let log='';p.stderr.resume();p.stdout.on('data',d=>{log+=d;if(!bad&&/^ *not ok /m.test(log)){bad=true;for(const q of all)q.kill()}});p.on('close',code=>{bad||=!!code;if(!--left)done(bad?Error('поймано'):null)})}},end=e=>{fs.rmSync(dir,{recursive:true,force:true});ok([name,e?'поймано':'пропущено'])};
+ const go=(more,done)=>{let bad=false,left=tests.length;const all=tests.map(t=>spawn(process.execPath,['--test','--test-reporter=tap',...more,t],{cwd:dir,detached:true}));
+  // Вместе с тестом гасим и запущенные им программы, иначе они остаются и грузят компьютер.
+  const stop=p=>{try{process.platform==='win32'?p.kill():process.kill(-p.pid,'SIGKILL')}catch{}};
+  for(const p of all){let log='';p.stderr.resume();p.stdout.on('data',d=>{log+=d;if(!bad&&/^ *not ok /m.test(log)){bad=true;for(const q of all)stop(q)}});p.on('close',code=>{stop(p);bad||=!!code;if(!--left)done(bad?Error('поймано'):null)})}},end=e=>{fs.rmSync(dir,{recursive:true,force:true});ok([name,e?'поймано':'пропущено'])};
  if(file==='guard.js')go(['--test-skip-pattern=обрыв в каждой точке'],e=>e?end(e):go([],end));
  // Что пропустили примеры, ищут случайные ночи.
  else if(file==='keeper.js'||file==='source.js')go([],e=>e?end(e):execFile(process.execPath,['night.cjs','60','1','2'],{cwd:dir},end));else go([],end);
