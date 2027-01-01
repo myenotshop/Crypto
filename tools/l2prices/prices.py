@@ -121,10 +121,13 @@ def unpack(raw):
     return lines[headed:], headed
 
 
-def same_hours(quarters, hours):
-    """H1 архива против H1 из M15. Первый и последний час снятой или новой монеты бывают неполными."""
-    made = {}
+def same_hours(quarters, hours, listed=None):
+    """H1 архива против H1 из M15. Час, в котором монета вышла, не сверяем: его первую, неполную свечу M15 проверка отбрасывает."""
+    made, born = {}, None if listed is None or listed % C.HOUR == 0 else listed - listed % C.HOUR
+    hours = [r for r in hours if r[0] != born]
     for r in quarters:
+        if r[0] - r[0] % C.HOUR == born:
+            continue
         made.setdefault(r[0] - r[0] % C.HOUR, []).append(r)
     real = {r[0]: r for r in hours}
     for t, g in made.items():
@@ -139,8 +142,8 @@ def finger(rows):
     return hashlib.sha256('\n'.join(','.join(repr(x) for x in r[:5]) for r in rows).encode()).hexdigest()
 
 
-def load(symbol, name, pool, keep=None):
-    """Полные свечи части либо Refused. keep — папка, куда сложить файлы с заголовком."""
+def load(symbol, name, pool, files=None):
+    """Полные свечи части либо Refused. files — куда сложить имя и текст файлов: только проверенные свечи и заголовок."""
     _, first, last = PARTS[name]
     got = C.load(symbol, '15m', first, last, pool)
     rows, check = got['rows'], got['check']
@@ -154,10 +157,10 @@ def load(symbol, name, pool, keep=None):
         for frame in ('15m', '1h'):
             lines, headed = unpack(C.read(f'{C.ROOT}klines/{symbol}/{frame}/{symbol}-{frame}-{m}.zip'))
             bare += not headed
-            if keep:
-                with zipfile.ZipFile(keep / f'{symbol}-{frame}-{m}.zip', 'w', zipfile.ZIP_DEFLATED) as z:
-                    z.writestr(f'{symbol}-{frame}-{m}.csv', '\n'.join([HEADER] + lines) + '\n')
-    why = 'мало полных месяцев' if len(full) < FULL_MONTHS else 'стоячих свечей много' if still > STILL else '' if same_hours(rows, hours) else 'H1 не сошёлся'
+            lines = [x for x in lines if a <= int(x.split(',')[0]) <= b]      # без неполного начала и пустого хвоста после снятия
+            if files is not None and lines:
+                files[f'{symbol}-{frame}-{m}'] = '\n'.join([HEADER] + lines) + '\n'
+    why = 'мало полных месяцев' if len(full) < FULL_MONTHS else 'стоячих свечей много' if still > STILL else '' if same_hours(rows, hours, check['listed']) else 'H1 не сошёлся'
     stamp = lambda t: '' if t is None else dt.datetime.fromtimestamp(t / 1000, dt.timezone.utc).strftime('%Y-%m-%d %H:%M')
     return [symbol, name, stamp(a), stamp(b + C.SIZE['15m']), len(full), len(rows), f'{still:.4f}', stamp(check['listed']), stamp(check['ended']), bare, finger(rows), why]
 
@@ -173,6 +176,8 @@ def verify():
             try:
                 return load(r['монета'], r['часть'], pool)
             except C.Refused as e:
+                if e.code == 'network':
+                    raise                               # сбой сети — не свойство монеты, таблицу не трогаем
                 return [r['монета'], r['часть'], *[''] * 9, f'отказ: {e}']
         out = list(pairs.map(one, todo))
     with open(HERE / 'result.csv', 'w', newline='', encoding='utf8') as f:
@@ -188,25 +193,32 @@ def verify():
 def fetch(name, folder, reason=''):
     if name not in PARTS:
         raise SystemExit('Часть: ' + ', '.join(PARTS))
+    if name != 'учёба' and len(reason.split()) < 2:
+        raise SystemExit(f'«{name}» закрыт до экзамена. Если экзамен начался, третьим словом напиши, кто и зачем открывает.')
+    folder = Path(folder)
+    folder.mkdir()                                      # старую папку не трогаем
     if name != 'учёба':
-        if len(reason.split()) < 2:
-            raise SystemExit(f'«{name}» закрыт до экзамена. Если экзамен начался, третьим словом напиши, кто и зачем открывает.')
         with open(HERE / 'opened.txt', 'a', encoding='utf8') as f:
             f.write(f'{dt.datetime.now(dt.timezone.utc):%Y-%m-%d %H:%M} UTC · {name} · {" ".join(reason.split())}\n')
         print('Записано в opened.txt. Отправь его в GitHub.')
-    folder = Path(folder)
-    folder.mkdir(parents=True)                          # старую папку не трогаем
     todo, bad = [r for r in table('result.csv') if r['часть'] == name and not r['не берём']], 0
     with futures.ThreadPoolExecutor(6) as pairs, futures.ThreadPoolExecutor(18) as pool:
         def one(r):
+            files = {}
             try:
-                return r['монета'], load(r['монета'], name, pool, folder)[10] == r['отпечаток']
+                got = load(r['монета'], name, pool, files)
             except C.Refused as e:
                 return r['монета'], str(e)
-        for symbol, ok in pairs.map(one, todo):
-            if ok is not True:
+            if got[10] != r['отпечаток'] or got[11]:
+                return r['монета'], got[11] or 'не совпало с записанным'
+            for k, text in files.items():
+                with zipfile.ZipFile(folder / f'{k}.zip', 'w', zipfile.ZIP_DEFLATED) as z:
+                    z.writestr(f'{k}.csv', text)
+            return r['монета'], ''
+        for symbol, why in pairs.map(one, todo):
+            if why:
                 bad += 1
-                print(symbol, 'не совпало с записанным' if ok is False else 'ОТКАЗ ' + ok)
+                print(symbol, 'НЕ СОХРАНЕНА:', why)
     print(name, 'монет', len(todo), 'не прошло', bad)
     if bad:
         raise SystemExit(1)

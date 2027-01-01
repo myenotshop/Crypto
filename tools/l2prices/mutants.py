@@ -12,7 +12,8 @@ M = [("seen.plain(symbol[:-4])", "symbol[:-4]"), ("if share < width:", "if share
      ("(x is None or x < b) and a < y", "True"), ("hard.append", "soft.append"), ("soft.append", "hard.append"), ("lines[headed:]", "lines[1:]"), ("headed = not lines", "headed = lines"),
      ("h is None or ", "h is not None and "), ("h[1:5] != want", "h[1:4] != want[:3]"), ("h[1:5] != want", "h[2:5] != want[1:]"), ("max(r[2] for r in g)", "g[0][2]"), ("min(r[3] for r in g)", "g[0][3]"),
      (" or abs(h[5] - sum(r[5] for r in g)) > 3", ""), ("return not any(r[5] for r in real.values())", "return True"), ("for x in r[:5])", "for x in r[:4])"), ("for x in r[:5])", "for x in r)"),
-     ("if name != 'учёба':", "if name == 'экзамен':"), ("len(reason.split()) < 2", "not reason"), ("if name not in PARTS:", "if False:"),
+     ("name != 'учёба' and", "name == 'экзамен' and"), ("len(reason.split()) < 2", "not reason"), ("if name not in PARTS:", "if False:"), ("if e.code == 'network':", "if False:"), (" or got[11]:", ":"), ("got[10] != r['отпечаток'] or ", ""), ("if r['часть'] == name and not r['не берём']]", "if r['часть'] == name]"), ("!= born", "!= 1"), ("== born:", "== 1:"), ("or listed % C.HOUR == 0 ", ""), ("a <= int(", "0 <= int("), ("[0]) <= b]", "[0])]"), ("check['listed']) else", "None) else"),
+     ("    folder.mkdir()", "    folder.mkdir(exist_ok=True)"),
      ("'2022-09', '2023-05'", "'2022-08', '2023-05'"), ("'2022-09', '2023-05'", "'2022-09', '2023-06'"), ("'2024-06', '2024-11'", "'2024-06', '2024-12'"), ("'USDCUSDT'}", "'USDCUSDT', 'GMXUSDT'}")]
 
 
