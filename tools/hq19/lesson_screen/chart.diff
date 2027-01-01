@@ -1,0 +1,32 @@
+--- a/screener/core/chart.js
++++ b/screener/core/chart.js
+@@ -145,7 +145,7 @@
+  if(e)out.push('Последнее: '+e.name+(e.up?' вверх':' вниз')+' '+stamp(rows[e.to][0])+', линия '+money(e.price,digits));
+  out.push(line('BOS?',s.guard)+' · '+line('CONF?',s.lead));
+  if(s.beyond!=null)out.push('Цена уже была '+(s.up?'выше последней HH: ':'ниже последней LL: ')+money(s.beyond,digits)+'. Точка перейдёт туда, если раньше CONF или BOS пройдут три встречные свечи, каждая дальше прежней');
+- if(m.edges)out.push('Движение: боковик между линиями');
++ if(m.edges)out.push('Движение: боковик между линиями'+(s.doubt.length?' (по основному расчёту, есть спорное место)':''));
+  else if(m.type)out.push('Движение: последний откат '+pct(m.part/100)+' · '+(m.type==='импульсное'?'импульсный тренд':m.type==='классическое'?'классический тренд':m.type==='без названия'?'между импульсным и классическим, лектор названия не дал':'глубже 75%, лектор названия не дал'));
+  if(s.pull!=null)out.push('После последней точки цена откатывалась самое большее на '+pct(s.pull)+' хода');
+  return out.join('\n');
+@@ -153,7 +153,8 @@
+ function saying(s){
+  const word=d=>d>0?'рост':'снижение';
+  if(s.direction)return (s.direction>0?'▲ Рост':'▼ Снижение');
+- return 'Жду · '+s.why+(!s.doubt.length||!s.plain?'':s.agree?'. Направление при любом прочтении '+word(s.plain)+', не определено только место линии':'. Сданный счёт говорит «'+word(s.plain)+'», другой иначе');
++ const more=s.doubt.filter(reason=>!s.why.includes(reason));
++ return 'Жду · '+s.why+(more.length?'. Спорное место — '+more.join('. '):'')+(!s.doubt.length||!s.plain?'':s.agree?'. Направление при любом прочтении '+word(s.plain)+', не определено только место линии':'. Сданный счёт говорит «'+word(s.plain)+'», другой иначе');
+ }
+ const visible=()=>end===null?shown.rows:shown.rows.slice(0,end);
+ const watchers=[];
+@@ -169,7 +170,9 @@
+  if(!shown)return;
+  const rows=visible(),open=end===null?shown.open:null,bars=open?rows.concat([open]):rows;
+  const scale=chart.timeScale(),range=scale.getVisibleLogicalRange(),behind=!fresh&&scale.scrollPosition()<0;
+- digits=Market.decimals(shown.rows);
++ // В повторе точность задают только видимые свечи. Учитываем и старые опоры за последними 60.
++ digits=0;
++ for(let k=0;k<bars.length;k+=60)digits=Math.max(digits,Market.decimals(bars.slice(k,k+60)));
+  candles.applyOptions({priceFormat:{type:'price',precision:digits,minMove:10**-digits}});
+  // Метки и линии прошлого момента длиннее нового ряда: библиотека падает, поэтому снимаем их до свечей. mark() поставит свои.
+  labels.setMarkers([]);picture.set(null);link.setData([]);guard.setData([]);lead.setData([]);

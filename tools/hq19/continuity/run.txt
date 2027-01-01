@@ -1,0 +1,30 @@
+Fri Jan  1 20:54:42 UTC 2027
+git version 2.56.1
+Python 3.12.16
+e879dfd7144e8fdc1ef415be563ce9155422b81258e5d2eb7d5e423c2a7bbee3  check.py
+58816d7e8d70bbd0934e483cc4041d8c776630f0b83f8d403030a228bf57a572  snapshot.json
+Run 1 (before dispatcher controls): all 16 checks OK, including expected bypass with direct access.
+Run 2 (final): python3 -B check.py
+OK pinned UTF-8 excerpts
+OK stale G80 instruction differs from HQ19
+OK interrupted save left prior checkpoint readable
+OK two local CAS attempts from one predecessor, one accepted
+OK cold read, version, open steps, restrictions and order preserved
+OK replay did not advance ref
+OK former writer using old token refused
+OK prior archive entry refused
+OK truncated checkpoint refused
+OK missing sources refused
+OK missing holds refused
+OK missing pending refused
+OK missing writer refused
+OK missing order refused
+OK archive recovered into empty repository, byte match
+OK model dispatcher refuses former writer and loser with fresh token
+OK model dispatcher permits one receipt from winner
+OK NEGATIVE CONTROL: A with fresh token CAN overwrite, no chat ACL
+25 additional runs of the final test passed.
+GitHub read-only recheck after testing, outside the Python test.
+All 8 sets of lines matched the files fetched anew at the pinned SHAs.
+No head movement on the 7 snapshot branches or claude/enot-core-data-copy 533eb5a4a9785426595f27ad557ca9557af7a7df during the check.
+Latest main lab change 15f5c6e3864fe089f0a4949f4bca4fdc3f3c0d50.
