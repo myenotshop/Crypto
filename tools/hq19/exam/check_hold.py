@@ -2,10 +2,13 @@
 import sys,json
 from pathlib import Path
 from collections import Counter
-g,e,folder=map(Path,sys.argv[1:])
+slice_only = sys.argv[-1:] == ['--slice']
+g,e,folder=map(Path,sys.argv[1:-1] if slice_only else sys.argv[1:])
 sys.path[:0]=[str(g)]+[str(e/('practice'+n)) for n in ('82','81','79','78','75','74/move','73')]
 from hold import verdict,calculate,Choice
 from prices import candles, load
+if slice_only:
+    from slice82 import sliced as candles, index as load
 import ask79, ask78, mover77
 def student(t,rows):
     q=t['вопрос']
