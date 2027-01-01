@@ -1,0 +1,8 @@
+FLAC a3a8462dfc87119e6d89b4053bb9268dc98df3e5f8a4c0addad77f1ad02c4f08 samples 109763243 SRT c82c18d8cafd3f4974945a0584457c06ffae876bc6a9530257bd9107bd64465c
+zero samples in 1475..1645.9 2734400 of 2734400
+PNG 588 unique, in source index 16673
+clips 11 frames in report 6209
+records Counter({'замена': 100, 'вставка': 19, 'помета': 6, 'сверено': 3}) readings Counter({'отчётливо': 72, 'вероятно': 47, 'спорно': 9}) vs second Counter({'совпало': 104, 'по смыслу': 16, 'нет цитаты': 5, 'иначе': 3})
+prior exposure spans 173 covered 109763243
+cues 2324 space tokens incl service 13084 episodes 137 cues with temporally concurrent image/clip 279
+12 token joins 12
