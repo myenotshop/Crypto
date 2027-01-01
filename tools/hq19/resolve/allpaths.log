@@ -1,0 +1,27 @@
+5 views × 5 variants × 2 incl mirrors, 100 prefix checks {
+  rows: 13030,
+  maxStates: 6,
+  hidden: 0,
+  hiddenSeries: 0,
+  changed: 36,
+  open: 72,
+  closed: 62,
+  heldAtEnd: 10,
+  checked: 304,
+  limitTest: 8332
+}
+2 paths missed 11 161 states 2 from 27
+2 paths missed 128 56 states 2 from 16
+2 paths missed 178 187 states 2 from 24
+400 artificial × 400 {
+  rows: 160000,
+  maxStates: 22,
+  hidden: 191,
+  hiddenSeries: 4,
+  changed: 1033,
+  open: 753,
+  closed: 553,
+  heldAtEnd: 200,
+  checked: 2812,
+  limitTest: 119587
+}

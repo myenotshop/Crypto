@@ -46,7 +46,7 @@ class Paths{
   const since=this.open,held=since!=null;
   if(!diff)this.open=null; // в самой свече схождения прежние различия не снимаются
   if(held)return {at,status:'спорно',since,converged:!diff,answer:null,
-    fields:['линия','время','точки','направление','продолжение','слом'],moved:a,initial:b};
+    fields:['линия','время','точки','направление','продолжение','слом','тип отката'],moved:a,initial:b};
   return {at,status:'совпало по выбору линии',answer:{event:a,side:this.a.side,direction:this.a.direction()}};
  }
 }
