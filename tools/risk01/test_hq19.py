@@ -253,3 +253,48 @@ class Review(unittest.TestCase):
             self.assertEqual({f.read_bytes() for f in Path(d).glob('events.torn-*')},{b'{"a"',b'{"b"'})
             b.apply(dict(type='mark',symbol='X',price='9',event_id='w',occurred_ms=110,received_ms=110))
             self.assertEqual(Book.load(p).seq,3)
+
+class Controls(unittest.TestCase):
+    def test_separate_payables(self):
+        # A positive payment in transit must not cover a negative one.
+        x=Tape()
+        for cid in ('a','b'):
+            x.order(cid,margin='0.1')
+            x.fill(cid,cid)
+        x.fill('stop:a','loss','1','60')
+        x.fill('stop:b','win','1','140')
+        self.assertEqual(x.view()['due'],'20')
+        self.assertEqual(x.view()['free'],'980')
+        self.assertEqual(x.order('c',price='951',stop='950').get('reason'),'cash')
+        self.assertEqual(x.order('d',price='950',stop='949')['outcome'],'accepted')
+        x.send('credit',execution_id='loss',amount='-30')
+        self.assertEqual(x.view()['free'],'0')
+        x.send('credit',execution_id='win',amount='50')
+        self.assertEqual(x.view()['free'],'50')
+        self.assertFalse(x.view()['halted'])
+        self.assertEqual(recount(x.rows),[])
+
+    def test_late_charge_replay(self):
+        with tempfile.TemporaryDirectory() as d:
+            x=Tape(Path(d)/'data')
+            x.order(other_cost='5')
+            x.fill()
+            x.send('charge',charge_id='f',position_id='a',amount=None)
+            self.assertIsNone(x.view()['equity'])
+            self.assertEqual(x.order('q')['reason'],'unknown_equity')
+            x.send('cost',ref='f',amount='3')
+            self.assertEqual(x.view()['reserved'],'2')
+            self.assertEqual(x.send('charge',charge_id='f',position_id='a',amount='3')['outcome'],'duplicate')
+            self.assertEqual(x.view()['free'],'895')
+            self.assertEqual(recount(x.rows),[])
+            self.assertEqual(x.send('charge',charge_id='f',position_id='a',amount='4')['outcome'],'conflict')
+
+    def test_credit_after_receivable(self):
+        x=Tape()
+        x.order(margin='0.1')
+        x.fill()
+        x.fill('stop:a','gap','1','60')
+        x.send('credit',execution_id='gap',amount='-30')
+        self.assertEqual(x.order('b',price='960',stop='959')['outcome'],'accepted')
+        self.assertEqual(x.view()['free'],'0')
+        self.assertEqual(recount(x.rows),[])

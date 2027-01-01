@@ -155,6 +155,7 @@ class State:
         self.initial = self.cash = self.realized = self.costs = ZERO
         self.specs, self.marks, self.entries, self.closes = {}, {}, {}, {}
         self.commands, self.fills, self.charges = set(), {}, {}
+        self.charge_positions = {}  # keep the owner even while the amount is unknown
         self.due = {}           # exit execution -> amount not yet credited
         self.credited = {}
         self.unknown_fee = set()
@@ -203,7 +204,10 @@ class State:
             if e.lots and e.margin < 1:
                 mark = self.marks[e.symbol][1]
                 lost += sum((e.side * (mark - p) * q for q, p in e.lots), ZERO) * e.mult
-        return self.free + min(lost, ZERO)
+        # Positive proceeds cannot fund a debit until credited. Reserve each
+        # unsettled loss separately, even when the net amount due is positive.
+        debits = sum((v for v in self.due.values() if v < 0), ZERO)
+        return self.free + min(lost, ZERO) + debits
 
     def equity(self):
         return None if self.unknown_fee else self.ceiling()
@@ -500,7 +504,7 @@ class Account:
         """The amount of a cost that was reported as unknown."""
         ref = ident(e['ref'])
         if ref in s.charges and s.charges[ref] is None:
-            return self._pay(s, ref, None, num(e['amount']))
+            return self._pay(s, ref, s.charge_positions[ref], num(e['amount']))
         amount = num(e['amount'], 0)
         if ref not in s.unknown_fee:
             return self._conflict(s, e, 'unexpected_cost')
@@ -521,11 +525,13 @@ class Account:
         """Funding and other costs. Positive is paid, negative is received."""
         key, amount = ident(e['charge_id']), num(e['amount'], null=True)
         if key in s.fills or key in s.charges:
-            if s.charges.get(key) == amount and key in s.charges:
+            if (key in s.charges and s.charges[key] == amount
+                    and s.charge_positions[key] == e['position_id']):
                 return dict(outcome='duplicate')
             return self._conflict(s, e, 'charge_changed')
         if e['position_id'] is not None and ident(e['position_id']) not in s.entries:
             return self._conflict(s, e, 'unknown_position')
+        s.charge_positions[key] = e['position_id']
         if amount is None:
             s.charges[key] = None
             return dict(outcome='unknown_amount')
@@ -646,8 +652,19 @@ class Book:
         whole = data.rfind(b'\n') + 1
         need(whole, 'no complete record: start a new file')
         if whole < len(data):
-            with path.with_name(f'{path.name}.torn-{whole}').open('xb') as f:
-                f.write(data[whole:])
+            # Another tear can occur after recovery at exactly the same offset.
+            # Never overwrite earlier evidence or truncate before syncing this copy.
+            suffix = 0
+            while True:
+                name = f'{path.name}.torn-{whole}' + (f'.{suffix}' if suffix else '')
+                try:
+                    backup = path.with_name(name).open('xb')
+                    break
+                except FileExistsError:
+                    suffix += 1
+            with backup as f:
+                need(f.write(data[whole:]) == len(data) - whole, 'short backup write')
+                f.flush()
                 os.fsync(f.fileno())
             with path.open('r+b') as f:
                 f.truncate(whole)

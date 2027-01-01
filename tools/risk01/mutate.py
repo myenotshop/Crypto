@@ -12,6 +12,11 @@ import tempfile
 
 HERE = Path(__file__).parent
 BREAKS = [
+    ('pending debit spent twice', 'min(lost, ZERO) + debits', 'min(lost, ZERO)'),
+    ('offset against incoming credits', 'sum((v for v in self.due.values() if v < 0), ZERO)', 'min(self.owed, ZERO)'),
+    ('late cost loses owner', 'self._pay(s, ref, s.charge_positions[ref],', 'self._pay(s, ref, None,'),
+    ('charge owner ignored', "and s.charge_positions[key] == e['position_id']", 'and True'),
+    ('second tear cannot recover', 'except FileExistsError:', 'except FileExistsError:\n                    raise'),
     ('second order ignores the reserve', 'if new.reserve > s.available():', 'if new.reserve > s.cash:'),
     ('cash check removed', 'if new.reserve > s.available():', 'if False:'),
     ('cash boundary', 'if new.reserve > s.available():', 'if new.reserve >= s.available():'),
@@ -109,7 +114,7 @@ def attempt(job):
             return name, f'found {source.count(old)} places'
         source = source.replace(old, new)
     with tempfile.TemporaryDirectory() as folder:
-        for x in ('audit.py', 'test_account.py'):
+        for x in ('audit.py', 'test_account.py', 'test_hq19.py'):
             shutil.copy(HERE / x, folder)
         (Path(folder) / 'account.py').write_text(source, encoding='utf-8')
         run = subprocess.run([sys.executable, '-B', '-m', 'unittest', '-f'], cwd=folder,

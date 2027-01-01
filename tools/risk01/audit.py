@@ -78,8 +78,7 @@ def recount(rows):
         elif kind == 'cost' and result == 'booked':
             (charge if e['ref'] in charge else fee)[e['ref']] = F(e['amount'])
         elif kind == 'charge' and result in ('booked', 'unknown_amount'):
-            if result == 'booked':
-                owner[e['charge_id']] = e['position_id']
+            owner[e['charge_id']] = e['position_id']
             charge[e['charge_id']] = None if e['amount'] is None else F(e['amount'])
         elif kind == 'credit' and result == 'credited':
             credited[e['execution_id']] = F(e['amount'])
@@ -88,7 +87,7 @@ def recount(rows):
 
         costs = sum(fee.values()) + sum(v for v in charge.values() if v is not None)
         known = not unbooked and None not in charge.values()
-        flow = held = realized = due = risk = to_stop = reserved = size_all = F(0)
+        debits = margin_pnl = flow = held = realized = due = risk = to_stop = reserved = size_all = F(0)
         for pid, o in orders.items():
             m, side = spec[o['symbol']], o['side']
             bought, sold = buys(pid), sales(pid)
@@ -105,6 +104,8 @@ def recount(rows):
                 known = False
             elif size:
                 flow += side * size * now * m
+                if pledge < 1:
+                    margin_pnl += side * (size * now - cost) * m
             # What is out and not credited: released cost plus result minus fee.
             done = F(0)
             for k, q, p in sold:
@@ -112,7 +113,9 @@ def recount(rows):
                 back = open_cost(pid, first) - open_cost(pid, first - q)
                 done += q
                 if k not in credited:
-                    due += m * (back * pledge + side * (q * p - back)) - fee.get(k, 0)
+                    pending = m * (back * pledge + side * (q * p - back)) - fee.get(k, 0)
+                    due += pending
+                    debits += max(-pending, 0)
             left = F(0) if pid in cancelled else F(o['qty']) - sum(q for q, _ in bought)
             end, rate = stop_price(o), F(o['fee_rate'])
             bound = F(o['price']) if side == 1 else end
@@ -122,7 +125,7 @@ def recount(rows):
             reserved += m * bound * waiting * rate
             size_all += m * (left * bound + (size * now if size and now is not None else 0))
             if left or size:
-                paid = sum(max(charge[k], 0) for k, x in owner.items() if x == pid)
+                paid = sum(max(charge[k], 0) for k, x in owner.items() if x == pid and charge[k] is not None)
                 other = max(F(o['other_cost']) - paid, 0)
 
                 def loss(q, p):
@@ -181,6 +184,9 @@ def recount(rows):
                 end, m = stop_price(e), spec[e['symbol']]
                 own = (m * F(e['qty']) * (abs(F(e['price']) - end)
                        + F(e['fee_rate']) * (F(e['price']) + end)) + F(e['other_cost']))
+                cash_left = initial + realized - costs - due - held - reserved
+                if cash_left + min(margin_pnl, 0) < debits:
+                    bad.append((n, 'unfunded reservation', str(cash_left), str(debits)))
                 if own > limits['order_risk'] or risk > limits['total_risk']:
                     bad.append((n, 'risk above limit', str(own), str(risk)))
                 if size_all > limits['exposure']:
