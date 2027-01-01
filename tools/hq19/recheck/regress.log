@@ -1,0 +1,17 @@
+1659 8c3d3b16f76f7193523bb1f1f6d5e76ce9209d30e4b4f97f5a5af0da8c54c1b2
+02.3 {'n': 92, 'exact': 92, 'wait': 60, 'none': 0}
+all {'n': 1659, 'exact': 1659, 'wait': 562, 'none': 413, 'points': 150, 'events': 71}
+график {'n': 86, 'exact': 86, 'wait': 23, 'none': 0, 'points': 150, 'events': 71}
+1 {'n': 119, 'exact': 119, 'wait': 60, 'none': 0}
+2 {'n': 119, 'exact': 119, 'wait': 30, 'none': 0}
+3 {'n': 120, 'exact': 120, 'wait': 34, 'none': 86}
+4 {'n': 120, 'exact': 120, 'wait': 35, 'none': 84}
+5.1 {'n': 114, 'exact': 114, 'wait': 50, 'none': 0}
+5.2 {'n': 118, 'exact': 118, 'wait': 24, 'none': 94}
+6 {'n': 118, 'exact': 118, 'wait': 45, 'none': 73}
+7 {'n': 119, 'exact': 119, 'wait': 43, 'none': 76}
+8 {'n': 113, 'exact': 113, 'wait': 38, 'none': 0}
+10 {'n': 93, 'exact': 93}
+11 {'n': 120, 'exact': 120, 'wait': 70, 'none': 0}
+12 {'n': 97, 'exact': 97, 'wait': 0, 'none': 0}
+9 {'n': 111, 'exact': 111, 'wait': 50, 'none': 0}
