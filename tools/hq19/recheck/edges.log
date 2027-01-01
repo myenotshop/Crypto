@@ -1,0 +1,3 @@
+mirrored body sequences 40
+120 windows 31440 centers Counter({'Low': 6917, 'High': 6667})
+120 windows 31440 centers Counter({'High': 6917, 'Low': 6667})
