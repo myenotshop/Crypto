@@ -29,7 +29,7 @@ async function world(sc,{speed=SPEED,env}={}){
  w.start=async(more=['--pair','BTC','--tf','5m'])=>{w.p=run('service.cjs',[...w.args,...more],/Енот работает/,env);await w.p.up;w.code=/#code=(\w+)/.exec(w.p.log)?.[1]||'';return w.p};
  w.fail=x=>fetch('http://127.0.0.1:'+w.market+'/fail/'+x);
  w.ask=(at,body={},{token=w.token,headers={}}={})=>new Promise((ok,no)=>{
-  const q=http.request({host:'127.0.0.1',port:w.port,path:'/api/'+at,method:'POST',headers:{'content-type':'application/json',origin:'http://127.0.0.1:'+w.port,host:'127.0.0.1:'+w.port,...(token?{authorization:'Bearer '+token}:{}),...headers}},r=>{let b='';r.on('data',d=>b+=d);r.on('end',()=>{try{ok({status:r.statusCode,x:JSON.parse(b)})}catch(e){no(e)}})});
+  const q=http.request({agent:false,host:'127.0.0.1',port:w.port,path:'/api/'+at,method:'POST',headers:{'content-type':'application/json',origin:'http://127.0.0.1:'+w.port,host:'127.0.0.1:'+w.port,...(token?{authorization:'Bearer '+token}:{}),...headers}},r=>{let b='';r.on('data',d=>b+=d);r.on('end',()=>{try{ok({status:r.statusCode,x:JSON.parse(b)})}catch(e){no(e)}})});
   q.on('error',no);q.end(typeof body==='string'?body:JSON.stringify(body));
  });
  w.state=async()=>(await w.ask('state')).x;w.now=()=>Math.round(sc.base+(Date.now()-+w.clock.split(',')[0])*speed);
@@ -54,6 +54,8 @@ test('kill -9 во время сделки: замок снят, вторая п
 test('права по сети: адрес, страница, ключ, код; команда и отзыв переживают kill -9',async()=>{
  const sc=scene(6,30),w=await world(sc);const v0=await w.state();
  for(const [headers,token,status] of [[{host:'evil.test'},w.token,403],[{origin:'http://evil.test'},w.token,403],[{origin:'null'},w.token,403],[{'content-type':'text/plain'},w.token,403],[{},'',401],[{},'0'.repeat(64),401]])A.equal((await w.ask('state',{},{headers,token})).status,status);
+ // Страница тоже не отдаётся чужому имени: иначе её адрес можно подменить.
+ A.equal(await new Promise((ok,no)=>http.get({agent:false,host:'127.0.0.1',port:w.port,path:'/Enot.html',headers:{host:'evil.test:'+w.port}},r=>{r.resume();ok(r.statusCode)}).on('error',no)),403);
  A.equal((await w.ask('state','{')).status,400);A.equal((await w.ask('state','null')).status,400);A.equal((await fetch('http://127.0.0.1:'+w.port+'/api/state')).status,404);A.equal((await fetch('http://127.0.0.1:'+w.port+'/../service.cjs')).status,404);
  await w.ask('state','x'.repeat(9000)).then(r=>A.equal(r.status,413),()=>{});
  A.equal((await w.ask('pair',{code:w.code},{token:''})).status,403);
@@ -89,12 +91,18 @@ test('копии: читаются обратно, семь последних, 
  A.equal(cli(from,w.dir).status,1);A.equal(w.journal(),text);const r=cli(from,to);A.equal(r.status,0,r.stderr);A.match(r.stdout,/паузе/);A.deepEqual(fs.readdirSync(to),['journal.log']);
  // Папка копий недоступна: служба работает, ошибка видна.
  fs.writeFileSync(path.join(to,'copies'),'');w.args[0]=to;const token=w.token;await w.start([]);A.ok(w.code);A.equal((await w.ask('state')).status,401);
- w.token=await w.pair();const v=await w.state();A.equal(v.mode,'pause');A.equal(v.deal,sc.enter.t);A.ok(v.copy.error);A.equal(v.copy.at,null);A.ok(v.alive);A.notEqual(token,w.token);A.ok(v.restored);
+ w.token=await w.pair();const v=await w.state();A.equal(v.mode,'pause');A.equal(v.deal,sc.enter.t);A.ok(v.copy.error);A.equal(v.copy.at,null);await until(async()=>(await w.state()).alive,'свежая цена');A.notEqual(token,w.token);A.ok(v.restored);
 });
 test('четыре запуска сразу на старом замке: остаётся одна программа',async()=>{
  const w=await world(scene(4,30));w.p.kill('SIGKILL');await w.p.gone;
  const all=await Promise.all([1,2,3,4].map(async()=>run('service.cjs',[w.dir,'--port',await free(),...w.args.slice(3)],/Енот работает|уже ведёт/)));await Promise.all(all.map(p=>p.up.catch(()=>{})));await wait(1500);
  A.equal(all.filter(p=>p.exitCode===null).length,1);A.equal(all.filter(p=>/уже ведёт/.test(p.log)).length,3);
+});
+test('замок перехвачен сразу после записи: первая программа уступает и чужой замок не трогает',async()=>{
+ const {serve}=require('./service.cjs'),dir=path.join(root,'замок'),lock=path.join(dir,'lock.json');fs.mkdirSync(dir);
+ const timer=setInterval(()=>{if(fs.existsSync(lock)&&fs.readFileSync(lock,'utf8')){clearInterval(timer);fs.writeFileSync(lock,JSON.stringify({port:1,id:'чужая'}))}},5);
+ let s=null;try{await A.rejects(async()=>{s=await serve({dir,port:0,source:'http://127.0.0.1:9/',say:()=>{}})},/уже ведёт другая/)}finally{clearInterval(timer);await s?.stop()}
+ A.equal(JSON.parse(fs.readFileSync(lock,'utf8')).id,'чужая');A.ok(!fs.existsSync(path.join(dir,'journal.log')));
 });
 test('кроме источника служба никуда не обращается',async()=>{
  const file=path.join(root,'сеть.log'),hook=path.join(root,'hook.cjs');

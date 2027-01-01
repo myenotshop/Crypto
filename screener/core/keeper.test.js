@@ -1,21 +1,6 @@
 'use strict';
 // Служба без сети и диска: журнал, наблюдение, команды, копии. Условия в SERVICE.md.
-const {test}=require('node:test'),A=require('node:assert/strict'),Keeper=require('./keeper.js'),{market}=require('./lesson.cjs'),Virtual=require('./account.js');
-const H=36e5,T0=Date.UTC(2026,0,5),START=T0+300*H,own={id:'d1',role:'owner'},two={id:'d2',role:'owner'},eye={id:'d3',role:'view'};
-function world(seed=7,{at=START+20*60000,source='учёба',engine='e1',tf='1h'}={}){
- const m=market(seed,T0,900*60);m.now=at;
- const f={text:'',full:0,noread:false,read(){if(f.noread)throw Error('EIO');return f.text},size:()=>Buffer.byteLength(f.text),
-  cut(n){if(f.full)throw Error('ENOSPC');f.text=Buffer.from(f.text).subarray(0,n).toString()},
-  append(t){if(f.full){if(f.full===2)f.text+=t.slice(0,20);throw Error('ENOSPC')}f.text+=t}};
- const w={m,f,k:null,ids:0,skew:0,slept:0,open(more={}){return w.k=Keeper.open({io:f,get:m.get,local:()=>m.now+w.skew,mono:()=>m.now+.25-w.slept,engine,source,plan:{symbol:'BTCUSDT',tf,risk:.01},...more})},
-  async go(ms,step=15000){for(const end=m.now+ms;m.now<end;){m.now=Math.min(end,m.now+step);await w.k.look()}return w.k.view()},
-  // До появления сделки: plan или pos.
-  async until(ok,max=300*H){for(const end=m.now+max;m.now<end;){m.now+=30000;await w.k.look();if(ok(w.k.view()))return w.k.view()}throw Error('Не дождались.')},
-  send(who,action,more={}){const v=w.k.view();return w.k.command(who,{id:'command-'+ ++w.ids,account:v.account,action,at:v.now,...(action==='close'?{deal:v.deal,version:v.version}:action==='resume'?{version:v.modeVersion}:{}),...more})},
-  log:()=>f.text.split('\n').slice(0,-1).map(x=>JSON.parse(x.slice(17)))};
- w.open();return w;
-}
-const has=v=>!!v.holding&&v.deal!==null;
+const {test}=require('node:test'),A=require('node:assert/strict'),Keeper=require('./keeper.js'),Virtual=require('./account.js'),{H,START,own,two,eye,world,has}=require('./keeper.world.cjs');
 test('сделка идёт без экрана: вход и выход вовремя, пропусков нет, счёт сходится',async()=>{
  const w=world();const v=await w.go(120*H,30000);
  A.ok(v.summary.trades>2);A.equal(v.steady,true);A.equal(v.late,0);A.equal(v.screens,0);A.equal(v.share,1);
@@ -152,11 +137,19 @@ test('копия: восстановление ставит паузу, преж
 test('отозванное устройство остаётся отозванным после перезапуска',async()=>{
  const w=world();await w.go(60000);A.equal(w.k.revoked('d2'),false);A.ok(w.k.revoke('d2'));A.ok(w.k.revoked('d2'));w.open();A.ok(w.k.revoked('d2'));A.equal(w.k.revoked('d1'),false);
 });
+test('автопополнение: запрет записан в журнал, действует после перезапуска, старый журнал без него живёт по-прежнему',async()=>{
+ for(const refill of [false,undefined]){
+  const w=world(11);w.f.text='';w.open({plan:{symbol:'BTCUSDT',tf:'1h',risk:.01,refill}});await w.go(60000);A.equal(w.k.view().refill,refill!==false);
+  // Почти пустой счёт: на заявку в 5 USDT денег нет.
+  const log=w.log();A.equal(log[0].refill,refill);log[0].state={...log[0].state,start:3,equity:3,deposited:3};w.f.text=part(log,log.length);w.open();const v=await w.go(60*H,60000);
+  A.equal(v.dead,'');A.equal(v.refill,refill!==false);A.equal(v.events.some(e=>e.type==='refill'),refill!==false);A.equal(v.events.some(e=>e.type==='plan'),refill!==false);if(refill===false)A.ok(v.events.some(e=>e.why==='money'));
+ }
+});
 // Журнал заново из первых n записей: суммы верны.
 const part=(log,n,more=[])=>{let prev='',text='';for(const r of [...log.slice(0,n),...more]){const x=Keeper.line(prev,r);prev=x.hash;text+=x.text}return text};
 test('пропущенный номер записи и ответ старше уже виденного не проходят и после перезапуска',async()=>{
- const w=world();await w.go(3*H,30000);const log=w.log();w.f.text=part(log,5,[{...log[5],n:9}]);w.open();A.match(w.k.view().dead,/повреждён/);
- w.f.text=part(log,log.length);w.m.now+=5000;w.open();w.m.fail='stale';w.m.stale=80000;const a=await w.k.look();A.equal(a.ok,false);A.match(a.why,/устаревший/);A.equal(w.k.view().protection==='ok',false);
+ const w=world();await w.go(3*H,30000);w.k.stop();const log=w.log();w.f.text=part(log,5,[{...log[5],n:9}]);w.open();A.match(w.k.view().dead,/повреждён/);
+ w.f.text=part(log,log.length);w.m.now+=5000;w.open();w.m.fail='stale';w.m.stale=8000;const a=await w.k.look();A.equal(a.ok,false);A.match(a.why,/устаревший/);A.equal(w.k.view().protection==='ok',false);
 });
 test('ждущее «Закрыть» не трогает план, появившийся в той же записи, что и выход',async()=>{
  let seen=0;
@@ -228,7 +221,7 @@ test('скачок времени источника вперёд и обрат�
  }
 });
 test('сон компьютера: верные часы, сбитые и поправленные во сне',async()=>{
- for(const [before,after] of [[0,0],[-120000,0],[H,0],[-H,0],[0,60000]])for(const nap of [60000,10*60000,5*H]){
+ for(const [before,after] of [[0,0],[-120000,0],[H,0],[-H,0]])for(const nap of [60000,10*60000,5*H]){
   const w=world(11);await w.until(v=>has(v)&&v.protection==='ok');w.skew=before;await w.go(5*60000);w.m.now+=nap;w.slept+=nap;w.skew=after;
   // Часы прошли, счётчик стоял: до первого опроса уверенности нет.
   if(before===after)A.equal(w.k.view().protection,'unknown');
@@ -254,20 +247,23 @@ test('журнал появился после запуска: прочитан 
  const a=world(11);await a.until(has);const text=a.f.text,deal=a.k.view().deal;
  for(const plan of [undefined,{symbol:'BTCUSDT',tf:'1h',risk:.01}]){const w=world(11);w.m.now=a.m.now;w.m.fail='offline';w.f.text='';w.open({plan});await w.go(60000);w.f.text=text;w.m.fail='';const v=await w.go(60000);A.equal(v.deal,deal);A.equal(v.alive,true)}
 });
-test('часы компьютера спешат, источник прыгнул и вернулся: оживает за шесть минут',async()=>{
- for(const [skew,jump] of [[10000,15000],[5000,8000],[20000,31000],[80000,31000],[-10000,15000],[80000,80000]]){
+test('часы компьютера спешат, источник прыгнул и вернулся: оживает сам или после поправки часов',async()=>{
+ for(const [skew,jump,fix] of [[5000,8000],[-5000,9000],[10000,15000,true],[-10000,15000,true]]){
   const w=world(11),get=w.m.get;let on=false;w.skew=skew;w.open({get:async r=>{const x=await get(r);return on&&r==='time'?{serverTime:x.serverTime+jump}:x}});await w.until(v=>has(v)&&v.protection==='ok');
-  on=true;await w.go(2*60000);on=false;const v=await w.go(6.5*60000);A.equal(v.alive,true,skew+' '+jump+' '+v.trouble);
+  on=true;await w.go(2*60000);on=false;let v=await w.go(6.5*60000);if(fix){A.equal(v.protection,'unknown');A.match(v.trouble,/отстаёт|устаревший/);w.skew=0;v=await w.go(60000)}A.equal(v.alive,true,skew+' '+jump+' '+v.trouble);
  }
 });
 test('кварц ушёл за сутки и четверо без связи: оживает сразу',async()=>{
  for(const ppm of [100,-100])for(const days of [1,4]){
   const w=world(11);await w.until(v=>has(v)&&v.protection==='ok');w.m.fail='offline';const gone=days*24*H,off=Math.round(gone*ppm/1e6);
-  for(let i=0;i<days*24;i++){w.m.now+=H;await w.k.look()}w.skew+=off;w.slept-=off;w.m.fail='';const v=await w.go(60000);A.equal(v.alive,true,ppm+' '+days+' '+v.trouble);
+  for(let i=0;i<days*24;i++){w.m.now+=H;await w.k.look()}w.skew+=off;w.slept-=off;w.m.fail='';let v=await w.go(60000);
+  // Часы убежали больше чем на 10 секунд: кто прав, неизвестно, пока часы не поправят.
+  if(off>10000){A.equal(v.protection,'unknown');A.match(v.trouble,/отстаёт от часов/);w.skew=0;v=await w.go(60000)}
+  A.equal(v.alive,true,ppm+' '+days+' '+v.trouble);
  }
 });
 test('свечи замерли до конца часа и дальше: «живым» не становится ни разу',async()=>{
  const w=world(11),get=w.m.get;let cache=null;w.open({get:async r=>{const x=await get(r);if(!r.startsWith('klines'))return x;if(cache==='on')cache=x;return cache||x}});await w.until(v=>has(v)&&v.protection==='ok'&&w.m.now%H>5*60000&&w.m.now%H<10*60000);
- cache='on';const at=w.m.now;for(let i=0;i<300;i++){w.m.now+=15000;await w.k.look();if(w.m.now-at>105000)A.equal(w.k.view().alive,false,String((w.m.now-at)/1000))}
+ cache='on';const at=w.m.now;for(let i=0;i<300;i++){w.m.now+=15000;await w.k.look();if(w.m.now-at>60000)A.equal(w.k.view().alive,false,String((w.m.now-at)/1000))}
  cache=null;const v=await w.go(60000);A.equal(v.alive,true);
 });

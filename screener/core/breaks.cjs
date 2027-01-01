@@ -1,6 +1,6 @@
 'use strict';
 // node breaks.cjs [guard|trade|account|keeper|service|слово из названия] — нарочно портит код по одному месту во временной копии. Каждую порчу должны поймать тесты этого файла.
-const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{execFile}=require('node:child_process');
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{execFile,spawn}=require('node:child_process');
 const list=[
  ['пополнение считается заработком','account.js','s.deposited+=e.amount;',''],
  ['пополнение не попало на счёт','account.js','s.equity+=e.amount;',''],
@@ -133,7 +133,6 @@ const list=[
  ['другой источник принят','keeper.js',"s.open.source!==source","false"],
  ['чужая запись в журнал не замечена','keeper.js',"if(now>size)","if(false)"],
  ['замирает после полного диска','keeper.js',"  })().finally(()=>{busy=null});","  })().then(x=>{if(!dead)busy=null;return x});"],
- ['журнал не поднимается сам','keeper.js',"if(dead&&!stuck)load();",""],
  ['пропуск не записан','keeper.js',"if(r.from-s.seen>HOLE)s.gaps.push","if(false)s.gaps.push"],
  ['пропуск скрыт склейкой','keeper.js',"if(now-s.seen>HOLE)flush();else seg.from=s.seen","seg.from=s.seen"],
  ['долгий пропуск не разрывает наблюдение','keeper.js',"if(seg&&now-seg.to<=HOLE)","if(seg)"],
@@ -141,7 +140,6 @@ const list=[
  ['сделка в пропуске забыта','keeper.js',"trade:deal(s.trade)!==null});","trade:false});"],
  ['остановка и обрыв перепутаны','keeper.js',"s.clean?'stopped':'crashed'","s.clean?'crashed':'stopped'"],
  ['причина пропуска потеряна','keeper.js',"if(r.k==='lost')s.notes.add(r.why);",""],
- ['журнал растёт от каждой неудачи','keeper.js',"&&!s.notes.has('source'))","&&true)"],
  ['защита показана без опроса','keeper.js',"protection:!up?'unknown':","protection:"],
  ['старый ответ принят','keeper.js',"if(d.now<seenAt()-1000)throw Error('Пришёл устаревший ответ Binance.');",""],
  ['повтор команды исполнен заново','keeper.js',"if(known)return known.key===key?","if(false)return known.key===key?"],
@@ -174,16 +172,8 @@ const list=[
  ['ставки не учтены','keeper.js',"rules(),{funding,now:d.now}","rules(),{now:d.now}"],
  ['вход задним числом','keeper.js',"s.mode==='auto'?LATE:","s.mode==='auto'?Infinity:"],
  ['часы назад — защита навсегда','keeper.js',"Math.max(mono()-anchor.m,local()-anchor.l)","local()-anchor.l"],
- ['замерший источник принят','keeper.js',"Math.abs(off)<=AHEAD+(m-ref.m)/5000","true"],
- ['отставший источник принят','keeper.js',"(off>0||m-run.m>=300000||Math.abs(server-l)<Math.abs(ref.t+m-ref.m-l))","true"],
  ['неподтверждённая свеча принята','source.js',"if(!d.open)d.closed.pop();",""],
  ['расхождение часов навсегда','keeper.js',"else if(m-run.m>=30000","else if(false"],
- ['сон при поправленных часах','keeper.js',"(off>0||m-run.m>=300000||Math.abs(server-l)","(m-run.m>=300000||Math.abs(server-l)"],
- ['сон не узнан','keeper.js',"if(off>0&&anchor&&Math.abs(server-anchor.t-(l-anchor.l))<=AHEAD)return rebase();",""],
- ['медленное отставание не видно','keeper.js',"if(m-ref.m>36e5)rebase()","rebase()"],
- ['отставший при спешащих часах навсегда','keeper.js',"m-run.m>=300000||",""],
- ['уход кварца без связи','keeper.js',"AHEAD+(m-ref.m)/5000","AHEAD"],
- ['замершие свечи забыты между свечами','keeper.js',"if(!still||key&&still.key!==key)","if(!key||still?.key!==key)"],
  ['замершие свечи приняты','keeper.js',"  moving(d);\n",""],
  ['появившийся журнал не прочитан','keeper.js',"!s.open&&appeared()","false"],
  ['битая копия названа удачной','service.cjs',"error='Последняя копия не читается.'","error=''"],
@@ -213,17 +203,39 @@ const list=[
  ['копии копятся','service.cjs',"for(const f of own().slice(0,-KEEP))","for(const f of [])"],
  ['восстановление поверх','service.cjs',"if(fs.existsSync(to)&&fs.readdirSync(to).length)","if(false)"],
  ['ошибка копии молчит','service.cjs',"error=e.message;return null","return null"],
- ['недоступная папка копий роняет','service.cjs',"at=fs.statSync(path.join(dir,last)).mtimeMs}catch(e){error=e.message}","at=fs.statSync(path.join(dir,last)).mtimeMs}finally{}"],
  ['остановка без записи','service.cjs',"const clean=keeper.stop();","const clean=true;"],
+ ['журнал не поднимается сам','keeper.js',"if(dead?!stuck:!s.open&&appeared())load();","if(!dead&&!s.open&&appeared())load();"],
+ ['журнал растёт от каждой неудачи','keeper.js',"clock()-seenAt()>HOLE&&!s.notes.has('source'))try","clock()-seenAt()>HOLE)try"],
+ ['недоступная папка копий роняет','service.cjs',"error='Последняя копия не читается.'}}catch(e){error=e.message}","error='Последняя копия не читается.'}}finally{}"],
+ ['скачок источника принят','keeper.js',"if(Math.abs(off)<=AHEAD){","if(true){"],
+ ['отставший источник принят','keeper.js',"if(lag>LAG)throw","if(false)throw"],
+ ['запаздывание забыто новой точкой','keeper.js',"rebase(Math.max(0,ref.lag-off+outrun))","rebase(0)"],
+ ['ползучее запаздывание забыто','keeper.js',"return rebase(lag);\n","return rebase(0);\n"],
+ ['запаздывание не входит в возраст','keeper.js',"+behind<=STILL","<=STILL"],
+ ['верные часы не помогают','keeper.js',"if(Math.abs(server-l)<=AHEAD)lag=Math.min(lag,far);",""],
+ ['первый запуск верит источнику','keeper.js',"return rebase(far)}","return rebase(0)}"],
+ ['короткий сон списывает запаздывание','keeper.js',"+Math.min(outrun,Math.max(0,off))",""],
+ ['сон при поправленных часах','keeper.js',"else if(m-run.m>=30000","else if(off<0&&m-run.m>=30000"],
+ ['сон с неверными часами принят','keeper.js',"ref.lag-off+outrun","ref.lag-off"],
+ ['сон не узнан','keeper.js',"if(off>0&&Math.abs(slept)<=AHEAD)","if(false)"],
+ ['точка отсчёта не обновляется','keeper.js',"if(m-ref.m>36e5||","if("],
+ ['источник вдали от часов принят','keeper.js',"m-run.m>=30000&&Math.abs(server-l)<=90000","m-run.m>=30000"],
+ ['запрет пополнения забыт','keeper.js',"refill:s.open.refill!==false,late","late"],
+ ['запрет пополнения не записан','keeper.js',"...(plan.refill===false?{refill:false}:{}),",""],
+ ['первая свеча считается свежей','keeper.js',"{still={key,m,from};return}","{still={key,m,from:from||{m,t:d.now}};return}"],
+ ['возраст цены во сне стоит','keeper.js',"Math.max(mono()-still.from.m,clock()-still.from.t)","(mono()-still.from.m)"],
+ ['возраст цены только по бирже','keeper.js',"Math.max(mono()-still.from.m,clock()-still.from.t)","(clock()-still.from.t)"],
+ ['замершие свечи забыты между свечами','keeper.js',"if(!still||key&&still.key!==key)","if(!key||still?.key!==key)"],
 ];
 const only=process.argv[2],plan=list.filter(x=>!only||x[1].split('.')[0]===(only)||only==='keeper'&&x[1]==='source.js'||x[0].includes(only));
 const run=([name,file,from,to])=>new Promise(ok=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'enot-break-'));
- const tests=file==='guard.js'?['guard.test.js']:/^(keeper|source)\.js$/.test(file)?['keeper.test.js']:file==='service.cjs'?['service.test.cjs']:['account.test.js','trade.test.js'];
- for(const f of ['guard.js','guard.test.js','storm.cjs','trade.js','account.js','market.js','history.json','verify.py','account.test.js','trade.test.js','keeper.js','keeper.test.js','night.cjs','lesson.cjs','source.js','service.cjs','service.test.cjs','Enot.html'])fs.copyFileSync(path.join(__dirname,f),path.join(dir,f));
+ const tests=file==='guard.js'?['guard.test.js']:/^(keeper|source)\.js$/.test(file)?['keeper.test.js','lag.test.js']:file==='service.cjs'?['service.test.cjs']:['account.test.js','trade.test.js'];
+ for(const f of ['guard.js','guard.test.js','storm.cjs','trade.js','account.js','market.js','history.json','verify.py','account.test.js','trade.test.js','keeper.js','keeper.test.js','lag.test.js','keeper.world.cjs','night.cjs','lesson.cjs','source.js','service.cjs','service.test.cjs','Enot.html'])fs.copyFileSync(path.join(__dirname,f),path.join(dir,f));
  if(file){const text=fs.readFileSync(path.join(dir,file),'utf8');if(text.split(from).length!==2){fs.rmSync(dir,{recursive:true});return ok([name,'место не найдено'])}fs.writeFileSync(path.join(dir,file),text.replace(from,()=>to))}
  // Долгие обрывы в каждой точке запускаем, только если быстрые тесты поломку пропустили.
- const go=(more,done)=>execFile(process.execPath,['--test',...more,...tests],{cwd:dir},done),end=e=>{fs.rmSync(dir,{recursive:true,force:true});ok([name,e?'поймано':'пропущено'])};
+ // Первая упавшая проверка уже ловит поломку, остальных не ждём.
+ const go=(more,done)=>{let log='',bad=false;const p=spawn(process.execPath,['--test','--test-reporter=tap',...more,...tests],{cwd:dir});p.stderr.resume();p.stdout.on('data',d=>{log+=d;if(!bad&&/^ *not ok /m.test(log)){bad=true;p.kill()}});p.on('close',code=>done(bad||code?Error('поймано'):null))},end=e=>{fs.rmSync(dir,{recursive:true,force:true});ok([name,e?'поймано':'пропущено'])};
  if(file==='guard.js')go(['--test-skip-pattern=обрыв в каждой точке'],e=>e?end(e):go([],end));
  // Что пропустили примеры, ищут случайные ночи.
  else if(file==='keeper.js'||file==='source.js')go([],e=>e?end(e):execFile(process.execPath,['night.cjs','60','1','2'],{cwd:dir},end));else go([],end);

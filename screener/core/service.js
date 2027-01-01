@@ -21,7 +21,7 @@ function paint(){
  if(!ok){off();say('Guard',at?'Защита неизвестна. Программа последний раз отвечала в '+clock(at)+'.':'','bad');if(at)say('Now','Программа не отвечает. Что со сделкой, неизвестно.');return}
  if(!v.open){off();say('Now',v.dead||v.trouble||'Наблюдение ещё не началось.');say('Guard','');return}
  const p=v.holding,dig=Math.max(2,Market.decimals([[0,...(p?[p.entry]:[v.plan?.stop||1])]])),owner=v.me.role==='owner';
- $('Where').textContent=v.symbol.slice(0,-4)+' · '+Market.frames[v.tf]+' · риск '+Math.round(v.risk*100)+'% · с '+stamp(v.since)+(v.source==='binance'?'':' · учебный поток, не рынок');
+ $('Where').textContent=v.symbol.slice(0,-4)+' · '+Market.frames[v.tf]+' · риск '+Math.round(v.risk*100)+'%'+(v.refill?'':' · без пополнений')+' · с '+stamp(v.since)+(v.source==='binance'?'':' · учебный поток, не рынок');
  const mode={auto:'',pause:' Новые входы на паузе.',manual:' Управляет Стас, новых входов нет.'}[v.mode];
  say('Now',(v.dead?v.dead+' ':'')+(p?way(p.d)+' от '+money(p.entry,dig)+' · стоп '+money(p.stop,dig)+' · цель '+money(p.target,dig)+(v.price===null?'':' · цена '+money(v.price,dig)):v.plan?.started?'Свеча входа уже открылась: '+way(v.plan.d).toLowerCase()+', стоп '+money(v.plan.stop,dig)+'. Цена входа пока неизвестна.':v.plan?'План: '+way(v.plan.d).toLowerCase()+' по открытию свечи.':'Сделки нет.')+(v.closing?' Закрываю по первой цене.':'')+mode);
  const last=' Последняя сверка в '+clock(v.seen)+'.';

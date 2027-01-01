@@ -1,6 +1,7 @@
 'use strict';
 // Енот без экрана. Правила в SERVICE.md. Адрес только 127.0.0.1, заявок и ключей биржи нет.
 // node service.cjs ПАПКА --pair BTCUSDT --tf 1h --risk 1     новое наблюдение
+// то же с --no-refill                                       без автопополнения счёта
 // node service.cjs ПАПКА                                     продолжить прежнее
 // node service.cjs ПАПКА --code                              ещё и новый код, если все устройства потеряны
 // node service.cjs restore КОПИЯ НОВАЯ_ПАПКА                 поднять журнал из копии
@@ -177,7 +178,7 @@ if(require.main===module)(async()=>{
  if(!args[0]||args[0].startsWith('--'))throw Error('Укажи папку для журнала.');
  let plan;
  if(opt('pair')){
-  plan={symbol:Market.ticker(opt('pair')),tf:opt('tf')||'1h',risk:Number(opt('risk')||1)/100};
+  plan={symbol:Market.ticker(opt('pair')),tf:opt('tf')||'1h',risk:Number(opt('risk')||1)/100,refill:!args.includes('--no-refill')};
   if(!plan.symbol||!['5m','15m','1h','4h'].includes(plan.tf)||![.01,.02].includes(plan.risk))throw Error('Пара, интервал 5m, 15m, 1h или 4h, риск 1 или 2.');
  }
  const source=opt('source')||BINANCE,sped=opt('clock');

@@ -12,7 +12,7 @@ async function story(seed,cut=null){
    const hit=++f.n===f.at||cut&&f.n===f.at+cut.second;
    if(hit||!cut&&m.now<end&&r()<.004){const part=cut?cut.part:pick([0,1,2]);f.text+=part===0?'':part===1?t.slice(0,Math.floor(t.length/2)):t;throw new Crash()}f.text+=t}};
  const tried=[],bad=[],need=(ok,why)=>{if(!ok&&bad.length<5)bad.push(why)};let k,looks=[],met=[],count={crash:0,fail:0,command:0,full:0},ids=0,healedAt=0;
- const make=()=>k=Keeper.open({io:f,get:m.get,local:()=>m.now,mono:()=>m.now,engine:'e',source:'учёба',plan:{symbol:'BTCUSDT',tf:TF,risk:.01},account:()=>'счёт'});
+ const make=()=>k=Keeper.open({io:f,get:m.get,local:()=>m.now,mono:()=>m.now,engine:'e',source:'учёба',plan:{symbol:'BTCUSDT',tf:TF,risk:.01,refill:false},account:()=>'счёт'});
  // Обрыв возможен и во время восстановления. После него программу запускают снова, иногда не сразу.
  const guard=async fn=>{let fnow=fn;for(let n=0;;n++)try{return await fnow()}catch(e){if(!e.crash)throw e;count.crash++;if(r()<.4)m.now+=Math.floor(r()*r()*30)*MIN;fnow=async()=>{make()};if(n>50)throw e}};
  await guard(async()=>make());
@@ -57,6 +57,7 @@ async function story(seed,cut=null){
  // Деньги и сделки заново, по минутам рынка.
  let money=1000,deposited=1000,open=null,plan=null;const used=new Set(),fee=.0007;
  for(const x of e){
+  need(x.type!=='refill','автопополнение при запрете');
   if(x.type==='refill'){money+=x.amount;deposited+=x.amount}
   if(x.type==='plan'){need(!open&&!plan,'план поверх сделки');need(!used.has(x.d+' '+x.point),'вторая сделка по точке');used.add(x.d+' '+x.point);need(x.seen-x.t<=12e4,'вход задним числом');plan=x}
   if(x.type==='skip'&&plan&&x.t===plan.t)plan=null;
@@ -85,15 +86,16 @@ async function story(seed,cut=null){
  need(new Set(steps.filter(x=>x.k==='command').map(x=>x.id)).size===steps.filter(x=>x.k==='command').length,'команда исполнена дважды');
  return {bad,points,trades:e.filter(x=>x.type==='exit').length,byHand:e.filter(x=>x.why==='stas'&&x.type==='exit').length,gaps:j.s.gaps.length,...count,writes:f.n};
 }
-module.exports={story};
+// Отпечаток всего, от чего зависят ночи. check.cjs не пропустит правку без нового прогона.
+const engine=()=>crypto.createHash('sha256').update(['keeper.js','source.js','trade.js','account.js','market.js','lesson.cjs','night.cjs'].map(f=>fs.readFileSync(path.join(__dirname,f),'utf8')).join('')).digest('hex').slice(0,12);
+module.exports={story,engine};
 if(require.main===module&&!process.send){
  const [n=3000,first=1,jobs=os.availableParallelism()]=process.argv.slice(2).map(Number),total={stories:0,broken:0},why={};let left=jobs;
  const eat=x=>{for(const k in x)if(k==='why')for(const w in x.why)why[w]=(why[w]||0)+x.why[w];else total[k]=(total[k]||0)+x[k]};
  for(let i=0;i<jobs;i++)fork(__filename,[n,first,jobs,i]).on('message',eat).on('exit',code=>{
   if(code)process.exitCode=1;if(--left)return;
-  const engine=crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname,'keeper.js'))).digest('hex').slice(0,12);
-  console.log(JSON.stringify({engine,...total,why},null,1));
-  if(total.broken)process.exitCode=1;else if(!process.exitCode&&!process.env.ENOT_KEEPER&&n>=3000)fs.writeFileSync(path.join(__dirname,'night.json'),JSON.stringify({engine,...total})+'\n');
+  console.log(JSON.stringify({engine:engine(),...total,why},null,1));
+  if(total.broken)process.exitCode=1;else if(!process.exitCode&&!process.env.ENOT_KEEPER&&n>=3000)fs.writeFileSync(path.join(__dirname,'night.json'),JSON.stringify({engine:engine(),...total})+'\n');
  });
 }else if(process.send){
  const [n,first,jobs,me]=process.argv.slice(2).map(Number);

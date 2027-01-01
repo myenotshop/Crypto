@@ -1,7 +1,7 @@
 'use strict';
 // Сделка без экрана: журнал, наблюдение, команды устройств. Правила в SERVICE.md. Файл, часы и источник приходят снаружи.
 const crypto=require('node:crypto'),Trade=require('./trade.js'),Virtual=require('./account.js'),Source=require('./source.js'),{next}=require('./market.js');
-const FORMAT=1,HOLE=45000,BEAT=60000,LATE=Trade.base.late,OLD=60000,AHEAD=5000,STILL=45000,KINDS=['open','start','stop','watch','lost','step','command','device','screens','restore'];
+const FORMAT=1,HOLE=45000,BEAT=60000,LATE=Trade.base.late,OLD=60000,AHEAD=5000,LAG=10000,STILL=45000,KINDS=['open','start','stop','watch','lost','step','command','device','screens','restore'];
 const clone=x=>JSON.parse(JSON.stringify(x)),sha=t=>crypto.createHash('sha256').update(t).digest('hex').slice(0,16);
 const line=(prev,rec)=>{const body=JSON.stringify(rec),hash=sha(prev+body);return {hash,text:hash+' '+body+'\n'}};
 // Номер сделки — время свечи входа. У плана и у выросшей из него позиции он один.
@@ -60,35 +60,48 @@ function restore(text,t){
 }
 const GONE='Журнал пропал или стал короче. Жду его возвращения.',lost=why=>Object.assign(Error(why),{halt:true});
 // io: read, append, cut, size. get — запрос к источнику. local — часы компьютера.
-// plan: {symbol,tf,risk} нужен только новому журналу.
+// plan: {symbol,tf,risk,refill} нужен только новому журналу. refill:false — без автопополнения, это записано в журнал навсегда.
 function open({io,get,local=Date.now,mono=()=>performance.now(),engine,source,plan,account=()=>crypto.randomBytes(6).toString('hex')}){
  let s,dead='',stuck=false,size=0,seg=null,trouble='',price=null,busy=null,last=null,begun=false,failed=false,anchor=null,answer=null;
  // Время биржи считаем от последнего удачного ответа. Часы компьютера могут прыгнуть, а внутренний счётчик стоит, пока компьютер спит. Верим большему.
  const age=()=>Math.max(mono()-anchor.m,local()-anchor.l),clock=()=>Math.round(anchor?anchor.t+age():local()+(s.shift||0));
  // Время биржи обязано идти вровень с внутренним счётчиком. ref — точка отсчёта, run — начало ровного хода после расхождения.
- let ref=null,run=null;
+ // behind — на сколько источник, возможно, отстаёт. Число хранится вместе с точкой и со временем само не прощается: снять его могут только верные часы компьютера.
+ let ref=null,run=null,behind=0;
  function checked(server){
-  const m=mono(),l=local(),was=answer,drift=x=>(server-x.t)-(m-x.m),rebase=()=>{ref={t:server,m};run=null};
+  const m=mono(),l=local(),was=answer,drift=x=>(server-x.t)-(m-x.m),far=Math.max(0,l-server);
   if(!Number.isSafeInteger(server))throw Error('Нет времени биржи.');
   answer={t:server,m};
-  if(!ref){if(Math.abs(server-l)>90000)throw Error('Часы компьютера и Binance расходятся. Проверь время на компьютере.');return rebase()}
-  const off=drift(ref);
-  // Раз в час точка обновляется, чтобы не копился обычный уход часов. Медленное отставание при этом заметно.
-  // Без связи кварц уходит до 200 миллионных, на столько допуск растёт.
-  if(Math.abs(off)<=AHEAD+(m-ref.m)/5000){run=null;if(m-ref.m>36e5)rebase();return}
+  const trust=lag=>{
+   if(Math.abs(server-l)<=AHEAD)lag=Math.min(lag,far);
+   if(lag>LAG)throw Error('Источник отстаёт от часов компьютера на '+Math.round(lag/1000)+' с. Проверь время на компьютере.');
+   return lag;
+  },rebase=lag=>{behind=trust(lag);ref={t:server,m,l,lag:behind};run=null};
+  if(!ref){if(Math.abs(server-l)>90000)throw Error('Часы компьютера и Binance расходятся. Проверь время на компьютере.');return rebase(far)}
+  // outrun — насколько часы компьютера обогнали счётчик: он спал или часы перевели.
+  const off=drift(ref),outrun=Math.max(0,(l-ref.l)-(m-ref.m));
+  if(Math.abs(off)<=AHEAD){
+   // Источник догнал счётчик сам — запаздывание меньше. Если это объясняет короткий сон, не меньше.
+   const lag=Math.max(0,ref.lag-off+Math.min(outrun,Math.max(0,off)));
+   if(m-ref.m>36e5||Math.abs((l-ref.l)-(m-ref.m))>AHEAD)return rebase(lag);
+   behind=trust(lag);run=null;return;
+  }
   // Компьютер спал: счётчик стоял, а часы прошли столько же, сколько биржа.
-  if(off>0&&anchor&&Math.abs(server-anchor.t-(l-anchor.l))<=AHEAD)return rebase();
-  // Расхождение не должно быть вечным: полминуты ровного хода рядом с часами компьютера, и точка новая. Отставшему и дальше от них нужно пять минут.
+  const slept=anchor?(l-anchor.l)-(server-anchor.t):NaN;
+  if(off>0&&Math.abs(slept)<=AHEAD)return rebase(Math.max(0,behind+slept));
+  // Полминуты ровного хода рядом с часами компьютера, и точка новая, но возможное запаздывание остаётся при ней.
   if(!run||!was||Math.abs(drift(was))>3000||Math.abs(drift(run))>3000)run={t:server,m};
-  else if(m-run.m>=30000&&Math.abs(server-l)<=90000&&(off>0||m-run.m>=300000||Math.abs(server-l)<Math.abs(ref.t+m-ref.m-l)))return rebase();
+  else if(m-run.m>=30000&&Math.abs(server-l)<=90000)return rebase(Math.max(0,ref.lag-off+outrun));
   throw Error(off<0?'Источник отстаёт или замер.':'Часы компьютера и Binance расходятся. Проверь время на компьютере.');
  }
  // Время живое, а свечи могут стоять. 45 секунд без единой сделки — цену считаем неизвестной.
- let still=null;
+ // from — прошлый опрос со свечой: цена моложе него, раз с тех пор изменилась. Первая увиденная свеча могла замереть давно, её возраст неизвестен.
+ let still=null,looked=null;
  function moving(d){
   const key=d.open?[...d.open,d.trades].join():'',m=mono();
   // Между свечами текущей нет: счёт неподвижности не сбрасываем.
-  if(!still||key&&still.key!==key){still={key,m};return}
+  const from=looked;if(key)looked={m,t:d.now};
+  if(!still||key&&still.key!==key){still={key,m,from};return}
   if(m-still.m>STILL)throw Error('Свечи не меняются: нет сделок или источник замер.');
  }
  const src=Source.make(get,{local,checked});
@@ -129,20 +142,20 @@ function open({io,get,local=Date.now,mono=()=>performance.now(),engine,source,pl
   else{flush();seg={from:now,to:now,n:1,shift};if(now-s.seen>HOLE)flush();else seg.from=s.seen}
   if(seg.to-seg.from>=BEAT)flush();
  }
- const seenAt=()=>Math.max(seg?.to??0,s.seen??0),alive=()=>!dead&&last!==null&&!!seg&&clock()-seenAt()<=HOLE;
- const rules=()=>({...Trade.base,risk:s.open.risk,late:s.mode==='auto'?LATE:-Infinity});
+ const seenAt=()=>Math.max(seg?.to??0,s.seen??0),alive=()=>!dead&&last!==null&&!!seg&&clock()-seenAt()<=HOLE&&!!still?.from&&Math.max(mono()-still.from.m,clock()-still.from.t)+behind<=STILL;
+ const rules=()=>({...Trade.base,risk:s.open.risk,refill:s.open.refill!==false,late:s.mode==='auto'?LATE:-Infinity});
  async function first(signal){
   const {symbol,tf,risk}=plan,step=Source.size(tf),d=await src.pull(symbol,tf,(Math.floor(clock()/step)-Source.BACK)*step,signal);
   if(d.closed.length<100)throw Error('У этой пары мало истории.');
   // Решения только с этой минуты: прошлое в журнал не попадает.
-  put({k:'open',v:FORMAT,engine,source,account:account(),symbol,tf,risk,t:d.now,shift:d.shift,state:Trade.create(1000,d.closed.at(-1)[0])});
+  put({k:'open',v:FORMAT,engine,source,account:account(),symbol,tf,risk,...(plan.refill===false?{refill:false}:{}),t:d.now,shift:d.shift,state:Trade.create(1000,d.closed.at(-1)[0])});
   put({k:'start',t:d.now});begun=true;return d;
  }
  async function round(signal){
   const m=mono(),l=local(),meet=d=>{anchor={t:d.now,m,l};d.shift=d.now-l;failed=false};
   if(!s.open){
    if(!plan)throw Error('Журнала ещё нет, укажи пару.');
-   const d=await first(signal);meet(d);seg={from:d.now,to:d.now,n:1,shift:d.shift};last=d.now;price=d.open;return;
+   const d=await first(signal);moving(d);meet(d);seg={from:d.now,to:d.now,n:1,shift:d.shift};last=d.now;price=d.open;return;
   }
   const base=s.trade,want=s.closing,{symbol,tf}=s.open,{cursor}=base,from=Math.min(deal(base)??cursor,cursor);
   let d=await src.since(symbol,tf,cursor,cursor,signal);
@@ -247,11 +260,11 @@ function open({io,get,local=Date.now,mono=()=>performance.now(),engine,source,pl
   const t=clock(),p=now(),up=alive(),open=price&&p&&price[0]>=p.t?price:null,hit=open&&(p.d>0?open[3]<=p.stop:open[2]>=p.stop);
   const hole=t-seenAt()>HOLE?{from:seenAt(),to:null,why:[...(s.notes.size?s.notes:[dead?'disk':'source'])],trade:deal(s.trade)!==null}:null,gaps=[...s.gaps,...(hole?[hole]:[])];
   const away=gaps.reduce((a,g)=>a+(g.to??t)-g.from,0),skips=s.events.filter(e=>e.type==='skip'),done=s.events.filter(e=>e.type==='exit');
-  return {open:true,account:s.open.account,source:s.open.source,symbol:s.open.symbol,tf:s.open.tf,risk:s.open.risk,since:s.open.t,now:t,n:s.n,mark:s.mark,
+  return {open:true,account:s.open.account,source:s.open.source,symbol:s.open.symbol,tf:s.open.tf,risk:s.open.risk,refill:s.open.refill!==false,since:s.open.t,now:t,n:s.n,mark:s.mark,
    // Экран присылает последнюю виденную запись. Если её здесь нет, он видел другую, более новую историю.
    same:stuck||!known||known.account!==s.open.account||s.marks.get(known.n)===known.hash,
    mode:s.mode,modeVersion:s.modeVersion,deal:deal(s.trade),version:s.version,closing:!!s.closing,holding:p,plan:p?null:s.trade.plan&&{...s.trade.plan,started:t>=s.trade.plan.bar},price:up?price?.[4]??null:null,
-   alive:up,seen:seenAt(),dead,stuck,trouble,protection:!up?'unknown':!p?'none':hit?'hit':'ok',
+   alive:up,seen:seenAt(),dead,stuck,trouble:trouble||(up||dead||last===null?'':'Свежесть цены не подтверждена.'),behind,protection:!up?'unknown':!p?'none':hit?'hit':'ok',
    summary:Virtual.summary(s.events),meanR:done.reduce((a,e)=>a+e.netR,0)/done.length,skips:skips.length,events:s.events.slice(-60),
    steady:!gaps.length,gaps:gaps.slice(-20),gapCount:gaps.length,gapTrade:gaps.filter(g=>g.trade).length,away,share:t>s.open.t?1-away/(t-s.open.t):1,
    ends:s.ends.slice(-20),crashes:s.ends.filter(e=>!e.clean).length,stops:s.ends.filter(e=>e.clean).length,late:s.late,missed:skips.filter(e=>e.why==='late').length,screens:s.screens,restored:s.restored};
