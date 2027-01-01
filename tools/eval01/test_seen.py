@@ -40,11 +40,32 @@ class Table(unittest.TestCase):
             self.assertEqual(ask([row(have)], want)['verdict'], 'видели', want)
         self.assertEqual(ask([row('1INCH')], 'INCHUSDT')['verdict'], 'видели другую монету за это время')
         with self.assertRaises(ValueError): ask([row()], 'BTCUSD')
-        self.assertEqual([seen.plain(x) for x in ('1M', '1000', '1000PEPE', '42', '1000X', 'MATIC', '1000LUNC', 'LUNA')], ['1M', '1000', 'PEPE', '42', 'X', 'POL', 'LUNC', 'LUNC'])
+        self.assertEqual([seen.plain(x) for x in ('1M', '1000', '1000PEPE', '42', '1000X', 'MATIC', '1000LUNC', 'LUNA')], ['1M', '1000', 'PEPE', '42', 'X', 'POL', 'LUNC', 'LUNA'])
+    def test_identity(self):
+        say = lambda have, want: ask([row(have)], want)['verdict'] == 'видели'
+        for a, b in (('FTM', 'S'), ('EOS', 'A'), ('KLAY', 'KAIA'), ('GAL', 'G'), ('TOMO', 'VIC'), ('MKR', 'SKY'), ('BNX', 'FORM'), ('DAR', 'D'), ('OMNI', 'NOM'), ('OM', 'MANTRA'), ('FXS', 'FRAX'),
+                     ('COCOS', 'COMBO'), ('AGIX', 'FET'), ('OCEAN', 'FET'), ('NU', 'T'), ('KEEP', 'T'), ('LEND', 'AAVE'), ('BTT', '1000BTTC'), ('POLY', 'POLYX'), ('DODO', 'DODOX'), ('RAY', 'RAYSOL'), ('RNDR', 'RENDER'), ('MATIC', 'POL'),
+                     ('LUNA', '1000LUNC'), ('LUNA', 'LUNA2'), ('CAT', '1000CAT'), ('1000000BOB', '1000000BOB')):
+            self.assertTrue(say(a, b + 'USDT'), (a, b)); self.assertTrue(say(b, a + 'USDT'), (b, a))
+        for a, b in (('BOB', '1000000BOB'), ('LUNC', 'LUNA2'), ('NEIRO', 'NEIROETH'), ('BEAM', 'BEAMX'), ('LUNA', 'S')):
+            self.assertFalse(say(a, b), (a, b)); self.assertFalse(say(b, a), (b, a))
+        self.assertEqual(seen.overlap([row('LUNA', id='A'), row('LUNC BTC', id='B')], 'A', 'B')['coins'], ['LUNA', 'LUNC'])
+        self.assertEqual(seen.overlap([row('BOB', id='A'), row('1000000BOB', id='B')], 'A', 'B')['coins'], [])
+        self.assertTrue(ask([row('LUNA')], 'LUNC')['named'])
+        for s in ('NEIROETH', 'PUMPBTC'): self.assertFalse(ask([row('NEIRO PUMP')], s)['named'])
+        with self.assertRaises(ValueError): seen.plain('BTC,ETH')
+        self.assertEqual([seen.coin(s) for s in ('RLUSD/USDT', 'BTC/USDC', 'BTC-USDC.P')], ['RLUSD', 'BTC', 'BTC'])
+        for a, b in seen.RENAMED.items(): self.assertEqual(seen.plain(b), b, 'цепочка ' + a)
+    def test_cross(self):
+        for s in ('ETHBTC', 'ETHEUR'):
+            with self.assertRaises(ValueError, msg=s): ask([row('ETH')], s)
+        self.assertEqual(ask([row('ETH')], 'XXXBTC')['verdict'], 'видели другую монету за это время')
+        self.assertEqual(ask([row('W')], 'WBTC')['verdict'], 'видели другую монету за это время')
+        self.assertEqual(ask([row('ETH ETHBTC')], 'ETHBTC')['verdict'], 'видели')
     def test_refuse(self):
         for a, b in (('2026-03-20', '2026-03-10'), ('2026-03-10', '2026-03-10'), ('10.03.2026', '2026-03-20'), ('2026-02-30', '2026-03-20')):
             with self.assertRaises(ValueError): ask([row()], a=a, b=b)
-        for s in ('монета', 'BTCUSD', 'BTCPERP', 'BTC/EUR', 'BTC-PERP', 'BTCUSDTUSDT', '--foo', '2025-01-01', '', 'USDT/'):
+        for s in ('монета', 'BTCUSD', 'BTCPERP', 'BTC/EUR', 'BTC-PERP', 'BTCUSDTUSDT', '--foo', '2025-01-01', '', 'USDT/', '/USDT', 'B/T/C/USDT', 'BTC//USDT', 'BTC-/USDT', 'BTC.P.P', 'BTC/', 'USDT/BTC'):
             with self.assertRaises(ValueError, msg=s): ask([row()], s)
 
 class Rules(unittest.TestCase):
@@ -125,6 +146,9 @@ class File(unittest.TestCase):
         rows = seen.load(); self.assertGreater(len(rows), 50)
         say = lambda *a: seen.report(*a, seen.ask(rows, *a))
         self.assertIn('НЕ ОТКРЫВАТЬ: закрыто до экзамена, L2-EXAM', say('APTUSDT', '2023-08-01', '2023-09-01')); self.assertNotIn('НЕ ОТКРЫВАТЬ', say('APTUSDT', '2024-06-01', '2024-07-01'))
+        # Экзамены урока 1 против знакомых монет: те же монеты под прежним именем, IDENTITY.md.
+        for x, want in (('L1-81', 'FET FORM KAIA S SKY T'), ('L1-82', 'A FET FRAX MANTRA NOM')):
+            for y in ('L1-USED', 'L1-KNOWN25'): self.assertEqual(seen.overlap(rows, x, y)['coins'], want.split(), (x, y))
         for r in rows:
             if r['b']: self.assertLessEqual(r['b'], seen.when(seen.ASOF), r['id'])
         for c in ('BTC', 'ETH', 'SOL', 'XRP', 'LINK', 'DOGE'):

@@ -49,9 +49,15 @@ C.read = read
 C.rates, C.payments = (lambda *_: []), (lambda *_: ([], None))
 
 
+def root(symbol):
+    """Имя, от которого считается часть. Правило закреплено в день деления: новые переименования в seen.py монету между частями не двигают."""
+    s = re.sub(r'^(1000000|10000|1000|1M)(?=[A-Z])', '', symbol[:-4])
+    return {'MATIC': 'POL', 'RNDR': 'RENDER', 'LUNA': 'LUNC'}.get(s, s)
+
+
 def part(symbol):
     """Часть по имени. Множитель и старое имя не в счёт: 1000SHIB и SHIB, MATIC и POL — одна монета."""
-    share = int(hashlib.sha256(seen.plain(symbol[:-4]).encode()).hexdigest()[:12], 16) / 16 ** 12
+    share = int(hashlib.sha256(root(symbol).encode()).hexdigest()[:12], 16) / 16 ** 12
     for name, (width, *_) in PARTS.items():
         if share < width:
             return name

@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-M = [("seen.plain(symbol[:-4])", "symbol[:-4]"), ("if share < width:", "if share < .33:"), ("share -= width", "share -= 0"),
+M = [("root(symbol).encode", "symbol[:-4].encode"), ("root(symbol).encode", "seen.plain(symbol[:-4]).encode"), ("if share < width:", "if share < .33:"), ("share -= width", "share -= 0"),
      ("GAP = 3, .05, dt.timedelta(days=30)", "GAP = 3, .05, dt.timedelta(days=5)"), ("or not seen.has(r, c)", ""), ("r['level'] == 'неизвестно' or ", ""),
      ("x < b + GAP", "x < b"), ("a - GAP < y", "a < y"), ("x < b + GAP", "x <= b + GAP"), ("a - GAP < y", "a - GAP <= y"), ("r['b'] or asof", "r['b'] or r['a']"),
      ("(x is None or x < b) and a < y", "True"), ("hard.append", "soft.append"), ("soft.append", "hard.append"), ("lines[headed:]", "lines[1:]"), ("headed = not lines", "headed = lines"),

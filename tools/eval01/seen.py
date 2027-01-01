@@ -13,7 +13,13 @@ HERE = Path(__file__).parent
 ASOF = '2027-01-01'      # реестр знает о работе до этого момента; добавляешь записи — сдвинь
 NEAR_DAYS = 30           # самый длинный прогрев, записанный в проекте: BT-STAGE1.md, ветка hq-rdn-sim
 LEVELS = ('исход', 'цена', 'качество', 'неизвестно')
-RENAMED = {'MATIC': 'POL', 'RNDR': 'RENDER', 'LUNA': 'LUNC'}      # одна монета под двумя именами; список неполный
+# Одна монета под двумя именами, основания в IDENTITY.md. Слияние (AGIX и OCEAN в FET, NU и KEEP в T) тоже здесь: лишнее «видели» безопаснее пропущенного.
+RENAMED = {'MATIC': 'POL', 'RNDR': 'RENDER', 'FTM': 'S', 'EOS': 'A', 'KLAY': 'KAIA', 'GAL': 'G', 'TOMO': 'VIC', 'MKR': 'SKY', 'BNX': 'FORM', 'DAR': 'D',
+           'OMNI': 'NOM', 'OM': 'MANTRA', 'FXS': 'FRAX', 'COCOS': 'COMBO', 'AGIX': 'FET', 'OCEAN': 'FET', 'NU': 'T', 'KEEP': 'T', 'LEND': 'AAVE', 'BTT': 'BTTC',
+           'POLY': 'POLYX', 'DODOX': 'DODO', 'RAYSOL': 'RAY'}
+MAYBE = {'LUNA': {'LUNC', 'LUNA2'}}      # до 05.2022 это LUNC, спот после 05.2022 — LUNA2; между собой они разные
+OTHER = {'1000000BOB', 'NEIROETH', 'PUMPBTC'}       # не BOB с множителем и не пара к ETH, а отдельные монеты
+CROSS = ('BTC', 'ETH', 'BNB', 'EUR', 'TRY', 'BRL', 'DAI')
 UTC = dt.timezone.utc
 
 def when(s):
@@ -26,15 +32,17 @@ def plain(s):
     s = s.strip().upper()
     if not re.fullmatch(r'[A-Z0-9]+', s): raise ValueError(f'Не похоже на монету: {s!r}')
     if len(s) > 4 and s[-4:] in ('USDT', 'USDC', 'PERP'): raise ValueError(f'Нужна монета, а не пара: {s}')
+    if s in OTHER: return s
     s = re.sub(r'^(1000000|10000|1000|1M)(?=[A-Z])', '', s)
     return RENAMED.get(s, s)
 
 def coin(s):
     """BTCUSDT, BTC/USDT, BTCUSDT.P и BTC — одна монета: спот и фьючерс ходят вместе."""
     s = str(s).strip().upper()
-    s = re.sub(r'\.P$', '', s)
-    if re.search('[/-]', s) and not re.search('[/-]USD[TC]$', s): raise ValueError(f'Понимаю только пары к USDT и USDC: {s}')
-    s = re.sub('[/-]', '', s)
+    m = re.fullmatch(r'([A-Z0-9]+)(?:[/-](USDT|USDC))?(?:\.P)?', s)
+    if not m: raise ValueError(f'Понимаю монету или пару к USDT и USDC: {s!r}')
+    s = m[1]
+    if m[2]: return plain(s)
     if len(s) > 4 and s[-4:] in ('USDT', 'USDC'): s = s[:-4]
     elif len(s) > 3 and s.endswith('USD'): raise ValueError(f'Напиши пару к USDT, например BTCUSDT: {s}')
     return plain(s)
@@ -58,7 +66,9 @@ def load(path=HERE / 'registry.csv', lists=HERE / 'lists.json', asof=ASOF):
         out.append(r)
     return out
 
-def has(r, c): return r['coins'] is None or c in r['coins']
+def same(x, y): return x == y or y in MAYBE.get(x, ()) or x in MAYBE.get(y, ())
+
+def has(r, c): return r['coins'] is None or any(same(c, x) for x in ({c} | MAYBE.get(c, set()) | MAYBE.keys()) & r['coins'])
 
 def days(x): return x.total_seconds() / 86400
 
@@ -83,7 +93,9 @@ def ask(rows, symbol, start, end, asof=ASOF, now=None):
     elif other: verdict = 'видели другую монету за это время'
     else: verdict = 'нет записи'
     level = seen[0][0]['level'] if seen else None      # самое сильное из виденного
-    named = any(r['coins'] and c in r['coins'] for r in rows)
+    known = lambda c: any(r['coins'] and has(r, c) for r in rows)
+    named = known(c)
+    if not named and c not in OTHER and any(c.endswith(q) and len(c) > len(q) + 1 and known(c[:-len(q)]) for q in CROSS): raise ValueError(f'Похоже на пару {c}, а нужна монета к USDT')
     return dict(verdict=verdict, level=level, clean=False, seen=seen, near=near, vague=vague, other=other, future=b > asof, named=named)
 
 def overlap(rows, x, y):
@@ -92,7 +104,7 @@ def overlap(rows, x, y):
     for i in (x, y):
         if i not in by: raise ValueError(f'Нет такой записи: {i}')
     p, q = by[x], by[y]
-    both = q['coins'] if p['coins'] is None else p['coins'] if q['coins'] is None else p['coins'] & q['coins']
+    both = q['coins'] if p['coins'] is None else p['coins'] if q['coins'] is None else {c for c in p['coins'] if has(q, c)} | {c for c in q['coins'] if has(p, c)}
     out = dict(coins=None if both is None else sorted(both), start=None, end=None, gap=None, maybe=False)
     apart = [s - e for s, e in ((p['a'], q['b']), (q['a'], p['b'])) if s and e and s >= e]
     if apart: out['gap'] = days(max(apart))
