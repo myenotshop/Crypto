@@ -3,16 +3,17 @@
 // Без страницы и сети. Строка свечи: [время, O, H, L, C, ...], как в screener/core/market.js. Только закрытые свечи.
 const Lesson1=(()=>{
 class Line{                                                   // линия и счёт свечей, у которых за ней хотя бы часть тела
- constructor(price,k,since,side){Object.assign(this,{price,k,since,side,bodies:0});}
- feed(o,c){
+ constructor(price,k,since,side){Object.assign(this,{price,k,since,side,bodies:0,hit:[]});}
+ feed(o,c,i){
   if(o===c||Math.max(this.side*(o-this.price),this.side*(c-this.price))<=0)return false;
+  this.hit.push(i);
   return ++this.bodies===3;
  }
 }
 // Один счёт. opt.first: из равных краёв берётся первый; opt.any: любые три встречные.
 class Count{
  constructor(opt={}){
-  Object.assign(this,{opt,bars:[],log:[],side:0,lead:null,guard:null,tip:null,base:null,start:0,tips:[],bases:[],legs:[],fakes:[],sure:false});
+  Object.assign(this,{opt,bars:[],log:[],side:0,lead:null,guard:null,tip:null,base:null,start:0,tips:[],bases:[],legs:[],fakes:[],sure:false,seen:{},calm:null,dip:null});
  }
  far(k,s){return s*this.bars[k][s>0?2:3];}
  near(k,s){return s*this.bars[k][s>0?3:2];}
@@ -25,15 +26,23 @@ class Count{
   }
   return {k,one};
  }
- turned(from,s){                                              // край признан тремя встречными свечами
-  const last=this.bars.length-1,{k,one}=this.edge(from,last,j=>this.far(j,s));
-  for(let j=k,chain=0,prev=null;j<=last;j++){
+ // Край от свечи from и встречные после него. Каждая свеча читается один раз: на долгом боковике иначе счёт шёл бы минуты.
+ peak(from,s){
+  let x=this.seen[s];
+  if(x?.from!==from)x=this.seen[s]={from,next:from,k:from,one:true,chain:0,prev:null};
+  for(;x.next<this.bars.length;x.next++){
+   const j=x.next,d=j===from?1:this.far(j,s)-this.far(x.k,s);
+   if(d===0)x.one=false;
+   if(d>0||d===0&&!this.opt.first){x.k=j;x.chain=0;x.prev=null;if(d>0)x.one=true;}
    const o=s*this.bars[j][1],c=s*this.bars[j][4];
-   if(c>=o)continue;
-   chain=prev===null||this.opt.any||c<prev?chain+1:1;prev=c;
-   if(chain===3)return {k,one,price:s*this.far(k,s)};
+   if(c>=o||x.chain===3)continue;
+   x.chain=x.prev===null||this.opt.any||c<x.prev?x.chain+1:1;x.prev=c;
   }
-  return null;
+  return x;
+ }
+ turned(from,s){                                              // край признан тремя встречными свечами
+  const {k,one,chain}=this.peak(from,s);
+  return chain===3?{k,one,price:s*this.far(k,s)}:null;
  }
  note(kind,x){this.log.push({kind,at:this.bars.length-1,side:this.side,...x});}
  add(bar){
@@ -45,7 +54,7 @@ class Count{
   const i=this.bars.length-1;
   if(!this.side)return this.begin(i);
   for(const [name,x] of [['CONF',this.lead],['BOS',this.guard]])this.fake(name,x,i,o,c);
-  const go=this.lead?.feed(o,c),broke=this.guard?.feed(o,c);
+  const go=this.lead?.feed(o,c,i),broke=this.guard?.feed(o,c,i);
   if(go)return this.confirm(i);
   if(broke)return this.reverse(i);
   this.look(i);
@@ -74,13 +83,13 @@ class Count{
  confirm(i){
   const s=this.side,e=this.edge(this.tip.k+1,i,j=>-this.near(j,s)),p={...e,price:s*this.near(e.k,s)};
   this.legs.push({begin:this.base,end:this.tip,pull:p});
-  this.note('продолжение',{k:p.k,price:p.price,one:p.one,line:this.lead.price,from:this.tip.k});
+  this.note('продолжение',{hit:this.lead.hit.slice(0,3),k:p.k,price:p.price,one:p.one,line:this.lead.price,from:this.tip.k});
   this.base=p;this.bases.push(p.price);this.start=p.k;this.tip=this.lead=null;
   this.guard=new Line(p.price,p.k,i,-s);
  }
  reverse(i){
   const s=this.side,old=this.tip;
-  this.note('слом',{line:this.guard.price,from:this.guard.k});
+  this.note('слом',{hit:this.guard.hit.slice(0,3),line:this.guard.price,from:this.guard.k});
   this.guard=old&&new Line(old.price,old.k,i,s);
   // Тень ушла дальше точки, а слом пришёл раньше трёх встречных: где теперь линия слома, никто не сказал.
   // Сданный счёт оставляет прежнюю точку, второй путь с концом тени ведёт Paths.
@@ -102,6 +111,7 @@ class Count{
  other(){
   const c=Object.assign(new Count(this.opt),this),p=this.fork,i=this.bars.length-1;
   for(const k of ['bars','log','tips','legs','fakes'])c[k]=this[k].slice();
+  c.seen={};c.calm=c.dip=null;
   c.base=p;c.bases=[p.price];c.start=p.k;c.fork=null;
   c.guard=new Line(p.price,p.k,i,this.guard.side);c.guard.short=true;
   c.log[c.log.length-1]={...c.log.at(-1),base:{k:p.k,price:p.price}};
@@ -116,7 +126,7 @@ class Count{
  // Цена уже ушла дальше точки, но трёх встречных ещё нет: точка перейдёт туда позже.
  beyond(){
   if(!this.tip)return null;
-  const e=this.edge(this.tip.k,this.bars.length-1,j=>this.far(j,this.side)),price=this.side*this.far(e.k,this.side);
+  const price=this.side*this.far(this.peak(this.start,this.side).k,this.side);
   return this.side*price>this.side*this.tip.price?price:null;
  }
  direction(){
@@ -126,12 +136,22 @@ class Count{
  range(){                                                     // боковик: 30 тихих свечей и по два захода к каждой линии
   const e=this.log.at(-1),n=this.bars.length;
   if(e?.kind!=='точка'||!this.lead||!this.guard||n-1-e.at<30)return null;
-  const s=this.side,top=this.lead.price,low=this.guard.price,width=Math.abs(top-low),seq=[];
-  for(let k=this.tip.k;k<n;k++){
+  const s=this.side,top=this.lead.price,low=this.guard.price,width=Math.abs(top-low),id=[this.tip.k,top,low].join();
+  if(this.calm?.id!==id)this.calm={id,next:this.tip.k,seq:[]};
+  const x=this.calm,seq=x.seq;
+  for(;x.next<n;x.next++){
+   const k=x.next;
    const up=3*(s*top-this.far(k,s))<=width,down=3*(this.near(k,s)-s*low)<=width;
    if(up!==down&&seq.at(-1)!==up)seq.push(up);
   }
   return seq.length>3&&seq[0]?[Math.min(top,low),Math.max(top,low)]:null;
+ }
+ // Самая глубокая точка текущего отката после вершины, в сторону хода.
+ pulled(){
+  const from=this.tip.k+1;
+  if(this.dip?.from!==from)this.dip={from,next:from,far:Infinity};
+  for(const x=this.dip;x.next<this.bars.length;x.next++)x.far=Math.min(x.far,this.near(x.next,this.side));
+  return this.dip.far;
  }
  move(){                                                      // тип последнего движения, 02.3
   if(!this.sure)return {wait:'направление'};

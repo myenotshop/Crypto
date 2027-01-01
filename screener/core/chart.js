@@ -3,7 +3,7 @@
 (()=>{
 const {frames}=Market,L=LightweightCharts,$=id=>document.getElementById(id),el=id=>$('ch'+id);
 const root=$('enotChart'),archive=/* HISTORY */{};
-const POLL=3000,FULL=1000,TAIL=50,PAGES=10;
+const POLL=3000,FULL=1000,TAIL=50,PAGES=20;
 
 function screen(name){
  document.body.dataset.screen=name;
@@ -85,22 +85,24 @@ async function history(symbol,tf,signal,since){
  const read=more=>get('klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf+'&limit='+FULL+more,signal),name=symbol+'|'+tf;
  const [{serverTime},raw]=await Promise.all([get('time',signal),read('')]);
  checked(serverTime,Date.now());
- let rows=Market.parse(raw,tf,serverTime).closed,why=raw.length<FULL?'это вся история монеты':'';
- if(!rows.length)return {rows,note:''};
+ let rows=Market.parse(raw,tf,serverTime).closed,why=raw.length<FULL?'это вся история монеты':'',short=false;
+ if(!rows.length)return {rows,note:'',short};
  const saved=since??starts()[name],size=Market.next(0,tf),last=rows.at(-1)[0];
  // Прежнее начало слишком далеко: счёт начинается заново, и это сказано на экране.
  const lost=Number.isSafeInteger(saved)&&(last-saved)/size>=FULL*PAGES*2,want=Number.isSafeInteger(saved)&&!lost&&saved<=last?saved:last-size*(FULL*PAGES-2);
  while(!why&&rows[0][0]>want){
   const old=await read('&endTime='+(rows[0][0]-1));
   if(!Array.isArray(old))throw Error('Binance не прислал свечи.');
-  if(old.length)try{rows=Market.validate(Market.parse(old,tf,old.at(-1)[6]+1).closed.concat(rows),tf)}catch{why='раньше в свечах Binance разрыв';break}
+  if(old.length)try{rows=Market.validate(Market.parse(old,tf,old.at(-1)[6]+1).closed.concat(rows),tf)}catch{why='раньше в свечах Binance разрыв';short=rows.length<FULL*PAGES-2;break}
   if(old.length<FULL)why='это вся история монеты';
  }
  // Страница приносит и лишние свечи левее прежнего начала: с ними ответ мог бы стать другим.
  rows=rows.filter(r=>r[0]>=want);
  keepStart(name,rows[0][0]);
- return {rows,note:'Счёт начат со свечи '+stamp(rows[0][0],tf,true)+(why?', '+why:'')+(lost?'. Прежнее начало слишком далеко, структура могла измениться':'')};
+ return {rows,short,note:'Счёт начат со свечи '+stamp(rows[0][0],tf,true)+(why?', '+why:'')+(lost?'. Прежнее начало слишком далеко, структура могла измениться':'')};
 }
+// Истории не хватило: структура на экране остаётся, направление не называем.
+const unsure=(s,short)=>short?{...s,direction:0,why:'мало истории, с более ранними свечами ответ может быть другим'}:s;
 // Структура урока 1 на последней видимой свече. Свечи подаются по одной, правее видимой ничего не считается.
 // Цены переводятся в целые шаги, чтобы сравнения были точными.
 const readers={};
@@ -119,10 +121,10 @@ function reader(name,rows){
 }
 function lesson(rows){
  const memo=reader('main',rows),unit=10**memo.places;
- const now=memo.states[rows.length-1],all=memo.enot.main.log.slice(0,now.n),log=Lesson1.standing(all),gone=new Set(all.filter(e=>!log.includes(e)).map(e=>e.k)),path=[];
+ const now=unsure(memo.states[rows.length-1],shown.short),all=memo.enot.main.log.slice(0,now.n),log=Lesson1.standing(all),gone=new Set(all.filter(e=>!log.includes(e)).map(e=>e.k)),path=[];
  for(const e of log){const p=e.base||e;if(p.k!=null&&path.at(-1)?.k!==p.k)path.push({k:p.k,price:p.price/unit})}
  return {...now,path,fakes:memo.enot.main.fakes.slice(0,now.f).filter(x=>x.name==='BOS'||!gone.has(x.from)).map(x=>({...x,line:x.line/unit})),
-  events:log.filter(e=>e.line!=null).map(e=>{const bos=e.kind==='слом',up=(bos?-1:1)*e.side>0;return {name:bos?'BOS':'CONF',from:e.from,to:e.at,price:e.line/unit,up,color:bos?picture.BOS:up?picture.UP:picture.DOWN}}),
+  events:log.filter(e=>e.line!=null).map(e=>{const bos=e.kind==='слом',up=(bos?-1:1)*e.side>0;return {name:bos?'BOS':'CONF',hit:e.hit,from:e.from,to:e.at,price:e.line/unit,up,color:bos?picture.BOS:up?picture.UP:picture.DOWN}}),
   marks:log.filter(Lesson1.role).map(e=>{const tag=Lesson1.role(e);return {low:tag[1]==='L',i:e.k,p:e.price/unit,tag,confirm:e.at,prev:null}}).sort((a,b)=>a.i-b.i)};
 }
 // Пары на экране нет: прежний вывод, метки и счётчик под новым названием не оставляем.
@@ -136,13 +138,13 @@ function blank(){
 // Текущий откат от последней вершины или минимума, доля хода.
 function pullback(c){
  if(!c.tip||c.tip.k>=c.bars.length-1)return null;
- let far=Infinity;for(let k=c.tip.k+1;k<c.bars.length;k++)far=Math.min(far,c.near(k,c.side));
+ const far=c.pulled();
  return Math.max(0,(c.side*c.tip.price-far)/Math.abs(c.tip.price-c.base.price));
 }
 // Направление на четырёх периодах, 02.2 и №984–1022: каждый считается сам по своим закрытым свечам до одного момента.
 // Слом на младшем старший не меняет. Чужие периоды берутся с биржи, когда у них закрылась новая свеча.
 const LADDER=['1d','4h','1h','15m'];
-let extra={symbol:'',rows:{},note:{},busy:null,wait:0};
+let extra={symbol:'',rows:{},note:{},short:{},busy:null,wait:0};
 function ladder(rows){
  const T=Market.next(rows.at(-1)[0],shown.tf);
  return LADDER.map(tf=>{
@@ -150,13 +152,13 @@ function ladder(rows){
   const part=all?.filter(r=>Market.next(r[0],tf)<=T);
   // Свечи этого периода не доходят до нужного момента: направление было бы старым.
   if(!part?.length||T-Market.next(part.at(-1)[0],tf)>=Market.next(0,tf))return {tf,say:null};
-  const memo=reader(tf,part);return {tf,say:memo.states[part.length-1],note:tf===shown.tf?shown.note:shown.source==='live'?extra.note[tf]:''};
+  const memo=reader(tf,part);return {tf,say:unsure(memo.states[part.length-1],tf===shown.tf?shown.short:shown.source==='live'&&extra.short[tf]),note:tf===shown.tf?shown.note:shown.source==='live'?extra.note[tf]:''};
  });
 }
 async function others(){
  if(!live||end!==null||!view.layer||view.rule!=='lesson'||extra.busy||shown?.source!=='live')return;
  const symbol=shown.symbol,now=Date.now()+shift;
- if(extra.symbol!==symbol)extra={symbol,rows:{},note:{},busy:null,wait:0};
+ if(extra.symbol!==symbol)extra={symbol,rows:{},note:{},short:{},busy:null,wait:0};
  const mine=extra,need=LADDER.filter(tf=>tf!==shown.tf&&(!mine.rows[tf]||now>=Market.next(Market.next(mine.rows[tf].at(-1)[0],tf),tf)+1500));
  if(!need.length||now<mine.wait)return;
  mine.busy=new AbortController();const {signal}=mine.busy;
@@ -164,22 +166,29 @@ async function others(){
   for(const tf of need){
    const have=mine.rows[tf];let all=null;
    if(have)all=Market.merge(have,Market.parse(await get('klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf+'&limit='+TAIL,signal),tf,Date.now()+shift).closed,tf);
-   if(!all){const h=await history(symbol,tf,signal,have?.[0][0]);all=h.rows;mine.note[tf]=h.note}
+   if(!all){const h=await history(symbol,tf,signal,have?.[0][0]);all=h.rows;mine.note[tf]=h.note;mine.short[tf]=h.short}
    if(all.length)mine.rows[tf]=all;else mine.wait=Date.now()+shift+60000;   // первая свеча ещё не закрылась
   }
  }catch{if(!signal.aborted)mine.wait=Date.now()+shift+60000}
  finally{mine.busy=null;if(extra===mine&&shown?.symbol===symbol)mark()}
 }
+// Три свечи события: тело каждой к среднему телу 20 свечей до первой. Порога «слабая» лектор не дал, поэтому его здесь нет.
+function strength(rows,e){
+ const side=e.up?1:-1,hit=e.hit;if(!hit||hit[0]<20)return null;
+ const body=k=>Math.abs(rows[k][4]-rows[k][1]);let usual=0;for(let k=hit[0]-20;k<hit[0];k++)usual+=body(k)/20;
+ return usual?{size:hit.map(k=>body(k)/usual),back:side*(rows[hit[2]][4]-e.price)<=0}:null;
+}
 function facts(s,rows){
  const pct=v=>Math.round(v*100)+'%',m=s.move,e=s.events.at(-1),out=[],sure=s.moved?'':' (по основному расчёту, есть спорное место)';
  const line=(name,x)=>name+' '+(x?money(x.price,digits)+(x.bodies?' (уже '+x.bodies+' из 3 свечей за этой линией)':''):'пока нет');
  if(e)out.push('Последнее: '+e.name+(e.up?' вверх':' вниз')+' '+stamp(rows[e.to][0])+', линия '+money(e.price,digits));
+ if(e){const q=strength(rows,e);if(q)out.push('Три тела этого события: '+q.size.map(v=>money(v,2)).join(' · ')+' от обычного, третья свеча закрылась '+(q.back?'обратно, по старую сторону линии':'за линией')+'. Это событие структуры, а не разрешение на вход')}
  out.push(line('BOS?',s.guard)+' · '+line('CONF?',s.lead));
  if(s.beyond!=null)out.push('Цена уже была '+(s.up?'выше последней HH: ':'ниже последней LL: ')+money(s.beyond,digits)+'. Точка перейдёт туда, если раньше CONF или BOS пройдут три встречные свечи, каждая дальше прежней');
  if(m.edges)out.push('Движение: боковик между линиями'+sure);
  else if(m.type)out.push('Движение: последний откат '+pct(m.part/100)+' · '+(m.type==='импульсное'?'импульсный тренд':m.type==='классическое'?'классический тренд':m.type==='без названия'?'между импульсным и классическим, лектор названия не дал':'глубже 75%, лектор названия не дал')+sure);
  if(s.pull!=null)out.push('После последней точки цена откатывалась самое большее на '+pct(s.pull)+' хода');
- if(shown.note)out.push(shown.note);
+ if(shown.note)out.push(shown.note+(shown.source==='live'&&end!==null&&rows.length<FULL*PAGES/2&&!/вся история/.test(shown.note)?'. До этой свечи посчитано только '+rows.length+', с более ранними ответ может быть другим':''));
  return out.join('\n');
 }
 function saying(s){
@@ -259,10 +268,10 @@ function mark(){
  root.dataset.marks=current.map(m=>m.tag+':'+m.t).join(' ');
  tell();
 }
-function show(symbol,tf,rows,open,source,note=''){
+function show(symbol,tf,rows,open,source,{note='',short=false}={}){
  const same=shown&&shown.symbol===symbol&&shown.tf===tf&&shown.source===source;
  if(!same){chosen=-1;current=[]}
- shown={symbol,tf,rows,open,source,note,trades:0};
+ shown={symbol,tf,rows,open,source,note,short,trades:0};
  draw(!same);
 }
 function controls(){
@@ -297,7 +306,7 @@ async function poll(){
   // Та же свеча с меньшим числом сделок — ответ с отставшего сервера.
   if(base?.open&&data.open?.[0]===base.open[0]&&data.trades<base.trades)data={open:base.open,trades:base.trades};
   shift=serverTime-Date.now();failures=0;
-  show(symbol,tf,rows,data.open,'live',known.note);shown.trades=data.trades;
+  show(symbol,tf,rows,data.open,'live',known);shown.trades=data.trades;
   feedText('live','● Живой рынок · Binance Futures · обновлено в '+clock(serverTime));
   timer=setTimeout(poll,POLL);
  }catch(e){
@@ -333,7 +342,7 @@ function open(symbol,tf){
  controls();
 }
 function past(){
- show('BTCUSDT',view.tf,archive[view.tf],null,'archive');
+ show('BTCUSDT',view.tf,archive[view.tf],null,'archive',{note:'Учебный архив, счёт с его первой свечи'});
  feedText('past','Учебный архив Binance · до '+stamp(Market.next(shown.rows.at(-1)[0],view.tf))+' · рынок выключен');
 }
 function replay(n){

@@ -4,8 +4,15 @@ const {test:one,describe,before,after}=require('node:test'),A=require('node:asse
 const {chromium}=require('playwright'),{next,parse}=require('./market.js'),Trade=require('./trade.js');
 const url=pathToFileURL(process.env.ENOT_PAGE||path.join(__dirname,'Enot.html')).href,MIN=60000;
 let browser;
-before(async()=>{browser=await chromium.launch()});
-after(()=>browser.close());
+// Полная глубина, 20 страниц на каждый из четырёх периодов, нужна только проверкам истории (pages:20, настоящий файл).
+// Остальные берут ту же сборку с двумя страницами: иначе почти всё время уходит на имитацию биржи.
+const fs=require('node:fs'),os=require('node:os');let brief,quick;
+before(async()=>{
+ const html=fs.readFileSync(new URL(url),'utf8'),parts=html.split('PAGES=20;');A.equal(parts.length,2);
+ brief=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'enot-page-')),'Enot.html');fs.writeFileSync(brief,parts.join('PAGES=2;'));quick=pathToFileURL(brief).href;
+ browser=await chromium.launch();
+});
+after(async()=>{await browser.close();fs.rmSync(path.dirname(brief),{recursive:true,force:true})});
 
 const noise=(s,i)=>{const x=Math.sin(i*12.9898+s.length*78.233+s.charCodeAt(0))*43758.5453;return x-Math.floor(x)};
 // Биржа с управляемыми часами. Свеча зависит только от пары, интервала и времени.
@@ -44,7 +51,7 @@ function exchange(){
   }};
  return m;
 }
-async function start(m,{size={width:1360,height:900},touch=false,context}={}){
+async function start(m,{size={width:1360,height:900},touch=false,context,pages=2}={}){
  const ctx=context||await browser.newContext({viewport:size,hasTouch:touch});
  const page=await ctx.newPage(),errors=[],outside=[];
  page.on('pageerror',e=>errors.push(String(e)));
@@ -66,7 +73,7 @@ async function start(m,{size={width:1360,height:900},touch=false,context}={}){
   if(p==='bookTicker')return json(['BTCUSDT',...list].map(symbol=>({symbol,bidPrice:'100.00',askPrice:'100.01',bidQty:'9',askQty:'9',time:m.now})));
   return route.abort();
  });
- await page.goto(url);
+ await page.goto(pages===20?url:quick);
  const d=k=>page.locator('#enotChart').getAttribute('data-'+k);
  const until=(k,v)=>page.waitForFunction(([k,v])=>document.getElementById('enotChart').dataset[k]===String(v),[k,v],{timeout:25000});
  const feed=()=>page.locator('#chFeed').textContent();
@@ -81,7 +88,7 @@ test('рынок сам включается, цена обновляется, �
  A.match(await s.feed(),/Живой рынок/);A.equal(await s.d('marks'),'');
  await s.page.click('[data-tf="1m"]');await s.until('tf','1m');await s.page.click('#chLayer');await s.page.selectOption('#chRule','simple');
  const before=(await s.d('marks')).split(' '),closed=+await s.d('closed'),open=+await s.d('open');
- A.ok(before.length>50);A.equal(closed,9999);
+ A.ok(before.length>50);A.equal(closed,1999);
  m.price=177.77;m.trades=51;await s.until('price','177.77');A.equal(+await s.d('closed'),closed);
  // Отставший сервер прислал меньше сделок: цена назад не возвращается.
  m.price=111;m.trades=12;const n=m.calls.length;await s.page.waitForFunction(()=>true);
@@ -90,7 +97,7 @@ test('рынок сам включается, цена обновляется, �
  m.price=0;m.trades=5;m.now+=MIN;await s.until('closed',closed+1);A.equal(+await s.d('last'),open);
  const after=(await s.d('marks')).split(' ');A.deepEqual(after.slice(0,before.length),before);
  // Вся история периода берётся один раз: свежая страница и страницы назад. Потом только хвост.
- const full=m.calls.filter(c=>c.includes('limit=1000')&&c.includes('interval=1m&'));A.equal(full.filter(c=>!c.includes('endTime')).length,1);A.equal(new Set(full).size,full.length);A.equal(full.length,10);
+ const full=m.calls.filter(c=>c.includes('limit=1000')&&c.includes('interval=1m&'));A.equal(full.filter(c=>!c.includes('endTime')).length,1);A.equal(new Set(full).size,full.length);A.equal(full.length,2);
  await s.done();
 });
 test('обрыв, более старый ответ, восстановление',async()=>{
@@ -172,7 +179,7 @@ test('повтор истории не показывает будущее, ры
  A.ok(part.every(x=>+x.split(':')[1]<=last-2*15*MIN));A.deepEqual(all.slice(0,part.length),part);
  await s.page.click('#chNext');A.equal(await s.d('closed'),'601');await s.page.click('#chPrev');await s.page.click('#chPrev');A.equal(await s.d('closed'),'599');
  await s.page.waitForTimeout(3500);A.ok(m.calls.length<=n+2);
- await s.page.click('#chLive');await s.until('closed','9999');await s.done();
+ await s.page.click('#chLive');await s.until('closed','1999');await s.done();
 });
 test('нажатие на метку сравнивает две точки, кнопки листают',async()=>{
  const m=exchange(),s=await start(m);await s.until('source','live');await s.page.click('#chLayer');await s.page.selectOption('#chRule','simple');
@@ -206,7 +213,7 @@ test('структура урока 1: на экране то же, что да�
  await s.page.click('#chBack');A.match(await s.page.locator('#chNote').textContent(),/^(HH|HL|LL|LH) · (Вершина|Минимум|Точка).*подтверждено/);
  // Подписи на графике: есть CONF, BOS и точки, друг на друга не ложатся ни при каком масштабе.
  A.equal(await s.d('swings'),'');await s.page.click('#chSwings');A.match(await s.d('swings'),/H:\d+.*L:\d+/);
- A.match(await s.page.locator('#chWait').textContent(),/Последнее: (BOS|CONF).*\n.*BOS\?.*CONF\?.*\nДвижение/);
+ A.match(await s.page.locator('#chWait').textContent(),/Последнее: (BOS|CONF).*\nТри тела.*\nBOS\?.*CONF\?.*\nДвижение/);
  // Доля отката словами: проценты настоящие и отвечают названию.
  for(const n of [60,150,330,500]){
   await s.page.evaluate(n=>{const r=document.getElementById('chRange');r.value=n;r.dispatchEvent(new Event('input'))},n);
@@ -244,19 +251,19 @@ const truth=(m,from,f)=>{
 const begun=s=>s.page.evaluate(()=>JSON.parse(localStorage.getItem('enot-from-v1'))['BTCUSDT|15m']);
 const same=async(s,m,from)=>{const w=truth(m,from,'15m');A.equal(await s.d('closed'),String(w.n));A.equal(await s.d('marks'),w.marks);A.equal(await s.d('say'),w.say)};
 test('перезапуск: тот же счёт с той же свечи, точки на месте, долгий сон ничего не теряет',async()=>{
- const m=exchange(),s=await start(m);await s.until('closed','9999');await s.page.click('#chLayer');
+ const m=exchange(),s=await start(m,{pages:20});await s.until('closed','19999');await s.page.click('#chLayer');
  const from=await begun(s);await same(s,m,from);const before=(await s.d('marks')).split(' ');
  // Программа закрыта 1700 свечей: больше страницы.
- m.now+=1700*15*MIN;await s.page.reload();await s.until('closed',9999+1700);A.equal(await begun(s),from);await same(s,m,from);
+ m.now+=1700*15*MIN;await s.page.reload();await s.until('closed',19999+1700);A.equal(await begun(s),from);await same(s,m,from);
  A.deepEqual((await s.d('marks')).split(' ').slice(0,before.length-1),before.slice(0,-1));
  // Открытая вкладка проспала 300 свечей: больше хвоста.
- m.now+=300*15*MIN;await s.page.evaluate(()=>dispatchEvent(new Event('online')));await s.until('closed',9999+2000);A.equal(await begun(s),from);await same(s,m,from);
+ m.now+=300*15*MIN;await s.page.evaluate(()=>dispatchEvent(new Event('online')));await s.until('closed',19999+2000);A.equal(await begun(s),from);await same(s,m,from);
  A.match(await s.page.locator('#chWait').textContent(),/Счёт начат со свечи \d\d\.\d\d\.\d{4} \d\d:\d\d$/);
  await s.done();
 });
-test('прежнее начало дальше 20 страниц: счёт заново, и это сказано',async()=>{
- const m=exchange(),s=await start(m);await s.until('closed','9999');await s.page.click('#chLayer');const from=await begun(s);
- m.now+=11000*15*MIN;await s.page.reload();await s.until('closed','9999');A.ok(await begun(s)>from);
+test('прежнее начало дальше 40 страниц: счёт заново, и это сказано',async()=>{
+ const m=exchange(),s=await start(m,{pages:20});await s.until('closed','19999');await s.page.click('#chLayer');const from=await begun(s);
+ m.now+=21000*15*MIN;await s.page.reload();await s.until('closed','19999');A.ok(await begun(s)>from);
  A.match(await s.page.locator('#chWait').textContent(),/Прежнее начало слишком далеко, структура могла измениться/);await same(s,m,await begun(s));
  await s.done();
 });
@@ -277,12 +284,22 @@ test('старая точка за тихим участком, короткая
  await s.done();
  // Разрыв в старых свечах: берём всё до него и говорим об этом.
  const g=exchange();g.hole=(out,q)=>q.get('endTime')&&q.get('interval')==='15m'?out.filter((_,i)=>i!==500):out;
- s=await start(g);await s.until('source','live');await s.page.click('#chLayer');A.equal(await s.d('closed'),'999');
- A.match(await s.page.locator('#chWait').textContent(),/раньше в свечах Binance разрыв/);await s.done();
+ s=await start(g,{pages:20});await s.until('source','live');await s.page.click('#chLayer');A.equal(await s.d('closed'),'999');
+ A.match(await s.page.locator('#chWait').textContent(),/раньше в свечах Binance разрыв/);
+ A.equal(await s.d('say'),'0');A.match(await s.page.locator('#chSay').textContent(),/^Жду · мало истории/);A.ok((await s.d('marks')).length);A.match(await s.d('ladder'),/15m:0$/);await s.done();
  // Ранняя страница не пришла: половину истории под видом целой не показываем.
  const b=exchange();let cut=true;b.hole=(out,q)=>cut&&q.get('endTime')?{}:out;
  s=await start(b);await s.page.waitForFunction(()=>/не прислал свечи.*Повтор/.test(document.getElementById('chFeed').textContent));A.equal(await s.d('closed')||'','');
- cut=false;await s.page.evaluate(()=>dispatchEvent(new Event('online')));await s.until('closed','9999');await s.done();
+ cut=false;await s.page.evaluate(()=>dispatchEvent(new Event('online')));await s.until('closed','1999');await s.done();
+});
+test('слабый пробой: событие названо, размер тел и возврат третьей свечи видны, разрешения на вход нет',async()=>{
+ // Двадцать обычных тел по 4, вершина 110, потом три слабых тела за линией. Третья закрывается обратно.
+ const m=exchange(),T=floor(m.now,15*MIN),calm=Array.from({length:20},(_,i)=>i%2?[100,105,99,104]:[104,105,99,100]);
+ const rows=[[92,95,90,94],[94,97,93,96],[96,100,95,99],[108,110,104,106],[106,108,102,104],[104,105,100,102],...calm,[109,111.5,108,111],[110.5,111,110,110.2],[110.4,111,109,109.8]];
+ m.born=T-rows.length*15*MIN;m.shape=t=>rows[(t-m.born)/(15*MIN)]||[109,109.5,108.5,109];
+ const s=await start(m);await s.until('source','live');await s.page.click('#chLayer');A.match(await s.d('events'),/^CONF:/);
+ const t=await s.page.locator('#chWait').textContent();
+ A.match(t,/Три тела этого события: 0,50 · 0,07 · 0,15 от обычного, третья свеча закрылась обратно, по старую сторону линии\. Это событие структуры, а не разрешение на вход/);await s.done();
 });
 test('четыре периода: каждый по своим свечам до одного момента, в повторе будущее не видно',async()=>{
  const {Enot}=require('./lesson1.js'),history=JSON.parse(require('node:fs').readFileSync(path.join(__dirname,'history.json'),'utf8'));
@@ -358,7 +375,7 @@ test('пробная сделка: журнал равен движку, пер�
  m.fail='offline';m.now+=3*size;await tick();await s.page.waitForFunction(()=>/Нет связи/.test(document.getElementById('trFeed').textContent));
  A.equal((await book()).state.cursor,b.state.cursor);m.fail=null;await tick();await sync();await same();
  // Программа была закрыта 30 часов: решения восстановлены и помечены.
- await s.page.goto('about:blank');m.now+=30*size;const old=b.events.length;await s.page.goto(url);await sync();b=await same();
+ await s.page.goto('about:blank');m.now+=30*size;const old=b.events.length;await s.page.goto(quick);await sync();b=await same();
  A.ok(b.events.slice(old).some(e=>e.type!=='enter'&&!e.intime));
  const two=await start(m,{context:s.ctx});await two.page.waitForFunction(()=>/другой вкладке/.test(document.getElementById('trNow').textContent));
  A.ok(!await two.page.locator('#trStart').isEnabled());await two.page.close();
@@ -397,7 +414,7 @@ async function resume(m,tf,state,at){
  await s.page.evaluate(x=>{const k='enot-trial-v1',j=JSON.parse(localStorage.getItem(k));j.state=x;j.events=[];localStorage.setItem(k,JSON.stringify(j))},state);
  const before=await raw();A.deepEqual(JSON.parse(before).state,state);
  await s.page.goto('about:blank');m.now=at;
- const load=async()=>{await s.page.goto(url);await said()};
+ const load=async()=>{await s.page.goto(quick);await said()};
  const tick=async()=>{await s.page.evaluate(()=>{document.getElementById('trFeed').textContent='';document.dispatchEvent(new Event('visibilitychange'))});await said()};
  // Отказ виден, журнал не изменился ни на знак.
  const refused=async(why)=>{A.equal(await s.page.locator('#trFeed').getAttribute('data-state'),'lost',why);A.equal(await raw(),before,why)};

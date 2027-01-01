@@ -12,8 +12,12 @@ const list=[['без поломки'],
  [C,'после сна история с нуля','const saved=since??starts()[name]','const saved=undefined'],
  [C,'о сдвиге начала молчим',"(lost?'. Прежнее начало слишком далеко, структура могла измениться':'')","''"],
  [C,'знаки по последним свечам','digits=Math.min(10,places(bars));','digits=Market.decimals(shown.rows);'],
- [C,'разрыв не назван',"why='раньше в свечах Binance разрыв';break","why=' ';break"],
- [C,'одна страница','const POLL=3000,FULL=1000,TAIL=50,PAGES=10;','const POLL=3000,FULL=1000,TAIL=50,PAGES=1;']];
+ [C,'разрыв не назван',"why='раньше в свечах Binance разрыв';","why=' ';"],
+ [C,'одна страница','while(!why&&rows[0][0]>want){','while(!why&&rows[0][0]>last){'],
+ [C,'мало истории, а направление названо','const unsure=(s,short)=>short?','const unsure=(s,short)=>false?'],
+ [C,'возврат третьей свечи не назван','back:side*(rows[hit[2]][4]-e.price)<=0','back:false'],
+ [L,'счёт встречных не сбрасывается новым краем','x.k=j;x.chain=0;','x.k=j;'],
+ [L,'номера трёх тел чужие','this.hit.push(i);','this.hit.push(i-1);']];
 const run=(args,cwd)=>new Promise(ok=>{const p=spawn(process.execPath,args,{cwd});let s='';p.stdout.on('data',d=>s+=d);p.stderr.on('data',d=>s+=d);p.on('close',code=>ok([code,s]))});
 async function one([file,name,from,to]){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'enot-mut-'));
@@ -23,7 +27,7 @@ async function one([file,name,from,to]){
   if(name){const f=path.join(core,file),s=fs.readFileSync(f,'utf8');if(s.split(from).length!==2)throw Error('нет места: '+name);fs.writeFileSync(f,s.replace(from,()=>to))}
   await run(['build.cjs'],core);
   let [code]=await run(['--test','lesson1.test.js'],core);
-  if(!code&&(file!==L))[code]=await run(['--test','--test-name-pattern=перезапуск: тот|прежнее начало|старая точка','page.test.cjs'],core);
+  if(!code&&(file!==L||name.startsWith('номера')))[code]=await run(['--test','--test-name-pattern=перезапуск: тот|прежнее начало|старая точка|слабый пробой','page.test.cjs'],core);
   console.log((name||file)+': '+(code?'ПОЙМАНО':'прошло'));
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
 }
