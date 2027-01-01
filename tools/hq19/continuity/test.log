@@ -1,0 +1,11 @@
+test_archive_and_direct_write (__main__.Test.test_archive_and_direct_write) ... ok
+test_handoff (__main__.Test.test_handoff) ... ok
+test_interrupted (__main__.Test.test_interrupted) ... ok
+test_race (__main__.Test.test_race) ... ok
+test_threshold (__main__.Test.test_threshold) ... ok
+test_two_process_channels (__main__.Test.test_two_process_channels) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.269s
+
+OK
