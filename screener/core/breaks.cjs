@@ -220,9 +220,10 @@ const list=[
  ['сон не узнан','keeper.js',"if(off>0&&Math.abs(slept)<=AHEAD)","if(false)"],
  ['точка отсчёта не обновляется','keeper.js',"if(m-ref.m>36e5||","if("],
  ['источник вдали от часов принят','keeper.js',"m-run.m>=30000&&Math.abs(server-l)<=90000","m-run.m>=30000"],
+ ['разрыв перед свечой не замечен','keeper.js',"looked&&Math.max(m-looked.m,d.now-looked.t)<=HOLE","looked"],
  ['запрет пополнения забыт','keeper.js',"refill:s.open.refill!==false,late","late"],
  ['запрет пополнения не записан','keeper.js',"...(plan.refill===false?{refill:false}:{}),",""],
- ['первая свеча считается свежей','keeper.js',"{still={key,m,from};return}","{still={key,m,from:from||{m,t:d.now}};return}"],
+ ['первая свеча считается свежей','keeper.js',"{still={key,m,from};return}","{still={key,m,from:{m,t:d.now}};return}"],
  ['возраст цены во сне стоит','keeper.js',"Math.max(mono()-still.from.m,clock()-still.from.t)","(mono()-still.from.m)"],
  ['возраст цены только по бирже','keeper.js',"Math.max(mono()-still.from.m,clock()-still.from.t)","(clock()-still.from.t)"],
  ['замершие свечи забыты между свечами','keeper.js',"if(!still||key&&still.key!==key)","if(!key||still?.key!==key)"],
@@ -235,7 +236,8 @@ const run=([name,file,from,to])=>new Promise(ok=>{
  if(file){const text=fs.readFileSync(path.join(dir,file),'utf8');if(text.split(from).length!==2){fs.rmSync(dir,{recursive:true});return ok([name,'место не найдено'])}fs.writeFileSync(path.join(dir,file),text.replace(from,()=>to))}
  // Долгие обрывы в каждой точке запускаем, только если быстрые тесты поломку пропустили.
  // Первая упавшая проверка уже ловит поломку, остальных не ждём.
- const go=(more,done)=>{let log='',bad=false;const p=spawn(process.execPath,['--test','--test-reporter=tap',...more,...tests],{cwd:dir});p.stderr.resume();p.stdout.on('data',d=>{log+=d;if(!bad&&/^ *not ok /m.test(log)){bad=true;p.kill()}});p.on('close',code=>done(bad||code?Error('поймано'):null))},end=e=>{fs.rmSync(dir,{recursive:true,force:true});ok([name,e?'поймано':'пропущено'])};
+ const go=(more,done)=>{let bad=false,left=tests.length;const all=tests.map(t=>spawn(process.execPath,['--test','--test-reporter=tap',...more,t],{cwd:dir}));
+  for(const p of all){let log='';p.stderr.resume();p.stdout.on('data',d=>{log+=d;if(!bad&&/^ *not ok /m.test(log)){bad=true;for(const q of all)q.kill()}});p.on('close',code=>{bad||=!!code;if(!--left)done(bad?Error('поймано'):null)})}},end=e=>{fs.rmSync(dir,{recursive:true,force:true});ok([name,e?'поймано':'пропущено'])};
  if(file==='guard.js')go(['--test-skip-pattern=обрыв в каждой точке'],e=>e?end(e):go([],end));
  // Что пропустили примеры, ищут случайные ночи.
  else if(file==='keeper.js'||file==='source.js')go([],e=>e?end(e):execFile(process.execPath,['night.cjs','60','1','2'],{cwd:dir},end));else go([],end);

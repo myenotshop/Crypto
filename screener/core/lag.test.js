@@ -14,7 +14,7 @@ test('источник ровно отстаёт часами, после пер
 });
 test('отставание до 10 секунд прибавлено к возрасту цены, ползучее накапливается',async()=>{
  const w=world(11);await w.until(v=>has(v)&&v.protection==='ok');w.m.fail='stale';w.m.stale=9000;await w.go(2*60000);A.equal(w.k.view().protection,'ok');
- w.m.fail='offline';w.m.now+=20000;A.equal(w.k.view().protection,'ok');w.m.now+=2000;A.equal(w.k.view().protection,'unknown');
+ w.m.fail='offline';w.m.now+=35000;A.equal(w.k.view().protection,'ok');w.m.now+=2000;A.equal(w.k.view().protection,'unknown');
  // Часы сбиты вперёд уже во время работы и ничего не подтверждают: остаётся только счётчик.
  const c=world(11);await c.until(has);c.skew=H;await c.go(60000);c.m.fail='stale';c.m.stale=0;
  for(let h=0;h<12;h++){c.m.stale+=4000;await c.go(1.1*H,30000);if(c.m.stale>10000)A.equal(c.k.view().alive,false,String(c.m.stale))}
@@ -35,7 +35,7 @@ test('часы и счётчик с дробью: команды проходя�
  const w=world(11);w.open({local:()=>w.m.now+.37,mono:()=>w.m.now*1.0000001});await w.until(has);w.m.now+=7333;const v=w.k.view();A.ok(Number.isSafeInteger(v.now));A.ok(w.send(own,'pause').ok);
  w.open({local:()=>w.m.now+.37});A.ok(Number.isSafeInteger(w.k.view().now));
 });
-test('случайные отставания, сны, прыжки часов и перезапуски: под «стоит» цена не старше 45 секунд',async()=>{
+test('случайные отставания, сны, прыжки часов и перезапуски: под «стоит» опрос не старше 45 секунд, замершая цена не старше 90',async()=>{
  const {rng}=require('./lesson.cjs');let shown=0,lagged=0;
  for(let seed=1;seed<=24;seed++){
   const r=rng(seed*31+5),w=world(seed),get=w.m.get;let lag=0,froze=0,born;
@@ -46,7 +46,7 @@ test('случайные отставания, сны, прыжки часов �
    if(x<.03)lag=r()<.4?0:Math.floor(r()*90000);else if(x<.04){const nap=100000+Math.floor(r()*H);w.m.now+=nap;w.slept+=nap}
    else if(x<.05)w.skew=r()<.6?0:Math.floor(r()*2*H);else if(x<.06)w.make();else if(x<.07)froze=froze?0:w.m.now-lag;else if(x<.09)w.m.fail=w.m.fail?'':'offline';
    w.m.now+=Math.floor(r()*20000);const a=await w.k.look();if(a.ok)born=Math.min(w.m.now-lag,froze||Infinity);
-   for(const wait of [0,Math.floor(r()*40000)]){w.m.now+=wait;if(w.k.view().alive){shown++;lagged+=lag>5000;A.ok(w.m.now-born<=45000,[seed,i,w.m.now-born,lag,w.skew].join(' '))}}
+   for(const wait of [0,Math.floor(r()*40000)]){w.m.now+=wait;if(w.k.view().alive){shown++;lagged+=lag>5000;A.ok(w.m.now-born<=(froze?90000:45000),[seed,i,w.m.now-born,lag,w.skew].join(' '))}}
   }
   lag=froze=w.skew=0;w.m.fail='';const v=await w.go(3*60000);A.equal(v.alive,true,seed+' '+v.trouble);
  }

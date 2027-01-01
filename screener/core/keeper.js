@@ -95,12 +95,12 @@ function open({io,get,local=Date.now,mono=()=>performance.now(),engine,source,pl
   throw Error(off<0?'Источник отстаёт или замер.':'Часы компьютера и Binance расходятся. Проверь время на компьютере.');
  }
  // Время живое, а свечи могут стоять. 45 секунд без единой сделки — цену считаем неизвестной.
- // from — прошлый опрос со свечой: цена моложе него, раз с тех пор изменилась. Первая увиденная свеча могла замереть давно, её возраст неизвестен.
+ // from — опрос, на котором свеча изменилась, если прошлый был недавно. После разрыва или запуска первая увиденная свеча могла замереть давно: её свежесть не доказана.
  let still=null,looked=null;
  function moving(d){
   const key=d.open?[...d.open,d.trades].join():'',m=mono();
   // Между свечами текущей нет: счёт неподвижности не сбрасываем.
-  const from=looked;if(key)looked={m,t:d.now};
+  const from=looked&&Math.max(m-looked.m,d.now-looked.t)<=HOLE?{m,t:d.now}:null;if(key)looked={m,t:d.now};
   if(!still||key&&still.key!==key){still={key,m,from};return}
   if(m-still.m>STILL)throw Error('Свечи не меняются: нет сделок или источник замер.');
  }
