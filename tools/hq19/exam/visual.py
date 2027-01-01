@@ -19,7 +19,7 @@ data=[]
 for n,t in enumerate(['Э78-273','Э79-077','77-034']):
     if n<2:
         src=next(x for x in map(json.loads,(e/f'practice82/e/{78+n}/second.jsonl').read_text().splitlines()) if x['id']==t)
-        rs=candles(e/'prices',src)
+        rs=candles(Path(sys.argv[4]) if len(sys.argv)>4 else e/'prices',src)
     else:rs=candles(z,next(x for x in tasks() if x['id']==t))
     q=[{'вопрос':'1'},{'вопрос':'5.1','вид':'линия слома'},{'вопрос':'02.3'}][n]
     idx=[20,115,126][n]

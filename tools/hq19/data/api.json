@@ -1,0 +1,41 @@
+{
+  "url": "https://fapi.binance.com/fapi/v1/fundingRate?symbol=ENAUSDT&startTime=1782259200000&endTime=1782345599999&limit=100",
+  "archive": "https://data.binance.vision/data/futures/um/monthly/fundingRate/ENAUSDT/ENAUSDT-fundingRate-2026-06.zip",
+  "data": [
+    {
+      "symbol": "ENAUSDT",
+      "fundingTime": 1782259200005,
+      "fundingRate": "0.00001108",
+      "markPrice": "0.08625000",
+      "rateType": "Regular"
+    },
+    {
+      "symbol": "ENAUSDT",
+      "fundingTime": 1782288000005,
+      "fundingRate": "0.00000783",
+      "markPrice": "0.08430000",
+      "rateType": "Regular"
+    },
+    {
+      "symbol": "ENAUSDT",
+      "fundingTime": 1782302400005,
+      "fundingRate": "0.00003936",
+      "markPrice": "0.08486145",
+      "rateType": "Regular"
+    },
+    {
+      "symbol": "ENAUSDT",
+      "fundingTime": 1782316800003,
+      "fundingRate": "0.00002638",
+      "markPrice": "0.08132000",
+      "rateType": "Regular"
+    },
+    {
+      "symbol": "ENAUSDT",
+      "fundingTime": 1782331200006,
+      "fundingRate": "-0.00002858",
+      "markPrice": "0.08107000",
+      "rateType": "Regular"
+    }
+  ]
+}

@@ -1,0 +1,111 @@
+HQ19 EVAL · 2027-01-01 UTC · Python 3.12.16 · scipy 1.17.0 · numpy 2.3.5 · Node v24.24.0
+5a8e35ad2658cd7dc7ae7b8946e46eb96e7caf5028080c4de780c318aa7ab81b  BEFORE.md
+421c2ea4f716662c648ec61cc645ded9c791d63eeba9801ff70c6ceae315bf0f  check.py
+41de8a128f46cb657d4e1679e7bb498e05cc98f0e506b93d085a98150f594271  window.cjs
+# Own Python controls, repeated on original tools directory, identical output
+EVAL01 84 {'цена': 22, 'исход': 49, 'качество': 10, 'неизвестно': 3}
+used raw 673 canonical 672
+p81 raw 170 canonical 170
+p82 raw 87 canonical 87
+l2_study raw 38 canonical 38
+l2_exam raw 112 canonical 112
+l2_retake raw 92 canonical 92
+used x p81 intersection after normalization ['LUNC', 'POL']
+used x p82 intersection after normalization ['BOB', 'RENDER']
+L1-USED L1-81 {'coins': ['LUNC', 'POL'], 'start': datetime.datetime(2026, 4, 1, 0, 0, tzinfo=datetime.timezone.utc), 'end': datetime.datetime(2026, 10, 1, 0, 0, tzinfo=datetime.timezone.utc), 'gap': None, 'maybe': False}
+L1-KNOWN25 L1-82 {'coins': ['BOB', 'RENDER'], 'start': datetime.datetime(2025, 1, 1, 0, 0, tzinfo=datetime.timezone.utc), 'end': datetime.datetime(2026, 1, 1, 0, 0, tzinfo=datetime.timezone.utc), 'gap': None, 'maybe': False}
+HQ-ZEC-DEV BT-LEVEL-02 {'coins': ['BTC', 'DOGE', 'ETH', 'LINK', 'SOL', 'XRP'], 'start': datetime.datetime(2025, 2, 1, 0, 0, tzinfo=datetime.timezone.utc), 'end': datetime.datetime(2025, 6, 1, 0, 0, tzinfo=datetime.timezone.utc), 'gap': None, 'maybe': False}
+HQ-ZEC-TEST BT-LEVEL-02 {'coins': ['BTC', 'DOGE', 'ETH', 'LINK', 'SOL', 'XRP'], 'start': None, 'end': None, 'gap': 214.0, 'maybe': False}
+All 12 months in 2026 overlap wildcard outcomes
+Alias checks 40 gap boundaries, vague date, stale registry and named records OK
+Parser accepts /USDT as USDT
+Parser accepts B/T/C/USDT as BTC
+Parser accepts ETHBTC as ETHBTC
+Parser accepts 1M1INCHUSDT as 1M1INCH
+Synthetic 1M1INCH vs 1INCH видели другую монету за это время clean=False
+EVAL02 zero in 58 upper 0.0503393
+EVAL02 zero in 59 upper 0.0495076
+9 versions 0.3697505902753909 no rare loss 0.3660323412732292 Azuma 600
+OBSERVED shortest returned None instead of 1100, cap 1304
+EVAL03 n 500 yes from 202 below through 151
+EVAL03 n 2000 yes from 736 below through 668
+EVAL03 n 5000 yes from 1781 below through 1725
+EVAL03 matched 30 rounded tails and 4 thresholds
+# Own Node controls, identical output twice
+progress.json historical candidates 0 / 9
+OBSERVED two advance registrations for one future window accepted 1 2 thresholds 40 120 same data true
+OK after observation: backdating rejected, repeat stable, changed data refused on intact log
+OBSERVED loss of trailing open + result: original protocol accepts different synthetic input fc348d1cdc dbe0ecd6c0
+OBSERVED old journal prefix restored attempt #2 instead of #3
+# EVAL01 unittest test_seen, mutants.py and brute.py
+.......................
+----------------------------------------------------------------------
+Ran 23 tests in 0.027s
+
+OK
+76 из 76
+72000 сравнений, расхождений 0 {'возможно видели, даты неизвестны': 10187, 'видели': 27115, 'нет записи': 19114, 'ещё не наступило': 4734, 'реестр устарел': 4003, 'видели соседнее': 4039, 'видели другую монету за это время': 2808}
+# EVAL02 known.py, attack.py and cross.py
+0 ошибок из 58: 0.0503, должно быть 0.0503
+0 ошибок из 59: 0.0495, должно быть 0.0495
+лучшая из девяти на тех же данных: 0.3704, должно быть 0.3698
+5 подглядываний: 0.1415, должно быть 0.1417
+10 подглядываний: 0.1946, должно быть 0.1933
+редкий убыток не встретился: 0.3690, должно быть 0.3660
+обычный метод видит пользу, которой нет: 0.3690, должно быть 0.3660
+то же, плохие дни выпали и выброшены: 0.8210, должно быть 0.8186
+Азума, c=1, точность 0,1: 600
+связанные дни: по дням 0.312, по блокам 0.052
+группа 24, периодов 2880, повторов 3000 на клетку. Худшая вероятность потери для каждого нарушения:
+не выше 5% · как обещано: 0.1% при p = 0.3 · порог ни разу не достигнут при p = [0.005, 0.01, 0.02, 0.04, 0.1, 0.5]
+НАРУШЕНО · общая причина впятеро длиннее: 10.8% при p = 0.2 · порог ни разу не достигнут при p = [0.005, 0.01, 0.02, 0.04]
+НАРУШЕНО · потеря помнит прошлую, 90%: 32.8% при p = 0.1 · порог ни разу не достигнут при p = [0.005, 0.01, 0.02, 0.04]
+не выше 5% · сдвиг на полгруппы: 0.5% при p = 0.5 · порог ни разу не достигнут при p = [0.005, 0.01, 0.02, 0.04]
+не выше 5% · потеря вдвое больше обещанной: 0.7% при p = 0.04 · порог ни разу не достигнут при p = [0.005, 0.01, 0.02, 0.1, 0.2, 0.3, 0.5]
+НАРУШЕНО · потеря в 5 раз больше: 9.4% при p = 0.02 · порог ни разу не достигнут при p = [0.005, 0.01, 0.1, 0.2, 0.3, 0.5]
+НАРУШЕНО · потери не общие, в 24 раза больше: 54.1% при p = 0.005 · порог ни разу не достигнут при p = [0.1, 0.2, 0.3, 0.5]
+НАРУШЕНО · половина потерь скрыта без отметки: 100.0% при p = 0.5 · порог ни разу не достигнут при p = [0.005, 0.01, 0.02, 0.04]
+НАРУШЕНО · 80% потерь скрыто без отметки: 100.0% при p = 0.2 · порог ни разу не достигнут при p = [0.005, 0.01, 0.02, 0.04]
+не выше 5% · убыток записан на две группы позже: 0.2% при p = 0.5 · порог ни разу не достигнут при p = [0.005, 0.01, 0.02, 0.04, 0.1]
+НАРУШЕНО · режим рынка ±4 на 20 групп, без потерь: 9.0% при p = 0.0
+НАРУШЕНО · режим рынка ±4 на 60 групп, без потерь: 24.7% при p = 0.0
+19200 решений, «есть» 5821, расхождений 0
+12 из 12 порч поймано
+# EVAL03 known.py, node --test exam.test.js
+EVAL03 known.txt byte match
+✔ сегодняшний Енот: проверять нечего (7.58624ms)
+✔ допуск: весь диапазон выше нуля и 95% монеток, границы точные (0.814979ms)
+✔ начало, срок и монеты (8.028572ms)
+✔ история проверяется целиком (12.786308ms)
+✔ в протоколе всё, что решает ответ (1.791675ms)
+✔ каждый протокол — попытка, порог растёт, и брошенный считается (8.335904ms)
+✔ смену любого поля протокола репетиция отвергает (6.965854ms)
+✔ журнал: правка, вырезка, перестановка, время назад (7.014742ms)
+✔ протокол мимо правил не открывается, даже с верными отпечатками (479.795754ms)
+✔ открыть можно один раз, после конца и только на тех же данных (1550.560007ms)
+✔ журнал в файле (218.042748ms)
+✔ настоящую проверку этот код не открывает (1.041213ms)
+✔ изменившийся расчёт не допускается (0.587565ms)
+✔ неполные данные — отказ, а не ноль (1765.03492ms)
+✔ снятая с торгов монета: конец точный, открытая сделка — худший проигрыш, ответ не запрещён (5121.470505ms)
+✔ спорщик совпадает с точной формулой (38.448576ms)
+✔ ответы и их границы (7138.66963ms)
+✔ ответ сверху вниз: границы, сумма, причина (63.32454ms)
+✔ сумма не выше нуля — «есть» невозможно, незакрытая сделка стоит дорого (160.043407ms)
+✔ полный отчёт сходится со вторым счётом на Python (1831.983279ms)
+✔ отчёт: расходы, монетка, проскальзывание, деньги (406.567289ms)
+✔ точные границы биномиальной доли (2.638621ms)
+✔ срок читается так же, как закрывается проверка (7.383166ms)
+✔ подмена средней пользы точна, срок берётся по нижней границе (77.527517ms)
+✔ миры без пользы: среднее и правда ноль (4681.509317ms)
+✔ придуманный рынок: без пользы до расходов ноль, повтор побайтный (1264.771105ms)
+✔ скачки: цена рвётся между свечами (73.362055ms)
+✔ полный путь на рынках с известным ответом (12484.548381ms)
+ℹ tests 28
+ℹ suites 0
+ℹ pass 28
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 38421.442161
