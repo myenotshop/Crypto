@@ -1,0 +1,32 @@
+file_00000000ec88720aa4c599cb39fb11b2.png e29147e68d7c1a60dd40f0b7b1e9a56a810ce0a2f28054dc966987b43530164c
+Шаг, центры первой и последней 4.376 1556.0 1989.22
+um30.zip bc642237bcb571ff7ecd44ca1e2f42e3cd31527c45774984e0a3c8cb2b97a127
+BTCUSDT-1m-2023-03.zip 1cb47aae71e941d3e9d333f9c96723eb35c8b4a7ec90e819c59a7c02f89b03bb
+100 bars match OHLC 2023-03-12T16:30:00+00:00 2023-03-14T18:00:00+00:00
+fit 200 n 200 r 0.999695 median/mean/max px [ 0.44  0.74 47.79] within 3px 199
+fit 100 n 100 r 0.99997 median/mean/max px [0.75 0.89 2.25] within 3px 100
+r high-low 0.9757 top3 ranges [89 44 46]
+spot30.zip 2192f017aeb35af3ea2697ae05e2e249c6f37eafd31a56f5829aac564ec3a943
+fit 200 n 200 r 0.999648 median/mean/max px [ 0.97  1.36 47.42] within 3px 188
+fit 100 n 100 r 0.999699 median/mean/max px [0.82 1.28 9.39] within 3px 91
+r high-low 0.97386 top3 ranges [89 44 46]
+ETHUSDT-1m-2023-03.zip 277ce2cc1c7175df2d19ccebe081ff286bc3ef6eb028c698f86c4eca1b9b4989
+fit 200 n 200 r 0.988436 median/mean/max px [14.19 16.61 81.47] within 3px 26
+fit 100 n 100 r 0.970613 median/mean/max px [41.85 40.4  85.25] within 3px 0
+r high-low 0.82761 top3 ranges [ 2 12 89]
+picture top3 ranges [89 44 46]
+89 2023-03-14T12:30:00+00:00 [24641.8 26093.  24405.  25870. ]
+44 2023-03-13T14:00:00+00:00 [22467.2 23536.  22390.1 23345.1]
+46 2023-03-13T15:00:00+00:00 [23472.9 24480.9 23453.7 24420.8]
+O H L C 20361.8 26489.9 20340.0 25557.7 net/span % 84.49
+1 50 high low 24517.2 20340.0
+51 100 high low 26489.9 23935.7
+№11 rows wide/narrow [553 613] [602 613] all centers BTC UM
+fit 200 n 200 r 0.999994 median/mean/max px [0.35 0.4  1.18] within 3px 200
+fit 100 n 100 r 0.999974 median/mean/max px [0.34 0.38 1.14] within 3px 100
+r high-low 0.99963 top3 ranges [89 44 46]
+all centers BTC spot
+spot30.zip 2192f017aeb35af3ea2697ae05e2e249c6f37eafd31a56f5829aac564ec3a943
+fit 200 n 200 r 0.999943 median/mean/max px [0.75 0.99 8.74] within 3px 190
+fit 100 n 100 r 0.999706 median/mean/max px [0.74 1.05 7.82] within 3px 93
+r high-low 0.99775 top3 ranges [89 44 46]
