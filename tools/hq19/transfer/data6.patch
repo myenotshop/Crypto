@@ -1,0 +1,609 @@
+diff --git a/screener/core/EXAM.md b/screener/core/EXAM.md
+index 0327fb5b..ff16a4a1 100644
+--- a/screener/core/EXAM.md
++++ b/screener/core/EXAM.md
+@@ -19,13 +19,27 @@
+ 7. **Начало** — полночь UTC, позже момента записи и не раньше `to`. Для `kind: 'real'` не раньше 01.01.2027.
+ 8. Монеты репетиции начинаются с `TEST`, настоящим это имя запрещено. Репетиции и настоящие проверки ведутся в разных журналах.
+ 
++9. **Общее окно.** `shared` — номера прошлых попыток, чьё время пересекается с этим и есть хотя бы одна общая монета. Такие протоколы разрешены: порог каждого растёт, и 5% на весь журнал держатся при любой связи между ними. Но второе «есть» на тех же свечах — не второе подтверждение. Номера видны в ответе. У более ранней попытки о поздней не сказано, смотреть в поздней.
++10. Точный повтор протокола — отказ.
++
+ В записи ещё расходы и остальные числа движка, число испробованных версий, отпечатки истории и пяти файлов расчёта.
+ 
+ Журнал — список записей `{n, prev, t, type, body, id}`. `prev` — отпечаток прошлой записи, `id` — SHA-256 своей, без поля `id`, ключи по алфавиту. Правка без пересчёта отпечатков, вырезка из середины, перестановка и время назад — отказ.
+ 
++## Контрольная точка
++
++Отпечатки не видят отрезанного конца: журнал без последних записей сам по себе цел. Поэтому отдельно хранится точка — номер и отпечаток последней записи.
++
++- `E.book(журнал, точка)` — два файла **в разных папках**. Записывать протокол через `E.enroll(book, план, now)`: он сверяет точку, потом вызывает `freeze`.
++- Сначала пишется журнал, потом точка, обе записи перечитываются. Ответ — только после этого.
++- Отказ: точки нет, а журнал не пуст; на месте точки другая запись или её нет; журнал ушёл вперёд больше чем на запись; журнал изменился во время работы; точку двигают назад.
++- Ровно одна лишняя запись в журнале — обрыв между двумя файлами. Точка догоняет, работа продолжается.
++
++**После каждой записи точку отправлять в GitHub, перед открытием сверять с ним.** Если вернуть из копии сразу журнал и точку, программа этого не заметит. Две программы, начавшие запись в одну и ту же миллисекунду, тоже не исключены: открывать одной.
++
+ ## Открытие
+ 
+-`open(book, id, sets, now)`. `book` читает и пишет журнал: `{read, write}`, файл даёт `E.book(путь)`. `sets`: `{symbol, rows, funding, ended}`, свечи M15.
++`open(book, id, sets, now)`. `book` — журнал и точка: `{read, write, mark: {read, write}}`. `sets`: `{symbol, rows, funding, ended}`, свечи M15.
+ 
+ - Отказ: `kind: 'real'`; протокол записан не по правилам выше или позже начала; `now` раньше конца; изменился любой из пяти файлов.
+ - Отказ по данным: другие монеты; свечи не ровно от начала до конца; одинаковые свечи у двух монет; нет оборота; ставки финансирования реже чем раз в 8 часов (допуск минута) или больше 5% за раз.
+diff --git a/screener/core/exam.cjs b/screener/core/exam.cjs
+index 014041ed..380b88fc 100644
+--- a/screener/core/exam.cjs
++++ b/screener/core/exam.cjs
+@@ -101,7 +101,7 @@ function route({name,seeds}){
+  });
+ }
+ // Журнал в памяти: репетиции на диск не пишут.
+-const memory=log=>({read:()=>log,write(x){log=x}});
++const memory=(log,mark=E.stamp(log))=>({read:()=>log,write(x){log=x},mark:{read:()=>mark,write(m){mark=m}}});
+ const past=all=>({engine:E.sha(fs.readFileSync(path.join(__dirname,'trade.js'),'utf8')).slice(0,12),marks:E.sha(fs.readFileSync(path.join(__dirname,'market.js'),'utf8')).slice(0,12),symbols:NAMES,to:T1,versions:all.map(({list,flips,...v})=>v)});
+ module.exports={atLeast,atMost,better,track,said,simple,past,memory,piece,pools,term,study,route,GRID,NAMES,T0,T1};
+ if(!isMainThread&&workerData?.exam){for(const {key,fn,...x} of workerData.exam)parentPort.postMessage({key,out:{piece,route}[fn](x)})}
+diff --git a/screener/core/exam.js b/screener/core/exam.js
+index e8a53c61..eb5034ea 100644
+--- a/screener/core/exam.js
++++ b/screener/core/exam.js
+@@ -29,6 +29,9 @@ function add(log,type,t,body){
+  return [...log,{...e,id:sha(e)}];
+ }
+ const protocols=log=>log.filter(e=>e.type==='protocol');
++// Номера прошлых попыток, чьи окна пересекаются с этим и есть общая монета: их ответы — не независимые подтверждения.
++const shared=(p,before)=>before.map(e=>e.body).filter(q=>q.start<p.end&&p.start<q.end&&q.symbols.some(s=>p.symbols.includes(s))).map(q=>q.attempt);
++const plain=({attempt,need,shared,...rest})=>canon(rest);
+ const KNOWN=new Set(B.versions.map(v=>v.tf+v.width)),TEST=/^TEST[A-Z0-9]*USDT$/,PAIR=/^[A-Z0-9]{2,}USDT$/,cfgOf=width=>({...Trade.base,width});
+ // Отчёт истории целиком: монеты, конец просмотренного, движок и все испробованные версии.
+ function past(h){
+@@ -62,8 +65,11 @@ function freeze(log,{kind,history,pick,terms,start,coins=COINS},now){
+  if(!(typeof years==='number'&&years>=.25&&years<=10))throw Error('За десять лет такую пользу не заметить.');
+  if(!Number.isSafeInteger(start)||start%DAY||!(start>now)||!(start>=to)||kind==='real'&&start<FIRST)throw Error('Начало должно быть позже записи и всех просмотренных данных.');
+  if(!(Number.isSafeInteger(coins)&&coins>0)||kind==='real'&&coins!==COINS)throw Error('Монеток должно быть '+COINS+'.');
+- return add(log,'protocol',now,{kind,attempt,need:need(attempt),against:AGAINST,coins,mu,tf:v.tf,width:v.width,cfg:cfgOf(v.width),symbols:[...symbols].sort(),start,end:start+Math.round(years*365)*DAY,
+-  tried:versions.length,history:{netR:v.netR,interval:v.interval,beaten:v.coin.beaten,trades:v.trades,to,report:sha(history)},terms,code:CODE});
++ const p={kind,attempt,need:need(attempt),against:AGAINST,coins,mu,tf:v.tf,width:v.width,cfg:cfgOf(v.width),symbols:[...symbols].sort(),start,end:start+Math.round(years*365)*DAY,
++  tried:versions.length,history:{netR:v.netR,interval:v.interval,beaten:v.coin.beaten,trades:v.trades,to,report:sha(history)},terms,code:CODE};
++ p.shared=shared(p,protocols(log));
++ if(protocols(log).some(e=>plain(e.body)===plain(p)))throw Error('Такой протокол уже записан.');
++ return add(log,'protocol',now,p);
+ }
+ // Полные данные ровно за срок либо отказ: пропуск не превращается в ноль.
+ function whole(p,sets){
+@@ -130,31 +136,58 @@ function report(p,sets,data){
+  const seed=parseInt(sha(p).slice(0,8),16),coin=[];
+  for(let k=0;k<p.coins;k++){const rnd=B.random(seed+k);coin.push(mean(run(p,sets,()=>rnd()<.5).flatMap(x=>x.events.filter(e=>e.type==='exit').map(e=>e.netR))))}
+  const weeks=Math.floor((p.end-1-p.start)/(7*DAY))+1,net=mean(done.map(x=>x.r));
+- return {protocol:sha(p),kind:p.kind,start:p.start,end:p.end,data,...v,upClosed:worth(done,-1,0),mu:p.mu,need:p.need,attempt:p.attempt,tried:p.tried,worst:trades.length?sum(trades.map(x=>x.r??Drift.FLOOR))/trades.length:null,trades:done.length,open:trades.length-done.length,delisted:trades.filter(x=>x.why==='delisted').length,
++ return {protocol:sha(p),kind:p.kind,start:p.start,end:p.end,data,...v,upClosed:worth(done,-1,0),mu:p.mu,need:p.need,attempt:p.attempt,shared:p.shared,tried:p.tried,worst:trades.length?sum(trades.map(x=>x.r??Drift.FLOOR))/trades.length:null,trades:done.length,open:trades.length-done.length,delisted:trades.filter(x=>x.why==='delisted').length,
+   net,gross:mean(done.map(x=>x.gross)),costs:mean(done.map(x=>x.costs)),funding:mean(done.map(x=>x.funding)),interval:done.length?B.interval(done.map(x=>({opened:x.opened,netR:x.r})),p.start,weeks,seed):null,
+   hard:{net:mean(hard.filter(x=>x.r!==null).map(x=>x.r)),answer:verdict(hard,p.mu,p.need).answer},
+   coin:{mean:mean(coin.filter(x=>x!==null)),beaten:net===null?null:coin.filter(x=>x!==null&&x<net).length/p.coins},money:{put:sum(got.map(x=>x.state.deposited)),left:sum(got.map(x=>x.state.equity))},ended:Object.fromEntries(got.filter(x=>x.ended!==null).map(x=>[x.symbol,x.ended])),refused,list:trades};
+ }
+ // Протокол мог попасть в журнал мимо freeze: всё проверяется до первой записи об открытии.
+-function proper(e,place){
+- const p=e.body,h=p.history,days=(p.end-p.start)/DAY;
++function proper(e,log){
++ const all=protocols(log),place=all.indexOf(e)+1,p=e.body,h=p.history,days=(p.end-p.start)/DAY;
+  return p.kind==='rehearsal'&&p.attempt===place&&p.need===need(place)&&p.against===AGAINST&&KNOWN.has(p.tf+p.width)&&canon(p.cfg)===canon(cfgOf(p.width))&&Number.isSafeInteger(p.coins)&&p.coins>0
+   &&Array.isArray(p.symbols)&&p.symbols.length>0&&new Set(p.symbols).size===p.symbols.length&&p.symbols.every(s=>TEST.test(s))
+-  &&able({interval:h?.interval??[],coin:{beaten:h?.beaten}})&&claim(h)===p.mu&&p.start>=h.to&&p.start%DAY===0&&p.start>e.t&&Number.isSafeInteger(days)&&days>=91&&days<=3650;
++  &&able({interval:h?.interval??[],coin:{beaten:h?.beaten}})&&claim(h)===p.mu&&p.start>=h.to&&p.start%DAY===0&&p.start>e.t&&Number.isSafeInteger(days)&&days>=91&&days<=3650&&canon(p.shared)===canon(shared(p,all.slice(0,place-1)));
+ }
+-// Журнал в файле. Запись заменяет файл целиком, обрыв оставляет прежний.
+-const book=file=>({
+- read:()=>fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):[],
+- write(log){const fd=fs.openSync(file+'.new','w');try{fs.writeSync(fd,JSON.stringify(log));fs.fsyncSync(fd)}finally{fs.closeSync(fd)}fs.renameSync(file+'.new',file)}
++// Контрольная точка — номер и отпечаток последней записи. Обрезанный журнал сам по себе цел, отрезанный конец виден только по ней.
++const stamp=log=>({n:log.length-1,id:log.at(-1)?.id??''});
++// Файл заменяется целиком, обрыв оставляет прежний.
++const store=(file,empty)=>({
++ read:()=>fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):empty,
++ write(x){const fd=fs.openSync(file+'.new','w');try{fs.writeSync(fd,JSON.stringify(x));fs.fsyncSync(fd)}finally{fs.closeSync(fd)}fs.renameSync(file+'.new',file)}
+ });
+-// Открыть один раз. Запись об открытии появляется раньше ответа и перечитывается: обрыв досчитывается только на тех же данных.
+-function open({read,write},id,sets,now){
++// Журнал и точка в файлах. Папки разные: копию одной папки восстанавливают целиком. Назад точка не идёт.
++function book(file,pin){
++ if(typeof pin!=='string'||path.dirname(path.resolve(pin))===path.dirname(path.resolve(file)))throw Error('Контрольная точка должна лежать отдельно от журнала.');
++ const mark=store(pin,null);
++ return {...store(file,[]),mark:{read:mark.read,write(m){const was=mark.read();if(was&&(m.n<was.n||m.n===was.n&&m.id!==was.id))throw Error('Контрольную точку нельзя двигать назад.');mark.write(m)}}};
++}
++// Сверяет журнал с точкой и отдаёт запись, которая проходит только целиком: журнал, потом точка, обе перечитаны.
++function guard({read,write,mark}){
++ if(typeof mark?.read!=='function'||typeof mark.write!=='function')throw Error('Нет контрольной точки журнала.');
+  let log=check(read());
+- const keep=next=>{write(next);if(canon(read())!==canon(next))throw Error('Журнал не сохранился.');log=next};
++ const m=mark.read()??null,pin=x=>{mark.write(x);if(canon(mark.read()??null)!==canon(x))throw Error('Контрольная точка не сохранилась.')};
++ if(!m&&log.length)throw Error('Журнал есть, а контрольной точки нет.');
++ if(m&&!(m.n===-1&&m.id===''||Number.isSafeInteger(m.n)&&m.n>=0&&log[m.n]?.id===m.id))throw Error('Журнал не сходится с контрольной точкой: его вернули назад или подменили.');
++ if(m&&log.length-1>m.n+1)throw Error('Журнал ушёл вперёд контрольной точки больше чем на запись.');
++ // Ровно одна лишняя запись — обрыв между журналом и точкой. Ответа при нём никто не видел.
++ if(m&&log.length-1>m.n)pin(stamp(log));
++ return {log,keep(next){
++  if(canon(read())!==canon(log))throw Error('Журнал изменился во время работы.');
++  if(!log.length)pin(stamp(log));
++  write(next);if(canon(read())!==canon(next))throw Error('Журнал не сохранился.');
++  pin(stamp(next));log=next;
++  return next;
++ }};
++}
++// Записать протокол в настоящий журнал: сверка с точкой, правила, запись.
++function enroll(book,plan,now){const {log,keep}=guard(book);return keep(freeze(log,plan,now)).at(-1).id}
++// Открыть один раз. Запись об открытии появляется раньше ответа и перечитывается: обрыв досчитывается только на тех же данных.
++function open(book,id,sets,now){
++ const g=guard(book);let log=g.log;const keep=next=>{log=g.keep(next)};
+  const e=log.find(x=>x.id===id&&x.type==='protocol'),p=e?.body;
+  if(!p)throw Error('Такого протокола в журнале нет.');
+  if(p.kind==='real')throw Error('Настоящую проверку открывает только Стас, EVAL04 на паузе.');
+- if(!proper(e,protocols(log).findIndex(x=>x.id===id)+1))throw Error('Протокол записан не по правилам.');
++ if(!proper(e,log))throw Error('Протокол записан не по правилам.');
+  if(!Number.isSafeInteger(now)||now<p.end)throw Error('Срок ещё не кончился.');
+  if(canon(p.code)!==canon(CODE)||canon(CODE)!==canon(code()))throw Error('Расчёт изменился после записи протокола.');
+  const full=whole(p,sets),data=sha(full),was=log.find(x=>x.type==='open'&&x.body.protocol===id);
+@@ -165,4 +198,4 @@ function open({read,write},id,sets,now){
+  if(!old)keep(add(log,'result',now,{protocol:id,report:mark,answer:answer.answer}));
+  return answer;
+ }
+-module.exports={clip,book,able,claim,need,freeze,check,add,open,judge,verdict,worth,whole,sha,canon,code,protocols,DAY,YEAR,M15,FIRST,SIZES,COINS};
++module.exports={clip,book,stamp,enroll,able,claim,need,freeze,check,add,open,judge,verdict,worth,whole,sha,canon,code,protocols,DAY,YEAR,M15,FIRST,SIZES,COINS};
+diff --git a/screener/core/exam.test.js b/screener/core/exam.test.js
+index c86f80bd..fa9920e7 100644
+--- a/screener/core/exam.test.js
++++ b/screener/core/exam.test.js
+@@ -56,7 +56,7 @@ test('каждый протокол — попытка, порог растёт,
+  let s=0;for(let i=1;i<1e5;i++)s+=1/E.need(i);assert.ok(s<=.05&&s>.0499);
+ });
+ test('смену любого поля протокола репетиция отвергает',()=>{
+- const other={kind:'real',attempt:2,need:20,against:10,coins:6,mu:.1,tf:'4h',width:2,cfg:{...p.cfg,fee:0},symbols:['TESTAUSDT'],start:START+DAY,end:END-DAY,tried:1,history:{},terms:'',code:{}};
++ const other={kind:'real',shared:[9],attempt:2,need:20,against:10,coins:6,mu:.1,tf:'4h',width:2,cfg:{...p.cfg,fee:0},symbols:['TESTAUSDT'],start:START+DAY,end:END-DAY,tried:1,history:{},terms:'',code:{}};
+  assert.deepEqual(Object.keys(other).sort(),Object.keys(p).sort());
+  for(const [k,v] of Object.entries(other)){const log=clone(first.log);log[0].body[k]=v;refuse(()=>open(log,P.id,sets,END),/Журнал проверок изменён, запись 0/)}
+  // Отпечатки переписаны под новый критерий, открытие уже записано на старый: такого протокола больше нет или ответ другой.
+@@ -81,7 +81,8 @@ test('протокол мимо правил не открывается, даж
+  assert.equal(go(put({})).report.answer,first.report.answer);
+  for(const x of [{need:20},{need:.5},{against:1e9},{attempt:2},{attempt:2,need:120},{mu:.3},{cfg:{...p.cfg,fee:0}},{width:2},{symbols:['TESTAUSDT','BTCUSDT']},{end:START},{end:START+90*DAY},{end:START+3651*DAY},{end:END+1},{start:START+1},{start:START+1,end:END+1},{kind:'other'},{coins:-5},{coins:.5},{tf:'2h'},{symbols:[]},{symbols:['TESTAUSDT','TESTAUSDT']},{mu:.4},{history:undefined},{history:{...p.history,beaten:.5}},{history:{...p.history,interval:[-.1,.2]}},{history:{...p.history,to:START+DAY}}])refuse(()=>go(put(x)),/не по правилам/);
+  refuse(()=>go(put({},START)),/не по правилам/);refuse(()=>go(put({},START+DAY)),/не по правилам/);refuse(()=>go(put({},NOW,base)),/не по правилам/);
+- assert.equal(go(put({attempt:2,need:120},NOW,base)).report.need,120);
++ const two=go(put({attempt:2,need:120,shared:[1]},NOW,base)).report;assert.equal(two.need,120);assert.deepEqual(two.shared,[1]);
++ for(const shared of [[],[2],[1,1],undefined])refuse(()=>go(put({attempt:2,need:120,shared},NOW,base)),/не по правилам/);refuse(()=>go(put({shared:[1]})),/не по правилам/);
+ });
+ test('открыть можно один раз, после конца и только на тех же данных',()=>{
+  refuse(()=>open(base,P.id,sets,END-1),/Срок/);refuse(()=>open(base,P.id,sets,NaN),/Срок/);refuse(()=>open(base,'нет',sets,END),/нет/);refuse(()=>open(first.log,first.log[1].id,sets,END),/нет/);
+@@ -90,17 +91,53 @@ test('открыть можно один раз, после конца и тол
+  const again=open(first.log,P.id,[...sets].reverse(),END+DAY);assert.deepEqual(again.log,first.log);assert.equal(E.canon(again.report),E.canon(first.report));
+  const other=clone(sets);other[0].rows[5][5]++;refuse(()=>open(first.log,P.id,other,END),/уже открыта/);
+  // Без записи ответа нет: пустая и отложенная запись не принимаются.
+- const lazy=()=>{let log=base;return {read:()=>log,write(x){setTimeout(()=>{log=x},0)}}};refuse(()=>E.open({read:()=>base,write(){}},P.id,sets,END),/не сохранился/);refuse(()=>E.open(lazy(),P.id,sets,END),/не сохранился/);
++ const lazy=()=>{let log=base;return {...X.memory(base),read:()=>log,write(x){setTimeout(()=>{log=x},0)}}};refuse(()=>E.open({...X.memory(base),read:()=>base,write(){}},P.id,sets,END),/не сохранился/);refuse(()=>E.open(lazy(),P.id,sets,END),/не сохранился/);
+  // Обрыв после записи об открытии.
+- let kept=base,times=0;assert.throws(()=>E.open({read:()=>kept,write(x){if(times++)throw Error('обрыв');kept=x}},P.id,sets,END),/обрыв/);assert.equal(kept.length,2);assert.equal(kept[1].type,'open');
++ let kept=base,times=0;assert.throws(()=>E.open({...X.memory(base),read:()=>kept,write(x){if(times++)throw Error('обрыв');kept=x}},P.id,sets,END),/обрыв/);assert.equal(kept.length,2);assert.equal(kept[1].type,'open');
+  refuse(()=>open(kept,P.id,other,END),/уже открыта/);const later=open(kept,P.id,sets,END);assert.equal(later.log.length,3);assert.equal(later.report.answer,first.report.answer);
+  const lie=clone(first.log);lie[2].body.report='0';refuse(()=>open(reseal(lie),P.id,sets,END),/другой ответ/);
+ });
+ test('журнал в файле',()=>{
+- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'exam-')),file=path.join(dir,'log.json');
+- try{const b=E.book(file);assert.deepEqual(b.read(),[]);b.write(base);const r=E.open(b,P.id,sets,END);assert.equal(r.answer,first.report.answer);assert.deepEqual(b.read(),first.log);assert.deepEqual(fs.readdirSync(dir),['log.json']);fs.writeFileSync(file,'{');assert.throws(()=>b.read())}
++ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'exam-')),file=path.join(dir,'log.json'),pin=path.join(dir,'pin/mark.json');fs.mkdirSync(path.dirname(pin));
++ try{const b=E.book(file,pin);assert.deepEqual(b.read(),[]);assert.equal(b.mark.read(),null);assert.equal(E.enroll(b,plan,NOW),P.id);assert.deepEqual(b.read(),base);assert.deepEqual(b.mark.read(),{n:0,id:P.id});const r=E.open(b,P.id,sets,END);assert.equal(r.answer,first.report.answer);assert.deepEqual(b.read(),first.log);assert.deepEqual(fs.readdirSync(dir),['log.json','pin']);assert.deepEqual(b.mark.read(),{n:2,id:first.log[2].id});
++  for(const m of [{n:1,id:first.log[1].id},{n:2,id:'0'}])refuse(()=>b.mark.write(m),/назад/);assert.deepEqual(b.mark.read(),{n:2,id:first.log[2].id});
++  for(const bad of [undefined,path.join(dir,'mark.json'),path.join(dir,'pin/../mark.json')])refuse(()=>E.book(file,bad),/отдельно/);
++  for(const cut of [[],base,first.log.slice(0,2)]){b.write(cut);refuse(()=>E.open(b,P.id,fresh({}),END),/вернули назад/);refuse(()=>E.enroll(b,plan,END),/вернули назад/);assert.deepEqual(b.read(),cut)}
++  b.write(first.log);fs.rmSync(pin);refuse(()=>E.open(b,P.id,sets,END),/точки нет/);fs.writeFileSync(file,'{');assert.throws(()=>b.read())}
+  finally{fs.rmSync(dir,{recursive:true,force:true})}
+ });
++test('контрольная точка: откат, подмена, обрыв',()=>{
++ const at=(log,mark)=>X.memory(log,mark),go=(log,mark)=>E.open(at(log,mark),P.id,sets,END),two=make({start:END+DAY},NOW+1,base),other=make({start:END+2*DAY},NOW+1,base);
++ assert.deepEqual(E.stamp([]),{n:-1,id:''});assert.deepEqual(E.stamp(two),{n:1,id:two[1].id});
++ refuse(()=>go(base,E.stamp(two)),/вернули назад/);refuse(()=>go(other,E.stamp(two)),/вернули назад/);refuse(()=>go(make({start:END+9*DAY},NOW+2,other),E.stamp(two)),/вернули назад/);refuse(()=>go(base,null),/точки нет/);
++ for(const mark of [{n:0},{n:0,id:'0'},{n:'0',id:P.id},{n:.5,id:P.id},{n:-1,id:P.id},{n:-2,id:''},{}])refuse(()=>go(base,mark),/вернули назад/);
++ refuse(()=>E.open({read:()=>base,write(){}},P.id,sets,END),/Нет контрольной/);refuse(()=>E.open({...at(base),mark:{read:()=>null}},P.id,sets,END),/Нет контрольной/);
++ // Обрыв после журнала, до точки: одна запись догоняется, две — уже нет.
++ const b=at(two,E.stamp(base));assert.equal(E.open(b,P.id,sets,END).answer,first.report.answer);assert.deepEqual(b.mark.read(),E.stamp(b.read()));
++ refuse(()=>go(first.log,E.stamp(base)),/вперёд/);
++ const done=at(first.log,E.stamp(first.log.slice(0,2)));assert.equal(E.open(done,P.id,sets,END).answer,first.report.answer);assert.deepEqual(done.mark.read(),E.stamp(first.log));
++ // Самая первая запись тоже переживает обрыв.
++ let n=0;const c=at([],null),put=c.mark.write;c.mark.write=m=>{if(++n===2)throw Error('обрыв');put(m)};assert.throws(()=>E.enroll(c,plan,NOW),/обрыв/);assert.deepEqual([c.read().length,c.mark.read()],[1,{n:-1,id:''}]);c.mark.write=put;assert.equal(E.open(c,P.id,sets,END).answer,first.report.answer);
++ // Точка не сохранилась — ответа нет. Обрыв на записи ответа досчитывается только на тех же данных.
++ refuse(()=>E.open({...at(base),mark:{read:()=>E.stamp(base),write(){}}},P.id,sets,END),/точка не сохранилась/);
++ const d=at(base),keep=d.mark.write;let k=0;d.mark.write=m=>{if(++k===1)throw Error('обрыв');keep(m)};assert.throws(()=>E.open(d,P.id,sets,END),/обрыв/);d.mark.write=keep;refuse(()=>E.open(d,P.id,fresh({}),END),/уже открыта/);assert.equal(E.open(d,P.id,sets,END).answer,first.report.answer);
++ // Чужая запись посреди работы цела.
++ let log=base,reads=0;const e={...at(base),read:()=>(++reads===2&&(log=two),log),write(x){log=x}};refuse(()=>E.open(e,P.id,sets,END),/изменился во время/);assert.deepEqual(log,two);
++ // Потерянная попытка не даёт записать протокол с прежним номером.
++ refuse(()=>E.enroll(at(base,E.stamp(two)),{...plan,start:END+3*DAY},NOW+3),/вернули назад/);const f=at(two);E.enroll(f,{...plan,start:END+300*DAY},NOW+3);assert.equal(f.read()[2].body.attempt,3);assert.deepEqual(f.mark.read(),E.stamp(f.read()));
++});
++test('общее окно: номера попыток, повтор протокола',()=>{
++ const twin={...good,tf:'4h',width:1},h=history({versions:full(good,twin)}),a=make({history:h}),get=(more,log=a)=>make({history:h,...more},NOW+1,log).at(-1).body;
++ assert.deepEqual(a[0].body.shared,[]);assert.deepEqual(get({pick:twin}).shared,[1]);assert.deepEqual(get({start:END}).shared,[]);assert.deepEqual(get({start:END-DAY}).shared,[1]);
++ // Второй раньше первого: встык и на день внахлёст.
++ const later=days=>make({history:h,start:START+days*DAY}),half=[183,182].map(d=>get({},later(d)).shared);assert.deepEqual(half,[[],[1]]);
++ assert.deepEqual(get({history:history({symbols:['TESTCUSDT']})}).shared,[]);assert.deepEqual(get({history:history({symbols:['TESTCUSDT','TESTBUSDT']})}).shared,[1]);
++ const both=make({history:h,start:START+DAY},NOW+2,make({history:h,pick:twin},NOW+1,a));assert.deepEqual(both[2].body.shared,[1,2]);
++ const flat={terms:span(.25)},one=make(flat);refuse(()=>make(flat,NOW+1,one),/уже записан/);assert.equal(make({...flat,start:START+DAY},NOW+1,one).length,2);
++ // Две версии на одних свечах: оба ответа есть, второй помнит о первом, порог выше.
++ const log=make({history:h,pick:twin,terms:span(.25)},NOW+1,make({history:h,terms:span(.25)})),b=X.memory(log),x=E.open(b,log[0].id,sets,END),y=E.open(b,log[1].id,sets,END);
++ assert.equal(x.data,y.data);assert.deepEqual([x.shared,y.shared,x.need,y.need],[[],[1],40,120]);
++});
+ test('настоящую проверку этот код не открывает',()=>{
+  const log=make({kind:'real',coins:200,history:history({symbols:['BTCUSDT']})});refuse(()=>open(log,log[0].id,sets,END),/Стас/);refuse(()=>E.judge(log[0].body,sets),/Стас/);refuse(()=>E.judge({...p,kind:'real'},sets),/Стас/);refuse(()=>E.judge({...log[0].body,kind:'rehearsal'},sets),/Стас/);assert.equal(first.report.kind,'rehearsal');assert.equal(first.report.start,START);assert.equal(first.report.end,END);
+ });
+diff --git a/screener/core/seen/lists.json b/screener/core/seen/lists.json
+index 8d5e764f..83feb556 100644
+--- a/screener/core/seen/lists.json
++++ b/screener/core/seen/lists.json
+@@ -1416,7 +1416,6 @@
+ "ZRO"
+ ],
+ "p81": [
+-"1000BTTC",
+ "1000RATS",
+ "1000WHY",
+ "42",
+@@ -1428,12 +1427,8 @@
+ "AMAT",
+ "AMB",
+ "AMC",
+-"AMDL",
+-"ANC",
+-"ARTY",
+ "ASTR",
+ "BABY",
+-"BAC",
+ "BADGER",
+ "BAN",
+ "BDXN",
+@@ -1442,63 +1437,43 @@
+ "BERA",
+ "BID",
+ "BIO",
+-"BLUEBIRD",
+ "BLZ",
+ "BSW",
+-"BZRX",
+-"CCJ",
+-"CEG",
+ "CFG",
+ "CHESS",
+ "CL",
+ "CLANKER",
+-"COCOS",
+ "COLLECT",
+ "D",
+ "DAR",
+ "DGB",
+ "DIA",
+ "DIS",
+-"DOTECO",
+ "DRIFT",
+ "EIGEN",
+-"ETN",
+-"EWZS",
+ "FIDA",
+ "FIS",
+-"FOOTBALL",
+ "FORM",
+ "FORTH",
+-"FRHC",
+-"FRONT",
+ "FTM",
+ "FTT",
+ "FUN",
+-"GAL",
+ "GIGADEV",
+ "GLM",
+ "GWEI",
+ "HIGH",
+ "HIMS",
+ "HIPPO",
+-"HNT",
+-"IBIT",
+-"IBKR",
+ "ICX",
+ "IDEX",
+-"IGV",
+ "IP",
+ "JELLYJELLY",
+-"KEEP",
+ "KEY",
+ "KLAY",
+ "KO",
+ "LOKA",
+-"LUNA",
+ "MARA",
+-"MATIC",
+ "MEITUAN",
+-"MELI",
+ "METIS",
+ "MINIMAX",
+ "MKR",
+@@ -1515,7 +1490,6 @@
+ "ORCL",
+ "OURA",
+ "OXT",
+-"OXY",
+ "PATH",
+ "PERP",
+ "PHB",
+@@ -1528,7 +1502,6 @@
+ "QNT",
+ "RAD",
+ "RDNT",
+-"RDW",
+ "REEF",
+ "RIVN",
+ "RLS",
+@@ -1540,11 +1513,9 @@
+ "SKL",
+ "SLERF",
+ "SNOW",
+-"SNPS",
+ "SNT",
+ "SOON",
+ "SPX",
+-"SRM",
+ "STRAX",
+ "SUSHI",
+ "SWARMS",
+@@ -1558,12 +1529,10 @@
+ "TST",
+ "UNH",
+ "US",
+-"USDEX",
+ "UXLINK",
+ "V",
+ "VIDT",
+ "VINE",
+-"VKTX",
+ "VST",
+ "WAL",
+ "WAVES",
+@@ -1571,13 +1540,11 @@
+ "WOO",
+ "XBI",
+ "XEM",
+-"XIAOMI",
+ "XLE",
+ "XOM",
+ "XPIN",
+ "XPT",
+ "YALA",
+-"ZCSH",
+ "ZETA",
+ "ZHIPU",
+ "ZKP",
+@@ -1592,26 +1559,20 @@
+ "A2Z",
+ "AERGO",
+ "AGIX",
+-"AKRO",
+-"AMGN",
+ "ANT",
+ "ATA",
+-"AUDIO",
+ "BAKE",
+ "BB",
+ "BOB",
+ "BOME",
+ "BOND",
+ "BTCST",
+-"BTS",
+-"BTT",
+ "C98",
+ "COMMON",
+ "CUDIS",
+ "DEGEN",
+ "DEGO",
+ "DF",
+-"DODO",
+ "EOS",
+ "EPT",
+ "FARTCOIN",
+@@ -1619,45 +1580,31 @@
+ "FXS",
+ "GLMR",
+ "GOOGL",
+-"GTLB",
+-"HK0625",
+-"HK1888",
+ "HOOK",
+ "JUP",
+ "KDA",
+-"LEND",
+ "LINA",
+ "LPT",
+-"MBL",
+ "MBOX",
+ "MDT",
+ "MEMEFI",
+ "MILK",
+-"MOONSHOT",
+ "MYRO",
+-"NIO",
+-"NKE",
+ "NKN",
+ "OM",
+ "OMNI",
+-"PANW",
+ "PAYP",
+-"PFE",
+ "PIPPIN",
+ "PLUME",
+ "QUICK",
+ "REN",
+-"RNDR",
+ "SAGA",
+ "SC",
+ "SHELL",
+ "SIREN",
+-"SOFI",
+ "SPK",
+ "SPORTFUN",
+ "STMX",
+-"TENCENT",
+-"TOMO",
+ "TROY",
+ "TRX",
+ "URNM",
+@@ -1666,12 +1613,10 @@
+ "VELODROME",
+ "VFY",
+ "VOXEL",
+-"WEN",
+ "XAG",
+ "XCN",
+ "XNY",
+ "YB",
+-"YFII",
+ "YGG",
+ "ZEN",
+ "ZKJ"
+diff --git a/screener/core/seen/registry.csv b/screener/core/seen/registry.csv
+index 89b98325..187d9970 100644
+--- a/screener/core/seen/registry.csv
++++ b/screener/core/seen/registry.csv
+@@ -62,8 +62,8 @@ L1-75,Светочка,@p75,M15,2026-04-01,2026-12-01,цена,экзамен р
+ L1-77-79,Светочка,@p77_79,M15,2026-10-01,2026-12-01,цена,экзамен разметки,"откаты, линии слома, масштабы",tools/hq15/practice80/tasks.jsonl,"исход торговли не считали; на выбор смотрели больше файлов, чем вошло"
+ L1-USED,Светочка,@used,M15,2026-04-01,2026-12-01,цена,экзамен разметки,"все 673 монеты, чьи файлы открывали для серий урока 1",tools/hq15/practice81/used.txt,"месяц по каждой монете не выписан, поэтому весь промежуток"
+ L1-LESSON,Светочка,@p79,M15,2025-12-01,2026-10-01,цена,проверка разметки,функция «Урок 1» на знакомых монетах,claude/youthful-fermi-i56qai:tools/hq15/lesson1/README.md,"120 участков, какие месяцы попали — не выписано; нашла слепая проверка"
+-L1-81,Светочка,@p81,M15 H1,2025-12-01,2026-10-01,цена,экзамен разметки,экзамен урока 1,claude/youthful-fermi-i56qai:tools/hq15/practice81/README.md,"170 монет экзамена; запас из 87 монет открыт позже, в L1-82"
+-L1-82,Светочка,@p82,M15 H1,2025-01-01,2026-07-01,цена,экзамен разметки,пересдача урока 1,claude/youthful-fermi-i56qai:tools/hq15/practice82/README.md,"87 запасных монет, данные нашлись у 64"
++L1-81,Светочка,@p81,M15 H1,2025-12-01,2026-10-01,цена,экзамен разметки,экзамен урока 1,claude/youthful-fermi-i56qai:tools/hq15/practice81/README.md,"из 170 монет экзамена оставлены те, у кого в эти месяцы был архив; запас из 87 монет открыт позже, в L1-82"
++L1-82,Светочка,@p82,M15 H1,2025-01-01,2026-07-01,цена,экзамен разметки,пересдача урока 1,claude/youthful-fermi-i56qai:tools/hq15/practice82/README.md,"из 87 запасных монет оставлены те, у кого в эти месяцы был архив"
+ L1-KNOWN25,Светочка,@used,M15 H1,2025-01-01,2026-01-01,цена,проверка разметки,репетиции и экран урока 1 на 2025 годе,claude/youthful-fermi-i56qai:черновик/урок-1.md,"пункты 11–16 и 19: случайные 100, 60 и 40 монет из used.txt, имена не выписаны, поэтому весь список"
+ L1-83,Светочка,BTC ETH SOL XRP DOGE BNB,"M15 H1 сутки, ставки",2024-01-01,2026-07-01,исход,опыт,сделки по выученному правилу урока 1,claude/youthful-fermi-i56qai:tools/hq15/practice83/README.md,
+ DATA01-SIX,Светочка,BTC ETH SOL XRP DOGE BNB,"M15, ставки",2024-01-01,2026-07-01,исход,проверка загрузки,"повтор бэктеста Енота, искусственные сигналы","черновик/данные.md п. 1, 4, 10, 13, 18, 38, 56","те же данные, что CORE; ещё раз прочитаны для объёма EVAL02 и для BRAIN-07"
+@@ -75,6 +75,11 @@ DATA01-PAY,Светочка,*,ставки,,2026-07-01,качество,обзо
+ DATA01-NAMES,Светочка,*,имена файлов,2026-07-01,2026-12-01,качество,обзор архива,"список имён файлов, данные не открывали",черновик/данные.md п. 11,
+ EVAL01-HEAD,Светочка,FIGHT NXPC,строки таблицы,2026-09-03,2026-09-06,исход,обзор реестра,первые строки таблиц лаборатории,черновик/данные.md п. 21,увидела при поиске дат
+ EVAL03,Светочка,BTC ETH SOL XRP DOGE BNB,"M15, ставки",2024-01-01,2026-07-01,исход,репетиция,сделки H1 для сроков итоговой проверки,tools/eval03/README.md,"та же история, что CORE"
++EVAL01-BOB,Светочка,BOB 1000000BOB,H1,2026-04-01,2026-06-01,цена,проверка реестра,одна ли это монета,tools/eval01/IDENTITY.md,порядок цены и число часов со сделками
++EVAL03-2,Светочка,BTC ETH SOL XRP DOGE BNB,"M15, ставки",2024-01-01,2026-07-01,исход,репетиция,повтор бэктеста и репетиции после правок,tools/hq19/transfer/README.md,"та же история, что CORE"
++L2-LECT-BTC,Светочка,BTC,"сутки, неделя, M15",2025-01-01,2026-01-01,цена,учебный пример,примеры лектора урока 2,claude/youthful-fermi-i56qai:tools/hq15/lesson2/examples.py,сутки и недели за весь год со слов чата «Урок 1 · 3»; M15 только февраль
++L2-LECT-ETH,Светочка,ETH,H1,2025-12-01,2026-01-01,цена,учебный пример,примеры лектора урока 2,claude/youthful-fermi-i56qai:tools/hq15/lesson2/examples.py,
++L2-LECT-SOL,Светочка,SOL,H1,2025-02-01,2025-03-01,цена,учебный пример,примеры лектора урока 2,claude/youthful-fermi-i56qai:tools/hq15/lesson2/examples.py,месяц со слов чата; пример лектора 28.02
+ L2-STUDY,Светочка,@l2_study,M15 H1,2022-09-01,2023-06-01,качество,учёба,примеры для урока 2,tools/l2prices/README.md,"проверена полнота, цен не смотрели"
+ L2-EXAM,Светочка,@l2_exam,M15 H1,2023-07-01,2024-05-01,качество,закрыто до экзамена,экзамен урока 2,tools/l2prices/README.md,"не открывать; проверена полнота, цен не смотрели"
+ L2-RETAKE,Светочка,@l2_retake,M15 H1,2024-06-01,2024-12-01,качество,закрыто до пересдачи,пересдача урока 2,tools/l2prices/README.md,"не открывать; проверена полнота, цен не смотрели"
+diff --git a/screener/core/seen/seen.py b/screener/core/seen/seen.py
+index 58b18331..11ff3988 100644
+--- a/screener/core/seen/seen.py
++++ b/screener/core/seen/seen.py
+@@ -13,7 +13,13 @@ HERE = Path(__file__).parent
+ ASOF = '2027-01-01'      # реестр знает о работе до этого момента; добавляешь записи — сдвинь
+ NEAR_DAYS = 30           # самый длинный прогрев, записанный в проекте: BT-STAGE1.md, ветка hq-rdn-sim
+ LEVELS = ('исход', 'цена', 'качество', 'неизвестно')
+-RENAMED = {'MATIC': 'POL', 'RNDR': 'RENDER', 'LUNA': 'LUNC'}      # одна монета под двумя именами; список неполный
++# Одна монета под двумя именами, основания в IDENTITY.md. Слияние (AGIX и OCEAN в FET, NU и KEEP в T) тоже здесь: лишнее «видели» безопаснее пропущенного.
++RENAMED = {'MATIC': 'POL', 'RNDR': 'RENDER', 'FTM': 'S', 'EOS': 'A', 'KLAY': 'KAIA', 'GAL': 'G', 'TOMO': 'VIC', 'MKR': 'SKY', 'BNX': 'FORM', 'DAR': 'D',
++           'OMNI': 'NOM', 'OM': 'MANTRA', 'FXS': 'FRAX', 'COCOS': 'COMBO', 'AGIX': 'FET', 'OCEAN': 'FET', 'NU': 'T', 'KEEP': 'T', 'LEND': 'AAVE', 'BTT': 'BTTC',
++           'POLY': 'POLYX', 'DODOX': 'DODO', 'RAYSOL': 'RAY'}
++MAYBE = {'LUNA': {'LUNC', 'LUNA2'}}      # до 05.2022 это LUNC, спот после 05.2022 — LUNA2; между собой они разные
++OTHER = {'1000000BOB', 'NEIROETH', 'PUMPBTC'}       # не BOB с множителем и не пара к ETH, а отдельные монеты
++CROSS = ('BTC', 'ETH', 'BNB', 'EUR', 'TRY', 'BRL', 'DAI')
+ UTC = dt.timezone.utc
+ 
+ def when(s):
+@@ -26,15 +32,17 @@ def plain(s):
+     s = s.strip().upper()
+     if not re.fullmatch(r'[A-Z0-9]+', s): raise ValueError(f'Не похоже на монету: {s!r}')
+     if len(s) > 4 and s[-4:] in ('USDT', 'USDC', 'PERP'): raise ValueError(f'Нужна монета, а не пара: {s}')
++    if s in OTHER: return s
+     s = re.sub(r'^(1000000|10000|1000|1M)(?=[A-Z])', '', s)
+     return RENAMED.get(s, s)
+ 
+ def coin(s):
+     """BTCUSDT, BTC/USDT, BTCUSDT.P и BTC — одна монета: спот и фьючерс ходят вместе."""
+     s = str(s).strip().upper()
+-    s = re.sub(r'\.P$', '', s)
+-    if re.search('[/-]', s) and not re.search('[/-]USD[TC]$', s): raise ValueError(f'Понимаю только пары к USDT и USDC: {s}')
+-    s = re.sub('[/-]', '', s)
++    m = re.fullmatch(r'([A-Z0-9]+)(?:[/-](USDT|USDC))?(?:\.P)?', s)
++    if not m: raise ValueError(f'Понимаю монету или пару к USDT и USDC: {s!r}')
++    s = m[1]
++    if m[2]: return plain(s)
+     if len(s) > 4 and s[-4:] in ('USDT', 'USDC'): s = s[:-4]
+     elif len(s) > 3 and s.endswith('USD'): raise ValueError(f'Напиши пару к USDT, например BTCUSDT: {s}')
+     return plain(s)
+@@ -58,7 +66,9 @@ def load(path=HERE / 'registry.csv', lists=HERE / 'lists.json', asof=ASOF):
+         out.append(r)
+     return out
+ 
+-def has(r, c): return r['coins'] is None or c in r['coins']
++def same(x, y): return x == y or y in MAYBE.get(x, ()) or x in MAYBE.get(y, ())
++
++def has(r, c): return r['coins'] is None or any(same(c, x) for x in ({c} | MAYBE.get(c, set()) | MAYBE.keys()) & r['coins'])
+ 
+ def days(x): return x.total_seconds() / 86400
+ 
+@@ -83,7 +93,9 @@ def ask(rows, symbol, start, end, asof=ASOF, now=None):
+     elif other: verdict = 'видели другую монету за это время'
+     else: verdict = 'нет записи'
+     level = seen[0][0]['level'] if seen else None      # самое сильное из виденного
+-    named = any(r['coins'] and c in r['coins'] for r in rows)
++    known = lambda c: any(r['coins'] and has(r, c) for r in rows)
++    named = known(c)
++    if not named and c not in OTHER and any(c.endswith(q) and len(c) > len(q) + 1 and known(c[:-len(q)]) for q in CROSS): raise ValueError(f'Похоже на пару {c}, а нужна монета к USDT')
+     return dict(verdict=verdict, level=level, clean=False, seen=seen, near=near, vague=vague, other=other, future=b > asof, named=named)
+ 
+ def overlap(rows, x, y):
+@@ -92,7 +104,7 @@ def overlap(rows, x, y):
+     for i in (x, y):
+         if i not in by: raise ValueError(f'Нет такой записи: {i}')
+     p, q = by[x], by[y]
+-    both = q['coins'] if p['coins'] is None else p['coins'] if q['coins'] is None else p['coins'] & q['coins']
++    both = q['coins'] if p['coins'] is None else p['coins'] if q['coins'] is None else {c for c in p['coins'] if has(q, c)} | {c for c in q['coins'] if has(p, c)}
+     out = dict(coins=None if both is None else sorted(both), start=None, end=None, gap=None, maybe=False)
+     apart = [s - e for s, e in ((p['a'], q['b']), (q['a'], p['b'])) if s and e and s >= e]
+     if apart: out['gap'] = days(max(apart))
+diff --git a/screener/core/seen/test_seen.py b/screener/core/seen/test_seen.py
+index 3a02e3a7..42f4f39d 100644
+--- a/screener/core/seen/test_seen.py
++++ b/screener/core/seen/test_seen.py
+@@ -40,11 +40,32 @@ class Table(unittest.TestCase):
+             self.assertEqual(ask([row(have)], want)['verdict'], 'видели', want)
+         self.assertEqual(ask([row('1INCH')], 'INCHUSDT')['verdict'], 'видели другую монету за это время')
+         with self.assertRaises(ValueError): ask([row()], 'BTCUSD')
+-        self.assertEqual([seen.plain(x) for x in ('1M', '1000', '1000PEPE', '42', '1000X', 'MATIC', '1000LUNC', 'LUNA')], ['1M', '1000', 'PEPE', '42', 'X', 'POL', 'LUNC', 'LUNC'])
++        self.assertEqual([seen.plain(x) for x in ('1M', '1000', '1000PEPE', '42', '1000X', 'MATIC', '1000LUNC', 'LUNA')], ['1M', '1000', 'PEPE', '42', 'X', 'POL', 'LUNC', 'LUNA'])
++    def test_identity(self):
++        say = lambda have, want: ask([row(have)], want)['verdict'] == 'видели'
++        for a, b in (('FTM', 'S'), ('EOS', 'A'), ('KLAY', 'KAIA'), ('GAL', 'G'), ('TOMO', 'VIC'), ('MKR', 'SKY'), ('BNX', 'FORM'), ('DAR', 'D'), ('OMNI', 'NOM'), ('OM', 'MANTRA'), ('FXS', 'FRAX'),
++                     ('COCOS', 'COMBO'), ('AGIX', 'FET'), ('OCEAN', 'FET'), ('NU', 'T'), ('KEEP', 'T'), ('LEND', 'AAVE'), ('BTT', '1000BTTC'), ('POLY', 'POLYX'), ('DODO', 'DODOX'), ('RAY', 'RAYSOL'), ('RNDR', 'RENDER'), ('MATIC', 'POL'),
++                     ('LUNA', '1000LUNC'), ('LUNA', 'LUNA2'), ('CAT', '1000CAT'), ('1000000BOB', '1000000BOB')):
++            self.assertTrue(say(a, b + 'USDT'), (a, b)); self.assertTrue(say(b, a + 'USDT'), (b, a))
++        for a, b in (('BOB', '1000000BOB'), ('LUNC', 'LUNA2'), ('NEIRO', 'NEIROETH'), ('BEAM', 'BEAMX'), ('LUNA', 'S')):
++            self.assertFalse(say(a, b), (a, b)); self.assertFalse(say(b, a), (b, a))
++        self.assertEqual(seen.overlap([row('LUNA', id='A'), row('LUNC BTC', id='B')], 'A', 'B')['coins'], ['LUNA', 'LUNC'])
++        self.assertEqual(seen.overlap([row('BOB', id='A'), row('1000000BOB', id='B')], 'A', 'B')['coins'], [])
++        self.assertTrue(ask([row('LUNA')], 'LUNC')['named'])
++        for s in ('NEIROETH', 'PUMPBTC'): self.assertFalse(ask([row('NEIRO PUMP')], s)['named'])
++        with self.assertRaises(ValueError): seen.plain('BTC,ETH')
++        self.assertEqual([seen.coin(s) for s in ('RLUSD/USDT', 'BTC/USDC', 'BTC-USDC.P')], ['RLUSD', 'BTC', 'BTC'])
++        for a, b in seen.RENAMED.items(): self.assertEqual(seen.plain(b), b, 'цепочка ' + a)
++    def test_cross(self):
++        for s in ('ETHBTC', 'ETHEUR'):
++            with self.assertRaises(ValueError, msg=s): ask([row('ETH')], s)
++        self.assertEqual(ask([row('ETH')], 'XXXBTC')['verdict'], 'видели другую монету за это время')
++        self.assertEqual(ask([row('W')], 'WBTC')['verdict'], 'видели другую монету за это время')
++        self.assertEqual(ask([row('ETH ETHBTC')], 'ETHBTC')['verdict'], 'видели')
+     def test_refuse(self):
+         for a, b in (('2026-03-20', '2026-03-10'), ('2026-03-10', '2026-03-10'), ('10.03.2026', '2026-03-20'), ('2026-02-30', '2026-03-20')):
+             with self.assertRaises(ValueError): ask([row()], a=a, b=b)
+-        for s in ('монета', 'BTCUSD', 'BTCPERP', 'BTC/EUR', 'BTC-PERP', 'BTCUSDTUSDT', '--foo', '2025-01-01', '', 'USDT/'):
++        for s in ('монета', 'BTCUSD', 'BTCPERP', 'BTC/EUR', 'BTC-PERP', 'BTCUSDTUSDT', '--foo', '2025-01-01', '', 'USDT/', '/USDT', 'B/T/C/USDT', 'BTC//USDT', 'BTC-/USDT', 'BTC.P.P', 'BTC/', 'USDT/BTC'):
+             with self.assertRaises(ValueError, msg=s): ask([row()], s)
+ 
+ class Rules(unittest.TestCase):
+@@ -125,6 +146,9 @@ class File(unittest.TestCase):
+         rows = seen.load(); self.assertGreater(len(rows), 50)
+         say = lambda *a: seen.report(*a, seen.ask(rows, *a))
+         self.assertIn('НЕ ОТКРЫВАТЬ: закрыто до экзамена, L2-EXAM', say('APTUSDT', '2023-08-01', '2023-09-01')); self.assertNotIn('НЕ ОТКРЫВАТЬ', say('APTUSDT', '2024-06-01', '2024-07-01'))
++        # Экзамены урока 1 против знакомых монет: те же монеты под прежним именем, IDENTITY.md.
++        for x, want in (('L1-81', 'FET FORM KAIA S SKY T'), ('L1-82', 'A FET FRAX MANTRA NOM')):
++            for y in ('L1-USED', 'L1-KNOWN25'): self.assertEqual(seen.overlap(rows, x, y)['coins'], want.split(), (x, y))
+         for r in rows:
+             if r['b']: self.assertLessEqual(r['b'], seen.when(seen.ASOF), r['id'])
+         for c in ('BTC', 'ETH', 'SOL', 'XRP', 'LINK', 'DOGE'):
