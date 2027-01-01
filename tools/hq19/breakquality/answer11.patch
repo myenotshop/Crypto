@@ -1,0 +1,13 @@
+--- a/tools/hq15/practice78/ask78.py
++++ b/tools/hq15/practice78/ask78.py
+@@ -44,7 +44,9 @@
+             return {'установлено': now['kind'], 'уровень': now.get('line'), 'цена': now.get('price')}
+         return {'установлено': 'нового нет', 'сторона': a['side']}
+     if q == '11':
+-        return {'достаточно': kind}
++        if kind != 'направление структуры':
++            raise ValueError('вид вопроса 11')
++        return {'достаточно': kind} if a['direction'] else WAIT('направление')
+     raise ValueError('вопрос')
+ 
+ 

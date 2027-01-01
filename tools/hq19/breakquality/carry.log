@@ -1,0 +1,27 @@
+154 pairs 4312 cold 3877 carried 3732 common same signal 359 changed masks
+before Nov filter M15 2
+group    rule    n    net
+reset     all 4312 -13.94
+reset    body 2975 -20.99
+reset   share 3686 -14.08
+reset  volume 2641 -16.14
+reset impulse 2745 -14.83
+reset      H1 1257 -14.17
+reset  noFlat 1822  -6.62
+reset    flat 2490 -19.30
+reset    4of6 2396 -17.93
+reset    6of6  198 -16.62
+reset  closes 2791 -15.16
+reset   color 1022 -17.23
+carry     all 3877 -14.23
+carry    body 2655 -21.73
+carry   share 3313 -14.47
+carry  volume 2352 -16.85
+carry impulse 2468 -15.63
+carry      H1 1190 -17.70
+carry  noFlat 1650  -8.52
+carry    flat 2227 -18.46
+carry    4of6 2132 -19.04
+carry    6of6  194 -14.62
+carry  closes 2496 -16.11
+carry   color  888 -16.91
