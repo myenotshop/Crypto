@@ -75,6 +75,12 @@ function load(folder){
   const s=JSON.parse(fs.readFileSync(path.join(folder,f),'utf8'));
   if(s.rows.at(-1)[0]>=CLOSED)throw Error('В данных закрытый период: '+f);
   Market.validate(s.rows,'15m');
+  if(s.rows.some(r=>r.length!==6||!Number.isFinite(r[5])||r[5]<0))throw Error('Ошибка оборота: '+f);
+  if(!Array.isArray(s.funding)||s.funding.some((r,i)=>!Array.isArray(r)||r.length!==2||
+    !Number.isSafeInteger(r[0])||!Number.isFinite(r[1])||Math.abs(r[1])>=1||i&&r[0]<=s.funding[i-1][0]))
+   throw Error('Ошибка ставок финансирования: '+f);
+  // Поле из JSON монеты не является доказательством снятия.
+  delete s.ended;
   if(!ends)return s;
   if(!ends.has(s.symbol))throw Error('В check.jsonl нет монеты '+s.symbol);
   const ended=ends.get(s.symbol),last=s.rows.at(-1)[0];
