@@ -1,0 +1,48 @@
+[
+ {
+  "name": "ALTUSDT-15m-2026-10.zip",
+  "t": 1791532800,
+  "extra": {
+   "початок": {
+    "price": 72740000,
+    "chosen_time": 1791554400,
+    "bar_index": 24,
+    "ambiguous": true,
+    "basis": "индекс ученика, равные края"
+   }
+  }
+ },
+ {
+  "name": "ASRUSDT-15m-2026-10.zip",
+  "t": 1791532800,
+  "extra": {
+   "кінець": {
+    "price": 8756000000,
+    "chosen_time": 1791637200,
+    "bar_index": 116,
+    "ambiguous": true,
+    "basis": "индекс ученика, равные края"
+   }
+  }
+ },
+ {
+  "name": "BAKEUSDT-15m-2025-01.zip",
+  "t": 1735833600,
+  "extra": {
+   "кінець": {
+    "price": 2786000000,
+    "chosen_time": 1735923600,
+    "bar_index": 100,
+    "ambiguous": true,
+    "basis": "индекс ученика, равные края"
+   },
+   "відкат": {
+    "price": 2727000000,
+    "chosen_time": 1735954200,
+    "bar_index": 134,
+    "ambiguous": true,
+    "basis": "индекс ученика, равные края"
+   }
+  }
+ }
+]
