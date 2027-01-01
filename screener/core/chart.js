@@ -3,7 +3,7 @@
 (()=>{
 const {frames}=Market,L=LightweightCharts,$=id=>document.getElementById(id),el=id=>$('ch'+id);
 const root=$('enotChart'),archive=/* HISTORY */{};
-const POLL=3000,FULL=1000,TAIL=50;
+const POLL=3000,FULL=1000,TAIL=50,PAGES=10;
 
 function screen(name){
  document.body.dataset.screen=name;
@@ -28,9 +28,9 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(view))}catch{}};
 const kyiv=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Kyiv',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 function parts(t){const p={};for(const x of kyiv.formatToParts(t))p[x.type]=x.value;return p}
 const big=()=>['1d','1w','1M'].includes(shown?.tf||view.tf);
-function stamp(t){
- if(big()){const [y,m,d]=new Date(t).toISOString().slice(0,10).split('-');return d+'.'+m+'.'+y}
- const p=parts(t);return p.day+'.'+p.month+' '+p.hour+':'+p.minute;
+function stamp(t,tf,year){
+ if(tf?['1d','1w','1M'].includes(tf):big()){const [y,m,d]=new Date(t).toISOString().slice(0,10).split('-');return d+'.'+m+'.'+y}
+ const p=parts(t);return p.day+'.'+p.month+(year?'.'+p.year:'')+' '+p.hour+':'+p.minute;
 }
 // Свежесть ответа. Свечи и время могут согласованно прийти из прошлого, поэтому сверяемся с часами компьютера
 // и не принимаем время раньше уже принятого. Граница 90 с та же, что в журнале радара.
@@ -73,18 +73,47 @@ const colors={HL:'#65e2bf',HH:'#65e2bf',LL:'#ff9988',LH:'#ff9988'};
 const names={L:'Первый минимум',H:'Первый максимум',HL:'Минимум выше предыдущего',LL:'Минимум ниже предыдущего',LH:'Максимум ниже предыдущего',HH:'Максимум выше предыдущего',EQL:'Равные минимумы',EQH:'Равные максимумы'};
 
 const roles={HH:'Вершина роста',HL:'Точка отката в росте',LL:'Минимум снижения',LH:'Точка отката в снижении'};
+// Ответ урока 1 зависит от того, с какой свечи начат счёт. Поэтому начало запоминается для каждой пары и периода,
+// и после перезапуска свечи догружаются до него же. Первый раз берём PAGES страниц: почему столько, tools/hq19/l1_4/README.md.
+const FROM='enot-from-v1',starts=()=>{try{const x=JSON.parse(localStorage.getItem(FROM));return x&&typeof x==='object'&&!Array.isArray(x)?x:{}}catch{return {}}};
+function keepStart(name,t){
+ const all=starts();if(all[name]===t)return;
+ delete all[name];all[name]=t;
+ try{localStorage.setItem(FROM,JSON.stringify(Object.fromEntries(Object.entries(all).slice(-200))))}catch{}
+}
+async function history(symbol,tf,signal,since){
+ const read=more=>get('klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf+'&limit='+FULL+more,signal),name=symbol+'|'+tf;
+ const [{serverTime},raw]=await Promise.all([get('time',signal),read('')]);
+ checked(serverTime,Date.now());
+ let rows=Market.parse(raw,tf,serverTime).closed,why=raw.length<FULL?'это вся история монеты':'';
+ if(!rows.length)return {rows,note:''};
+ const saved=since??starts()[name],size=Market.next(0,tf),last=rows.at(-1)[0];
+ // Прежнее начало слишком далеко: счёт начинается заново, и это сказано на экране.
+ const lost=Number.isSafeInteger(saved)&&(last-saved)/size>=FULL*PAGES*2,want=Number.isSafeInteger(saved)&&!lost&&saved<=last?saved:last-size*(FULL*PAGES-2);
+ while(!why&&rows[0][0]>want){
+  const old=await read('&endTime='+(rows[0][0]-1));
+  if(!Array.isArray(old))throw Error('Binance не прислал свечи.');
+  if(old.length)try{rows=Market.validate(Market.parse(old,tf,old.at(-1)[6]+1).closed.concat(rows),tf)}catch{why='раньше в свечах Binance разрыв';break}
+  if(old.length<FULL)why='это вся история монеты';
+ }
+ // Страница приносит и лишние свечи левее прежнего начала: с ними ответ мог бы стать другим.
+ rows=rows.filter(r=>r[0]>=want);
+ keepStart(name,rows[0][0]);
+ return {rows,note:'Счёт начат со свечи '+stamp(rows[0][0],tf,true)+(why?', '+why:'')+(lost?'. Прежнее начало слишком далеко, структура могла измениться':'')};
+}
 // Структура урока 1 на последней видимой свече. Свечи подаются по одной, правее видимой ничего не считается.
 // Цены переводятся в целые шаги, чтобы сравнения были точными.
 const readers={};
+const places=rows=>{let n=0;for(const r of rows)for(let k=1;k<5;k++){const [m,e]=String(r[k]).split('e');n=Math.max(n,(m.split('.')[1]||'').length-(Number(e)||0))}return n};
 function reader(name,rows){
- const old=readers[name],places=Math.max(...rows.map(r=>Math.max(...r.slice(1,5).map(v=>{const [m,e]=String(v).split('e');return (m.split('.')[1]||'').length-(Number(e)||0)}))),0);
- const same=old&&places<=old.places&&old.rows.slice(0,rows.length).every((r,i)=>r.every((v,k)=>k>4||v===rows[i][k]));
- const memo=same?old:readers[name]={places,rows:[],states:[],enot:new Lesson1.Enot()};
+ const old=readers[name],need=places(rows);
+ const same=old&&need<=old.places&&old.rows.slice(0,rows.length).every((r,i)=>r.every((v,k)=>k>4||v===rows[i][k]));
+ const memo=same?old:readers[name]={places:need,rows:[],states:[],enot:new Lesson1.Enot()};
  const unit=10**memo.places,line=x=>x&&{price:x.price/unit,k:x.k,bodies:x.bodies};
  for(let i=memo.rows.length;i<rows.length;i++){
   memo.enot.add([rows[i][0],...rows[i].slice(1,5).map(v=>Math.round(v*unit))]);memo.rows.push(rows[i]);
   const c=memo.enot.main;
-  memo.states.push({...memo.enot.say(),lead:line(c.lead),guard:line(c.guard),n:c.log.length,f:c.fakes.length,move:c.move(),pull:pullback(c),beyond:c.beyond()===null?null:c.beyond()/unit,up:c.side>0});
+  memo.states.push({...memo.enot.say(),lead:line(c.lead),guard:line(c.guard),n:c.log.length,f:c.fakes.length,move:c.move(),moved:memo.enot.moved(),pull:pullback(c),beyond:c.beyond()===null?null:c.beyond()/unit,up:c.side>0});
  }
  return memo;
 }
@@ -113,7 +142,7 @@ function pullback(c){
 // Направление на четырёх периодах, 02.2 и №984–1022: каждый считается сам по своим закрытым свечам до одного момента.
 // Слом на младшем старший не меняет. Чужие периоды берутся с биржи, когда у них закрылась новая свеча.
 const LADDER=['1d','4h','1h','15m'];
-let extra={symbol:'',rows:{},busy:null,wait:0};
+let extra={symbol:'',rows:{},note:{},busy:null,wait:0};
 function ladder(rows){
  const T=Market.next(rows.at(-1)[0],shown.tf);
  return LADDER.map(tf=>{
@@ -121,39 +150,43 @@ function ladder(rows){
   const part=all?.filter(r=>Market.next(r[0],tf)<=T);
   // Свечи этого периода не доходят до нужного момента: направление было бы старым.
   if(!part?.length||T-Market.next(part.at(-1)[0],tf)>=Market.next(0,tf))return {tf,say:null};
-  const memo=reader(tf,part);return {tf,say:memo.states[part.length-1]};
+  const memo=reader(tf,part);return {tf,say:memo.states[part.length-1],note:tf===shown.tf?shown.note:shown.source==='live'?extra.note[tf]:''};
  });
 }
 async function others(){
  if(!live||end!==null||!view.layer||view.rule!=='lesson'||extra.busy||shown?.source!=='live')return;
  const symbol=shown.symbol,now=Date.now()+shift;
- if(extra.symbol!==symbol)extra={symbol,rows:{},busy:null,wait:0};
+ if(extra.symbol!==symbol)extra={symbol,rows:{},note:{},busy:null,wait:0};
  const mine=extra,need=LADDER.filter(tf=>tf!==shown.tf&&(!mine.rows[tf]||now>=Market.next(Market.next(mine.rows[tf].at(-1)[0],tf),tf)+1500));
  if(!need.length||now<mine.wait)return;
- mine.busy=true;
+ mine.busy=new AbortController();const {signal}=mine.busy;
  try{
   for(const tf of need){
-   const raw=await get('klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf+'&limit='+FULL,new AbortController().signal);
-   const closed=Market.parse(raw,tf,Date.now()+shift).closed;if(closed.length)mine.rows[tf]=closed;
+   const have=mine.rows[tf];let all=null;
+   if(have)all=Market.merge(have,Market.parse(await get('klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf+'&limit='+TAIL,signal),tf,Date.now()+shift).closed,tf);
+   if(!all){const h=await history(symbol,tf,signal,have?.[0][0]);all=h.rows;mine.note[tf]=h.note}
+   if(all.length)mine.rows[tf]=all;else mine.wait=Date.now()+shift+60000;   // первая свеча ещё не закрылась
   }
- }catch{mine.wait=Date.now()+shift+60000}
+ }catch{if(!signal.aborted)mine.wait=Date.now()+shift+60000}
  finally{mine.busy=null;if(extra===mine&&shown?.symbol===symbol)mark()}
 }
 function facts(s,rows){
- const pct=v=>Math.round(v*100)+'%',m=s.move,e=s.events.at(-1),out=[];
+ const pct=v=>Math.round(v*100)+'%',m=s.move,e=s.events.at(-1),out=[],sure=s.moved?'':' (по основному расчёту, есть спорное место)';
  const line=(name,x)=>name+' '+(x?money(x.price,digits)+(x.bodies?' (уже '+x.bodies+' из 3 свечей за этой линией)':''):'пока нет');
  if(e)out.push('Последнее: '+e.name+(e.up?' вверх':' вниз')+' '+stamp(rows[e.to][0])+', линия '+money(e.price,digits));
  out.push(line('BOS?',s.guard)+' · '+line('CONF?',s.lead));
  if(s.beyond!=null)out.push('Цена уже была '+(s.up?'выше последней HH: ':'ниже последней LL: ')+money(s.beyond,digits)+'. Точка перейдёт туда, если раньше CONF или BOS пройдут три встречные свечи, каждая дальше прежней');
- if(m.edges)out.push('Движение: боковик между линиями');
- else if(m.type)out.push('Движение: последний откат '+pct(m.part/100)+' · '+(m.type==='импульсное'?'импульсный тренд':m.type==='классическое'?'классический тренд':m.type==='без названия'?'между импульсным и классическим, лектор названия не дал':'глубже 75%, лектор названия не дал'));
+ if(m.edges)out.push('Движение: боковик между линиями'+sure);
+ else if(m.type)out.push('Движение: последний откат '+pct(m.part/100)+' · '+(m.type==='импульсное'?'импульсный тренд':m.type==='классическое'?'классический тренд':m.type==='без названия'?'между импульсным и классическим, лектор названия не дал':'глубже 75%, лектор названия не дал')+sure);
  if(s.pull!=null)out.push('После последней точки цена откатывалась самое большее на '+pct(s.pull)+' хода');
+ if(shown.note)out.push(shown.note);
  return out.join('\n');
 }
 function saying(s){
  const word=d=>d>0?'рост':'снижение';
  if(s.direction)return (s.direction>0?'▲ Рост':'▼ Снижение');
- return 'Жду · '+s.why+(!s.doubt.length||!s.plain?'':s.agree?'. Направление при любом прочтении '+word(s.plain)+', не определено только место линии':'. Сданный счёт говорит «'+word(s.plain)+'», другой иначе');
+ const more=s.doubt.filter(x=>!s.why.includes(x));
+ return 'Жду · '+s.why+(more.length?'. Спорное место: '+more.join('; '):'')+(!s.doubt.length||!s.plain?'':s.agree?'. Направление при любом прочтении '+word(s.plain)+', не определено только место линии':'. Сданный счёт говорит «'+word(s.plain)+'», другой иначе');
 }
 const visible=()=>end===null?shown.rows:shown.rows.slice(0,end);
 const watchers=[];
@@ -169,7 +202,8 @@ function draw(fresh=false){
  if(!shown)return;
  const rows=visible(),open=end===null?shown.open:null,bars=open?rows.concat([open]):rows;
  const scale=chart.timeScale(),range=scale.getVisibleLogicalRange(),behind=!fresh&&scale.scrollPosition()<0;
- digits=Market.decimals(shown.rows);
+ // Знаки после запятой только по видимым свечам, но по всем: у старой точки их может быть больше, чем у последних.
+ digits=Math.min(10,places(bars));
  candles.applyOptions({priceFormat:{type:'price',precision:digits,minMove:10**-digits}});
  // Метки и линии прошлого момента длиннее нового ряда: библиотека падает, поэтому снимаем их до свечей. mark() поставит свои.
  labels.setMarkers([]);picture.set(null);link.setData([]);guard.setData([]);lead.setData([]);
@@ -208,7 +242,7 @@ function mark(){
  const sw=s&&view.swings?Lesson1.swings(rows).filter(x=>wanted(!x.high)):[];
  picture.set(s&&{rows,points:current.map(m=>({...m,color:m.tag==='HH'||m.tag==='HL'?picture.UP:picture.DOWN})),lines:s.events,fakes:s.fakes,path:s.path,swings:sw,chosen:q});
  const steps=s?ladder(rows):[],show1=x=>!x.say?'нет данных':x.say.direction>0?'▲ рост':x.say.direction<0?'▼ снижение':'жду';
- el('Ladder').replaceChildren(...steps.map(x=>{const b=document.createElement('span');b.textContent=({'1d':'День','4h':'4 ч','1h':'1 ч','15m':'15 м'})[x.tf]+': '+show1(x);if(x.say?.why)b.title=x.say.why;if(x.tf===shown.tf)b.className='now';return b}));
+ el('Ladder').replaceChildren(...steps.map(x=>{const b=document.createElement('span');b.textContent=({'1d':'День','4h':'4 ч','1h':'1 ч','15m':'15 м'})[x.tf]+': '+show1(x);b.title=[x.say?.why,x.note].filter(Boolean).join('. ');if(x.tf===shown.tf)b.className='now';return b}));
  el('Ladder').hidden=el('LadderNote').hidden=!s;
  root.dataset.ladder=steps.map(x=>x.tf+':'+(x.say?x.say.direction:'?')).join(' ');
  if(s)others();
@@ -225,10 +259,10 @@ function mark(){
  root.dataset.marks=current.map(m=>m.tag+':'+m.t).join(' ');
  tell();
 }
-function show(symbol,tf,rows,open,source){
+function show(symbol,tf,rows,open,source,note=''){
  const same=shown&&shown.symbol===symbol&&shown.tf===tf&&shown.source===source;
  if(!same){chosen=-1;current=[]}
- shown={symbol,tf,rows,open,source,trades:0};
+ shown={symbol,tf,rows,open,source,note,trades:0};
  draw(!same);
 }
 function controls(){
@@ -238,6 +272,8 @@ function controls(){
  if(document.activeElement!==el('Symbol'))el('Symbol').value=view.symbol.slice(0,-4);
 }
 function halt(){clearTimeout(timer);timer=0;job?.abort();job=null}
+// Длинную загрузку соседних периодов бросаем, когда она больше не нужна: другая монета, повтор, архив, скрытая вкладка.
+const leave=()=>extra.busy?.abort();
 
 async function poll(){
  halt();
@@ -246,19 +282,22 @@ async function poll(){
  const base=shown?.symbol===symbol&&shown.tf===tf&&shown.source==='live'?shown:null;
  const read=n=>get('klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf+'&limit='+n,signal);
  try{
-  const started=performance.now(),[{serverTime},raw]=await Promise.all([get('time',signal),read(base?TAIL:FULL)]);
-  if(job!==ctrl)return;
-  checked(serverTime,Date.now());
-  let data=Market.parse(raw,tf,serverTime);
-  let rows=base?Market.merge(base.rows,data.closed,tf):data.closed;
-  if(!rows){data=Market.parse(await read(FULL),tf,serverTime);rows=data.closed}
-  if(job!==ctrl)return;
-  if(performance.now()-started>10000)throw Error('Ответ шёл слишком долго.');
-  if(rows.length<5)throw Object.assign(Error('У этой пары слишком мало закрытых свечей. Выбери интервал меньше.'),{fatal:true});
+  const few=rows=>{if(rows.length<5)throw Object.assign(Error('У этой пары слишком мало закрытых свечей. Выбери интервал меньше.'),{fatal:true})};
+  let known=base,rows=null,data,serverTime;
+  // Сначала история, потом свежий хвост. Не сошлись: историю берём заново, но не короче прежней.
+  for(let n=0;!rows;n++){
+   if(n===2)throw Error('Свечи Binance не сходятся.');
+   if(!known||n){known=await history(symbol,tf,signal,base?.rows[0][0]);if(job!==ctrl)return;few(known.rows)}
+   const started=performance.now(),got=await Promise.all([get('time',signal),read(TAIL)]);
+   if(job!==ctrl)return;
+   serverTime=got[0].serverTime;checked(serverTime,Date.now());
+   data=Market.parse(got[1],tf,serverTime);rows=Market.merge(known.rows,data.closed,tf);
+   if(performance.now()-started>10000)throw Error('Ответ шёл слишком долго.');
+  }
   // Та же свеча с меньшим числом сделок — ответ с отставшего сервера.
   if(base?.open&&data.open?.[0]===base.open[0]&&data.trades<base.trades)data={open:base.open,trades:base.trades};
   shift=serverTime-Date.now();failures=0;
-  show(symbol,tf,rows,data.open,'live');shown.trades=data.trades;
+  show(symbol,tf,rows,data.open,'live',known.note);shown.trades=data.trades;
   feedText('live','● Живой рынок · Binance Futures · обновлено в '+clock(serverTime));
   timer=setTimeout(poll,POLL);
  }catch(e){
@@ -281,6 +320,7 @@ function lost(e,symbol,tf){
 }
 function open(symbol,tf){
  const same=symbol===view.symbol&&tf===view.tf;
+ if(symbol!==view.symbol||!live)leave();
  view.symbol=symbol;view.tf=tf;save();end=null;failures=0;
  if(symbol!=='BTCUSDT')live=true;
  if(!live){halt();past()}
@@ -298,7 +338,7 @@ function past(){
 }
 function replay(n){
  if(!shown)return;
- halt();
+ halt();leave();
  const top=shown.rows.length;
  end=Math.min(top,Math.max(Math.min(5,top),n));
  // Правее выбранной свечи ничего не рисуем и не считаем.
@@ -366,7 +406,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('visibilitychange',()=>{
  if(!live||end!==null)return;
  if(!document.hidden)return void poll();
- halt();if(shown?.open){shown.open=null;draw()}
+ halt();leave();if(shown?.open){shown.open=null;draw()}
  feedText('wait','Вкладка была скрыта. Обновляю…');
 });
 addEventListener('online',()=>{if(live&&end===null&&!job)poll()});

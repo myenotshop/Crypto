@@ -33,7 +33,7 @@ function exchange(){
     out.unshift(m.bar(s,f,t,i===0&&!q.get('endTime')));
     if(f==='1M'){const d=new Date(t);t=Date.UTC(d.getUTCFullYear(),d.getUTCMonth()-1,1)}else t-=f==='1w'?7*864e5:size;
    }
-   return out;
+   return m.hole?m.hole(out.filter(r=>r[0]>=(m.born||0)),q):out.filter(r=>r[0]>=(m.born||0));
   },
   // Ставки по возрастанию времени с начала запроса, как у Binance: не больше limit за раз.
   hours:8,rate:.0001,
@@ -68,7 +68,7 @@ async function start(m,{size={width:1360,height:900},touch=false,context}={}){
  });
  await page.goto(url);
  const d=k=>page.locator('#enotChart').getAttribute('data-'+k);
- const until=(k,v)=>page.waitForFunction(([k,v])=>document.getElementById('enotChart').dataset[k]===String(v),[k,v],{timeout:9000});
+ const until=(k,v)=>page.waitForFunction(([k,v])=>document.getElementById('enotChart').dataset[k]===String(v),[k,v],{timeout:25000});
  const feed=()=>page.locator('#chFeed').textContent();
  return {ctx,page,d,until,feed,async done(){A.deepEqual(errors,[]);A.deepEqual(outside,[]);await ctx.close()}};
 }
@@ -81,7 +81,7 @@ test('рынок сам включается, цена обновляется, �
  A.match(await s.feed(),/Живой рынок/);A.equal(await s.d('marks'),'');
  await s.page.click('[data-tf="1m"]');await s.until('tf','1m');await s.page.click('#chLayer');await s.page.selectOption('#chRule','simple');
  const before=(await s.d('marks')).split(' '),closed=+await s.d('closed'),open=+await s.d('open');
- A.ok(before.length>50);A.equal(closed,999);
+ A.ok(before.length>50);A.equal(closed,9999);
  m.price=177.77;m.trades=51;await s.until('price','177.77');A.equal(+await s.d('closed'),closed);
  // Отставший сервер прислал меньше сделок: цена назад не возвращается.
  m.price=111;m.trades=12;const n=m.calls.length;await s.page.waitForFunction(()=>true);
@@ -89,8 +89,8 @@ test('рынок сам включается, цена обновляется, �
  await s.page.waitForTimeout(200);A.equal(await s.d('price'),'177.77');
  m.price=0;m.trades=5;m.now+=MIN;await s.until('closed',closed+1);A.equal(+await s.d('last'),open);
  const after=(await s.d('marks')).split(' ');A.deepEqual(after.slice(0,before.length),before);
- // Вся история текущего периода берётся один раз, для строки периодов ещё по разу на период.
- const full=m.calls.filter(c=>c.includes('limit=1000'));A.equal(full.filter(c=>c.includes('interval=1m&')).length,1);A.ok(full.length<=6,full.join(' '));
+ // Вся история периода берётся один раз: свежая страница и страницы назад. Потом только хвост.
+ const full=m.calls.filter(c=>c.includes('limit=1000')&&c.includes('interval=1m&'));A.equal(full.filter(c=>!c.includes('endTime')).length,1);A.equal(new Set(full).size,full.length);A.equal(full.length,10);
  await s.done();
 });
 test('обрыв, более старый ответ, восстановление',async()=>{
@@ -172,7 +172,7 @@ test('повтор истории не показывает будущее, ры
  A.ok(part.every(x=>+x.split(':')[1]<=last-2*15*MIN));A.deepEqual(all.slice(0,part.length),part);
  await s.page.click('#chNext');A.equal(await s.d('closed'),'601');await s.page.click('#chPrev');await s.page.click('#chPrev');A.equal(await s.d('closed'),'599');
  await s.page.waitForTimeout(3500);A.ok(m.calls.length<=n+2);
- await s.page.click('#chLive');await s.until('closed','999');await s.done();
+ await s.page.click('#chLive');await s.until('closed','9999');await s.done();
 });
 test('нажатие на метку сравнивает две точки, кнопки листают',async()=>{
  const m=exchange(),s=await start(m);await s.until('source','live');await s.page.click('#chLayer');await s.page.selectOption('#chRule','simple');
@@ -234,6 +234,56 @@ test('структура урока 1 на живом рынке: новые с�
  await s.page.selectOption('#chRule','simple');await s.page.reload();await s.until('source','live');A.equal(await s.page.inputValue('#chRule'),'simple');
  await s.done();
 });
+// Расчёт урока 1 по тем же свечам, что были у программы: от начала, которое она запомнила, до последней закрытой.
+const truth=(m,from,f)=>{
+ const {Enot,role,standing}=require('./lesson1.js'),e=new Enot(),rows=[];
+ for(let t=from;next(t,f)<=m.now;t=next(t,f))rows.push(m.bar('BTCUSDT',f,t).slice(0,5).map(Number));
+ for(const r of rows)e.add([r[0],...r.slice(1,5).map(v=>Math.round(v*1e4))]);
+ return {say:String(e.say().direction),marks:standing(e.main.log).filter(role).sort((a,b)=>a.k-b.k).map(x=>role(x)+':'+rows[x.k][0]).join(' '),n:rows.length};
+};
+const begun=s=>s.page.evaluate(()=>JSON.parse(localStorage.getItem('enot-from-v1'))['BTCUSDT|15m']);
+const same=async(s,m,from)=>{const w=truth(m,from,'15m');A.equal(await s.d('closed'),String(w.n));A.equal(await s.d('marks'),w.marks);A.equal(await s.d('say'),w.say)};
+test('перезапуск: тот же счёт с той же свечи, точки на месте, долгий сон ничего не теряет',async()=>{
+ const m=exchange(),s=await start(m);await s.until('closed','9999');await s.page.click('#chLayer');
+ const from=await begun(s);await same(s,m,from);const before=(await s.d('marks')).split(' ');
+ // Программа закрыта 1700 свечей: больше страницы.
+ m.now+=1700*15*MIN;await s.page.reload();await s.until('closed',9999+1700);A.equal(await begun(s),from);await same(s,m,from);
+ A.deepEqual((await s.d('marks')).split(' ').slice(0,before.length-1),before.slice(0,-1));
+ // Открытая вкладка проспала 300 свечей: больше хвоста.
+ m.now+=300*15*MIN;await s.page.evaluate(()=>dispatchEvent(new Event('online')));await s.until('closed',9999+2000);A.equal(await begun(s),from);await same(s,m,from);
+ A.match(await s.page.locator('#chWait').textContent(),/Счёт начат со свечи \d\d\.\d\d\.\d{4} \d\d:\d\d$/);
+ await s.done();
+});
+test('прежнее начало дальше 20 страниц: счёт заново, и это сказано',async()=>{
+ const m=exchange(),s=await start(m);await s.until('closed','9999');await s.page.click('#chLayer');const from=await begun(s);
+ m.now+=11000*15*MIN;await s.page.reload();await s.until('closed','9999');A.ok(await begun(s)>from);
+ A.match(await s.page.locator('#chWait').textContent(),/Прежнее начало слишком далеко, структура могла измениться/);await same(s,m,await begun(s));
+ await s.done();
+});
+test('старая точка за тихим участком, короткая история, разрыв и обрыв на ранней странице',async()=>{
+ // Минимум 90, вершина 110,1234, потом тихо. Раньше после перезапуска обе линии пропадали.
+ const m=exchange(),T=floor(m.now,15*MIN),base=[[92,95,90.1234,94],[94,97,93,96],[96,100,95,99],[108,110.1234,104,106],[106,108,102,104],[104,105,100,102]];
+ m.born=T-1400*15*MIN;m.shape=t=>base[(t-m.born)/(15*MIN)]||[100,105,95,100];
+ let s=await start(m);await s.until('source','live');await s.page.click('#chLayer');
+ for(let k=0;k<2;k++){
+  A.equal(await s.d('closed'),'1400');A.equal(await s.d('marks'),'HH:'+(m.born+45*MIN));
+  const t=await s.page.locator('#chWait').textContent();A.match(t,/BOS\? 90,1234 · CONF\? 110,1234/);A.match(t,/это вся история монеты$/);
+  await s.page.reload();await s.until('source','live');
+ }
+ // Знаки после запятой не выдают будущее: на шестой свече подпись та же, что бы ни было дальше.
+ await s.page.evaluate(()=>{const r=document.getElementById('chRange');r.value=6;r.dispatchEvent(new Event('input'))});const early=await s.page.locator('#chWait').textContent();
+ const shape=m.shape;m.shape=t=>t>=m.born+90*MIN?[100.43217,105,95,100.43217]:shape(t);await s.page.reload();await s.until('source','live');
+ await s.page.evaluate(()=>{const r=document.getElementById('chRange');r.value=6;r.dispatchEvent(new Event('input'))});A.equal(await s.page.locator('#chWait').textContent(),early);
+ await s.done();
+ // Разрыв в старых свечах: берём всё до него и говорим об этом.
+ const g=exchange();g.hole=(out,q)=>q.get('endTime')&&q.get('interval')==='15m'?out.filter((_,i)=>i!==500):out;
+ s=await start(g);await s.until('source','live');await s.page.click('#chLayer');A.equal(await s.d('closed'),'999');
+ A.match(await s.page.locator('#chWait').textContent(),/раньше в свечах Binance разрыв/);await s.done();
+ // Ранняя страница не пришла: половину истории под видом целой не показываем.
+ const b=exchange();let cut=true;b.hole=(out,q)=>cut&&q.get('endTime')?{}:out;
+ s=await start(b);await s.page.waitForFunction(()=>/не прислал свечи.*Повтор/.test(document.getElementById('chFeed').textContent));A.equal(await s.d('closed')||'','');
+ cut=false;await s.page.evaluate(()=>dispatchEvent(new Event('online')));await s.until('closed','9999');await s.done();
+});
 test('четыре периода: каждый по своим свечам до одного момента, в повторе будущее не видно',async()=>{
  const {Enot}=require('./lesson1.js'),history=JSON.parse(require('node:fs').readFileSync(path.join(__dirname,'history.json'),'utf8'));
  const say=(rows,T,f)=>{const part=rows.filter(r=>next(r[0],f)<=T),e=new Enot();if(!part.length||T-next(part.at(-1)[0],f)>=next(0,f))return '?';for(const r of part)e.add([r[0],...r.slice(1,5).map(v=>Math.round(v*100))]);return String(e.say().direction)};
@@ -246,8 +296,8 @@ test('четыре периода: каждый по своим свечам д�
  await s.done();
  const m=exchange();s=await start(m);await s.until('source','live');await s.page.click('#chLayer');
  await s.page.waitForFunction(()=>/^1d:-?\d 4h:-?\d 1h:-?\d 15m:-?\d$/.test(document.getElementById('enotChart').dataset.ladder));
- for(const f of ['1d','4h','1h'])A.equal(m.calls.filter(c=>c.includes('interval='+f+'&')).length,1,f);
- await s.page.waitForTimeout(3500);A.equal(m.calls.filter(c=>c.includes('interval=1d&')).length,1);
+ for(const f of ['1d','4h','1h']){const c=m.calls.filter(c=>c.includes('interval='+f+'&'));A.equal(c.filter(x=>!x.includes('endTime')).length,1,f);A.equal(new Set(c).size,c.length)}
+ const days=m.calls.filter(c=>c.includes('interval=1d&')).length;await s.page.waitForTimeout(3500);A.equal(m.calls.filter(c=>c.includes('interval=1d&')).length,days);
  A.match(await s.page.locator('#chLadderNote').textContent(),/не сигнал/);await s.done();
 });
 test('нет связи после архива: прежний вывод и метки не висят под «Живым рынком»',async()=>{

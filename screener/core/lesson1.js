@@ -83,8 +83,13 @@ class Count{
   this.note('слом',{line:this.guard.price,from:this.guard.k});
   this.guard=old&&new Line(old.price,old.k,i,s);
   // Тень ушла дальше точки, а слом пришёл раньше трёх встречных: где теперь линия слома, никто не сказал.
-  if(old)for(let k=old.k+1;k<=i;k++)if(this.far(k,s)>s*old.price)this.guard.short=true;
-  if(old)this.base=old;
+  // Сданный счёт оставляет прежнюю точку, второй путь с концом тени ведёт Paths.
+  this.fork=null;
+  if(old){
+   const e=this.edge(old.k,i,j=>this.far(j,s)),price=s*this.far(e.k,s);
+   if(s*price>s*old.price){this.guard.short=true;this.fork={...e,price};}
+   this.base=old;
+  }
   else{                                                      // прежняя вершина отработана: линии слома нет, ждём точку
    const e=this.edge(this.start,i,j=>this.far(j,s));
    this.base={...e,price:s*this.far(e.k,s)};
@@ -92,6 +97,21 @@ class Count{
   Object.assign(this.log.at(-1),{base:{k:this.base.k,price:this.base.price}});
   this.side=-s;this.bases=[this.base.price];this.start=this.base.k;
   this.tip=this.lead=null;this.tips=[];this.legs=[];
+ }
+ // Тот же счёт, но линия слома стоит на конце тени.
+ other(){
+  const c=Object.assign(new Count(this.opt),this),p=this.fork,i=this.bars.length-1;
+  for(const k of ['bars','log','tips','legs','fakes'])c[k]=this[k].slice();
+  c.base=p;c.bases=[p.price];c.start=p.k;c.fork=null;
+  c.guard=new Line(p.price,p.k,i,this.guard.side);c.guard.short=true;
+  c.log[c.log.length-1]={...c.log.at(-1),base:{k:p.k,price:p.price}};
+  return c;
+ }
+ // Всё, от чего зависят будущие ответы. Одинаковый отпечаток: дальше счета не разойдутся. Свечи названы временем, а не номером.
+ state(){
+  if(!this.side)return null;
+  const t=k=>this.bars[k][0],p=x=>x&&[t(x.k),x.price],l=x=>x&&[t(x.k),x.price,x.bodies],e=this.log.at(-1),g=this.legs.at(-1);
+  return JSON.stringify([this.side,this.sure,t(this.start),p(this.base),p(this.tip),l(this.lead),l(this.guard),!!this.guard?.short,this.tips.slice(-2),this.bases.slice(-2),e.kind,t(e.at),g&&[p(g.begin),p(g.end),p(g.pull)]]);
  }
  // Цена уже ушла дальше точки, но трёх встречных ещё нет: точка перейдёт туда позже.
  beyond(){
@@ -134,17 +154,42 @@ const SHORT='слом случился раньше, чем вершина ил�
 const DOUBTS=[
  ['равные края, неясно, какая свеча считается',{first:true}],
  ['встречные свечи считаются двумя способами',{any:true}]];
+const PAST='на одном из прошлых сломов место линии не определено, и от этого зависит нынешняя структура';
+// Один способ счёта и все его пути после спорных сломов. Путь исчезает, когда его состояние совпало с другим.
+class Paths{
+ constructor(opt){this.main=new Count(opt);this.rest=[];this.full=false;}
+ add(bar){
+  const all=[this.main,...this.rest];
+  for(const c of all)c.add(bar);
+  for(const c of [...all])if(c.fork){all.push(c.other());c.fork=null;}
+  if(all.length===1)return;
+  const seen=new Set([this.main.state()]);
+  this.rest=all.slice(1).filter(c=>{const k=c.state();return !seen.has(k)&&seen.add(k);});
+  if(this.rest.length>15){this.rest.length=15;this.full=true;}   // больше 16 путей не ведём и дальше честно ждём
+ }
+ get all(){return [this.main,...this.rest];}
+}
 // Оба прочтения сразу: причина называется, только если по одному они ничего не меняют.
 const MIXED=[{first:true,any:true}];
 class Enot{
- constructor(){this.main=new Count();this.others=DOUBTS.map(([why,opt])=>[why,new Count(opt)]);this.mixed=MIXED.map(opt=>new Count(opt));}
- add(bar){this.main.add(bar);for(const x of [...this.others.map(([,o])=>o),...this.mixed])x.add(bar);}
+ constructor(){
+  this.paths=new Paths();this.main=this.paths.main;
+  this.others=DOUBTS.map(([why,opt])=>[why,new Paths(opt)]);this.mixed=MIXED.map(opt=>new Paths(opt));
+ }
+ get sets(){return [this.paths,...this.others.map(([,p])=>p),...this.mixed];}
+ add(bar){for(const p of this.sets)p.add(bar);}
  doubt(){                                                     // причины, по которым другой счёт сейчас даёт другой ответ
   const key=c=>[c.sure&&c.direction(),c.side,c.lead?.price,c.lead?.k,c.guard?.price,c.guard?.k].join();
-  const mine=key(this.main);
-  const out=this.others.filter(([,c])=>key(c)!==mine).map(([why])=>why);
+  const mine=key(this.main),same=c=>key(c)===mine;
+  const out=this.others.filter(([,p])=>!same(p.main)).map(([why])=>why);
   if(this.main.guard?.short)out.push(SHORT);
-  return out.length||this.mixed.every(c=>key(c)===mine)?out:['при сочетании двух прочтений ответ другой'];
+  else if(this.paths.full||!this.paths.rest.every(same))out.push(PAST);
+  return out.length||this.sets.every(p=>!p.full&&p.all.every(same))?out:['при сочетании двух прочтений ответ другой'];
+ }
+ // Тип движения и его опоры у всех счётов одни.
+ moved(){
+  const c=this.main,key=x=>{const m=x.move(),g=m.begin;return [m.type,m.wait,m.edges,g&&[g.price,m.end.price,m.pull.price]].join();},mine=key(c);
+  return this.sets.every(p=>!p.full&&p.all.every(x=>x===c||key(x)===mine));
  }
  say(){                                                       // 1 рост, -1 снижение, 0 жду с причиной
   const c=this.main,d=c.sure?c.direction():0,doubt=this.doubt();
@@ -154,7 +199,7 @@ class Enot{
   else if(doubt.length)why='спорное место: '+doubt.join('; ');
   else if(!d)why=c.tips.length<2||c.bases.length<2?'после слома новые вершины и минимумы ещё не сложились':'вершины и минимумы пошли в разные стороны';
   // plain: ответ сданного счёта; agree: направление у всех счётов одно, спорна только линия
-  return {direction:why?0:d,why,doubt,plain:d,agree:[...this.others.map(([,o])=>o),...this.mixed].every(o=>(o.sure?o.direction():0)===d)};
+  return {direction:why?0:d,why,doubt,plain:d,agree:this.sets.every(p=>!p.full&&p.all.every(o=>(o.sure?o.direction():0)===d))};
  }
 }
 // Записи без точек, которые потом перешли на новый край своего хода.

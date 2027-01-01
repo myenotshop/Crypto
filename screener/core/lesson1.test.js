@@ -58,3 +58,23 @@ test('ложный пробой: только тень за линией, оди
 test('свинг: средняя свеча строго дальше обеих соседних',()=>{
  A.deepEqual(swings([[0,5,6,4,5],[1,5,9,4,5],[2,5,8,3,5],[3,5,8,4,5]]),[{k:1,high:true},{k:2,high:false}]);
 });
+// Б3: слом раньше переноса. Спор жив, пока два пути не дали одно состояние, а не до следующего продолжения.
+test('YGG, М15: спорный слом помнится после продолжения, пока пути не сойдутся',()=>{
+ const rows=require('./lesson1.b3.json').свечи;
+ for(const side of [1,-1]){
+  const e=new Enot(),seen=new Set(),top=1e6;let split=0;
+  rows.forEach(([o,h,l,c],i)=>{
+   e.add(side>0?[i,o,h,l,c]:[i,top-o,top-l,top-h,top-c]);
+   const s=e.say(),dirs=new Set(e.paths.all.map(x=>x.sure?x.direction():0));
+   if(dirs.size>1){split++;A.equal(s.direction,0,i);A.match(s.doubt.join(),/сломов место линии|место линии слома/)}
+   if(e.paths.rest.length)seen.add(!!e.main.guard?.short);
+  });
+  A.equal(split,18);A.deepEqual([...seen].sort(),[false,true]);A.equal(e.paths.rest.length,0);A.equal(e.paths.full,false);
+ }
+});
+test('второй путь: линия на конце тени, сданный счёт не тронут, хвост ничего не меняет',()=>{
+ const rows=[[92,95,90,94],[94,97,93,96],[96,100,95,99],[108,110,104,106],[106,108,102,104],[104,105,100,102],[95,98,86,88],[88,89,84,85],[102,114,98,105],[99,103,80,83]];
+ const e=new Enot(),main=run(rows);rows.forEach((r,i)=>e.add([i,...r]));
+ A.equal(e.main.guard.price,110);A.deepEqual(e.paths.rest.map(c=>[c.guard.price,c.guard.k,c.base.price]),[[114,8,114]]);
+ A.deepEqual(e.main.log,main.log);A.equal(e.main.state(),main.state());A.equal(e.moved(),true);
+});
