@@ -15,6 +15,8 @@ test('источник ровно отстаёт часами, после пер
 test('отставание до 10 секунд прибавлено к возрасту цены, ползучее накапливается',async()=>{
  const w=world(11);await w.until(v=>has(v)&&v.protection==='ok');w.m.fail='stale';w.m.stale=9000;await w.go(2*60000);A.equal(w.k.view().protection,'ok');
  w.m.fail='offline';w.m.now+=35000;A.equal(w.k.view().protection,'ok');w.m.now+=2000;A.equal(w.k.view().protection,'unknown');
+ // Сон сразу после опроса: счётчик стоит, а цена стареет, и отставание к ней прибавлено.
+ const s=world(11);await s.until(v=>has(v)&&v.protection==='ok');s.m.fail='stale';s.m.stale=9000;await s.go(2*60000);s.m.now+=35000;s.slept+=35000;A.equal(s.k.view().protection,'ok');s.m.now+=2000;s.slept+=2000;A.equal(s.k.view().protection,'unknown');
  // Часы сбиты вперёд уже во время работы и ничего не подтверждают: остаётся только счётчик.
  const c=world(11);await c.until(has);c.skew=H;await c.go(60000);c.m.fail='stale';c.m.stale=0;
  for(let h=0;h<12;h++){c.m.stale+=4000;await c.go(1.1*H,30000);if(c.m.stale>10000)A.equal(c.k.view().alive,false,String(c.m.stale))}
