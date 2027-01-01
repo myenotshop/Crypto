@@ -61,8 +61,8 @@ test('источник прыгнул вперёд, вернулся и свеч
  const w=world(11),get=w.m.get;let jump=0,cut=0;w.open({get:async r=>{const now=w.m.now;w.m.now=r==='time'?now+jump:cut||now;try{return await get(r)}finally{w.m.now=now}}});await w.until(v=>has(v)&&v.protection==='ok'&&w.m.now%H<20*60000);
  jump=40000;await w.go(90000);jump=0;cut=w.m.now;for(let i=0;i<40;i++){w.m.now+=5000;await w.k.look();if(w.m.now-cut>45000)A.equal(w.k.view().alive,false,String(w.m.now-cut))}
 });
-test('короткий сон не списывает запаздывание, медленный счётчик за сутки пропуска не даёт',async()=>{
+test('короткий сон не списывает запаздывание, неточный счётчик за двадцать часов пропуска не даёт',async()=>{
  const w=world(11);await w.until(has);w.skew=30000;await w.go(60000);w.m.fail='stale';w.m.stale=9000;await w.go(2*60000);A.equal(w.k.view().behind,9000);
  for(let i=0;i<3;i++){w.m.now+=4000;w.slept+=4000;await w.go(15000)}A.ok(w.k.view().behind>=9000,String(w.k.view().behind));
- const c=world(11);await c.until(has);for(let i=0;i<30*120;i++){c.slept+=3;c.skew-=3;c.m.now+=30000;await c.k.look()}A.equal(c.k.view().steady,true);A.equal(c.k.view().alive,true);
+ for(const ms of [3,-3]){const c=world(11);await c.until(has);for(let i=0;i<20*120;i++){c.slept+=ms;c.skew-=ms;c.m.now+=30000;await c.k.look()}A.equal(c.k.view().steady,true,String(ms));A.equal(c.k.view().alive,true,String(ms))}
 });
