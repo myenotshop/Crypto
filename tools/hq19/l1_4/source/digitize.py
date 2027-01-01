@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw
 IMG = Path(__file__).resolve().parents[4] / 'учебная-база/img'
 P = {'02.4': 'file_00000000eb1871f4b37d25323fb94914.png', '02.5': 'file_00000000adbc72439ed7119c81496b92.png', '02.3': 'file_00000000ec88720aa4c599cb39fb11b2.png', '02.2': 'file_000000001d6871f4b9617d60c166885c.png'}
 CHARTS = [('02.4 рост', '02.4', 14, 988, 95, 745), ('02.4 снижение', '02.4', 1092, 1908, 105, 650), ('02.5 рост', '02.5', 24, 1088, 155, 680), ('02.5 снижение', '02.5', 1133, 2000, 180, 660)]
-EXTRA = [('02.3 боковик', '02.3', 709, 1556, 120, 480), ('02.3 импульсный', '02.3', 1555, 1992, 110, 695)]   # только максимумы и минимумы, для поиска инструмента
+EXTRA = [('02.3 боковик', '02.3', 709, 1556, 120, 480), ('02.3 импульсный', '02.3', 1555, 1992, 110, 695, (3.5, 5))]   # только максимумы и минимумы, для поиска инструмента
 
 
 def ink(name):
@@ -80,6 +80,7 @@ if __name__ == '__main__':
                 dr.line([X, (top - y0) * k, X, (bot - y0 + 1) * k], fill=(0, 90, 255)); dr.rectangle([X - 3, (bt - y0) * k, X + 3, (bb - y0 + 1) * k], outline=(255, 0, 0))
             im.save(Path(sys.argv[2]) / (name.replace(' ', '-') + '.png'))
     for name, pic, *box in EXTRA:
-        s, raw = read(ink(pic), *box, (2.3, 5)); rows, _ = candles(raw)
+        box, span = box[:4], (box[4] if len(box) > 4 else (2.3, 5))   # импульсный: при (2.3, 5) ложная сетка 3,312 и 132 свечи вместо 100
+        s, raw = read(ink(pic), *box, span); rows, _ = candles(raw)
         print(name, 'шаг', round(s, 3), 'свечей', len(rows)); res[name] = dict(x=[float(r[0]) for r in raw], rows=rows, gaps=[])
     json.dump(res, open(sys.argv[1], 'w'))
