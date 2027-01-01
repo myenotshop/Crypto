@@ -11,8 +11,10 @@ async function story(seed,cut=null){
   append(t){if(f.off)return void(f.text+=t);if(f.full){f.text+=pick(['',t.slice(0,9),t]);throw Error('ENOSPC')}
    const hit=++f.n===f.at||cut&&f.n===f.at+cut.second;
    if(hit||!cut&&m.now<end&&r()<.004){const part=cut?cut.part:pick([0,1,2]);f.text+=part===0?'':part===1?t.slice(0,Math.floor(t.length/2)):t;throw new Crash()}f.text+=t}};
- const tried=[],bad=[],need=(ok,why)=>{if(!ok&&bad.length<5)bad.push(why)};let k,looks=[],met=[],count={crash:0,fail:0,command:0,full:0},ids=0,healedAt=0;
- const make=()=>k=Keeper.open({io:f,get:m.get,local:()=>m.now,mono:()=>m.now,engine:'e',source:'учёба',plan:{symbol:'BTCUSDT',tf:TF,risk:.01,refill:false},account:()=>'счёт'});
+ const tried=[],bad=[],need=(ok,why)=>{if(!ok&&bad.length<5)bad.push(why)};let k,looks=[],met=[],count={crash:0,fail:0,command:0,full:0},ids=0,asked=0,refused=0;
+ // Ответил ли рынок на все вопросы опроса, знает сам рынок, а не служба.
+ const get=async route=>{asked++;try{return await m.get(route)}catch(e){refused++;throw e}};
+ const make=()=>k=Keeper.open({io:f,get,local:()=>m.now,mono:()=>m.now,engine:'e',source:'учёба',plan:{symbol:'BTCUSDT',tf:TF,risk:.01,refill:false},account:()=>'счёт'});
  // Обрыв возможен и во время восстановления. После него программу запускают снова, иногда не сразу.
  const guard=async fn=>{let fnow=fn;for(let n=0;;n++)try{return await fnow()}catch(e){if(!e.crash)throw e;count.crash++;if(r()<.4)m.now+=Math.floor(r()*r()*30)*MIN;fnow=async()=>{make()};if(n>50)throw e}};
  await guard(async()=>make());
@@ -21,7 +23,10 @@ async function story(seed,cut=null){
   const v=k.view();if(!v.open)return;const who=pick([{id:'a',role:'owner'},{id:'b',role:'owner'},{id:'c',role:'view'}]),action=pick(['close','close','close','pause','resume','resume',r()<.1?'manual':'pause']);
   const c={id:'номер-'.replace(/[^-]/g,'n')+ ++ids+'-abc',account:r()<.05?'чужой':v.account,action,at:v.now-(r()<.05?2*MIN:0)};
   if(action==='close')Object.assign(c,{deal:v.deal,version:r()<.1?'старая':v.version});if(action==='resume')c.version=v.modeVersion;
-  count.command++;const before=f.text,a=k.command(who,c);tried.push({t:m.now,who,c,a,deal:v.deal});
+  count.command++;const before=f.text;let a;
+  // Строка могла записаться целиком до обрыва: тогда команда действует, хотя ответа не было.
+  try{a=k.command(who,c)}catch(e){if(e.crash)tried.push({t:m.now,who,c,a:{ok:false,unsure:true},deal:v.deal});throw e}
+  tried.push({t:m.now,who,c,a,deal:v.deal});
   if(who.role==='view'||c.account!=='счёт')need(!a.ok,'отказ в праве обойдён');
   if(r()<.4){const b=k.command(who,c);if(!a.unsure&&(a.ok||f.text!==before))need(b.ok===a.ok&&b.why===a.why,'повтор ответил иначе')}
  };
@@ -38,7 +43,7 @@ async function story(seed,cut=null){
   await guard(async()=>{
    if(r()<(cut?.01:.006))commands();
    if(!cut&&r()<.001){k.stop();m.now+=Math.floor(r()*r()*30)*MIN;make()}
-   let x;try{x=await k.look()}catch(e){if(e.crash&&(!m.fail||Keeper.read(f.text).s.seen===m.now))met.push(m.now);throw e}if(x.ok)looks.push(m.now);if(x.ok||live)met.push(m.now);
+   let x;asked=refused=0;try{x=await k.look()}catch(e){if(e.crash&&(!m.fail||Keeper.read(f.text).s.seen===m.now))met.push(m.now);throw e}if(x.ok)looks.push(m.now);if(x.ok||live||m.fail==='half'&&asked>1&&!refused)met.push(m.now);
    const v=k.view();
    if(!v.open)return;
    const last=looks.at(-1);
@@ -52,6 +57,8 @@ async function story(seed,cut=null){
  const v=k.view(),e=j.s.events;need(v.alive&&!v.dead,'не ожил: '+v.dead+v.trouble);
  const from=j.s.open.state.cursor,cur=Math.floor(m.now/S)*S-S;need(j.s.trade.cursor===cur,'свечи не догнаны');
  // Пропуски: каждый настоящий промежуток длиннее 45 секунд виден целиком. Лишнее допустимо, только если минута наблюдения пропала при обрыве или с полным диском.
+ // Время до первой записи журнала пропуском не считается: наблюдение ещё не началось.
+ met=met.filter(t=>t>=j.s.open.t);
  for(let i=1;i<met.length;i++)if(met[i]-met[i-1]>45000)need(j.s.gaps.some(g=>g.from<=met[i-1]&&g.to>=met[i]),'пропуск скрыт');
  for(const g of j.s.gaps)need(looks.filter(t=>t>g.from&&t<g.to).length<=(count.crash||count.full?6:0),'лишний пропуск');
  // Деньги и сделки заново, по минутам рынка.
