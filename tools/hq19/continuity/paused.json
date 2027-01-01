@@ -1,0 +1,54 @@
+{
+  "project": "myenotshop/Crypto",
+  "date": "2027-01-01",
+  "state": "paused",
+  "order": "Сначала безопасная передача обеих сторон, затем возобновление без дублей. До подтверждения живого перехода никаких запусков пар.",
+  "holds": [
+    "без зачёта Л1 за Стаса",
+    "без Л2",
+    "без денег, реальных сделок, ключей и доплат",
+    "без обновления main, claude/enot-core, расписаний и без PR"
+  ],
+  "review": "95bbe6675663ca8e706a187d91859f61ddb5fef1",
+  "copy": "533eb5a4a9785426595f27ad557ca9557af7a7df",
+  "risk_review": "b7d2f0731ba9dfc74399160947473d4386b72458",
+  "lesson_practice": "ab5faf4cd13a138acf58c5bdd72a63960fb44746",
+  "roles": [
+    {
+      "branch": "claude/youthful-fermi-i56qai",
+      "commit": "c8204d5e33117565b734c455fbe3a7f54c1bf4eb",
+      "session": "https://claude.ai/code/session_01NZvTjUGQ86pAGHDzQet82o",
+      "role": "Л1",
+      "epoch": 3,
+      "usage_seen_approx": 560700,
+      "state": "frozen",
+      "successor": null,
+      "last": "Э82 и проверочная копия Б3",
+      "next": "Сверка отказа при Б3 и экрана на копии, проверить опоры после перезапуска"
+    },
+    {
+      "branch": "claude/enot-data-check",
+      "commit": "74acfc607a0d8eb9ca9956f6880b4fe814711257",
+      "session": "https://claude.ai/code/session_01NZvTjQwuZ2cJbUFUY1HZbw",
+      "role": "Данные",
+      "epoch": 5,
+      "usage_seen_approx": 477300,
+      "state": "frozen",
+      "successor": null,
+      "last": "Загрузка до 533eb5a4, проверка Людочки начата",
+      "next": "Независимые границы DATA01 и EVAL, версия переноса"
+    },
+    {
+      "branch": "claude/enot-risk-check",
+      "commit": "0f7a681ca37e01afe5840bad3c39be24b401a9e6",
+      "session": "https://claude.ai/code/session_01NZvTjThA7oLWpw4M9A1Edd",
+      "role": "Риск",
+      "epoch": 3,
+      "usage_seen_approx": 484300,
+      "state": "frozen",
+      "successor": null,
+      "last": "RISK01 четыре правки Людочки 0d4140ab, ждут сверки",
+      "next": "Сверить 0d4140ab, проверить задержку источника и OPS03 на копии"
+    }
+  ]
+}

@@ -72,7 +72,7 @@ class Broker:
             check(channel and s['stage']=='active' and type(handle)==str and digest(handle.encode())==channel,'unknown channel')
             check(type(p)==dict and set(p)=={'id','base','last','next','commit'},'fields')
             check(all(type(v)==str and v and v==v.strip() for v in p.values()),'invalid')
-            check(len(p['commit'])==40 and not set(p['commit'])-set('0123456789abcdef'),'source')
+            check(p['commit']!='0'*40 and len(p['commit'])==40 and not set(p['commit'])-set('0123456789abcdef'),'source')
             key=p['id']
             receipt=digest(encode(p))
             if key in s['accepted']:
