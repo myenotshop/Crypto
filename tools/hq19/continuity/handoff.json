@@ -1,0 +1,79 @@
+{
+  "project": "myenotshop/Crypto",
+  "date": "2027-01-01",
+  "state": "accepted_for_start",
+  "order": "Стас подтвердил живой переход сначала на Л1, затем Данные и Риск. После успешной сверки всех трёх ролей Людочка даёт старт каждому преемнику в его сессии. Непрерывное продолжение по Пульту на копиях без ожидания между этапами, без дублей и доплат. Старые чаты не возобновлять.",
+  "holds": [
+    "без зачёта Л1 за Стаса",
+    "без Л2",
+    "без денег, реальных сделок, ключей и доплат",
+    "без обновления main, claude/enot-core, расписаний и без PR"
+  ],
+  "review": "95bbe6675663ca8e706a187d91859f61ddb5fef1",
+  "copy": "533eb5a4a9785426595f27ad557ca9557af7a7df",
+  "risk_review": "b7d2f0731ba9dfc74399160947473d4386b72458",
+  "lesson_practice": "ab5faf4cd13a138acf58c5bdd72a63960fb44746",
+  "roles": [
+    {
+      "branch": "claude/youthful-fermi-i56qai",
+      "commit": "c8204d5e33117565b734c455fbe3a7f54c1bf4eb",
+      "session": "https://claude.ai/code/session_01NZvTjUGQ86pAGHDzQet82o",
+      "role": "Л1",
+      "epoch": 3,
+      "usage_seen_approx": 560700,
+      "state": "archived",
+      "successor": {
+        "epoch": 4,
+        "role": "Л1",
+        "session": "https://claude.ai/code/session_01NZvTjTEVFYuGDS2kp1PNZK",
+        "branch": "claude/enot-hq19-lesson1-4",
+        "base": "c8204d5e33117565b734c455fbe3a7f54c1bf4eb",
+        "state": "handoff_verified",
+        "tokens_after": 108500
+      },
+      "last": "Э82 и проверочная копия Б3",
+      "next": "Сверка отказа при Б3 и экрана на копии, проверить опоры после перезапуска"
+    },
+    {
+      "branch": "claude/enot-data-check",
+      "commit": "74acfc607a0d8eb9ca9956f6880b4fe814711257",
+      "session": "https://claude.ai/code/session_01NZvTjQwuZ2cJbUFUY1HZbw",
+      "role": "Данные",
+      "epoch": 5,
+      "usage_seen_approx": 477300,
+      "state": "archived",
+      "successor": {
+        "epoch": 6,
+        "role": "Данные",
+        "session": "https://claude.ai/code/session_01NZvTjQ9hBVb1JS4jsmMyVt",
+        "branch": "claude/enot-hq19-data-6",
+        "base": "74acfc607a0d8eb9ca9956f6880b4fe814711257",
+        "state": "handoff_verified",
+        "tokens_after": 118000
+      },
+      "last": "Загрузка до 533eb5a4, проверка Людочки начата",
+      "next": "Независимые границы DATA01 и EVAL, версия переноса"
+    },
+    {
+      "branch": "claude/enot-risk-check",
+      "commit": "0f7a681ca37e01afe5840bad3c39be24b401a9e6",
+      "session": "https://claude.ai/code/session_01NZvTjThA7oLWpw4M9A1Edd",
+      "role": "Риск",
+      "epoch": 3,
+      "usage_seen_approx": 484300,
+      "state": "archived",
+      "successor": {
+        "epoch": 4,
+        "role": "Риск",
+        "session": "https://claude.ai/code/session_01NZvTjS5FMFHrGqzZb24FR6",
+        "branch": "claude/enot-hq19-risk-4",
+        "base": "0f7a681ca37e01afe5840bad3c39be24b401a9e6",
+        "state": "handoff_verified",
+        "tokens_after": 113100
+      },
+      "last": "RISK01 четыре правки Людочки 0d4140ab, ждут сверки",
+      "next": "Сверить 0d4140ab, проверить задержку источника и OPS03 на копии"
+    }
+  ],
+  "previous": "18354ab5e12e29dea9991bf1936c74a8b25b1f13"
+}
