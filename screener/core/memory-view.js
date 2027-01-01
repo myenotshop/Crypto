@@ -1,4 +1,4 @@
-// Вкладка «Проверка»: помогает ли память. Числа из memory.json, журнал пробной сделки только читается.
+// Вкладка «Проверка»: помогает ли память. Числа из memory.json, журнал пробной сделки или службы только читается.
 (()=>{
 const D=/* MEMORY */null,$=id=>document.getElementById(id),HOUR=36e5,f=(x,n=3)=>(x>0?'+':x<0?'−':'')+Math.abs(x).toFixed(n).replace('.',','),pct=x=>(x*100).toFixed(1).replace('.',',')+'%';
 const term=m=>m===null?'дольше 10 лет':m<1?'меньше месяца':m<18?'около '+Math.round(m)+' мес.':m>=58?'около '+Math.round(m/12)+' лет':'около '+(m/12).toFixed(1).replace('.',',')+' года',R=D.real,speaks=R.state==='speaks';
@@ -25,6 +25,7 @@ const last=list.at(-1),sample=()=>show('Пример, последняя сде�
 let known='';
 async function live(){
  let log=null;try{log=JSON.parse(localStorage.getItem('enot-trial-v1'))}catch{}
+ try{log=await window.EnotKeep?.()||log}catch{log=null}
  const p=log?.state?.pos;
  if(!p||log.tf!=='1h'||log.engine!=='/* ENGINE_ID */'||!D.symbols.includes(log.symbol)){if(known!=='sample'){known='sample';sample()}return}
  const id=log.symbol+' '+p.t;if(known===id)return;known=id;

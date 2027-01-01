@@ -59,6 +59,13 @@ async function poll(){
  }catch{if(!box.hidden){view=null;paint()}else if(!me.token){busy=false;return}}
  busy=false;clearTimeout(timer);timer=setTimeout(poll,3000);
 }
+// Сделки службы для вкладки «Проверка», в том же виде, что журнал пробной сделки. null — службы нет или устройство не подключено.
+// Учебный поток не рынок: без номера правил его результат ни с чем не сравнивают.
+window.EnotKeep=async()=>{
+ if(!me.token||box.hidden)return null;
+ const {status,x}=await ask('deals');if(status!==200)throw Error(x.why);
+ const real=x.source==='binance';return {...x,engine:real?x.engine:'',name:'Енот без экрана'+(real?'':', учебный поток, не рынок')};
+};
 // Ответ мог потеряться после исполнения, поэтому повторяем с тем же номером.
 async function send(){
  if(sending)return;sending=true;

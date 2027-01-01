@@ -66,9 +66,10 @@ test('права по сети: адрес, страница, ключ, код; 
  const eye=await w.pair((await w.ask('code',{role:'view'})).x.code),two=await w.pair((await w.ask('code',{role:'owner'})).x.code);A.ok(eye&&two);
  A.equal((await w.ask('code',{role:'owner'},{token:eye})).status,403);A.equal((await w.ask('revoke',{id:v0.me.id},{token:eye})).status,403);A.equal((await w.ask('command',command(v0,'pause'),{token:eye})).status,409);
  A.deepEqual((await w.ask('state',{},{token:eye})).x.devices,[]);
- await until(async()=>(await w.state()).holding,'сделка');const v=await w.state(),c=command(v,'close');
+ await until(async()=>(await w.state()).holding,'сделка');const v=await w.state(),c=command(v,'close'),old=(await w.ask('deals')).x.events.length;
  const [a,b]=await Promise.all([w.ask('command',c),w.ask('command',command(v,'close'),{token:two})]);A.ok(a.x.ok&&b.x.ok,JSON.stringify([a,b]));
  await until(async()=>(await w.state()).deal!==v.deal,'закрытие');
+ {const x=(await w.ask('deals',{},{token:eye})).x;A.ok(x.events.length>old);A.ok(x.events.some(e=>e.opened===v.deal));A.deepEqual(Object.keys(x.events[0]),['type','opened','t','netR'])}
  A.equal((await w.ask('command',c,{token:two})).status,409);
  const me=(await w.ask('state',{},{token:two})).x.me.id;fs.mkdirSync(path.join(w.dir,'devices.json.tmp'));A.ok((await w.ask('revoke',{id:me})).x.ok);A.equal((await w.ask('state',{},{token:two})).status,401);
  w.p.kill('SIGKILL');await w.p.gone;await w.start([]);
@@ -131,6 +132,13 @@ test('два экрана: код из ссылки, закрытие со вт�
    await until(async()=>(await w.state()).deal!==sc.enter.t,'закрытие');await says(pc,'Rows',/Закрыл Стас|Стоп|Цель/);A.equal((await w.state()).events.filter(e=>e.type==='exit'&&e.opened===sc.enter.t).length,1);
   }
   await phone.click('[data-act=pause]');await says(pc,'Now',/паузе/);await pc.click('[data-act=resume]');await says(pc,'Answer',/разрешены|Отказ/);
+  // Вкладка «Проверка» видит сделки службы. Учебные не сравнивает, рыночные считает.
+  {const say=(id,re)=>pc.waitForFunction(([id,re])=>new RegExp(re).test(document.getElementById(id).textContent),[id,re.source],{timeout:20000}).catch(async()=>{throw Error(id+' '+await pc.textContent('#'+id))});
+   const all=Keeper.read(w.journal()).s.events.filter(e=>e.type==='exit').length,d=(await w.ask('deals')).x;A.ok(d.events.length>=all);A.equal((await w.ask('deals',{},{token:''})).status,401);
+   await pc.click('#screens [data-screen=proof]');await say('drLive',/^Енот без экрана, учебный поток, не рынок: закрыто \d+.*не проверялась/);A.match(await pc.textContent('#meCase'),/Пример/);
+   await pc.route('**/api/deals',r=>r.fulfill({json:{...d,source:'binance',symbol:'BTCUSDT',tf:'1h',since:d.since-9e8,state:{pos:{t:Math.floor(d.since/36e5)*36e5,d:1,stop:1}},events:[1,2,3].map(n=>({type:'exit',opened:d.since-n*1e7,t:d.since-n*1e7+1e6,netR:-1}))}}));
+   await pc.click('#screens [data-screen=proof]');await say('drLive',/^Енот без экрана: закрыто 3, открыто 1\..*не доказана/);await say('meCase',/Открытая сделка/);
+   await pc.unroute('**/api/deals');await pc.click('#screens [data-screen=paper]')}
   w.p.kill('SIGKILL');await w.p.gone;await says(pc,'Now',/не отвечает/);await says(pc,'Guard',/неизвестна/);A.ok(await pc.locator('[data-act=close]').isDisabled());
   await w.start([]);await says(pc,'Facts',/Обрывов 1/);
   // Подняли раннюю копию: экран, видевший больше, говорит об этом и после нового подключения.

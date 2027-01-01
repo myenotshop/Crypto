@@ -120,6 +120,13 @@ async function serve({dir,port=8757,plan,source=BINANCE,local=Date.now,speed=1,m
   const left=r.ok?keeper.next():null;
   clearTimeout(timer);timer=setTimeout(tick,real(v.dead?60000:left>0?Math.min(poll,left+1500):poll));
  }
+ // Все закрытые сделки журнала для «Пропала ли польза» и «Помогает ли память». Экран состояния получает только последние записи.
+ let told={n:-1};
+ function deals(){
+  const v=keeper.view();if(!v.open||v.dead)return null;
+  if(told.n!==v.n){const {s,broken}=Keeper.read(io.read());if(broken)return null;told={n:v.n,x:{symbol:v.symbol,tf:v.tf,engine:s.open.engine,source:v.source,since:v.since,state:{pos:s.trade.pos},events:s.events.filter(e=>e.type==='exit').map(({type,opened,t,netR})=>({type,opened,t,netR}))}}}
+  return told.x;
+ }
  const page=()=>fs.readFileSync(path.join(__dirname,'Enot.html'));
  handle=(q,r)=>{
   const send=(status,x)=>{const b=JSON.stringify(x);r.writeHead(status,{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}).end(b)};
@@ -143,6 +150,7 @@ async function serve({dir,port=8757,plan,source=BINANCE,local=Date.now,speed=1,m
     eyes.set(who.id,performance.now());
     return send(200,{...keeper.view(x.known),me:{id:who.id,name:who.name,role:who.role},devices:who.role==='owner'?users.list():[],copy:stock.state()});
    }
+   if(at==='/api/deals'){const x=deals();return send(x?200:409,x||{why:'Журнал не читается.'})}
    if(at==='/api/leave'){eyes.delete(who.id);return send(200,{ok:true})}
    if(at==='/api/command'){const a=keeper.command(who,x);if(a.ok&&!a.repeat)Promise.resolve(running).catch(()=>{}).then(tick);return send(a.ok?200:a.unsure?503:409,a)}
    if(who.role!=='owner')return send(403,{why:'Нет права.'});

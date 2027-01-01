@@ -203,6 +203,8 @@ const list=[
  ['копии копятся','service.cjs',"for(const f of own().slice(0,-KEEP))","for(const f of [])"],
  ['восстановление поверх','service.cjs',"if(fs.existsSync(to)&&fs.readdirSync(to).length)","if(false)"],
  ['ошибка копии молчит','service.cjs',"error=e.message;return null","return null"],
+ ['сделки без ключа','service.cjs',"   if(!who)return send(401,{why:'Устройство не подключено.'});\n","   if(!who&&at!=='/api/deals')return send(401,{why:'Устройство не подключено.'});\n"],
+ ['сделки службы застыли','service.cjs',"if(told.n!==v.n)","if(told.n<0)"],
  ['остановка без записи','service.cjs',"const clean=keeper.stop();","const clean=true;"],
  ['журнал не поднимается сам','keeper.js',"if(dead?!stuck:!s.open&&appeared())load();","if(!dead&&!s.open&&appeared())load();"],
  ['журнал растёт от каждой неудачи','keeper.js',"clock()-seenAt()>HOLE&&!s.notes.has('source'))try","clock()-seenAt()>HOLE)try"],
