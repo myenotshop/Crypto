@@ -150,7 +150,7 @@ index e8a53c61..eb5034ea 100644
 -module.exports={clip,book,able,claim,need,freeze,check,add,open,judge,verdict,worth,whole,sha,canon,code,protocols,DAY,YEAR,M15,FIRST,SIZES,COINS};
 +module.exports={clip,book,stamp,enroll,able,claim,need,freeze,check,add,open,judge,verdict,worth,whole,sha,canon,code,protocols,DAY,YEAR,M15,FIRST,SIZES,COINS};
 diff --git a/screener/core/exam.test.js b/screener/core/exam.test.js
-index c86f80bd..fa9920e7 100644
+index c86f80bd..0429b9c0 100644
 --- a/screener/core/exam.test.js
 +++ b/screener/core/exam.test.js
 @@ -56,7 +56,7 @@ test('каждый протокол — попытка, порог растёт,
@@ -190,7 +190,7 @@ index c86f80bd..fa9920e7 100644
 + const dir=fs.mkdtempSync(path.join(os.tmpdir(),'exam-')),file=path.join(dir,'log.json'),pin=path.join(dir,'pin/mark.json');fs.mkdirSync(path.dirname(pin));
 + try{const b=E.book(file,pin);assert.deepEqual(b.read(),[]);assert.equal(b.mark.read(),null);assert.equal(E.enroll(b,plan,NOW),P.id);assert.deepEqual(b.read(),base);assert.deepEqual(b.mark.read(),{n:0,id:P.id});const r=E.open(b,P.id,sets,END);assert.equal(r.answer,first.report.answer);assert.deepEqual(b.read(),first.log);assert.deepEqual(fs.readdirSync(dir),['log.json','pin']);assert.deepEqual(b.mark.read(),{n:2,id:first.log[2].id});
 +  for(const m of [{n:1,id:first.log[1].id},{n:2,id:'0'}])refuse(()=>b.mark.write(m),/назад/);assert.deepEqual(b.mark.read(),{n:2,id:first.log[2].id});
-+  for(const bad of [undefined,path.join(dir,'mark.json'),path.join(dir,'pin/../mark.json')])refuse(()=>E.book(file,bad),/отдельно/);
++  for(const bad of [undefined,path.join(dir,'mark.json'),dir+'/pin/../mark.json'])refuse(()=>E.book(file,bad),/отдельно/);
 +  for(const cut of [[],base,first.log.slice(0,2)]){b.write(cut);refuse(()=>E.open(b,P.id,fresh({}),END),/вернули назад/);refuse(()=>E.enroll(b,plan,END),/вернули назад/);assert.deepEqual(b.read(),cut)}
 +  b.write(first.log);fs.rmSync(pin);refuse(()=>E.open(b,P.id,sets,END),/точки нет/);fs.writeFileSync(file,'{');assert.throws(()=>b.read())}
   finally{fs.rmSync(dir,{recursive:true,force:true})}
