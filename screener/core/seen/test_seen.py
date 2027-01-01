@@ -123,6 +123,8 @@ class File(unittest.TestCase):
         with self.assertRaises(ValueError): self.load(self.good(), self.good())
     def test_registry(self):
         rows = seen.load(); self.assertGreater(len(rows), 50)
+        say = lambda *a: seen.report(*a, seen.ask(rows, *a))
+        self.assertIn('НЕ ОТКРЫВАТЬ: закрыто до экзамена, L2-EXAM', say('APTUSDT', '2023-08-01', '2023-09-01')); self.assertNotIn('НЕ ОТКРЫВАТЬ', say('APTUSDT', '2024-06-01', '2024-07-01'))
         for r in rows:
             if r['b']: self.assertLessEqual(r['b'], seen.when(seen.ASOF), r['id'])
         for c in ('BTC', 'ETH', 'SOL', 'XRP', 'LINK', 'DOGE'):

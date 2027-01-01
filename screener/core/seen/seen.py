@@ -114,6 +114,8 @@ def line(r, gap=None):
 
 def report(symbol, start, end, res):
     out = [f'{coin(symbol)} {start} … {end}: {res["verdict"]}' + (f' · {res["level"]}' if res['level'] else '')]
+    for r, _ in res['seen']:
+        if r.get('role', '').startswith('закрыто'): out.append(f"НЕ ОТКРЫВАТЬ: {r['role']}, {r['id']}, {r['source']}")
     if not res['named']: out.append('Такой монеты нет ни в одном списке реестра. Проверь написание.')
     for name, key, n in (('Видели', 'seen', 99), ('Даты неизвестны', 'vague', 9), ('Ближайшее виденное той же монеты', 'near', 4)):
         if res[key]:
