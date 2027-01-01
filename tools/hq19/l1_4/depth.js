@@ -13,7 +13,8 @@ if(isMainThread){
  const sum={};
  JSON.parse(fs.readFileSync(process.argv[2])).filter(x=>x[2].length>PAGE*MAX).forEach(([,step,rows],n)=>{
   if(n%4!==workerData)return;
-  for(const end of [PAGE*MAX,rows.length]){
+  const ends=[];for(let e=rows.length;e>=PAGE*MAX;e-=+process.env.STEP||1e9)ends.push(e);if(!process.env.STEP)ends.push(PAGE*MAX);
+  for(const end of ends){
    const at=p=>{const e=new L.Enot();for(const r of rows.slice(end-p*PAGE,end))e.add(r);return look(e)},want=at(MAX);
    for(const p of [1,2,3,5,7,10,15,20]){
     const got=at(p),a=sum[(step===900?'15м ':'1ч ')+String(p).padStart(2)]??=[0,0,0,0,0,0];a[0]++;
