@@ -1,0 +1,20 @@
+test_archive_and_direct_write (test_guard.Test.test_archive_and_direct_write) ... ok
+test_handoff (test_guard.Test.test_handoff) ... ok
+test_interrupted (test_guard.Test.test_interrupted) ... ok
+test_race (test_guard.Test.test_race) ... ok
+test_threshold (test_guard.Test.test_threshold) ... ok
+test_two_process_channels (test_guard.Test.test_two_process_channels) ... ok
+test_concurrent (test_broker.TestBroker.test_concurrent) ... ok
+test_duplicate_recovery (test_broker.TestBroker.test_duplicate_recovery) ... ok
+test_fake_B (test_broker.TestBroker.test_fake_B) ... ok
+test_invalid_step_and_archive_retry (test_broker.TestBroker.test_invalid_step_and_archive_retry) ... ok
+test_lost_response (test_broker.TestBroker.test_lost_response) ... ok
+test_no_ack (test_broker.TestBroker.test_no_ack) ... ok
+test_restart_same_actor (test_broker.TestBroker.test_restart_same_actor) ... ok
+test_rollback (test_broker.TestBroker.test_rollback) ... ok
+test_unknown (test_broker.TestBroker.test_unknown) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 0.514s
+
+OK

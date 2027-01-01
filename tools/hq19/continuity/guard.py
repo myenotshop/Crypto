@@ -1,9 +1,8 @@
 """Единственный приёмщик Штаба. Работники получают снимок и отдельный канал, не доступ к хранилищу."""
-from copy import deepcopy
+
 import hashlib, json, os, tempfile
 from pathlib import Path
 from contextlib import contextmanager
-import fcntl
 from zipfile import ZipFile
 
 def encode(obj):
@@ -13,7 +12,7 @@ def digest(raw):
     return hashlib.sha256(raw).hexdigest()
 
 def rotation(used, size):
-    if type(used) != int or type(size) != int or not 0 <= used <= size or size == 0:
+    if type(used) != int or type(size) != int or not 0 < used <= size or size == 0:
         return 'unknown'
     return 'drain' if used > 300000 or used * 2 > size else 'continue'
 
@@ -39,6 +38,7 @@ class Desk:
 
     @contextmanager
     def lock(self):
+        import fcntl
         with (self.root/'desk.lock').open('a') as f:
             fcntl.flock(f,fcntl.LOCK_EX)
             yield
