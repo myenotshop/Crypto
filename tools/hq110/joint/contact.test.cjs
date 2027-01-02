@@ -61,3 +61,53 @@ test('Every 3-group link and control assignment, including transitive links',()=
  }
  a.equal(n,448);
 });
+
+test('Controls sharing one address cannot turn two failures into two complete explanations',()=>{
+ for(const reverse of [false,true])for(const label of ['m',' m '])for(const target of [undefined,0,1,2]){
+  const ids=['u','v','p','q'],c={schema:SCHEMA.input,variants:[{id:'zero'},{id:'one'}],
+   groups:ids.map(id=>({id,seen:false})),
+   observations:ids.map((id,i)=>({id,group:id,situation:['k','m','k',label][i],
+    ...(i<2?{value:i}:{control:true,...(target===undefined?{}:{value:target})})})),
+   answers:{zero:{u:0,v:0,p:0,q:0},one:{u:1,v:1,p:1,q:1}}};
+  const b=ids.map((id,i)=>({id,origin:'abcc'[i].repeat(64),offset:0,question:1}));
+  if(reverse){b.reverse();c.groups.reverse();c.observations.reverse()}
+  const r=inspect(c,undefined,b);
+  a.equal(r.report.unexplained.variants.noRule,true);
+  a.equal(r.report.unexplained.variants.explainAll,0);
+  a.equal(r.report.repeats.conflicts,0);
+  a.equal(r.report.repeats.fresh.confirmed,0);
+  a.deepEqual(r.physicalDiagnostics.copies,[]);
+  a.deepEqual(r.controlContacts,[{ordinary:['u','v'],controls:['p','q']}]);
+  a.equal(r.physicalDiagnostics.control.length,1);
+  a.equal(r.accepted,false);a.equal(r.execution,false);
+ }
+});
+
+test('A different number on a control cannot remove an ordinary dispute or its own disclosed value',()=>{
+ for(const alias of [false,true])for(const q of [1,2])for(const target of [undefined,0,2]){
+  const ids=['u','v','p','q'],c={schema:SCHEMA.input,variants:[{id:'one'},{id:'two'}],
+   groups:ids.map(id=>({id,seen:false})),
+   observations:[{id:'u',group:'u',situation:'k',value:0},{id:'v',group:'v',situation:'k',value:1},
+    {id:'p',group:'p',situation:alias?'m':'k',value:0},
+    {id:'q',group:'q',situation:'k',control:true,...(target===undefined?{}:{value:target})}],
+   answers:{one:{u:1,v:1,p:1,q:1},two:{u:2,v:2,p:2,q:2}}};
+  const b=ids.map((id,i)=>({id,origin:'abac'[i].repeat(64),offset:7,question:i===3?q:1}));
+  const r=inspect(c,undefined,b);
+  a.deepEqual(r.withheldTargets,[]);a.equal(r.report.repeats.conflicts,1);
+  a.equal(r.report.unexplained.variants.noRule,false);
+  a.equal(r.report.controls.valued,+(target!==undefined&&!(q===1&&target===0)));
+  a.ok(r.inputDiagnostics.gaps.some(g=>g.id==='C:k'));
+  a.equal(r.report.repeats.fresh.confirmed,0);
+  if(alias){
+   b[1].question=2;
+   const z=inspect(c,undefined,b);
+   a.deepEqual(z.withheldTargets,['u','v']);
+   a.equal(z.report.counts.valued,1);a.equal(z.report.unexplained.variants.noRule,true);
+   // With q1 the retained alias p still identifies a disclosed 0 as a copy.
+   const copy=q===1&&target===0;
+   a.deepEqual(z.report.controls.copies,copy?['q']:[]);
+   a.equal(z.report.controls.valued,+(target!==undefined&&!copy));
+   a.deepEqual(z.physicalDiagnostics.copies,[]);
+  }
+ }
+});

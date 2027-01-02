@@ -66,6 +66,7 @@ function physicalEvidence({repeats,gaps}){
 // this assertion. Keep physical checks separate from the provisional grouping.
 function quarantine(splits,groups,observations,join){
  const byId=new Map(observations.map(o=>[o.id,o])),parents=new Map(),held=new Set();
+ const diagnostic=new Map();
  function root(k){
   let r=k;
   while(parents.has(r))r=parents.get(r);
@@ -76,9 +77,12 @@ function quarantine(splits,groups,observations,join){
   const first=byId.get(addresses[0].id),questions=new Map(),targets=new Set();
   for(const row of addresses){
    const o=byId.get(row.id),g=groups.get(o.group);
-   if(o.control!==true&&o.value!==undefined)targets.add(o.value);
    if(g.seen===false)delete g.seen;
    join(first.group,o.group,'disputed-key');
+   // A control can cost freshness, but cannot add a question, withdraw
+   // an ordinary target or connect two ordinary addresses through a proxy.
+   if(o.control===true)continue;
+   if(o.value!==undefined)targets.add(o.value);
    const k=address(row);
    if(!questions.has(row.question))questions.set(row.question,k);
    const a=root(k),b=root(questions.get(row.question));
@@ -89,12 +93,19 @@ function quarantine(splits,groups,observations,join){
   // No synthetic control, missing target or answer can create a target dispute.
   // Hold only the disputed declarations. Another key for the same physical
   // point may still carry an agreed target. It cannot supply a fresh vote.
-  if(questions.size>1&&targets.size>1)for(const row of addresses)held.add(row.id);
+  const disputed=questions.size>1&&targets.size>1;
+  for(const {id,question} of addresses){
+   if(byId.get(id).control===true){
+    // A diagnostic can refer to an ordinary question, never the reverse.
+    // The control's verified physical address stays in physicalDiagnostics.
+    if(questions.has(question))diagnostic.set(id,questions.get(question));
+   }else if(disputed)held.add(id);
+  }
  }
  const withheldTargets=[];
  for(const o of observations){
   if(o.situation===undefined)continue;
-  o.situation=root(o.situation);
+  o.situation=root(diagnostic.get(o.id)??o.situation);
   if(held.has(o.id)&&o.value!==undefined){
    withheldTargets.push(o.id);delete o.value;
   }
