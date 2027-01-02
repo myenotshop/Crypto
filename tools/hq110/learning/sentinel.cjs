@@ -5,8 +5,16 @@ const {createHash}=require('node:crypto');
 const {restore}=require('./learner.cjs');
 const need=(test,msg)=>{if(!test)throw Error(msg)};
 const id=s=>typeof s==='string'&&/^[a-z][a-z0-9_]{0,47}$/.test(s);
-function watch({text,receipt,skill,judge,expires}){
+function fields(obj,names){
+ need(obj&&Object.getPrototypeOf(obj)===Object.prototype&&
+  JSON.stringify(Object.keys(obj).sort())===JSON.stringify(names.split(' ').sort()),'fields');
+}
+function watch(config){
+ fields(config,'text receipt skill judge expires');
+ const {text,receipt,skill,judge,expires}=structuredClone(config);
  const m=restore(text,receipt),{ledger,schema}=JSON.parse(text);
+ need(schema.policy!==null&&!schema.policy.sources.includes(judge),'source policy and independent judge required');
+ const history=[];
  need(id(skill)&&id(judge)&&Number.isSafeInteger(expires)&&expires>(ledger.at(-1)?.e.at??-1),'scope');
  const sources=new Set(),vectors=new Set(),pending=new Map(),checked=new Set();
  const key=x=>JSON.stringify(schema.names.map(n=>x[n]));
@@ -31,24 +39,27 @@ function watch({text,receipt,skill,judge,expires}){
  }
  let stopped=false;
  const state=()=>stopped?'quarantine':checked.size===2?'observing':'uncorroborated';
- function ask(e){
+ function ask(input){
+  const e=structuredClone(input);
   need(e.kind==='observe'&&e.skill===skill&&e.split==='probe'&&e.at<expires,'scope');
   const vector=key(e.x);
   need(!vectors.has(vector),'repeated vector');
   const before=state();
   const {answer}=m.append(e);
   vectors.add(vector);
-  // In the source-restricted path, extrapolation cannot count as a control or an answer.
-  const outside=schema.policy!==null&&[...range].some(([n,[lo,hi]])=>e.x[n]!==null&&(e.x[n]<lo||e.x[n]>hi));
+  history.push(e);
+  const outside=[...range].some(([n,[lo,hi]])=>e.x[n]!==null&&(e.x[n]<lo||e.x[n]>hi));
   pending.set(e.id,outside?null:answer.value);
   // Do not expose the candidate class until both polarities have independent support.
   const available=before==='observing'&&!outside;
   return {state:before,id:e.id,value:available?answer.value:null,reason:outside?'outside_range':available?answer.reason:before,
    candidate:receipt,execution:false};
  }
- function verify(e){
+ function verify(input){
+  const e=structuredClone(input);
   need(e.kind==='feedback'&&pending.has(e.id)&&e.at<expires&&e.source===judge,'not the appointed verifier or stale');
   m.append(e);
+  history.push(e);
   const guess=pending.get(e.id);
   pending.delete(e.id);
   if(guess!==null){
@@ -58,18 +69,20 @@ function watch({text,receipt,skill,judge,expires}){
   return state();
  }
  // Freeze the policy in the external receipt as well as the complete event history.
- const head=()=>createHash('sha256').update(JSON.stringify(['watch2',receipt,skill,judge,expires,m.head()])).digest('hex');
- return {ask,verify,state,head,save:m.save};
+ const head=()=>createHash('sha256').update(JSON.stringify(['watch3',receipt,skill,judge,expires,m.head()])).digest('hex');
+ // Custodian only. Recompute the hidden classes on replay instead of serializing
+ // model answers or a copy of the underlying training set.
+ const save=()=>JSON.stringify({format:'watch3',events:history});
+ return {ask,verify,state,head,save};
 }
 // Resume only with a prior receipt for the WHOLE monitoring history.
 // Neither the candidate's old prefix nor a user-supplied "passed" flag is a restart.
 function resume(config,log,receipt){
  const doc=JSON.parse(log);
- restore(log,doc.head);
+ fields(doc,'format events');
+ need(doc.format==='watch3'&&Array.isArray(doc.events),'version');
  const out=watch(config);
- const events=doc.ledger,base=JSON.parse(config.text).ledger;
- need(events.length>=base.length&&events[base.length-1].head===config.receipt,'prefix');
- for(const {e} of events.slice(base.length))e.kind==='observe'?out.ask(e):out.verify(e);
+ for(const e of doc.events)e.kind==='observe'?out.ask(e):out.verify(e);
  need(out.head()===receipt,'receipt mismatch');
  return out;
 }
