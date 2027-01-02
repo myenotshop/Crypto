@@ -11,7 +11,21 @@ const ident=x=>need(typeof x==='string' && /^[a-z][a-z0-9_]{0,47}$/.test(x) &&
  !['constructor','prototype','answer','label','future','target','truth','result','outcome'].includes(x),'identifier');
 const time=t=>need(Number.isSafeInteger(t)&&t>=0&&!Object.is(t,-0),'timestamp');
 const clone=x=>structuredClone(x);
-function decide(features,history,x){
+// A challenger can only veto. Allow up to two changes of class along a
+// coordinate. Sorted, distinct observed values admit a cut in every open gap.
+// Omit unknown training values conservatively, without treating them as evidence.
+function canOppose(history,name,z,other){
+ const rows=history.filter(r=>r.x[name]!==null).map(r=>[r.x[name],r.y]);
+ if(z!==null)rows.push([z,other]);
+ rows.sort((a,b)=>a[0]-b[0]);
+ let turns=0;
+ for(let i=1;i<rows.length;i++){
+  if(rows[i-1][1]===rows[i][1])continue;
+  if(rows[i-1][0]===rows[i][0]||++turns>2)return false;
+ }
+ return true;
+}
+function decide(features,history,x,policy){
  const choices=[],counts=[0,0],incomplete=[];
  for(const v of history)counts[v.y]++;
  const reply=(reason,value=null,ask=[])=>({reason,value,ask,counts,choices});
@@ -33,7 +47,7 @@ function decide(features,history,x){
   if(Math.min(...support)<2){incomplete.push(name);continue}
   for(const low of [0,1])if(hi[low]<lo[1-low]){
    const a=hi[low],b=lo[1-low],z=x[name];
-   choices.push({name,a,b,low,vote:z===null?null:z<=a?low:z>=b?1-low:null});
+   choices.push({name,a,b,low,measured:[...support],missing:counts.map((n,i)=>n-support[i]),vote:z===null?null:z<=a?low:z>=b?1-low:null});
   }
  }
  if(incomplete.length)return reply('training_gap',null,incomplete);
@@ -42,6 +56,14 @@ function decide(features,history,x){
  if(missing.length)return reply('missing',null,missing);
  if(choices.some(c=>c.vote===null))return reply('unresolved_interval');
  if(new Set(choices.map(c=>c.vote)).size!==1)return reply('disagree');
+ // A plausible split on selected, measured rows might be false on every
+ // unmeasured row. Do not turn missing support into votes for that split.
+ const partial=choices.filter(c=>c.missing.some(Boolean)).map(c=>c.name);
+ if(partial.length)return reply('training_gap',null,partial);
+ if(policy){
+  const objections=features.filter(n=>canOppose(history,n,x[n],1-choices[0].vote));
+  if(objections.length)return reply('alternative_fit',null,objections);
+ }
  return reply('consensus',choices[0].vote);
 }
 function open(names,policy=null){
@@ -55,7 +77,7 @@ function open(names,policy=null){
  names=Array.from(names);for(const n of names){
   ident(n);need(!/^(?:y|verdict|correct|label|target|truth|answer|result|outcome|future)[_0-9]*$/.test(n),'outcome field');
  }
- const schema={format:'enot-research-cut-v3',names,policy},ledger=[],seen=new Map(),families=new Set(),learned=new Map();
+ const schema={format:'enot-research-cut-v4',names,policy},ledger=[],seen=new Map(),families=new Set(),learned=new Map();
  let head=hash(schema),last=-1;
  function append(input){
   const e=clone(input);
@@ -69,7 +91,7 @@ function open(names,policy=null){
    exact(e.x,names.join(' '));
    for(const n of names)need(e.x[n]===null||(Number.isFinite(e.x[n])&&!Object.is(e.x[n],-0)),'value');
    const rows=learned.get(e.skill)||[];
-   answer={version:head,...decide(names,rows,e.x)};
+   answer={version:head,...decide(names,rows,e.x,policy)};
    commit=()=>{seen.set(e.id,{e:clone(e),answered:false});families.add(e.family)};
   }else if(e.kind==='measure'){
    exact(e,'kind id at available field value source');ident(e.source);time(e.available);
@@ -79,7 +101,7 @@ function open(names,policy=null){
    if(policy)need(policy.sources.includes(e.source),'source');
    const x={...prior.e.x,[e.field]:e.value};
    // A follow-up, never a second family or a retroactive edit to the first answer.
-   answer={version:head,followUp:true,...decide(names,learned.get(prior.e.skill)||[],x)};
+   answer={version:head,followUp:true,...decide(names,learned.get(prior.e.skill)||[],x,policy)};
    commit=()=>{prior.e.x=x};
   }else{
    exact(e,'kind id at y source');ident(e.source);
@@ -106,7 +128,7 @@ function open(names,policy=null){
 // A fork at a former receipt never mutates the original run.
 function restore(text,receipt,forkAt=receipt){
  const doc=JSON.parse(text);exact(doc,'schema ledger head');exact(doc.schema,'format names policy');
- need(doc.schema.format==='enot-research-cut-v3' && Array.isArray(doc.ledger),'version');
+ need(doc.schema.format==='enot-research-cut-v4' && Array.isArray(doc.ledger),'version');
  need(doc.head===receipt,'receipt');
  const replay=open(doc.schema.names,doc.schema.policy);let cut=replay.head()===forkAt?0:-1;
  for(const [i,row] of doc.ledger.entries()){
