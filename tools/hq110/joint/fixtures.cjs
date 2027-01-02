@@ -2,7 +2,7 @@
 // The four alternatives are pre-existing outputs represented only as categories.
 // No target values are supplied. The open journal does not establish an instructor verdict.
 const contract=()=>({
- schema:'hq110.residual.input/1',options:{minClusters:4},
+ schema:'hq110.residual.input/2',options:{minClusters:4},
  language:{terms:['timing']},
  factors:[
   {id:'pivot',origin:'diagnostic',fixed:false,values:['a','b'],sources:['note']},

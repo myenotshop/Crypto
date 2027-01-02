@@ -16,6 +16,34 @@ function identities(observations,inventory){
  }
  return rows;
 }
+// Diagnostic controls are not held-out evaluation data. Their contact with an
+// ordinary observation is relevant to support, even across different questions.
+function markContacts(groups,observations){
+ const graph=new Map([...groups.keys()].map(id=>[id,new Set()]));
+ for(const g of groups.values())for(const peer of g.dependsOn){
+  if(!graph.has(peer))throw Error('unknown dependency');
+  graph.get(peer).add(g.id);graph.get(g.id).add(peer);
+ }
+ const owner=new Map(),parts=[];
+ for(const id of [...groups.keys()].sort()){
+  if(owner.has(id))continue;
+  const stack=[id],part={controls:[],ordinary:[],ids:[]};
+  parts.push(part);owner.set(id,part);
+  while(stack.length){
+   const current=stack.pop();part.ids.push(current);
+   for(const next of graph.get(current))if(!owner.has(next)){
+    owner.set(next,part);stack.push(next);
+   }
+  }
+ }
+ for(const o of observations)owner.get(o.group)[o.control===true?'controls':'ordinary'].push(o.id);
+ const contacts=[];
+ for(const {controls,ordinary,ids} of parts)if(controls.length&&ordinary.length){
+  for(const id of ids)if(groups.get(id).seen===false)delete groups.get(id).seen;
+  contacts.push({controls:controls.sort(),ordinary:ordinary.sort()});
+ }
+ return contacts;
+}
 function inspect(input,windows,inventory=[]){
  const data=structuredClone(input),groups=new Map(),links=[],situations=new Map();
  for(const g of data.groups){
@@ -32,6 +60,21 @@ function inspect(input,windows,inventory=[]){
   groups.get(a).dependsOn.push(b);links.push({a,b,reason});
  }
  const rows=identities(data.observations,inventory);
+ // Do not overwrite a malformed input key or lose the reason for a hold.
+ const claimedFreshGroups=data.groups.filter(g=>g.seen===false).map(g=>g.id).sort();
+ const aliases=new Map(),unresolved=[];
+ for(const o of data.observations)if(o.situation!==undefined){
+  if(typeof o.situation!=='string'||!o.situation.trim())throw Error('situation');
+  const label=o.situation.normalize('NFC').trim();
+  if(!aliases.has(label))aliases.set(label,{label,verified:[],unverified:[]});
+  aliases.get(label)[rows.has(o.id)?'verified':'unverified'].push(o.id);
+ }
+ for(const label of [...aliases.keys()].sort()){
+  const item=aliases.get(label);
+  if(item.verified.length&&item.unverified.length){
+   item.verified.sort();item.unverified.sort();unresolved.push(item);
+  }
+ }
  const unverified=data.observations.filter(o=>!rows.has(o.id)).map(o=>o.id).sort();
  // An unidentified seen example might be the same point as a fresh one.
  if(unverified.length)for(const g of groups.values())if(g.seen===false)delete g.seen;
@@ -46,7 +89,6 @@ function inspect(input,windows,inventory=[]){
    positions.get(pos).add(o.group);
   }
   if(o.situation!==undefined){
-   if(typeof o.situation!=='string'||!o.situation.trim())throw Error('situation');
    const key=proof?o.situation:("label:"+o.situation.normalize('NFC').trim());
    o.situation=key;
    if(!repeats.has(key))repeats.set(key,[]);
@@ -67,6 +109,7 @@ function inspect(input,windows,inventory=[]){
   for(const {ids} of sets)for(const id of ids.slice(1))join(ids[0],id,'overlap');
  }
  // Missing evidence cannot be promoted to "fresh" by the bridge.
+ const controlContacts=markContacts(groups,data.observations);
  const report=analyze(data);
  // Separate physical dependence from agreement of the disclosed target.
  // Validate the whole table even on hold. Never publish support from a disputed table.
@@ -83,6 +126,6 @@ function inspect(input,windows,inventory=[]){
   if(disagree||leakage||divergent.length)conflicts.push({situation,ids:rows.map(o=>o.id).sort(),disagree,leakage,divergent:divergent.sort()});
  }
  conflicts.sort((a,b)=>a.situation<b.situation?-1:a.situation>b.situation?1:0);
- return {links,unverified,report:conflicts.length?null:report,conflicts,execution:false,accepted:false};
+ return {links,unverified,claimedFreshGroups,controlContacts,unresolved,report:(conflicts.length||unresolved.length)?null:report,conflicts,execution:false,accepted:false};
 }
 module.exports={inspect};

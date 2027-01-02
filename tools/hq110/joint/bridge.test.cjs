@@ -28,13 +28,18 @@ test('One situation in two separate fresh groups must not buy two votes',()=>{
  const input=contract();
  for(const g of input.groups){g.dependsOn=[];g.seen=false}
  for(const o of input.observations)o.situation='one';
- const old=analyze(input);assert.equal(old.counts.situations,1);assert.equal(old.distinguish.pairs.byFresh[2],2);
+ // In v1 the historical test reproduced two false votes. Under v2 the answers are unstable.
+ const raw=analyze(input);assert.equal(raw.counts.situations,1);assert.equal(raw.counts.clusters,1);
+ assert.equal(raw.repeats.unstable,1);assert.equal(raw.counts.unstableAnswers,12);
+ assert.deepEqual(raw.distinguish.pairs.byFresh,{});
  // In this historical fixture one variant supplies different values for the same question.
  assert.equal(inspect(input).report,null);
  agree(input);
+ assert.deepEqual(analyze(input).distinguish.pairs.byFresh,{1:3});
  const {report,links}=inspect(input,undefined,inventory(input));
  assert.equal(links.length,1);assert.equal(report.counts.clusters,1);assert.deepEqual(report.distinguish.pairs.byFresh,{1:3});
  input.groups[0].seen=true;
+ assert.deepEqual(analyze(input).distinguish.pairs.byFresh,{0:3});
  assert.deepEqual(inspect(input,undefined,inventory(input)).report.distinguish.pairs.byFresh,{0:3});
 });
 test('Overlapping asset windows and absent evidence. Never award a pass',()=>{

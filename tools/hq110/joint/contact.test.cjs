@@ -1,0 +1,63 @@
+'use strict';
+const a=require('node:assert/strict'),test=require('node:test');
+const {SCHEMA}=require('../residual/residual.cjs');
+const {inspect}=require('./bridge.cjs');
+function inputs(mode){
+ const c={schema:SCHEMA.input,variants:[{id:'no'},{id:'yes'}],
+  groups:[{id:'a',seen:false},{id:'b',seen:false},{id:'unrelated',seen:false}],
+  observations:[{id:'p',group:'a',situation:'left',control:true},{id:'q',group:'b',situation:'right'},
+                {id:'z',group:'unrelated',situation:'z'}],
+  answers:{no:{p:0,q:0,z:0},yes:{p:1,q:1,z:1}}};
+ const book=[{id:'p',origin:'a'.repeat(64),offset:5,question:1},{id:'q',origin:'a'.repeat(64),offset:6,question:1},
+             {id:'z',origin:'b'.repeat(64),offset:30,question:1}];
+ let win;
+ if(['sameQuestion','otherQuestion'].includes(mode))book[1].offset=5;
+ if(mode==='otherQuestion'){book[1].question=2;c.answers.no.p=1}
+ if(mode==='overlap')win=[{id:'a',start:1,end:9,asset:'A'},{id:'b',start:5,end:10,asset:'A'},
+                         {id:'unrelated',start:5,end:10,asset:'B'}];
+ if(mode==='declared')c.groups[0].dependsOn=['b'];
+ if(mode==='chain')c.groups.push({id:'v',dependsOn:['a','b'],seen:false});
+ if(mode==='incomplete')book.pop();
+ if(mode==='inside')c.observations[0].group='b';
+ return [c,win,book];
+}
+test('Keep diagnostic counts separate from the claim of independent support across controls',()=>{
+ for(const mode of ['unrelated','sameQuestion','otherQuestion','overlap','declared','chain','inside','incomplete']){
+  const args=inputs(mode),before=structuredClone(args);
+  const r=inspect(...args);
+  a.deepEqual(args,before);
+  a.equal(r.execution,false);a.equal(r.accepted,false);
+  if(mode==='sameQuestion'){a.equal(r.report,null);a.equal(r.conflicts[0].leakage,true);continue}
+  a.equal(r.report.controls.total,1);
+  const isolated=mode==='unrelated'||mode==='incomplete';
+  const n=mode==='incomplete'?0:isolated?2:1;
+  a.deepEqual(r.report.distinguish.pairs.byFresh,{[n]:1},mode);
+  a.deepEqual(r.controlContacts,isolated?[]:[{controls:['p'],ordinary:['q']}],mode);
+  a.deepEqual(r.conflicts,[],mode);
+  args[0].observations.reverse();args[0].groups.reverse();args[2].reverse();
+  a.deepEqual(inspect(...args).controlContacts,r.controlContacts);
+ }
+});
+
+test('Every 3-group link and control assignment, including transitive links',()=>{
+ const edges=[[0,1],[0,2],[1,2]],ids=[0,1,2];
+ let n=0;
+ for(let graph=0;graph<8;graph++)for(let ctrl=0;ctrl<7;ctrl++)for(let seen=0;seen<8;seen++){
+  const [c,,book]=inputs('unrelated');
+  ids.forEach(i=>{
+   c.groups[i].seen=!!(seen&(1<<i));
+   c.groups[i].dependsOn=[];
+   c.observations[i].control=!!(ctrl&(1<<i));
+  });
+  edges.forEach(([i,j],bit)=>{if(graph&(1<<bit))c.groups[i].dependsOn.push(c.groups[j].id)});
+  // With three groups, any two distinct edges connect all three.
+  const parts=graph===0?[[0],[1],[2]]:graph===1?[[0,1],[2]]:graph===2?[[0,2],[1]]:graph===4?[[1,2],[0]]:[[0,1,2]];
+  const mixed=parts.filter(g=>g.some(i=>c.observations[i].control)&&g.some(i=>!c.observations[i].control));
+  const fresh=parts.filter(g=>g.every(i=>!c.observations[i].control&&!c.groups[i].seen));
+  const r=inspect(c,undefined,book);
+  a.equal(r.controlContacts.length,mixed.length);
+  a.deepEqual(r.report.distinguish.pairs.byFresh,{[fresh.length]:1});
+  n++;
+ }
+ a.equal(n,448);
+});
