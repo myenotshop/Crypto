@@ -49,6 +49,8 @@
     "tools/hq110/joint/checks.cjs": "eaae75e21893b58592f6362838f9b6b946f54066b86943acc055aecad08b1306",
     "tools/hq110/joint/fixtures.cjs": "db41fb41b1900bdd72a761aa0480dd9483d1d23834cdc7a811a374c0c9bca88a",
     "tools/hq110/joint/oracle.cjs": "aab2257771a1d1c38fdd0ee1a7dfb1a5c22bf5f043798ed0e836d29031ba30c1",
+    "tools/hq110/learning/custodian.cjs": "76874558fded38d5d8e937f44c1d7f7de9dbdf2de2798858c22217843a31b425",
+    "tools/hq110/learning/custodian.test.cjs": "b11751372ede94ebbbd100dae4181c7e114f149d58049d4937f4c84669a24f49",
     "tools/hq110/learning/demo.cjs": "fd5f4b42a2b9074f2f506d1d2ea96485bc9bc9138dc1f510060b1c3af92f5564",
     "tools/hq110/learning/demo.json": "e8ae1d07896c760ef4166ee63ad0721c6f76c39b0971afbca6524cfddd9d58d1",
     "tools/hq110/learning/discover.cjs": "c7a7cf513f6edb6b1846b1893e00805c2c70f82e6030aa2b19deb8ea67d040a2",
