@@ -1,0 +1,895 @@
+{
+  "schema": "hq110.residual.output/1",
+  "title": "Выдуманный пример: метки на карточках. К рынку и уроку отношения не имеет",
+  "language": "выдуманный язык меток",
+  "counts": {
+    "variants": 4,
+    "observations": 10,
+    "valued": 10,
+    "situations": 9,
+    "independent": 2,
+    "controls": 2,
+    "groups": 4,
+    "clusters": 2,
+    "factors": 3,
+    "sources": 8,
+    "twins": 2,
+    "missingAnswers": 2,
+    "gaps": 14,
+    "issues": 1
+  },
+  "clusters": [
+    {
+      "id": "г1",
+      "groups": [
+        "г1",
+        "г2"
+      ],
+      "seen": true,
+      "observations": 4,
+      "controls": 0
+    },
+    {
+      "id": "г3",
+      "groups": [
+        "г3"
+      ],
+      "seen": false,
+      "observations": 6,
+      "controls": 0
+    },
+    {
+      "id": "к",
+      "groups": [
+        "к"
+      ],
+      "seen": false,
+      "observations": 0,
+      "controls": 2
+    }
+  ],
+  "unexplained": {
+    "total": {
+      "valued": 10,
+      "byAll": 2,
+      "bySome": 4,
+      "byNone": 3,
+      "undetermined": 1,
+      "noValue": 0,
+      "situations": {
+        "valued": 9,
+        "byNone": 3
+      }
+    },
+    "byCluster": [
+      {
+        "cluster": "г1",
+        "valued": 4,
+        "byAll": 1,
+        "bySome": 2,
+        "byNone": 1,
+        "undetermined": 0,
+        "variants": {
+          "explainAll": 0,
+          "neverContradicted": 0,
+          "unknown": 0,
+          "contradicted": 4,
+          "noRule": true
+        }
+      },
+      {
+        "cluster": "г3",
+        "valued": 6,
+        "byAll": 1,
+        "bySome": 2,
+        "byNone": 2,
+        "undetermined": 1,
+        "variants": {
+          "explainAll": 0,
+          "neverContradicted": 1,
+          "unknown": 0,
+          "contradicted": 3,
+          "noRule": false
+        }
+      }
+    ],
+    "byGroup": [
+      {
+        "group": "г1",
+        "cluster": "г1",
+        "valued": 2,
+        "byAll": 1,
+        "bySome": 1,
+        "byNone": 0,
+        "undetermined": 0,
+        "variants": {
+          "explainAll": 2,
+          "neverContradicted": 2,
+          "unknown": 0,
+          "contradicted": 2,
+          "noRule": false
+        }
+      },
+      {
+        "group": "г2",
+        "cluster": "г1",
+        "valued": 2,
+        "byAll": 0,
+        "bySome": 1,
+        "byNone": 1,
+        "undetermined": 0,
+        "variants": {
+          "explainAll": 0,
+          "neverContradicted": 0,
+          "unknown": 0,
+          "contradicted": 4,
+          "noRule": true
+        }
+      },
+      {
+        "group": "г3",
+        "cluster": "г3",
+        "valued": 6,
+        "byAll": 1,
+        "bySome": 2,
+        "byNone": 2,
+        "undetermined": 1,
+        "variants": {
+          "explainAll": 0,
+          "neverContradicted": 1,
+          "unknown": 0,
+          "contradicted": 3,
+          "noRule": false
+        }
+      }
+    ],
+    "list": [
+      {
+        "id": "н04",
+        "group": "г2",
+        "cluster": "г1",
+        "kind": "contradicted",
+        "answered": 4,
+        "abstained": 0,
+        "distinct": 1,
+        "situation": null,
+        "sources": [
+          "с4"
+        ]
+      },
+      {
+        "id": "н06",
+        "group": "г3",
+        "cluster": "г3",
+        "kind": "silent",
+        "answered": 0,
+        "abstained": 4,
+        "distinct": 0,
+        "situation": null,
+        "sources": [
+          "с3"
+        ]
+      },
+      {
+        "id": "н08",
+        "group": "г3",
+        "cluster": "г3",
+        "kind": "silent",
+        "answered": 0,
+        "abstained": 4,
+        "distinct": 0,
+        "situation": null,
+        "sources": [
+          "с8"
+        ]
+      }
+    ],
+    "undetermined": [
+      {
+        "id": "н07",
+        "group": "г3",
+        "cluster": "г3",
+        "missing": 2
+      }
+    ],
+    "variants": {
+      "explainAll": 0,
+      "neverContradicted": 0,
+      "unknown": 0,
+      "contradicted": 4,
+      "noRule": true
+    }
+  },
+  "distinguish": {
+    "complete": false,
+    "observations": [
+      {
+        "id": "н01",
+        "group": "г1",
+        "cluster": "г1",
+        "distinct": 1,
+        "abstained": 0,
+        "missing": 0,
+        "split": [
+          4
+        ],
+        "informative": false,
+        "softOnly": false
+      },
+      {
+        "id": "н02",
+        "group": "г1",
+        "cluster": "г1",
+        "distinct": 2,
+        "abstained": 0,
+        "missing": 0,
+        "split": [
+          2,
+          2
+        ],
+        "informative": true,
+        "softOnly": false
+      },
+      {
+        "id": "н03",
+        "group": "г2",
+        "cluster": "г1",
+        "distinct": 2,
+        "abstained": 0,
+        "missing": 0,
+        "split": [
+          2,
+          2
+        ],
+        "informative": true,
+        "softOnly": false
+      },
+      {
+        "id": "н04",
+        "group": "г2",
+        "cluster": "г1",
+        "distinct": 1,
+        "abstained": 0,
+        "missing": 0,
+        "split": [
+          4
+        ],
+        "informative": false,
+        "softOnly": false
+      },
+      {
+        "id": "н05",
+        "group": "г3",
+        "cluster": "г3",
+        "distinct": 1,
+        "abstained": 1,
+        "missing": 0,
+        "split": [
+          3
+        ],
+        "informative": false,
+        "softOnly": true
+      },
+      {
+        "id": "н06",
+        "group": "г3",
+        "cluster": "г3",
+        "distinct": 0,
+        "abstained": 4,
+        "missing": 0,
+        "split": [],
+        "informative": false,
+        "softOnly": false
+      },
+      {
+        "id": "н07",
+        "group": "г3",
+        "cluster": "г3",
+        "distinct": 0,
+        "abstained": 2,
+        "missing": 2,
+        "split": [],
+        "informative": false,
+        "softOnly": false
+      },
+      {
+        "id": "н08",
+        "group": "г3",
+        "cluster": "г3",
+        "distinct": 0,
+        "abstained": 4,
+        "missing": 0,
+        "split": [],
+        "informative": false,
+        "softOnly": false
+      },
+      {
+        "id": "н09",
+        "group": "г3",
+        "cluster": "г3",
+        "distinct": 1,
+        "abstained": 0,
+        "missing": 0,
+        "split": [
+          4
+        ],
+        "informative": false,
+        "softOnly": false
+      },
+      {
+        "id": "н10",
+        "group": "г3",
+        "cluster": "г3",
+        "distinct": 2,
+        "abstained": 0,
+        "missing": 0,
+        "split": [
+          3,
+          1
+        ],
+        "informative": true,
+        "softOnly": false
+      }
+    ],
+    "clusters": [
+      {
+        "cluster": "г1",
+        "observations": 4,
+        "informative": 2,
+        "softOnly": 0,
+        "classes": [
+          [
+            "в1",
+            "в2"
+          ],
+          [
+            "в3",
+            "в4"
+          ]
+        ]
+      },
+      {
+        "cluster": "г3",
+        "observations": 6,
+        "informative": 1,
+        "softOnly": 1,
+        "classes": [
+          [
+            "в1"
+          ],
+          [
+            "в2"
+          ],
+          [
+            "в3"
+          ],
+          [
+            "в4"
+          ]
+        ]
+      }
+    ],
+    "groups": [
+      {
+        "group": "г1",
+        "cluster": "г1",
+        "observations": 2,
+        "informative": 1,
+        "softOnly": 0,
+        "classes": [
+          [
+            "в1",
+            "в2"
+          ],
+          [
+            "в3",
+            "в4"
+          ]
+        ]
+      },
+      {
+        "group": "г2",
+        "cluster": "г1",
+        "observations": 2,
+        "informative": 1,
+        "softOnly": 0,
+        "classes": [
+          [
+            "в1",
+            "в2"
+          ],
+          [
+            "в3",
+            "в4"
+          ]
+        ]
+      },
+      {
+        "group": "г3",
+        "cluster": "г3",
+        "observations": 6,
+        "informative": 1,
+        "softOnly": 1,
+        "classes": [
+          [
+            "в1"
+          ],
+          [
+            "в2"
+          ],
+          [
+            "в3"
+          ],
+          [
+            "в4"
+          ]
+        ]
+      }
+    ],
+    "classes": [
+      [
+        "в1"
+      ],
+      [
+        "в2"
+      ],
+      [
+        "в3"
+      ],
+      [
+        "в4"
+      ]
+    ],
+    "pairs": {
+      "classes": 4,
+      "total": 6,
+      "min": 2,
+      "byHard": {
+        "0": 1,
+        "1": 3,
+        "2": 2
+      },
+      "byFresh": {
+        "0": 3,
+        "1": 3
+      },
+      "weak": [
+        {
+          "a": "в3",
+          "b": "в4",
+          "hard": [],
+          "soft": [
+            "г3"
+          ],
+          "unknown": [
+            "г3"
+          ],
+          "fresh": 0
+        },
+        {
+          "a": "в1",
+          "b": "в2",
+          "hard": [
+            "г3"
+          ],
+          "soft": [],
+          "unknown": [],
+          "fresh": 1
+        },
+        {
+          "a": "в2",
+          "b": "в3",
+          "hard": [
+            "г1"
+          ],
+          "soft": [],
+          "unknown": [
+            "г3"
+          ],
+          "fresh": 0
+        },
+        {
+          "a": "в2",
+          "b": "в4",
+          "hard": [
+            "г1"
+          ],
+          "soft": [
+            "г3"
+          ],
+          "unknown": [
+            "г3"
+          ],
+          "fresh": 0
+        }
+      ],
+      "weakTotal": 4,
+      "truncated": false
+    },
+    "factors": [
+      {
+        "id": "край",
+        "origin": "договорённость",
+        "fixed": false,
+        "values": [
+          "первый",
+          "последний"
+        ],
+        "pairs": 2,
+        "never": 1,
+        "soft": 1,
+        "unknown": 1,
+        "contexts": 2,
+        "contextsHard": 1,
+        "depends": true,
+        "clusters": [
+          {
+            "cluster": "г3",
+            "pairs": 1,
+            "seen": false
+          }
+        ],
+        "fresh": 1,
+        "byValues": [
+          {
+            "a": "первый",
+            "b": "последний",
+            "pairs": 2,
+            "never": 1,
+            "clusters": [
+              "г3"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "порог",
+        "origin": "договорённость",
+        "fixed": false,
+        "values": [
+          2,
+          3
+        ],
+        "pairs": 2,
+        "never": 0,
+        "soft": 0,
+        "unknown": 0,
+        "contexts": 2,
+        "contextsHard": 2,
+        "depends": false,
+        "clusters": [
+          {
+            "cluster": "г1",
+            "pairs": 2,
+            "seen": true
+          },
+          {
+            "cluster": "г3",
+            "pairs": 1,
+            "seen": false
+          }
+        ],
+        "fresh": 1,
+        "byValues": [
+          {
+            "a": 2,
+            "b": 3,
+            "pairs": 2,
+            "never": 0,
+            "clusters": [
+              "г1",
+              "г3"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "счёт",
+        "origin": "решение владельца",
+        "fixed": true,
+        "values": [
+          "три"
+        ],
+        "pairs": 0,
+        "never": 0,
+        "soft": 0,
+        "unknown": 0,
+        "contexts": 0,
+        "contextsHard": 0,
+        "depends": false,
+        "clusters": [],
+        "fresh": 0,
+        "byValues": []
+      }
+    ]
+  },
+  "sources": {
+    "given": true,
+    "total": 8,
+    "unused": [
+      "с7"
+    ],
+    "dismissed": [
+      {
+        "source": "с5",
+        "reason": "дословный повтор с2"
+      }
+    ],
+    "noReason": [
+      "с6"
+    ],
+    "linked": true,
+    "observedOnly": [
+      "с4",
+      "с8"
+    ],
+    "languageOnly": [],
+    "onlyUnexplained": [
+      "с4",
+      "с8"
+    ],
+    "unsourced": {
+      "variants": [],
+      "factors": [],
+      "observations": []
+    }
+  },
+  "outside": {
+    "vocabulary": true,
+    "independent": 2,
+    "inside": 1,
+    "uncomputed": 0,
+    "unvalued": 0,
+    "list": [
+      {
+        "id": "н08",
+        "group": "г3",
+        "cluster": "г3",
+        "observer": "читатель, не видевший вариантов",
+        "reasons": [
+          "terms",
+          "silent"
+        ],
+        "terms": [
+          "Г"
+        ],
+        "sources": [
+          "с8"
+        ]
+      }
+    ],
+    "terms": [
+      {
+        "term": "Г",
+        "observations": [
+          "н08"
+        ]
+      }
+    ]
+  },
+  "twins": [
+    {
+      "id": "п1",
+      "observations": [
+        "н01",
+        "н09"
+      ],
+      "stable": 4,
+      "hard": [],
+      "soft": [],
+      "unknown": 0,
+      "valueDiffers": false
+    },
+    {
+      "id": "п2",
+      "observations": [
+        "н02",
+        "н10"
+      ],
+      "stable": 3,
+      "hard": [
+        "в2"
+      ],
+      "soft": [],
+      "unknown": 0,
+      "valueDiffers": false
+    }
+  ],
+  "controls": {
+    "total": 2,
+    "valued": 2,
+    "bySome": 1,
+    "byNone": 1,
+    "undetermined": 0,
+    "explained": [
+      "к01"
+    ]
+  },
+  "gaps": [
+    {
+      "id": "F:край",
+      "kind": "factor-weak",
+      "address": {
+        "factor": "край",
+        "clusters": [
+          "г3"
+        ]
+      },
+      "unknown": "скоплений, где значения развилки различаются: 1 при нужных 2.",
+      "related": {
+        "values": [
+          "первый",
+          "последний"
+        ]
+      }
+    },
+    {
+      "id": "M:п2",
+      "kind": "twin",
+      "address": {
+        "twin": "п2",
+        "observations": [
+          "н02",
+          "н10"
+        ]
+      },
+      "unknown": "ответ меняют вариантов: 1.",
+      "related": {
+        "variants": [
+          "в2"
+        ]
+      }
+    },
+    {
+      "id": "N",
+      "kind": "no-rule",
+      "address": {},
+      "unknown": "каждый вариант расходится хотя бы с одним раскрытым значением: все раскрытые наблюдения вместе не объясняет ни одно правило.",
+      "related": {}
+    },
+    {
+      "id": "N:г1",
+      "kind": "no-rule-cluster",
+      "address": {
+        "cluster": "г1"
+      },
+      "unknown": "внутри скопления каждый вариант расходится хотя бы с одним раскрытым значением.",
+      "related": {}
+    },
+    {
+      "id": "O:н08",
+      "kind": "outside",
+      "address": {
+        "observation": "н08",
+        "group": "г3",
+        "cluster": "г3",
+        "sources": [
+          "с8"
+        ]
+      },
+      "unknown": "независимое наблюдение вне языка: terms, silent.",
+      "related": {
+        "terms": [
+          "Г"
+        ]
+      }
+    },
+    {
+      "id": "R:н04",
+      "kind": "unexplained",
+      "address": {
+        "observation": "н04",
+        "group": "г2",
+        "cluster": "г1",
+        "sources": [
+          "с4"
+        ]
+      },
+      "unknown": "ни один вариант не даёт раскрытого значения: все ответившие отвечают иначе.",
+      "related": {}
+    },
+    {
+      "id": "R:н06",
+      "kind": "unexplained",
+      "address": {
+        "observation": "н06",
+        "group": "г3",
+        "cluster": "г3",
+        "sources": [
+          "с3"
+        ]
+      },
+      "unknown": "раскрытое значение есть, но ни один вариант не отвечает.",
+      "related": {}
+    },
+    {
+      "id": "R:н08",
+      "kind": "unexplained",
+      "address": {
+        "observation": "н08",
+        "group": "г3",
+        "cluster": "г3",
+        "sources": [
+          "с8"
+        ]
+      },
+      "unknown": "раскрытое значение есть, но ни один вариант не отвечает.",
+      "related": {}
+    },
+    {
+      "id": "S:с4",
+      "kind": "source-no-rule",
+      "address": {
+        "source": "с4"
+      },
+      "unknown": "на источник ссылаются только наблюдения: связанного с ним варианта или развилки нет.",
+      "related": {
+        "observations": [
+          "н04"
+        ]
+      }
+    },
+    {
+      "id": "S:с6",
+      "kind": "source-no-reason",
+      "address": {
+        "source": "с6"
+      },
+      "unknown": "источник отсеян без причины.",
+      "related": {}
+    },
+    {
+      "id": "S:с7",
+      "kind": "source",
+      "address": {
+        "source": "с7"
+      },
+      "unknown": "источник не использован ни вариантом, ни наблюдением и не отсеян.",
+      "related": {}
+    },
+    {
+      "id": "S:с8",
+      "kind": "source-no-rule",
+      "address": {
+        "source": "с8"
+      },
+      "unknown": "на источник ссылаются только наблюдения: связанного с ним варианта или развилки нет.",
+      "related": {
+        "observations": [
+          "н08"
+        ]
+      }
+    },
+    {
+      "id": "T:Г",
+      "kind": "term",
+      "address": {
+        "term": "Г"
+      },
+      "unknown": "слова нет в словаре языка.",
+      "related": {
+        "observations": [
+          "н08"
+        ]
+      }
+    },
+    {
+      "id": "U:н07",
+      "kind": "undetermined",
+      "address": {
+        "observation": "н07",
+        "group": "г3",
+        "cluster": "г3"
+      },
+      "unknown": "посчитаны не все ответы (нет 2 из 4), вывод невозможен.",
+      "related": {}
+    }
+  ],
+  "issues": [
+    {
+      "code": "missingAnswers",
+      "where": "answers",
+      "text": "не посчитано ответов: 2; выводы по этим местам помечены как неизвестные"
+    }
+  ]
+}
