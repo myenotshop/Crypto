@@ -61,3 +61,16 @@ test('Late reply cannot complete the second control after an attempted extension
  a.throws(()=>active.verify(late),/stale/);
  a.equal(active.state(),'uncorroborated');
 });
+test('Restricted monitor rejects extrapolation, validates a separate judge and restores measurements',()=>{
+ const m=open(['size'],{features:['size'],sources:['teacher']});
+ for(let i=1;i<=4;i++){
+  m.append(obs(2*i,i===1?null:i*10,'learn'));
+  if(i===1)m.append({id:'i2',kind:'measure',field:'size',value:10,available:5,at:5,source:'teacher'});
+  m.append({...fb(i*2,+(i>2),'teacher'),at:4*i+2});
+ }
+ const c={text:m.save(),receipt:m.head(),skill:'box',judge:'critic',expires:100};
+ const g=watch(c);
+ g.ask(obs(10,12));g.verify(fb(10,0));g.ask(obs(11,35));g.verify(fb(11,1));
+ const h=resume(c,g.save(),g.head());a.equal(h.state(),'observing');
+ a.equal(h.ask(obs(12,39)).value,1);a.equal(h.ask(obs(13,4000)).reason,'outside_range');
+});

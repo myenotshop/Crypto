@@ -36,6 +36,7 @@ function explore(text,receipt,skill){
  const observed=new Map(),families=new Set(),labels=new Map(),used=new Set();
  let contradictory=false,pending=0;
  for(const {e} of ledger){
+  need(e.kind!=='measure','binary research requires complete inputs');
   if(e.kind==='observe'){
    families.add(e.family);
    if(e.skill===skill){

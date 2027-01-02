@@ -10,15 +10,25 @@ function watch({text,receipt,skill,judge,expires}){
  need(id(skill)&&id(judge)&&Number.isSafeInteger(expires)&&expires>(ledger.at(-1)?.e.at??-1),'scope');
  const sources=new Set(),vectors=new Set(),pending=new Map(),checked=new Set();
  const key=x=>JSON.stringify(schema.names.map(n=>x[n]));
- const training=new Set();
+ const training=new Set(),inputs=new Map();
  for(const {e} of ledger){
   if(e.kind==='feedback'){sources.add(e.source);training.delete(e.id)}
+  else if(e.kind==='measure'){sources.add(e.source);inputs.get(e.id).x[e.field]=e.value}
   else{
    if(e.split==='learn')training.add(e.id);
-   vectors.add(key(e.x));
+   inputs.set(e.id,e);
   }
  }
  need(sources.size&&!sources.has(judge)&&!training.size,'independent source and complete training required');
+ const range=new Map(schema.names.map(n=>[n,[Infinity,-Infinity]]));
+ for(const e of inputs.values()){
+  vectors.add(key(e.x));
+  if(e.skill!==skill||e.split!=='learn')continue;
+  for(const [name,bounds] of range){
+   const value=e.x[name];if(value===null)continue;
+   bounds[0]=Math.min(bounds[0],value);bounds[1]=Math.max(bounds[1],value);
+  }
+ }
  let stopped=false;
  const state=()=>stopped?'quarantine':checked.size===2?'observing':'uncorroborated';
  function ask(e){
@@ -28,10 +38,12 @@ function watch({text,receipt,skill,judge,expires}){
   const before=state();
   const {answer}=m.append(e);
   vectors.add(vector);
-  pending.set(e.id,answer.value);
+  // In the source-restricted path, extrapolation cannot count as a control or an answer.
+  const outside=schema.policy!==null&&[...range].some(([n,[lo,hi]])=>e.x[n]!==null&&(e.x[n]<lo||e.x[n]>hi));
+  pending.set(e.id,outside?null:answer.value);
   // Do not expose the candidate class until both polarities have independent support.
-  const available=before==='observing';
-  return {state:before,id:e.id,value:available?answer.value:null,reason:available?answer.reason:before,
+  const available=before==='observing'&&!outside;
+  return {state:before,id:e.id,value:available?answer.value:null,reason:outside?'outside_range':available?answer.reason:before,
    candidate:receipt,execution:false};
  }
  function verify(e){

@@ -44,10 +44,18 @@ function decide(features,history,x){
  if(new Set(choices.map(c=>c.vote)).size!==1)return reply('disagree');
  return reply('consensus',choices[0].vote);
 }
-function open(names){
+function open(names,policy=null){
+ if(policy!==null){
+  exact(policy,'sources features');
+  need(Array.isArray(policy.sources)&&policy.sources.length>0,'sources');
+  policy=clone(policy);for(const id of policy.sources)ident(id);
+  need(Array.isArray(policy.features)&&JSON.stringify(policy.features)===JSON.stringify(names),'feature manifest');
+ }
  need(Array.isArray(names)&&names.length>0&&names.length<=32&&new Set(names).size===names.length,'features');
- names=Array.from(names);for(const n of names)ident(n);
- const schema={format:'enot-research-cut-v2',names},ledger=[],seen=new Map(),families=new Set(),learned=new Map();
+ names=Array.from(names);for(const n of names){
+  ident(n);need(!/^(?:y|verdict|correct|label|target|truth|answer|result|outcome|future)[_0-9]*$/.test(n),'outcome field');
+ }
+ const schema={format:'enot-research-cut-v3',names,policy},ledger=[],seen=new Map(),families=new Set(),learned=new Map();
  let head=hash(schema),last=-1;
  function append(input){
   const e=clone(input);
@@ -62,11 +70,22 @@ function open(names){
    for(const n of names)need(e.x[n]===null||(Number.isFinite(e.x[n])&&!Object.is(e.x[n],-0)),'value');
    const rows=learned.get(e.skill)||[];
    answer={version:head,...decide(names,rows,e.x)};
-   commit=()=>{seen.set(e.id,{e,answered:false});families.add(e.family)};
+   commit=()=>{seen.set(e.id,{e:clone(e),answered:false});families.add(e.family)};
+  }else if(e.kind==='measure'){
+   exact(e,'kind id at available field value source');ident(e.source);time(e.available);
+   const prior=seen.get(e.id);
+   need(prior&&!prior.answered&&e.available>=prior.e.at&&e.available<=e.at,'measurement time');
+   need(names.includes(e.field)&&prior.e.x[e.field]===null&&Number.isFinite(e.value)&&!Object.is(e.value,-0),'measurement');
+   if(policy)need(policy.sources.includes(e.source),'source');
+   const x={...prior.e.x,[e.field]:e.value};
+   // A follow-up, never a second family or a retroactive edit to the first answer.
+   answer={version:head,followUp:true,...decide(names,learned.get(prior.e.skill)||[],x)};
+   commit=()=>{prior.e.x=x};
   }else{
    exact(e,'kind id at y source');ident(e.source);
    need(e.kind==='feedback'&&(e.y===0||e.y===1)&&!Object.is(e.y,-0),'feedback');
    const prior=seen.get(e.id);need(prior&&!prior.answered,'orphan or duplicate');
+   if(policy&&prior.e.split==='learn')need(policy.sources.includes(e.source),'source');
    const {skill,x,split}=prior.e;
    commit=()=>{
     prior.answered=true;
@@ -86,10 +105,10 @@ function open(names){
 // The reference must come from the caller's prior receipt, separately from the file.
 // A fork at a former receipt never mutates the original run.
 function restore(text,receipt,forkAt=receipt){
- const doc=JSON.parse(text);exact(doc,'schema ledger head');exact(doc.schema,'format names');
- need(doc.schema.format==='enot-research-cut-v2' && Array.isArray(doc.ledger),'version');
+ const doc=JSON.parse(text);exact(doc,'schema ledger head');exact(doc.schema,'format names policy');
+ need(doc.schema.format==='enot-research-cut-v3' && Array.isArray(doc.ledger),'version');
  need(doc.head===receipt,'receipt');
- const replay=open(doc.schema.names);let cut=replay.head()===forkAt?0:-1;
+ const replay=open(doc.schema.names,doc.schema.policy);let cut=replay.head()===forkAt?0:-1;
  for(const [i,row] of doc.ledger.entries()){
   exact(row,'e answer head');
   const {answer,head}=replay.append(row.e);
@@ -98,7 +117,7 @@ function restore(text,receipt,forkAt=receipt){
  }
  need(replay.head()===receipt&&cut>=0,'history');
  if(forkAt===receipt)return replay;
- const fork=open(doc.schema.names);
+ const fork=open(doc.schema.names,doc.schema.policy);
  for(const {e} of doc.ledger.slice(0,cut))fork.append(e);
  return fork;
 }

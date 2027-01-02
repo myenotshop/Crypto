@@ -58,3 +58,39 @@ test('A missing training coordinate must not create agreement',()=>{
  // The fifth label independently rules out a cut on tone.
  n.append(fb(5,0));assert.equal(n.append(sample(6,1,6)).answer.value,0);
 });
+test('Partner example. A truthful incomplete observation must not turn uncertainty into a wrong answer',()=>{
+ const m=open(['width','tone']);
+ for(const [j,[x,y,z]] of [[1,3,0],[2,1,0],[8,7,1],[9,9,1]].entries()){
+  m.append(sample(j+1,x,y));m.append(fb(j+1,z));
+ }
+ {
+  const q={...sample(5,9,2),split:'probe'};
+  assert.equal(m.append(q).answer.reason,'disagree');
+ }
+ m.append(sample(6,null,2));m.append(fb(6,0));
+ assert.equal(m.append({...sample(7,9,2),split:'probe'}).answer.reason,'disagree');
+});
+test('Answer a measurement request once before feedback and replay the unchanged earlier answer',()=>{
+ const m=prepared(),q=sample(5,null,1);
+ const first=m.append(q);assert.deepEqual(first.answer.ask,['width']);
+ const event={kind:'measure',id:q.id,field:'width',value:1,source:'observer',at:11,available:11};
+ for(const bad of [{...event,available:12},{...event,field:'tone'},{...event,id:'none'}])assert.throws(()=>m.append(bad));
+ const r=m.append(event);
+ assert.equal(r.answer.value,0);assert.equal(r.answer.followUp,true);
+ assert.throws(()=>m.append({...event,at:12}));
+ m.append({...fb(5,0),at:13});
+ assert.deepEqual(JSON.parse(m.save()).ledger.at(-3).answer,first.answer);
+ assert.equal(JSON.parse(m.save()).ledger.at(-3).e.x.width,null);
+ const copy=restore(m.save(),m.head());
+ assert.deepEqual(copy.append(sample(8,2,1)).answer.counts,[3,2]);
+ assert.throws(()=>copy.append({...event,at:17}));
+});
+test('Restricted research supports a frozen list of features and training sources',()=>{
+ for(const name of ['y','label2','verdict','correct','target_1'])assert.throws(()=>open(['width',name]));
+ const policy={features:['width','tone'],sources:['judge']};
+ assert.throws(()=>open(['width','renamed'],policy));
+ const m=open(policy.features,policy);m.append(sample(1));
+ policy.sources.push('other');
+ assert.throws(()=>m.append({...fb(1,0),source:'other'}));
+ m.append(fb(1,0));assert.equal(restore(m.save(),m.head()).head(),m.head());
+});

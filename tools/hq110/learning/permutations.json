@@ -1,0 +1,133 @@
+{
+  "engine": "enot-research-cut-v3",
+  "legend": "C=correct, W=wrong, -=abstain. Only changed labels in speaking/answers/wrong.",
+  "distinctJointVectors": 180,
+  "a": {
+    "fullDemo": {
+      "original": "001101",
+      "permutations": 720,
+      "unchanged": 36,
+      "changed": 684,
+      "distinctVectors": 20,
+      "distinctChangedVectors": 19,
+      "ordersPerVector": 36,
+      "speaking": 108,
+      "speakingPercent": 15.789473684210526,
+      "distinctSpeakingVectors": 3,
+      "probesPerOrder": 8,
+      "answers": 504,
+      "wrong": 360,
+      "wrongPercent": 71.42857142857143,
+      "abstained": 4968,
+      "speakingVectors": [
+        {
+          "vector": "010110",
+          "verdicts": "CW--C-W-"
+        },
+        {
+          "vector": "101001",
+          "verdicts": "WC--W-C-"
+        },
+        {
+          "vector": "110010",
+          "verdicts": "WWWWWW--"
+        }
+      ]
+    },
+    "completeInputsOnly": {
+      "original": "001101",
+      "permutations": 720,
+      "unchanged": 36,
+      "changed": 684,
+      "distinctVectors": 20,
+      "distinctChangedVectors": 19,
+      "ordersPerVector": 36,
+      "speaking": 108,
+      "speakingPercent": 15.789473684210526,
+      "distinctSpeakingVectors": 3,
+      "probesPerOrder": 7,
+      "answers": 504,
+      "wrong": 360,
+      "wrongPercent": 71.42857142857143,
+      "abstained": 4284,
+      "speakingVectors": [
+        {
+          "vector": "010110",
+          "verdicts": "CW--C-W"
+        },
+        {
+          "vector": "101001",
+          "verdicts": "WC--W-C"
+        },
+        {
+          "vector": "110010",
+          "verdicts": "WWWWWW-"
+        }
+      ]
+    }
+  },
+  "b": {
+    "fullDemo": {
+      "original": "101001",
+      "permutations": 720,
+      "unchanged": 36,
+      "changed": 684,
+      "distinctVectors": 20,
+      "distinctChangedVectors": 19,
+      "ordersPerVector": 36,
+      "speaking": 108,
+      "speakingPercent": 15.789473684210526,
+      "distinctSpeakingVectors": 3,
+      "probesPerOrder": 6,
+      "answers": 360,
+      "wrong": 252,
+      "wrongPercent": 70,
+      "abstained": 3744,
+      "speakingVectors": [
+        {
+          "vector": "001101",
+          "verdicts": "--WC-C"
+        },
+        {
+          "vector": "010110",
+          "verdicts": "WWWW--"
+        },
+        {
+          "vector": "110010",
+          "verdicts": "--CW-W"
+        }
+      ]
+    },
+    "completeInputsOnly": {
+      "original": "101001",
+      "permutations": 720,
+      "unchanged": 36,
+      "changed": 684,
+      "distinctVectors": 20,
+      "distinctChangedVectors": 19,
+      "ordersPerVector": 36,
+      "speaking": 108,
+      "speakingPercent": 15.789473684210526,
+      "distinctSpeakingVectors": 3,
+      "probesPerOrder": 5,
+      "answers": 288,
+      "wrong": 216,
+      "wrongPercent": 75,
+      "abstained": 3132,
+      "speakingVectors": [
+        {
+          "vector": "001101",
+          "verdicts": "--WC-"
+        },
+        {
+          "vector": "010110",
+          "verdicts": "WWWW-"
+        },
+        {
+          "vector": "110010",
+          "verdicts": "--CW-"
+        }
+      ]
+    }
+  }
+}
