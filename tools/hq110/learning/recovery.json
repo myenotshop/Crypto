@@ -1,0 +1,140 @@
+[
+  {
+    "start": 65,
+    "task": "threshold",
+    "full": {
+      "correct": 1360,
+      "wrong": 0,
+      "abstain": 688
+    },
+    "absent": {
+      "correct": 0,
+      "wrong": 0,
+      "abstain": 2048
+    },
+    "returned": {
+      "correct": 1360,
+      "wrong": 0,
+      "abstain": 688
+    },
+    "requestedPerArm": 192,
+    "received": 192,
+    "compared": 2048,
+    "different": 0
+  },
+  {
+    "start": 65,
+    "task": "band",
+    "full": {
+      "correct": 14,
+      "wrong": 0,
+      "abstain": 2034
+    },
+    "absent": {
+      "correct": 0,
+      "wrong": 0,
+      "abstain": 2048
+    },
+    "returned": {
+      "correct": 14,
+      "wrong": 0,
+      "abstain": 2034
+    },
+    "requestedPerArm": 192,
+    "received": 192,
+    "compared": 2048,
+    "different": 0
+  },
+  {
+    "start": 65,
+    "task": "reversed",
+    "full": {
+      "correct": 0,
+      "wrong": 1360,
+      "abstain": 688
+    },
+    "absent": {
+      "correct": 0,
+      "wrong": 0,
+      "abstain": 2048
+    },
+    "returned": {
+      "correct": 0,
+      "wrong": 1360,
+      "abstain": 688
+    },
+    "requestedPerArm": 192,
+    "received": 192,
+    "compared": 2048,
+    "different": 0
+  },
+  {
+    "start": 129,
+    "task": "threshold",
+    "full": {
+      "correct": 1428,
+      "wrong": 0,
+      "abstain": 620
+    },
+    "absent": {
+      "correct": 0,
+      "wrong": 0,
+      "abstain": 2048
+    },
+    "returned": {
+      "correct": 1428,
+      "wrong": 0,
+      "abstain": 620
+    },
+    "requestedPerArm": 192,
+    "received": 192,
+    "compared": 2048,
+    "different": 0
+  },
+  {
+    "start": 129,
+    "task": "band",
+    "full": {
+      "correct": 39,
+      "wrong": 0,
+      "abstain": 2009
+    },
+    "absent": {
+      "correct": 0,
+      "wrong": 0,
+      "abstain": 2048
+    },
+    "returned": {
+      "correct": 39,
+      "wrong": 0,
+      "abstain": 2009
+    },
+    "requestedPerArm": 192,
+    "received": 192,
+    "compared": 2048,
+    "different": 0
+  },
+  {
+    "start": 129,
+    "task": "reversed",
+    "full": {
+      "correct": 0,
+      "wrong": 1428,
+      "abstain": 620
+    },
+    "absent": {
+      "correct": 0,
+      "wrong": 0,
+      "abstain": 2048
+    },
+    "returned": {
+      "correct": 0,
+      "wrong": 1428,
+      "abstain": 620
+    },
+    "requestedPerArm": 192,
+    "received": 192,
+    "compared": 2048,
+    "different": 0
+  }
+]
