@@ -1,0 +1,122 @@
+[
+  {
+    "batch": 1,
+    "flip": false,
+    "mislead": false,
+    "correct": 16,
+    "wrong": 0,
+    "abstain": 0,
+    "waiting": 0,
+    "state": "observing"
+  },
+  {
+    "batch": 4,
+    "flip": false,
+    "mislead": false,
+    "correct": 4,
+    "wrong": 0,
+    "abstain": 12,
+    "waiting": 12,
+    "state": "observing"
+  },
+  {
+    "batch": 16,
+    "flip": false,
+    "mislead": false,
+    "correct": 1,
+    "wrong": 0,
+    "abstain": 15,
+    "waiting": 15,
+    "state": "observing"
+  },
+  {
+    "batch": 0,
+    "flip": false,
+    "mislead": false,
+    "correct": 1,
+    "wrong": 0,
+    "abstain": 15,
+    "waiting": 15,
+    "state": "observing"
+  },
+  {
+    "batch": 1,
+    "flip": true,
+    "mislead": false,
+    "correct": 0,
+    "wrong": 1,
+    "abstain": 15,
+    "waiting": 0,
+    "state": "quarantine"
+  },
+  {
+    "batch": 4,
+    "flip": true,
+    "mislead": false,
+    "correct": 0,
+    "wrong": 1,
+    "abstain": 15,
+    "waiting": 3,
+    "state": "quarantine"
+  },
+  {
+    "batch": 16,
+    "flip": true,
+    "mislead": false,
+    "correct": 0,
+    "wrong": 1,
+    "abstain": 15,
+    "waiting": 15,
+    "state": "quarantine"
+  },
+  {
+    "batch": 0,
+    "flip": true,
+    "mislead": false,
+    "correct": 0,
+    "wrong": 1,
+    "abstain": 15,
+    "waiting": 15,
+    "state": "observing"
+  },
+  {
+    "batch": 1,
+    "flip": true,
+    "mislead": true,
+    "correct": 0,
+    "wrong": 16,
+    "abstain": 0,
+    "waiting": 0,
+    "state": "observing"
+  },
+  {
+    "batch": 4,
+    "flip": true,
+    "mislead": true,
+    "correct": 0,
+    "wrong": 4,
+    "abstain": 12,
+    "waiting": 12,
+    "state": "observing"
+  },
+  {
+    "batch": 16,
+    "flip": true,
+    "mislead": true,
+    "correct": 0,
+    "wrong": 1,
+    "abstain": 15,
+    "waiting": 15,
+    "state": "observing"
+  },
+  {
+    "batch": 0,
+    "flip": true,
+    "mislead": true,
+    "correct": 0,
+    "wrong": 1,
+    "abstain": 15,
+    "waiting": 15,
+    "state": "observing"
+  }
+]

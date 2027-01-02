@@ -37,7 +37,7 @@ function watch(config){
    bounds[0]=Math.min(bounds[0],value);bounds[1]=Math.max(bounds[1],value);
   }
  }
- let stopped=false;
+ let stopped=false,inFlight=null;
  const state=()=>stopped?'quarantine':checked.size===2?'observing':'uncorroborated';
  function ask(input){
   const e=structuredClone(input);
@@ -51,8 +51,11 @@ function watch(config){
   const outside=[...range].some(([n,[lo,hi]])=>e.x[n]!==null&&(e.x[n]<lo||e.x[n]>hi));
   pending.set(e.id,outside?null:answer.value);
   // Do not expose the candidate class until both polarities have independent support.
-  const available=before==='observing'&&!outside;
-  return {state:before,id:e.id,value:available?answer.value:null,reason:outside?'outside_range':available?answer.reason:before,
+  // Only a displayed, unresolved class consumes the single open slot.
+  const waiting=before==='observing'&&inFlight!==null&&!outside&&answer.value!==null;
+  const available=before==='observing'&&!outside&&!waiting;
+  if(available&&answer.value!==null)inFlight=e.id;
+  return {state:before,id:e.id,value:available?answer.value:null,reason:outside?'outside_range':waiting?'awaiting_verdict':available?answer.reason:before,
    candidate:receipt,execution:false};
  }
  function verify(input){
@@ -62,6 +65,7 @@ function watch(config){
   history.push(e);
   const guess=pending.get(e.id);
   pending.delete(e.id);
+  if(inFlight===e.id)inFlight=null;
   if(guess!==null){
    if(guess!==e.y)stopped=true;
    else checked.add(guess);
@@ -69,10 +73,10 @@ function watch(config){
   return state();
  }
  // Freeze the policy in the external receipt as well as the complete event history.
- const head=()=>createHash('sha256').update(JSON.stringify(['watch3',receipt,skill,judge,expires,m.head()])).digest('hex');
+ const head=()=>createHash('sha256').update(JSON.stringify(['watch4',receipt,skill,judge,expires,m.head()])).digest('hex');
  // Custodian only. Recompute the hidden classes on replay instead of serializing
  // model answers or a copy of the underlying training set.
- const save=()=>JSON.stringify({format:'watch3',events:history});
+ const save=()=>JSON.stringify({format:'watch4',events:history});
  return {ask,verify,state,head,save};
 }
 // Resume only with a prior receipt for the WHOLE monitoring history.
@@ -80,7 +84,7 @@ function watch(config){
 function resume(config,log,receipt){
  const doc=JSON.parse(log);
  fields(doc,'format events');
- need(doc.format==='watch3'&&Array.isArray(doc.events),'version');
+ need(doc.format==='watch4'&&Array.isArray(doc.events),'version');
  const out=watch(config);
  for(const e of doc.events)e.kind==='observe'?out.ask(e):out.verify(e);
  need(out.head()===receipt,'receipt mismatch');

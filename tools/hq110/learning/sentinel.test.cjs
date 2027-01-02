@@ -88,7 +88,7 @@ test('Recovery record contains inputs only. It cannot count an outlier as confir
  const c=config(),g=watch(c),first=obs(5,11);
  a.equal(g.ask(first).value,null);
  const snapshot=g.save();first.x.size=37;
- a.deepEqual(JSON.parse(snapshot),{format:'watch3',events:[obs(5,11)]});
+ a.deepEqual(JSON.parse(snapshot),{format:'watch4',events:[obs(5,11)]});
  a.equal(g.save(),snapshot);
  const r=resume(c,snapshot,g.head());
  a.equal(r.verify(fb(5,0)),'uncorroborated');
@@ -104,4 +104,28 @@ test('Recovery record contains inputs only. It cannot count an outlier as confir
  a.throws(()=>resume(c,c.text,h.head()));
  a.throws(()=>resume(c,JSON.stringify({...doc,accepted:true}),h.head()));
  doc.events[0].x.size=15;a.throws(()=>resume(c,JSON.stringify(doc),h.head()),/receipt/);
+});
+
+test('A hidden reply does not free a different outstanding answer, even after restart',()=>{
+ const c=config(),g=watch(c);
+ g.ask(obs(5,11));g.verify(fb(5,0));g.ask(obs(6,38));g.verify(fb(6,1));
+ a.equal(g.ask(obs(7,39)).value,1);
+ const h=resume(c,g.save(),g.head());
+ a.equal(h.ask(obs(8,12)).reason,'awaiting_verdict');
+ h.verify(fb(8,0));
+ a.equal(h.ask(obs(9,13)).value,null);
+ a.throws(()=>h.verify({...fb(7,1,'teacher'),at:19}));
+ a.equal(h.ask(obs(10,14)).value,null);
+ h.verify({...fb(7,1),at:21});
+ a.equal(h.ask(obs(11,15)).value,0);
+});
+test('Stable and inverted rule. Correct or misleading judge. With or without restart on every example',()=>{
+ const {compare}=require('./lag.cjs'),result=compare();
+ a.deepEqual(compare(true),result);a.deepEqual(result,require('./lag.json'));
+ for(const r of result){
+  const capacity=r.batch?16/r.batch:1;
+  a.equal(r.correct,r.flip?0:capacity);
+  a.equal(r.wrong,!r.flip?0:r.mislead?capacity:1);
+  a.equal(r.state,r.flip&&!r.mislead&&r.batch?'quarantine':'observing');
+ }
 });
