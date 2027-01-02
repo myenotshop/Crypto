@@ -52,6 +52,13 @@ function close(state,rows,i,tf,cfg,opt,price,why){
 }
 const amount=(equity,price,stop,cfg)=>Math.min((cfg.stake||equity)*cfg.risk/(Math.abs(price-stop)+side(cfg)*(price+stop)),equity*cfg.leverage/price);
 const enough=(equity,price,stop,cfg)=>amount(equity,price,stop,cfg)*price>=cfg.least*(1-1e-9)&&equity>=(cfg.stake||0)*cfg.risk*(1-1e-9);
+// Одна проверка открытия для предварительного показа, восстановления и наблюдения.
+function entry(equity,{d,stop,bar:t},price,cfg){
+ const risk=d*(price-stop);
+ if(!(risk>0))return {why:'gap'};
+ if(!enough(equity,price,stop,cfg))return {why:'money'};
+ return {pos:{d,t,entry:price,stop,target:price+d*cfg.target*risk,risk,qty:amount(equity,price,stop,cfg)}};
+}
 // Конец данных. why 'delisted': монету сняли с торгов. bad: худшая цена последних суток или стоп, что хуже.
 function finish(state,rows,tf,cfg=base,opt={},why='delisted',bad=false){
  state.plan=null;
@@ -68,22 +75,21 @@ function finish(state,rows,tf,cfg=base,opt={},why='delisted',bad=false){
 }
 // Обработать закрытые свечи после state.cursor. Состояние обычный JSON, его можно сохранить и продолжить.
 function advance(state,rows,tf,cfg=base,opt={}){
+ // admission передаёт только наблюдатель. Реконструкция оставляет план до следующей свечи.
+ const strict=Object.hasOwn(opt,'admission'),proof=opt.admission;
+ if(strict&&state.plan)throw Error('Нельзя переносить непроверенный план в режим наблюдения.');
  const at=opt.at||decisions(rows,cfg.width),out=[];
  let i=rows.findIndex(r=>r[0]>state.cursor);
  if(i<0)return out;
  for(;i<rows.length;i++){
   const [t,o,h,l,c]=rows[i];
   if(state.plan){
-   const p=state.plan,risk=p.d*(o-p.stop);
+   const p=state.plan;
    if(t!==p.bar)throw Error('Пропущена свеча входа.');
+   const result=entry(state.equity,p,o,cfg);
    state.plan=null;
-   if(risk<=0)out.push({type:'skip',t,d:p.d,why:'gap'});
-   else if(!enough(state.equity,o,p.stop,cfg))out.push({type:'skip',t,d:p.d,why:'money'});
-   else{
-    const qty=amount(state.equity,o,p.stop,cfg);
-    state.pos={d:p.d,t,entry:o,stop:p.stop,target:o+p.d*cfg.target*risk,risk,qty};
-    out.push({type:'enter',...state.pos});
-   }
+   if(result.why)out.push({type:'skip',t,d:p.d,why:result.why});
+   else{state.pos=result.pos;out.push({type:'enter',...state.pos})}
   }
   const p=state.pos;
   if(p){
@@ -105,21 +111,36 @@ function advance(state,rows,tf,cfg=base,opt={}){
    const share=side(cfg)*2*c/Math.abs(c-stop);
    if(!(share<=cfg.maxCost)){skip('cost',{share});continue}
    if(opt.now-known>cfg.late){skip('late');continue}
+   // При догоняющем расчёте нельзя принять прошлое открытие за текущее.
+   if(strict&&(proof?.fresh!==true||proof.open?.[0]!==known||!Number.isSafeInteger(opt.now)||
+    opt.now<known||opt.now>=M.next(known,tf)||!(Number.isFinite(proof.open[1])&&proof.open[1]>0))){
+    skip('unverified');continue;
+   }
    // Вносим столько раз, сколько нужно на заявку. Если не помогут и десять, не вносим ничего.
    let times=0;
    while(times<=10&&!enough(state.equity+times*state.start,c,stop,cfg))times++;
    if(times>(cfg.refill?10:0)){skip('money');continue}
+   const plan={d,stop,bar:known};
+   let admitted;
+   if(strict){
+    let equity=state.equity;
+    for(let j=0;j<times;j++)equity+=state.start;
+    admitted=entry(equity,plan,proof.open[1],cfg);
+    if(admitted.why){skip(admitted.why);continue}
+   }
    for(;times;times--){
     state.equity+=state.start;state.deposited+=state.start;state.refills++;
     out.push({type:'refill',t:known,amount:state.start,equity:state.equity,deposited:state.deposited,count:state.refills});
    }
-   state.plan={d,stop,bar:known};
    out.push({type:'plan',t:known,d,stop,tag:s.tag,other:s.other,point:s.t,price:c,share});
+   // Увидели открытие. В той же записи учитываем виртуальный вход, без чтения теней новой свечи.
+   if(strict){state.pos=admitted.pos;out.push({type:'enter',...state.pos})}
+   else state.plan=plan;
   }
   state.cursor=t;
  }
  return out;
 }
-return {base,create,decisions,advance,finish,atr};
+return {base,create,decisions,advance,finish,atr,entry,enough};
 })();
 if(typeof module!=='undefined')module.exports=Trade;

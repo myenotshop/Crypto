@@ -45,6 +45,7 @@ function read(text){
   try{rec=JSON.parse(body)}catch{}
   if(!rec||rec.n!==s.n+1){broken='Журнал повреждён.';break}
   if((s.n===0)!==(rec.k==='open')||!KINDS.includes(rec.k)||rec.k==='open'&&rec.v!==FORMAT){broken='Журнал другого формата.';break}
+  if((s.open||rec).requireVerified&&rec.state?.plan){broken='В журнале наблюдения остался неподтверждённый план.';break}
   apply(s,rec,hash);good+=Buffer.byteLength(row)+1;
  }
  // Пустой журнал с хвостом: обрывок нашей первой строки или чужой файл.
@@ -61,7 +62,10 @@ function restore(text,t){
 const GONE='Журнал пропал или стал короче. Жду его возвращения.',lost=why=>Object.assign(Error(why),{halt:true});
 // io: read, append, cut, size. get — запрос к источнику. local — часы компьютера.
 // plan: {symbol,tf,risk,refill} нужен только новому журналу. refill:false — без автопополнения, это записано в журнал навсегда.
-function open({io,get,local=Date.now,mono=()=>performance.now(),engine,source,plan,account=()=>crypto.randomBytes(6).toString('hex')}){
+// requireVerified относится ко всему журналу. Прежний режим предназначен для реконструкции.
+function open({io,get,local=Date.now,mono=()=>performance.now(),engine,source,plan,requireVerified=false,account=()=>crypto.randomBytes(6).toString('hex')}){
+ if(typeof requireVerified!=='boolean')throw Error('Не задан режим проверки наблюдения.');
+ if(requireVerified)engine+=':verified-v2';
  let s,dead='',stuck=false,size=0,seg=null,trouble='',price=null,busy=null,last=null,begun=false,failed=false,anchor=null,answer=null;
  // Время биржи считаем от последнего удачного ответа. Часы компьютера могут прыгнуть, а внутренний счётчик стоит, пока компьютер спит. Верим большему.
  const age=()=>Math.max(mono()-anchor.m,local()-anchor.l),clock=()=>Math.round(anchor?anchor.t+age():local()+(s.shift||0));
@@ -120,12 +124,13 @@ function open({io,get,local=Date.now,mono=()=>performance.now(),engine,source,pl
   size+=Buffer.byteLength(x.text);apply(s,JSON.parse(x.text.slice(17)),x.hash);
  }
  function load(){
-  let text;dead='';seg=null;last=null;
+  let text;dead='';seg=null;last=null;still=null;looked=null;price=null;
   try{text=io.read()}catch(e){if(e.crash)throw e;s||=fresh();dead='Журнал не читается.';return}
   // Уже виденная история обязана быть на месте: пустой файл вместо неё не новый журнал.
   if(size){const b=Buffer.from(text).subarray(0,size),row=b.subarray(b.lastIndexOf(10,size-2)+1).toString();if(b.length<size||row.slice(0,16)!==s.hash){dead=GONE;return}}
   const j=read(text);s=j.s;size=j.good;
   if(j.broken){dead=j.broken;stuck=true}
+  else if(s.open&&(s.open.requireVerified??false)!==requireVerified){dead='Другой режим проверки наблюдения, этот журнал только для просмотра.';stuck=true}
   else if(s.open&&s.open.engine!==engine){dead='Правила Енота обновились, этот журнал только для просмотра.';stuck=true}
   else if(s.open&&s.open.source!==source){dead='Журнал вёлся по другому источнику.';stuck=true}
   if(dead)return;
@@ -148,7 +153,7 @@ function open({io,get,local=Date.now,mono=()=>performance.now(),engine,source,pl
   const {symbol,tf,risk}=plan,step=Source.size(tf),d=await src.pull(symbol,tf,(Math.floor(clock()/step)-Source.BACK)*step,signal);
   if(d.closed.length<100)throw Error('У этой пары мало истории.');
   // Решения только с этой минуты: прошлое в журнал не попадает.
-  put({k:'open',v:FORMAT,engine,source,account:account(),symbol,tf,risk,...(plan.refill===false?{refill:false}:{}),t:d.now,shift:d.shift,state:Trade.create(1000,d.closed.at(-1)[0])});
+  put({k:'open',v:FORMAT,engine,source,...(requireVerified?{requireVerified:true}:{}),account:account(),symbol,tf,risk,...(plan.refill===false?{refill:false}:{}),t:d.now,shift:d.shift,state:Trade.create(1000,d.closed.at(-1)[0])});
   put({k:'start',t:d.now});begun=true;return d;
  }
  async function round(signal){
@@ -159,7 +164,6 @@ function open({io,get,local=Date.now,mono=()=>performance.now(),engine,source,pl
   }
   const base=s.trade,want=s.closing,{symbol,tf}=s.open,{cursor}=base,from=Math.min(deal(base)??cursor,cursor);
   let d=await src.since(symbol,tf,cursor,cursor,signal);
-  moving(d);
   // Серверы биржи расходятся на доли секунды. Больше секунды назад — старый ответ.
   if(d.now<seenAt()-1000)throw Error('Пришёл устаревший ответ Binance.');
   d.now=Math.max(d.now,seenAt());
@@ -172,10 +176,14 @@ function open({io,get,local=Date.now,mono=()=>performance.now(),engine,source,pl
   // Пока ждали ответ, команда могла отменить план.
   if(s.trade!==base)throw Object.assign(Error('Состояние изменилось во время запроса.'),{again:true});
   if(failed&&d.now-seenAt()>HOLE&&!s.notes.has('source')){flush();put({k:'lost',t:d.now,why:'source',text:trouble})}
-  meet(d);saw(d.now,d.shift);
+  // Опрос с ошибкой ставок или со сменой состояния не подтверждает движение цены.
+  moving(d);meet(d);saw(d.now,d.shift);
+  const decisionAt=requireVerified?clock():d.now;
   let x=clone(base),events=[];
   if(news){
-   events=Trade.advance(x,d.closed,tf,rules(),{funding,now:d.now});
+   const opt={funding,now:decisionAt};
+   if(requireVerified)opt.admission={fresh:alive()&&d.trades>0,open:d.open};
+   events=Trade.advance(x,d.closed,tf,rules(),opt);
    if(s.mode!=='auto')for(const e of events)if(e.why==='late')e.why=s.mode;
   }
   if(settle&&s.closing===want&&deal(x)===want.deal&&d.open){
@@ -189,7 +197,7 @@ function open({io,get,local=Date.now,mono=()=>performance.now(),engine,source,pl
   if(news||events.length){
    if(!Virtual.agree([...s.events,...events],x)){dead='Расчёт не сошёлся с журналом.';stuck=true;throw lost(dead)}
    const bars=d.closed.filter(r=>r[0]>cursor),late=bars.filter(r=>d.now-next(r[0],tf)>LATE).length;
-   put({k:'step',now:d.now,bars:bars.length,late,events:events.map(e=>({...e,seen:d.now,intime:d.now-(e.type==='enter'||['gap','money'].includes(e.why)?next(e.t,tf):e.t)<=LATE})),state:x});
+   put({k:'step',now:decisionAt,bars:bars.length,late,events:events.map(e=>({...e,seen:decisionAt,intime:decisionAt-(!requireVerified&&(e.type==='enter'||['gap','money'].includes(e.why))?next(e.t,tf):e.t)<=LATE})),state:x});
   }
   last=d.now;price=d.open;
  }
@@ -248,12 +256,11 @@ function open({io,get,local=Date.now,mono=()=>performance.now(),engine,source,pl
   return {ok,why};
  }
  const note=rec=>{try{put({...rec,t:clock()});return true}catch(e){if(!e.halt)throw e;return false}};
- // Позиция сейчас. План становится позицией по открытию своей свечи, в журнал вход попадёт после её закрытия.
+ // В режиме реконструкции предварительный показ до закрытия свечи проверяет те же условия входа.
  function now(){
   const {pos,plan}=s.trade;if(pos)return pos;
   if(!plan||price?.[0]!==plan.bar)return null;
-  const risk=plan.d*(price[1]-plan.stop);
-  return risk>0?{d:plan.d,t:price[0],entry:price[1],stop:plan.stop,risk,target:price[1]+plan.d*Trade.base.target*risk}:null;
+  return Trade.entry(s.trade.equity,plan,price[1],rules()).pos??null;
  }
  function view(known){
   if(!s.open)return {open:false,dead,trouble,now:clock()};
@@ -261,6 +268,7 @@ function open({io,get,local=Date.now,mono=()=>performance.now(),engine,source,pl
   const hole=t-seenAt()>HOLE?{from:seenAt(),to:null,why:[...(s.notes.size?s.notes:[dead?'disk':'source'])],trade:deal(s.trade)!==null}:null,gaps=[...s.gaps,...(hole?[hole]:[])];
   const away=gaps.reduce((a,g)=>a+(g.to??t)-g.from,0),skips=s.events.filter(e=>e.type==='skip'),done=s.events.filter(e=>e.type==='exit');
   return {open:true,account:s.open.account,source:s.open.source,symbol:s.open.symbol,tf:s.open.tf,risk:s.open.risk,refill:s.open.refill!==false,since:s.open.t,now:t,n:s.n,mark:s.mark,
+   requireVerified:s.open.requireVerified===true,unverified:skips.filter(e=>e.why==='unverified').length,fundingVerified:false,
    // Экран присылает последнюю виденную запись. Если её здесь нет, он видел другую, более новую историю.
    same:stuck||!known||known.account!==s.open.account||s.marks.get(known.n)===known.hash,
    mode:s.mode,modeVersion:s.modeVersion,deal:deal(s.trade),version:s.version,closing:!!s.closing,holding:p,plan:p?null:s.trade.plan&&{...s.trade.plan,started:t>=s.trade.plan.bar},price:up?price?.[4]??null:null,

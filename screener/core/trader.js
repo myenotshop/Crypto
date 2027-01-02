@@ -1,7 +1,7 @@
 'use strict';
-// Живая пробная сделка. Считает trade.js, здесь только данные, запись и показ. Запросы идут через get радара.
+// Учебная реконструкция в браузере. Виртуальные решения с проверкой наблюдения ведёт служба.
 (()=>{
-const el=id=>document.getElementById('tr'+id),KEY='enot-trial-v1',ENGINE='/* ENGINE_ID */',FRAMES=['5m','15m','1h','4h'],EVERY=15000;
+const el=id=>document.getElementById('tr'+id),ENGINE='/* ENGINE_ID */:shadow-v1',KEY='enot-trial-'+ENGINE,FRAMES=['5m','15m','1h','4h'],EVERY=15000;
 const {frames}=Market,{clock,stamp,money}=EnotChart,{size,BACK}=Source,{pull,since,rates}=Source.make(get);
 let log=null,open=null,timer=0,job=null,writer=false,shift=0,bad='',view=null,checkedAt=0,sure=false;
 const name=s=>s.slice(0,-4),num=(x,d=2)=>(x>0?'+':x<0?'−':'')+Math.abs(x).toFixed(d).replace('.',',');
@@ -13,7 +13,8 @@ function read(){
   const x=JSON.parse(raw);
   if(x.v!==1||!FRAMES.includes(x.tf)||Market.ticker(x.symbol)!==x.symbol||!Array.isArray(x.events)||!Number.isFinite(x.state?.equity)||!Number.isSafeInteger(x.state.cursor))throw 0;
   log=x;
-  if(x.engine===ENGINE&&!Virtual.agree(x.events,x.state))bad='Журнал не сходится со своим счётом, продолжать нельзя. Скачай его и начни новый.';
+  if(x.engine!==ENGINE||x.mode!=='shadow'||x.fundingVerified!==false)bad='Журнал другого режима. Доступна только выгрузка.';
+  else if(!Virtual.agree(x.events,x.state))bad='Журнал не сходится со своим счётом, продолжать нельзя. Скачай его и начни новый.';
  }catch{bad='Журнал повреждён. Скачай его и начни новый.'}
 }
 function write(x){
@@ -25,7 +26,8 @@ function write(x){
 const words={
  trend:e=>e.d>0?'Есть HL, но последний максимум '+(e.other||'ещё не найден')+'. Тренда вверх нет.':'Есть LH, но последний минимум '+(e.other||'ещё не найден')+'. Тренда вниз нет.',
  cost:e=>'Стоп слишком близко: расходы заберут '+Math.round(e.share*100)+'% риска.',busy:()=>'Прежняя сделка ещё открыта.',
- gap:()=>'Свеча открылась уже за стопом.',short:()=>'Мало свечей для расчёта стопа.',money:()=>'Денег не хватает даже после пополнения.',late:()=>'Увидел решение поздно, задним числом не вхожу.',
+ gap:()=>'Свеча открылась уже за стопом.',short:()=>'Мало свечей для расчёта стопа.',money:()=>'Объём меньше допустимого.',late:()=>'Увидел решение поздно, задним числом не вхожу.',
+ unverified:()=>'Свежесть цены или открытие нужной свечи не подтверждены. Вход пропущен.',
  pause:()=>'Пауза, новых входов нет.',manual:()=>'Управляет Стас, новых входов нет.',stas:()=>'Стас отменил план до открытия свечи.'};
 const outs={stop:'Стоп',target:'Цель',gap:'Открытие за стопом',both:'В одной свече и стоп, и цель, считаю стоп',delisted:'Монету сняли с торгов, последняя цена',end:'Конец данных',stas:'Закрыл Стас'};
 const way=d=>d>0?'Лонг':'Шорт';
@@ -66,29 +68,31 @@ function feed(state,text){el('Feed').dataset.state=state;el('Feed').textContent=
 function holding(){
  const s=log?.state;if(!s)return null;
  if(s.pos)return s.pos;
- if(s.plan&&open&&open[0]===s.plan.bar){const risk=s.plan.d*(open[1]-s.plan.stop);return risk>0?{d:s.plan.d,t:open[0],entry:open[1],stop:s.plan.stop,risk,target:open[1]+s.plan.d*Trade.base.target*risk}:null}
+ if(s.plan&&open&&open[0]===s.plan.bar)return Trade.entry(s.equity,s.plan,open[1],{...Trade.base,risk:log.risk}).pos??null;
  return null;
 }
-// Что известно о защите. Без свежей сверки уверенности нет, даже если в журнале стоит стоп.
+// У браузерной реконструкции нет доказательства непрерывного наблюдения.
 function shield(p,hit,dig){
  const box=el('Guard'),show=(state,text)=>{box.hidden=!text;box.dataset.state=state;box.textContent=text};
  if(!log)return show('','');
  const last=checkedAt?' Последняя сверка в '+clock(checkedAt)+'.':'';
- if(bad||!sure)return show('unknown',(log.state.pos||log.state.plan?'Защита неизвестна.':'Сверки с биржей нет.')+last+' Новых входов нет.');
- if(!p)return show('none',log.state.plan?'Жду открытия свечи, стоп задан заранее: '+money(log.state.plan.stop,dig)+'.':'Позиции нет, защищать нечего.');
- show(hit?'hit':'ok',(hit?'Стоп задет: ':'Защита стоит: виртуальный стоп ')+money(p.stop,dig)+', сверено в '+clock(checkedAt)+'.');
+ if(bad||!sure)return show('unknown','Сверки нет. Защита неизвестна.'+last);
+ if(!p)return show('none',log.state.plan?'Есть план, допустимый вход пока не подтверждён.':'Расчётной позиции нет.');
+ show(hit?'hit':'unknown',(hit?'Цена коснулась расчётного стопа ':'Расчётный стоп ')+money(p.stop,dig)+'. Защита неизвестна.'+last);
 }
 // Итоги и строки журнала. Ими же пользуется экран службы.
-function stats(sum,skips,meanR){
+function stats(sum,skips,meanR,eligible=false){
+ if(!eligible)return [['Закрыто сделок',sum.trades],['Отказов',skips],['Финансовый итог','неизвестен','bad']];
  const usd=x=>money(x,2)+' USDT',part=x=>' ('+(x*100).toFixed(1).replace('.',',')+'%)',sign=x=>x>0?'+':x<0?'−':'';
  return [['Внесено',usd(sum.deposited)],['Из них пополнений',sum.refills?sum.refills+' на '+usd(sum.deposited-sum.start):'0'],['Стало',usd(sum.equity)],['Заработано',usd(sum.earned)+part(sum.earnedShare)],['Потеряно',usd(sum.lost)+part(sum.lostShare)],['Итог',sign(sum.net)+usd(Math.abs(sum.net))+part(Math.abs(sum.netShare)).replace('(','('+sign(sum.net))],['Закрыто сделок',sum.trades],['В плюсе',sum.trades?sum.wins:'—'],['В среднем после расходов',sum.trades?num(meanR)+' R':'—'],['Отказов',skips]];
 }
-function rows(events,dig){
+function rows(events,dig,eligible=false){
  return events.slice(-60).reverse().map(e=>{
   const tr=document.createElement('tr'),late=e.type!=='enter'&&!e.intime?' Досчитано позже по свечам.':'';
-  const cells=e.type==='skip'?['Отказ','',words[e.why](e)]:e.type==='plan'?['План: '+way(e.d).toLowerCase(),'',(e.d>0?'HL после HH':'LH после LL')+', расходы '+Math.round(e.share*100)+'% риска.']:
-   e.type==='refill'?['Пополнение',money(e.amount,0)+' USDT','Денег не хватало на заявку. Внесено всего '+money(e.deposited,0)+' USDT. Это не заработок.']:
-   e.type==='enter'?[way(e.d)+' · вход','',money(e.entry,dig)+', стоп '+money(e.stop,dig)+', цель '+money(e.target,dig)]:[way(e.d)+' · выход',num(e.netR)+' R',outs[e.why]+', '+money(e.price,dig)+'. Чистыми '+num(e.net)+' USDT.'];
+  const cells=e.type==='skip'?['Отказ','',words[e.why]?.(e)||'Причина неизвестна.']:e.type==='plan'?['План · '+way(e.d).toLowerCase(),'',(e.d>0?'HL после HH':'LH после LL')+', комиссия и проскальзывание по модели '+Math.round(e.share*100)+'% риска.']:
+   e.type==='refill'?['Пополнение модели',eligible?money(e.amount,0)+' USDT':'','Не хватало на минимальный объём.']:
+   e.type==='enter'?[way(e.d)+' · расчётный вход','',money(e.entry,dig)+', стоп '+money(e.stop,dig)+', цель '+money(e.target,dig)+(e.seen?' · увидели '+stamp(e.seen):'')]:
+   [way(e.d)+' · выход',eligible?num(e.netR)+' R':'Неизвестен',outs[e.why]+', '+money(e.price,dig)+'.'+(eligible?' Чистыми '+num(e.net)+' USDT.':'')];
   [stamp(e.t),...cells.slice(0,2),cells[2]+late].forEach(x=>{const td=document.createElement('td');td.textContent=x;tr.append(td)});return tr;
  });
 }
@@ -96,21 +100,21 @@ function paint(){
  const idle=!log,v=view,can=v&&v.live&&FRAMES.includes(v.tf);
  el('Start').hidden=el('RiskBox').hidden=!idle;el('Start').disabled=!can||!writer||!!bad;
  el('Start').textContent=can?'Включить на '+name(v.symbol)+' · '+frames[v.tf]:'Включить';
- for(const id of ['Stop','File'])el(id).hidden=idle&&!bad;
+ el('File').hidden=idle&&!bad;el('Stop').hidden=idle&&!bad||!!log&&(log.engine!==ENGINE||log.mode!=='shadow'||log.fundingVerified!==false);
  el('Show').hidden=idle||v?.symbol===log.symbol&&v?.tf===log.tf&&v.live;
  el('Stats').hidden=el('Box').hidden=idle;
  el('Where').textContent=idle?'':name(log.symbol)+' · '+frames[log.tf]+' · риск '+Math.round((log.risk||Trade.base.risk)*100)+'% · с '+stamp(log.since);
  if(bad){el('Now').textContent=bad;shield();return draw()}
  if(idle){shield();
-  el('Now').textContent=!writer?'Енот уже наблюдает в другой вкладке.':can?'Енот будет сам решать на каждой закрытой свече, входить или нет, и записывать причину.':'Включи живой рынок и интервал 5 м, 15 м, 1 ч или 4 ч.';
+  el('Now').textContent=!writer?'Расчёт уже идёт в другой вкладке.':can?'Здесь воспроизводим решения по свечам. Для проверки свежести нужна служба.':'Включи живой рынок и интервал 5 м, 15 м, 1 ч или 4 ч.';
   return draw();
  }
  const p=holding(),dig=Math.max(2,Market.decimals([[0,...(p?[p.entry]:[1])]])),done=log.events.filter(e=>e.type==='exit'),last=log.events.at(-1);
  shield(p,p&&open&&(p.d>0?open[3]<=p.stop:open[2]>=p.stop),dig);
  if(p){
-  const c=open?.[4],r=c?p.d*(c-p.entry)/p.risk:null,hit=open&&(p.d>0?open[3]<=p.stop:open[2]>=p.stop),goal=open&&(p.d>0?open[2]>=p.target:open[3]<=p.target);
-  el('Now').textContent=way(p.d)+' от '+money(p.entry,dig)+' · стоп '+money(p.stop,dig)+' · цель '+money(p.target,dig)+(hit?' · стоп задет, запишу после закрытия свечи':goal?' · цель задета, запишу после закрытия свечи':r===null?'':' · сейчас '+num(r)+' R до расходов');
- }else el('Now').textContent=log.state.plan?'План: '+way(log.state.plan.d).toLowerCase()+' по открытию свечи.':!last?'Жду первую структурную точку. Пока не вхожу.':last.type==='skip'?'Не вхожу. '+words[last.why](last):last.type==='exit'?outs[last.why]+' · '+num(last.netR)+' R после расходов. Жду следующую точку.':'Жду следующую точку.';
+  const hit=open&&(p.d>0?open[3]<=p.stop:open[2]>=p.stop),goal=open&&(p.d>0?open[2]>=p.target:open[3]<=p.target);
+  el('Now').textContent='По модели · '+way(p.d)+' от '+money(p.entry,dig)+' · стоп '+money(p.stop,dig)+' · цель '+money(p.target,dig)+(hit?' · стоп задет, запишу после закрытия свечи':goal?' · цель задета, запишу после закрытия свечи':'');
+ }else el('Now').textContent=log.state.plan?'План · '+way(log.state.plan.d).toLowerCase()+' по открытию свечи.':!last?'Жду первую структурную точку. Пока не вхожу.':last.type==='skip'?'Не вхожу. '+(words[last.why]?.(last)||'Причина неизвестна.'):last.type==='exit'?outs[last.why]+'. Жду следующую точку.':'Жду следующую точку.';
  el('Stats').replaceChildren(...stats(Virtual.summary(log.events),log.events.filter(e=>e.type==='skip').length+(log.forgotten||0),done.reduce((s,e)=>s+e.netR,0)/done.length).map(([k,x])=>{const d=document.createElement('div'),a=document.createElement('small'),b=document.createElement('b');a.textContent=k+' ';b.textContent=x;d.append(a,b);return d}));
  el('Rows').replaceChildren(...rows(log.events,dig));
  draw();
@@ -127,14 +131,14 @@ function draw(){
  const times=new Set(view?.rows.map(r=>r[0])),pins=[];
  for(const e of events){
   if(e.type==='enter'&&times.has(e.t))pins.push({time:e.t/1000,position:e.d>0?'belowBar':'aboveBar',shape:e.d>0?'arrowUp':'arrowDown',color:'#8db6ff',text:way(e.d)});
-  if(e.type==='exit'&&times.has(e.bar))pins.push({time:e.bar/1000,position:e.d>0?'aboveBar':'belowBar',shape:'square',color:e.net>0?'#65e2bf':'#ff9988',text:num(e.netR,1)+' R'});
+  if(e.type==='exit'&&times.has(e.bar))pins.push({time:e.bar/1000,position:e.d>0?'aboveBar':'belowBar',shape:'square',color:'#a2b0c7',text:'Выход модели'});
  }
  arrows.setMarkers(pins.sort((a,b)=>a.time-b.time));
  if(p)for(const [price,color,title] of [[p.entry,'#8db6ff','вход'],[p.stop,'#ff9988','стоп'],[p.target,'#65e2bf','цель']])
   lines.push(EnotChart.candles.createPriceLine({price,color,title,lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true}));
  document.getElementById('trial').dataset.pins=pins.length;
 }
-window.EnotTrial={way,num,stats,rows};
+window.EnotTrial={way,num,stats,rows,hasJournal:()=>!!log||!!bad||el('Archives').childElementCount>0};
 EnotChart.onDraw(v=>{view=v;paint()});
 el('Start').onclick=async()=>{
  if(!view||!writer||log)return;
@@ -146,16 +150,25 @@ el('Start').onclick=async()=>{
   // Решения только с этой минуты: прошлое в журнал не попадает.
   // initialCursor нужен сверке: если час сменился между запросами времени и свечей, по since его не восстановить.
   const initialCursor=d.closed.at(-1)[0];
-  write({v:1,engine:ENGINE,symbol,tf,risk:Number(el('Risk').value),since:d.now,initialCursor,state:Trade.create(1000,initialCursor),events:[]});EnotChart.trades(true);step();
+  write({v:1,engine:ENGINE,mode:'shadow',fundingVerified:false,symbol,tf,risk:Number(el('Risk').value),since:d.now,initialCursor,state:Trade.create(1000,initialCursor),events:[]});EnotChart.trades(true);step();
  }catch(e){feed('lost',e instanceof TypeError?'Нет связи с Binance.':e.message);paint()}
 };
 el('Show').onclick=()=>EnotChart.open(log.symbol,log.tf);
-function save(){
- let raw='';try{raw=localStorage.getItem(KEY)||''}catch{}
+function save(key=KEY){
+ let raw='';try{raw=localStorage.getItem(key)||''}catch{}
+ if(!raw)return;
  const url=URL.createObjectURL(new Blob([raw],{type:'application/json'})),a=document.createElement('a');
- a.href=url;a.download='enot-trial-'+(log?name(log.symbol)+'-'+log.tf:'broken')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
+ a.href=url;a.download=key+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
 }
-el('File').onclick=save;
+el('File').onclick=()=>save();
+// Прежние журналы остаются в своих ячейках. Завершение текущего опыта их не удаляет.
+try{
+ for(let i=0;i<localStorage.length;i++){
+  const k=localStorage.key(i);
+  if(k===KEY||!/^enot-trial-(v1|[a-f0-9]{12}:shadow-v1)$/.test(k))continue;
+  const b=document.createElement('button');b.type='button';b.textContent='Скачать прежний журнал '+k.slice(11);b.onclick=()=>save(k);el('Archives').append(b);
+ }
+}catch{}
 el('Stop').onclick=()=>{
  if(!confirm('Закончить наблюдение и начать с чистого счёта? Журнал сначала скачается файлом.'))return;
  save();clearTimeout(timer);job?.abort();job=null;
@@ -165,7 +178,6 @@ el('Stop').onclick=()=>{
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&log&&writer&&!job)step()});
 function begin(){
  writer=true;read();
- if(log&&log.engine!==ENGINE){bad='Правила Енота обновились. Скачай старый журнал и нажми «Закончить», чтобы начать новый.'}
  step();
 }
 // Пишет только одна вкладка, иначе журналы перетрут друг друга.
@@ -179,7 +191,7 @@ if(navigator.locks)navigator.locks.request('enot-trial',{ifAvailable:true},lock=
 const T=/* TRIALS */null,$=id=>document.getElementById(id),whole=x=>Math.round(x).toLocaleString('ru-RU'),part=x=>(x*100).toFixed(1).replace('.',',')+'%',sign=x=>x>0?'+':x<0?'−':'',sum=x=>sign(x)+whole(Math.abs(x));
 const names={history:'30 месяцев подряд',fixed:'Постоянный риск, плечо 10',months:'Каждый месяц новый счёт',random:'Случайный рынок'};
 const main=T.packs.filter(p=>p.pack==='history');
-$('vaVerdict').textContent=T.packs.some(p=>p.pack!=='random'&&p.net>0)?'Есть пачки с плюсом, нужна новая проверка':'Сейчас виртуальный счёт теряет деньги';
+$('vaVerdict').textContent='Расчёт по известным расходам. Финансовый итог неизвестен.';
 $('vaWhy').textContent=main.map(p=>'Риск '+p.risk*100+'% на сделку: внесли '+whole(p.deposited)+' USDT, стало '+whole(p.equity)+', итог '+sign(p.net)+whole(Math.abs(p.net))+' USDT, '+sign(p.net)+part(Math.abs(p.netShare))+'. До расходов '+sum(p.net+p.costs)+', расходы забрали '+whole(p.costs)+'.').join(' ');
 for(const f of T.frames){const tr=document.createElement('tr');for(const c of [{'15m':'15 м','1h':'1 ч','4h':'4 ч'}[f.tf],f.risk*100+'%',whole(f.deposited),sum(f.net+f.costs),'−'+whole(f.costs),sum(f.net),whole(f.trades)]){const td=document.createElement('td');td.textContent=c;tr.append(td)}$('vaFrames').append(tr)}
 for(const p of T.packs){
@@ -193,9 +205,9 @@ for(const p of T.packs){
 (()=>{
 const P=/* PROGRESS */null,$=id=>document.getElementById(id),V=P.versions,main=V.find(v=>v.main);
 const names={'15m':'15 м','1h':'1 ч','4h':'4 ч'},f=(x,d=3)=>(x>0?'+':x<0?'−':'')+Math.abs(x).toFixed(d).replace('.',','),label=v=>names[v.tf]+' · точка ±'+v.width;
-const good=V.filter(v=>v.interval[0]>0),day=t=>new Date(t).toLocaleDateString('ru-RU',{timeZone:'UTC',month:'2-digit',year:'numeric'});
+const day=t=>new Date(t).toLocaleDateString('ru-RU',{timeZone:'UTC',month:'2-digit',year:'numeric'});
 $('pfScope').textContent=P.symbols.map(s=>s.slice(0,-4)).join(', ')+' · '+day(P.from)+' — '+day(P.to-1);
-$('pfVerdict').textContent=good.length?'Есть версии с плюсом, нужна новая проверка':'Пока Енот не зарабатывает';
+$('pfVerdict').textContent='Полнота списаний не проверена. Финансовый итог неизвестен.';
 $('pfWhy').textContent='Основная версия, '+label(main)+': '+main.trades.toLocaleString('ru-RU')+' сделок. До расходов '+f(main.grossR)+' R на сделку, после расходов '+f(main.netR)+' R. '+
  (main.coin.beaten>=.95?'Структура угадывает направление лучше монетки, но ':'Структура не отличима от монетки, и ')+'комиссия с проскальзыванием забирают '+f(main.costR).slice(1)+' R.';
 const all=V.flatMap(v=>[...v.interval,v.coin.low,v.coin.high]),lo=Math.min(...all,0)-.01,hi=Math.max(...all,0)+.01,L=122,H=34,bottom=V.length*H+8;

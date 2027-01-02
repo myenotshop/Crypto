@@ -18,8 +18,8 @@ function validate(rows,f){
  }
  return rows;
 }
-// Ответ klines и время биржи → закрытые свечи и текущая. Раз пришла следующая свеча, предыдущая закрыта,
-// даже если время биржи прочитано мгновением раньше.
+// Время среза неизменно. После validate начало последней свечи равно концу предпоследней.
+// Если часы прочитаны чуть раньше, только потоковый источник может запросить новый срез.
 function parse(raw,f,now){
  if(!Number.isSafeInteger(now))throw Error('Нет времени биржи.');
  if(!Array.isArray(raw)||!raw.length)throw Error('Binance не прислал свечи.');
@@ -27,6 +27,7 @@ function parse(raw,f,now){
   if(!Array.isArray(x)||next(x[0],f)!==x[6]+1)throw Error('Неверное время закрытия свечи.');
   return [x[0],...x.slice(1,5).map(Number),Number(x[7])||0];
  }),f);
+ if(rows.at(-1)[0]>now)throw Object.assign(Error('Свечи опережают время среза. Повторить запрос в потоке.'),{code:'KLINE_AHEAD'});
  const end=next(rows.at(-1)[0],f);
  if(now-end>Math.min(120000,end-rows.at(-1)[0]))throw Error('Последняя свеча устарела.');
  const open=end>now?rows.pop():null;

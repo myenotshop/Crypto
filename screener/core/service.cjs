@@ -1,6 +1,6 @@
 'use strict';
 // Енот без экрана. Правила в SERVICE.md. Адрес только 127.0.0.1, заявок и ключей биржи нет.
-// node service.cjs ПАПКА --pair BTCUSDT --tf 1h --risk 1     новое наблюдение
+// node service.cjs НОВАЯ_ПАПКА --pair BTCUSDT --tf 1h --risk 1     новое наблюдение
 // то же с --no-refill                                       без автопополнения счёта
 // node service.cjs ПАПКА                                     продолжить прежнее
 // node service.cjs ПАПКА --code                              ещё и новый код, если все устройства потеряны
@@ -74,6 +74,35 @@ function devices(file,keeper,now){
    return noted||saved?{ok:true,why:''}:{ok:false,why:'Отозвано до перезапуска: диск не пишет.'};
   }};
 }
+// Как в build.cjs. В самой записи Keeper дополнительно различает режимы допуска.
+const engineId=()=>hash(['trade.js','market.js','account.js'].map(f=>fs.readFileSync(path.join(__dirname,f),'utf8')).join('')).slice(0,12);
+const observe=options=>Keeper.open({...options,engine:engineId(),requireVerified:true});
+// Старый экран не различает отказ unverified и неподтверждённые расходы.
+function pageFor(read,engine=engineId()){
+ let html;
+ try{html=read()}catch{return {status:503,why:'Не удалось прочитать Enot.html. Проверь сборку экрана.'}}
+ if(!html.includes('<meta name="enot-service" content="verified-v2">')||!html.includes("ENGINE='"+engine+":shadow-v1'")){
+  return {status:503,why:'Экран и служба разных версий. Нужна новая сборка Enot.html.'};
+ }
+ return {status:200,html};
+}
+const different='Для нового наблюдения укажи новую папку. Прежний журнал оставь для просмотра.';
+function unavailable(v){
+ if(!v.open||v.dead)return v.dead||'Наблюдение ещё не началось.';
+ if(!v.requireVerified||v.source!=='binance')return 'Учебные данные не участвуют в оценке.';
+ if(v.fundingVerified!==true)return 'Календарь списаний не подтверждён. Финансовый результат неизвестен.';
+ return '';
+}
+// Сам журнал нужен для продолжения расчёта и проверки. Непроверенные итоги за его пределы не передаём.
+function screen(v){
+ if(!v.open||!unavailable(v))return v;
+ const events=v.events.map(e=>{
+  if(e.type==='exit')return {type:e.type,t:e.t,seen:e.seen,intime:e.intime,opened:e.opened,d:e.d,why:e.why,price:e.price};
+  if(e.type==='refill')return {type:e.type,t:e.t,seen:e.seen,intime:e.intime};
+  return e;
+ });
+ return {...v,summary:{trades:v.summary.trades},meanR:null,events};
+}
 async function serve({dir,port=8757,plan,source=BINANCE,local=Date.now,speed=1,mono=()=>performance.now()*speed,poll=POLL,say=console.log,code:ask=false}){
  fs.mkdirSync(dir,{recursive:true});
  const journal=path.join(dir,'journal.log'),lock=path.join(dir,'lock.json'),me=crypto.randomBytes(8).toString('hex'),real=ms=>Math.max(1,ms/speed);
@@ -103,8 +132,7 @@ async function serve({dir,port=8757,plan,source=BINANCE,local=Date.now,speed=1,m
   let own='';try{own=JSON.parse(fs.readFileSync(lock,'utf8')).id}catch{}
   if(own!==me)throw Error('Эту папку уже ведёт другая программа.');
  }catch(e){server.close();throw e}
- const engine=hash(['trade.js','market.js','account.js'].map(f=>fs.readFileSync(path.join(__dirname,f),'utf8')).join('')).slice(0,12);
- const io=disk(journal),keeper=Keeper.open({io,get:client(source,mono),local,mono,engine,source:source===BINANCE?'binance':source,plan});
+ const io=disk(journal),keeper=observe({io,get:client(source,mono),local,mono,source:source===BINANCE?'binance':source,plan});
  const stock=copies(path.join(dir,'copies')),users=devices(path.join(dir,'devices.json'),keeper,Date.now);
  let timer=0,copied=-Infinity,closing=false,running=null;const eyes=new Map();
  function watchers(){for(const [id,t] of eyes)if(performance.now()-t>real(GONE)||keeper.revoked(id))eyes.delete(id);return eyes.size}
@@ -124,15 +152,19 @@ async function serve({dir,port=8757,plan,source=BINANCE,local=Date.now,speed=1,m
  let told={n:-1};
  function deals(){
   const v=keeper.view();if(!v.open||v.dead)return null;
-  if(told.n!==v.n){const {s,broken}=Keeper.read(io.read());if(broken)return null;told={n:v.n,x:{symbol:v.symbol,tf:v.tf,engine:s.open.engine,source:v.source,since:v.since,state:{pos:s.trade.pos},events:s.events.filter(e=>e.type==='exit').map(({type,opened,t,netR})=>({type,opened,t,netR}))}}}
+  if(told.n!==v.n){const {s,broken}=Keeper.read(io.read());if(broken)return null;told={n:v.n,x:{symbol:v.symbol,tf:v.tf,engine:s.open.engine,source:v.source,since:v.since,requireVerified:v.requireVerified,fundingVerified:v.fundingVerified,state:{pos:s.trade.pos},events:s.events.filter(e=>e.type==='exit').map(({type,opened,t,netR})=>({type,opened,t,netR}))}}}
   return told.x;
  }
- const page=()=>fs.readFileSync(path.join(__dirname,'Enot.html'));
+ const page=()=>fs.readFileSync(path.join(__dirname,'Enot.html'),'utf8'),pageEngine=engineId();
  handle=(q,r)=>{
   const send=(status,x)=>{const b=JSON.stringify(x);r.writeHead(status,{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}).end(b)};
   if(!good(q))return send(403,{why:'Чужой адрес.'});
   const at=q.url.split('?')[0];
-  if(q.method==='GET'&&(at==='/'||at==='/Enot.html'))return r.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-frame-options':'DENY','referrer-policy':'no-referrer'}).end(page());
+  if(q.method==='GET'&&(at==='/'||at==='/Enot.html')){
+   const result=pageFor(page,pageEngine);
+   if(result.status!==200)return send(result.status,{why:result.why});
+   return r.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-frame-options':'DENY','referrer-policy':'no-referrer'}).end(result.html);
+  }
   if(q.method!=='POST'||!at.startsWith('/api/'))return send(404,{why:'Нет такого адреса.'});
   if(q.headers.origin!=='http://'+q.headers.host||!/^application\/json/.test(q.headers['content-type']||''))return send(403,{why:'Чужая страница.'});
   let raw='';q.setEncoding('utf8');
@@ -148,9 +180,12 @@ async function serve({dir,port=8757,plan,source=BINANCE,local=Date.now,speed=1,m
    if(!who)return send(401,{why:'Устройство не подключено.'});
    if(at==='/api/state'){
     eyes.set(who.id,performance.now());
-    return send(200,{...keeper.view(x.known),me:{id:who.id,name:who.name,role:who.role},devices:who.role==='owner'?users.list():[],copy:stock.state()});
+   return send(200,{...screen(keeper.view(x.known)),me:{id:who.id,name:who.name,role:who.role},devices:who.role==='owner'?users.list():[],copy:stock.state()});
    }
-   if(at==='/api/deals'){const x=deals();return send(x?200:409,x||{why:'Журнал не читается.'})}
+   if(at==='/api/deals'){
+    const why=unavailable(keeper.view());if(why)return send(409,{why});
+    const x=deals();return send(x?200:409,x||{why:'Журнал не читается.'});
+   }
    if(at==='/api/leave'){eyes.delete(who.id);return send(200,{ok:true})}
    if(at==='/api/command'){const a=keeper.command(who,x);if(a.ok&&!a.repeat)Promise.resolve(running).catch(()=>{}).then(tick);return send(a.ok?200:a.unsure?503:409,a)}
    if(who.role!=='owner')return send(403,{why:'Нет права.'});
@@ -163,6 +198,7 @@ async function serve({dir,port=8757,plan,source=BINANCE,local=Date.now,speed=1,m
  const first=ask||!users.list().some(d=>d.role==='owner')?users.code('owner'):'',url='http://127.0.0.1:'+port+'/Enot.html';
  say('Енот работает: '+url+(first?'#code='+first:''));
  const v=keeper.view();if(v.dead||v.trouble)say(v.dead||v.trouble);
+ if(v.dead&&v.stuck&&v.open)say(different);
  async function stop(){
   if(closing)return;closing=true;clearTimeout(timer);
   try{await running}catch{}
@@ -179,7 +215,7 @@ function restore(from,to){
  fs.mkdirSync(to,{recursive:true});whole(path.join(to,'journal.log'),text);
  return Keeper.read(text).s;
 }
-module.exports={serve,restore,copies,disk};
+module.exports={serve,restore,copies,disk,observe,screen,unavailable,pageFor};
 if(require.main===module)(async()=>{
  const args=process.argv.slice(2),opt=k=>{const i=args.indexOf('--'+k);return i<0?undefined:args[i+1]};
  if(args[0]==='restore'){const s=restore(args[1],args[2]);console.log('Восстановлено '+s.n+' записей, копия до '+new Date(s.restored.seen).toISOString()+'. Новые входы на паузе.');return}

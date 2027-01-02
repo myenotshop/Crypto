@@ -21,7 +21,9 @@ function paint(){
  if(!ok){off();say('Guard',at?'Защита неизвестна. Программа последний раз отвечала в '+clock(at)+'.':'','bad');if(at)say('Now','Программа не отвечает. Что со сделкой, неизвестно.');return}
  if(!v.open){off();say('Now',v.dead||v.trouble||'Наблюдение ещё не началось.');say('Guard','');return}
  const p=v.holding,dig=Math.max(2,Market.decimals([[0,...(p?[p.entry]:[v.plan?.stop||1])]])),owner=v.me.role==='owner';
- $('Where').textContent=v.symbol.slice(0,-4)+' · '+Market.frames[v.tf]+' · риск '+Math.round(v.risk*100)+'%'+(v.refill?'':' · без пополнений')+' · с '+stamp(v.since)+(v.source==='binance'?'':' · учебный поток, не рынок');
+ $('Where').textContent=(v.requireVerified?'Виртуальные входы по наблюдению':'Архив реконструкции')+' · '+v.symbol.slice(0,-4)+' · '+Market.frames[v.tf]+' · риск '+Math.round(v.risk*100)+'%'+(v.refill?'':' · без пополнений')+' · с '+stamp(v.since)+(v.source==='binance'?'':' · учебный поток');
+ const eligible=v.fundingVerified===true&&v.requireVerified===true&&v.source==='binance'&&!v.dead;
+ say('Calendar',v.fundingVerified===true?'':'Полнота списаний за финансирование не подтверждена. Финансовый итог неизвестен.','bad');
  const mode={auto:'',pause:' Новые входы на паузе.',manual:' Управляет Стас, новых входов нет.'}[v.mode];
  say('Now',(v.dead?v.dead+' ':'')+(p?way(p.d)+' от '+money(p.entry,dig)+' · стоп '+money(p.stop,dig)+' · цель '+money(p.target,dig)+(v.price===null?'':' · цена '+money(v.price,dig)):v.plan?.started?'Свеча входа уже открылась: '+way(v.plan.d).toLowerCase()+', стоп '+money(v.plan.stop,dig)+'. Цена входа пока неизвестна.':v.plan?'План: '+way(v.plan.d).toLowerCase()+' по открытию свечи.':'Сделки нет.')+(v.closing?' Закрываю по первой цене.':'')+mode);
  const last=' Последняя сверка в '+clock(v.seen)+'.';
@@ -33,15 +35,15 @@ function paint(){
   b.disabled=!owner||!!v.dead||!!pending||a==='close'&&(v.deal===null||v.closing)||a==='resume'&&!v.alive;
  }
  $('Facts').replaceChildren(...[['Наблюдение',v.steady?'без пропусков':'пропусков '+v.gapCount+', всего '+span(v.away),v.steady?'ok':'bad'],...(v.gapCount?[['Во время сделки',String(v.gapTrade),v.gapTrade?'bad':'ok']]:[]),
-  ['Обрывов',String(v.crashes),v.crashes?'bad':'ok'],['Штатных остановок',String(v.stops)],['Свечей досчитано позже',String(v.late)],['Входов пропущено',String(v.missed)],
+  ['Обрывов',String(v.crashes),v.crashes?'bad':'ok'],['Штатных остановок',String(v.stops)],['Свечей досчитано позже',String(v.late)],['Опозданий со входом',String(v.missed)],['Открытий без подтверждения',String(v.unverified||0),v.unverified?'bad':''],
   ['Копия',v.copy.at?'от '+stamp(v.copy.at):'нет',v.copy.error||!v.copy.at?'bad':'ok']].map(pair));
  $('Holes').hidden=!v.gapCount;
  $('Gaps').replaceChildren(...v.gaps.slice().reverse().map(g=>row([stamp(g.from),g.to===null?span(v.now-g.from)+', ещё идёт':span(g.to-g.from),g.trade?'Да':'Нет',g.why.map(x=>reasons[x]||x).join(', ')])));
- $('Stats').replaceChildren(...stats(v.summary,v.skips,v.meanR).map(pair));
- $('Rows').replaceChildren(...rows(v.events,dig));
+ $('Stats').replaceChildren(...stats(v.summary,v.skips,v.meanR,eligible).map(pair));
+ $('Rows').replaceChildren(...rows(v.events,dig,eligible));
  $('Users').hidden=!owner;if(v.devices.length>paired)$('New').textContent='';paired=v.devices.length;
  $('List').replaceChildren(...v.devices.map(d=>{const b=document.createElement('button');b.type='button';b.textContent='Отозвать';b.onclick=()=>drop(d);return row([d.name+(d.id===v.me.id?' · это устройство':''),d.role==='owner'?'Управление':'Просмотр',stamp(d.until),b])}));
- say('Link',(v.same?'':'Этот экран видел другую, более новую историю. Прежние ответы на команды больше не действуют. ')+(v.restored?'Поднято из копии до '+stamp(v.restored.seen)+', что было после неё, неизвестно. ':'')+(v.copy.error?'Свежая копия не создана: '+v.copy.error+' ':''),'bad');
+ say('Link',(v.dead&&v.stuck?'Для нового наблюдения укажи новую папку. Прежний журнал оставь для просмотра. ':'')+(v.same?'':'Этот экран видел другую, более новую историю. Прежние ответы на команды больше не действуют. ')+(v.restored?'Поднято из копии до '+stamp(v.restored.seen)+', что было после неё, неизвестно. ':'')+(v.copy.error?'Свежая копия не создана: '+v.copy.error+' ':''),'bad');
 }
 // Один запрос за раз, поэтому старый ответ не может прийти после нового.
 async function poll(){
@@ -53,8 +55,7 @@ async function poll(){
    box.hidden=false;$('Body').hidden=false;$('Pair').hidden=true;view=x;at=x.now;
    $('Seen').hidden=!x.open||x.same;if(x.open&&!x.same)say('Answer','');
    if(x.open&&x.same){known={...x.mark,account:x.account};save()}
-   let own=null;try{own=localStorage.getItem('enot-trial-v1')}catch{}
-   document.getElementById('trial').hidden=!own;paint();
+   document.getElementById('trial').hidden=!EnotTrial.hasJournal();paint();
   }else throw 0;
  }catch{if(!box.hidden){view=null;paint()}else if(!me.token){busy=false;return}}
  busy=false;clearTimeout(timer);timer=setTimeout(poll,3000);
@@ -64,7 +65,8 @@ async function poll(){
 window.EnotKeep=async()=>{
  if(!me.token||box.hidden)return null;
  const {status,x}=await ask('deals');if(status!==200)throw Error(x.why);
- const real=x.source==='binance';return {...x,engine:real?x.engine:'',name:'Енот без экрана'+(real?'':', учебный поток, не рынок')};
+ if(x.source!=='binance'||x.requireVerified!==true||x.fundingVerified!==true)throw Error('Для этой истории нет подтверждённого результата.');
+ return {...x,name:'Енот без экрана'};
 };
 // Ответ мог потеряться после исполнения, поэтому повторяем с тем же номером.
 async function send(){

@@ -14,14 +14,16 @@
 @media(max-width:700px){#virtual td:first-child,#virtual th:first-child{white-space:normal;width:118px;min-width:118px}}
 #proof tr[data-main] td,#virtual tr[data-main] td{font-weight:650}
 </style>
-<div class="row"><strong>ПРОБНАЯ СДЕЛКА · ПРОСТЫЕ ТОЧКИ</strong><small id="trWhere"></small><span class="row push" style="margin-block:0"><label id="trRiskBox"><small>Риск на сделку</small> <select id="trRisk"><option value="0.01">1%</option><option value="0.02">2%</option></select></label><button type="button" id="trStart"></button><button type="button" id="trShow" hidden>На графике</button><button type="button" id="trFile" hidden>Журнал JSON</button><button type="button" id="trStop" hidden>Закончить</button></span></div>
+<div class="row"><strong>УЧЕБНАЯ РЕКОНСТРУКЦИЯ · БРАУЗЕР</strong><small id="trWhere"></small><span class="row push" style="margin-block:0"><label id="trRiskBox"><small>Риск на сделку</small> <select id="trRisk"><option value="0.01">1%</option><option value="0.02">2%</option></select></label><button type="button" id="trStart"></button><button type="button" id="trShow" hidden>На графике</button><button type="button" id="trFile" hidden>Журнал JSON</button><button type="button" id="trStop" hidden>Закончить</button></span></div>
+<div class="row" id="trArchives"></div>
+<small>Теневой режим. Свежесть наблюдения и календарь списаний не проверены. Финансовый итог неизвестен.</small>
 <div id="trNow" aria-live="polite"></div><div id="trGuard" hidden></div><div id="trFeed" role="status"></div>
 <div id="trStats" hidden></div>
 <details id="trBox" hidden><summary>Журнал решений</summary><div class="frame"><table><thead><tr><th>Время</th><th>Решение</th><th>Результат</th><th>Почему</th></tr></thead><tbody id="trRows"></tbody></table></div></details>
-<details><summary>По каким правилам Енот входит</summary><p>Вход от простых точек, а не по разметке, которую Енот учил на уроке 1.</p><p>Лонг, когда подтверждён HL, а последний максимум HH. Шорт, когда подтверждён LH, а последний минимум LL. Точка определяется тремя свечами, как в уроке 02.6. Вход по открытию следующей свечи, стоп за точкой, цель в два раза дальше стопа. Если расходы больше четверти риска, Енот отказывается.</p><p>Счёт виртуальный, 1000 USDT, риск на сделку 1% или 2%, без плеча. Если программа была закрыта, открытую сделку Енот досчитает, но новую задним числом не откроет. Кончились деньги — счёт сам пополняется на 1000 USDT, это не считается заработком. Комиссия, проскальзывание и финансирование вычитаются. Настоящих заявок нет. На истории это правило после расходов теряет, смотри вкладку «Проверка».</p></details>
+<details><summary>По каким правилам Енот входит</summary><p>Вход от простых точек, а не по разметке, которую Енот учил на уроке 1.</p><p>Лонг, когда подтверждён HL, а последний максимум HH. Шорт, когда подтверждён LH, а последний минимум LL. Точка определяется тремя свечами, как в уроке 02.6. Вход по открытию следующей свечи, стоп за точкой, цель в два раза дальше стопа. Если расходы больше четверти риска, Енот отказывается.</p><p>Счёт виртуальный, 1000 USDT, риск на сделку 1% или 2%, без плеча. После перерыва расчёт продолжается по свечам, даже если цена не была доступна в момент решения. Кончились деньги — счёт сам пополняется на 1000 USDT, это не считается заработком. Комиссия и проскальзывание заданы моделью. В расчёт попадают только найденные списания. Настоящих заявок нет.</p></details>
 </article>
 <article id="virtual">
-<div class="row"><strong>ВИРТУАЛЬНЫЙ СЧЁТ · ИСПЫТАНИЯ</strong><small>суммы в USDT, после всех расходов</small></div>
+<div class="row"><strong>ВИРТУАЛЬНЫЙ СЧЁТ · ИСПЫТАНИЯ</strong><small>модель в USDT · полнота расходов не подтверждена</small></div>
 <h2 id="vaVerdict" style="font-size:20px;margin:8px 0"></h2>
 <p id="vaWhy"></p>
 <div class="frame"><table><thead><tr><th>Испытание</th><th>Данные</th><th>Внесено</th><th>Стало</th><th>До расходов</th><th>Расходы</th><th>Итог</th><th>Из них пополнений</th><th>Заработано</th><th>Потеряно</th><th>Сделок</th><th>Прогонов в плюсе</th><th>Наибольшая просадка</th></tr></thead><tbody id="vaRows"></tbody></table></div>
@@ -40,7 +42,7 @@
 <details><summary>По каким правилам Енот восстанавливается</summary><p>Сначала записывает намерение, потом отправляет. После любого обрыва сверяет заявки, исполнения и остаток с биржей. До сверки ничего не отправляет и новых сделок не открывает. Вслепую команду не повторяет: на бирже она могла исполниться.</p><p>Пропавший стоп ставит заново один раз. Не вышло — закрывает остаток и ждёт Стаса. Если причина неизвестна или нажато «Беру управление», сам ничего не делает и поднимает тревогу.</p><p>Биржа здесь учебная, она живёт внутри этой страницы. Поведение настоящей Binance, телефон и доставку тревоги это не проверяет.</p></details>
 </article>
 <article id="proof">
-<div class="row"><strong>ПРОВЕРКА НА ИСТОРИИ</strong><small id="pfScope"></small></div>
+<div class="row"><strong>ИСТОРИЧЕСКАЯ МОДЕЛЬ · БЕЗ ЗАЧЁТА</strong><small id="pfScope"></small></div>
 <h2 id="pfVerdict" style="font-size:20px;margin:8px 0"></h2>
 <p id="pfWhy"></p>
 <div class="row"><small><span style="color:var(--mint)">●</span> вход от простых точек, линия — диапазон 95%</small><small><span style="color:#7d8aa0">▬</span> монетка в те же моменты, 200 повторов</small></div>

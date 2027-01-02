@@ -45,8 +45,9 @@ test('открытая свеча не попадает в закрытые, в�
   A.equal(p.closed.length,8);A.equal(p.open[0],open);A.equal(p.trades,10);
   // Ровно в момент закрытия свеча уже закрыта.
   const q=parse(a,f,t);A.equal(q.closed.length,9);A.equal(q.open,null);
-  // Время прочитано до закрытия, а свечи уже после.
-  A.equal(parse(a,f,open-1).closed.length,8);
+  // При конфликте разбор не сдвигает срез. Новый запрос в потоке проверяется в source.test.js.
+  A.throws(()=>parse(a,f,open-1),{code:'KLINE_AHEAD'});
+  A.equal(parse(a,f,open).closed.length,8);
  }
 });
 test('старый, пустой и повреждённый ответ отклоняется',()=>{

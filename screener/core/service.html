@@ -15,11 +15,11 @@
 <div id="kpAnswer" role="status"></div>
 <div id="kpFacts"></div>
 <details id="kpHoles"><summary>Чего Енот не видел</summary><div class="frame"><table><thead><tr><th>С какого времени</th><th>Сколько</th><th>Была сделка</th><th>Почему</th></tr></thead><tbody id="kpGaps"></tbody></table></div></details>
-<div id="kpStats"></div>
+<div id="kpCalendar" role="status"></div><div id="kpStats"></div>
 <details><summary>Журнал решений</summary><div class="frame"><table><thead><tr><th>Время</th><th>Решение</th><th>Результат</th><th>Почему</th></tr></thead><tbody id="kpRows"></tbody></table></div></details>
 <details id="kpUsers"><summary>Устройства</summary><div class="row"><button type="button" id="kpOwner">Код для управления</button><button type="button" id="kpView">Код для просмотра</button><b id="kpNew"></b></div><div class="frame"><table><thead><tr><th>Устройство</th><th>Право</th><th>До</th><th></th></tr></thead><tbody id="kpList"></tbody></table></div></details>
 </div>
 <form id="kpPair" class="row" hidden><label for="kpCode">Это устройство не подключено. Код с другого устройства или из окна программы</label><input id="kpCode" autocomplete="off" spellcheck="false" required><button>Подключить</button></form>
 <div id="kpLink" role="status"></div><button type="button" id="kpSeen" hidden>Понятно, смотрю эту историю</button>
-<details><summary>Как это работает</summary><p>Сделку ведёт отдельная программа на этом компьютере. Экран можно закрыть: стоп, цель и журнал от него не зависят. Счёт виртуальный, настоящих заявок нет.</p><p>Если программа не видела рынок дольше 45 секунд, это пропуск. Она досчитает свечи позже, но пропуск останется в списке, а вход задним числом не откроет. Когда компьютер выключен, Енот не работает.</p></details>
+<details><summary>Как это работает</summary><p>Сделку ведёт отдельная программа на этом компьютере. Экран можно закрыть: стоп, цель и журнал от него не зависят. Счёт виртуальный. Для нового входа служба проверяет изменение цены или свечи между соседними опросами и наличие сделок в новой свече. План и вход по модельной цене открытия сохраняет одной записью. Время открытия и момент наблюдения могут различаться. Реальных заявок нет.</p><p>Если программа не видела рынок дольше 45 секунд, это пропуск. Она досчитает свечи позже, но пропуск останется в списке, а пропущенный вход задним числом не откроет. Когда компьютер выключен, Енот не работает.</p></details>
 </article>
