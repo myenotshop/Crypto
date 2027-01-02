@@ -54,7 +54,7 @@ if __name__=='__main__':
     root=Path(sys.argv[1])
     t=read(root/'trace.tsv','9b5261123b0b774fdac033c8b6d55d27d0f8dce43d91cf1ebd90a36746025887')
     a=read(HERE/'segments.tsv','8060e4ce92ccb348997a21652175fa80c1477dbf731f748d94357efbaba2ab27')
-    rows=read(HERE/'phrases.tsv','88918e4afb22a138fb227fa30e793043738bcde013cc6e44d4093f9bd43dd8fc')
+    rows=read(HERE/'phrases.tsv','3117fe4128f5e2e7ed448b994f51f0fd2f98b30b3eee63195992d59b32c8bbb6')
     old={(int(r['SRT']),c) for r in t if int(r['SRT']) in S for c in ids(r['карточки'])&C}
     empty={int(r['SRT']) for r in t if int(r['SRT']) in S and not ids(r['карточки'])}
     trial={(s,c) for r in a for s in range(int(r['от']),int(r['до'])+1) for c in ids(r['карточки'])}
@@ -62,7 +62,7 @@ if __name__=='__main__':
     tab=render(labels,old,trial)
     if sys.argv[2:]==['--print']:
         print(tab,end='');sys.exit(0)
-    locked=read(HERE/'links23.tsv','ffc817223601f43b44fca7b3212f40a0419880cb05be1fb642e1b260cf08f388')
+    locked=read(HERE/'links23.tsv','6f3f5f5f3dbf564a44346a6702cc866e25ee5efc26e3015ce9bf240af1aa1099')
     check(tab==(HERE/'links23.tsv').read_text(encoding='utf8'))
     reference={(int(r['реплика']),int(r['карточка'])):r['вид'] for r in locked if r['вид'] in roles}
     reverse={(int(r['карточка']),int(r['реплика'])):r['вид'] for r in locked if r['вид'] in roles}
