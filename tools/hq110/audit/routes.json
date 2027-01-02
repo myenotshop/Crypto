@@ -1,0 +1,63 @@
+{
+  "K02": [
+    "AI01",
+    "AI02",
+    "UI01",
+    "K04",
+    "EVAL00",
+    "EVAL04"
+  ],
+  "K04": [
+    "ENTRY-30",
+    "UI03"
+  ],
+  "K06": [
+    "K02",
+    "AI01",
+    "SEEN"
+  ],
+  "OPS02": [
+    "K02",
+    "K03"
+  ],
+  "DATA01": [
+    "SEEN",
+    "DATA02",
+    "DATA03",
+    "RISK01",
+    "ENTRY-30"
+  ],
+  "DATA02": [
+    "RISK01",
+    "HYP02"
+  ],
+  "DATA03": [
+    "HYP02",
+    "CARD-30"
+  ],
+  "AI01": [
+    "EVAL00",
+    "SEEN"
+  ],
+  "MEMORY": [
+    "UI03",
+    "EVAL02",
+    "EVAL03"
+  ],
+  "RISK03": [
+    "UI03",
+    "JOURNAL",
+    "FULL"
+  ],
+  "OPS03": [
+    "UI03",
+    "JOURNAL"
+  ],
+  "SEEN": [
+    "EVAL01",
+    "EVAL04"
+  ],
+  "JOURNAL": [
+    "EVAL03"
+  ]
+}
