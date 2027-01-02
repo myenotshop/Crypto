@@ -34,3 +34,8 @@ for(const [name,doc] of Object.entries(docs)){
 assert.equal(exposed,3);
 assert.equal(unique([2,4],[1,2,3,4,5]),2);
 console.log('overlapping charts:',Object.keys(docs).length,'vulnerable pairs:',exposed);
+const labels=Object.values(docs).flatMap(d=>d.точки);
+const address=new Set(labels.map(t=>t[1]+' '+t[2]));
+assert.equal(labels.length,33);assert.equal(address.size,23);
+assert.ok(Object.values(docs).every(d=>d.точки.every(x=>Date.parse(x[1])>Date.parse(d.начало))));
+console.log('source rows',labels.length,'unique time-price pairs',address.size);
