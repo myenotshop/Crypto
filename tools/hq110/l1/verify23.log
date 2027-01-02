@@ -1,0 +1,36 @@
+rows 88 addresses 276 distinct pairs in audit 502 roles Counter({'прямо': 186, 'рядом': 156, 'отложено': 36})
+old 238 retire direct 152 direct new vs old 100
+first 198 Counter({'прямо': 82, 'рядом': 46, 'нет опоры': 38, 'отложено': 32})
+old empty 117 in trial 81 now direct among trial 57 now direct among old empty 57
+direct by card [(31, 10), (32, 72), (33, 5), (34, 48), (35, 1), (36, 13), (37, 5), (38, 2), (39, 4), (40, 19), (41, 3), (42, 4)]
+review 448 31 прямо
+review 449 31 прямо
+review 450 31 прямо
+review 423 32 прямо
+review 424 32 прямо
+review 433 34 рядом
+review 556 34 прямо
+review 557 34 прямо
+review 558 34 прямо
+review 360 39 рядом
+review 361 39 рядом
+review 409 39 рядом
+review 410 39 рядом
+review 355 40 прямо
+review 356 40 прямо
+review 357 40 прямо
+review 358 40 прямо
+review 359 40 прямо
+review 551 41 рядом
+review 552 41 рядом
+review 553 41 рядом
+review 554 41 рядом
+review 555 41 рядом
+pair deletions 378
+absent promotions 2934
+changed roles 756
+partition 46 cleared nonempty 41 boundary changes affecting labels 67
+partition 88 cleared nonempty 83 boundary changes affecting labels 114
+first version removed 198
+first version cleared 41
+first version shifted 70
