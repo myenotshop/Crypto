@@ -1,6 +1,6 @@
 """Project handoff check only. Run the previous trusted copy against the new directory."""
 from pathlib import Path
-import json,re,sys
+import json,re,sys,runpy
 HERE=Path(__file__).resolve().parent
 def rows(p):
     return [json.loads(line) for line in p.read_text(encoding="utf8").splitlines() if line.strip()]
@@ -28,10 +28,23 @@ def check(old,now,topics,head=None):
     if not required<=topics: raise ValueError('Не перенесены темы из прежнего протокола')
     if head and head!=previous['sha']: raise ValueError('Сверить изменившуюся версию')
     return previous
+def protocol(folder):
+    # The locked V1 self-test assumes one event per case. Preserve that original segment.
+    return rows(folder/'minutes.jsonl')+rows(folder/'continuation.jsonl')
+def unique(events):
+    seen=set()
+    for e in events:
+        token=(e['case'],e['hash'])
+        if token in seen:raise ValueError('Повтор свидетельства '+e['case'])
+        seen.add(token)
 def verify(path=HERE,head=None):
-    before=rows(HERE.parent/'audit/minutes.jsonl')
-    after=rows(path.parent/'audit/minutes.jsonl')
+    before=protocol(HERE.parent/'audit')
+    after=protocol(path.parent/'audit')
     if not before or after[:len(before)]!=before: raise ValueError('Потерян протокол')
+    unique(after)
+    audit=runpy.run_path(str(HERE.parent/'audit/minutes.py'))
+    latest=audit['verify'](HERE.parent/'audit',path.parent/'audit',before,after)
+    if len(sys.argv)>3 and __name__=='__main__':audit['current'](latest,sys.argv[3:])
     r=check(rows(HERE/'rounds.jsonl'),rows(path/'rounds.jsonl'),{v['case'] for v in before},head)
     if not {v['case'] for v in after}<=set(r['carry']): raise ValueError('Новая тема потеряна')
     return r

@@ -10,6 +10,11 @@ t=dict(s,stage='result',sha='1'*40)
 r=dict(t,stage='review',owner='С',reviewer='Л')
 a=dict(t,stage='before_acceptance')
 class Round(unittest.TestCase):
+    def test_evidence_aba(self):
+        entries=m['protocol'](m['HERE'].parent/'audit')
+        m['unique'](entries)
+        with self.assertRaises(ValueError):m['unique'](entries+[entries[0]])
+        with self.assertRaises(ValueError):m['unique'](entries+[dict(entries[0],result='переименованное старое свидетельство')])
     def test_current(self):
         m['verify']()
     def test_ok(self):
