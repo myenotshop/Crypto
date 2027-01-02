@@ -64,14 +64,20 @@ function explore(text,receipt,skill){
   return {value:Number(yes>0),reason:'within_language'};
  }
  function ask(pool,mode='disagree'){
-  need(['disagree','first'].includes(mode)&&Array.isArray(pool),'pool');
+  need(['disagree','first','pool'].includes(mode)&&Array.isArray(pool),'pool');
   const seen=new Set(),vectors=new Set(),options=[];
   for(const row of pool){
    need(exact(row,['family','x'])&&typeof row.family==='string'&&/^[a-z][a-z0-9_]{0,47}$/.test(row.family),'query');
    const i=index(row.x);
    need(!seen.has(row.family)&&!families.has(row.family)&&!used.has(i)&&!vectors.has(i),'reuse');
    seen.add(row.family);vectors.add(i);
-   const ones=votes(i),zeros=fits.length-ones;
+  }
+  // Collapse only for selecting an available question. Prediction must still see every
+  // compatible full-domain function, even those indistinguishable on the visible pool.
+  const querySpace=mode==='pool'?[...new Map(fits.map(h=>[[...vectors].map(j=>h.table[j]).join(''),h])).values()]:fits;
+  for(const row of pool){
+   const i=index(row.x);
+   const ones=querySpace.reduce((s,h)=>s+Number(h.table[i]),0),zeros=querySpace.length-ones;
    if(ones&&zeros)options.push({family:row.family,balance:Math.min(ones,zeros),zeros,ones});
   }
   if(pending||!options.length)return null;

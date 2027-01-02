@@ -46,8 +46,9 @@
     "tools/hq110/integration/verify.py": "ed094428a330acc560cebb6433101d21e00efc651ae0530c408a5fd2b1a01574",
     "tools/hq110/learning/demo.cjs": "fd5f4b42a2b9074f2f506d1d2ea96485bc9bc9138dc1f510060b1c3af92f5564",
     "tools/hq110/learning/demo.json": "eaea70ce17d22874a57ad172e94f573b0a888ad4af00b44123e772036906d244",
-    "tools/hq110/learning/discover.cjs": "d8bf067b97e04f8047ce92a80ccd437dbea16f38891868140a57244bb24922b0",
-    "tools/hq110/learning/discovery.test.cjs": "31b54f15ff6f148184df905f675b9cd100b3cf34f8f55f73cfaadcd46c3dad92",
+    "tools/hq110/learning/discover.cjs": "d51e64c2e458a9db596e7437a85cf6760a8966ad171d5b0305345d658f46d6fe",
+    "tools/hq110/learning/discovery.test.cjs": "1cfd28f26b4aaf120a9a2cb3b704d2f1a452234f63cd740f342a4273744e2bbe",
+    "tools/hq110/learning/from-truth.cjs": "b90a96561ea8c9b5be0bba2cc7edd061137ba0b592fda05e889d382769251160",
     "tools/hq110/learning/learner.cjs": "2cfc484d3990f8fbf41cff46cc2a0af6b713ae25c254f85b098b9112e74d8d7a",
     "tools/hq110/learning/learner.test.cjs": "aae075fe3a7198a6de32f258952fa5d962e528c4630dd5d678a35ea98d04fa97",
     "tools/hq110/learning/questions.cjs": "1372ca5f7b86c6bd6fb77d191f3cd5de51e4cbece0031272a89dd60fc2936902",
@@ -63,7 +64,9 @@
     "tools/hq110/names/compare_names.py": "60404828fbb5b2de33fa953b8c98b9dbf89a353688d5f0a0761b06549c0fa1ca",
     "tools/hq110/names/enot_identity.py": "411a40ba5dc235ab99ae3d6ef1d475724c08454080255e13ea43f2264c55f9dc",
     "tools/hq110/names/test_enot_identity.py": "8405c56a791e809689177020434bbf4d196645d1a8f50a407b1a42892612cdbf",
+    "tools/hq110/truth/bridge.py": "7eabb13cc91db03903ecf053c3e51be6dd0971433d29a75f8086969b3d99e486",
     "tools/hq110/truth/open.json": "3b6080d9029bc160a8d829e1c3a9d4d8c4e0d87bf1d8b8c37c3dabb5eeed0ee9",
+    "tools/hq110/truth/test_bridge.py": "e35820b02570f4dbb9d4b032af7ac53d9fff19de2b5aa1e740643a1287aeb8e2",
     "tools/hq110/truth/test_truth.py": "6eae23f4e1bfbfafa40caa9e62d7ab0caecf5a65d4e12f864fa131e24e6a5d11",
     "tools/hq110/truth/truth.py": "b7000303c6df370ff86bc20fa14cb87e890eaa614dd4bfdaa209918a921ee4e3"
   }

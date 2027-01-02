@@ -66,3 +66,19 @@ test('Post-hoc order sensitivity: the first saving is not stable',()=>{
  }
  a.deepEqual(total,[1376,1400]);a.deepEqual(compare,[5,1,6]);
 });
+test('Post-hoc collapse on the query pool never collapses decisions outside it',()=>{
+ const counts=[];
+ for(let i=0;i<12;i++){
+  const order=universe.slice(i,12).concat(universe.slice(0,i),universe.slice(12));
+  let calls=0;
+  for(let code=0;code<16;code++){
+   const r=experiment(code,'pool',order);
+   a.equal(r.result.abstain,[0,15].includes(code)?4:0);a.equal(r.result.wrong,0);
+   if(code===0||code===15)a.equal(r.remaining,2);
+   calls+=r.asks.length;
+  }
+  counts.push(calls);
+ }
+ a.deepEqual(counts,[116,114,114,116,112,108,114,114,114,116,114,114]);
+ a.equal(counts.reduce((a,b)=>a+b),1366);
+});
