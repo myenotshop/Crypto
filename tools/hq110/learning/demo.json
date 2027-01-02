@@ -1,0 +1,121 @@
+{
+  "fixedZero": {
+    "a": {
+      "n": 8,
+      "correct": 4,
+      "wrong": 4,
+      "abstain": 0
+    },
+    "b": {
+      "n": 6,
+      "correct": 3,
+      "wrong": 3,
+      "abstain": 0
+    },
+    "retained": {
+      "n": 4,
+      "correct": 2,
+      "wrong": 2,
+      "abstain": 0
+    }
+  },
+  "runs": [
+    {
+      "mode": "none",
+      "a": {
+        "n": 8,
+        "correct": 0,
+        "wrong": 0,
+        "abstain": 8,
+        "reasons": {
+          "insufficient": 8
+        }
+      },
+      "b": {
+        "n": 6,
+        "correct": 0,
+        "wrong": 0,
+        "abstain": 6,
+        "reasons": {
+          "insufficient": 6
+        }
+      },
+      "retained": {
+        "n": 4,
+        "correct": 0,
+        "wrong": 0,
+        "abstain": 4,
+        "reasons": {
+          "insufficient": 4
+        }
+      },
+      "head": "f7029de6412bc3d0d916b5d2efceff422f8a1f596da5d72b50246fb2db011291"
+    },
+    {
+      "mode": "permuted",
+      "a": {
+        "n": 8,
+        "correct": 0,
+        "wrong": 0,
+        "abstain": 8,
+        "reasons": {
+          "outside_or_noise": 8
+        }
+      },
+      "b": {
+        "n": 6,
+        "correct": 0,
+        "wrong": 0,
+        "abstain": 6,
+        "reasons": {
+          "outside_or_noise": 6
+        }
+      },
+      "retained": {
+        "n": 4,
+        "correct": 0,
+        "wrong": 0,
+        "abstain": 4,
+        "reasons": {
+          "outside_or_noise": 4
+        }
+      },
+      "head": "5011d24d5654d5b22dabf4cceb309305bd7bbbdcc0d050eede8d94b8652d5fb3"
+    },
+    {
+      "mode": "delayed",
+      "a": {
+        "n": 8,
+        "correct": 6,
+        "wrong": 0,
+        "abstain": 2,
+        "reasons": {
+          "consensus": 6,
+          "unresolved_interval": 1,
+          "missing": 1
+        }
+      },
+      "b": {
+        "n": 6,
+        "correct": 4,
+        "wrong": 0,
+        "abstain": 2,
+        "reasons": {
+          "consensus": 4,
+          "unresolved_interval": 1,
+          "missing": 1
+        }
+      },
+      "retained": {
+        "n": 4,
+        "correct": 4,
+        "wrong": 0,
+        "abstain": 0,
+        "reasons": {
+          "consensus": 4
+        }
+      },
+      "head": "704e47c5065470b78750b8bd269cccc1f8cfac3f0dbc57f22ff40e0c12179acb"
+    }
+  ]
+}

@@ -1,0 +1,98 @@
+'use strict';
+// Research only. The observation and its delayed verdict are different events.
+// A family is the independent sampling unit, supplied by the data custodian.
+const {createHash}=require('node:crypto');
+const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
+const need=(v,msg)=>{ if(!v) throw Error(msg) };
+const exact=(obj,fields)=>need(obj && Object.getPrototypeOf(obj)===Object.prototype &&
+ Object.keys(obj).sort().join('|')===fields.split(' ').sort().join('|') &&
+ Object.keys(obj).length===fields.split(' ').length,'schema');
+const ident=x=>need(typeof x==='string' && /^[a-z][a-z0-9_]{0,47}$/.test(x) &&
+ !['constructor','prototype','answer','label','future','target','truth','result','outcome'].includes(x),'identifier');
+const time=t=>need(Number.isSafeInteger(t)&&t>=0&&!Object.is(t,-0),'timestamp');
+const clone=x=>structuredClone(x);
+function decide(features,history,x){
+ const choices=[],counts=[0,0];
+ for(const v of history)counts[v.y]++;
+ const reply=(reason,value=null,ask=[])=>({reason,value,ask,counts,choices});
+ if(Math.min(...counts)<2)return reply('insufficient');
+ // All strictly separating one-dimensional cuts. No midpoint chosen by hand.
+ // In the gap between observations a continuum of thresholds is still possible.
+ for(const name of features){
+  if(history.some(v=>v.x[name]===null))continue;
+  const lo=[Infinity,Infinity],hi=[-Infinity,-Infinity];
+  for(const v of history){
+   lo[v.y]=Math.min(lo[v.y],v.x[name]);
+   hi[v.y]=Math.max(hi[v.y],v.x[name]);
+  }
+  for(const low of [0,1])if(hi[low]<lo[1-low]){
+   const a=hi[low],b=lo[1-low],z=x[name];
+   choices.push({name,a,b,low,vote:z===null?null:z<=a?low:z>=b?1-low:null});
+  }
+ }
+ if(!choices.length)return reply('outside_or_noise');
+ const missing=choices.filter(c=>x[c.name]===null).map(c=>c.name);
+ if(missing.length)return reply('missing',null,missing);
+ if(choices.some(c=>c.vote===null))return reply('unresolved_interval');
+ if(new Set(choices.map(c=>c.vote)).size!==1)return reply('disagree');
+ return reply('consensus',choices[0].vote);
+}
+function open(names){
+ need(Array.isArray(names)&&names.length>0&&names.length<=32&&new Set(names).size===names.length,'features');
+ names=Array.from(names);for(const n of names)ident(n);
+ const schema={format:'enot-research-cut-v1',names},ledger=[],seen=new Map(),families=new Set(),learned=new Map();
+ let head=hash(schema),last=-1;
+ function append(input){
+  const e=clone(input);
+  need(e&&typeof e==='object','event');time(e.at);need(e.at>last,'order');ident(e.id);
+  let answer=null,commit;
+  if(e.kind==='observe'){
+   exact(e,'kind id at available family skill x split');
+   time(e.available);need(e.available<=e.at,'future');ident(e.skill);ident(e.family);
+   need(!seen.has(e.id)&&!families.has(e.family),'reuse');
+   need(e.split==='learn'||e.split==='probe','split');
+   exact(e.x,names.join(' '));
+   for(const n of names)need(e.x[n]===null||(Number.isFinite(e.x[n])&&!Object.is(e.x[n],-0)),'value');
+   const rows=learned.get(e.skill)||[];
+   answer={version:head,...decide(names,rows,e.x)};
+   commit=()=>{seen.set(e.id,{e,answered:false});families.add(e.family)};
+  }else{
+   exact(e,'kind id at y source');ident(e.source);
+   need(e.kind==='feedback'&&(e.y===0||e.y===1)&&!Object.is(e.y,-0),'feedback');
+   const prior=seen.get(e.id);need(prior&&!prior.answered,'orphan or duplicate');
+   const {skill,x,split}=prior.e;
+   commit=()=>{
+    prior.answered=true;
+    if(split==='learn'){
+     if(!learned.has(skill))learned.set(skill,[]);
+     learned.get(skill).push({id:e.id,x,y:e.y,source:e.source,at:e.at});
+    }
+   };
+  }
+  const next=hash([head,e,answer]);
+  commit();last=e.at;head=next;ledger.push({e,answer,head});
+  return clone({head,answer});
+ }
+ function save(){return JSON.stringify({schema,ledger,head})}
+ return {append,save,head:()=>head};
+}
+// The reference must come from the caller's prior receipt, separately from the file.
+// A fork at a former receipt never mutates the original run.
+function restore(text,receipt,forkAt=receipt){
+ const doc=JSON.parse(text);exact(doc,'schema ledger head');exact(doc.schema,'format names');
+ need(doc.schema.format==='enot-research-cut-v1' && Array.isArray(doc.ledger),'version');
+ need(doc.head===receipt,'receipt');
+ const replay=open(doc.schema.names);let cut=replay.head()===forkAt?0:-1;
+ for(const [i,row] of doc.ledger.entries()){
+  exact(row,'e answer head');
+  const {answer,head}=replay.append(row.e);
+  need(head===row.head&&JSON.stringify(answer)===JSON.stringify(row.answer),'replay mismatch');
+  if(head===forkAt)cut=i+1;
+ }
+ need(replay.head()===receipt&&cut>=0,'history');
+ if(forkAt===receipt)return replay;
+ const fork=open(doc.schema.names);
+ for(const {e} of doc.ledger.slice(0,cut))fork.append(e);
+ return fork;
+}
+module.exports={open,restore};

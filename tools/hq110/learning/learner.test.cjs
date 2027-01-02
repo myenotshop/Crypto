@@ -1,0 +1,48 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const {open,restore}=require('./learner.cjs'),{run}=require('./demo.cjs');
+const sample=(i,w=i,t=w)=>({kind:'observe',id:'s'+i,at:i*2,available:i*2-1,family:'f'+i,skill:'color',split:'learn',x:{width:w,tone:t}});
+const fb=(i,y)=>({kind:'feedback',id:'s'+i,at:i*2+1,y,source:'judge'});
+function prepared(){
+ const a=open(['width','tone']);
+ for(let i=1;i<=4;i++){a.append(sample(i));a.append(fb(i,+(i>2)))}
+ return a;
+}
+test('Jointly consistent causes can disagree on a fresh example',()=>{
+ const m=prepared(),r=m.append(sample(5,1,5)).answer;
+ assert.equal(r.reason,'disagree');assert.equal(r.choices.length,2);
+ m.append(fb(5,0));assert.equal(m.append(sample(6,1,5)).answer.value,0);
+ assert.deepEqual(m.append(sample(7,null,5)).answer.ask,['width']);
+ assert.equal(m.append(sample(8,2.5,1)).answer.reason,'unresolved_interval');
+ m.append(fb(8,0));m.append(sample(9,1,1));m.append(fb(9,1));
+ assert.equal(m.append(sample(10)).answer.reason,'outside_or_noise');
+});
+test('Probe labels never train. A hypothesis can still be confidently wrong',()=>{
+ const m=prepared(),q=sample(5);q.split='probe';
+ assert.equal(m.append(q).answer.value,1);m.append(fb(5,0));
+ assert.deepEqual(m.append(sample(6)).answer.counts,[2,2]);
+});
+test('Reuse, future information and invalid feedback are atomic failures',()=>{
+ const m=prepared(),prior=m.save(),q=sample(5);
+ for(const bad of [{...q,label:1},{...q,available:11},{...q,id:'s1'},{...q,family:'f4'},
+  {...q,x:{width:1,tone:2,y:1}},{...q,x:{width:Infinity,tone:2}},fb(5,1),{...fb(3,0),at:10}]){
+  assert.throws(()=>m.append(bad));assert.equal(m.save(),prior);
+ }
+});
+test('Restore after delayed labels, reject changed evidence, fork older version',()=>{
+ const a=prepared(),before=a.head(),q=sample(5,1,5),r=a.append(q);
+ q.x.width=53;r.answer.reason='x';
+ const b=restore(a.save(),a.head());
+ assert.deepEqual(a.append(fb(5,0)),b.append(fb(5,0)));
+ const old=restore(a.save(),a.head(),before);
+ assert.equal(old.append(sample(5,1,5)).answer.reason,'disagree');
+ assert.throws(()=>restore(a.save(),before));assert.throws(()=>restore(a.save().replace('disagree','yes'),a.head()));
+ assert.throws(()=>restore(a.save().replace('"y":0','"y":1'),a.head()));
+ assert.equal(a.append(sample(6,1,5)).answer.value,0);
+});
+test('No feedback, shuffled groups, held-out groups, second skill and retention',()=>{
+ const out=require('./demo.json');
+ for(const x of out.runs)assert.deepEqual(run(x.mode),x);
+ for(const mode of ['none','permuted'])assert.equal(run(mode).a.abstain,8);
+ const {a,b,retained}=run('delayed');assert.deepEqual([a.correct,b.correct,retained.correct],[6,4,4]);
+});
