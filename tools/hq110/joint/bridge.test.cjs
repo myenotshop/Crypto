@@ -114,12 +114,16 @@ test('Omitted or misleading display keys never grant freshness, external identit
  for(const invalid of [[book[0],book[0]],[{...book[0],origin:'one'}],[{...book[0],question:-1}],
   [{...book[0],id:'no_id'}],[{...book[0],extra:true}]])assert.throws(()=>inspect(c,undefined,invalid));
 });
-test('Local numbering across independent positions, variant mismatch, control contamination and missing value',()=>{
+test('Repeated v2 key across independent positions, variant mismatch, control contamination and missing value',()=>{
  const c=contract();agree(c);const book=inventory(c);
  for(const g of c.groups){g.dependsOn=[];g.seen=false}
  for(const o of c.observations)o.situation='1';
  book[2].offset++;const check=()=>inspect(c,undefined,book);
+ assert.deepEqual(check().report.distinguish.pairs.byFresh,{0:3});
+ assert.equal(check().keySplits.length,1);
+ c.observations[2].situation='other';
  assert.deepEqual(check().report.distinguish.pairs.byFresh,{2:3});
+ c.observations[2].situation='1';
  book[2].offset--;c.answers.v0.tick=null;
  assert.deepEqual(check().conflicts[0].divergent,['v0']);
  assert.equal(check().report,null);delete c.answers.v0.tick;

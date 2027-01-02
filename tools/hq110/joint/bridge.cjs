@@ -44,6 +44,50 @@ function markContacts(groups,observations){
  }
  return contacts;
 }
+const address=r=>'point:'+r.origin+':'+r.offset+':'+r.question;
+// Preserve objections from the original keys even when the strict report is
+// withheld. Never expose an alternative score or verdict on a blocked input.
+function diagnostics({issues,gaps,repeats,controls}){
+ const {declared,known,unkeyed}=repeats.fresh;
+ return {issues,gaps:gaps.filter(g=>!g.kind.startsWith('no-rule')),
+  control:repeats.control,copies:controls.copies,links:repeats.links,
+  claims:{declared,known,unkeyed}};
+}
+// A v2 key asserts identity. A conflicting inventory cannot silently revoke
+// this assertion. Keep physical checks separate from the provisional grouping.
+function quarantine(splits,groups,observations,join){
+ const byId=new Map(observations.map(o=>[o.id,o])),parents=new Map(),held=new Set();
+ function root(k){
+  let r=k;
+  while(parents.has(r))r=parents.get(r);
+  if(k!==r)parents.set(k,r);
+  return r;
+ }
+ for(const {addresses} of splits){
+  const first=byId.get(addresses[0].id),questions=new Map();
+  for(const row of addresses){
+   const o=byId.get(row.id),g=groups.get(o.group);
+   if(g.seen===false)delete g.seen;
+   join(first.group,o.group,'disputed-key');
+   const k=address(row);
+   if(!questions.has(row.question))questions.set(row.question,k);
+   const a=root(k),b=root(questions.get(row.question));
+   if(a!==b)parents.set(a>b?a:b,a>b?b:a);
+  }
+  // Never compare the targets of different questions. Pending clarification
+  // withhold targets of the disputed point and any aliases of that point.
+  if(questions.size>1)for(const k of questions.values())held.add(k);
+ }
+ const omit=new Set([...held].map(root)),withheldTargets=[];
+ for(const o of observations){
+  if(o.situation===undefined)continue;
+  o.situation=root(o.situation);
+  if(omit.has(o.situation)&&o.value!==undefined){
+   withheldTargets.push(o.id);delete o.value;
+  }
+ }
+ return withheldTargets.sort();
+}
 function inspect(input,windows,inventory=[]){
  const data=structuredClone(input),groups=new Map(),links=[],situations=new Map();
  for(const g of data.groups){
@@ -62,15 +106,18 @@ function inspect(input,windows,inventory=[]){
  const rows=identities(data.observations,inventory);
  // Do not overwrite a malformed input key or lose the reason for a hold.
  const claimedFreshGroups=data.groups.filter(g=>g.seen===false).map(g=>g.id).sort();
- const aliases=new Map(),unresolved=[];
+ const aliases=new Map(),unresolved=[],keySplits=[];
  for(const o of data.observations)if(o.situation!==undefined){
   if(typeof o.situation!=='string'||!o.situation.trim())throw Error('situation');
   const label=o.situation.normalize('NFC').trim();
   if(!aliases.has(label))aliases.set(label,{label,verified:[],unverified:[]});
   aliases.get(label)[rows.has(o.id)?'verified':'unverified'].push(o.id);
  }
+ const inputDiagnostics=diagnostics(analyze(input));
  for(const label of [...aliases.keys()].sort()){
   const item=aliases.get(label);
+  const addresses=item.verified.sort().map(id=>({...rows.get(id)}));
+  if(new Set(addresses.map(address)).size>1)keySplits.push({label,addresses});
   if(item.verified.length&&item.unverified.length){
    item.verified.sort();item.unverified.sort();unresolved.push(item);
   }
@@ -84,7 +131,7 @@ function inspect(input,windows,inventory=[]){
   const proof=rows.get(o.id);
   if(proof){
    const pos=proof.origin+':'+proof.offset;
-   o.situation='point:'+pos+':'+proof.question;
+   o.situation=address(proof);
    if(!positions.has(pos))positions.set(pos,new Set());
    positions.get(pos).add(o.group);
   }
@@ -108,24 +155,27 @@ function inspect(input,windows,inventory=[]){
   if(windows.length!==groups.size||windows.some(w=>!groups.has(w.id)))throw Error('window coverage');
   for(const {ids} of sets)for(const id of ids.slice(1))join(ids[0],id,'overlap');
  }
- // Missing evidence cannot be promoted to "fresh" by the bridge.
- const controlContacts=markContacts(groups,data.observations);
- const report=analyze(data);
  // Separate physical dependence from agreement of the disclosed target.
  // Validate the whole table even on hold. Never publish support from a disputed table.
  const conflicts=[];
  for(const [situation,rows] of repeats){
-  const tagged=rows.filter(o=>o.value!==undefined);
+  const ordinary=rows.filter(o=>o.control!==true);
+  const tagged=ordinary.filter(o=>o.value!==undefined);
   const disagree=new Set(tagged.map(o=>o.value)).size>1;
   const leakage=new Set(rows.map(o=>o.control===true)).size>1;
   const divergent=[];
-  if(rows.length>1)for(const {id} of data.variants){
-   const row=data.answers?.[id],defined=rows.filter(o=>row&&Object.hasOwn(row,o.id)).map(o=>row[o.id]);
+  if(ordinary.length>1)for(const {id} of data.variants){
+   const row=data.answers?.[id],defined=ordinary.filter(o=>row&&Object.hasOwn(row,o.id)).map(o=>row[o.id]);
    if(new Set(defined).size>1)divergent.push(id);
   }
   if(disagree||leakage||divergent.length)conflicts.push({situation,ids:rows.map(o=>o.id).sort(),disagree,leakage,divergent:divergent.sort()});
  }
  conflicts.sort((a,b)=>a.situation<b.situation?-1:a.situation>b.situation?1:0);
- return {links,unverified,claimedFreshGroups,controlContacts,unresolved,report:(conflicts.length||unresolved.length)?null:report,conflicts,execution:false,accepted:false};
+ const withheldTargets=quarantine(keySplits,groups,data.observations,join);
+ const controlContacts=markContacts(groups,data.observations);
+ const report=analyze(data),blocked=conflicts.length>0||unresolved.length>0;
+ return {links,unverified,claimedFreshGroups,controlContacts,unresolved,keySplits,withheldTargets,
+  inputDiagnostics,blockedDiagnostics:blocked?diagnostics(report):null,
+  report:blocked?null:report,conflicts,execution:false,accepted:false};
 }
 module.exports={inspect};

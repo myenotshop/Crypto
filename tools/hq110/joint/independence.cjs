@@ -89,8 +89,8 @@ function check(){
   assert.equal(r.conflicts.length,1);
   const d=r.conflicts[0];
   assert.deepEqual(d.ids,['o0','o1']);
-  assert.equal(d.disagree,!!(bits&1));assert.equal(d.leakage,!!(bits&4));
-  assert.deepEqual(d.divergent,bits&2?['zero']:[]);
+  assert.equal(d.disagree,!!(bits&1)&&!(bits&4));assert.equal(d.leakage,!!(bits&4));
+  assert.deepEqual(d.divergent,(bits&2)&&!(bits&4)?['zero']:[]);
   totals.conflicts++;
  }
  return {totals,examples};
