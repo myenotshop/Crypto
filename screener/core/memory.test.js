@@ -224,5 +224,6 @@ test('записанный расчёт: честные миры молчат, �
  const J=require('./memory.json'),w=n=>J.table.filter(x=>x.name===n);
  for(const x of [...w('own'),...w('even'),...w('lift')]){assert.ok(x.spoke<=.05+3*Math.sqrt(.05*.95/J.runs));assert.ok(x.naive>.5)}
  const gap=n=>w(n)[0].yesR-w(n)[0].noR;assert.ok(gap('replay')>.07&&['own','even','lift'].every(n=>Math.abs(gap(n))<.02&&w('replay')[0].spoke>w(n)[0].spoke));assert.ok(w('keep').at(-1).spoke>.9);assert.ok(w('keep').at(-1).yesR>w('keep').at(-1).noR);
- assert.ok(J.cases.length>1000&&J.cases.every(c=>c[2]*HOUR>=J.until-M.OLD-31*DAY&&c[3]*HOUR<=J.until));
+ const bank=M.unpack(J);
+ assert.ok(J.cases.length>1000&&J.cases.every(c=>(c[2]>=bank.from-M.OLD||c[3]>=bank.from)&&c[3]<=J.until));
 });

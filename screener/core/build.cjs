@@ -17,7 +17,7 @@ function build(){
  };
  const escape=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
  const licenses=['NOTICE','LICENSE','FANCY-LICENSE'].map(f=>read('vendor',f).trim()).join('\n\n');
- put('<title>Енот · Радар объёма</title>','<title>Енот</title>');
+ put('<title>Енот · Радар объёма</title>','<meta name="enot-service" content="verified-v2"><title>Енот</title>');
  put('<body>','<body data-screen="chart">');
  put('<button id="run">Запустить радар</button></header>','<nav id="screens" aria-label="Экраны"><button type="button" data-screen="chart">График</button><button type="button" data-screen="radar">Радар</button><button type="button" data-screen="paper">Сделки</button><button type="button" data-screen="proof">Проверка</button></nav><button id="run">Запустить радар</button></header>\n'+
   read('chart.html').replace('<!-- LICENSES -->',()=>escape(licenses)).trim()+'\n'+read('service.html').trim()+'\n'+read('trader.html').trim()+'\n'+read('drift.html').trim()+'\n'+read('memory.html').trim());
@@ -43,9 +43,11 @@ function build(){
  const drift=JSON.parse(read('drift.json'));
  if(drift.runs<400||drift.drift!==hash('drift.js')||drift.engine!==hash('trade.js')||drift.marks!==hash('market.js'))throw Error('Счёт пропажи пользы изменился после испытаний. Запусти drift.cjs заново.');
  const memory=JSON.parse(read('memory.json'));
- if(memory.runs<200||memory.memory!==hash('memory.js')||memory.drift!==hash('drift.js')||memory.engine!==hash('trade.js')||memory.marks!==hash('market.js'))throw Error('Память изменилась после испытаний. Запусти memory.cjs заново.');
+ if(!Number.isSafeInteger(memory.runs)||memory.runs<200||memory.producer!==hash('memory.cjs')||memory.viewer!==hash('memory-view.js')||memory.memory!==hash('memory.js')||memory.drift!==hash('drift.js')||memory.engine!==hash('trade.js')||memory.marks!==hash('market.js'))throw Error('Память изменилась после испытаний. Запусти memory.cjs заново.');
+ require('./memory.js').unpack(memory);
+ const observation=read('observation.js').replace('/* RESEARCH_ID */',[id,hash('lesson1.js'),hash('chart.js'),hash('observation.js')].join('.'));
  const trader=read('trader.js').replace('/* ENGINE_ID */',id).replace('/* TRIALS */null',()=>JSON.stringify(trials)).replace('/* PROGRESS */null',()=>JSON.stringify(progress));
- put('</body>',[read('vendor','lightweight-charts-5.4.0.js'),read('market.js'),read('trade.js'),read('account.js'),read('guard.js'),read('source.js'),chart,trader,read('service.js'),read('drill.js').replace('/* GUARD */null',()=>JSON.stringify(guard)),read('drift.js'),read('drift-view.js').replace('/* ENGINE_ID */',id).replace('/* DRIFT */null',()=>JSON.stringify(drift)),read('memory.js'),read('memory-view.js').replace('/* ENGINE_ID */',id).replace('/* MEMORY */null',()=>JSON.stringify(memory))].map(s=>'<script>\n'+s.trim()+'\n</script>').join('')+'</body>');
+ put('</body>',[read('vendor','lightweight-charts-5.4.0.js'),read('market.js'),read('trade.js'),read('account.js'),read('guard.js'),read('source.js'),read('lesson1.js'),read('marks.js'),observation,chart,trader,read('service.js'),read('drill.js').replace('/* GUARD */null',()=>JSON.stringify(guard)),read('drift.js'),read('drift-view.js').replace('/* ENGINE_ID */',id).replace('/* DRIFT */null',()=>JSON.stringify(drift)),read('memory.js'),read('memory-view.js').replace('/* ENGINE_ID */',id).replace('/* MEMORY */null',()=>JSON.stringify(memory))].map(s=>'<script>\n'+s.trim()+'\n</script>').join('')+'</body>');
  for(const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(m[1]);
  return html;
 }

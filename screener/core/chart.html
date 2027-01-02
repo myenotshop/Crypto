@@ -1,9 +1,9 @@
 <article id="enotChart">
 <style>
-body[data-screen=chart] main>:not(header,#enotChart,#trial,#keep),
-body[data-screen=paper] main>:not(header,#keep,#trial,#msg,#pauseWarning,#paper),
-body[data-screen=proof] main>:not(header,#proof,#virtual,#guard,#drift,#memory),
-body[data-screen=radar] main>:is(#enotChart,#keep,#trial,#proof,#virtual,#guard,#drift,#memory,#paper){display:none!important}
+body[data-screen=chart] main>:not(header,#enotChart,#trial),
+body[data-screen=paper] main>:not(header,#trial,#msg,#pauseWarning,#paper),
+body[data-screen=proof] main>:not(header,#proof),
+body[data-screen=radar] main>:is(#enotChart,#trial,#proof,#paper){display:none!important}
 #screens{margin:0;gap:4px}
 #screens button{border-color:transparent;background:none;color:var(--muted)}
 #screens button[aria-pressed=true]{color:var(--ink);background:var(--panel);border-color:var(--border);font-weight:650}
@@ -22,6 +22,8 @@ body[data-screen=radar] main>:is(#enotChart,#keep,#trial,#proof,#virtual,#guard,
 #chEmpty[hidden]{display:none}
 #chRange{flex:1;min-width:110px;padding:0!important;accent-color:var(--mint)}
 #chLesson{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:6px 14px 10px;margin-top:10px}
+#chSay{font-size:17px;font-weight:650;margin-top:6px}#chSay:empty,#chWidthBox[hidden]{display:none}
+#chLadder{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}#chLadder[hidden],#chLadderNote[hidden]{display:none}#chLadder span{border:1px solid var(--border);border-radius:8px;padding:4px 9px;font-size:14px}#chLadder .now{border-color:var(--mint)}
 #chNote{color:#f7deb1;margin:4px 0}#chWait{color:var(--amber);white-space:pre-line}#chWait:empty{display:none}
 #enotChart .push{margin-left:auto}
 @media(max-width:705px){header{gap:8px}#screens{order:3;width:100%}#screens button{flex:auto;padding:8px 6px;white-space:nowrap}#chPlot{height:max(320px,calc(100dvh - 440px))}#chPeriods{gap:4px!important}#enotChart #chPeriods button{padding:7px 8px}}
@@ -33,11 +35,17 @@ body[data-screen=radar] main>:is(#enotChart,#keep,#trial,#proof,#virtual,#guard,
 <div id="chPlot"><div id="chHover"></div><div id="chEmpty">Загружаю свечи Binance…</div></div>
 <div class="row"><small>Повтор истории</small><button type="button" id="chPrev" aria-label="На свечу назад">←</button><input type="range" id="chRange" aria-label="Последняя видимая свеча"><button type="button" id="chNext" aria-label="На свечу вперёд">→</button><small id="chCount"></small></div>
 <div id="chLesson">
-<div class="row"><select id="chMode" aria-label="Какие точки показывать"><option value="all">Лои и хаи</option><option value="low">Лои · HL / LL</option><option value="high">Хаи · HH / LH</option></select>
-<label>Свечей с каждой стороны <select id="chWidth"><option>1</option><option selected>2</option><option>3</option></select></label>
+<small id="chOrigin"></small>
+<div id="chSay" role="status"></div>
+<div id="chLadder" hidden></div><small id="chLadderNote" hidden>Главный — старший период: слом на младшем его не меняет. Это разметка, не сигнал входа.</small>
+<div class="row"><select id="chRule" aria-label="Какие правила"><option value="lesson">Структура урока 1</option><option value="simple">Простые точки</option></select>
+<button type="button" id="chSwings" aria-pressed="false">Свинги</button>
+<select id="chMode" aria-label="Какие точки показывать"><option value="all">Лои и хаи</option><option value="low">Лои · HL / LL</option><option value="high">Хаи · HH / LH</option></select>
+<label id="chWidthBox">Свечей с каждой стороны <select id="chWidth"><option>1</option><option selected>2</option><option>3</option></select></label>
 <button type="button" id="chBack" aria-label="Предыдущая метка">‹ метка</button><button type="button" id="chForward" aria-label="Следующая метка">метка ›</button></div>
-<div id="chNote" aria-live="polite"></div><div id="chWait"></div>
-<details><summary>Что значат метки</summary><p>HL и LL · минимум выше или ниже предыдущего минимума. HH и LH · максимум выше или ниже предыдущего максимума. L и H · первые точки, сравнивать не с чем. EQL и EQH · равные цены. Берутся тени закрытых свечей. Метка появляется после того, как справа закроется выбранное число свечей, и больше не меняется. Вопросительный знак · кандидат, который ещё может отпасть.</p><p>Это локальные точки. Какие из них важны для тренда по уроку, Енот пока не решает. Точность разметки ещё не измерена.</p></details>
+<div id="chNote" aria-live="polite"></div><div id="chWait"></div><small id="chHidden"></small>
+<details><summary>Структура урока 1</summary><p>HH и HL · вершина и точка отката в росте. LL и LH · минимум и точка отката в снижении. Вершину или минимум Енот признаёт после трёх встречных свечей.</p><p>CONF · конфирм, продолжение тренда: три свечи прошли телом за последнюю вершину в росте или за минимум в снижении. BOS · слом структуры: три свечи прошли телом за последнюю точку отката. CONF? и BOS? · линии, которые цена ещё не пробила. Fake BOS и Fake CONF · ложный пробой своей линии: за неё вышла только тень, крестик стоит на этой тени, линия до этого места показана точками, подписан первый по каждой линии. Свинги · средняя из трёх свечей выше или ниже соседних.</p><p>CHoCH здесь нет: это не BOS, а ранняя смена характера, её правило в другой лекции.</p><p>Ломаная начинается с первой точки, у неё подписи нет: сравнивать не с чем. Бывает, что HL ниже прошлого HL или LH выше прошлого LH, если цена вынесла старую точку тенью. Лектор называет это исключением, 1:31.</p><p>HH и LL стоят на самом конце движения, даже если это тень. Пока нет CONF или BOS, точка переходит на новый конец, когда после него прошли три встречные свечи. Остальные метки не меняются. Правила сданы на экзамене Э82, проверила одна сторона.</p><p>«Жду» с пометкой «спорное место» значит, что при другом прочтении урока ответ был бы другим. Такое бывает часто. Это не совет и не сигнал. Пробная сделка пока работает по простым точкам.</p></details>
+<details><summary>Простые точки</summary><p>HL и LL · минимум выше или ниже предыдущего минимума. HH и LH · максимум выше или ниже предыдущего максимума. L и H · первые точки, сравнивать не с чем. EQL и EQH · равные цены. Берутся тени закрытых свечей. Метка появляется после того, как справа закроется выбранное число свечей, и больше не меняется. Вопросительный знак · кандидат, который ещё может отпасть.</p><p>Это локальные точки. Важные для тренда выбирает структура урока 1.</p></details>
 </div>
 <details><summary>О графике</summary><p>Свечи Binance USDT-M, публичные данные без ключей. Время киевское, у дневных и более крупных свечей дата по UTC. Архив собран из открытых файлов data.binance.vision.</p>
 <p>График построен на <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">TradingView Lightweight Charts™</a>, лицензия Apache 2.0.</p><details><summary>Лицензии</summary><pre style="white-space:pre-wrap;font-size:12px"><!-- LICENSES --></pre></details></details>
