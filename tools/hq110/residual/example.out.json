@@ -1,22 +1,24 @@
 {
-  "schema": "hq110.residual.output/1",
+  "schema": "hq110.residual.output/2",
   "title": "Выдуманный пример: метки на карточках. К рынку и уроку отношения не имеет",
   "language": "выдуманный язык меток",
   "counts": {
     "variants": 4,
-    "observations": 10,
-    "valued": 10,
-    "situations": 9,
+    "observations": 15,
+    "valued": 15,
+    "situations": 10,
+    "unkeyed": 1,
     "independent": 2,
-    "controls": 2,
-    "groups": 4,
-    "clusters": 2,
+    "controls": 4,
+    "groups": 6,
+    "clusters": 3,
     "factors": 3,
     "sources": 8,
     "twins": 2,
     "missingAnswers": 2,
-    "gaps": 14,
-    "issues": 1
+    "unstableAnswers": 2,
+    "gaps": 18,
+    "issues": 2
   },
   "clusters": [
     {
@@ -26,16 +28,32 @@
         "г2"
       ],
       "seen": true,
+      "fresh": false,
+      "unkeyed": 0,
       "observations": 4,
       "controls": 0
     },
     {
       "id": "г3",
       "groups": [
-        "г3"
+        "г3",
+        "г4"
       ],
       "seen": false,
-      "observations": 6,
+      "fresh": true,
+      "unkeyed": 0,
+      "observations": 10,
+      "controls": 0
+    },
+    {
+      "id": "г5",
+      "groups": [
+        "г5"
+      ],
+      "seen": false,
+      "fresh": false,
+      "unkeyed": 1,
+      "observations": 1,
       "controls": 0
     },
     {
@@ -44,21 +62,31 @@
         "к"
       ],
       "seen": false,
+      "fresh": false,
+      "unkeyed": 0,
       "observations": 0,
-      "controls": 2
+      "controls": 4
     }
   ],
   "unexplained": {
     "total": {
-      "valued": 10,
+      "valued": 15,
       "byAll": 2,
-      "bySome": 4,
+      "bySome": 7,
       "byNone": 3,
       "undetermined": 1,
+      "disputed": 2,
       "noValue": 0,
       "situations": {
-        "valued": 9,
-        "byNone": 3
+        "keyed": {
+          "valued": 10,
+          "byNone": 3,
+          "disputed": 1
+        },
+        "unkeyed": {
+          "valued": 1,
+          "byNone": 0
+        }
       }
     },
     "byCluster": [
@@ -69,6 +97,7 @@
         "bySome": 2,
         "byNone": 1,
         "undetermined": 0,
+        "disputed": 0,
         "variants": {
           "explainAll": 0,
           "neverContradicted": 0,
@@ -79,16 +108,33 @@
       },
       {
         "cluster": "г3",
-        "valued": 6,
+        "valued": 10,
         "byAll": 1,
-        "bySome": 2,
+        "bySome": 4,
         "byNone": 2,
         "undetermined": 1,
+        "disputed": 2,
         "variants": {
           "explainAll": 0,
           "neverContradicted": 1,
+          "unknown": 1,
+          "contradicted": 2,
+          "noRule": false
+        }
+      },
+      {
+        "cluster": "г5",
+        "valued": 1,
+        "byAll": 0,
+        "bySome": 1,
+        "byNone": 0,
+        "undetermined": 0,
+        "disputed": 0,
+        "variants": {
+          "explainAll": 2,
+          "neverContradicted": 2,
           "unknown": 0,
-          "contradicted": 3,
+          "contradicted": 2,
           "noRule": false
         }
       }
@@ -102,6 +148,7 @@
         "bySome": 1,
         "byNone": 0,
         "undetermined": 0,
+        "disputed": 0,
         "variants": {
           "explainAll": 2,
           "neverContradicted": 2,
@@ -118,6 +165,7 @@
         "bySome": 1,
         "byNone": 1,
         "undetermined": 0,
+        "disputed": 0,
         "variants": {
           "explainAll": 0,
           "neverContradicted": 0,
@@ -134,11 +182,46 @@
         "bySome": 2,
         "byNone": 2,
         "undetermined": 1,
+        "disputed": 0,
         "variants": {
           "explainAll": 0,
           "neverContradicted": 1,
+          "unknown": 1,
+          "contradicted": 2,
+          "noRule": false
+        }
+      },
+      {
+        "group": "г4",
+        "cluster": "г3",
+        "valued": 4,
+        "byAll": 0,
+        "bySome": 2,
+        "byNone": 0,
+        "undetermined": 0,
+        "disputed": 2,
+        "variants": {
+          "explainAll": 1,
+          "neverContradicted": 1,
+          "unknown": 1,
+          "contradicted": 2,
+          "noRule": false
+        }
+      },
+      {
+        "group": "г5",
+        "cluster": "г5",
+        "valued": 1,
+        "byAll": 0,
+        "bySome": 1,
+        "byNone": 0,
+        "undetermined": 0,
+        "disputed": 0,
+        "variants": {
+          "explainAll": 2,
+          "neverContradicted": 2,
           "unknown": 0,
-          "contradicted": 3,
+          "contradicted": 2,
           "noRule": false
         }
       }
@@ -152,7 +235,7 @@
         "answered": 4,
         "abstained": 0,
         "distinct": 1,
-        "situation": null,
+        "situation": "точка-04",
         "sources": [
           "с4"
         ]
@@ -165,7 +248,7 @@
         "answered": 0,
         "abstained": 4,
         "distinct": 0,
-        "situation": null,
+        "situation": "точка-06",
         "sources": [
           "с3"
         ]
@@ -178,7 +261,7 @@
         "answered": 0,
         "abstained": 4,
         "distinct": 0,
-        "situation": null,
+        "situation": "точка-08",
         "sources": [
           "с8"
         ]
@@ -189,7 +272,8 @@
         "id": "н07",
         "group": "г3",
         "cluster": "г3",
-        "missing": 2
+        "missing": 2,
+        "unstable": 0
       }
     ],
     "variants": {
@@ -210,6 +294,7 @@
         "distinct": 1,
         "abstained": 0,
         "missing": 0,
+        "unstable": 0,
         "split": [
           4
         ],
@@ -223,6 +308,7 @@
         "distinct": 2,
         "abstained": 0,
         "missing": 0,
+        "unstable": 0,
         "split": [
           2,
           2
@@ -237,6 +323,7 @@
         "distinct": 2,
         "abstained": 0,
         "missing": 0,
+        "unstable": 0,
         "split": [
           2,
           2
@@ -251,6 +338,7 @@
         "distinct": 1,
         "abstained": 0,
         "missing": 0,
+        "unstable": 0,
         "split": [
           4
         ],
@@ -264,6 +352,7 @@
         "distinct": 1,
         "abstained": 1,
         "missing": 0,
+        "unstable": 0,
         "split": [
           3
         ],
@@ -277,6 +366,7 @@
         "distinct": 0,
         "abstained": 4,
         "missing": 0,
+        "unstable": 0,
         "split": [],
         "informative": false,
         "softOnly": false
@@ -288,6 +378,7 @@
         "distinct": 0,
         "abstained": 2,
         "missing": 2,
+        "unstable": 0,
         "split": [],
         "informative": false,
         "softOnly": false
@@ -299,6 +390,7 @@
         "distinct": 0,
         "abstained": 4,
         "missing": 0,
+        "unstable": 0,
         "split": [],
         "informative": false,
         "softOnly": false
@@ -310,6 +402,7 @@
         "distinct": 1,
         "abstained": 0,
         "missing": 0,
+        "unstable": 0,
         "split": [
           4
         ],
@@ -323,9 +416,82 @@
         "distinct": 2,
         "abstained": 0,
         "missing": 0,
+        "unstable": 1,
         "split": [
-          3,
+          2,
           1
+        ],
+        "informative": true,
+        "softOnly": false
+      },
+      {
+        "id": "н11",
+        "group": "г4",
+        "cluster": "г3",
+        "distinct": 1,
+        "abstained": 1,
+        "missing": 0,
+        "unstable": 0,
+        "split": [
+          3
+        ],
+        "informative": false,
+        "softOnly": true
+      },
+      {
+        "id": "н12",
+        "group": "г4",
+        "cluster": "г3",
+        "distinct": 1,
+        "abstained": 0,
+        "missing": 0,
+        "unstable": 0,
+        "split": [
+          4
+        ],
+        "informative": false,
+        "softOnly": false
+      },
+      {
+        "id": "н13",
+        "group": "г4",
+        "cluster": "г3",
+        "distinct": 1,
+        "abstained": 0,
+        "missing": 0,
+        "unstable": 0,
+        "split": [
+          4
+        ],
+        "informative": false,
+        "softOnly": false
+      },
+      {
+        "id": "н14",
+        "group": "г4",
+        "cluster": "г3",
+        "distinct": 2,
+        "abstained": 0,
+        "missing": 0,
+        "unstable": 1,
+        "split": [
+          2,
+          1
+        ],
+        "informative": true,
+        "softOnly": false
+      },
+      {
+        "id": "н15",
+        "group": "г5",
+        "cluster": "г5",
+        "distinct": 2,
+        "abstained": 0,
+        "missing": 0,
+        "unstable": 0,
+        "split": [
+          2,
+          2
         ],
         "informative": true,
         "softOnly": false
@@ -350,9 +516,9 @@
       },
       {
         "cluster": "г3",
-        "observations": 6,
-        "informative": 1,
-        "softOnly": 1,
+        "observations": 10,
+        "informative": 2,
+        "softOnly": 2,
         "classes": [
           [
             "в1"
@@ -364,6 +530,22 @@
             "в3"
           ],
           [
+            "в4"
+          ]
+        ]
+      },
+      {
+        "cluster": "г5",
+        "observations": 1,
+        "informative": 1,
+        "softOnly": 0,
+        "classes": [
+          [
+            "в1",
+            "в2"
+          ],
+          [
+            "в3",
             "в4"
           ]
         ]
@@ -424,6 +606,44 @@
             "в4"
           ]
         ]
+      },
+      {
+        "group": "г4",
+        "cluster": "г3",
+        "observations": 4,
+        "informative": 1,
+        "softOnly": 1,
+        "classes": [
+          [
+            "в1"
+          ],
+          [
+            "в2"
+          ],
+          [
+            "в3"
+          ],
+          [
+            "в4"
+          ]
+        ]
+      },
+      {
+        "group": "г5",
+        "cluster": "г5",
+        "observations": 1,
+        "informative": 1,
+        "softOnly": 0,
+        "classes": [
+          [
+            "в1",
+            "в2"
+          ],
+          [
+            "в3",
+            "в4"
+          ]
+        ]
       }
     ],
     "classes": [
@@ -445,15 +665,31 @@
       "total": 6,
       "min": 2,
       "byHard": {
-        "0": 1,
-        "1": 3,
-        "2": 2
+        "0": 2,
+        "2": 2,
+        "3": 2
       },
       "byFresh": {
-        "0": 3,
-        "1": 3
+        "0": 4,
+        "1": 2
+      },
+      "byDeclared": {
+        "0": 2,
+        "1": 2,
+        "2": 2
       },
       "weak": [
+        {
+          "a": "в1",
+          "b": "в2",
+          "hard": [],
+          "soft": [],
+          "unknown": [
+            "г3"
+          ],
+          "fresh": 0,
+          "declared": 0
+        },
         {
           "a": "в3",
           "b": "в4",
@@ -464,46 +700,11 @@
           "unknown": [
             "г3"
           ],
-          "fresh": 0
-        },
-        {
-          "a": "в1",
-          "b": "в2",
-          "hard": [
-            "г3"
-          ],
-          "soft": [],
-          "unknown": [],
-          "fresh": 1
-        },
-        {
-          "a": "в2",
-          "b": "в3",
-          "hard": [
-            "г1"
-          ],
-          "soft": [],
-          "unknown": [
-            "г3"
-          ],
-          "fresh": 0
-        },
-        {
-          "a": "в2",
-          "b": "в4",
-          "hard": [
-            "г1"
-          ],
-          "soft": [
-            "г3"
-          ],
-          "unknown": [
-            "г3"
-          ],
-          "fresh": 0
+          "fresh": 0,
+          "declared": 0
         }
       ],
-      "weakTotal": 4,
+      "weakTotal": 2,
       "truncated": false
     },
     "factors": [
@@ -516,29 +717,22 @@
           "последний"
         ],
         "pairs": 2,
-        "never": 1,
+        "never": 2,
         "soft": 1,
-        "unknown": 1,
+        "unknown": 2,
         "contexts": 2,
-        "contextsHard": 1,
-        "depends": true,
-        "clusters": [
-          {
-            "cluster": "г3",
-            "pairs": 1,
-            "seen": false
-          }
-        ],
-        "fresh": 1,
+        "contextsHard": 0,
+        "depends": false,
+        "clusters": [],
+        "fresh": 0,
+        "declared": 0,
         "byValues": [
           {
             "a": "первый",
             "b": "последний",
             "pairs": 2,
-            "never": 1,
-            "clusters": [
-              "г3"
-            ]
+            "never": 2,
+            "clusters": []
           }
         ]
       },
@@ -561,15 +755,24 @@
           {
             "cluster": "г1",
             "pairs": 2,
-            "seen": true
+            "seen": true,
+            "fresh": false
           },
           {
             "cluster": "г3",
             "pairs": 1,
-            "seen": false
+            "seen": false,
+            "fresh": true
+          },
+          {
+            "cluster": "г5",
+            "pairs": 2,
+            "seen": false,
+            "fresh": false
           }
         ],
         "fresh": 1,
+        "declared": 2,
         "byValues": [
           {
             "a": 2,
@@ -578,7 +781,8 @@
             "never": 0,
             "clusters": [
               "г1",
-              "г3"
+              "г3",
+              "г5"
             ]
           }
         ]
@@ -599,6 +803,7 @@
         "depends": false,
         "clusters": [],
         "fresh": 0,
+        "declared": 0,
         "byValues": []
       }
     ]
@@ -640,6 +845,7 @@
     "inside": 1,
     "uncomputed": 0,
     "unvalued": 0,
+    "disputed": 0,
     "list": [
       {
         "id": "н08",
@@ -696,26 +902,221 @@
     }
   ],
   "controls": {
-    "total": 2,
-    "valued": 2,
+    "total": 4,
+    "copies": [
+      "к03"
+    ],
+    "valued": 3,
     "bySome": 1,
-    "byNone": 1,
+    "byNone": 2,
     "undetermined": 0,
     "explained": [
       "к01"
     ]
   },
-  "gaps": [
-    {
-      "id": "F:край",
-      "kind": "factor-weak",
-      "address": {
-        "factor": "край",
-        "clusters": [
-          "г3"
+  "repeats": {
+    "keyed": 14,
+    "unkeyed": 1,
+    "situations": 10,
+    "repeated": 4,
+    "conflicts": 1,
+    "unstable": 1,
+    "links": [
+      {
+        "situation": "точка-05",
+        "groups": [
+          "г3",
+          "г4"
         ]
       },
-      "unknown": "скоплений, где значения развилки различаются: 1 при нужных 2.",
+      {
+        "situation": "точка-10",
+        "groups": [
+          "г3",
+          "г4"
+        ]
+      }
+    ],
+    "list": [
+      {
+        "situation": "точка-02",
+        "cluster": "г1",
+        "groups": [
+          "г1",
+          "г2"
+        ],
+        "observations": [
+          "н02",
+          "н03"
+        ],
+        "conflict": false,
+        "sides": [
+          [
+            "н02",
+            "н03"
+          ]
+        ],
+        "stable": 4,
+        "hard": [],
+        "soft": [],
+        "unknown": 0
+      },
+      {
+        "situation": "точка-05",
+        "cluster": "г3",
+        "groups": [
+          "г3",
+          "г4"
+        ],
+        "observations": [
+          "н05",
+          "н11"
+        ],
+        "conflict": false,
+        "sides": [
+          [
+            "н05",
+            "н11"
+          ]
+        ],
+        "stable": 4,
+        "hard": [],
+        "soft": [],
+        "unknown": 0
+      },
+      {
+        "situation": "точка-10",
+        "cluster": "г3",
+        "groups": [
+          "г3",
+          "г4"
+        ],
+        "observations": [
+          "н10",
+          "н14"
+        ],
+        "conflict": false,
+        "sides": [
+          [
+            "н10",
+            "н14"
+          ]
+        ],
+        "stable": 3,
+        "hard": [
+          "в2"
+        ],
+        "soft": [],
+        "unknown": 0
+      },
+      {
+        "situation": "точка-12",
+        "cluster": "г3",
+        "groups": [
+          "г4"
+        ],
+        "observations": [
+          "н12",
+          "н13"
+        ],
+        "conflict": true,
+        "sides": [
+          [
+            "н12"
+          ],
+          [
+            "н13"
+          ]
+        ],
+        "stable": 4,
+        "hard": [],
+        "soft": [],
+        "unknown": 0
+      }
+    ],
+    "control": [
+      {
+        "situation": "точка-01",
+        "observations": [
+          "к04"
+        ],
+        "main": [
+          "н01"
+        ],
+        "copies": [],
+        "hard": [],
+        "soft": []
+      },
+      {
+        "situation": "точка-02",
+        "observations": [
+          "к03"
+        ],
+        "main": [
+          "н02",
+          "н03"
+        ],
+        "copies": [
+          "к03"
+        ],
+        "hard": [],
+        "soft": []
+      }
+    ],
+    "fresh": {
+      "declared": 2,
+      "confirmed": 1,
+      "unkeyed": [
+        {
+          "cluster": "г5",
+          "observations": [
+            "н15"
+          ]
+        }
+      ],
+      "known": []
+    }
+  },
+  "gaps": [
+    {
+      "id": "A:точка-10",
+      "kind": "unstable",
+      "address": {
+        "situation": "точка-10",
+        "cluster": "г3",
+        "observations": [
+          "н10",
+          "н14"
+        ]
+      },
+      "unknown": "на одной точке ответ меняют вариантов: 1. Либо ключ присвоен разным точкам, либо ответ варианта зависит не только от точки. Такой ответ отложен: он не объясняет, не опровергается и не различает.",
+      "related": {
+        "variants": [
+          "в2"
+        ]
+      }
+    },
+    {
+      "id": "C:точка-12",
+      "kind": "conflict",
+      "address": {
+        "situation": "точка-12",
+        "cluster": "г3",
+        "observations": [
+          "н12",
+          "н13"
+        ]
+      },
+      "unknown": "у одной точки разных раскрытых значений: 2. Либо ключ присвоен разным точкам, либо значение записано неверно. Эти наблюдения отложены: ни объяснёнными, ни необъяснёнными не считаются и вариантов не опровергают.",
+      "related": {}
+    },
+    {
+      "id": "F:край",
+      "kind": "factor",
+      "address": {
+        "factor": "край"
+      },
+      "unknown": "раскрытые наблюдения не различают значения развилки ни в одном скоплении. Есть различия «ответил — воздержался». Часть ответов не посчитана или на повторной точке не определена.",
       "related": {
         "values": [
           "первый",
@@ -771,6 +1172,40 @@
       "related": {
         "terms": [
           "Г"
+        ]
+      }
+    },
+    {
+      "id": "P:точка-02",
+      "kind": "control-repeat",
+      "address": {
+        "situation": "точка-02",
+        "observations": [
+          "к03"
+        ],
+        "main": [
+          "н02",
+          "н03"
+        ]
+      },
+      "unknown": "контрольных наблюдений с раскрытым значением основной точки: 1; они не выдуманы и в счёт контроля не входят, основной счёт и свежесть от них не меняются.",
+      "related": {
+        "copies": [
+          "к03"
+        ],
+        "variants": []
+      }
+    },
+    {
+      "id": "Q:г5",
+      "kind": "fresh-unconfirmed",
+      "address": {
+        "cluster": "г5"
+      },
+      "unknown": "свежесть заявлена, но не подтверждена: в самом скоплении наблюдений без ключа: 1. Точка без ключа может оказаться повтором уже известной.",
+      "related": {
+        "observations": [
+          "н15"
         ]
       }
     },
@@ -881,7 +1316,7 @@
         "group": "г3",
         "cluster": "г3"
       },
-      "unknown": "посчитаны не все ответы (нет 2 из 4), вывод невозможен.",
+      "unknown": "не посчитано ответов: 2 из 4: вывод невозможен.",
       "related": {}
     }
   ],
@@ -890,6 +1325,14 @@
       "code": "missingAnswers",
       "where": "answers",
       "text": "не посчитано ответов: 2; выводы по этим местам помечены как неизвестные"
+    },
+    {
+      "code": "unkeyed",
+      "where": "observations",
+      "text": "без ключа situation наблюдений: 1; повторы этих точек не видны, свежесть ими не подтверждается",
+      "ids": [
+        "н15"
+      ]
     }
   ]
 }
