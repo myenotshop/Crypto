@@ -98,3 +98,61 @@ test('Preserve similar raw keys, original declarations and unconfirmed factors a
  a.ok(d.gaps.some(g=>g.kind==='factor-unconfirmed'));
  a.equal(r.report.repeats.fresh.confirmed,0);a.deepEqual(r.unverified,['o1','o2']);
 });
+test('A confirmed control copy survives a third observation withholding targets under a different key',()=>{
+ for(const change of ['other-question','other-position','unconfirmed','same-address']){
+  const [c,b]=sample();
+  const alias=c.observations[2];alias.control=true;alias.value=0;
+  b[2].origin=b[0].origin;
+  if(change==='other-question')b[1].question=2;
+  if(change==='other-position'){b[2].origin=b[1].origin}
+  if(change==='unconfirmed'){b.splice(2,1);alias.situation='point:'+b[0].origin+':7:1'}
+  if(change==='same-address')c.observations[1].situation='other';
+  const r=inspect(c,undefined,b),d=r.physicalDiagnostics;
+  a.deepEqual(r.inputDiagnostics.copies,[]);
+  a.deepEqual(d.copies,['other-question','same-address'].includes(change)?['o2']:[]);
+  if(change==='unconfirmed'){
+   a.deepEqual(d.control,[]);a.equal(r.report.repeats.fresh.confirmed,0);
+  }else{
+   a.equal(r.report,null);a.equal(r.conflicts[0].leakage,true);
+   a.deepEqual(d.control[0].main,[change==='other-position'?'o1':'o0']);
+   a.equal(d.gaps.some(g=>g.kind==='control-repeat'),change!=='other-position');
+  }
+  for(const k of ['distinguish','unexplained','clusters','accepted','execution'])a.ok(!Object.hasOwn(d,k));
+ }
+});
+test('Missing proofs support only a label warning even if another key splits',()=>{
+ const [c,b]=sample();b.pop();
+ c.observations[2].situation='third';c.observations[2].value=0;
+ c.observations.push({id:'ctrl',situation:'third',group:'g2',value:0,control:true});
+ const r=inspect(c,undefined,b);
+ a.deepEqual(r.physicalDiagnostics.copies,[]);
+ a.deepEqual(r.inputDiagnostics.copies,['ctrl']);
+ a.deepEqual(r.blockedDiagnostics.copies,['ctrl']);
+ a.equal(r.report,null);a.equal(r.accepted,false);a.equal(r.execution,false);
+});
+test('A split alone cannot erase agreed targets and rescue a contradicted alternative',()=>{
+ for(const [x,y] of [[0,1],[false,0],[1,'1'],['A','B']])for(const mode of ['full','missing','control']){
+  const [c,b]=sample();b[1].origin=b[0].origin;b[1].question=2;
+  c.observations.forEach((o,i)=>o.value=i===2?y:x);
+  for(const [id,v] of [['zero',x],['one',y]])for(const o of c.observations)c.answers[id][o.id]=v;
+  if(mode==='missing')delete c.observations[1].value;
+  if(mode==='control'){c.observations[1].control=true;c.observations[1].value=y}
+  const before=structuredClone(c),r=inspect(c,undefined,b);
+  a.deepEqual(c,before);a.deepEqual(r.withheldTargets,[]);a.equal(r.keySplits.length,1);
+  a.equal(r.report.unexplained.variants.explainAll,0);
+  a.equal(r.report.unexplained.variants.noRule,true);
+  a.equal(r.report.unexplained.variants.contradicted,2);
+  a.equal(r.report.counts.valued,mode==='full'?3:2);
+  a.deepEqual(r.report.distinguish.pairs.byFresh,{1:1});
+  a.deepEqual(r.report.clusters.filter(g=>g.fresh).map(g=>g.groups),[['g2']]);
+  a.equal(r.execution,false);a.equal(r.accepted,false);
+ }
+});
+test('Contradictory typed values remain withheld across distinct question numbers',()=>{
+ for(const [x,y] of [[false,0],[0,'0'],[true,1],['1',1]]){
+  const [c,b]=sample();b[1].question=2;c.observations[0].value=x;c.observations[1].value=y;
+  const z=inspect(c,undefined,b);a.deepEqual(z.withheldTargets,['o0','o1']);
+  a.equal(z.report.unexplained.variants.noRule,false);
+  a.ok(z.inputDiagnostics.gaps.some(g=>g.kind==='conflict'));
+ }
+});

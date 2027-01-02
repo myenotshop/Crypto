@@ -53,6 +53,15 @@ function diagnostics({issues,gaps,repeats,controls}){
   control:repeats.control,copies:controls.copies,links:repeats.links,
   claims:{declared,known,unkeyed}};
 }
+// Only verified addresses are evidence here. In particular, "label:point:..."
+// from a row without proof cannot turn into an address by resembling one.
+function physicalEvidence({repeats,gaps}){
+ const point=k=>typeof k==='string'&&k.startsWith('point:');
+ const control=repeats.control.filter(r=>point(r.situation));
+ return {control,copies:control.flatMap(r=>r.copies).sort(),
+  list:repeats.list.filter(r=>point(r.situation)),
+  gaps:gaps.filter(g=>point(g.address.situation))};
+}
 // A v2 key asserts identity. A conflicting inventory cannot silently revoke
 // this assertion. Keep physical checks separate from the provisional grouping.
 function quarantine(splits,groups,observations,join){
@@ -64,9 +73,10 @@ function quarantine(splits,groups,observations,join){
   return r;
  }
  for(const {addresses} of splits){
-  const first=byId.get(addresses[0].id),questions=new Map();
+  const first=byId.get(addresses[0].id),questions=new Map(),targets=new Set();
   for(const row of addresses){
    const o=byId.get(row.id),g=groups.get(o.group);
+   if(o.control!==true&&o.value!==undefined)targets.add(o.value);
    if(g.seen===false)delete g.seen;
    join(first.group,o.group,'disputed-key');
    const k=address(row);
@@ -74,9 +84,10 @@ function quarantine(splits,groups,observations,join){
    const a=root(k),b=root(questions.get(row.question));
    if(a!==b)parents.set(a>b?a:b,a>b?b:a);
   }
-  // Never compare the targets of different questions. Pending clarification
-  // withhold targets of the disputed point and any aliases of that point.
-  if(questions.size>1)for(const k of questions.values())held.add(k);
+  // The identity dispute always costs freshness. It must not erase a
+  // counterexample on which the declared key and numbered questions agree.
+  // No synthetic control, missing target or answer can create a target dispute.
+  if(questions.size>1&&targets.size>1)for(const k of questions.values())held.add(k);
  }
  const omit=new Set([...held].map(root)),withheldTargets=[];
  for(const o of observations){
@@ -171,11 +182,18 @@ function inspect(input,windows,inventory=[]){
   if(disagree||leakage||divergent.length)conflicts.push({situation,ids:rows.map(o=>o.id).sort(),disagree,leakage,divergent:divergent.sort()});
  }
  conflicts.sort((a,b)=>a.situation<b.situation?-1:a.situation>b.situation?1:0);
+ // A control may have a different name from its physical counterpart. In a
+ // split, neither the input names nor the provisional grouping can recover
+ // this evidence after targets are withheld. Keep it before either change.
+ const repeatedAddress=[...repeats].some(([key,list])=>key.startsWith('point:')&&list.length>1);
+ const originalPoints=keySplits.length&&repeatedAddress?physicalEvidence(analyze(data)):null;
  const withheldTargets=quarantine(keySplits,groups,data.observations,join);
  const controlContacts=markContacts(groups,data.observations);
  const report=analyze(data),blocked=conflicts.length>0||unresolved.length>0;
+ const physicalDiagnostics=originalPoints??(keySplits.length?
+  {control:[],copies:[],list:[],gaps:[]}:physicalEvidence(report));
  return {links,unverified,claimedFreshGroups,controlContacts,unresolved,keySplits,withheldTargets,
-  inputDiagnostics,blockedDiagnostics:blocked?diagnostics(report):null,
+  inputDiagnostics,physicalDiagnostics,blockedDiagnostics:blocked?diagnostics(report):null,
   report:blocked?null:report,conflicts,execution:false,accepted:false};
 }
 module.exports={inspect};
