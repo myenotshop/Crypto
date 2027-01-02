@@ -1,6 +1,7 @@
 'use strict';
 // An extra *research* check on an immutable candidate, not an execution interface.
 // The caller supplies independent, trusted source identities and a separate receipt.
+const {createHash}=require('node:crypto');
 const {restore}=require('./learner.cjs');
 const need=(test,msg)=>{if(!test)throw Error(msg)};
 const id=s=>typeof s==='string'&&/^[a-z][a-z0-9_]{0,47}$/.test(s);
@@ -44,14 +45,17 @@ function watch({text,receipt,skill,judge,expires}){
   }
   return state();
  }
- return {ask,verify,state,head:m.head,save:m.save};
+ // Freeze the policy in the external receipt as well as the complete event history.
+ const head=()=>createHash('sha256').update(JSON.stringify(['watch2',receipt,skill,judge,expires,m.head()])).digest('hex');
+ return {ask,verify,state,head,save:m.save};
 }
 // Resume only with a prior receipt for the WHOLE monitoring history.
 // Neither the candidate's old prefix nor a user-supplied "passed" flag is a restart.
 function resume(config,log,receipt){
- restore(log,receipt);
+ const doc=JSON.parse(log);
+ restore(log,doc.head);
  const out=watch(config);
- const events=JSON.parse(log).ledger,base=JSON.parse(config.text).ledger;
+ const events=doc.ledger,base=JSON.parse(config.text).ledger;
  need(events.length>=base.length&&events[base.length-1].head===config.receipt,'prefix');
  for(const {e} of events.slice(base.length))e.kind==='observe'?out.ask(e):out.verify(e);
  need(out.head()===receipt,'receipt mismatch');

@@ -43,3 +43,21 @@ test('A false critic in agreement with a false teacher remains an explicit count
 test('Repeat all 64 synthetic worlds including the failed controls',()=>{
  a.deepEqual(require('./transfer.cjs').study(),require('./transfer.json'));
 });
+test('Monitoring receipt also fixes expiry, skill, judge and candidate prefix',()=>{
+ const c=config(),g=watch(c);
+ for(const change of [{judge:'other'},{skill:'shape'},{expires:101}])
+  a.throws(()=>resume({...c,...change},g.save(),g.head()),/receipt/);
+ g.ask(obs(5,1));g.verify(fb(5,0));g.ask(obs(6,38));g.verify(fb(6,1));
+ a.throws(()=>g.ask(obs(50,39)));
+ a.throws(()=>resume({...c,expires:1001},g.save(),g.head()),/receipt/);
+ a.equal(resume(c,g.save(),g.head()).state(),'observing');
+});
+test('Late reply cannot complete the second control after an attempted extension',()=>{
+ const c={...config(),expires:20},g=watch(c);
+ g.ask(obs(5,9));g.verify(fb(5,0));g.ask(obs(6,31));
+ const log=g.save(),h=g.head(),late={...fb(6,1),at:21};
+ a.throws(()=>resume({...c,expires:40},log,h),/receipt/);
+ const active=resume(c,log,h);
+ a.throws(()=>active.verify(late),/stale/);
+ a.equal(active.state(),'uncorroborated');
+});
