@@ -1,0 +1,13 @@
+frame 74919 1dec0adde3d3c3195ad9dc1d09016b6bdd612b19f19395dd4c6575987766be07
+raw y 719 overlay [719]
+ink 159 [451, 747, 818, 868, 918, 1043] low 556 depth 17.74% [17.06,18.41]
+raw y 719 overlay [719]
+ink 185 [451, 747, 818, 868, 918, 1043] low 556 depth 17.74% [17.06,18.41]
+raw y 719 overlay [719]
+ink 205 [451, 747, 818, 868, 918, 1043] low 556 depth 17.74% [17.06,18.41]
+original direct [(426, []), (427, []), (428, []), (429, []), (430, []), (431, []), (432, [])]
+proposed additions [(34, [426, 427, 428, 429, 430, 431, 432])]
+context only: 437 -> 426..432 via episode 20; no reassignment of the frame time
+missing 431 detected forward
+missing 431 detected reverse
+missing 431 detected both
