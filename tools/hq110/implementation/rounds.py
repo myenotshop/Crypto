@@ -7,6 +7,8 @@ def rows(p):
 def check(old,now,topics,head=None):
     if not old or now[:len(old)]!=old: raise ValueError('Изменена история')
     previous=None
+    required=set(topics)
+    topics=set(old[0]['carry'])
     for r in now:
         if set(r)!=set('block stage sha owner reviewer carry fact objection next'.split()): raise ValueError('Поля')
         if not all(isinstance(r[k],str) and len(r[k].strip())>=15 for k in ('fact','objection','next')): raise ValueError('Нет обоснования')
@@ -20,9 +22,10 @@ def check(old,now,topics,head=None):
             if previous['stage']!='result' or r['owner']!=previous['reviewer'] or r['sha']!=previous['sha']: raise ValueError('Нет встречной сверки этой версии')
         elif r['stage']=='before_acceptance':
             if previous['stage']!='review' or r['sha']!=previous['sha']: raise ValueError('Не было проверки этой версии')
-        elif r['stage']!='result' or previous['stage']=='before_acceptance': raise ValueError('Стадия')
+        elif r['stage']!='result' or previous['stage'] not in ('start','review'): raise ValueError('Стадия')
         topics=set(r['carry'])
         previous=r
+    if not required<=topics: raise ValueError('Не перенесены темы из прежнего протокола')
     if head and head!=previous['sha']: raise ValueError('Сверить изменившуюся версию')
     return previous
 def verify(path=HERE,head=None):
