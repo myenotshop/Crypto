@@ -1,0 +1,60 @@
+'use strict';
+// An extra *research* check on an immutable candidate, not an execution interface.
+// The caller supplies independent, trusted source identities and a separate receipt.
+const {restore}=require('./learner.cjs');
+const need=(test,msg)=>{if(!test)throw Error(msg)};
+const id=s=>typeof s==='string'&&/^[a-z][a-z0-9_]{0,47}$/.test(s);
+function watch({text,receipt,skill,judge,expires}){
+ const m=restore(text,receipt),{ledger,schema}=JSON.parse(text);
+ need(id(skill)&&id(judge)&&Number.isSafeInteger(expires)&&expires>(ledger.at(-1)?.e.at??-1),'scope');
+ const sources=new Set(),vectors=new Set(),pending=new Map(),checked=new Set();
+ const key=x=>JSON.stringify(schema.names.map(n=>x[n]));
+ const training=new Set();
+ for(const {e} of ledger){
+  if(e.kind==='feedback'){sources.add(e.source);training.delete(e.id)}
+  else{
+   if(e.split==='learn')training.add(e.id);
+   vectors.add(key(e.x));
+  }
+ }
+ need(sources.size&&!sources.has(judge)&&!training.size,'independent source and complete training required');
+ let stopped=false;
+ const state=()=>stopped?'quarantine':checked.size===2?'observing':'uncorroborated';
+ function ask(e){
+  need(e.kind==='observe'&&e.skill===skill&&e.split==='probe'&&e.at<expires,'scope');
+  const vector=key(e.x);
+  need(!vectors.has(vector),'repeated vector');
+  const before=state();
+  const {answer}=m.append(e);
+  vectors.add(vector);
+  pending.set(e.id,answer.value);
+  // Do not expose the candidate class until both polarities have independent support.
+  const available=before==='observing';
+  return {state:before,id:e.id,value:available?answer.value:null,reason:available?answer.reason:before,
+   candidate:receipt,execution:false};
+ }
+ function verify(e){
+  need(e.kind==='feedback'&&pending.has(e.id)&&e.at<expires&&e.source===judge,'not the appointed verifier or stale');
+  m.append(e);
+  const guess=pending.get(e.id);
+  pending.delete(e.id);
+  if(guess!==null){
+   if(guess!==e.y)stopped=true;
+   else checked.add(guess);
+  }
+  return state();
+ }
+ return {ask,verify,state,head:m.head,save:m.save};
+}
+// Resume only with a prior receipt for the WHOLE monitoring history.
+// Neither the candidate's old prefix nor a user-supplied "passed" flag is a restart.
+function resume(config,log,receipt){
+ restore(log,receipt);
+ const out=watch(config);
+ const events=JSON.parse(log).ledger,base=JSON.parse(config.text).ledger;
+ need(events.length>=base.length&&events[base.length-1].head===config.receipt,'prefix');
+ for(const {e} of events.slice(base.length))e.kind==='observe'?out.ask(e):out.verify(e);
+ need(out.head()===receipt,'receipt mismatch');
+ return out;
+}
+module.exports={watch,resume};

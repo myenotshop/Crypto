@@ -1,0 +1,45 @@
+'use strict';
+const {test}=require('node:test'),a=require('node:assert/strict');
+const {open}=require('./learner.cjs'),{watch,resume}=require('./sentinel.cjs');
+const obs=(i,size,split='probe')=>({id:'i'+i,family:'f'+i,kind:'observe',skill:'box',split,available:i*2,at:i*2,x:{size}});
+const fb=(i,y,source='critic')=>({id:'i'+i,kind:'feedback',source,at:i*2+1,y});
+function config(flip=0){
+ const m=open(['size']);
+ for(let i=1;i<=4;i++){m.append(obs(i,10*i,'learn'));m.append(fb(i,(i>2)^flip,'teacher'))}
+ return {text:m.save(),receipt:m.head(),judge:'critic',skill:'box',expires:100};
+}
+test('Inversion in teaching remains invisible to consensus, visible to independent reference',()=>{
+ const g=watch(config(1));
+ a.equal(g.ask(obs(5,1)).value,null);
+ a.equal(g.verify(fb(5,0)),'quarantine');
+ a.equal(g.ask(obs(6,41)).value,null);
+});
+test('Stale checks, source reuse, scope mismatch, duplicate examples, independent signals on both sides',()=>{
+ const c=config(),g=watch(c);
+ a.throws(()=>watch({...c,judge:'teacher'}));
+ for(const q of [obs(5,10),obs(5,8,'learn'),obs(50,7),{...obs(5,7),skill:'other'}])a.throws(()=>g.ask(q));
+ a.equal(g.ask(obs(5,9)).state,'uncorroborated');
+ a.throws(()=>g.verify(fb(5,0,'teacher')));
+ a.equal(g.verify(fb(5,0)),'uncorroborated');
+ a.equal(g.ask(obs(6,31)).value,null);a.equal(g.verify(fb(6,1)),'observing');
+ a.equal(g.ask(obs(7,32)).value,1);
+ a.equal(g.ask(obs(8,24)).reason,'unresolved_interval');
+});
+test('First confirmed reversal latches quarantine even across a complete replay',()=>{
+ const c=config();let g=watch(c);
+ g.ask(obs(5,1));g.verify(fb(5,0));g.ask(obs(6,38));g.verify(fb(6,1));
+ const previous=g.save();
+ a.equal(g.ask(obs(7,39)).value,1);
+ a.equal(g.verify(fb(7,0)),'quarantine');
+ a.throws(()=>resume(c,previous,g.head()));
+ g=resume(c,g.save(),g.head());
+ a.equal(g.ask(obs(8,4)).value,null);a.equal(g.verify(fb(8,0)),'quarantine');
+});
+test('A false critic in agreement with a false teacher remains an explicit counterexample',()=>{
+ const c=config(1),g=watch(c);
+ g.ask(obs(5,1));g.verify(fb(5,1));g.ask(obs(6,38));g.verify(fb(6,0));
+ a.equal(g.ask(obs(7,39)).value,0);
+});
+test('Repeat all 64 synthetic worlds including the failed controls',()=>{
+ a.deepEqual(require('./transfer.cjs').study(),require('./transfer.json'));
+});
