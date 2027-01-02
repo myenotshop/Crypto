@@ -182,7 +182,7 @@ function open({io,get,local=Date.now,mono=()=>performance.now(),engine,source,pl
   let x=clone(base),events=[];
   if(news){
    const opt={funding,now:decisionAt};
-   if(requireVerified)opt.admission={fresh:alive()&&d.trades>0,open:d.open};
+   if(requireVerified)opt.admission={fresh:alive()&&Number.isSafeInteger(d.trades)&&d.trades>0,open:d.open};
    events=Trade.advance(x,d.closed,tf,rules(),opt);
    if(s.mode!=='auto')for(const e of events)if(e.why==='late')e.why=s.mode;
   }
@@ -196,7 +196,7 @@ function open({io,get,local=Date.now,mono=()=>performance.now(),engine,source,pl
   }
   if(news||events.length){
    if(!Virtual.agree([...s.events,...events],x)){dead='Расчёт не сошёлся с журналом.';stuck=true;throw lost(dead)}
-   const bars=d.closed.filter(r=>r[0]>cursor),late=bars.filter(r=>d.now-next(r[0],tf)>LATE).length;
+   const bars=d.closed.filter(r=>r[0]>cursor),late=bars.filter(r=>decisionAt-next(r[0],tf)>LATE).length;
    put({k:'step',now:decisionAt,bars:bars.length,late,events:events.map(e=>({...e,seen:decisionAt,intime:decisionAt-(!requireVerified&&(e.type==='enter'||['gap','money'].includes(e.why))?next(e.t,tf):e.t)<=LATE})),state:x});
   }
   last=d.now;price=d.open;

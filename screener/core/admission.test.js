@@ -29,12 +29,14 @@ test('в пределах 45 с план и вход одной строкой, 
  }
 });
 test('рестарт до решения, ошибка ставок, ожидание ставок и отсутствие сделок не подтверждают вход',async()=>{
- for(const why of ['restart','rates','wait','empty']){
+ for(const why of ['restart','rates','wait','late','empty','fraction','infinite']){
   const w=world(1,{at:bar-25000}),get=w.m.get;
   w.open({...strict,get:async q=>{
    const a=await get(q);
    if(why==='wait'&&q.startsWith('fundingRate'))w.m.now+=45001;
-   if(why==='empty'&&q.startsWith('klines'))a.at(-1)[8]=0;
+   if(why==='late'&&q.startsWith('fundingRate'))w.m.now+=115001;
+   const count={empty:0,fraction:0.5,infinite:'Infinity'}[why];
+   if(count!==undefined&&q.startsWith('klines'))a.at(-1)[8]=count;
    return a;
   }});
   await poll(w);w.m.now=bar+5000;
@@ -44,7 +46,10 @@ test('рестарт до решения, ошибка ставок, ожида�
    w.m.fail='';w.m.now+=20000;
   }
   const v=await poll(w);
-  A.equal(v.unverified,1,why);A.equal(v.holding,null);A.equal(v.deal,null);
+  if(why==='late'){
+   A.equal(v.late,1);A.equal(v.missed,1);A.equal(v.events.at(-1).intime,false);
+  }else A.equal(v.unverified,1,why);
+  A.equal(v.holding,null);A.equal(v.deal,null);
  }
 });
 test('обрыв до, внутри и после строки решения. Перезапуск не создаёт второй вход',async()=>{
