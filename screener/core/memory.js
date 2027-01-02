@@ -114,15 +114,20 @@ function decide(bank,q,lo,hi,details,log){
   va+=(a[j]-a0-ma)**2;vb+=(b[j]-b0-mb)**2;vc+=(c[j]-c0-mc)**2;vd+=(d[j]-d0-md)**2;
  }
  const [sa,ua]=spread(a,fit,n,va),[sb,ub]=spread(b,fit,n,vb),[sc,uc]=spread(c,fit,n,vc),[sd,ud]=spread(d,fit,n,vd);
- const limit=LIMIT*LIMIT;
+ const limit=LIMIT*LIMIT,ordinary=ua===1&&ub===1&&uc===1&&ud===1&&sa>0&&sb>0&&sc>0&&sd>0;
  const sums={total:0,error:0,n:0},votes={total:0,error:0,n:0};
  let w;
  for(let i=0;i<n;i++){
   const j=fit[i];
-  let far=square(a[j],qa,sa,ua);
-  if(far<=limit)far+=square(b[j],qb,sb,ub);
-  if(far<=limit)far+=square(c[j],qc,sc,uc);
-  if(far<=limit)far+=square(d[j],qd,sd,ud);
+  // У обычного разброса все слагаемые неотрицательны. Сравниваем один раз, складываем в прежнем порядке.
+  let far;
+  if(ordinary)far=((a[j]-qa)/sa)**2+((b[j]-qb)/sb)**2+((c[j]-qc)/sc)**2+((d[j]-qd)/sd)**2;
+  else{
+   far=square(a[j],qa,sa,ua);
+   if(far<=limit)far+=square(b[j],qb,sb,ub);
+   if(far<=limit)far+=square(c[j],qc,sc,uc);
+   if(far<=limit)far+=square(d[j],qd,sd,ud);
+  }
   if(!(far<=limit)){if(details)mark(j,'far');continue}
   // Список упорядочен по входу, поэтому голоса одной недели всегда идут подряд.
   if(w!==weeks[j]){

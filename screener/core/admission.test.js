@@ -29,13 +29,13 @@ test('в пределах 45 с план и вход одной строкой, 
  }
 });
 test('рестарт до решения, ошибка ставок, ожидание ставок и отсутствие сделок не подтверждают вход',async()=>{
- for(const why of ['restart','rates','wait','late','empty','fraction','infinite']){
+ for(const why of ['restart','rates','wait','late','empty','fraction','infinite','boolean','array','hex']){
   const w=world(1,{at:bar-25000}),get=w.m.get;
   w.open({...strict,get:async q=>{
    const a=await get(q);
    if(why==='wait'&&q.startsWith('fundingRate'))w.m.now+=45001;
    if(why==='late'&&q.startsWith('fundingRate'))w.m.now+=115001;
-   const count={empty:0,fraction:0.5,infinite:'Infinity'}[why];
+   const count={empty:0,fraction:0.5,infinite:'Infinity',boolean:true,array:[3],hex:'0x10'}[why];
    if(count!==undefined&&q.startsWith('klines'))a.at(-1)[8]=count;
    return a;
   }});

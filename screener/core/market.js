@@ -31,7 +31,9 @@ function parse(raw,f,now){
  const end=next(rows.at(-1)[0],f);
  if(now-end>Math.min(120000,end-rows.at(-1)[0]))throw Error('Последняя свеча устарела.');
  const open=end>now?rows.pop():null;
- return {closed:rows,open,trades:open?Number(raw.at(-1)[8])||0:0};
+ // Логический флаг, массив и запись в другой системе счисления не подтверждают первую сделку.
+ const count=raw.at(-1)[8],trades=typeof count==='string'&&/^(0|[1-9][0-9]*)$/.test(count)?Number(count):count;
+ return {closed:rows,open,trades:open&&Number.isSafeInteger(trades)&&trades>0?trades:0};
 }
 // Дописать новые закрытые свечи к прежним. null означает, что нужен полный запрос.
 function merge(old,fresh,f){
