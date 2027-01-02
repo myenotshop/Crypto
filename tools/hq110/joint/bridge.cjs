@@ -87,13 +87,15 @@ function quarantine(splits,groups,observations,join){
   // The identity dispute always costs freshness. It must not erase a
   // counterexample on which the declared key and numbered questions agree.
   // No synthetic control, missing target or answer can create a target dispute.
-  if(questions.size>1&&targets.size>1)for(const k of questions.values())held.add(k);
+  // Hold only the disputed declarations. Another key for the same physical
+  // point may still carry an agreed target. It cannot supply a fresh vote.
+  if(questions.size>1&&targets.size>1)for(const row of addresses)held.add(row.id);
  }
- const omit=new Set([...held].map(root)),withheldTargets=[];
+ const withheldTargets=[];
  for(const o of observations){
   if(o.situation===undefined)continue;
   o.situation=root(o.situation);
-  if(omit.has(o.situation)&&o.value!==undefined){
+  if(held.has(o.id)&&o.value!==undefined){
    withheldTargets.push(o.id);delete o.value;
   }
  }

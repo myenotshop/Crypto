@@ -37,12 +37,14 @@ test('Aliases propagate holds through positions, dependencies and overlapping wi
   a.equal(r.report.repeats.conflicts,1);a.equal(r.report.unexplained.variants.noRule,false);
  }
 });
-test('Different numbered questions never compare targets. Withhold conflicting declarations including aliases',()=>{
+test('Withhold conflicting declarations only. Keep an agreed alias but withhold its freshness',()=>{
  const [c,b]=sample();b[1].question=2;b[2].origin=b[0].origin;c.observations[2].value=0;
  const r=inspect(c,undefined,b);
- a.deepEqual(r.withheldTargets,['o0','o1','o2']);
+ a.deepEqual(r.withheldTargets,['o0','o1']);
  a.equal(r.report.repeats.conflicts,0);a.equal(r.report.unexplained.variants.noRule,false);
- a.equal(r.report.counts.valued,0);a.equal(r.report.repeats.fresh.confirmed,0);
+ a.equal(r.report.counts.valued,1);a.equal(r.report.repeats.fresh.confirmed,0);
+ a.equal(r.report.unexplained.variants.explainAll,1);
+ a.equal(r.report.unexplained.variants.contradicted,1);
  a.ok(r.inputDiagnostics.gaps.some(g=>g.id==='C:k'));
  c.observations[2].value=1;
  const z=inspect(c,undefined,b);a.equal(z.report,null);a.equal(z.conflicts[0].disagree,true);
