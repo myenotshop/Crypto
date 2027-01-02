@@ -16,10 +16,21 @@ const [P,Q,R]=process.argv.slice(3,6).map(f=>JSON.parse(fs.readFileSync(f))),T=D
 }
 const sets=Object.entries(P).map(([n,p])=>[n,Q[n].filter(r=>r[0]>=T(p.начало)&&r[0]<=T(p.конец))]);
 sets.push(['лекция',R.BTC.filter(r=>r[0]>=T('2021-01-01')&&r[0]<=T('2021-05-17'))]);
-const txt=execFileSync('python3',['-B','lines.py',...process.argv.slice(3,6)],{cwd:__dirname,encoding:'utf8'}).split('## ').slice(1);
-console.log('\nКонтроль: событие из lines.py есть в отдельном счёте (№1376 и он же с резким откатом 0,5)');
+// Сверяем четыре поля: вид, время события, цена действующей линии, время её доступности.
+const tmp=require('node:path').join(require('node:os').tmpdir(),'lines-'+process.pid+'.json');
+execFileSync('python3',['-B',__dirname+'/lines.py',...process.argv.slice(3,6),tmp]);const want=JSON.parse(fs.readFileSync(tmp));fs.unlinkSync(tmp);
+console.log('\nКонтроль lines.py отдельным счётом: вид, событие, цена линии, доступна с. Слева №1376, справа он же с резким откатом 0,5');
+const sum=[0,0];let all=0;
 for(const [n,rows] of sets){
- const tf=rows[1][0]-rows[0][0],block=txt.find(t=>t.startsWith(n)),want=[...block.matchAll(/^ (CONF|BOS) от \S+ (\S+ \S+) (\S+) .*?(СОБЫТИЕ тогда же|СОБЫТИЕ (\S+ \S+)|событие по ней (\S+ \S+))/gm)].map(m=>[m[1],m[3],m[5]||m[6]||m[0].match(/пересечение этой линии (\S+ \S+)/)[1]]);
- const C=[Whole,deep(.5)].map(B=>{const c=new (tracked(B,false))();rows.forEach(r=>c.add(r));return new Set(c.log.filter(e=>e.line).map(e=>(e.kind==='слом'?'BOS':'CONF')+' '+F(rows[e.at][0]+tf).replace(/(\d+)-(\d+)/,'$2.$1')))});
- console.log(n,want.map(([k,line,t])=>k+' '+line+' '+t+' '+C.map(s=>s.has(k+' '+t)?'да':'нет').join('/')).join(' ; '));
+ const tf=rows[1][0]-rows[0][0],C=[Whole,deep(.5)].map(B=>{
+  const c=new (tracked(B,false))(),got=[];let guard=null;
+  for(const r of rows){const g=c.guard,m=c.log.length;c.add(r);if(c.log.length===m)continue;const e=c.log.at(-1);
+   if(e.kind==='продолжение')got.push(['CONF',r[0]+tf,e.line,rows[e.crossed.known][0]+tf]);
+   if(e.kind==='слом')got.push(['BOS',r[0]+tf,e.line,rows[g.since][0]+tf]);}
+  return got;});
+ for(const w of want[n]){all++;
+  const cmp=C.map((got,j)=>{const g=got.find(g=>g[0]===w.вид&&g[1]===w.событие);if(!g)return 'события нет';const bad=[g[2]!==w.цена&&'цена '+g[2]/S(n),g[3]!==w.доступна&&'доступна '+F(g[3])].filter(Boolean);if(!bad.length)sum[j]++;return bad.join(', ')||'да';});
+  console.log(n,w.вид,'автор',w.автор/S(n),'| линия',w.цена/S(n),'с',F(w.доступна),'событие',F(w.событие),'|',cmp.join(' / '));}
 }
+console.log('все четыре поля:',sum.map(x=>x+' из '+all).join(' / '));
+function S(n){return n==='лекция'?100:10}
