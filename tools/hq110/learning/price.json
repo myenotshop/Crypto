@@ -1,0 +1,215 @@
+{
+  "legend": "v3 -> v4 -> restricted. Each transition shows correct to abstain, wrong to abstain, new answer, switched answer.",
+  "result": [
+    {
+      "task": "threshold",
+      "drop": false,
+      "counts": {
+        "v3": {
+          "correct": 1676,
+          "wrong": 0,
+          "abstain": 372
+        },
+        "v4": {
+          "correct": 1676,
+          "wrong": 0,
+          "abstain": 372
+        },
+        "restricted": {
+          "correct": 1360,
+          "wrong": 0,
+          "abstain": 688
+        }
+      },
+      "changes": {
+        "fromV3": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "fromV4": [
+          316,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "task": "threshold",
+      "drop": true,
+      "counts": {
+        "v3": {
+          "correct": 1662,
+          "wrong": 0,
+          "abstain": 386
+        },
+        "v4": {
+          "correct": 0,
+          "wrong": 0,
+          "abstain": 2048
+        },
+        "restricted": {
+          "correct": 0,
+          "wrong": 0,
+          "abstain": 2048
+        }
+      },
+      "changes": {
+        "fromV3": [
+          1662,
+          0,
+          0,
+          0
+        ],
+        "fromV4": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "task": "band",
+      "drop": false,
+      "counts": {
+        "v3": {
+          "correct": 25,
+          "wrong": 23,
+          "abstain": 2000
+        },
+        "v4": {
+          "correct": 25,
+          "wrong": 23,
+          "abstain": 2000
+        },
+        "restricted": {
+          "correct": 14,
+          "wrong": 0,
+          "abstain": 2034
+        }
+      },
+      "changes": {
+        "fromV3": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "fromV4": [
+          11,
+          23,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "task": "band",
+      "drop": true,
+      "counts": {
+        "v3": {
+          "correct": 24,
+          "wrong": 22,
+          "abstain": 2002
+        },
+        "v4": {
+          "correct": 0,
+          "wrong": 0,
+          "abstain": 2048
+        },
+        "restricted": {
+          "correct": 0,
+          "wrong": 0,
+          "abstain": 2048
+        }
+      },
+      "changes": {
+        "fromV3": [
+          24,
+          22,
+          0,
+          0
+        ],
+        "fromV4": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "task": "reversed",
+      "drop": false,
+      "counts": {
+        "v3": {
+          "correct": 0,
+          "wrong": 1676,
+          "abstain": 372
+        },
+        "v4": {
+          "correct": 0,
+          "wrong": 1676,
+          "abstain": 372
+        },
+        "restricted": {
+          "correct": 0,
+          "wrong": 1360,
+          "abstain": 688
+        }
+      },
+      "changes": {
+        "fromV3": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "fromV4": [
+          0,
+          316,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "task": "reversed",
+      "drop": true,
+      "counts": {
+        "v3": {
+          "correct": 0,
+          "wrong": 1662,
+          "abstain": 386
+        },
+        "v4": {
+          "correct": 0,
+          "wrong": 0,
+          "abstain": 2048
+        },
+        "restricted": {
+          "correct": 0,
+          "wrong": 0,
+          "abstain": 2048
+        }
+      },
+      "changes": {
+        "fromV3": [
+          0,
+          1662,
+          0,
+          0
+        ],
+        "fromV4": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  ]
+}

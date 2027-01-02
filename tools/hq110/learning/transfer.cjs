@@ -79,4 +79,4 @@ if(require.main===module){
  const run=study();
  console.log('{"totals":'+JSON.stringify(run.totals,null,2)+',"worlds":[\n'+run.worlds.map(w=>JSON.stringify(w)).join(',\n')+'\n]}');
 }
-module.exports={study};
+module.exports={study,setup};
