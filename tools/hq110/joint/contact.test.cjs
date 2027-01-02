@@ -111,3 +111,47 @@ test('A different number on a control cannot remove an ordinary dispute or its o
   }
  }
 });
+
+test('A diagnostic inside a real group cannot move a no-rule warning between groups',()=>{
+ for(const mode of ['key','point','separate','repeat','overlap','chain','declared','leak','unrelated'])for(const reverse of [false,true]){
+  const c={schema:SCHEMA.input,variants:[{id:'zero'},{id:'one'}],
+   groups:['A','B','K','T'].map(id=>({id,seen:false})),
+   observations:[{id:'u',group:'A',situation:'p',value:0},{id:'v',group:'B',situation:'q',value:1},
+    {id:'d',group:mode==='separate'?'K':'B',situation:mode==='unrelated'?'k':'p',value:2,control:true}],
+   answers:{zero:{u:0,v:0,d:0},one:{u:1,v:1,d:1}}};
+  const book=c.observations.map(({id},i)=>({id,origin:'abc'[i].repeat(64),offset:1,question:1}));
+  if(['point','leak','separate'].includes(mode)){book[2].origin=book[0].origin;book[2].question=mode==='leak'?1:2;c.observations[2].situation='k'}
+  if(mode==='repeat'){book[1].origin=book[0].origin;book[1].question=2}
+  if(mode==='declared')c.groups[0].dependsOn=['B'];
+  if(mode==='chain')c.groups[3].dependsOn=['A','B'];
+  const w=mode==='overlap'?c.groups.map(({id},i)=>({id,asset:i<2?'x':id,start:2,end:3})):undefined;
+  if(reverse){book.reverse();c.groups.reverse();c.observations.reverse()}
+  const r=inspect(c,w,book);
+  a.equal(r.accepted,false);a.equal(r.execution,false);
+  if(mode==='leak'){a.equal(r.report,null);a.ok(r.conflicts[0].leakage);continue}
+  const actual=['declared','chain','overlap','repeat'].includes(mode);
+  a.equal(r.report.unexplained.variants.noRule,true);
+  a.equal(r.report.gaps.filter(g=>g.kind==='no-rule-cluster').length,+actual);
+  a.equal(r.report.unexplained.byCluster.length,actual?1:2);
+  a.equal(r.report.repeats.fresh.confirmed,['unrelated','separate'].includes(mode)?1:0);
+  if(mode==='point'||mode==='key'){
+   a.deepEqual(r.links,[{a:'A',b:'B',reason:mode==='point'?'same-point':'disputed-key',scope:'freshness'}]);
+   a.deepEqual(r.controlContacts,[{controls:['d'],ordinary:['u','v']}]);
+  }
+  if(mode==='overlap'||mode==='repeat')a.ok(r.links.some(l=>!l.scope&&l.reason===(mode==='repeat'?'same-point':'overlap')));
+ }
+});
+
+test('A mixed graph may have both a real repeat and a contact-only extension',()=>{
+ const ids=['u','v','w','d'];
+ const c={schema:SCHEMA.input,groups:ids.slice(0,3).map(id=>({id,seen:false})),
+  observations:ids.map((id,i)=>({id,group:i===3?'w':id,control:i===3,situation:id,value:i%2})),
+  variants:[{id:'zero'},{id:'one'}],answers:{zero:{u:0,v:0,w:0,d:0},one:{u:1,v:1,w:1,d:1}}};
+ const b=ids.map((id,i)=>({id,origin:(i===2?'b':'a').repeat(64),offset:7,question:i+1}));
+ const r=inspect(c,undefined,b);
+ a.deepEqual(r.report.unexplained.byCluster.map(x=>x.variants.noRule),[true,false]);
+ a.deepEqual(r.report.clusters.map(g=>g.groups),[['u','v'],['w']]);
+ a.equal(r.report.repeats.fresh.confirmed,0);
+ a.deepEqual(r.links,[{a:'u',b:'v',reason:'same-point'},{a:'u',b:'w',reason:'same-point',scope:'freshness'}]);
+ a.deepEqual(r.controlContacts,[{controls:['d'],ordinary:['u','v','w']}]);
+});

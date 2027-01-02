@@ -18,11 +18,15 @@ function identities(observations,inventory){
 }
 // Diagnostic controls are not held-out evaluation data. Their contact with an
 // ordinary observation is relevant to support, even across different questions.
-function markContacts(groups,observations){
+function markContacts(groups,observations,protection){
  const graph=new Map([...groups.keys()].map(id=>[id,new Set()]));
  for(const g of groups.values())for(const peer of g.dependsOn){
   if(!graph.has(peer))throw Error('unknown dependency');
   graph.get(peer).add(g.id);graph.get(g.id).add(peer);
+ }
+ // Control-only links apply to protection, never to ordinary attribution.
+ for(const {a,b} of protection){
+  graph.get(a).add(b);graph.get(b).add(a);
  }
  const owner=new Map(),parts=[];
  for(const id of [...groups.keys()].sort()){
@@ -64,7 +68,7 @@ function physicalEvidence({repeats,gaps}){
 }
 // A v2 key asserts identity. A conflicting inventory cannot silently revoke
 // this assertion. Keep physical checks separate from the provisional grouping.
-function quarantine(splits,groups,observations,join){
+function quarantine(splits,groups,observations,connect){
  const byId=new Map(observations.map(o=>[o.id,o])),parents=new Map(),held=new Set();
  const diagnostic=new Map();
  function root(k){
@@ -74,11 +78,11 @@ function quarantine(splits,groups,observations,join){
   return r;
  }
  for(const {addresses} of splits){
-  const first=byId.get(addresses[0].id),questions=new Map(),targets=new Set();
+  const questions=new Map(),targets=new Set();
+  connect(addresses.map(r=>byId.get(r.id)),'disputed-key');
   for(const row of addresses){
    const o=byId.get(row.id),g=groups.get(o.group);
    if(g.seen===false)delete g.seen;
-   join(first.group,o.group,'disputed-key');
    // A control can cost freshness, but cannot add a question, withdraw
    // an ordinary target or connect two ordinary addresses through a proxy.
    if(o.control===true)continue;
@@ -113,7 +117,7 @@ function quarantine(splits,groups,observations,join){
  return withheldTargets.sort();
 }
 function inspect(input,windows,inventory=[]){
- const data=structuredClone(input),groups=new Map(),links=[],situations=new Map();
+ const data=structuredClone(input),groups=new Map(),links=[];
  for(const g of data.groups){
   if(groups.has(g.id))throw Error('duplicate group');
   groups.set(g.id,g);
@@ -126,6 +130,21 @@ function inspect(input,windows,inventory=[]){
   if(a>b)[a,b]=[b,a];
   if(groups.get(a).dependsOn.includes(b)||groups.get(b).dependsOn.includes(a))return;
   groups.get(a).dependsOn.push(b);links.push({a,b,reason});
+ }
+ // First connect only groups that have ordinary observations in this
+ // particular set. A group can contain both kinds of observations.
+ // Attach the remaining groups only to the support protection graph.
+ const protection=new Map();
+ function connect(members,reason){
+  const regular=new Set(),synthetic=new Set();
+  for(const o of members)(o.control===true?synthetic:regular).add(o.group);
+  const primary=[...regular].sort(),extra=[...synthetic].filter(g=>!regular.has(g)).sort();
+  const pivot=primary[0]??extra[0];
+  for(const g of primary.slice(1))join(pivot,g,reason);
+  for(const g of extra)if(g!==pivot){
+   const [a,b]=pivot<g?[pivot,g]:[g,pivot],key=JSON.stringify([a,b]);
+   if(!protection.has(key))protection.set(key,{a,b,reason,scope:'freshness'});
+  }
  }
  const rows=identities(data.observations,inventory);
  // Do not overwrite a malformed input key or lose the reason for a hold.
@@ -156,23 +175,18 @@ function inspect(input,windows,inventory=[]){
   if(proof){
    const pos=proof.origin+':'+proof.offset;
    o.situation=address(proof);
-   if(!positions.has(pos))positions.set(pos,new Set());
-   positions.get(pos).add(o.group);
+   if(!positions.has(pos))positions.set(pos,[]);
+   positions.get(pos).push(o);
   }
   if(o.situation!==undefined){
    const key=proof?o.situation:("label:"+o.situation.normalize('NFC').trim());
    o.situation=key;
    if(!repeats.has(key))repeats.set(key,[]);
    repeats.get(key).push(o);
-   if(!situations.has(key))situations.set(key,new Set());
-   situations.get(key).add(o.group);
   }
  }
- for(const [map,reason] of [[situations,'same-situation'],[positions,'same-point']]){
-  for(const k of [...map.keys()].sort()){
-   const [first,...others]=[...map.get(k)].sort();
-   for(const other of others)join(first,other,reason);
-  }
+ for(const [map,reason] of [[repeats,'same-situation'],[positions,'same-point']]){
+  for(const k of [...map.keys()].sort())connect(map.get(k),reason);
  }
  if(windows!==undefined){
   const sets=families(windows);
@@ -200,8 +214,13 @@ function inspect(input,windows,inventory=[]){
  // this evidence after targets are withheld. Keep it before either change.
  const repeatedAddress=[...repeats].some(([key,list])=>key.startsWith('point:')&&list.length>1);
  const originalPoints=keySplits.length&&repeatedAddress?physicalEvidence(analyze(data)):null;
- const withheldTargets=quarantine(keySplits,groups,data.observations,join);
- const controlContacts=markContacts(groups,data.observations);
+ const withheldTargets=quarantine(keySplits,groups,data.observations,connect);
+ // A declared dependency, an ordinary match or an overlapping window has
+ // priority over a parallel link used only to prevent independent credit.
+ const guarded=[...protection.values()].filter(({a,b})=>
+  !groups.get(a).dependsOn.includes(b)&&!groups.get(b).dependsOn.includes(a));
+ const controlContacts=markContacts(groups,data.observations,guarded);
+ for(const edge of guarded)links.push(edge);
  const report=analyze(data),blocked=conflicts.length>0||unresolved.length>0;
  const physicalDiagnostics=originalPoints??(keySplits.length?
   {control:[],copies:[],list:[],gaps:[]}:physicalEvidence(report));
