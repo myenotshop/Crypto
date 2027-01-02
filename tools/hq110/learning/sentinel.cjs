@@ -10,7 +10,10 @@ function fields(obj,names){
   JSON.stringify(Object.keys(obj).sort())===JSON.stringify(names.split(' ').sort()),'fields');
 }
 function watch(config){
- fields(config,'text receipt skill judge expires');
+ const drain=Object.hasOwn(config,'backlog');
+ fields(config,'text receipt skill judge expires'+(drain?' backlog':''));
+ need(!drain||config.backlog==='drain','backlog policy');
+ const format=drain?'watch5-drain':'watch4';
  const {text,receipt,skill,judge,expires}=structuredClone(config);
  const m=restore(text,receipt),{ledger,schema}=JSON.parse(text);
  need(schema.policy!==null&&!schema.policy.sources.includes(judge),'source policy and independent judge required');
@@ -18,15 +21,17 @@ function watch(config){
  need(id(skill)&&id(judge)&&Number.isSafeInteger(expires)&&expires>(ledger.at(-1)?.e.at??-1),'scope');
  const sources=new Set(),vectors=new Set(),pending=new Map(),checked=new Set();
  const key=x=>JSON.stringify(schema.names.map(n=>x[n]));
- const training=new Set(),inputs=new Map();
+ const training=new Set(),inputs=new Map(),probes=new Set();
  for(const {e} of ledger){
-  if(e.kind==='feedback'){sources.add(e.source);training.delete(e.id)}
+  if(e.kind==='feedback'){sources.add(e.source);training.delete(e.id);probes.delete(e.id)}
   else if(e.kind==='measure'){sources.add(e.source);inputs.get(e.id).x[e.field]=e.value}
   else{
-   if(e.split==='learn')training.add(e.id);
+   if(e.split==='learn')training.add(e.id);else probes.add(e.id);
    inputs.set(e.id,e);
   }
  }
+ // The frozen prefix cannot accept later feedback via this monitor.
+ need(!drain||!probes.size,'pending prefix probe');
  need(sources.size&&!sources.has(judge)&&!training.size,'independent source and complete training required');
  const range=new Map(schema.names.map(n=>[n,[Infinity,-Infinity]]));
  for(const e of inputs.values()){
@@ -49,13 +54,16 @@ function watch(config){
   vectors.add(vector);
   history.push(e);
   const outside=[...range].some(([n,[lo,hi]])=>e.x[n]!==null&&(e.x[n]<lo||e.x[n]>hi));
+  // Demand a verdict even on an earlier hidden, uncertain or out-of-range
+  // question. The public reason must not disclose the current private class.
+  const backlog=drain&&pending.size>0&&before==='observing';
   pending.set(e.id,outside?null:answer.value);
   // Do not expose the candidate class until both polarities have independent support.
   // Only a displayed, unresolved class consumes the single open slot.
   const waiting=before==='observing'&&inFlight!==null&&!outside&&answer.value!==null;
-  const available=before==='observing'&&!outside&&!waiting;
+  const available=before==='observing'&&!outside&&!waiting&&!backlog;
   if(available&&answer.value!==null)inFlight=e.id;
-  return {state:before,id:e.id,value:available?answer.value:null,reason:outside?'outside_range':waiting?'awaiting_verdict':available?answer.reason:before,
+  return {state:before,id:e.id,value:available?answer.value:null,reason:drain&&before!=='observing'?before:backlog?'pending_reviews':outside?'outside_range':waiting?'awaiting_verdict':available?answer.reason:before,
    candidate:receipt,execution:false};
  }
  function verify(input){
@@ -73,10 +81,10 @@ function watch(config){
   return state();
  }
  // Freeze the policy in the external receipt as well as the complete event history.
- const head=()=>createHash('sha256').update(JSON.stringify(['watch4',receipt,skill,judge,expires,m.head()])).digest('hex');
+ const head=()=>createHash('sha256').update(JSON.stringify([format,receipt,skill,judge,expires,m.head()])).digest('hex');
  // Custodian only. Recompute the hidden classes on replay instead of serializing
  // model answers or a copy of the underlying training set.
- const save=()=>JSON.stringify({format:'watch4',events:history});
+ const save=()=>JSON.stringify({format,events:history});
  return {ask,verify,state,head,save};
 }
 // Resume only with a prior receipt for the WHOLE monitoring history.
@@ -84,7 +92,8 @@ function watch(config){
 function resume(config,log,receipt){
  const doc=JSON.parse(log);
  fields(doc,'format events');
- need(doc.format==='watch4'&&Array.isArray(doc.events),'version');
+ const expected=Object.hasOwn(config,'backlog')?'watch5-drain':'watch4';
+ need(doc.format===expected&&Array.isArray(doc.events),'version');
  const out=watch(config);
  for(const e of doc.events)e.kind==='observe'?out.ask(e):out.verify(e);
  need(out.head()===receipt,'receipt mismatch');
