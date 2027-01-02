@@ -46,3 +46,15 @@ test('No feedback, shuffled groups, held-out groups, second skill and retention'
  for(const mode of ['none','permuted'])assert.equal(run(mode).a.abstain,8);
  const {a,b,retained}=run('delayed');assert.deepEqual([a.correct,b.correct,retained.correct],[6,4,4]);
 });
+test('A missing training coordinate must not create agreement',()=>{
+ const m=prepared();
+ m.append(sample(5,1,null));m.append(fb(5,0));
+ const r=m.append(sample(6,1,5)).answer;
+ assert.equal(r.reason,'disagree');assert.equal(r.value,null);
+ const n=open(['width','tone']);
+ for(let i=1;i<=4;i++){n.append(sample(i,i,i===1?null:i));n.append(fb(i,+(i>2)))}
+ const g=n.append(sample(5,1,5)).answer;
+ assert.equal(g.reason,'training_gap');assert.deepEqual(g.ask,['tone']);
+ // The fifth label independently rules out a cut on tone.
+ n.append(fb(5,0));assert.equal(n.append(sample(6,1,6)).answer.value,0);
+});

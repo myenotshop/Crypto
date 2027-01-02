@@ -12,24 +12,31 @@ const ident=x=>need(typeof x==='string' && /^[a-z][a-z0-9_]{0,47}$/.test(x) &&
 const time=t=>need(Number.isSafeInteger(t)&&t>=0&&!Object.is(t,-0),'timestamp');
 const clone=x=>structuredClone(x);
 function decide(features,history,x){
- const choices=[],counts=[0,0];
+ const choices=[],counts=[0,0],incomplete=[];
  for(const v of history)counts[v.y]++;
  const reply=(reason,value=null,ask=[])=>({reason,value,ask,counts,choices});
  if(Math.min(...counts)<2)return reply('insufficient');
  // All strictly separating one-dimensional cuts. No midpoint chosen by hand.
  // In the gap between observations a continuum of thresholds is still possible.
  for(const name of features){
-  if(history.some(v=>v.x[name]===null))continue;
+  const support=[0,0];
   const lo=[Infinity,Infinity],hi=[-Infinity,-Infinity];
   for(const v of history){
+   if(v.x[name]===null)continue;
+   support[v.y]++;
    lo[v.y]=Math.min(lo[v.y],v.x[name]);
    hi[v.y]=Math.max(hi[v.y],v.x[name]);
   }
+  // Unknown training coordinates are not counterexamples. If a separation is
+  // possible, an undersupported explanation prevents a claim of unanimity.
+  if(hi[0]>=lo[1]&&hi[1]>=lo[0])continue;
+  if(Math.min(...support)<2){incomplete.push(name);continue}
   for(const low of [0,1])if(hi[low]<lo[1-low]){
    const a=hi[low],b=lo[1-low],z=x[name];
    choices.push({name,a,b,low,vote:z===null?null:z<=a?low:z>=b?1-low:null});
   }
  }
+ if(incomplete.length)return reply('training_gap',null,incomplete);
  if(!choices.length)return reply('outside_or_noise');
  const missing=choices.filter(c=>x[c.name]===null).map(c=>c.name);
  if(missing.length)return reply('missing',null,missing);
@@ -40,7 +47,7 @@ function decide(features,history,x){
 function open(names){
  need(Array.isArray(names)&&names.length>0&&names.length<=32&&new Set(names).size===names.length,'features');
  names=Array.from(names);for(const n of names)ident(n);
- const schema={format:'enot-research-cut-v1',names},ledger=[],seen=new Map(),families=new Set(),learned=new Map();
+ const schema={format:'enot-research-cut-v2',names},ledger=[],seen=new Map(),families=new Set(),learned=new Map();
  let head=hash(schema),last=-1;
  function append(input){
   const e=clone(input);
@@ -80,7 +87,7 @@ function open(names){
 // A fork at a former receipt never mutates the original run.
 function restore(text,receipt,forkAt=receipt){
  const doc=JSON.parse(text);exact(doc,'schema ledger head');exact(doc.schema,'format names');
- need(doc.schema.format==='enot-research-cut-v1' && Array.isArray(doc.ledger),'version');
+ need(doc.schema.format==='enot-research-cut-v2' && Array.isArray(doc.ledger),'version');
  need(doc.head===receipt,'receipt');
  const replay=open(doc.schema.names);let cut=replay.head()===forkAt?0:-1;
  for(const [i,row] of doc.ledger.entries()){

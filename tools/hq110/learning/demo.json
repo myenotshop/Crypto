@@ -49,7 +49,7 @@
           "insufficient": 4
         }
       },
-      "head": "f7029de6412bc3d0d916b5d2efceff422f8a1f596da5d72b50246fb2db011291"
+      "head": "65721c87dcf26d22ec07ab37abf0c70ee6b83cd51c2742e1ced3387a041a04ae"
     },
     {
       "mode": "permuted",
@@ -80,7 +80,7 @@
           "outside_or_noise": 4
         }
       },
-      "head": "5011d24d5654d5b22dabf4cceb309305bd7bbbdcc0d050eede8d94b8652d5fb3"
+      "head": "65209803782112a0d14d6b11de6fefd0680393f0db9758ce9b69584c734061d0"
     },
     {
       "mode": "delayed",
@@ -115,7 +115,7 @@
           "consensus": 4
         }
       },
-      "head": "704e47c5065470b78750b8bd269cccc1f8cfac3f0dbc57f22ff40e0c12179acb"
+      "head": "896ad0c57fa994d80e5ffa8cf45d05a370b46c63998b47ba565945a9f5b16648"
     }
   ]
 }
